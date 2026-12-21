@@ -124,6 +124,35 @@ final class ConfigurationImportAuthorizationTest extends TestCase
     }
 
     #[Test]
+    public function the_menu_offers_the_import_only_to_who_can_use_it(): void
+    {
+        [$institution, $owner, $member] = $this->institution();
+
+        $this->assertContains('configuration-import', $this->menuKeys($owner, $institution));
+        $this->assertNotContains('configuration-import', $this->menuKeys($member, $institution));
+        $this->assertContains('configuration-sharing', $this->menuKeys($member, $institution));
+    }
+
+    #[Test]
+    public function a_package_previewed_in_one_organization_cannot_be_confirmed_in_another_of_the_same_owner(): void
+    {
+        // Responsável pelas duas: aqui só a ligação do pacote à organização protege.
+        [$first, $owner] = $this->institution();
+        $second = app(CreateInstitutionalOrganization::class)->create('Outra Escola de Teste', $owner);
+        app(Entitlements::class)->flush();
+
+        $this->actingAs($owner)->withSession(['organization_id' => $second->id])
+            ->get('/configuracao/importar')->assertOk();
+        $this->actingAs($owner)->withSession(['organization_id' => $first->id])
+            ->post('/configuracao/importar/preview', ['file' => $this->file()])->assertOk();
+        $this->actingAs($owner)->withSession(['organization_id' => $second->id])
+            ->post('/configuracao/importar/confirmar', ['types' => self::TYPES])->assertForbidden();
+
+        $this->assertNothingImported($first);
+        $this->assertNothingImported($second);
+    }
+
+    #[Test]
     public function an_import_that_fails_halfway_leaves_nothing_behind(): void
     {
         $organization = User::factory()->create()->personalOrganization();
@@ -157,6 +186,16 @@ final class ConfigurationImportAuthorizationTest extends TestCase
         app(Entitlements::class)->flush();
 
         return [$institution, $owner, $member];
+    }
+
+    /** @return list<string> */
+    private function menuKeys(User $user, Organization $organization): array
+    {
+        $nav = $this->actingAs($user)->withSession(['organization_id' => $organization->id])
+            ->get('/configuracao/partilhar')->assertOk()->viewData('page')['props']['nav'];
+
+        return collect($nav['sections'])->flatMap(fn (array $section): array => $section['items'])
+            ->merge($nav['footer'])->pluck('key')->values()->all();
     }
 
     private function importOverHttp(User $user, Organization $organization): TestResponse
