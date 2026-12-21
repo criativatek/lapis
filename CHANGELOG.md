@@ -45,6 +45,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   várias vezes caber inteira, e antes do teto vêm os pares em que as duas fichas têm inscrição, depois os que têm uma.
   Antes, numa conta com muitas fichas repetidas, os pares a rever podiam ficar fora da lista.
 
+## [0.312.0] — 2026-12-21
+
+> **Exportação para o Inovar: o aviso de quem falta na grelha só conta os alunos inscritos.**
+
+### Corrigido
+- Na preparação da exportação para o Inovar, o aviso «não tem linha nesta grelha e por isso não leva nenhuma menção»
+  incluía também os alunos que já tinham saído da turma, sido transferidos ou concluído. Passa a referir apenas os
+  alunos inscritos na turma, que são os que o professor precisa de conferir. Um aluno que saiu continua a ser
+  reconhecido se a grelha da escola o trouxer. O cálculo e os valores exportados não mudam.
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo
