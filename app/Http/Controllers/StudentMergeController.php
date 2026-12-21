@@ -66,6 +66,8 @@ class StudentMergeController extends Controller
                     'truncated' => $found['truncated'],
                     'limit' => FindRedundantEmptyStudents::MAX_ITEMS,
                     'excluded' => $found['excluded'],
+                    // Só ulids da organização corrente, e só nesta página (Gate 'merge' acima).
+                    'waiting' => $this->redundant->ulids($organizationId, $found['waiting']),
                 ];
             }),
             // Diferida: percorre os nomes da organização, e a página abre sem esperar por isso.

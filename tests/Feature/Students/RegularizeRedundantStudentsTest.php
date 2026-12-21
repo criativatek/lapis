@@ -75,6 +75,22 @@ class RegularizeRedundantStudentsTest extends TestCase
         return $excluded;
     }
 
+    /** @return array<string, mixed> */
+    private function redundantProp(?User $user = null, ?Organization $organization = null): array
+    {
+        $prop = [];
+
+        $this->actAs($user ?? $this->owner, $organization ?? $this->personal)->get('/alunos-duplicados')
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$prop): void {
+                $page->loadDeferredProps(function (Assert $deferred) use (&$prop): void {
+                    $prop = $deferred->toArray()['props']['redundant'];
+                });
+            });
+
+        return $prop;
+    }
+
     private function absorbedUlids(): array
     {
         return array_map(fn (array $item): string => $item['absorbed']['ulid'], $this->redundant());
@@ -436,6 +452,51 @@ class RegularizeRedundantStudentsTest extends TestCase
         $this->assertCount(1, $this->redundant($head, $school));
         $this->regularize([$empty->ulid], user: $head, organization: $school)->assertRedirect('/alunos-duplicados');
         $this->assertFalse($this->studentExists($empty));
+    }
+
+    #[Test]
+    public function waiting_lists_the_empty_records_that_wait_for_the_pairs_with_a_class_and_never_another_organizations(): void
+    {
+        // Duas fichas com turma da mesma pessoa e duas vazias: as vazias esperam.
+        $this->enrolled($this->personal, $this->class, 'Maria Silva');
+        $this->enrolled($this->personal, $this->makeClass($this->personal, '7.º DT', [$this->owner->id => 'owner']), 'Maria Silva');
+        $waitingA = $this->unenrolled($this->personal, 'Maria Silva');
+        $waitingB = $this->unenrolled($this->personal, 'Maria Silva');
+        // Uma que entra no lote e uma sem gémea: não esperam.
+        [, $eligible] = $this->pair('Rita Matos');
+        $alone = $this->unenrolled($this->personal, 'Sozinho Fictício');
+        // Outra conta com a mesma situação: nunca aparece aqui.
+        [$other, $otherOrg] = $this->personalAccount('Outra Professora');
+        $this->enrolled($otherOrg, $this->makeClass($otherOrg, '5.º B', [$other->id => 'owner']), 'Maria Silva');
+        $this->enrolled($otherOrg, $this->makeClass($otherOrg, '5.º DT', [$other->id => 'owner']), 'Maria Silva');
+        $foreign = $this->unenrolled($otherOrg, 'Maria Silva');
+
+        $mine = $this->redundantProp();
+
+        $this->assertEqualsCanonicalizing([$waitingA->ulid, $waitingB->ulid], $mine['waiting']);
+        $this->assertEquals(2, $mine['excluded']['waiting_pairs']);
+        $this->assertNotContains($eligible->ulid, $mine['waiting']);
+        $this->assertNotContains($alone->ulid, $mine['waiting']);
+        $this->assertNotContains($foreign->ulid, $mine['waiting']);
+
+        $this->assertEquals([$foreign->ulid], $this->redundantProp($other, $otherOrg)['waiting']);
+    }
+
+    #[Test]
+    public function a_non_owner_gets_a_404_and_no_waiting_ulids(): void
+    {
+        $head = $this->plainUser('Responsável Fictício');
+        $teacher = $this->plainUser('Professor Fictício');
+        $school = $this->institution($head, [$teacher]);
+        $this->enrolled($school, $this->makeClass($school, '7.º B', [$teacher->id => 'owner']), 'Maria Silva');
+        $this->enrolled($school, $this->makeClass($school, '7.º C', [$teacher->id => 'owner']), 'Maria Silva');
+        $empty = $this->unenrolled($school, 'Maria Silva');
+
+        $response = $this->actAs($teacher, $school)->get('/alunos-duplicados');
+        $response->assertNotFound();
+        $this->assertStringNotContainsString($empty->ulid, (string) $response->getContent());
+
+        $this->assertEquals([$empty->ulid], $this->redundantProp($head, $school)['waiting']);
     }
 
     #[Test]
