@@ -25,6 +25,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.316.0] — 2026-12-21
+
+> **Exportação para o Inovar: colunas reconhecidas com rigor e associação manual.**
+
+### Alterado
+- Os cabeçalhos «Nível» e «Classificação» da grelha da escola são reconhecidos como coluna do nível e deixam de
+  bloquear a exportação. Essa coluna só é preenchida depois de o professor a confirmar.
+- A correspondência entre colunas e domínios ignora acentos, maiúsculas, espaços e pontuação. Continua a exigir
+  igualdade, sem aproximações.
+- Uma coluna sem correspondência inequívoca pode ser associada pelo professor a um domínio do perfil, ou marcada
+  «Não preencher esta coluna». A escolha é validada no servidor.
+
 ## [0.312.0] — 2026-12-21
 
 > **Exportação para o Inovar: o aviso de quem falta na grelha só conta os alunos inscritos.**
