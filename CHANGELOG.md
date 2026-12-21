@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.0] — 2026-12-21
+
+> **A assiduidade do relatório individual passa a dizer só as faltas.**
+
+### Alterado
+- **Uma frase:** «O aluno registou N faltas durante o período em análise.», «… registou uma falta…», «O aluno não
+  registou faltas…» ou «Não existem registos de assiduidade para o período em análise.». Deixam de aparecer o total de
+  presenças, o número de aulas e a referência às aulas sem assiduidade registada.
+- **Tabela:** só «Data» e «Faltas», por ordem cronológica, uma linha por data. A soma é o total da frase. Sem faltas
+  não há tabela.
+- **Relatórios já gravados ou finalizados:** apresentam-se da mesma forma no ecrã, na impressão, no PDF e no Word, sem
+  que nada do que está gravado seja reescrito. Um texto escrito pelo professor mantém-se tal como está.
+
+### Corrigido
+- No ecrã e na impressão, as datas do detalhe das aulas e da cronologia de registos aparecem em formato português.
+
+Sem migrações. A assiduidade registada, as regras de contagem e a avaliação não mudam.
+
 ## [0.325.0] — 2026-12-21
 
 > **Os relatórios impressos, em PDF e em Word deixam de ter falhas de paginação.**

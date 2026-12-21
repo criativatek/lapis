@@ -8,6 +8,7 @@ use App\Services\Documents\DocumentIdentity;
 use App\Services\Documents\SchoolLogoService;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportNotices;
+use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -293,7 +294,7 @@ class ReportDocumentBuilder
 
             $sections[] = [
                 'heading' => (string) ($section['heading'] ?? ''),
-                'blocks' => $this->blocks($section['body'] ?? null),
+                'blocks' => $this->blocks(StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false))),
                 'tables' => SectionTables::for((string) ($section['key'] ?? ''), $section['data'] ?? null),
             ];
         }
@@ -313,7 +314,7 @@ class ReportDocumentBuilder
             ->filter(fn (ReportSection $section) => $section->hasContent())
             ->map(fn (ReportSection $section) => [
                 'heading' => $section->heading,
-                'blocks' => $this->blocks($section->body),
+                'blocks' => $this->blocks(StudentAttendanceAbsences::body($section->key, $section->data, $section->body, $section->edited)),
                 'tables' => SectionTables::for($section->key, $section->data),
             ])
             ->values()

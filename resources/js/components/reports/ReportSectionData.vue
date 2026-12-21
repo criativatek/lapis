@@ -40,6 +40,14 @@ function decimal(value: unknown): string {
     return String(value).replace('.', ',');
 }
 
+/** «2026-09-15» → «15/09/2026», como nas exportações (SectionTables::readableDate()). */
+function readableDate(value: unknown): string {
+    const text = String(value ?? '');
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : text;
+}
+
 function percentage(value: unknown): string {
     const text = decimal(value);
 
@@ -266,7 +274,7 @@ const composedTables = computed<ComposedTable[]>(() => {
             </thead>
             <tbody>
                 <tr v-for="(row, index) in timelineRows" :key="index" class="border-b border-border/50 last:border-0 align-top">
-                    <td class="py-1.5 pr-3 whitespace-nowrap tabular-nums">{{ row.occurred_on }}</td>
+                    <td class="py-1.5 pr-3 whitespace-nowrap tabular-nums">{{ readableDate(row.occurred_on) }}</td>
                     <td v-if="timelineNames" class="py-1.5 pr-3">{{ row.student ?? '—' }}</td>
                     <td class="py-1.5 pr-3">{{ row.kind_label }}</td>
                     <td class="py-1.5">{{ row.description }}</td>
@@ -317,7 +325,7 @@ const composedTables = computed<ComposedTable[]>(() => {
             </thead>
             <tbody>
                 <tr v-for="(row, index) in classLessonRows" :key="index" class="border-b border-border/50 last:border-0">
-                    <td class="py-1.5 pr-3 whitespace-nowrap tabular-nums">{{ row.date }}</td>
+                    <td class="py-1.5 pr-3 whitespace-nowrap tabular-nums">{{ readableDate(row.date) }}</td>
                     <td class="py-1.5 pr-3">{{ row.context_label }}</td>
                     <td class="py-1.5 pr-3 text-right tabular-nums text-muted-foreground">{{ rowLessonNumber(row) }}</td>
                     <td class="py-1.5">

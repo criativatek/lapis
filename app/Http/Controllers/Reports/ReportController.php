@@ -709,11 +709,11 @@ class ReportController extends Controller
                 'heading' => (string) ($section['heading'] ?? ''),
                 'position' => (int) ($section['position'] ?? 0),
                 'included' => true,
-                'body' => $section['body'] ?? null,
+                'body' => StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false)),
                 // The same structure the .docx and the PDF are built from, so
                 // the screen renders a list as a list instead of printing the
                 // marker a composer wrote (§10, §37).
-                'blocks' => $this->documents->blocks($section['body'] ?? null),
+                'blocks' => $this->documents->blocks(StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false))),
                 'edited' => (bool) ($section['edited'] ?? false),
                 'can_restore' => false,
                 'has_content' => true,
@@ -729,10 +729,10 @@ class ReportController extends Controller
             'heading' => $section->heading,
             'position' => $section->position,
             'included' => $section->included,
-            'body' => $section->body,
+            'body' => $body = StudentAttendanceAbsences::body($section->key, $section->data, $section->body, $section->edited),
             // Structure for the preview; `body` stays the text the teacher
             // edits, and the textarea keeps showing exactly that.
-            'blocks' => $this->documents->blocks($section->body),
+            'blocks' => $this->documents->blocks($body),
             'edited' => $section->edited,
             'can_restore' => $section->canRestore(),
             'has_content' => $section->hasContent(),

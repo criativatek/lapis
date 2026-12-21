@@ -15,6 +15,7 @@ use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\Report;
+use App\Models\ReportSection;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -22,7 +23,10 @@ use App\Models\StudentIdentity;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Reporting\CreateReport;
+use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Reporting\Export\SectionTables;
+use App\Services\Reporting\FinalizeReport;
+use App\Services\Reporting\Narrative\Absence;
 use App\Services\Reporting\ReportCapabilities;
 use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 use App\Support\Entitlements\Entitlements;
@@ -31,6 +35,7 @@ use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -318,7 +323,7 @@ class ReportAttendanceTest extends TestCase
         $section = $this->sectionOf($report, SectionKey::StudentAttendance);
 
         $this->assertNotNull($section->body);
-        $this->assertStringContainsString('Não existem aulas lecionadas', $section->body);
+        $this->assertSame(StudentAttendanceAbsences::NO_RECORDS, $section->body);
     }
 
     // ------------------------------------- assiduidade individual: só as faltas
@@ -389,59 +394,55 @@ class ReportAttendanceTest extends TestCase
         $section = $this->studentAttendanceSection($enrollment);
 
         // Cada falta conta uma vez; a aula sem registo não é presença nem falta.
-        $this->assertSame(
-            ['recorded' => 6, 'present' => 2, 'absent' => 4, 'not_recorded' => 1],
-            $section->data['totals'],
-        );
-        $this->assertStringContainsString(
-            'Registaram-se duas presenças e quatro faltas em 6 aulas com assiduidade consolidada',
-            $section->body,
-        );
-        $this->assertStringContainsString('1 aula lecionada não tem assiduidade registada.', $section->body);
-        $this->assertStringNotContainsString('Sem faltas registadas', $section->body);
-        $this->assertStringNotContainsString('Sem registos de assiduidade', $section->body);
+        $this->assertSame('O aluno registou 4 faltas durante o período em análise.', $section->body);
 
         $tables = SectionTables::for(SectionKey::StudentAttendance->value, $section->data);
 
-        $this->assertCount(1, $tables);
-        $this->assertSame(['Data', 'Faltas', 'Disciplina e aula'], $tables[0]['headers']);
-        // Duas datas com falta (a mais recente primeiro): presenças e «sem registo» ficam de fora.
-        $this->assertCount(2, $tables[0]['rows']);
-        $this->assertSame('1', $tables[0]['rows'][0][1]);
-        $this->assertSame('3', $tables[0]['rows'][1][1]);
-        $this->assertStringContainsString('aulas 14, 15 e 16', $tables[0]['rows'][1][2]);
-        $this->assertStringContainsString('aula 17', $tables[0]['rows'][0][2]);
-        $this->assertStringNotContainsString('18', implode(' ', array_merge(...$tables[0]['rows'])));
-        $this->assertStringNotContainsString('20', $tables[0]['rows'][0][2].$tables[0]['rows'][1][2]);
+        // Duas datas com falta, por ordem cronológica; presenças e «sem registo» ficam de fora.
+        $this->assertSame([[
+            'caption' => null,
+            'headers' => ['Data', 'Faltas'],
+            'rows' => [[$this->dayOfFirstPeriod(3), '3'], [$this->dayOfFirstPeriod(7), '1']],
+        ]], $tables);
+        $this->assertSame(4, array_sum(array_column($tables[0]['rows'], 1)));
     }
 
-    #[Test]
-    public function a_report_saved_before_the_absence_table_shows_the_same_table_as_a_new_one(): void
+    private function dayOfFirstPeriod(int $offset): string
     {
-        $enrollment = $this->enrollment(6);
-        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
-        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
-        $this->consolidatedLesson($enrollment, 4, 9, 16, AttendanceStatus::Present);
-
-        $new = $this->studentAttendanceSection($enrollment)->data;
-
-        // O formato antigo: só `rows` e `totals`, sem `tables`.
-        $legacy = ['rows' => $new['rows'], 'totals' => $new['totals']];
-
-        $this->assertArrayNotHasKey('tables', $legacy);
-        $this->assertNotEmpty(collect($legacy['rows'])->firstWhere('status', 'present'));
-        $this->assertSame($new['tables'], StudentAttendanceAbsences::withTables(SectionKey::StudentAttendance->value, $legacy)['tables']);
-        $this->assertSame(
-            SectionTables::for(SectionKey::StudentAttendance->value, $new),
-            SectionTables::for(SectionKey::StudentAttendance->value, $legacy),
-        );
-        $this->assertCount(1, SectionTables::for(SectionKey::StudentAttendance->value, $legacy)[0]['rows']);
-        // Outras secções nunca são tocadas.
-        $this->assertSame($legacy, StudentAttendanceAbsences::withTables(SectionKey::ClassAttendance->value, $legacy));
+        return $this->asTenant(fn (): string => $this->period(1)->starts_on->copy()->addDays($offset)->format('d/m/Y'));
     }
 
     #[Test]
-    public function recorded_attendance_without_absences_says_no_absences_were_recorded(): void
+    public function one_absence_is_written_in_the_singular(): void
+    {
+        $enrollment = $this->enrollment(3);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 4, 9, 15, AttendanceStatus::Present);
+
+        $section = $this->studentAttendanceSection($enrollment);
+
+        $this->assertSame('O aluno registou uma falta durante o período em análise.', $section->body);
+        $this->assertSame([[$this->dayOfFirstPeriod(3), '1']], SectionTables::for(SectionKey::StudentAttendance->value, $section->data)[0]['rows']);
+    }
+
+    #[Test]
+    public function absences_outside_the_period_or_of_another_student_are_never_counted(): void
+    {
+        $enrollment = $this->enrollment(3);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        // Antes do início do período e muito depois do fim.
+        $this->consolidatedLesson($enrollment, -10, 9, 1, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 300, 9, 90, AttendanceStatus::Absent);
+        $this->consolidatedLesson($this->enrollment(4), 5, 9, 15, AttendanceStatus::Absent);
+
+        $section = $this->studentAttendanceSection($enrollment);
+
+        $this->assertSame('O aluno registou uma falta durante o período em análise.', $section->body);
+        $this->assertSame([[$this->dayOfFirstPeriod(3), '1']], SectionTables::for(SectionKey::StudentAttendance->value, $section->data)[0]['rows']);
+    }
+
+    #[Test]
+    public function recorded_attendance_without_absences_says_the_student_has_none(): void
     {
         $enrollment = $this->enrollment(4);
         $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Present);
@@ -449,9 +450,7 @@ class ReportAttendanceTest extends TestCase
 
         $section = $this->studentAttendanceSection($enrollment);
 
-        $this->assertStringContainsString('Registaram-se duas presenças e nenhuma falta em 2 aulas', $section->body);
-        $this->assertStringContainsString('Sem faltas registadas.', $section->body);
-        $this->assertStringNotContainsString('Sem registos de assiduidade', $section->body);
+        $this->assertSame('O aluno não registou faltas durante o período em análise.', $section->body);
         $this->assertSame([], SectionTables::for(SectionKey::StudentAttendance->value, $section->data));
     }
 
@@ -475,11 +474,123 @@ class ReportAttendanceTest extends TestCase
             ['recorded' => 0, 'present' => 0, 'absent' => 0, 'not_recorded' => 1],
             $section->data['totals'],
         );
-        $this->assertStringContainsString('Sem registos de assiduidade.', $section->body);
-        $this->assertStringContainsString('1 aula lecionada não tem assiduidade registada.', $section->body);
-        // Nunca fundida com «sem faltas»: não há faltas porque não há registo, não porque ninguém faltou.
-        $this->assertStringNotContainsString('Sem faltas registadas', $section->body);
+        // Nunca fundida com «não registou faltas».
+        $this->assertSame(StudentAttendanceAbsences::NO_RECORDS, $section->body);
         $this->assertSame([], SectionTables::for(SectionKey::StudentAttendance->value, $section->data));
+    }
+
+    // ------------------------------------------- relatórios gravados por versões anteriores
+
+    /**
+     * Um relatório como as versões anteriores o gravaram: frase com presenças e
+     * `rows`/`totals`, sem tabela (até à 0.322.0) ou com a de três colunas (0.323.0).
+     *
+     * @return array{0: Report, 1: array<string, mixed>}
+     */
+    private function legacyReport(): array
+    {
+        $enrollment = $this->enrollment(6);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 4, 9, 16, AttendanceStatus::Present);
+
+        $section = $this->studentAttendanceSection($enrollment);
+        $data = [
+            'rows' => $section->data['rows'],
+            'totals' => $section->data['totals'],
+            'tables' => [['caption' => 'Faltas por data', 'headers' => ['Data', 'Faltas', 'Disciplina e aula'], 'rows' => [['x', '2', 'y']]]],
+        ];
+        $body = 'Registaram-se uma presença e duas faltas em 3 aulas com assiduidade consolidada no 1.º Semestre.';
+
+        $this->asTenant(fn () => $section->update(['body' => $body, 'generated_body' => $body, 'data' => $data]));
+
+        return [$this->asTenant(fn (): Report => $section->report), $data];
+    }
+
+    private function exportedText(Report $report): string
+    {
+        return $this->asTenant(fn (): string => (string) json_encode(
+            array_column(app(ReportDocumentBuilder::class)->build($report->fresh())['sections'], null, 'heading')['Assiduidade'],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        ));
+    }
+
+    private function assertShowsOnlyAbsences(string $text): void
+    {
+        $this->assertStringContainsString('O aluno registou 2 faltas durante o período em análise.', $text);
+        $this->assertStringContainsString('["Data","Faltas"]', $text);
+        $this->assertStringContainsString('["'.$this->dayOfFirstPeriod(3).'","2"]', $text);
+        $this->assertStringNotContainsString('presença', $text);
+        $this->assertStringNotContainsString('Disciplina e aula', $text);
+        $this->assertStringNotContainsString($this->dayOfFirstPeriod(4), $text);
+    }
+
+    #[Test]
+    public function an_older_draft_and_signed_report_show_only_absences_without_rewriting_what_is_stored(): void
+    {
+        [$report, $data] = $this->legacyReport();
+        $stored = fn (): ReportSection => $this->asTenant(fn () => $report->sections()->where('key', SectionKey::StudentAttendance->value)->firstOrFail());
+        $before = $stored()->getAttributes();
+
+        $this->assertShowsOnlyAbsences($this->exportedText($report));
+        $this->assertSame($before, $stored()->getAttributes());
+
+        // Assinado agora: o documento guarda o que o ecrã mostrava.
+        $this->asTenant(fn () => app(FinalizeReport::class)->finalize($report->fresh(), $this->teacher));
+        $this->assertShowsOnlyAbsences($this->exportedText($report));
+
+        // Assinado por uma versão anterior: o documento antigo não é reescrito.
+        $finalized = $this->asTenant(fn (): Report => $report->fresh());
+        $document = (array) $finalized->document;
+
+        foreach ($document['sections'] as &$section) {
+            if ($section['key'] === SectionKey::StudentAttendance->value) {
+                $section['body'] = 'Registaram-se uma presença e duas faltas em 3 aulas com assiduidade consolidada.';
+                $section['data'] = $data;
+            }
+        }
+        unset($section);
+
+        DB::table('reports')->where('id', $finalized->id)->update(['document' => null]);
+        $finalized->forceFill(['document' => $document]);
+
+        $text = $this->asTenant(fn (): string => (string) json_encode(
+            app(ReportDocumentBuilder::class)->build($finalized),
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+        ));
+
+        $this->assertStringContainsString('O aluno registou 2 faltas durante o período em análise.', $text);
+        $this->assertStringNotContainsString('presença', $text);
+        $this->assertStringNotContainsString('Disciplina e aula', $text);
+    }
+
+    #[Test]
+    public function text_the_teacher_wrote_is_never_recomposed(): void
+    {
+        [$report] = $this->legacyReport();
+        $this->asTenant(fn () => $report->sections()->where('key', SectionKey::StudentAttendance->value)->firstOrFail()
+            ->update(['body' => 'Texto escrito pelo professor.', 'edited' => true]));
+
+        $this->assertStringContainsString('Texto escrito pelo professor.', $this->exportedText($report));
+    }
+
+    #[Test]
+    public function an_older_sentence_for_a_student_without_lessons_reads_as_no_records(): void
+    {
+        $this->assertSame(
+            StudentAttendanceAbsences::NO_RECORDS,
+            StudentAttendanceAbsences::body(SectionKey::StudentAttendance->value, null, Absence::noAttendance(), false),
+        );
+        // Sem contagens e com outra frase (avaliação intercalar) fica como está.
+        $this->assertSame(
+            Absence::noData('assiduidade'),
+            StudentAttendanceAbsences::body(SectionKey::StudentAttendance->value, null, Absence::noData('assiduidade'), false),
+        );
+        // O relatório de turma não muda.
+        $this->assertSame(
+            Absence::noAttendance(),
+            StudentAttendanceAbsences::body(SectionKey::ClassAttendance->value, null, Absence::noAttendance(), false),
+        );
     }
 
     // --------------------------------------------------- isolamento entre organizações
@@ -544,7 +655,7 @@ class ReportAttendanceTest extends TestCase
         // Nenhuma aula lecionada nesta turma nova — a mesma frase de
         // ausência de `StudentAttendanceComposer`, nunca um total emprestado
         // da organização de origem.
-        $this->assertStringContainsString('Não existem aulas lecionadas', $section->body);
+        $this->assertSame(StudentAttendanceAbsences::NO_RECORDS, $section->body);
         $this->assertNull($section->data);
     }
 }
