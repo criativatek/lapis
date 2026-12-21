@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionKey;
 use App\Models\Lesson;
 use App\Services\Reporting\Narrative\Grade;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 
 /**
  * A section's structured payload, turned into tables a renderer can lay out.
@@ -32,6 +33,8 @@ class SectionTables
      */
     public static function for(string $key, mixed $data): array
     {
+        $data = StudentAttendanceAbsences::withTables($key, $data);
+
         if (! is_array($data)) {
             return [];
         }

@@ -23,6 +23,7 @@ use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Reporting\CreateReport;
 use App\Services\Reporting\Export\SectionTables;
+use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 use App\Services\Reporting\ReportCapabilities;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -412,6 +413,31 @@ class ReportAttendanceTest extends TestCase
         $this->assertStringContainsString('aula 17', $tables[0]['rows'][0][2]);
         $this->assertStringNotContainsString('18', implode(' ', array_merge(...$tables[0]['rows'])));
         $this->assertStringNotContainsString('20', $tables[0]['rows'][0][2].$tables[0]['rows'][1][2]);
+    }
+
+    #[Test]
+    public function a_report_saved_before_the_absence_table_shows_the_same_table_as_a_new_one(): void
+    {
+        $enrollment = $this->enrollment(6);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 4, 9, 16, AttendanceStatus::Present);
+
+        $new = $this->studentAttendanceSection($enrollment)->data;
+
+        // O formato antigo: só `rows` e `totals`, sem `tables`.
+        $legacy = ['rows' => $new['rows'], 'totals' => $new['totals']];
+
+        $this->assertArrayNotHasKey('tables', $legacy);
+        $this->assertNotEmpty(collect($legacy['rows'])->firstWhere('status', 'present'));
+        $this->assertSame($new['tables'], StudentAttendanceAbsences::withTables(SectionKey::StudentAttendance->value, $legacy)['tables']);
+        $this->assertSame(
+            SectionTables::for(SectionKey::StudentAttendance->value, $new),
+            SectionTables::for(SectionKey::StudentAttendance->value, $legacy),
+        );
+        $this->assertCount(1, SectionTables::for(SectionKey::StudentAttendance->value, $legacy)[0]['rows']);
+        // Outras secções nunca são tocadas.
+        $this->assertSame($legacy, StudentAttendanceAbsences::withTables(SectionKey::ClassAttendance->value, $legacy));
     }
 
     #[Test]
