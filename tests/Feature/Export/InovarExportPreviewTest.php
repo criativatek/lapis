@@ -3,6 +3,7 @@
 namespace Tests\Feature\Export;
 
 use App\Models\Domain;
+use App\Models\EnrollmentStatus;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -323,6 +324,33 @@ class InovarExportPreviewTest extends TestCase
         if ($partial !== []) {
             $this->assertStringContainsString('cobertura parcial', implode(' ', $preview['summary']['warnings']));
         }
+    }
+
+    #[Test]
+    public function only_students_still_in_the_class_are_reported_as_missing_from_the_grid(): void
+    {
+        $numbers = $this->giveProcessNumbers();
+        $names = array_keys($numbers);
+        [$departed, $absent] = [$names[0], $names[1]];
+
+        // O primeiro aluno saiu da turma; o segundo continua inscrito. Nenhum
+        // dos dois tem linha na grelha da escola.
+        $this->asTenant(function () use ($departed): void {
+            SchoolClass::where('label', '7.º A')->firstOrFail()
+                ->enrollments()->with('student.identity')->get()
+                ->first(fn ($enrollment): bool => $enrollment->student->identity->display_name === $departed)
+                ->update(['status' => EnrollmentStatus::Left, 'left_on' => '2026-11-02']);
+        });
+
+        $roll = $numbers;
+        unset($roll[$departed], $roll[$absent]);
+
+        $warnings = implode(' ', $this->preview($this->gridFor($roll))['summary']['warnings']);
+
+        // Quem continua na turma e não tem linha é dito — leva nada.
+        $this->assertStringContainsString($absent, $warnings);
+        // Quem já saiu não é ruído no aviso.
+        $this->assertStringNotContainsString($departed, $warnings);
     }
 
     // ------------------------------------- 4. de onde vêm os resultados
