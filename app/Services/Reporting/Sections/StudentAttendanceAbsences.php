@@ -39,7 +39,7 @@ class StudentAttendanceAbsences
      */
     public static function table(array $rows): ?array
     {
-        /** @var array<string, array<string, array{label: string, numbers: list<int>, count: int}>> $byDate */
+        /** @var array<string, array<string, array{label: string, numbers: list<string>, count: int}>> $byDate */
         $byDate = [];
 
         foreach ($rows as $row) {
