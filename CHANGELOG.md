@@ -58,6 +58,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Artigos de ajuda «Gerir disciplinas», «Começar a utilizar o Lapispro», «Inscrever um aluno numa turma» e «Ciclo de
   vida da turma» atualizados; `docs/academic-structure.md` com o novo rótulo.
 
+## [0.325.0] — 2026-12-21
+
+> **Os relatórios impressos, em PDF e em Word deixam de ter falhas de paginação.**
+
+### Corrigido
+- PDF dos relatórios: as legendas das tabelas ficam à esquerda e acompanham a tabela; só as colunas numéricas se
+  alinham à direita; o cabeçalho de uma tabela não fica no fundo da página sem linhas; uma nota de rodapé longa já
+  não passa por baixo do número da página; a assinatura deixa de ir sozinha para uma folha nova.
+- Word dos relatórios: o timbre perde a caixa preta à volta; a numeração fica dentro da margem; o cabeçalho de uma
+  tabela segue com a primeira linha; a assinatura segue com o fim do conteúdo.
+- Impressão no navegador: a assinatura e a nota de rodapé seguem com o fim do conteúdo, e a dica para configurar a
+  identidade da escola deixa de sair no papel.
+
+Sem migrações. O conteúdo e os números dos relatórios não mudam.
+
 ## [0.324.0] — 2026-12-21
 
 > **Uma exportação intercalar para o Inovar fica registada como intercalar.**
