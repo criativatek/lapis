@@ -529,6 +529,17 @@ describe('evaluation-sheets/Show — imprimir e exportar', () => {
         expect(after!.attributes('href')).toBe(before);
     });
 
+    it('offers the conventional CSV as a discreet alternative with ?formato=convencional', () => {
+        const wrapper = mount(Show, { props: baseProps() });
+
+        const primary = wrapper.findAll('a').find((anchor) => anchor.text().includes('Excel em português'));
+        expect(primary!.attributes('href')).toBe('/classes/class-1/pauta-avaliacao/csv/period-1');
+
+        const alt = wrapper.findAll('a').find((anchor) => anchor.text().includes('CSV convencional'));
+        expect(alt).toBeDefined();
+        expect(alt!.attributes('href')).toBe('/classes/class-1/pauta-avaliacao/csv/period-1?formato=convencional');
+    });
+
     it('links to the grid for printing of the period being seen, keeping the moment, and leaves «Imprimir» as it was', () => {
         const wrapper = mount(Show, { props: baseProps() });
 

@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\EvaluationSheetExport;
 use App\Models\SchoolClass;
+use App\Services\Assessment\Export\CsvDialect;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\Export\EvaluationSheetXlsxWriter;
 use App\Services\Audit\AuditLog;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
@@ -38,11 +40,12 @@ class EvaluationSheetSnapshotExportController extends Controller
         protected AuditLog $audit,
     ) {}
 
-    public function csv(SchoolClass $class, EvaluationSheetExport $export): HttpResponse
+    public function csv(Request $request, SchoolClass $class, EvaluationSheetExport $export): HttpResponse
     {
-        $document = $this->documentFor($class, $export, 'csv');
+        $dialect = CsvDialect::fromQuery($request->query('formato') === null ? null : (string) $request->query('formato'));
+        $document = $this->documentFor($class, $export, 'csv', $dialect);
 
-        return response($this->csv->write($document), 200, [
+        return response($this->csv->write($document, $dialect), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="'.$document->fileStem().'.csv"',
         ]);
@@ -68,7 +71,7 @@ class EvaluationSheetSnapshotExportController extends Controller
      * prova de nada, e entregá-lo em Excel seria dar-lhe a aparência de uma
      * folha oficial (§13).
      */
-    protected function documentFor(SchoolClass $class, EvaluationSheetExport $export, string $format): EvaluationSheetDocument
+    protected function documentFor(SchoolClass $class, EvaluationSheetExport $export, string $format, ?CsvDialect $dialect = null): EvaluationSheetDocument
     {
         Gate::authorize('view', $class);
 
@@ -92,6 +95,7 @@ class EvaluationSheetSnapshotExportController extends Controller
             summary: "Pauta guardada de {$class->label} exportada em ".strtoupper($format).'.',
             properties: [
                 'format' => $format,
+                ...($dialect !== null ? ['csv_dialect' => $dialect->value] : []),
                 'source' => 'evaluation_sheet_snapshot',
                 'evaluation_sheet_export_ulid' => $export->ulid,
                 'scope' => $export->scope->value,
