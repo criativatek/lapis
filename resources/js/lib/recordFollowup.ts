@@ -98,6 +98,53 @@ export type Panorama = {
     };
 };
 
+/**
+ * «Registos neste período» na Evolução do aluno: os MESMOS cinco indicadores
+ * do Panorama, para um aluno — contados pelo mesmo contador no servidor.
+ */
+export type StudentIndicatorState = 'ok' | 'no_data' | 'not_applicable' | 'outside';
+
+export type StudentRecordIndicators = {
+    window: {
+        mode: 'period' | 'range' | 'year';
+        period: string | null;
+        from: string | null;
+        to: string | null;
+        label: string | null;
+        /** O período escolhido é só o que está em curso hoje (não foi escolhido). */
+        is_current: boolean;
+        needs_window: boolean;
+        problem: string | null;
+        periods: { ulid: string; label: string; starts_on: string; ends_on: string }[];
+    };
+    /** null enquanto não há janela («Escolha um período»). */
+    indicators: Record<PanoramaColumn, { state: StudentIndicatorState; count: number | null; href: string | null }> | null;
+    /** Entrou ou saiu durante a janela: só conta a parte em que esteve na turma. */
+    partial: boolean;
+    absence_days: number;
+    links: { panorama: string };
+};
+
+/**
+ * What one indicator says for one student: the number («0» is «nenhuma ocorrência
+ * registada»), or why there is none — never a «0» where nothing was read.
+ */
+export function studentIndicatorText(key: PanoramaColumn, indicator: { state: StudentIndicatorState; count: number | null }, absenceDays = 0): string {
+    if (indicator.state === 'not_applicable') {
+        return 'não aplicável';
+    }
+
+    if (indicator.state !== 'ok' || indicator.count === null) {
+        return 'sem informação';
+    }
+
+    if (indicator.count === 0) {
+        return key === 'absences' ? 'nenhuma falta registada' : 'nenhuma ocorrência registada';
+    }
+
+    return key === 'absences' ? `${absencesLabel(indicator.count)} · ${daysLabel(absenceDays)}` : occurrencesLabel(indicator.count);
+}
+
 export type Paginated<T> = {
     data: T[];
     current_page: number;

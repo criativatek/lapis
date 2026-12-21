@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.322.0] — 2026-12-21
+
+> **Registos do aluno na Evolução.** A página «Acompanhamento → Aluno» ganha o cartão «Registos neste período», com
+> os mesmos cinco indicadores do Panorama da turma, contados pelo mesmo contador e numa janela à escolha. Sem
+> migrações.
+
+### Adicionado
+- **Cartão «Registos neste período»:** TPC não realizados, faltas de material, atrasos, ocorrências disciplinares e
+  faltas de presença do aluno, na mesma ordem do Panorama (nunca por contagem, sem cores de «pior» nem
+  classificação). «0» diz «nenhuma ocorrência registada»; «sem informação» é nada lançado ou aluno fora da turma;
+  sem o módulo Aulas, as faltas são «não aplicáveis». As faltas mostram também os dias.
+- **Janela:** «Período» (por omissão o período em curso; sem nenhum, o cartão pede «Escolha um período» sem assumir),
+  «Ano letivo» ou «Intervalo». Usa parâmetros próprios (`reg_*`), que não tocam no período da avaliação.
+- **Datas:** cada número acima de zero abre as datas e os detalhes em Registos, com os diálogos e as permissões já
+  existentes; «Ver no Panorama da turma» abre a turma com a mesma janela.
+
+### Alterado
+- **Uma só regra de janela:** a resolução de «período / ano letivo / intervalo» passou para uma classe partilhada
+  (`FollowupWindowResolver`), usada por Registos e pela Evolução.
+- O cartão só existe com acesso ao módulo Registos, é carregado depois da página e nunca entra no contexto da IA nem
+  na impressão. A secção «Registos» (todos os registos da inscrição, sem janela) mantém-se como estava.
+
 ## [0.321.0] — 2026-12-21
 
 > **Panorama da turma com indicadores e ocorrências disciplinares.** O Panorama passa a mostrar, acima da tabela, uma
