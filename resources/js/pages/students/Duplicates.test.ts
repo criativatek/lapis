@@ -238,11 +238,11 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
         );
     });
 
-    it('lists each record with what is erased and what stays, all checked, before the pairs', () => {
+    it('lists each record with what is erased and what stays, all checked, after the pairs to review one by one', () => {
         const wrapper = mountRedundant();
         const text = wrapper.get('[data-testid="redundant-section"]').text();
 
-        expect(text).toContain('Registos repetidos sem turma nem dados');
+        expect(text).toContain('registos repetidos sem turma nem dados');
         expect(text).toContain('Apaga-se por união o código AL-e1');
         expect(text).toContain('fica o código AL-k1');
         expect(text).toContain('7.º A');
@@ -258,10 +258,9 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
         ).toBe(true);
         expect(
             wrapper
-                .get('[data-testid="redundant-section"]')
+                .get('[aria-labelledby="duplicates-suggested"]')
                 .element.compareDocumentPosition(
-                    wrapper.get('[aria-labelledby="duplicates-suggested"]')
-                        .element,
+                    wrapper.get('[data-testid="redundant-section"]').element,
                 ) & Node.DOCUMENT_POSITION_FOLLOWING,
         ).toBeTruthy();
     });
@@ -351,7 +350,7 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
         ).toBe('#duplicates-manual');
         expect(
             wrapper.get('[data-testid="redundant-sequence"]').text(),
-        ).toContain('1) una os pares com turma');
+        ).toContain('1) una primeiro os pares da secção 1');
         expect(
             wrapper
                 .get('[data-testid="redundant-sequence"] a')
@@ -382,5 +381,155 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
 
         expect(wrapper.find('[data-testid="redundant-excluded"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="redundant-merge"]').exists()).toBe(true);
+    });
+});
+
+describe('students/Duplicates — ordem de resolução', () => {
+    const owner = card('k1', 'Maria Fictícia', ['7.º A']);
+    const empties = ['e1', 'e2', 'e3'].map((id) => card(id, 'Maria Fictícia', []));
+    const second = card('k2', 'Maria Fictícia', ['7.º B']);
+    const pairOf = (a: StudentCard, b: StudentCard): DuplicatePair => ({
+        likeness: 'same',
+        a,
+        b,
+        keep: a.ulid,
+    });
+
+    // Um aluno com 2 fichas com turma e 2 vazias: 6 pares, 1 a rever.
+    const bigGroup: DuplicatePair[] = [
+        pairOf(owner, second),
+        pairOf(owner, empties[0]),
+        pairOf(owner, empties[1]),
+        pairOf(second, empties[0]),
+        pairOf(second, empties[1]),
+        pairOf(empties[0], empties[1]),
+    ];
+    // Um aluno com 1 ficha com turma e 1 vazia elegível: só pares do lote.
+    const lone = card('k9', 'Rui Fictício', ['8.º A']);
+    const loneEmpty = card('e9', 'Rui Fictício', []);
+    const onlyBatch = pairOf(lone, loneEmpty);
+
+    const redundant = (waiting: string[] = ['e2']) => ({
+        items: [
+            { absorbed: empties[0], kept: owner },
+            { absorbed: loneEmpty, kept: lone },
+        ],
+        truncated: false,
+        limit: 200,
+        waiting,
+    });
+
+    function mountOrdered(redundantProp: ReturnType<typeof redundant> | null = redundant()) {
+        return mount(Duplicates, {
+            props: {
+                q: '',
+                results: [],
+                duplicates: { pairs: [...bigGroup, onlyBatch], truncated: false },
+                ...(redundantProp ? { redundant: redundantProp } : {}),
+            },
+        });
+    }
+
+    it('orders the sections: review one by one, then the batch, then the other pairs, then manual', () => {
+        const wrapper = mountOrdered();
+        const html = wrapper.html();
+        const at = (needle: string) => html.indexOf(needle);
+
+        expect(wrapper.get('#duplicates-suggested').text()).toBe('1. Rever um a um');
+        expect(wrapper.get('#duplicates-redundant').text()).toContain('2. Regularizar em conjunto');
+        expect(at('id="duplicates-suggested"')).toBeLessThan(at('id="duplicates-redundant"'));
+        expect(at('id="duplicates-redundant"')).toBeLessThan(at('id="duplicates-others"'));
+        expect(at('id="duplicates-others"')).toBeLessThan(at('id="duplicates-manual"'));
+    });
+
+    it('shows only the pair to review and keeps every record visible', () => {
+        const wrapper = mountOrdered();
+        const list = wrapper.get('[data-testid="duplicates-list"]');
+
+        // Só o grupo com um par a rever está na secção 1.
+        expect(list.findAll('[data-testid="duplicate-pair"]')).toHaveLength(1);
+        // As 4 fichas (2 com turma, 2 vazias) continuam listadas, uma vez cada.
+        const cards = list.findAll('[data-testid="duplicate-card"]');
+
+        expect(cards).toHaveLength(4);
+        expect(cards.map((c) => c.text()).join(' ')).toContain('AL-e1');
+        expect(cards.map((c) => c.text()).join(' ')).toContain('AL-e2');
+        expect(cards.map((c) => c.text()).join(' ')).toContain('AL-k1');
+        expect(cards.map((c) => c.text()).join(' ')).toContain('AL-k2');
+        expect(list.findAll('[data-testid="duplicate-comparison"]')).toHaveLength(1);
+        expect(list.get('[data-testid="duplicate-review"]').attributes('href')).toBe(
+            '/alunos-duplicados/rever?keep=k1&absorb=k2',
+        );
+        expect(list.get('[data-testid="duplicate-collapsed-note"]').text()).toContain(
+            '2 ficha(s) sem turma nem dados deste aluno resolvem-se no lote',
+        );
+    });
+
+    it('expands the hidden pairs: the button count equals the pairs shown, and they stay usable', async () => {
+        const wrapper = mountOrdered();
+        const button = wrapper.get('[data-testid="duplicate-expand"]');
+
+        expect(button.text()).toBe('Mostrar todos os pares (6)');
+        expect(button.classes()).toContain('min-h-11');
+
+        await button.trigger('click');
+
+        const list = wrapper.get('[data-testid="duplicates-list"]');
+        const comparisons = list.findAll('[data-testid="duplicate-comparison"]');
+
+        expect(comparisons).toHaveLength(6);
+        expect(list.findAll('[data-testid="duplicate-card"]')).toHaveLength(4);
+        expect(list.findAll('[data-testid="duplicate-review"]')).toHaveLength(6);
+        expect(
+            list.findAll('[data-testid="duplicate-review"]')[1].attributes('href'),
+        ).toBe('/alunos-duplicados/rever?keep=k1&absorb=e1');
+
+        await list.findAll('[data-testid="duplicate-distinct"]')[2].trigger('click');
+
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/alunos-duplicados/diferentes',
+            { keep: 'k1', absorb: 'e2' },
+            expect.anything(),
+        );
+
+        await wrapper.get('[data-testid="duplicate-expand"]').trigger('click');
+
+        expect(list.findAll('[data-testid="duplicate-comparison"]')).toHaveLength(1);
+    });
+
+    it('puts groups with only batch pairs in a collapsed final section, still reachable', async () => {
+        const wrapper = mountOrdered();
+        const others = wrapper.get('[data-testid="duplicates-others"]');
+
+        expect(others.text()).toContain('Outros pares sugeridos (1)');
+        expect(others.find('[data-testid="duplicate-pair"]').exists()).toBe(false);
+
+        await others.get('[data-testid="duplicates-others-toggle"]').trigger('click');
+
+        expect(others.findAll('[data-testid="duplicate-pair"]')).toHaveLength(1);
+        expect(others.findAll('[data-testid="duplicate-card"]')).toHaveLength(2);
+        expect(others.get('[data-testid="duplicate-review"]').attributes('href')).toBe(
+            '/alunos-duplicados/rever?keep=k9&absorb=e9',
+        );
+        expect(others.find('[data-testid="duplicate-distinct"]').exists()).toBe(true);
+    });
+
+    it('hides nothing while the batch has not arrived', () => {
+        const wrapper = mountOrdered(null);
+
+        expect(wrapper.find('[data-testid="duplicates-others"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="duplicate-expand"]').exists()).toBe(false);
+        expect(wrapper.findAll('[data-testid="duplicate-pair"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="duplicate-comparison"]')).toHaveLength(7);
+        expect(wrapper.get('#duplicates-suggested').text()).toBe('Sugestões');
+    });
+
+    it('treats the waiting records as empty too, even though they are not in the batch', () => {
+        const wrapper = mountOrdered(redundant([]));
+
+        // Sem e2 em «waiting», os pares com e2 (e sem e1) passam a rever: k1/k2, k1/e2, k2/e2.
+        expect(
+            wrapper.get('[data-testid="duplicates-list"]').findAll('[data-testid="duplicate-comparison"]'),
+        ).toHaveLength(3);
     });
 });

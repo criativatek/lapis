@@ -34,6 +34,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   passa a indicar onde se revêem — na lista de pares ou, quando o par não é sugerido (por exemplo, com n.º de
   processo diferente), em «Escolher dois registos». Antes dizia só «uma a uma», sem dizer onde.
 
+### Alterado
+- **Possíveis alunos duplicados, por ordem de resolução:** «1. Rever um a um» mostra, por aluno, as fichas uma só vez e
+  apenas os pares em que nenhuma ficha é uma vazia que o lote resolve; os restantes pares ficam recolhidos («Mostrar todos
+  os pares (N)»). Segue-se «2. Regularizar em conjunto» (o lote, inalterado) e, no fim, «Outros pares sugeridos» com os
+  alunos que só têm pares do lote. Nada deixa de estar acessível, e enquanto o lote não chega não se esconde nada. O
+  servidor passa a indicar, só leitura, as fichas vazias que esperam pelas fichas com turma (`redundant.waiting`).
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo
