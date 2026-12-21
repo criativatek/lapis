@@ -450,6 +450,13 @@ arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
 
+**Percentagens mostradas: truncadas, nunca arredondadas.** A menção é atribuída
+ao valor normalizado sem arredondar; por isso toda a percentagem normalizada
+que se mostra ao lado de uma menção (ecrã, CSV, Excel, papel) é cortada à casa
+mostrada (`PercentageDisplay` em PHP, `truncatePercent` em TypeScript). Assim
+49,46 lê-se 49,4 e nunca 49,5, o limiar de «Suficiente». É só apresentação: o
+valor guardado, as bandas e o arredondamento da proposta não mudam.
+
 ### 6.3 Período e acumulado
 
 O âmbito (`ClassificationScope`) é `period` ou `accumulated`. O acumulado não é

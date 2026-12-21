@@ -127,7 +127,7 @@ class EvaluationSheetGridTest extends TestCase
         );
 
         $bare = $this->build($noDomains);
-        $this->assertSame(['78,5%', 'B', 'MB', 'Confirmada', ''], array_column($bare['blocks'][0]['rows'][0]['cells'], 'text'));
+        $this->assertSame(['78,4%', 'B', 'MB', 'Confirmada', ''], array_column($bare['blocks'][0]['rows'][0]['cells'], 'text'));
     }
 
     // ------------------------------------------------------------ calculated, proposed, decided
@@ -150,7 +150,7 @@ class EvaluationSheetGridTest extends TestCase
         $this->assertNull($proposed['detail']);
 
         $percentage = $this->cell($grid, 'Aluno Um', 'domain_result', 0);
-        $this->assertSame('81,3%', $percentage['text'], 'the calculated figure is never touched by the decision');
+        $this->assertSame('81,2%', $percentage['text'], 'the calculated figure is never touched by the decision');
         $this->assertNull($percentage['origin']);
     }
 
@@ -211,7 +211,7 @@ class EvaluationSheetGridTest extends TestCase
         $grid = $this->build(EvaluationSheetSample::live());
 
         $one = $this->cell($grid, 'Aluno Um', 'result');
-        $this->assertSame('78,5%', $one['text']);
+        $this->assertSame('78,4%', $one['text']);
         $this->assertSame('B', $one['detail']);
 
         $this->assertSame('70,0% *', $this->cell($grid, 'Aluno Um', 'domain_result', 1)['text']);

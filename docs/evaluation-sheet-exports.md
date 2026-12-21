@@ -42,6 +42,16 @@ Isto é fácil de partir por distração: bastaria o exportador chamar
 - `EvaluationSheetSnapshotExportTest` exercita a regra **e** verifica-a nas
   assinaturas dos ficheiros.
 
+## A percentagem no ficheiro é truncada, não arredondada
+
+A menção sai do valor normalizado SEM arredondar (limiares 19,5 / 49,5 / 69,5 /
+89,5). Se a percentagem se escrevesse arredondada, 49,46 leria-se «49,5» ao lado
+de «Insuficiente», e o ficheiro pareceria contradizer-se. Por isso o CSV, o
+texto da pauta em papel e as células numéricas do Excel (pauta e Quadro Síntese)
+mostram a percentagem normalizada **cortada** a uma casa (`PercentageDisplay`):
+49,46 sai 49,4. O valor guardado e a proposta não mudam; pesos e outras
+percentagens que não são resultados mantêm o seu formato.
+
 ## Uma forma, duas origens
 
 `EvaluationSheetDocument` é a forma partilhada. As colunas do ficheiro da pauta

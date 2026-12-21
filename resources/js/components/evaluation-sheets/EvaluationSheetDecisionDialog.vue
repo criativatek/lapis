@@ -11,7 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { CALCULATED_PROPOSAL, decisionHeading } from '@/lib/finalClassification';
-import { pct } from '@/lib/results';
+import { pct, truncatePercent } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type {
     EvaluationSheetDecisionScale,
@@ -140,7 +140,7 @@ const proposalBasis = computed(() => {
     const basis = props.student?.classification?.current_normalized_value ?? null;
     const standalone = props.student?.overall.normalized_value ?? null;
 
-    if (basis === null || standalone === null || Number(basis).toFixed(1) === Number(standalone).toFixed(1)) {
+    if (basis === null || standalone === null || truncatePercent(basis) === truncatePercent(standalone)) {
         return null;
     }
 
