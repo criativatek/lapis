@@ -35,7 +35,6 @@ use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -551,7 +550,6 @@ class ReportAttendanceTest extends TestCase
         }
         unset($section);
 
-        DB::table('reports')->where('id', $finalized->id)->update(['document' => null]);
         $finalized->forceFill(['document' => $document]);
 
         $text = $this->asTenant(fn (): string => (string) json_encode(
