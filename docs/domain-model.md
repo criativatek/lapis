@@ -515,6 +515,11 @@ Cada unidade temporal tem dois momentos (`SheetMomentKind`): intercalar e final.
 - O momento intercalar lê-se **só** da fotografia guardada. Sem fotografia,
   aparece vazio.
 - Uma fotografia nunca é recalculada.
+- Também conta como fotografia do momento a pauta guardada **com a exportação
+  para o Inovar** (`adapter = 'inovar'`, âmbito do período): lê-se só do
+  payload congelado e a interface diz «guardada com a exportação para o
+  Inovar». Por momento aparece uma só entrada, a mais recente em vigor
+  (versões substituídas ou anuladas ficam de fora, como em todo o lado).
 
 ### 6.6 Apreciação por domínio
 
@@ -534,8 +539,10 @@ decisão guardadas nessa unidade são a classificação final do ano e vivem na 
 anual (avaliação contínua)», já identificadas. Os domínios não mudam.
 
 As fotografias que o Quadro Síntese mostra (avaliações intercalares e pautas
-guardadas) são informativas. Nenhuma é fonte de uma exportação para o Inovar
-(§6.4, decisão de 2026-12-21).
+guardadas, incluindo as guardadas pela exportação para o Inovar) são
+informativas. Nenhuma é fonte de uma exportação para o Inovar (§6.4, decisão de
+2026-12-21): o Quadro Síntese e a linha temporal leem-nas, as fontes da
+exportação não.
 
 ### 6.8 O que é persistido e o que é calculado
 

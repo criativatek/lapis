@@ -93,6 +93,13 @@ resultados. Se a companheira falhar, falha tudo e nada fica a meio.
   inovar_export`): a pauta com ficheiro é a do período, a companheira é a
   acumulada. A ordem ficheiro/base de dados não mudou — o ficheiro é escrito
   primeiro e removido se o registo, a companheira ou o cabeçalho falharem.
+- **Um momento guardado pelo Inovar vê-se no Quadro Síntese e na linha
+  temporal.** A intercalar consolidada pela exportação aparece como as outras
+  fotografias, lida só do payload congelado e identificada («guardada com a
+  exportação para o Inovar»). É apenas informativa: nunca é fonte do que se
+  exporta ([product-direction §3.10](product-direction.md)). Se o mesmo momento
+  tem uma pauta própria e uma do Inovar, aparece uma só entrada (a versão em
+  vigor mais recente).
 - **A companheira nunca aparece solta.** O histórico lista momentos; cada um
   mostra as duas leituras, com as mesmas saídas (CSV, Excel, grelha para
   imprimir, e o ficheiro do Inovar na leitura que o tem).

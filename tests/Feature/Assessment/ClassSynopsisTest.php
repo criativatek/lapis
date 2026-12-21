@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Assessment;
 
+use App\Models\AssessmentMomentOrigin;
+use App\Models\AssessmentMomentStatus;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\Enrollment;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Services\Assessment\BuildClassSynopsis;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\DecideDomainAppreciation;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
@@ -140,6 +143,27 @@ class ClassSynopsisTest extends TestCase
         });
     }
 
+    /** A intercalar guardada SÓ pela exportação para o Inovar (adaptador `inovar`, com o cabeçalho do momento). */
+    private function keepInterimThroughInovar(int $sequence, string $on): void
+    {
+        $this->asTenant(function () use ($sequence, $on): void {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $period = $class->academicYear->periods()->where('sequence', $sequence)->firstOrFail();
+
+            app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
+                $class,
+                $period,
+                ClassificationScope::Period,
+                'Momento intercalar do '.$period->label,
+                Carbon::parse($on),
+                $this->teacher,
+                SheetMomentKind::Interim,
+                AssessmentMomentOrigin::InovarExport,
+                adapter: 'inovar',
+            );
+        });
+    }
+
     // ------------------------------------------------------------- cronologia
 
     #[Test]
@@ -195,6 +219,78 @@ class ClassSynopsisTest extends TestCase
 
         $this->assertTrue($interim['available']);
         $this->assertSame('91.302083', $interim['overall']['normalized_value']);
+    }
+
+    #[Test]
+    public function an_interim_saved_only_through_the_inovar_export_reads_from_its_frozen_payload(): void
+    {
+        $this->keepInterimThroughInovar(1, '2026-11-20');
+
+        $key = $this->keyFor(1, SheetMomentKind::Interim);
+        $moments = collect($this->synopsis()['moments'])->keyBy('key');
+
+        $this->assertSame('snapshot', $moments[$key]['source']);
+        $this->assertSame('inovar_export', $moments[$key]['snapshot']['origin']);
+        $this->assertFalse($moments[$key]['is_formal']);
+
+        $before = $this->reading($this->student($this->synopsis(), 'Carolina Nunes'), $key);
+        $this->assertTrue($before['available']);
+        $this->assertSame('91.302083', $before['overall']['normalized_value']);
+
+        // Os dados vivos mudam: o que foi guardado não se recalcula.
+        $this->asTenant(function (): void {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $period = $class->academicYear->periods()->where('sequence', 1)->firstOrFail();
+            $level = ScaleLevel::query()->where('scale_id', $class->profileVersion->scale_id)->orderBy('sequence')->firstOrFail();
+
+            app(DecideDomainAppreciation::class)->decide(
+                $class,
+                $period,
+                ClassificationScope::Period,
+                $this->enrollmentOf($class, 'Carolina Nunes'),
+                Domain::query()->where('name', 'Leitura')->firstOrFail(),
+                (int) $level->getKey(),
+                $this->teacher,
+            );
+        });
+
+        $after = $this->reading($this->student($this->synopsis(), 'Carolina Nunes'), $key);
+        $this->assertEquals($before['domains'], $after['domains']);
+        $this->assertSame($before['overall'], $after['overall']);
+    }
+
+    #[Test]
+    public function a_moment_with_a_plain_snapshot_and_an_inovar_sheet_appears_once_and_the_superseded_one_never(): void
+    {
+        $this->keepInterim(1, '2026-11-20');
+        $this->keepInterimThroughInovar(1, '2026-11-20');
+
+        $key = $this->keyFor(1, SheetMomentKind::Interim);
+        $interims = collect($this->synopsis()['moments'])->where('key', $key);
+
+        $this->assertCount(1, $interims, 'Uma entrada por momento.');
+        $this->assertSame('inovar_export', $interims->first()['snapshot']['origin'], 'A mais recente em vigor ganha.');
+
+        // Anulado o momento do Inovar, volta a valer a fotografia própria.
+        $this->asTenant(function (): void {
+            DB::table('assessment_moments')
+                ->where('origin', AssessmentMomentOrigin::InovarExport->value)
+                ->update(['status' => AssessmentMomentStatus::Annulled->value, 'annulled_at' => now(), 'annulment_reason' => 'teste']);
+        });
+
+        $moments = collect($this->synopsis()['moments'])->keyBy('key');
+        $this->assertSame('snapshot', $moments[$key]['snapshot']['origin']);
+    }
+
+    #[Test]
+    public function the_inovar_export_sources_never_read_the_saved_photographs(): void
+    {
+        foreach (glob(base_path('app/Services/Export/*.php')) ?: [] as $file) {
+            $code = (string) file_get_contents($file);
+
+            $this->assertStringNotContainsString('EvaluationSheetExport', $code, basename($file).' não pode ler pautas guardadas (§3.10).');
+            $this->assertStringNotContainsString('evaluation_sheet_exports', $code, basename($file));
+        }
     }
 
     #[Test]
