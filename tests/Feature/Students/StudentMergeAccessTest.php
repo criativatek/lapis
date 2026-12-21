@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentDistinction;
 use App\Models\User;
+use App\Services\Students\FindPossibleDuplicateStudents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -138,6 +139,29 @@ class StudentMergeAccessTest extends TestCase
     }
 
     // ------------------------------------------------------------ a lista
+
+    #[Test]
+    public function pairs_where_both_records_are_enrolled_come_first_and_survive_the_ceiling(): void
+    {
+        // Primeiro as fichas vazias repetidas (ids mais baixos), depois o par com turma nas duas.
+        foreach (['Ana Vaz', 'Bruno Reis'] as $name) {
+            $this->unenrolled($this->personal, $name);
+            $this->unenrolled($this->personal, $name);
+        }
+
+        $other = $this->makeClass($this->personal, '7.º A DT', [$this->owner->id => 'owner']);
+        $this->enrolled($this->personal, $this->class, 'Carla Melo');
+        $this->unenrolled($this->personal, 'Carla Melo');
+        $this->enrolled($this->personal, $other, 'Carla Melo');
+
+        $pairs = $this->pairs($this->owner, $this->personal);
+        $states = array_map(fn (array $pair): string => $pair['a']['enrollment_state'].'/'.$pair['b']['enrollment_state'], $pairs);
+
+        $this->assertCount(5, $pairs);
+        $this->assertSame('active/active', $states[0], 'O par com turma nas duas fichas vem primeiro.');
+        $this->assertSame(['none/none', 'none/none'], array_slice($states, -2), 'Os pares de fichas sem inscrição vêm no fim.');
+        $this->assertSame(300, FindPossibleDuplicateStudents::MAX_PAIRS, 'Uma turma importada quatro vezes cabe na lista.');
+    }
 
     #[Test]
     public function homonyms_are_suggested_but_never_merged_and_different_birth_dates_are_not_suggested(): void
