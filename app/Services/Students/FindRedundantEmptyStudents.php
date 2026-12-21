@@ -66,7 +66,10 @@ class FindRedundantEmptyStudents
      * nascimento que a gémea não tem: revisão um a um), `marked` («São alunos diferentes») e
      * `no_twin` (nenhuma gémea com turma).
      *
-     * @return array{items: list<array{absorbed: int, kept: int}>, truncated: bool, excluded: array{waiting_pairs: int, own_attributes: int, marked: int, no_twin: int}} ids de alunos
+     * `waiting`: os ids das fichas contadas em `waiting_pairs` (no máximo MAX_ITEMS), para a página
+     * saber que essas fichas se resolvem no lote depois de unidas as que têm turma.
+     *
+     * @return array{items: list<array{absorbed: int, kept: int}>, truncated: bool, excluded: array{waiting_pairs: int, own_attributes: int, marked: int, no_twin: int}, waiting: list<int>} ids de alunos
      */
     public function find(int $organizationId): array
     {
@@ -106,6 +109,7 @@ class FindRedundantEmptyStudents
         $marked = $this->marked($allEmpty);
         $excluded = ['waiting_pairs' => 0, 'own_attributes' => 0, 'marked' => 0, 'no_twin' => 0];
         $items = [];
+        $waiting = [];
 
         foreach ($withoutEnrollment as $key => $empties) {
             $twins = $withEnrollment[$key] ?? [];
@@ -123,6 +127,7 @@ class FindRedundantEmptyStudents
                     $excluded['no_twin']++;
                 } elseif (count($twins) > 1) {
                     $excluded['waiting_pairs']++;
+                    $waiting[] = (int) $empty->student_id;
                 } elseif (! $this->identityAllows($empty, $twins[0])) {
                     $excluded['own_attributes']++;
                 } else {
@@ -134,7 +139,9 @@ class FindRedundantEmptyStudents
         usort($items, fn (array $x, array $y): int => $x['absorbed'] <=> $y['absorbed']);
         $truncated = count($items) > self::MAX_ITEMS;
 
-        return ['items' => array_slice($items, 0, self::MAX_ITEMS), 'truncated' => $truncated, 'excluded' => $excluded];
+        sort($waiting);
+
+        return ['items' => array_slice($items, 0, self::MAX_ITEMS), 'truncated' => $truncated, 'excluded' => $excluded, 'waiting' => array_slice($waiting, 0, self::MAX_ITEMS)];
     }
 
     /**
@@ -182,6 +189,23 @@ class FindRedundantEmptyStudents
             ->filter(fn (array $item): bool => isset($cards[$item['absorbed']], $cards[$item['kept']]))
             ->map(fn (array $item): array => ['absorbed' => $cards[$item['absorbed']], 'kept' => $cards[$item['kept']]])
             ->all());
+    }
+
+    /**
+     * Os ulids de alunos da organização (nunca de outra), pela ordem dos ids.
+     *
+     * @param  list<int>  $ids
+     * @return list<string>
+     */
+    public function ulids(int $organizationId, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        return array_values(Student::query()->withoutGlobalScope('organization')
+            ->where('organization_id', $organizationId)->whereIn('id', $ids)
+            ->orderBy('id')->pluck('ulid')->all());
     }
 
     /** (c): o que a ficha tem, a gémea tem igual — e nunca uma fotografia. */

@@ -42,6 +42,16 @@ Isto é fácil de partir por distração: bastaria o exportador chamar
 - `EvaluationSheetSnapshotExportTest` exercita a regra **e** verifica-a nas
   assinaturas dos ficheiros.
 
+## A percentagem no ficheiro é truncada, não arredondada
+
+A menção sai do valor normalizado SEM arredondar (limiares 19,5 / 49,5 / 69,5 /
+89,5). Se a percentagem se escrevesse arredondada, 49,46 leria-se «49,5» ao lado
+de «Insuficiente», e o ficheiro pareceria contradizer-se. Por isso o CSV, o
+texto da pauta em papel e as células numéricas do Excel (pauta e Quadro Síntese)
+mostram a percentagem normalizada **cortada** a uma casa (`PercentageDisplay`):
+49,46 sai 49,4. O valor guardado e a proposta não mudam; pesos e outras
+percentagens que não são resultados mantêm o seu formato.
+
 ## Uma forma, duas origens
 
 `EvaluationSheetDocument` é a forma partilhada. As colunas do ficheiro da pauta
@@ -49,6 +59,16 @@ atual e as do momento guardado são **as mesmas de propósito**: um professor qu
 junte os dois num mesmo livro está a comparar dois momentos, e colunas
 desalinhadas tornariam isso adivinhação. O que nunca se cruza são as origens —
 `fromLiveSheet()` e `fromSnapshot()`.
+
+**Dois formatos de CSV.** O CSV abre-se por duplo clique no Excel em português, por
+isso o formato de omissão usa `;` como separador de campos e `,` como separador
+decimal (`CsvDialect::Portuguese`). O CSV convencional — `,` entre campos e `.`
+nas casas decimais — continua disponível com `?formato=convencional`
+(`CsvDialect::Conventional`), em ambas as rotas (`evaluation-sheets.csv` e
+`evaluation-sheets.snapshot.csv`); qualquer outro valor cai no formato de
+omissão. **Só muda a formatação, nunca os valores** (percentagens e valor na
+escala têm os mesmos dígitos); o BOM e o nome do ficheiro são os mesmos. A
+auditoria regista o dialeto em `csv_dialect`. O motor de cálculo não é tocado.
 
 No ficheiro, a **proposta** e a **decisão** têm colunas separadas. Num CSV não há
 negrito nem itálico, e a distinção que o ecrã faz pela tipografia só a estrutura

@@ -7,6 +7,8 @@
  * Uma segunda conta no browser seria uma segunda opinião sobre um número que já tem uma.
  */
 
+import { truncatePercent } from '@/lib/results';
+
 export type Level = { code: string | null; label: string | null; sequence: number | null; is_negative: boolean | null };
 
 export type Basis = { kind: 'live' | 'frozen'; label: string; as_of: string | null };
@@ -100,13 +102,13 @@ export type Comparison = {
     explanations: Array<{ key: string; title: string; text: string }>;
 };
 
-/** «62,0%» — one decimal, comma; «—» for an absence, never a zero. */
+/** «62,0%» — one decimal CUT, not rounded (so it never reaches a band it did not), comma; «—» for an absence, never a zero. */
 export function percent(value: string | null | undefined): string {
     if (value === null || value === undefined || value === '') {
         return '—';
     }
 
-    return `${Number(value).toFixed(1).replace('.', ',')}%`;
+    return `${truncatePercent(value).replace('.', ',')}%`;
 }
 
 /** «+8,5 p.p.» — percentage POINTS: the difference of two percentages is not a percentage. */
