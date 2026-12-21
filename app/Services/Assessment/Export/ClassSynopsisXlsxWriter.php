@@ -536,6 +536,12 @@ class ClassSynopsisXlsxWriter
         $this->text($sheet, 3, $row, $domainName);
         $this->text($sheet, 4, $row, $unitLabel);
 
+        // VAZIO NÃO É ZERO: sem cotação possível nada foi contabilizado, e as
+        // células de pontos, percentagem e peso ficam vazias (§13.3).
+        if (! $this->hasPoints($possible)) {
+            return;
+        }
+
         // PONTOS COMO NÚMEROS. Uma cotação soma-se e compara-se — ao contrário
         // de um nível, que é uma menção e não uma quantidade.
         foreach ([[5, $earned], [6, $possible]] as [$column, $value]) {
@@ -613,15 +619,22 @@ class ClassSynopsisXlsxWriter
                 // OS PONTOS AO LADO DA PERCENTAGEM. É a cotação, e não o
                 // resultado, que diz quanto um elemento pesa no acumulado do
                 // ano — e é isso que a folha «Desempenho acumulado» soma.
+                // VAZIO NÃO É ZERO: um elemento a que o aluno faltou, ou em que
+                // nada foi contabilizado, não tem cotação possível — pontos e
+                // percentagem ficam vazios, e não «0,00 / 0,00».
+                $counted = $this->hasPoints($result['points_possible'] ?? null);
+
                 foreach ([[11, $result['points_earned'] ?? null], [12, $result['points_possible'] ?? null]] as [$column, $value]) {
-                    if ($value === null) {
+                    if ($value === null || ! $counted) {
                         continue;
                     }
 
                     $sheet->setCellValue([$column, $row], (float) $value);
                     $sheet->getStyle([$column, $row])->getNumberFormat()->setFormatCode('0.00');
                 }
-                $this->percentage($sheet, 13, $row, $result['normalized_value'] ?? null);
+                if ($counted) {
+                    $this->percentage($sheet, 13, $row, $result['normalized_value'] ?? null);
+                }
                 $this->text($sheet, 14, $row, (string) ($result['level']['code'] ?? $result['level']['label'] ?? ''));
                 $this->text($sheet, 15, $row, (string) $result['state_label']);
 
@@ -988,6 +1001,12 @@ class ClassSynopsisXlsxWriter
 
         $sheet->setCellValueExplicit([$column, $row], $value, DataType::TYPE_STRING);
         $sheet->getStyle([$column, $row])->getAlignment()->setWrapText(true);
+    }
+
+    /** Há cotação possível? Zero ou nulo quer dizer que nada foi contabilizado. */
+    protected function hasPoints(mixed $possible): bool
+    {
+        return is_numeric($possible) && (float) $possible > 0.0;
     }
 
     protected function percentage(Worksheet $sheet, int $column, int $row, mixed $value, bool $normalized = true): void

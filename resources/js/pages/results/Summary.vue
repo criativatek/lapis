@@ -102,6 +102,8 @@ const props = defineProps<{
     scaleBands: { code: string; label: string; sequence: number; is_negative: boolean }[];
     /** Whether this organization's plan includes the INOVAR export. */
     canExportToInovar: boolean;
+    /** O período em curso (o que contém hoje; senão o último iniciado) — onde a Pauta exporta para o INOVAR. */
+    inovarPeriodUlid?: string | null;
     /** Whether the Relatório do aluno is reachable — presentation only (§14). */
     canViewStudentProgress: boolean;
     /** Se este professor pode concluir o ano num domínio — apresentação (§8.2). */
@@ -708,8 +710,9 @@ function proposalText(proposal: Proposal | undefined): string {
                     <!-- Only where the capability is there: a school that never
                          uses INOVAR never meets this. -->
                     <Link
-                        v-if="canExportToInovar && periods.length"
-                        :href="`/classes/${schoolClass.ulid}/exports/inovar/${periods[periods.length - 1].ulid}`"
+                        v-if="canExportToInovar && inovarPeriodUlid"
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/${inovarPeriodUlid}`"
+                        data-testid="inovar-export-link"
                         class="text-primary hover:underline"
                     >
                         Exportar para INOVAR →

@@ -14,7 +14,7 @@ import { decidedScaleNote } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
 import { ACCUMULATED, ACCUMULATED_EXPLANATION, ACCUMULATED_LONG } from '@/lib/readings';
 import type { RectificationReasonOption, RectificationScale, RectificationState } from '@/lib/rectification';
-import { truncatePercent } from '@/lib/results';
+import { pct } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import { statusToneClasses } from '@/lib/statusTone';
@@ -104,12 +104,6 @@ function basePath(periodUlid?: string): string {
     const period = periodUlid ?? selectedPeriod.value?.ulid ?? '';
 
     return `/classes/${props.schoolClass.ulid}/classifications/${period}`;
-}
-
-// The period's own weighted average, as Resultados prints it. "—" for a null (no
-// computable result), never 0.
-function pct(value: string | null): string {
-    return value === null ? '—' : `${truncatePercent(value)}%`;
 }
 
 // «15.000» stored is «15» read; «15.500» stays «15,5». Never string surgery on

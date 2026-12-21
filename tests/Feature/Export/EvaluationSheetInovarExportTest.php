@@ -712,6 +712,51 @@ class EvaluationSheetInovarExportTest extends TestCase
     }
 
     #[Test]
+    public function an_interim_export_keeps_the_level_off_by_default_and_is_recorded_as_interim(): void
+    {
+        $this->decideLevels('4');
+        $grid = $this->gridWithALevelColumn();
+
+        // O período já acabou: num final, o nível viria ligado.
+        $this->travelTo(Carbon::parse(self::AFTER_THE_PERIOD));
+
+        $upload = $this->actingAs($this->teacher)->post($this->base().'?momento=interim', [
+            'template' => UploadedFile::fake()->createWithContent('grelha.xls', (string) file_get_contents($grid['path'])),
+        ]);
+        $preparation = $this->preparation($upload);
+
+        $this->assertSame('interim', $preparation['moment']);
+        $this->assertFalse($preparation['level']['default_include']);
+        $this->assertNotSame([], $preparation['level']['candidates']);
+
+        // O ecrã seguinte devolve o momento e o default do nível, sem mexer.
+        $this->confirm($this->token($upload), [
+            'include_level' => $preparation['level']['default_include'],
+            'moment' => $preparation['moment'],
+        ])->assertRedirect();
+
+        $export = $this->latestExport();
+        $sheet = $this->storedSheet($export);
+
+        $this->assertSame(['3', '4', '5'], [
+            $sheet->getCell('I4')->getValue(),
+            $sheet->getCell('I5')->getValue(),
+            $sheet->getCell('I6')->getValue(),
+        ]);
+
+        $this->asTenant(function () use ($export): void {
+            $event = AuditEvent::where('event', 'evaluation-sheet.inovar.exported')->firstOrFail();
+            $this->assertFalse($event->properties['level_included']);
+
+            $moment = AssessmentMoment::query()
+                ->where('period_sheet_id', $export->getKey())
+                ->orWhere('accumulated_sheet_id', $export->getKey())
+                ->firstOrFail();
+            $this->assertSame('interim', $moment->kind->value);
+        });
+    }
+
+    #[Test]
     public function the_payload_records_the_reading_that_was_written(): void
     {
         $grid = $this->grid();

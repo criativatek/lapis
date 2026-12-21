@@ -41,8 +41,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   do ano letivo («Um perfil pertence a um ano letivo: primeiro o ano letivo.»).
 - **Ano letivo:** o primeiro ano da organização nasce «Ativo» (o seletor continua a permitir mudar; os seguintes nascem
   em rascunho) e o formulário traz o ano escolar habitual como valores iniciais — 1 de setembro a 31 de agosto, dois
-  semestres separados no fim de janeiro — a confirmar com o calendário da escola. Ao guardar, enquanto não houver disciplinas, o aviso oferece «Seguinte: disciplinas →». Os avisos podem agora
-  trazer um botão de ação.
+  semestres separados no fim de janeiro, a confirmar com o calendário da escola. Ao guardar, enquanto não houver
+  disciplinas, o aviso oferece «Seguinte: disciplinas →». Os avisos podem agora trazer um botão de ação.
 - **Disciplinas:** o estado vazio tem «Adicionar a primeira disciplina», a página mostra a ajuda «Gerir disciplinas» e,
   depois da primeira disciplina e enquanto não houver turmas, a ligação «Criar a primeira turma →». O código passa a ser
   opcional: vazio, é gerado a partir do nome (PORT, EF, TIC…) e, havendo outro igual na organização, ganha um número
@@ -57,6 +57,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Documentação
 - Artigos de ajuda «Gerir disciplinas», «Começar a utilizar o Lapispro», «Inscrever um aluno numa turma» e «Ciclo de
   vida da turma» atualizados; `docs/academic-structure.md` com o novo rótulo.
+
+## [0.324.0] — 2026-12-21
+
+> **Uma exportação intercalar para o Inovar fica registada como intercalar.**
+
+### Corrigido
+- Exportação intercalar para o Inovar: carregar a grelha no separador intercalar mantinha o ecrã e o registo como
+  exportação final, com a coluna do nível ligada por omissão. Passa a ficar intercalar, com o nível desligado. O
+  conteúdo das menções não muda.
+- Numa turma arquivada, a Pauta e a exportação para o Inovar dizem que a turma está arquivada e que se reativa para
+  guardar ou consolidar, em vez de tratarem o professor como observador.
+- No Quadro Síntese, «Exportar para INOVAR» abre a Pauta do período em curso, e não o último período do ano.
+- Excel do Quadro Síntese: um elemento sem nada contabilizado (por exemplo, por falta) e uma unidade sem elementos
+  ficam com as células vazias, e não com zeros.
+- A data de fim do período na exportação para o Inovar e as percentagens das Classificações aparecem no formato
+  português.
+- Restauro de uma cópia: quando o momento consolidado de um relatório é de outra turma, a pré-visualização avisa que o
+  relatório fica sem base, como já fazia quando o momento não vinha no ficheiro.
 
 ## [0.323.0] — 2026-12-21
 

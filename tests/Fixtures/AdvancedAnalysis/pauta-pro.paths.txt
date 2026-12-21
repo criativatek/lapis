@@ -1,5 +1,6 @@
 canConsolidate
 canExportToInovar
+classArchived
 decision.classifies_by_level
 decision.label
 decision.levels[].code

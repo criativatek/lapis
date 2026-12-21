@@ -92,6 +92,15 @@ function decisionCell(wrapper: ReturnType<typeof mountWith>) {
     return cell;
 }
 
+describe('classifications/Show — a média do período', () => {
+    it('lê-se com vírgula e truncada a uma casa, nunca com ponto', () => {
+        const wrapper = mountWith(null, true);
+
+        expect(wrapper.text()).toContain('78,0%');
+        expect(wrapper.text()).not.toContain('78.0%');
+    });
+});
+
 describe('classifications/Show — a decisão lê-se na escala em que foi tomada', () => {
     it('um valor decidido em percentagem lê-se «65%» e nunca «65» numa coluna de nível', () => {
         const wrapper = mountWith(
