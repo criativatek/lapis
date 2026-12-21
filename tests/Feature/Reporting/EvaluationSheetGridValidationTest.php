@@ -14,6 +14,7 @@ use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Assessment\BuildEvaluationSheet;
+use App\Services\Assessment\Export\CsvDialect;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\Export\EvaluationSheetXlsxWriter;
@@ -149,7 +150,7 @@ class EvaluationSheetGridValidationTest extends TestCase
     private function csvOf(EvaluationSheetDocument $document): array
     {
         $handle = fopen('php://temp', 'r+');
-        fwrite($handle, substr((new EvaluationSheetCsvWriter)->write($document), strlen(EvaluationSheetCsvWriter::BOM)));
+        fwrite($handle, substr((new EvaluationSheetCsvWriter)->write($document, CsvDialect::Conventional), strlen(EvaluationSheetCsvWriter::BOM)));
         rewind($handle);
 
         $rows = [];

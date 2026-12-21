@@ -247,7 +247,7 @@ class ReportsTest extends TestCase
         // BOM UTF-8 à cabeça, para o Excel abrir os acentos bem.
         $this->assertStringStartsWith("\xEF\xBB\xBF", $body);
 
-        $this->assertStringContainsString('Nº,Aluno', $body);
+        $this->assertStringContainsString('Nº;Aluno', $body);
         $this->assertStringContainsString('Carolina Nunes', $body);
 
         // Todos os domínios do perfil, com o quantitativo e com as duas metades
@@ -314,6 +314,30 @@ class ReportsTest extends TestCase
         $this->assertStringContainsString('Oralidade — Percentagem', $body);
         $this->assertStringContainsString('Global — Valor na escala', $body);
         $this->assertStringContainsString('Avisos de cobertura', $body);
+    }
+
+    #[Test]
+    public function the_csv_defaults_to_semicolons_and_decimal_commas_and_keeps_the_conventional_one_on_request(): void
+    {
+        [$classUlid, $periodUlid] = $this->seedWithOneConfirmedGrade();
+        $teacher = $this->teacher();
+        $url = "/classes/{$classUlid}/pauta-avaliacao/csv/{$periodUlid}";
+
+        $portuguese = (string) $this->actingAs($teacher)->get($url)->assertOk()->getContent();
+        $this->assertStringStartsWith("\xEF\xBB\xBF", $portuguese);
+        $this->assertStringContainsString('Nº;Aluno;', $portuguese);
+        $this->assertSame(1, preg_match('/(^|;)\d+,\d(;|\r?\n)/m', $portuguese), 'Percentagem com vírgula decimal.');
+        $this->assertSame(0, preg_match('/(^|;)\d+\.\d(;|\r?\n)/m', $portuguese));
+
+        $conventional = (string) $this->actingAs($teacher)->get($url.'?formato=convencional')->assertOk()->getContent();
+        $this->assertStringContainsString('Nº,Aluno,', $conventional);
+        $this->assertSame(1, preg_match('/(^|,)\d+\.\d(,|\r?\n)/m', $conventional), 'Percentagem com ponto decimal.');
+
+        // Só a formatação muda: o mesmo ficheiro, outro dialeto.
+        $this->assertSame(
+            str_getcsv(substr($conventional, 3), ',', '"', '')[0],
+            str_getcsv(substr($portuguese, 3), ';', '"', '')[0],
+        );
     }
 
     #[Test]

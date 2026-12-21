@@ -34,6 +34,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   a uma casa decimal, em vez de arredondadas. Um 49,46 % aparece como 49,4 % ao lado de «Insuficiente», e não como
   49,5 %. O cálculo, as bandas da escala e os valores guardados não mudam.
 
+## [0.314.0] — 2026-12-21
+
+> **O CSV da Pauta abre bem no Excel em português.**
+
+### Alterado
+- O CSV da Pauta de Avaliação, da pauta atual e das pautas guardadas, passa a usar o ponto e vírgula como separador
+  e a vírgula decimal, para abrir com duplo clique no Excel em português. Os valores não mudam.
+- O formato convencional, com vírgula como separador e ponto decimal, continua disponível como alternativa
+  («CSV convencional (separador vírgula)»).
+
 ## [0.313.0] — 2026-12-21
 
 > **Alunos repetidos: a página dos possíveis duplicados por ordem de resolução.** Sem migrações; as regras de união,
