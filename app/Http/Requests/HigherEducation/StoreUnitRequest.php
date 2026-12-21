@@ -13,6 +13,9 @@ class StoreUnitRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return ['academic_year' => ['required', 'string', new BelongsToCurrentOrganization(AcademicYear::class, 'ulid')], 'name' => ['required', 'string', 'max:120'], 'code' => ['nullable', 'string', 'max:32'], 'label' => ['required', 'string', 'max:64']];

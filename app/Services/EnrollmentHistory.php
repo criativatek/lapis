@@ -68,6 +68,11 @@ class EnrollmentHistory
         // Alerta à 3.ª ocorrência e a declaração «Registado no Inovar»: só
         // existem porque houve registos, e são história como eles.
         'record_followup_cases' => 'acompanhamento dos registos',
+        // Ensino superior (experimental): notas das provas, melhorias e tentativas de
+        // exame são avaliação real, como `student_item_scores` — prendem a inscrição.
+        'higher_education_component_scores' => 'classificações das provas',
+        'higher_education_improvements' => 'melhorias registadas',
+        'higher_education_exam_attempts' => 'tentativas de exame',
     ];
 
     /**
@@ -163,7 +168,7 @@ class EnrollmentHistory
             }
         }
 
-        return array_values($found);
+        return $found;
     }
 
     /**

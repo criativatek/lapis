@@ -58,6 +58,29 @@ class HigherEducationWorkflowTest extends TestCase
         $outsider = User::factory()->create(['name' => 'Docente Teste Exterior']);
         $organization->members()->attach($outsider, ['joined_at' => now()]);
         $this->actAs($outsider, $organization)->get("/superior/unidades/{$higherClass->ulid}")->assertForbidden();
+        // E também não escreve: nem estudantes, nem regime, nem classificações.
+        $this->actAs($outsider, $organization)->post("/superior/unidades/{$higherClass->ulid}/estudantes", ['name' => 'Estudante Intruso'])->assertForbidden();
+        $this->actAs($outsider, $organization)->post("/superior/unidades/{$higherClass->ulid}/regime/modelo")->assertForbidden();
+        $this->actAs($outsider, $organization)->put("/superior/unidades/{$higherClass->ulid}/classificacoes", ['scores' => [], 'improvements' => []])->assertForbidden();
+    }
+
+    #[Test]
+    public function a_regime_with_a_weight_that_is_not_a_number_or_that_does_not_add_up_is_refused_with_a_message(): void
+    {
+        [$teacher, $organization] = $this->personalAccount('Docente Teste Regime');
+        $this->grant($organization, $teacher);
+        $this->actAs($teacher, $organization)->post('/superior/anos', ['label' => '2026/2027 Superior', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31']);
+        $year = $this->inTenant($organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
+        $this->actAs($teacher, $organization)->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'label' => 'Turma Teste']);
+        $class = $this->inTenant($organization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
+        $regime = fn (string $first, string $second): array => ['global_minimum' => '9.50', 'improvement_max' => '1.50', 'exam_minimum' => '9.50', 'exam_max_score' => '20.00', 'portfolio_cap' => '5.00', 'criteria' => [], 'components' => [
+            ['label' => 'PE1', 'weight' => $first, 'minimum_value' => '8.00', 'minimum_base' => '20.00', 'max_score' => '20.00', 'allows_portfolio' => false],
+            ['label' => 'PE2', 'weight' => $second, 'minimum_value' => '8.00', 'minimum_base' => '20.00', 'max_score' => '20.00', 'allows_portfolio' => false],
+        ]];
+
+        $this->actAs($teacher, $organization)->put("/superior/unidades/{$class->ulid}/regime", $regime('abc', '50.00'))->assertSessionHasErrors('components.0.weight');
+        $this->actAs($teacher, $organization)->put("/superior/unidades/{$class->ulid}/regime", $regime('60.00', '50.00'))->assertSessionHasErrors('components');
+        $this->actAs($teacher, $organization)->put("/superior/unidades/{$class->ulid}/regime", $regime('60.00', '40.00'))->assertSessionHasNoErrors();
     }
 
     private function grant($organization, User $operator): void

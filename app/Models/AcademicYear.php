@@ -25,6 +25,8 @@ use Illuminate\Support\Carbon;
  * @property AcademicYearStatus $status
  * @property string $country_code
  * @property string|null $region_code
+ * @property EducationLevel $education_level
+ * @property string|null $institution_name
  * @property Carbon|null $closed_at
  * @property int|null $closed_by
  */

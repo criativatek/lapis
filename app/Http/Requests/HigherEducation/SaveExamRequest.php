@@ -12,6 +12,9 @@ class SaveExamRequest extends FormRequest
         return true;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function rules(): array
     {
         return ['enrollment' => [$this->isMethod('post') ? 'required' : 'sometimes', 'string'], 'season' => [$this->isMethod('post') ? 'required' : 'sometimes', Rule::in(['normal', 'appeal', 'special'])], 'taken_on' => ['nullable', 'date'], 'score' => ['nullable', 'numeric', 'min:0'], 'status' => ['required', Rule::in(['recorded', 'absent'])]];

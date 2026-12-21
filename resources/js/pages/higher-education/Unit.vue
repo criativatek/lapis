@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Plus, Printer, Trash2 } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -138,6 +138,34 @@ const regimeForm = useForm({
 
 const regimeErrors = computed(() => regimeForm.errors as Record<string, string | undefined>);
 
+/*
+ * O formulário nasce das props; quando o servidor devolve um regime novo (o modelo
+ * acabado de aplicar, ou o regime acabado de guardar), passa a mostrar esse.
+ */
+watch(
+    () => props.regime,
+    (regime) => {
+        regimeForm.global_minimum = toInputText(regime?.global_minimum);
+        regimeForm.improvement_max = toInputText(regime?.improvement_max);
+        regimeForm.exam_minimum = toInputText(regime?.exam_minimum);
+        regimeForm.exam_max_score = toInputText(regime?.exam_max_score);
+        regimeForm.portfolio_cap = toInputText(regime?.portfolio_cap);
+        regimeForm.criteria = [...(regime?.criteria ?? [])];
+        regimeForm.components = (regime?.components ?? []).map(
+            (component): ComponentDraft => ({
+                ulid: component.ulid,
+                label: component.label,
+                weight: toInputText(component.weight),
+                minimum_value: toInputText(component.minimum_value),
+                minimum_base: toInputText(component.minimum_base),
+                max_score: toInputText(component.max_score),
+                allows_portfolio: component.allows_portfolio,
+            }),
+        );
+        regimeForm.defaults();
+    },
+);
+
 const weightSum = computed(() => {
     const cents = regimeForm.components.reduce((sum, component) => {
         const text = component.weight.trim().replace(',', '.');
@@ -191,7 +219,7 @@ function saveRegime(): void {
 }
 
 function applyTemplate(): void {
-    router.post(`${base.value}/regime/modelo`, {}, { preserveScroll: true, onSuccess: () => selectTab('classificacoes') });
+    router.post(`${base.value}/regime/modelo`, {}, { preserveScroll: true });
 }
 
 /* ------------------------------------------------------------- Classificações */
@@ -205,20 +233,38 @@ function cellKey(enrollment: string, component: string): string {
 const cells = reactive<Record<string, CellDraft>>({});
 const improvementDrafts = reactive<Record<string, { value: string; justification: string }>>({});
 
-for (const student of props.students) {
-    for (const component of props.regime?.components ?? []) {
-        const stored = props.scores[student.enrollment]?.[component.ulid];
+/*
+ * Rascunhos da grelha: um por estudante e prova. Criam-se para o que ainda não tem
+ * rascunho — o que a docente já escreveu e não guardou nunca é apagado — e voltam a
+ * correr quando o servidor traz estudantes ou provas novos (a página não é recriada).
+ */
+function ensureDrafts(): void {
+    for (const student of props.students) {
+        for (const component of props.regime?.components ?? []) {
+            const key = cellKey(student.enrollment, component.ulid);
 
-        cells[cellKey(student.enrollment, component.ulid)] = {
-            score: toInputText(stored?.score),
-            status: stored?.status ?? 'recorded',
-            portfolio: toInputText(stored?.portfolio_points),
-        };
+            if (key in cells) {
+                continue;
+            }
+
+            const stored = props.scores[student.enrollment]?.[component.ulid];
+
+            cells[key] = {
+                score: toInputText(stored?.score),
+                status: stored?.status ?? 'recorded',
+                portfolio: toInputText(stored?.portfolio_points),
+            };
+        }
+
+        if (!(student.enrollment in improvementDrafts)) {
+            const improvement = props.improvements[student.enrollment];
+            improvementDrafts[student.enrollment] = { value: toInputText(improvement?.value), justification: improvement?.justification ?? '' };
+        }
     }
-
-    const improvement = props.improvements[student.enrollment];
-    improvementDrafts[student.enrollment] = { value: toInputText(improvement?.value), justification: improvement?.justification ?? '' };
 }
+
+ensureDrafts();
+watch(() => [props.students, props.regime], ensureDrafts);
 
 type ScorePayload = { enrollment: string; component: string; score: string | null; status: string; portfolio_points: string | null };
 type ImprovementPayload = { enrollment: string; value: string | null; justification: string };
@@ -710,7 +756,7 @@ function printPage(): void {
                         </tr>
                     </template>
                 </TableShell>
-                <p class="text-xs text-muted-foreground">M = média ponderada das provas; R = M mais a melhoria (máx. 20). Valores a 2 casas; a nota final arredonda às unidades.</p>
+                <p class="text-xs text-muted-foreground">M = média ponderada das provas; R = M mais a melhoria (máx. 20). Os valores nunca se arredondam para cima antes do fim: 9,495 fica abaixo de 9,5. Só o resultado final arredonda às unidades (9,5 passa a 10).</p>
             </template>
         </section>
 

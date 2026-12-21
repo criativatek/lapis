@@ -7,7 +7,13 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    private const TABLES = ['higher_education_exam_attempts', 'higher_education_improvements', 'higher_education_component_scores', 'higher_education_components', 'higher_education_regimes'];
+    private const TABLES = [
+        'higher_education_exam_attempts',
+        'higher_education_improvements',
+        'higher_education_component_scores',
+        'higher_education_components',
+        'higher_education_regimes',
+    ];
 
     public function up(): void
     {

@@ -6,12 +6,28 @@ use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 
+/**
+ * Uma tentativa de exame (normal, recurso ou especial) de um aluno.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $organization_id
+ * @property int $class_id
+ * @property int $enrollment_id
+ * @property string $season
+ * @property Carbon|null $taken_on
+ * @property numeric-string|null $score
+ * @property string $status
+ * @property int|null $recorded_by
+ */
 #[Fillable(['class_id', 'enrollment_id', 'season', 'taken_on', 'score', 'status', 'recorded_by'])]
 class HigherEducationExamAttempt extends Model
 {
     use BelongsToOrganization, HasUlids;
 
+    /** @return list<string> */
     public function uniqueIds(): array
     {
         return ['ulid'];
@@ -22,6 +38,7 @@ class HigherEducationExamAttempt extends Model
         return 'ulid';
     }
 
+    /** @return array<string, string> */
     protected function casts(): array
     {
         return ['taken_on' => 'date', 'score' => 'decimal:2'];

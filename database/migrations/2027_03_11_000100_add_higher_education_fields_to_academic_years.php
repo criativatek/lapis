@@ -17,9 +17,17 @@ return new class extends Migration
 
     public function down(): void
     {
-        if (DB::table('academic_years')->where('education_level', 'higher')->orWhereNotNull('institution_name')->exists()) {
+        $yearsUseThem = DB::table('academic_years')
+            ->where('education_level', 'higher')
+            ->orWhereNotNull('institution_name')
+            ->exists();
+
+        if ($yearsUseThem) {
             throw new RuntimeException('Cannot remove higher education fields while academic years use them.');
         }
-        Schema::table('academic_years', fn (Blueprint $table) => $table->dropColumn(['education_level', 'institution_name']));
+
+        Schema::table('academic_years', function (Blueprint $table): void {
+            $table->dropColumn(['education_level', 'institution_name']);
+        });
     }
 };
