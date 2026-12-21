@@ -254,6 +254,23 @@ class InovarContinuousSourceTest extends TestCase
     }
 
     #[Test]
+    public function a_final_year_decision_is_applied_even_without_any_formal_result(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            // Domínio «b» com resultados; «a» sem nenhum, mas com decisão final.
+            $fake = $this->fake($periods, [1 => ['b' => '80'], 2 => ['b' => '80'], 3 => ['b' => '80']]);
+            $this->decide($periods[2], ClassificationScope::Accumulated, 'S');
+
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+
+            $this->assertSame('S', $cell['inovar_code']);
+            $this->assertTrue($cell['decided_by_teacher']);
+            $this->assertSame('final_year', $cell['decision_kind']);
+        });
+    }
+
+    #[Test]
     public function an_accumulated_decision_does_not_touch_a_non_final_unit(): void
     {
         $this->asTenant(function (): void {

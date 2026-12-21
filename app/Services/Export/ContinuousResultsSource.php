@@ -182,6 +182,23 @@ class ContinuousResultsSource implements InovarExportSource
 
         $enrollments = Enrollment::query()->where('class_id', $this->class->getKey())->get(['id', 'enrolled_on', 'left_on'])->keyBy('id');
 
+        // UMA decisão final sobre um aluno/domínio SEM nenhum resultado formal
+        // não aparece na leitura contínua, mas é do professor e não se perde:
+        // uma consulta para a turma, só na unidade que fecha o ano.
+        if ($all->isNotEmpty() && (int) $all->last()->getKey() === (int) $this->period->getKey()) {
+            $final = ($this->decisions ?? new DomainAppreciationDecisions)->for(
+                array_values($enrollments->keys()->map(fn ($id): int => (int) $id)->all()),
+                (int) $this->period->getKey(),
+                ClassificationScope::Accumulated,
+            );
+
+            foreach ($final as $enrollmentId => $byDomain) {
+                foreach ($byDomain as $domainId => $decision) {
+                    $this->finalDecisions[(int) $enrollmentId][(int) $domainId] ??= (int) $decision->scale_level_id;
+                }
+            }
+        }
+
         // UMA consulta para a turma inteira, e nunca uma por célula (§44).
         $decided = ($this->decisions ?? new DomainAppreciationDecisions)->for(
             array_values($enrollments->keys()->map(fn ($id): int => (int) $id)->all()),
