@@ -216,6 +216,8 @@ class InovarExportPreviewBuilder
                     // ou a leitura do Lapispro. Não muda o que é escrito — muda
                     // o que o ecrã de preparação diz sobre a célula.
                     'decided_by_teacher' => (bool) ($cell['decided_by_teacher'] ?? false),
+                    // De que decisão se trata: a final do ano ou a de período.
+                    'decision_kind' => $cell['decision_kind'] ?? null,
                     'coverage_warning' => (bool) ($cell['coverage_warning'] ?? false),
                     // The elements the engine itself named as the reason: their
                     // instrument, its date and the state that was RECORDED
