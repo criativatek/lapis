@@ -26,6 +26,8 @@ class PercentageDisplayTest extends TestCase
             'the engine\'s last value below it' => ['49.499999', '49.4'],
             'float noise does not eat a tenth' => [69.5, '69.5'],
             'under 69.5' => ['69.49', '69.4'],
+            'fifty' => ['50.0', '50.0'],
+            'just under one hundred' => ['99.99', '99.9'],
             'one hundred' => ['100', '100.0'],
             'zero' => ['0', '0.0'],
             'null is empty' => [null, null],
