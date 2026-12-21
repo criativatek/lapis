@@ -298,6 +298,7 @@ class EvaluationSheetInovarExportController extends Controller
                 'level_column' => $levelColumn,
                 'moment_label' => $data['moment_label'] ?? null,
                 'moment' => SheetMomentKind::fromRequest($data['moment'] ?? null),
+                'reading' => $this->readingRecord($preview),
                 'cell_count' => count($cells),
                 'level_cell_count' => count($levelCells),
             ]);
@@ -380,6 +381,7 @@ class EvaluationSheetInovarExportController extends Controller
                 $moment,
                 AssessmentMomentOrigin::InovarExport,
                 adapter: 'inovar',
+                extraPayload: $context['reading'],
                 extraWarnings: $this->exportWarnings(
                     $preview,
                     $decided,
@@ -505,7 +507,7 @@ class EvaluationSheetInovarExportController extends Controller
             'students' => $students,
             'domains' => $preview['domains'],
             'summary' => $preview['summary'],
-            'source' => $preview['source'],
+            'source' => $this->sourceFor($preview['source'], $moment),
             // Os alunos da turma, para as listas de escolha das linhas ambíguas.
             'candidates' => $preview['candidates'],
             'level' => [
@@ -525,6 +527,63 @@ class EvaluationSheetInovarExportController extends Controller
             'moment' => $moment->value,
             'moment_label' => $this->momentLabel($period, null, $moment),
             'effective_at' => $this->capture->defaultEffectiveDate($period)->toDateString(),
+        ];
+    }
+
+    /**
+     * A leitura que o ecrã afirma, com o que a unidade em curso acrescenta.
+     *
+     * Numa exportação intercalar a unidade em curso entra com os resultados que
+     * já existem: é a avaliação contínua à data, ponderada pelo perfil, e não a
+     * fotografia do intervalo.
+     *
+     * @param  array<string, mixed>  $source
+     * @return array<string, mixed>
+     */
+    protected function sourceFor(array $source, SheetMomentKind $moment): array
+    {
+        if ($moment === SheetMomentKind::Interim && isset($source['reading']['statement'])) {
+            $source['reading']['statement'] .= ' Inclui os resultados já disponíveis da unidade em curso, com a ponderação do perfil.';
+        }
+
+        return $source;
+    }
+
+    /**
+     * O QUE FICA DITO NO REGISTO sobre a leitura que foi escrita (D3): qual foi,
+     * as unidades formais que entraram e, por aluno e domínio, a banda escrita
+     * e as unidades cujo resultado a compôs. Só ids e rótulos — nunca nomes.
+     *
+     * Vive no payload congelado da pauta guardada, por isso uma exportação
+     * antiga, sem esta chave, continua a ler-se como sempre se leu.
+     *
+     * @param  array<string, mixed>  $preview
+     * @return array<string, mixed>
+     */
+    protected function readingRecord(array $preview): array
+    {
+        $cells = [];
+
+        foreach ($preview['values'] as $value) {
+            if (! $value['writable']) {
+                continue;
+            }
+
+            $cells[(int) $value['enrollment_id']][(int) $value['domain_id']] = [
+                'band' => $value['qualitative_band'],
+                'inovar_code' => $value['inovar_code'],
+                'units' => array_map('intval', $value['units']),
+                'decided_by_teacher' => (bool) $value['decided_by_teacher'],
+            ];
+        }
+
+        return [
+            'reading' => $preview['source']['reading']['kind'],
+            'reading_detail' => [
+                'through' => $preview['source']['reading']['through_label'],
+                'units' => $preview['source']['reading']['units'],
+                'cells' => $cells,
+            ],
         ];
     }
 

@@ -228,14 +228,35 @@ avaliação e as decisões do professor.
 - **O histórico não se recalcula:** os ficheiros, as companheiras e as
   fotografias já guardados continuam a dizer o que diziam.
 
-**Estado.** Hoje, as colunas de domínio da grelha escrevem a menção do
-desempenho acumulado, e, onde o professor decidiu sobre o período, a decisão
-desse período. Coincide com a avaliação contínua na primeira unidade do ano,
-mas não nas seguintes. O alinhamento com esta decisão foi aprovado a
-2026-12-21 e está a ser implementado; até estar publicado, mantém-se o
-comportamento descrito nas secções anteriores. As regras de aplicação (proposta
-na mesma leitura, intercalares, ausência de dupla contagem, cobertura, propostas
-pendentes) estão em [product-direction.md §3.10](product-direction.md).
+**Estado.** Implementado. As colunas de domínio da grelha escrevem a banda da
+**avaliação contínua por domínio** até à unidade exportada
+([`ContinuousResultsSource`](../app/Services/Export/ContinuousResultsSource.php)):
+o resultado próprio de cada domínio em cada unidade formal, do início do ano até
+àquela (inclusive), ponderado pelo perfil através de
+`ContinuousAssessment::forDomains`. Nunca uma média de médias acumuladas, nunca
+uma unidade posterior, e uma unidade ou um domínio sem resultados nunca conta
+como zero. Na primeira unidade a banda é a da própria unidade, por isso a
+exportação do 1.º período ou semestre é a que sempre foi. O aviso de cobertura
+sai da mesma leitura: avisa quando alguma unidade que entrou tem cobertura
+parcial nesse domínio ou não tem resultado para ele. Onde o professor decidiu
+sobre o domínio no período exportado, vai a decisão dele (âmbito período). Numa
+exportação **intercalar** a fonte é a mesma leitura à data de hoje, com os
+resultados já disponíveis da unidade em curso; a fotografia da avaliação
+intercalar guardada deixou de ser fonte e continua consultável como informação
+(o ecrã antigo, aberto a partir dela, di-lo). O ecrã de preparação afirma «As
+menções vêm da avaliação contínua até ao \<unidade\>».
+
+**O que fica registado.** Ao guardar a pauta da exportação, o payload congelado
+leva `reading = continuous_assessment` e `reading_detail`: a unidade até onde a
+leitura vai, as unidades formais que entraram e, por matrícula e domínio, a
+banda e o código escritos, as unidades cujo resultado a compôs e se foi uma
+decisão do professor. Sem migração; as exportações anteriores não têm a chave e
+leem-se como sempre se leram.
+
+**Por fazer (passo seguinte).** A decisão final do ano por domínio (âmbito
+acumulado na última unidade) ainda não é lida pela exportação; o seu lugar está
+marcado em `ContinuousResultsSource::accumulatedDecision()`.
+
 A coluna do nível já leva a classificação atribuída pelo professor, que na
 unidade que fecha o ano nasce da avaliação contínua.
 

@@ -13,31 +13,35 @@ use App\Models\StudentItemScore;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Assessment\CaptureInterimAssessment;
+use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\ContinuousAssessment;
+use App\Services\Assessment\CoverageExplanation;
+use App\Services\Export\ContinuousResultsSource;
+use App\Services\Export\InovarCodeResolver;
 use App\Services\Export\InovarExportPreviewBuilder;
 use App\Services\Export\InovarTemplateReader;
-use App\Services\Export\InterimSnapshotSource;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\InovarGridFixture;
 use Tests\TestCase;
 
 /**
- * A November grid, produced in January.
+ * Exportar a partir de uma avaliação intercalar guardada.
  *
- * THE WHOLE POINT IS THAT IT DOES NOT MOVE. Correct a score, rename a band or
- * change its INOVAR code afterwards, and the file produced from November's
- * photograph still carries November's answers — because nothing is recomputed
- * on the way out, the mentions and their codes are read from the stored
- * document, and the warnings are the ones that were true then (§10, §11, §14).
+ * A FOTOGRAFIA NÃO É A FONTE (product-direction §3.10, 2026-12-21). O que se
+ * escreve na grelha é a avaliação contínua até à unidade, tal como está AGORA,
+ * com os resultados que já existem da unidade em curso. A fotografia continua
+ * guardada e visível — como informação —, mas corrigir uma nota depois dela
+ * muda o que se exporta, porque a avaliação contínua é viva.
  *
- * Everything else — the grid, the matching by process number, the exact domain
- * mapping, the filling, the fidelity — is the same code the end-of-period
- * export has always used, which is what the last test here defends.
+ * Tudo o resto — a grelha, a correspondência por n.º de processo, o mapeamento
+ * exato de domínios, o preenchimento, a fidelidade — é o código que a exportação
+ * de fim de período sempre usou, que é o que o último teste daqui defende.
  */
 class InovarInterimExportTest extends TestCase
 {
@@ -140,14 +144,13 @@ class InovarInterimExportTest extends TestCase
     {
         $path = $this->grid();
 
-        return $this->asTenant(function () use ($interim, $path): array {
+        return $this->asTenant(function () use ($path): array {
             $template = app(InovarTemplateReader::class)->read($path);
 
             return app(InovarExportPreviewBuilder::class)->build(
                 $this->schoolClass(),
                 $this->period(),
                 $template,
-                new InterimSnapshotSource($interim),
             );
         });
     }
@@ -169,94 +172,127 @@ class InovarInterimExportTest extends TestCase
         return $codes;
     }
 
-    // -------------------------------------------- 1. a fonte é o snapshot
+    // ------------------------------- 1. a fonte é a avaliação contínua viva
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function liveCodes(): array
+    {
+        return $this->asTenant(function (): array {
+            $class = $this->schoolClass();
+            $period = $this->period();
+            $source = new ContinuousResultsSource(
+                $class,
+                $period,
+                app(ClassResultsCalculator::class),
+                app(CoverageExplanation::class),
+                app(ContinuousAssessment::class),
+                app(InovarCodeResolver::class),
+            );
+            $codes = [];
+
+            foreach ($source->cells() as $enrollmentId => $byDomain) {
+                foreach ($byDomain as $domainId => $cell) {
+                    $codes[$enrollmentId.':'.$domainId] = $cell['inovar_code'];
+                }
+            }
+
+            ksort($codes);
+
+            return $codes;
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $preview
+     * @return array<string, string|null>
+     */
+    private function previewByCell(array $preview): array
+    {
+        $codes = [];
+
+        foreach ($preview['values'] as $value) {
+            $codes[$value['enrollment_id'].':'.$value['domain_id']] = $value['inovar_code'];
+        }
+
+        ksort($codes);
+
+        return $codes;
+    }
 
     #[Test]
-    public function the_mentions_come_from_the_photograph_and_not_from_today(): void
+    public function the_mentions_follow_the_live_continuous_assessment_and_not_the_photograph(): void
     {
         $interim = $this->capture();
+        $photograph = $interim->snapshot;
         $before = $this->codes($this->preview($interim));
 
         $this->assertNotEmpty(array_filter($before));
 
-        // January: every mark corrected upwards.
+        // Depois da fotografia, todas as notas corrigidas em baixa.
         $this->asTenant(function (): void {
-            StudentItemScore::query()->where('result_state', 'assessed')->update(['points_earned' => 1]);
+            StudentItemScore::query()->where('result_state', 'assessed')->update(['points_earned' => 0]);
         });
 
-        $this->assertSame($before, $this->codes($this->preview($interim)));
+        $after = $this->preview($interim);
+
+        // A exportação seguiu a leitura viva…
+        $this->assertNotSame($before, $this->codes($after));
+        $live = $this->liveCodes();
+
+        foreach ($this->previewByCell($after) as $cell => $code) {
+            $this->assertSame($live[$cell] ?? null, $code);
+        }
+
+        // …e a fotografia ficou exatamente como estava: só informação.
+        $again = $this->asTenant(fn (): InterimAssessment => InterimAssessment::findOrFail($interim->id));
+        $this->assertSame($photograph, $again->snapshot);
+        $this->assertTrue($again->isIntact());
     }
 
     #[Test]
-    public function the_inovar_code_is_the_one_the_band_carried_at_the_time(): void
+    public function the_inovar_code_is_the_one_the_band_carries_now(): void
     {
         $interim = $this->capture();
-        $before = $this->codes($this->preview($interim));
 
-        // Reference data does change — it changed in this project's own
-        // history. A November grid must not inherit January's codes.
         $this->asTenant(function (): void {
             Scale::where('name', 'Escala 1 a 5')->firstOrFail()
                 ->levels()->update(['inovar_code' => 'MB']);
         });
 
-        $after = $this->codes($this->preview($interim));
+        $codes = array_unique(array_filter($this->codes($this->preview($interim))));
 
-        $this->assertSame($before, $after);
-        $this->assertNotSame(['MB'], array_values(array_unique(array_filter($after))));
+        $this->assertSame(['MB'], array_values($codes));
     }
 
     #[Test]
-    public function a_band_renamed_afterwards_still_reads_as_it_did(): void
-    {
-        $interim = $this->capture();
-
-        $this->asTenant(fn () => Scale::where('name', 'Escala 1 a 5')->firstOrFail()
-            ->levels()->where('code', '4')->update(['label' => 'Desempenho Bom']));
-
-        $labels = array_filter(array_column($this->preview($interim)['values'], 'qualitative_band'));
-
-        $this->assertNotContains('Desempenho Bom', $labels);
-    }
-
-    #[Test]
-    public function the_warnings_are_the_ones_that_were_true_then(): void
+    public function the_preview_says_what_is_being_exported(): void
     {
         $interim = $this->capture();
         $preview = $this->preview($interim);
 
-        // Whatever the state of coverage today, these came out of the document.
-        foreach ($preview['summary']['partial_coverage'] as $row) {
-            $this->assertArrayHasKey('student', $row);
-            $this->assertArrayHasKey('domain', $row);
-            $this->assertArrayHasKey('elements', $row);
-        }
-
-        $stored = 0;
-
-        foreach ($interim->snapshot['students'] as $student) {
-            foreach ($student['domains'] as $cell) {
-                if (($cell['coverage_warning'] ?? false) && $cell['weighted_average'] !== null) {
-                    $stored++;
-                }
-            }
-        }
-
-        // The flag on a cell that has a value: the same rule the live export
-        // uses, applied to the stored figures rather than to today's.
-        $this->assertGreaterThanOrEqual(0, $stored);
+        $this->assertSame('continuous_assessment', $preview['source']['reading']['kind']);
+        $this->assertStringContainsString('avaliação contínua até ao 1.º Semestre', $preview['source']['reading']['statement']);
+        // Já não há uma data de fotografia: a leitura é a de hoje.
+        $this->assertNull($preview['source']['reference_label']);
     }
 
     #[Test]
-    public function the_preview_says_which_moment_is_being_exported(): void
+    public function the_screen_explains_that_the_photograph_is_not_the_source(): void
     {
         $interim = $this->capture();
-        $preview = $this->preview($interim);
+        $class = $this->schoolClass();
+        $path = $this->grid();
 
-        // The teacher's own name for it, and the date (§8 of the naming
-        // decision, §16 of the export brief).
-        $this->assertSame('Avaliação intercalar de novembro', $preview['source']['label']);
-        $this->assertSame('15/11/2026', $preview['source']['reference_label']);
+        $response = $this->actingAs($this->teacher)->post(
+            "/classes/{$class->ulid}/exports/inovar/{$this->period()->ulid}?intercalar={$interim->ulid}",
+            ['template' => UploadedFile::fake()->createWithContent('grelha.xls', (string) file_get_contents($path))],
+        );
+
+        $response->assertOk()->assertInertia(fn ($page) => $page
+            ->where('interim.name', 'Avaliação intercalar de novembro')
+            ->where('preview.source.reading.kind', 'continuous_assessment'));
     }
 
     // ---------------------------------------- 2. o N.º de processo é vivo
@@ -293,14 +329,13 @@ class InovarInterimExportTest extends TestCase
             $enrollment->student->identity->update(['school_number' => null]);
         });
 
-        $preview = $this->asTenant(function () use ($interim, $path): array {
+        $preview = $this->asTenant(function () use ($path): array {
             $template = app(InovarTemplateReader::class)->read($path);
 
             return app(InovarExportPreviewBuilder::class)->build(
                 $this->schoolClass(),
                 $this->period(),
                 $template,
-                new InterimSnapshotSource($interim),
             );
         });
 
@@ -422,29 +457,18 @@ class InovarInterimExportTest extends TestCase
             ->assertNotFound();
     }
 
-    // -------------------------------------------- 4. a escala do snapshot
+    // ------------------------------------------------------- 4. a escala viva
 
     #[Test]
-    public function a_snapshot_whose_bands_had_no_correspondence_refuses_to_export(): void
+    public function a_scale_whose_bands_have_no_correspondence_refuses_to_export(): void
     {
         $interim = $this->capture();
 
-        // Rewrite the stored scale as one that never had INOVAR codes. The
-        // refusal has to come from the DOCUMENT, not from the live scale.
-        $this->asTenant(function () use ($interim): void {
-            $snapshot = $interim->snapshot;
-
-            foreach ($snapshot['scale']['bands'] as $index => $band) {
-                $snapshot['scale']['bands'][$index]['inovar_code_snapshot'] = null;
-            }
-
-            DB::table('interim_assessments')
-                ->where('id', $interim->id)
-                ->update(['snapshot' => json_encode($snapshot)]);
+        $this->asTenant(function (): void {
+            Scale::where('name', 'Escala 1 a 5')->firstOrFail()->levels()->update(['inovar_code' => null]);
         });
 
-        $again = $this->asTenant(fn (): InterimAssessment => InterimAssessment::findOrFail($interim->id));
-        $preview = $this->preview($again);
+        $preview = $this->preview($interim);
 
         $this->assertNotEmpty($preview['summary']['blocking_errors']);
         $this->assertStringContainsString('correspondência INOVAR', implode(' ', $preview['summary']['blocking_errors']));

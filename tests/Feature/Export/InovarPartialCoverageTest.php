@@ -393,7 +393,7 @@ class InovarPartialCoverageTest extends TestCase
         // Reading the mentions and their coverage moved into the source when a
         // second one — a kept moment — had to answer the same question. The
         // rule did not move: it is still the service the ⚠ on Resultados reads.
-        $source = (string) file_get_contents(app_path('Services/Export/CurrentPeriodResultsSource.php'));
+        $source = (string) file_get_contents(app_path('Services/Export/ContinuousResultsSource.php'));
         $builder = (string) file_get_contents(app_path('Services/Export/InovarExportPreviewBuilder.php'));
 
         $this->assertStringContainsString('CoverageExplanation', $source);

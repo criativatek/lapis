@@ -284,6 +284,12 @@ function sampleLine(samples: string[]): string {
             <section class="space-y-4 rounded-lg border border-border p-4">
                 <h2 class="text-sm font-semibold">2 · Rever o que vai para o ficheiro</h2>
 
+                <!-- QUE LEITURA se escreve: a avaliação contínua até à unidade,
+                     e não a fotografia de um intervalo nem o acumulado. -->
+                <p v-if="preparation.source.reading" class="text-sm text-muted-foreground" data-testid="inovar-reading">
+                    {{ preparation.source.reading.statement }}
+                </p>
+
                 <ul class="space-y-1 text-sm">
                     <li class="flex items-center gap-2">
                         <CircleCheck class="size-4 text-emerald-600" />

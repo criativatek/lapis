@@ -820,8 +820,9 @@ perfis de avaliação e a todas as formas de organização do ano letivo.
 **Estado da implementação.** A proposta da Pauta nas unidades intermédias já
 resulta da avaliação contínua até essa unidade (`FormalProposalBasis`); as
 propostas pendentes aparecem como desatualizadas, com a razão dita, e não são
-reescritas sozinhas. O alinhamento das exportações para o Inovar com esta
-decisão foi aprovado e está a ser implementado. Os pormenores estão em
+reescritas sozinhas. As colunas de domínio das exportações para o Inovar
+escrevem agora a avaliação contínua por domínio até à unidade exportada (a
+decisão final do ano por domínio vem a seguir). Os pormenores estão em
 [evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta).
 
 ---

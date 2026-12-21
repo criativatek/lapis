@@ -11,23 +11,25 @@ namespace App\Services\Export;
  * way. THE ONLY DIFFERENCE IS THE SOURCE OF THE VALUES — so that is the only
  * thing behind an interface, and everything else stays exactly where it was.
  *
- * Two implementations:
- *
- *  - CurrentPeriodResultsSource reads the canonical read model, as it always has;
- *  - InterimSnapshotSource reads a stored photograph and recomputes nothing.
- *
- * The second one is why `inovarCode()` is asked of the source rather than
- * resolved from a live ScaleLevel: a grid produced in January from a November
- * photograph must carry November's code, and the band it refers to may have
- * been reconfigured since.
+ * The one implementation is ContinuousResultsSource: the continuous assessment
+ * by domain up to the unit being exported (product-direction §3.10). The
+ * photograph of a kept moment and the accumulated performance are never a
+ * source of what is exported.
  */
 interface InovarExportSource
 {
     /** «Final do 1.º Semestre», «Avaliação intercalar de novembro». */
     public function label(): string;
 
-    /** «15/11/2026» for a kept moment, null for the period as it stands. */
+    /** A reference date when the source has one; null for the reading as it stands. */
     public function referenceLabel(): ?string;
+
+    /**
+     * Which reading is written, and which formal units entered it.
+     *
+     * @return array{kind: string, through_label: string, statement: string, units: list<array{period_id: int, sequence: int, label: string}>}
+     */
+    public function reading(): array;
 
     /**
      * Per enrolment and domain: the mention, its INOVAR code, and why the
@@ -46,6 +48,7 @@ interface InovarExportSource
      *     coverage_warning: bool,
      *     coverage_elements: list<array<string, mixed>>,
      *     decided_by_teacher?: bool,
+     *     units?: list<int>,
      * }>>
      */
     public function cells(): array;
