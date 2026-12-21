@@ -86,7 +86,9 @@ const props = withDefaults(defineProps<{
     formalMoments?: FormalMoment[];
     /** A unidade que fecha o ano (havendo outras): a proposta nasce da avaliação contínua do ano. */
     isFinalUnit?: boolean;
-}>(), { canConsolidate: true, isFinalUnit: false });
+    /** A proposta nasce da avaliação contínua até esta unidade (qualquer unidade com pelo menos uma anterior). */
+    proposalFromContinuous?: boolean;
+}>(), { canConsolidate: true, isFinalUnit: false, proposalFromContinuous: false });
 
 const page = usePage();
 
@@ -1010,9 +1012,10 @@ function submitSave(): void {
             </div>
 
             <FinalUnitNotice
-                v-if="isFinalUnit && selectedMoment === 'final' && sheet !== null && sheet.students.length > 0"
+                v-if="(proposalFromContinuous || isFinalUnit) && selectedMoment === 'final' && sheet !== null && sheet.students.length > 0"
                 class="print:hidden"
                 :period-label="selectedPeriod?.label"
+                :closes-the-year="isFinalUnit"
             />
 
             <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -1097,6 +1100,7 @@ function submitSave(): void {
             :saving="saving"
             :error="decisionError"
             :is-final-unit="isFinalUnit"
+            :proposal-from-continuous="proposalFromContinuous"
             @close="closeDecision"
             @save="postDecision"
             @use-proposal="postDecision({ final_scale_level_id: null, final_value: null })"

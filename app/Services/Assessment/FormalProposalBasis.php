@@ -15,24 +15,31 @@ use Illuminate\Support\Collection;
  * O RESULTADO QUE FUNDAMENTA A PROPOSTA FORMAL DE UMA UNIDADE — e o único sítio
  * que responde a essa pergunta.
  *
- * A REGRA, POR INTEIRO. Uma unidade formal a meio do ano propõe a partir de si
- * própria: o 1.º semestre é o que aconteceu no 1.º semestre, e a proposta que o
- * acompanha é a banda desse resultado. A ÚLTIMA unidade formal não: quando o
- * professor fecha o ano, o que se lhe propõe é a conclusão do ANO — a avaliação
- * contínua final, média ponderada dos resultados formais de todas as unidades —
- * e não o retrato isolado do último semestre.
+ * A REGRA, POR INTEIRO (decisão permanente de 2026-12-21, product-direction
+ * §3.10). A avaliação é sempre contínua: a proposta de uma unidade formal que
+ * tem pelo menos uma unidade anterior é a avaliação contínua ATÉ ESSA UNIDADE —
+ * a média ponderada, com os pesos do perfil, dos resultados formais da própria
+ * unidade e das anteriores. Só a PRIMEIRA unidade propõe a partir de si própria,
+ * porque a sua avaliação contínua é ela mesma.
  *
  *      1.º semestre   →  proposta da banda do 1.º semestre
  *      2.º semestre   →  proposta da banda de (1.º × peso + 2.º × peso)
  *
- *      P1, P2         →  proposta da banda da própria unidade
+ *      P1             →  proposta da banda da própria unidade
+ *      P2             →  proposta da banda de (P1 × peso + P2 × peso)
  *      P3             →  proposta da banda de (P1 + P2 + P3, ponderados)
  *
- * O RESULTADO ESTANQUE DA ÚLTIMA UNIDADE NÃO DESAPARECE, e não é isso que aqui
- * se decide: continua a ser calculado pelo motor, continua a ser o que a Pauta
+ * SEM DUPLA CONTAGEM. A ponderação incide sobre o resultado FORMAL de cada
+ * unidade (`ClassResultsCalculator::forPeriod`), nunca sobre médias já
+ * acumuladas: P2 não é «média(P1, acumulado até P2)». As unidades POSTERIORES à
+ * que se propõe nunca entram — a informação que conta é a disponível à data
+ * dessa unidade —, mas os pesos são sempre os da configuração inteira do perfil.
+ *
+ * O RESULTADO ESTANQUE DA UNIDADE NÃO DESAPARECE, e não é isso que aqui se
+ * decide: continua a ser calculado pelo motor, continua a ser o que a Pauta
  * mostra na coluna «Quant.», e continua a ser com ele que se lê evolução de um
  * semestre para o outro. O que muda é apenas de que número nasce a PROPOSTA que
- * acompanha a decisão formal do ano.
+ * acompanha a decisão formal. O âmbito ACUMULADO não muda.
  *
  * PORQUE É UM SÍTIO SÓ. Quem escreve a proposta (`ProposeClassifications`) e
  * quem a valida antes de a deixar confirmar (`ConfirmClassification`) têm de
@@ -91,9 +98,9 @@ class FormalProposalBasis
     ): array {
         // O ÂMBITO ACUMULADO JÁ É UMA LEITURA DO ANO — reprocessa os elementos
         // brutos do ano inteiro — e não tem por isso nada a ganhar em ser
-        // substituído por uma média de médias. Só o âmbito de PERÍODO, e só na
-        // unidade que fecha o ano, muda de fundamento.
-        if ($scope !== ClassificationScope::Period || ! $this->closesTheYear($class, $period)) {
+        // substituído por uma média de médias. Só o âmbito de PERÍODO, e só numa
+        // unidade com alguma unidade anterior, muda de fundamento.
+        if ($scope !== ClassificationScope::Period || ! $this->hasEarlierUnit($class, $period)) {
             return $rows;
         }
 
@@ -106,6 +113,23 @@ class FormalProposalBasis
     public function isFinalUnit(SchoolClass $class, AcademicPeriod $period): bool
     {
         return $this->closesTheYear($class, $period);
+    }
+
+    /**
+     * A proposta desta unidade nasce da avaliação contínua até ela? — verdade em
+     * qualquer unidade formal que tenha pelo menos uma anterior, e só então.
+     */
+    public function isFromContinuous(SchoolClass $class, AcademicPeriod $period): bool
+    {
+        return $this->hasEarlierUnit($class, $period);
+    }
+
+    protected function hasEarlierUnit(SchoolClass $class, AcademicPeriod $period): bool
+    {
+        return AcademicPeriod::query()
+            ->where('academic_year_id', $class->academic_year_id)
+            ->where('sequence', '<', $period->sequence)
+            ->exists();
     }
 
     /**
@@ -125,7 +149,7 @@ class FormalProposalBasis
     }
 
     /**
-     * As mesmas linhas, com a proposta reassente na média contínua do ano.
+     * As mesmas linhas, com a proposta reassente na média contínua até esta unidade.
      *
      * O QUE SE SUBSTITUI E O QUE FICA. Substitui-se o valor de que a proposta
      * nasce — `normalizedValue`, `proposedValue` e a banda. Fica tudo o resto do
@@ -145,14 +169,24 @@ class FormalProposalBasis
     {
         $periods = $this->formalUnitsOf($class);
 
-        // Sem mais nenhuma unidade além desta, a média do ano É esta unidade —
-        // e recalculá-la daria o mesmo número por um caminho mais caro.
-        if ($periods->count() < 2) {
+        // Sem nenhuma unidade anterior, a média até aqui É esta unidade — e
+        // recalculá-la daria o mesmo número por um caminho mais caro.
+        if ($periods->count() < 2 || (int) $periods->first()->getKey() === (int) $period->getKey()) {
             return $rows;
         }
 
+        // OS PESOS SÃO OS DA CONFIGURAÇÃO INTEIRA (`$periods`), e só os
+        // RESULTADOS são cortados na unidade atual: as posteriores ficam sem
+        // resultado, e uma unidade sem resultado nunca conta como zero nem
+        // entra no denominador. Passar só o subconjunto mudaria o que
+        // `ContinuousAssessment` entende por «pesos declarados».
         $continuous = $this->continuous->for($class, $periods, $this->formalResultsOf($class, $periods, $period, $rows));
         $students = $continuous['students'];
+        $included = $periods->filter(fn (AcademicPeriod $unit): bool => (int) $unit->sequence <= (int) $period->sequence)
+            ->map(fn (AcademicPeriod $unit): int => (int) $unit->getKey())
+            ->values()
+            ->all();
+        $closesTheYear = $this->closesTheYear($class, $period);
 
         [$scale, $roundingMode, $roundingScale] = $this->scaleOf($class);
 
@@ -172,7 +206,7 @@ class FormalProposalBasis
 
             $rebased[] = [
                 'enrollment' => $row['enrollment'],
-                'outcome' => $this->outcomeOn($row['outcome'], $average, $scale, $roundingMode, $roundingScale, $students[$enrollmentId]),
+                'outcome' => $this->outcomeOn($row['outcome'], $average, $scale, $roundingMode, $roundingScale, $students[$enrollmentId], $included, $closesTheYear),
             ];
         }
 
@@ -189,6 +223,7 @@ class FormalProposalBasis
      * uma justificação que não justifica o que está escrito a seu lado.
      *
      * @param  array<string, mixed>  $continuousForStudent
+     * @param  array<int, int>  $included  as unidades até à atual, inclusive
      * @param  'ceil'|'floor'|'half_down'|'half_even'|'half_up'|'none'  $roundingMode
      */
     protected function outcomeOn(
@@ -198,6 +233,8 @@ class FormalProposalBasis
         string $roundingMode,
         int $roundingScale,
         array $continuousForStudent,
+        array $included,
+        bool $closesTheYear,
     ): CalculationOutcome {
         $level = $this->proposals->bandFor($scale, $average);
 
@@ -213,11 +250,15 @@ class FormalProposalBasis
                 'basis' => 'continuous_assessment',
                 // Dito por palavras, e não só pela chave acima: quem abrir a
                 // fotografia daqui a um ano lê a frase, não o nome do campo.
-                'summary' => 'A proposta desta unidade é a avaliação contínua final do ano — a média ponderada dos resultados formais de cada unidade —, e não o resultado isolado desta unidade.',
+                'summary' => $closesTheYear
+                    ? 'A proposta desta unidade é a avaliação contínua final do ano — a média ponderada dos resultados formais de cada unidade —, e não o resultado isolado desta unidade.'
+                    : 'A proposta desta unidade é a avaliação contínua até esta unidade — a média ponderada dos resultados formais desta unidade e das anteriores —, e não o resultado isolado desta unidade.',
                 'continuous' => [
                     'normalized_value' => $average,
                     'counted_units' => $continuousForStudent['counted_units'] ?? null,
-                    'units' => array_map(
+                    // Só as unidades até à atual: as posteriores não existiam à
+                    // data desta proposta e não podem aparecer na sua explicação.
+                    'units' => array_values(array_map(
                         static fn (array $unit): array => [
                             'period_id' => $unit['period_id'],
                             'label' => $unit['label'],
@@ -225,8 +266,11 @@ class FormalProposalBasis
                             'normalized_value' => $unit['normalized_value'],
                             'counted' => $unit['counted'],
                         ],
-                        $continuousForStudent['units'] ?? [],
-                    ),
+                        array_filter(
+                            $continuousForStudent['units'] ?? [],
+                            static fn (array $unit): bool => in_array((int) $unit['period_id'], $included, true),
+                        ),
+                    )),
                 ],
                 // O retrato isolado da unidade não se perde: continua aqui,
                 // nomeado como o que é, para que a leitura de evolução continue
@@ -269,6 +313,9 @@ class FormalProposalBasis
      * Síntese passava de 80 para 92 consultas, porque ele abre a pauta de cada
      * unidade e a última mandava recalcular todas.
      *
+     * Só as unidades até à atual (inclusive) são calculadas; as posteriores não
+     * entram no resultado.
+     *
      * @param  Collection<int, AcademicPeriod>  $periods
      * @param  list<array{enrollment: Enrollment, outcome: CalculationOutcome}>  $known  as linhas já calculadas de `$current`
      * @return array<int, array<int, string|null>>
@@ -282,6 +329,10 @@ class FormalProposalBasis
         $formal = [];
 
         foreach ($periods as $unit) {
+            if ((int) $unit->sequence > (int) $current->sequence) {
+                continue;
+            }
+
             $lines = (int) $unit->getKey() === (int) $current->getKey()
                 ? $known
                 : $this->calculator->forScope($class, $unit, ClassificationScope::Period);

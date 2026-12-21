@@ -16,6 +16,7 @@ periods[].moment
 periods[].moment_label
 periods[].selected
 periods[].ulid
+proposalFromContinuous
 readiness.items[].action
 readiness.items[].detail
 readiness.items[].key

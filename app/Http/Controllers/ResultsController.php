@@ -333,6 +333,11 @@ class ResultsController extends Controller
             'weightedAverageLabel' => 'Média Ponderada',
             'isFirstPeriod' => $isFirstPeriod,
             'isFinalUnit' => $isFinalUnit,
+            // A proposta nasce da avaliação contínua até esta unidade (qualquer
+            // unidade com pelo menos uma anterior); `isFinalUnit` continua a
+            // querer dizer «fecha o ano».
+            'proposalFromContinuous' => $selected !== null
+                && $this->basis->isFromContinuous($class, $selected),
             // The profile's own bands, for the canonical colour resolver. The
             // screen never decides what colour a level is (§7).
             'scaleBands' => $scale === null ? [] : $scale->levels

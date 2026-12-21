@@ -817,8 +817,11 @@ perfis de avaliação e a todas as formas de organização do ano letivo.
   professor. As classificações e as decisões já confirmadas ficam intactas.
 - **Nada do que é histórico é recalculado**, nem nenhuma exportação anterior.
 
-**Estado da implementação.** O alinhamento das exportações para o Inovar com
-esta decisão foi aprovado e está a ser implementado. Os pormenores estão em
+**Estado da implementação.** A proposta da Pauta nas unidades intermédias já
+resulta da avaliação contínua até essa unidade (`FormalProposalBasis`); as
+propostas pendentes aparecem como desatualizadas, com a razão dita, e não são
+reescritas sozinhas. O alinhamento das exportações para o Inovar com esta
+decisão foi aprovado e está a ser implementado. Os pormenores estão em
 [evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta).
 
 ---
