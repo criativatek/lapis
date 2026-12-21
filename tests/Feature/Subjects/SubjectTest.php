@@ -71,12 +71,13 @@ class SubjectTest extends TestCase
     }
 
     #[Test]
-    public function name_and_code_are_required(): void
+    public function the_name_is_required_and_the_code_is_optional(): void
     {
         $user = User::factory()->create();
 
         $this->actingAs($user)->post('/subjects', ['name' => '', 'code' => ''])
-            ->assertSessionHasErrors(['name', 'code']);
+            ->assertSessionHasErrors(['name'])
+            ->assertSessionDoesntHaveErrors(['code']);
     }
 
     #[Test]
