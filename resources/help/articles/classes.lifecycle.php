@@ -14,7 +14,7 @@ return [
     'content' => [
         'A lista «Turmas» mostra só as turmas que não estão arquivadas — ativas e em preparação. As arquivadas têm lista própria: use o botão «Ver turmas arquivadas», e «Voltar às turmas» para regressar.',
         'Arquivar não apaga nada. A turma sai da lista principal, mas todos os dados ficam preservados e pode restaurá-la a qualquer momento na lista de arquivadas; restaurada, volta à lista «Turmas».',
-        'Uma turma criada por engano, ainda «Em preparação», pode ser eliminada logo, sem arquivar: na página da turma aparece «Eliminar definitivamente». Só aparece enquanto a turma tiver apenas preparação — alunos sem registos, grupos T1/T2, horário e as aulas geradas desse horário, que são eliminados com ela.',
+        'Uma turma criada por engano, ainda «Em preparação», pode ser eliminada logo, sem arquivar: na página da turma, no menu ⋯, aparece «Eliminar definitivamente». Só aparece enquanto a turma tiver apenas preparação — alunos sem registos, grupos T1/T2, horário e as aulas geradas desse horário, que são eliminados com ela.',
         'Os alunos não são apagados. Um aluno que está também noutra turma (por exemplo, numa turma de apoio) continua inteiro nessa turma, com o mesmo nome e fotografia.',
         'Se a turma já tiver história — elementos de avaliação, registos, estratégias e medidas, avaliações intercalares, autoavaliações, relatórios, alunos com registos pedagógicos, ou aulas lecionadas, preparadas ou com sumário — não pode ser eliminada: arquive-a. A mensagem diz o que a turma já tem.',
         'Uma turma ativa, ou arquivada, segue a regra de retenção: só pode ser eliminada definitivamente depois de arquivada, três anos após o fim do ano letivo, e apenas se não tiver história pedagógica.',
