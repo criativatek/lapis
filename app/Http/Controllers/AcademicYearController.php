@@ -7,11 +7,13 @@ use App\Models\AcademicCalendarExceptionType;
 use App\Models\AcademicPeriodKind;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\Subject;
 use App\Services\AcademicYearService;
 use App\Services\Audit\AuditLog;
 use App\Support\AcademicYears\AcademicYearValidationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -58,6 +60,7 @@ class AcademicYearController extends Controller
         return Inertia::render('academic-years/Create', [
             'statuses' => $this->statusOptions(),
             'periodKinds' => $this->periodKindOptions(),
+            'suggestion' => $this->suggestion(),
         ]);
     }
 
@@ -77,6 +80,17 @@ class AcademicYearController extends Controller
             "Ano letivo criado — {$year->label}.",
             $this->yearProperties($year, count($request->validated('periods'))),
         );
+
+        // O passo seguinte, dito uma vez e só enquanto fizer falta: sem disciplinas
+        // não há turma. Um aviso (Inertia::flash, a sessão não chega à página) com
+        // um botão para as disciplinas; desaparece sozinho assim que existirem.
+        if (Gate::allows('create', Subject::class) && ! Subject::query()->exists()) {
+            Inertia::flash('toast', [
+                'type' => 'success',
+                'message' => "Ano letivo {$year->label} guardado.",
+                'action' => ['label' => 'Seguinte: disciplinas →', 'href' => route('subjects.index', absolute: false)],
+            ]);
+        }
 
         return to_route('academic-years.index');
     }
@@ -196,6 +210,35 @@ class AcademicYearController extends Controller
      *
      * @return array<string, mixed>
      */
+    /**
+     * Valores INICIAIS do formulário de um ano novo — nunca uma obrigação, o
+     * professor muda-os à vontade (o mesmo princípio de classes/Create.vue).
+     * O ano escolar corre de 1 de setembro a 31 de agosto: de julho a dezembro é
+     * o que começa este ano civil, de janeiro a junho o que começou no anterior.
+     * O PRIMEIRO ano da organização nasce «Ativo» (não há outro de que o
+     * distinguir, e um rascunho obrigava a voltar para o ativar); os seguintes
+     * continuam a nascer em rascunho, que é como se prepara um ano à frente.
+     *
+     * @return array{label: string, starts_on: string, ends_on: string, status: string, periods: list<array{label: string, kind: string, sequence: int, starts_on: string, ends_on: string}>}
+     */
+    protected function suggestion(): array
+    {
+        $today = Carbon::now();
+        $startYear = $today->month >= 7 ? $today->year : $today->year - 1;
+        $endYear = $startYear + 1;
+
+        return [
+            'label' => "{$startYear}/{$endYear}",
+            'starts_on' => "{$startYear}-09-01",
+            'ends_on' => "{$endYear}-08-31",
+            'status' => AcademicYear::query()->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
+            'periods' => [
+                ['label' => '1.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 1, 'starts_on' => "{$startYear}-09-01", 'ends_on' => "{$startYear}-12-31"],
+                ['label' => '2.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 2, 'starts_on' => "{$endYear}-01-01", 'ends_on' => "{$endYear}-08-31"],
+            ],
+        ];
+    }
+
     protected function yearProperties(AcademicYear $year, int $periodsCount): array
     {
         return [

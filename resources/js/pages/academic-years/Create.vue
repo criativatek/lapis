@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import type { YearData } from './Form.vue';
 import Form from './Form.vue';
 
 type Option = { value: string; label: string };
@@ -12,10 +14,14 @@ type Option = { value: string; label: string };
  * pertence a um ano, e o ano tem de existir — gravado — antes de haver a que a
  * agarrar. Aparecem em «Editar ano letivo», assim que este passo terminar.
  */
-defineProps<{
+const props = defineProps<{
     statuses: Option[];
     periodKinds: Option[];
+    /** Valores iniciais (ano escolar habitual, e «Ativo» no primeiro ano): sugestões, nunca obrigações. */
+    suggestion?: Omit<YearData, 'country_code' | 'region_code'>;
 }>();
+
+const initial = computed<YearData | undefined>(() => (props.suggestion ? { country_code: 'PT', region_code: null, ...props.suggestion } : undefined));
 </script>
 
 <template>
@@ -29,6 +35,7 @@ defineProps<{
         <Form
             :statuses="statuses"
             :period-kinds="periodKinds"
+            :initial="initial"
             submit-url="/academic-years"
             method="post"
         />

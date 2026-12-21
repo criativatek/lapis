@@ -15,6 +15,8 @@ use App\Models\SchoolClass;
 use App\Models\SnapshotTrigger;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -604,5 +606,60 @@ class AcademicYearTest extends TestCase
         $this->assertSame($originalOtherLabel, $other->fresh()->label);
         $this->assertNotNull(AcademicPeriod::find($withDependent->id));
         $this->assertDatabaseCount('academic_periods', 2);
+    }
+
+    #[Test]
+    public function the_create_form_suggests_the_usual_school_year_and_the_first_year_is_active_by_default(): void
+    {
+        // O relógio antes de qualquer dado: dezembro é o meio do ano escolar que começou em setembro.
+        $this->travelTo(Carbon::parse('2026-12-21 10:00', 'Europe/Lisbon'));
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get('/academic-years/create')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('suggestion.label', '2026/2027')
+            ->where('suggestion.starts_on', '2026-09-01')
+            ->where('suggestion.ends_on', '2027-08-31')
+            ->where('suggestion.status', 'active')
+            ->where('suggestion.periods.0.label', '1.º Semestre')
+            ->where('suggestion.periods.0.starts_on', '2026-09-01')
+            ->where('suggestion.periods.1.ends_on', '2027-08-31'));
+
+        // De janeiro a junho, o ano que está em curso começou no ano civil anterior.
+        $this->travelTo(Carbon::parse('2027-03-10 10:00', 'Europe/Lisbon'));
+        $this->actingAs($user)->get('/academic-years/create')->assertInertia(fn (AssertableInertia $page) => $page->where('suggestion.label', '2026/2027'));
+    }
+
+    #[Test]
+    public function a_second_year_is_suggested_as_a_draft(): void
+    {
+        $this->travelTo(Carbon::parse('2026-12-21 10:00', 'Europe/Lisbon'));
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/academic-years', $this->validPayload(['status' => 'active']))->assertRedirect('/academic-years');
+
+        $this->actingAs($user)->get('/academic-years/create')->assertInertia(fn (AssertableInertia $page) => $page->where('suggestion.status', 'draft'));
+    }
+
+    #[Test]
+    public function saving_the_first_year_points_to_subjects_while_there_are_none(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/academic-years', $this->validPayload())->assertRedirect('/academic-years');
+
+        $toast = session('inertia.flash_data')['toast'];
+        $this->assertSame('success', $toast['type']);
+        $this->assertStringContainsString('2026/2027', $toast['message']);
+        $this->assertSame(['label' => 'Seguinte: disciplinas →', 'href' => '/subjects'], $toast['action']);
+    }
+
+    #[Test]
+    public function the_next_step_is_not_offered_once_there_are_subjects(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user)->post('/subjects', ['name' => 'Português']);
+
+        $this->actingAs($user)->post('/academic-years', $this->validPayload())->assertRedirect('/academic-years');
+
+        $this->assertArrayNotHasKey('toast', session('inertia.flash_data') ?? []);
     }
 }
