@@ -32,6 +32,8 @@ final class RecordConsultationScope
 
     public const string MODE_RANGE = 'range';
 
+    public const string MODE_YEAR = 'year';
+
     /**
      * @param  Collection<int, AcademicYear>  $years
      * @param  Collection<int, SchoolClass>  $yearClasses  every class of the year the person teaches
@@ -68,7 +70,7 @@ final class RecordConsultationScope
             ->orderByDesc('starts_on')
             ->get();
 
-        $year = self::pickYear($request, $years);
+        $year = self::pickYear($request, $years, $teacher);
 
         $yearClasses = $year === null
             ? collect()
@@ -117,7 +119,8 @@ final class RecordConsultationScope
 
         $kind = EvidenceKind::tryFrom((string) self::text($request, 'kind'));
 
-        $mode = self::text($request, 'mode') === self::MODE_RANGE ? self::MODE_RANGE : self::MODE_PERIOD;
+        $asked = self::text($request, 'mode');
+        $mode = in_array($asked, [self::MODE_RANGE, self::MODE_YEAR], true) ? $asked : self::MODE_PERIOD;
         $timeline = $year === null ? AssessmentPeriodTimeline::fromPeriods(collect()) : AssessmentPeriodTimeline::forYear($year->id);
 
         $invalid = [];
@@ -139,6 +142,9 @@ final class RecordConsultationScope
             }
 
             $window = $period === null ? null : FollowupWindow::forPeriod($period, $timeline);
+        } elseif ($mode === self::MODE_YEAR) {
+            // The whole academic year selected — asked for, never assumed.
+            $window = $year === null ? null : FollowupWindow::forYear($year);
         } else {
             $from = self::date($request, 'from');
             $to = self::date($request, 'to');
@@ -184,9 +190,22 @@ final class RecordConsultationScope
     /**
      * @param  Collection<int, AcademicYear>  $years
      */
-    private static function pickYear(Request $request, Collection $years): ?AcademicYear
+    private static function pickYear(Request $request, Collection $years, User $teacher): ?AcademicYear
     {
         $yearUlid = self::text($request, 'year');
+
+        // A link that names a class (and no year) lands in that class's year —
+        // only among the classes this person teaches.
+        $classUlid = self::text($request, 'class');
+
+        if ($yearUlid === null && $classUlid !== null) {
+            $classYearId = SchoolClass::query()->taughtBy($teacher)->where('ulid', $classUlid)->value('academic_year_id');
+            $fromClass = $classYearId === null ? null : $years->first(fn (AcademicYear $candidate): bool => $candidate->id === (int) $classYearId);
+
+            if ($fromClass !== null) {
+                return $fromClass;
+            }
+        }
 
         if ($yearUlid !== null) {
             $year = $years->first(fn (AcademicYear $candidate): bool => $candidate->ulid === $yearUlid);

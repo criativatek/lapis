@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.321.0] — 2026-12-21
+
+> **Panorama da turma com indicadores e ocorrências disciplinares.** O Panorama passa a mostrar, acima da tabela, uma
+> linha factual por indicador («3 ocorrências · 2 alunos»), a coluna «Ocorrências disciplinares» e o modo «Ano letivo».
+> Os indicadores filtram a tabela e nunca a ordenam. Sem migrações.
+
+### Adicionado
+- **Ocorrências disciplinares no Panorama:** contadas pelo mesmo contador dos restantes indicadores (só o total, sem
+  gravidade). Não geram alerta, caso, mensagem para o Inovar nem estado «registado»; o detalhe por aluno lista as
+  datas e as descrições, com as mesmas permissões da pesquisa.
+- **Linha de indicadores:** TPC não realizados, faltas de material, atrasos, ocorrências disciplinares e faltas de
+  presença (quando aplicável), cada um com as ocorrências e os alunos distintos com pelo menos uma. Tocar num
+  indicador mostra só esses alunos; tocar de novo limpa. «Ver registos» abre a pesquisa já filtrada pela turma, pelo
+  tipo e pela mesma janela.
+- **Ano letivo:** o Panorama e a pesquisa oferecem «Período», «Ano letivo» e «Intervalo». O período por omissão
+  mantém a regra atual; sem período em curso, o ecrã pede «Escolha um período».
+- **Acompanhamento da turma:** na grelha de resultados, a ligação «Registos da turma» abre o Panorama dessa turma.
+
+### Alterado
+- **Sem informação, não zero:** a assiduidade nunca lançada na janela e o aluno fora da turma durante toda a janela
+  mostram «—» com explicação, em vez de «0».
+- **Ordem:** a tabela mantém a ordem da turma (n.º ou nome); deixou de haver ordenação por número de ocorrências.
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo

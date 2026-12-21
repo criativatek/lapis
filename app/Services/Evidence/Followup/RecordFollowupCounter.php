@@ -2,6 +2,7 @@
 
 namespace App\Services\Evidence\Followup;
 
+use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\RecordFollowupCategory;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,10 +25,25 @@ use Illuminate\Support\Collection;
 final class RecordFollowupCounter
 {
     /**
+     * The key of «Ocorrências disciplinares» among the panorama's indicators.
+     * An indicator is a count a teacher reads, NOT a follow-up category: an
+     * incident has no alert, no case, no Inovar message and no status, and
+     * no severity is told apart — only the total.
+     */
+    public const string INCIDENTS = 'incidents';
+
+    /** Names the indicator of a row already known to be one of the four (indicatorOccurrences). */
+    public const string INDICATOR_SQL_EXPRESSION = "CASE WHEN evidence_records.kind = 'incident' THEN 'incidents' ELSE ".RecordFollowupCategory::SQL_EXPRESSION.' END';
+
+    /**
+     * `$withIncidents` widens the set to the panorama's indicators and
+     * `$onlyIncidents` narrows it to the disciplinary incidents — neither is a
+     * follow-up category, and neither is ever used by alerts or summaries.
+     *
      * @param  list<int>  $classIds
      * @return Builder<EvidenceRecord>
      */
-    public function occurrences(array $classIds, FollowupWindow $window, ?RecordFollowupCategory $category = null, ?int $enrollmentId = null): Builder
+    public function occurrences(array $classIds, FollowupWindow $window, ?RecordFollowupCategory $category = null, ?int $enrollmentId = null, bool $withIncidents = false, bool $onlyIncidents = false): Builder
     {
         $query = EvidenceRecord::query()
             ->whereIn('evidence_records.class_id', $classIds)
@@ -36,8 +52,15 @@ final class RecordFollowupCounter
 
         $window->applyTo($query);
 
-        if ($category !== null) {
+        if ($onlyIncidents) {
+            $query->where('evidence_records.kind', EvidenceKind::Incident->value);
+        } elseif ($category !== null) {
             $category->constrain($query);
+        } elseif ($withIncidents) {
+            $query->where(function (Builder $any): void {
+                $any->where('evidence_records.kind', EvidenceKind::Incident->value)
+                    ->orWhere(fn (Builder $categories) => RecordFollowupCategory::constrainAny($categories));
+            });
         } else {
             RecordFollowupCategory::constrainAny($query);
         }
@@ -142,5 +165,63 @@ final class RecordFollowupCounter
     public function countFor(int $classId, int $enrollmentId, RecordFollowupCategory $category, FollowupWindow $window): int
     {
         return $this->occurrences([$classId], $window, $category, $enrollmentId)->count();
+    }
+
+    /**
+     * The rows the panorama counts: the three follow-up categories plus the
+     * disciplinary incidents, each row once, inside the window. The same base
+     * as `occurrences` — only the kind filter widens.
+     *
+     * @param  list<int>  $classIds
+     * @return Builder<EvidenceRecord>
+     */
+    public function indicatorOccurrences(array $classIds, FollowupWindow $window, ?int $enrollmentId = null): Builder
+    {
+        return $this->occurrences($classIds, $window, null, $enrollmentId, withIncidents: true);
+    }
+
+    /**
+     * Occurrences per student and indicator (the three categories and the
+     * incidents) in ONE grouped query — never one per student.
+     *
+     * @param  list<int>  $classIds
+     * @return array<int, array<string, int>> enrollment id → indicator → count
+     */
+    public function indicatorCounts(array $classIds, FollowupWindow $window): array
+    {
+        $counts = [];
+
+        if ($classIds === []) {
+            return $counts;
+        }
+
+        $rows = $this->indicatorOccurrences($classIds, $window)
+            ->toBase()
+            ->select('evidence_records.enrollment_id')
+            ->selectRaw(self::INDICATOR_SQL_EXPRESSION.' as indicator')
+            ->selectRaw('count(*) as occurrences')
+            ->groupBy('evidence_records.enrollment_id')
+            ->groupByRaw(self::INDICATOR_SQL_EXPRESSION)
+            ->get();
+
+        foreach ($rows as $row) {
+            $counts[(int) $row->enrollment_id][(string) $row->indicator] = (int) $row->occurrences;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * The disciplinary incidents of one student in one class, oldest first —
+     * what the panorama's detail lists. Dates and descriptions only.
+     *
+     * @return Collection<int, EvidenceRecord>
+     */
+    public function incidentOccurrences(int $classId, int $enrollmentId, FollowupWindow $window): Collection
+    {
+        return $this->occurrences([$classId], $window, null, $enrollmentId, onlyIncidents: true)
+            ->orderBy('evidence_records.occurred_at')
+            ->orderBy('evidence_records.id')
+            ->get();
     }
 }

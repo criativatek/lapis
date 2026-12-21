@@ -336,11 +336,11 @@ class RecordsRegisterAndPanoramaTest extends TestCase
         $panorama = $this->panorama();
 
         $this->assertSame([$ana->ulid, $rui->ulid, $eva->ulid], array_column($panorama['rows'], 'ulid'));
-        $this->assertSame(['homework_not_done' => 3, 'missing_material' => 0, 'lateness' => 1, 'absences' => 2], $this->rowOf($panorama, $ana)['counts']);
+        $this->assertSame(['homework_not_done' => 3, 'missing_material' => 0, 'lateness' => 1, 'incidents' => 0, 'absences' => 2], $this->rowOf($panorama, $ana)['counts']);
         $this->assertSame(1, $this->rowOf($panorama, $ana)['absence_days']);
-        $this->assertSame(['homework_not_done' => 0, 'missing_material' => 2, 'lateness' => 0, 'absences' => 1], $this->rowOf($panorama, $rui)['counts']);
+        $this->assertSame(['homework_not_done' => 0, 'missing_material' => 2, 'lateness' => 0, 'incidents' => 0, 'absences' => 1], $this->rowOf($panorama, $rui)['counts']);
         // Eva has nothing: still in the table, «—» where nothing was marked.
-        $this->assertSame(['homework_not_done' => null, 'missing_material' => 0, 'lateness' => 0, 'absences' => 0], $this->rowOf($panorama, $eva)['counts']);
+        $this->assertSame(['homework_not_done' => null, 'missing_material' => 0, 'lateness' => 0, 'incidents' => 0, 'absences' => 0], $this->rowOf($panorama, $eva)['counts']);
         $this->assertSame(['homework_not_done' => 'no_data'], $this->rowOf($panorama, $eva)['missing']);
         $this->assertFalse($this->rowOf($panorama, $eva)['has_occurrences']);
 
@@ -508,6 +508,7 @@ class RecordsRegisterAndPanoramaTest extends TestCase
         for ($number = 1; $number <= 5; $number++) {
             $student = $this->enroll("Aluno {$number}", ['class_number' => $number]);
             $this->record($student, EvidenceKind::Lateness, '2026-10-06');
+            $this->record($student, EvidenceKind::Incident, '2026-10-06');
             $this->record($student, EvidenceKind::Homework, '2026-10-06', HomeworkStatus::NotDone);
         }
         // The first request of a test also fills per-process caches (plan,
@@ -518,6 +519,7 @@ class RecordsRegisterAndPanoramaTest extends TestCase
         for ($number = 6; $number <= 30; $number++) {
             $student = $this->enroll("Aluno {$number}", ['class_number' => $number]);
             $this->record($student, EvidenceKind::Lateness, '2026-10-06');
+            $this->record($student, EvidenceKind::Incident, '2026-10-06');
             $this->record($student, EvidenceKind::Homework, '2026-10-06', HomeworkStatus::NotDone);
         }
 

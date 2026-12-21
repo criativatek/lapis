@@ -17,6 +17,7 @@ use App\Services\Evidence\Followup\AssessmentPeriodTimeline;
 use App\Services\Evidence\Followup\ClassRecordPanorama;
 use App\Services\Evidence\Followup\RecordConsultationScope;
 use App\Services\Evidence\Followup\RecordFollowupCaseBook;
+use App\Services\Evidence\Followup\RecordFollowupCounter;
 use App\Services\Evidence\Followup\RecordFollowupNotices;
 use App\Services\Evidence\Followup\RecordFollowupPresenter;
 use App\Support\Entitlements\Entitlements;
@@ -419,7 +420,8 @@ class RecordConsultationController extends Controller
     {
         $classUlid = $request->query('case_class');
         $studentUlid = $request->query('case_student');
-        $category = $this->view($request->query('case_category'));
+        $asked = $request->query('case_category');
+        $category = $asked === RecordFollowupCounter::INCIDENTS ? RecordFollowupCounter::INCIDENTS : $this->view($asked);
 
         if (! is_string($classUlid) || ! is_string($studentUlid) || $category === null || $scope->window === null) {
             return null;
@@ -430,6 +432,10 @@ class RecordConsultationController extends Controller
         abort_if($class === null, 404);
 
         $enrollment = $class->enrollments()->where('ulid', $studentUlid)->firstOrFail();
+
+        if ($category === RecordFollowupCounter::INCIDENTS) {
+            return $this->presenter->incidentDetail($class, $enrollment, $scope->window);
+        }
 
         if (! $category instanceof RecordFollowupCategory) {
             return $this->presenter->absenceDetail($class, $enrollment, $scope->window);

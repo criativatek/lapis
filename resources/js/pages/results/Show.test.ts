@@ -104,6 +104,13 @@ describe('results/Show — ligações à pauta e às classificações (E11)', ()
         expect(wrapper.find('[data-test="link-pauta"]').attributes('href')).toBe('/classes/cls-1/pauta-avaliacao/per-1');
         expect(wrapper.find('a[href="/classes/cls-1/classifications/per-1"]').exists()).toBe(true);
     });
+
+    it('liga ao panorama dos registos da turma', () => {
+        const link = mountWith(null).find('[data-test="link-records"]');
+
+        expect(link.attributes('href')).toBe('/records?tab=panorama&class=cls-1');
+        expect(link.text()).toContain('Registos da turma');
+    });
 });
 
 describe('results/Show — «Usar proposta» só a quem pode avaliar', () => {
