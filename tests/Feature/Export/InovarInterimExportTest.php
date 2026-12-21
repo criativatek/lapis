@@ -247,7 +247,8 @@ class InovarInterimExportTest extends TestCase
 
         // …e a fotografia ficou exatamente como estava: só informação.
         $again = $this->asTenant(fn (): InterimAssessment => InterimAssessment::findOrFail($interim->id));
-        $this->assertSame($photograph, $again->snapshot);
+        // A fotografia fica igual; o MySQL reordena as chaves de um JSON, por isso compara-se sem ordem.
+        $this->assertSame($this->sortedKeys($photograph), $this->sortedKeys($again->snapshot));
         $this->assertTrue($again->isIntact());
     }
 
@@ -472,5 +473,26 @@ class InovarInterimExportTest extends TestCase
 
         $this->assertNotEmpty($preview['summary']['blocking_errors']);
         $this->assertStringContainsString('correspondência INOVAR', implode(' ', $preview['summary']['blocking_errors']));
+    }
+
+    /**
+     * @param  array<mixed>|null  $value
+     * @return array<mixed>|null
+     */
+    private function sortedKeys(?array $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        ksort($value);
+
+        foreach ($value as $key => $item) {
+            if (is_array($item)) {
+                $value[$key] = $this->sortedKeys($item);
+            }
+        }
+
+        return $value;
     }
 }
