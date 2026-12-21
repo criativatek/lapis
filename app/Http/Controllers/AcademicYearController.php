@@ -7,6 +7,7 @@ use App\Models\AcademicCalendarExceptionType;
 use App\Models\AcademicPeriodKind;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\EducationLevel;
 use App\Models\Subject;
 use App\Services\AcademicYearService;
 use App\Services\Audit\AuditLog;
@@ -27,7 +28,7 @@ class AcademicYearController extends Controller
         Gate::authorize('viewAny', AcademicYear::class);
 
         return Inertia::render('academic-years/Index', [
-            'academicYears' => AcademicYear::withCount('periods')
+            'academicYears' => AcademicYear::where('education_level', EducationLevel::School)->withCount('periods')
                 ->orderByDesc('starts_on')
                 ->get()
                 ->map(fn (AcademicYear $year) => [
@@ -228,7 +229,7 @@ class AcademicYearController extends Controller
             'label' => "{$startYear}/{$endYear}",
             'starts_on' => "{$startYear}-09-01",
             'ends_on' => "{$endYear}-08-31",
-            'status' => AcademicYear::query()->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
+            'status' => AcademicYear::query()->where('education_level', EducationLevel::School)->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
             'periods' => [
                 ['label' => '1.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 1, 'starts_on' => "{$startYear}-09-01", 'ends_on' => "{$endYear}-01-31"],
                 ['label' => '2.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 2, 'starts_on' => "{$endYear}-02-01", 'ends_on' => "{$endYear}-08-31"],

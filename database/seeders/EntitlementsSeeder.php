@@ -104,6 +104,7 @@ class EntitlementsSeeder extends Seeder
         // versão de plano nova: `publish()` só olha para as listas BASE/PRO/
         // INSTITUTIONAL_MODULES, e a composição — logo o hash — fica igual.
         'accompaniment' => 'Educação Especial e Inclusão',
+        'higher_education' => 'Ensino superior (experimental)',
 
         // «Colaboração» (E14-1, decisão de 2026-12-12): os pedidos de colaboração entre
         // profissionais, numa entrada própria, independente da área «Educação Especial e

@@ -68,6 +68,7 @@ use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\InovarExportController;
 use App\Http\Controllers\InstitutionAdminController;
 use App\Http\Controllers\InstitutionAiController;
@@ -792,6 +793,19 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // `module:` nenhum: quem decide é a rota de destino.
     Route::any('acompanhamento/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests');
     Route::any('acompanhamento/alunos/{studentUlid}/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests.student');
+
+    Route::middleware('module:higher_education')->prefix('superior')->name('higher-education.')->group(function () {
+        Route::get('/', [HigherEducationController::class, 'index'])->name('index');
+        Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store');
+        Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store');
+        Route::get('unidades/{class}', [HigherEducationController::class, 'show'])->name('units.show');
+        Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
+        Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
+        Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
+        Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
+        Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
+    });
 
     Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
         // A porta da área é a «Visão geral» (incremento E); a lista dos alunos

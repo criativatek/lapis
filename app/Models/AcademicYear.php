@@ -28,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $closed_at
  * @property int|null $closed_by
  */
-#[Fillable(['label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code'])]
+#[Fillable(['label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code', 'education_level', 'institution_name'])]
 class AcademicYear extends Model
 {
     /** @use HasFactory<AcademicYearFactory> */
@@ -53,6 +53,7 @@ class AcademicYear extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'status' => AcademicYearStatus::class,
+            'education_level' => EducationLevel::class,
             'closed_at' => 'datetime',
         ];
     }
@@ -66,6 +67,7 @@ class AcademicYear extends Model
     public static function containing(string $date): ?self
     {
         return static::query()
+            ->where('education_level', EducationLevel::School)
             ->whereDate('starts_on', '<=', $date)
             ->whereDate('ends_on', '>=', $date)
             ->orderByDesc('starts_on')
@@ -79,6 +81,12 @@ class AcademicYear extends Model
     public function periods(): HasMany
     {
         return $this->hasMany(AcademicPeriod::class)->orderBy('sequence');
+    }
+
+    /** @return HasMany<SchoolClass, $this> */
+    public function classes(): HasMany
+    {
+        return $this->hasMany(SchoolClass::class);
     }
 
     /**

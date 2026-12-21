@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Domain\HigherEducation;
+
+final class HigherEducationCalculator
+{
+    private const SCALE = 4;
+
+    public function calculate(RegimeInput $regime, StudentInput $student): StudentResult
+    {
+        $components = [];
+        $weighted = '0';
+        $weights = '0';
+        $absent = false;
+        $open = false;
+        $minimumFailed = false;
+        foreach ($regime->components as $component) {
+            $input = $student->scores[$component->ulid] ?? new ScoreInput(null, 'recorded');
+            $absent = $absent || $input->status === 'absent';
+            $effectiveScore = $input->status === 'absent' ? null : $input->score;
+            $open = $open || ($input->status !== 'absent' && $effectiveScore === null);
+            $normalized = $effectiveScore === null ? null : bcdiv(bcmul($effectiveScore, '20', self::SCALE), $component->maxScore, self::SCALE);
+            $meets = $effectiveScore === null || $component->minimumValue === null ? null : bccomp(bcmul($effectiveScore, $component->minimumBase, self::SCALE), bcmul($component->minimumValue, $component->maxScore, self::SCALE), self::SCALE) >= 0;
+            if ($meets === false) {
+                $minimumFailed = true;
+            }
+            if ($normalized !== null) {
+                $weighted = bcadd($weighted, bcmul($component->weight, $normalized, self::SCALE), self::SCALE);
+                $weights = bcadd($weights, $component->weight, self::SCALE);
+            }
+            $components[] = ['ulid' => $component->ulid, 'label' => $component->label, 'score' => $effectiveScore === null ? null : $this->display($effectiveScore), 'normalized' => $normalized === null ? null : $this->display($normalized), 'status' => $input->status, 'meets_minimum' => $meets];
+        }
+
+        $averageRaw = (! $absent && ! $open && bccomp($weights, '0', self::SCALE) > 0) ? bcdiv($weighted, $weights, self::SCALE) : null;
+        $adjustedRaw = null;
+        $reasons = [];
+        $periodicFinal = null;
+        if ($absent) {
+            $periodicState = 'exam_required';
+            $reasons[] = 'absent';
+        } elseif ($open || $averageRaw === null) {
+            $periodicState = 'open';
+        } elseif ($minimumFailed) {
+            $periodicState = 'exam_required';
+            $reasons[] = 'component_minimum';
+            $adjustedRaw = $averageRaw;
+        } else {
+            $adjustedRaw = $student->improvement === null ? $averageRaw : bcadd($averageRaw, $student->improvement, self::SCALE);
+            if (bccomp($adjustedRaw, '20', self::SCALE) > 0) {
+                $adjustedRaw = '20';
+            }
+            if (bccomp($adjustedRaw, $regime->globalMinimum, self::SCALE) >= 0) {
+                $periodicState = 'approved';
+                $periodicFinal = $this->integer($adjustedRaw);
+            } elseif ($student->improvement === null) {
+                $periodicState = 'open_below_global';
+            } else {
+                $periodicState = 'exam_required';
+                $reasons[] = 'global_minimum';
+            }
+        }
+
+        $examAttempts = [];
+        $approvedRounded = [];
+        foreach ($student->examAttempts as $attempt) {
+            $normalized = $attempt->status === 'absent' || $attempt->score === null ? null : bcdiv(bcmul($attempt->score, '20', self::SCALE), $regime->examMaxScore, self::SCALE);
+            $meets = $normalized !== null && bccomp($normalized, $regime->examMinimum, self::SCALE) >= 0;
+            $rounded = $meets ? $this->integer($normalized) : null;
+            if ($rounded !== null) {
+                $approvedRounded[] = $rounded;
+            }
+            $examAttempts[] = ['ulid' => $attempt->ulid, 'season' => $attempt->season, 'score' => $attempt->score === null ? null : $this->display($attempt->score), 'normalized' => $normalized === null ? null : $this->display($normalized), 'status' => $attempt->status, 'meets' => $meets, 'rounded' => $rounded];
+        }
+        $unique = array_values(array_unique($approvedRounded));
+        $examState = match (true) {
+            $periodicState === 'approved' => 'not_needed', in_array($periodicState, ['open', 'open_below_global'], true) => 'not_applicable_yet', $examAttempts === [] => 'pending', $unique === [] => 'not_approved', count($unique) === 1 => 'approved', default => 'teacher_decision'
+        };
+        $simulated = $periodicFinal ?? ($examState === 'approved' ? $unique[0] : null);
+
+        return new StudentResult($components, $averageRaw === null ? null : $this->display($averageRaw), $adjustedRaw === null ? null : $this->display($adjustedRaw), $periodicState, $reasons, $periodicFinal, $examAttempts, $examState, $simulated);
+    }
+
+    /**
+     * Para apresentar, sem nunca arredondar para cima: um valor abaixo de um limiar não
+     * pode aparecer como se o atingisse (9,495 não se mostra «9,50» ao lado de «abaixo de
+     * 9,5»). Mostra duas casas e, quando há uma terceira, mostra-a também (truncada).
+     */
+    private function display(string $value): string
+    {
+        $three = bcadd($value, '0', 3);
+
+        return str_ends_with($three, '0') ? substr($three, 0, -1) : $three;
+    }
+
+    private function integer(string $value): int
+    {
+        return (int) bcadd($value, '0.5', 0);
+    }
+}
