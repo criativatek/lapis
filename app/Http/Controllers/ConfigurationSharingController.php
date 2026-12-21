@@ -19,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response as InertiaResponse;
@@ -27,9 +28,9 @@ final class ConfigurationSharingController extends Controller
 {
     private const SESSION_KEY = 'configuration_sharing.package';
 
-    public function export(): InertiaResponse
+    public function export(CurrentOrganization $tenant): InertiaResponse
     {
-        return Inertia::render('config-sharing/Export', ['options' => [
+        return Inertia::render('config-sharing/Export', ['canImport' => $this->canImport($tenant), 'options' => [
             'hasSchoolIdentity' => ! (OrganizationIdentity::query()->first()?->isEmpty() ?? true),
             'academicYears' => AcademicYear::query()->orderByDesc('starts_on')->get(['ulid', 'label']),
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
@@ -54,13 +55,17 @@ final class ConfigurationSharingController extends Controller
         ]);
     }
 
-    public function import(): InertiaResponse
+    public function import(CurrentOrganization $tenant): InertiaResponse
     {
+        abort_unless($this->canImport($tenant), 403);
+
         return Inertia::render('config-sharing/Import');
     }
 
     public function preview(Request $request, ValidateConfigurationPackage $validate, BuildConfigurationImportPlan $plans, CurrentOrganization $tenant): InertiaResponse
     {
+        abort_unless($this->canImport($tenant), 403);
+
         $data = $request->validate(['file' => ['required', 'file', 'mimetypes:application/json,text/plain', 'max:20480']]);
         $contents = file_get_contents($data['file']->getRealPath());
         if ($contents === false) {
@@ -79,6 +84,8 @@ final class ConfigurationSharingController extends Controller
 
     public function confirm(Request $request, WriteConfigurationImport $write, AuditLog $audit, CurrentOrganization $tenant): RedirectResponse
     {
+        abort_unless($this->canImport($tenant), 403);
+
         $stored = $request->session()->get(self::SESSION_KEY);
         abort_unless(is_array($stored) && $stored['organization_id'] === $tenant->id(), 403);
         $data = $request->validate(['types' => ['required', 'array'], 'types.*' => ['in:school_identity,academic_year,subject,scale,assessment_profile']]);
@@ -87,5 +94,19 @@ final class ConfigurationSharingController extends Controller
         $audit->record('configuration_package.imported', causer: $request->user(), summary: __('Pacote de configuração importado.'), properties: $result);
 
         return to_route('configuration-sharing.import')->with('success', __('Configurações importadas: :count.', ['count' => $result['created']]));
+    }
+
+    /**
+     * Importar cria cada um destes registos, por isso pede a autorização que
+     * cada um já exige quando é criado à mão. As regras ficam nas políticas:
+     * aqui só se pergunta.
+     */
+    private function canImport(CurrentOrganization $tenant): bool
+    {
+        return Gate::allows('updateIdentity', $tenant->get())
+            && Gate::allows('create', AcademicYear::class)
+            && Gate::allows('create', Subject::class)
+            && Gate::allows('create', Scale::class)
+            && Gate::allows('create', AssessmentProfile::class);
     }
 }
