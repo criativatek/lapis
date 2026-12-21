@@ -169,7 +169,7 @@ return [
                 // same route, same match. Defining anos letivos, disciplinas
                 // and períodos IS organizing the year; it sat under
                 // configuration only because that group existed first.
-                ['key' => 'academic-structure', 'label' => 'Estrutura do Ano Letivo', 'icon' => 'CalendarRange', 'module' => null, 'phase' => 1, 'route' => 'academic-years.index', 'built' => true, 'description' => 'Definir anos letivos, disciplinas e períodos.', 'match' => ['/subjects']],
+                ['key' => 'academic-structure', 'label' => 'Ano letivo e disciplinas', 'icon' => 'CalendarRange', 'module' => null, 'phase' => 1, 'route' => 'academic-years.index', 'built' => true, 'description' => 'Definir anos letivos, disciplinas e períodos.', 'match' => ['/subjects']],
                 // The teacher's whole week in one place, and the standalone
                 // home of both ways of filling it in. Gated by `lessons`, the
                 // same capability classes.schedule-setup and timetable-imports.*
@@ -224,7 +224,7 @@ return [
             // profile decides how everything above is calculated, which is
             // exactly why it belongs to configuration and not to the daily run.
             //
-            // «Estrutura do Ano Letivo» LEFT THIS GROUP (Fase 5.1) for
+            // «Ano letivo e disciplinas» LEFT THIS GROUP (Fase 5.1) for
             // «Organização do Ano Letivo» above, where the year's calendar and
             // the teacher's horário already are — anos letivos, disciplinas
             // and períodos are what that group is about. Nothing else about it

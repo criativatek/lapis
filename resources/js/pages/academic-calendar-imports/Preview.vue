@@ -401,7 +401,7 @@ function submit(): void {
                     <h2 class="text-base font-semibold">Estrutura do ano</h2>
                     <p class="mt-1 text-xs text-muted-foreground">
                         As datas dos períodos, tal como o quadro do documento as
-                        descreve. Vão para «Estrutura do Ano Letivo», onde já
+                        descreve. Vão para «Ano letivo e disciplinas», onde já
                         vivem os períodos deste ano.
                     </p>
                 </div>

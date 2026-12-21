@@ -68,7 +68,7 @@ class AcademicYearContextTest extends TestCase
     /**
      * 0.181.0: o chip «Disciplina» saiu da barra, e com ele `hasSubjects` — a
      * única coisa que o lia. A disciplina lê-se na turma e gere-se em
-     * «Estrutura do Ano Letivo»; o contexto partilhado não a relata, com ou
+     * «Ano letivo e disciplinas»; o contexto partilhado não a relata, com ou
      * sem disciplinas configuradas.
      */
     #[Test]

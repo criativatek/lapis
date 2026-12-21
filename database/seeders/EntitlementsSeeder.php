@@ -181,7 +181,7 @@ class EntitlementsSeeder extends Seeder
         // Matriz Mestre §2: «Calendário mensal/anual» and «Datas relevantes /
         // eventos manuais» are ticked for Base, Pro and Institucional alike.
         // A Base organization that already defines períodos, interrupções and
-        // feriados in «Estrutura do Ano Letivo» could not open either view of
+        // feriados in «Ano letivo e disciplinas» could not open either view of
         // what it had just defined; that is the misalignment this key's move
         // corrects. The advanced import stayed Pro, under 'calendar_import'.
         'calendar',

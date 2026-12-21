@@ -1,4 +1,4 @@
-# Estrutura do Ano Letivo — Configuração vs. Contexto
+# Ano letivo e disciplinas — Configuração vs. Contexto
 
 Fatia 5. Este documento explica uma regra de navegação nova, e por que ela não
 mudou nenhum domínio, rota ou policy por baixo.
@@ -18,7 +18,7 @@ configura-se dentro do seu ano letivo (ver "Períodos" abaixo).
 > nas páginas de uma turma, a turma em vista — que abre a lista das outras
 > turmas do professor no mesmo ano e troca mantendo a página
 > (`App\Support\Navigation\ClassSwitcher`). A disciplina deixou de ter chip:
-> lê-se na turma e gere-se em «Estrutura do Ano Letivo» pela barra lateral. Os
+> lê-se na turma e gere-se em «Ano letivo e disciplinas» pela barra lateral. Os
 > chips desligados «Ano», «Turma —» e «Período» saíram com as chaves que os
 > alimentavam (`subject`, `hasSubjects`, `gradeLevel`, `period`); o prop
 > partilhado chama-se agora `workContext` (um `scope` de página escondia-o).
@@ -89,7 +89,7 @@ tinha onde ser guiado.
 
 Um período (`AcademicPeriod`) já se cria e edita **dentro** do formulário do
 seu ano letivo (`academic-years/Form.vue`), não como catálogo autónomo como
-`Subject`. Dar-lhe um terceiro separador em "Estrutura do Ano Letivo"
+`Subject`. Dar-lhe um terceiro separador em "Ano letivo e disciplinas"
 duplicaria essa UI em vez de a uniformizar (§51) — por isso não existe. A
 gestão de períodos permanece exatamente onde já estava.
 
@@ -101,4 +101,4 @@ gestão de períodos permanece exatamente onde já estava.
 - Nenhuma rota histórica foi removida ou redirecionada — só ficou mais fácil
   de encontrar a que já existia (§56).
 - Configurações pessoais (`/settings/*`) e Perfis de Avaliação continuam
-  onde estavam — "Estrutura do Ano Letivo" não os absorveu (§59).
+  onde estavam — "Ano letivo e disciplinas" não os absorveu (§59).
