@@ -41,7 +41,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   do ano letivo («Um perfil pertence a um ano letivo: primeiro o ano letivo.»).
 - **Ano letivo:** o primeiro ano da organização nasce «Ativo» (o seletor continua a permitir mudar; os seguintes nascem
   em rascunho) e o formulário traz o ano escolar habitual como valores iniciais — 1 de setembro a 31 de agosto, dois
-  semestres. Ao guardar, enquanto não houver disciplinas, o aviso oferece «Seguinte: disciplinas →». Os avisos podem agora
+  semestres separados no fim de janeiro — a confirmar com o calendário da escola. Ao guardar, enquanto não houver disciplinas, o aviso oferece «Seguinte: disciplinas →». Os avisos podem agora
   trazer um botão de ação.
 - **Disciplinas:** o estado vazio tem «Adicionar a primeira disciplina», a página mostra a ajuda «Gerir disciplinas» e,
   depois da primeira disciplina e enquanto não houver turmas, a ligação «Criar a primeira turma →». O código passa a ser

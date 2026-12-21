@@ -88,6 +88,18 @@ class SubjectCodeGenerationTest extends TestCase
     }
 
     #[Test]
+    public function an_accented_code_typed_by_hand_counts_as_taken(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post('/subjects', ['name' => 'História de Arte', 'code' => 'HÍST'])->assertRedirect('/subjects');
+        $this->actingAs($user)->post('/subjects', ['name' => 'História'])->assertRedirect('/subjects');
+
+        // A colação do MySQL não distingue acentos: «HIST» seria recusado pela base de dados.
+        $this->assertSame(['HÍST', 'HIST2'], Subject::query()->orderBy('id')->pluck('code')->all());
+    }
+
+    #[Test]
     public function editing_without_changing_the_code_keeps_it(): void
     {
         $user = User::factory()->create();

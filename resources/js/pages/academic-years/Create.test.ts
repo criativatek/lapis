@@ -20,8 +20,8 @@ const suggestion = {
     ends_on: '2027-08-31',
     status: 'active',
     periods: [
-        { label: '1.º Semestre', kind: 'semester', sequence: 1, starts_on: '2026-09-01', ends_on: '2026-12-31' },
-        { label: '2.º Semestre', kind: 'semester', sequence: 2, starts_on: '2027-01-01', ends_on: '2027-08-31' },
+        { label: '1.º Semestre', kind: 'semester', sequence: 1, starts_on: '2026-09-01', ends_on: '2027-01-31' },
+        { label: '2.º Semestre', kind: 'semester', sequence: 2, starts_on: '2027-02-01', ends_on: '2027-08-31' },
     ],
 };
 

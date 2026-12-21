@@ -622,6 +622,8 @@ class AcademicYearTest extends TestCase
             ->where('suggestion.status', 'active')
             ->where('suggestion.periods.0.label', '1.º Semestre')
             ->where('suggestion.periods.0.starts_on', '2026-09-01')
+            ->where('suggestion.periods.0.ends_on', '2027-01-31')
+            ->where('suggestion.periods.1.starts_on', '2027-02-01')
             ->where('suggestion.periods.1.ends_on', '2027-08-31'));
 
         // De janeiro a junho, o ano que está em curso começou no ano civil anterior.

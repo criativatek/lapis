@@ -210,6 +210,8 @@ class AcademicYearController extends Controller
      * professor muda-os à vontade (o mesmo princípio de classes/Create.vue).
      * O ano escolar corre de 1 de setembro a 31 de agosto: de julho a dezembro é
      * o que começa este ano civil, de janeiro a junho o que começou no anterior.
+     * Os semestres separam-se no fim de janeiro, como na maioria das escolas: se
+     * a separação fosse no fim de dezembro, o trabalho de janeiro cairia no 2.º.
      * O PRIMEIRO ano da organização nasce «Ativo» (não há outro de que o
      * distinguir, e um rascunho obrigava a voltar para o ativar); os seguintes
      * continuam a nascer em rascunho, que é como se prepara um ano à frente.
@@ -228,8 +230,8 @@ class AcademicYearController extends Controller
             'ends_on' => "{$endYear}-08-31",
             'status' => AcademicYear::query()->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
             'periods' => [
-                ['label' => '1.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 1, 'starts_on' => "{$startYear}-09-01", 'ends_on' => "{$startYear}-12-31"],
-                ['label' => '2.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 2, 'starts_on' => "{$endYear}-01-01", 'ends_on' => "{$endYear}-08-31"],
+                ['label' => '1.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 1, 'starts_on' => "{$startYear}-09-01", 'ends_on' => "{$endYear}-01-31"],
+                ['label' => '2.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 2, 'starts_on' => "{$endYear}-02-01", 'ends_on' => "{$endYear}-08-31"],
             ],
         ];
     }

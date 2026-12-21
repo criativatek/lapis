@@ -30,7 +30,7 @@ const initial = computed<YearData | undefined>(() => (props.suggestion ? { count
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <Heading
             title="Novo ano letivo"
-            description="Defina o ano e os seus períodos de avaliação. Os feriados e as interrupções acrescentam-se a seguir, na página do ano."
+            description="Confirme as datas sugeridas com o calendário da sua escola: o ano e os períodos de avaliação mudam-se aqui. Os feriados e as interrupções acrescentam-se a seguir, na página do ano."
         />
         <Form
             :statuses="statuses"

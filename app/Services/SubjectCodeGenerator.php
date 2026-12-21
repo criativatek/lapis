@@ -18,7 +18,7 @@ use Illuminate\Support\Str;
  *
  * A pesquisa corre pelo modelo, logo sob o âmbito da organização atual — o
  * mesmo âmbito da regra `unique` de SubjectRequest. Compara-se sem distinguir
- * maiúsculas, como a colação da base de dados.
+ * maiúsculas nem acentos, como a colação da base de dados: «HÍST» ocupa HIST.
  */
 class SubjectCodeGenerator
 {
@@ -34,8 +34,9 @@ class SubjectCodeGenerator
     {
         $base = $this->abbreviation($name);
         $candidate = $base;
+        $taken = $this->takenCodes($ignoring);
 
-        for ($suffix = 2; $this->isTaken($candidate, $ignoring); $suffix++) {
+        for ($suffix = 2; isset($taken[$candidate]); $suffix++) {
             $candidate = $base.$suffix;
         }
 
@@ -65,11 +66,16 @@ class SubjectCodeGenerator
         return substr($code, 0, self::MAX_LENGTH - 6);
     }
 
-    private function isTaken(string $code, ?Subject $ignoring): bool
+    /**
+     * @return array<string, int> os códigos da organização, em maiúsculas e sem acentos
+     */
+    private function takenCodes(?Subject $ignoring): array
     {
         return Subject::query()
-            ->whereRaw('LOWER(code) = ?', [strtolower($code)])
             ->when($ignoring !== null, fn ($query) => $query->whereKeyNot($ignoring?->getKey()))
-            ->exists();
+            ->pluck('code')
+            ->map(fn (string $code): string => Str::upper(Str::ascii($code)))
+            ->flip()
+            ->all();
     }
 }
