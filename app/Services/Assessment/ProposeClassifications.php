@@ -20,8 +20,8 @@ use Illuminate\Support\Facades\DB;
  * read as a zero, which it is not (§9).
  *
  * DE QUE RESULTADO NASCE A PROPOSTA não se decide aqui: decide-se em
- * `FormalProposalBasis`, que responde «o resultado desta unidade» a meio do ano
- * e «a avaliação contínua final» na unidade que o fecha. Esta classe só escreve
+ * `FormalProposalBasis`, que responde «o resultado desta unidade» na primeira
+ * unidade e «a avaliação contínua até esta unidade» nas restantes. Esta classe só escreve
  * o que de lá vier, e é isso que a mantém a fazer uma coisa só.
  */
 class ProposeClassifications

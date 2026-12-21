@@ -122,6 +122,12 @@ class ClassificationController extends Controller
             && $periods->count() > 1
             && $this->basis->isFinalUnit($class, $selected);
 
+        // A proposta nasce da avaliação contínua até esta unidade (qualquer
+        // unidade com pelo menos uma anterior), e não só na que fecha o ano.
+        $proposalFromContinuous = $selected !== null
+            && $scope === ClassificationScope::Period
+            && $this->basis->isFromContinuous($class, $selected);
+
         // O QUE A PROPOSTA DE HOJE DARIA, para dizer se a guardada ainda
         // corresponde — pela mesma fonte e a mesma regra da Pauta.
         $currentProposals = [];
@@ -151,6 +157,7 @@ class ClassificationController extends Controller
             ],
             'scope' => $scope->value,
             'isFinalUnit' => $isFinalUnit,
+            'proposalFromContinuous' => $proposalFromContinuous,
             // O que publicar faz ao momento final desta unidade (calculado
             // aqui): `consolidated`, `automatic` ou `optional`.
             // Um observador publica (outra permissão), mas não consolida: para

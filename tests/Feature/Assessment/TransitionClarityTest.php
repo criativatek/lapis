@@ -85,6 +85,9 @@ class TransitionClarityTest extends TestCase
         foreach (['results', 'classifications', 'pauta-avaliacao'] as $screen) {
             $this->assertFalse($this->props("/classes/{$class}/{$screen}/{$first}")['isFinalUnit'], "{$screen} 1.º");
             $this->assertTrue($this->props("/classes/{$class}/{$screen}/{$second}")['isFinalUnit'], "{$screen} 2.º");
+            // A primeira unidade propõe de si própria; a segunda, da avaliação contínua até ela.
+            $this->assertFalse($this->props("/classes/{$class}/{$screen}/{$first}")['proposalFromContinuous'], "{$screen} 1.º");
+            $this->assertTrue($this->props("/classes/{$class}/{$screen}/{$second}")['proposalFromContinuous'], "{$screen} 2.º");
         }
     }
 

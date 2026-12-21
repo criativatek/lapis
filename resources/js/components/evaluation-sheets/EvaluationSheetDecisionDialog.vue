@@ -10,7 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { CALCULATED_PROPOSAL, decisionHeading } from '@/lib/finalClassification';
+import { CALCULATED_PROPOSAL, decisionHeading, staleProposalReason } from '@/lib/finalClassification';
 import { pct, truncatePercent } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type {
@@ -46,6 +46,8 @@ const props = defineProps<{
     error: string | null;
     /** A unidade que fecha o ano: a proposta é a calculada e a decisão é a classificação final. */
     isFinalUnit?: boolean;
+    /** A proposta nasce da avaliação contínua até esta unidade (qualquer unidade com pelo menos uma anterior). */
+    proposalFromContinuous?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -133,8 +135,8 @@ const proposal = computed(() => {
  * professor via uma proposta que não conseguia conferir com número nenhum no
  * ecrã.
  *
- * Nas unidades intermédias os dois valores são o mesmo, e repeti-lo em duas
- * linhas seria ruído.
+ * Quando os dois valores são o mesmo (a primeira unidade, ou uma unidade cujas
+ * anteriores não têm resultados), repeti-lo em duas linhas seria ruído.
  */
 const proposalBasis = computed(() => {
     const basis = props.student?.classification?.current_normalized_value ?? null;
@@ -253,7 +255,7 @@ function onOpenChange(open: boolean): void {
                  sistema propôs, o que já está atribuído, e as evidências. -->
             <div class="grid gap-2 sm:grid-cols-2">
                 <div class="rounded-md border border-border bg-muted/20 px-3 py-2">
-                    <p class="text-xs text-muted-foreground">{{ isFinalUnit ? `${CALCULATED_PROPOSAL} do Lapispro` : 'Proposta do Lapispro' }}</p>
+                    <p class="text-xs text-muted-foreground">{{ isFinalUnit || proposalFromContinuous ? `${CALCULATED_PROPOSAL} do Lapispro` : 'Proposta do Lapispro' }}</p>
                     <p class="text-sm font-medium">{{ proposal }}</p>
                     <!-- DE QUE NÚMERO ELA NASCE, quando não é o desta unidade.
                          No fecho do ano a proposta é a avaliação contínua final,
@@ -261,7 +263,7 @@ function onOpenChange(open: boolean): void {
                          não se pode conferir com nada no ecrã é um número para
                          acreditar, não para decidir. -->
                     <p v-if="proposalBasis" class="mt-0.5 text-xs text-muted-foreground">
-                        Média ponderada final: <span class="font-medium tabular-nums">{{ proposalBasis }}</span>
+                        {{ isFinalUnit ? 'Média ponderada final' : 'Avaliação contínua até este período' }}: <span class="font-medium tabular-nums">{{ proposalBasis }}</span>
                     </p>
                 </div>
                 <div class="rounded-md border border-border bg-muted/20 px-3 py-2">
@@ -278,7 +280,7 @@ function onOpenChange(open: boolean): void {
                 v-if="isStale"
                 class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
             >
-                <strong>Proposta desatualizada.</strong> As pontuações mudaram desde que a proposta foi gerada.
+                <strong>Proposta desatualizada.</strong> {{ staleProposalReason(isFinalUnit === true, proposalFromContinuous === true) }}
                 Acima está a proposta para os dados atuais; gere-a novamente em Classificações antes de decidir.
             </p>
 

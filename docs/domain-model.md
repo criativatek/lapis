@@ -484,12 +484,16 @@ valor muda.
 | Resultado do período | Média ponderada dos elementos desse período | Resultados, coluna «Média Ponderada» |
 | Avaliação contínua | A leitura formal do ano (acima) | Quadro Síntese, «Leitura anual (avaliação contínua)» |
 | Desempenho acumulado | Os elementos do ano reprocessados pelo motor | Estatística, Evolução do aluno, relatórios de evolução |
-| Proposta calculada | A proposta do Lapispro **na unidade que fecha o ano**: nasce da avaliação contínua (`FormalProposalBasis`), e não só do resultado da unidade | Resultados, Classificações, Pauta |
+| Proposta calculada | A proposta do Lapispro **em qualquer unidade com pelo menos uma anterior**: nasce da avaliação contínua até essa unidade (`FormalProposalBasis`), e não só do resultado da unidade. A primeira unidade propõe a partir de si própria | Resultados, Classificações, Pauta |
 | Classificação final | A decisão do professor na unidade que fecha o ano | Resultados, Classificações, Pauta, Quadro Síntese |
 
 «Avaliação contínua» nunca nomeia o desempenho acumulado, e vice-versa. A unidade que
 fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
-(`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`.
+(`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`. Se a
+proposta nasce da avaliação contínua até à unidade (qualquer unidade com uma
+anterior) di-lo `proposalFromContinuous` (`FormalProposalBasis::isFromContinuous`).
+A ponderação incide sobre o resultado formal de cada unidade — nunca sobre
+médias acumuladas — e as unidades posteriores à proposta não entram.
 
 **O que se exporta para o Inovar (decisão de 2026-12-21).** A referência da
 exportação é sempre a **avaliação contínua formal** até ao momento em causa, com
@@ -512,6 +516,9 @@ explicitamente prevalece. Não se calcula nada: só se escolhe qual mostrar.
 dados de hoje produzem é única (`ProposalFreshness`) e é a mesma que
 `ConfirmClassification` aplica antes de deixar confirmar; a Pauta, a grelha de
 Resultados e as Classificações usam-na para avisar antes de «Usar proposta».
+Numa unidade intermédia, o aviso diz também que a proposta passou a resultar da
+avaliação contínua até esse período (propostas guardadas antes da mudança; nunca
+são reescritas sozinhas, e as confirmadas ficam intactas).
 
 ### 6.5 Momentos e fotografias
 

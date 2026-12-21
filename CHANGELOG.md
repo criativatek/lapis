@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.318.0] — 2026-12-21
+
+> **A proposta de cada período nasce da avaliação contínua até esse período.**
+
+### Alterado
+- Nas unidades formais intermédias (por exemplo, o 2.º período num ano de três), a proposta da Pauta, dos Resultados
+  e das Classificações passa a resultar da avaliação contínua até essa unidade, como já acontecia na unidade que
+  fecha o ano. A primeira unidade e a unidade final não mudam.
+- A média incide sobre o resultado próprio de cada unidade, com os pesos do perfil, e nunca sobre médias já
+  acumuladas. Uma unidade sem resultados não conta como zero.
+- Uma proposta pendente que deixe de coincidir aparece como desatualizada, com a razão indicada ao professor. As
+  classificações já confirmadas e as pautas guardadas não mudam.
+
 ## [0.317.0] — 2026-12-21
 
 > **Intercalares guardadas com a exportação para o Inovar no Quadro Síntese e na linha temporal.**
