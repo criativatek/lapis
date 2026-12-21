@@ -172,9 +172,11 @@ class BaseSurfacesUnchangedTest extends TestCase
             'grelha documental, momento guardado' => ['inertia', "/classes/{$class}/pauta-avaliacao/historico/{$export}/impressao"],
             'grelha documental em PDF (texto)' => ['pdf', "/classes/{$class}/pauta-avaliacao/impressao/{$second}/pdf"],
             'grelha do momento guardado em PDF (texto)' => ['pdf', "/classes/{$class}/pauta-avaliacao/historico/{$export}/impressao/pdf"],
-            'csv da pauta, 1.º período' => ['body', "/classes/{$class}/pauta-avaliacao/csv/{$first}"],
-            'csv da pauta, 2.º período' => ['body', "/classes/{$class}/pauta-avaliacao/csv/{$second}"],
-            'csv do momento guardado' => ['body', "/classes/{$class}/pauta-avaliacao/historico/{$export}/csv"],
+            // O CSV de omissão passou a ser o do Excel em português (; e vírgula decimal); o convencional é o
+            // de sempre, byte a byte — a prova de que só a formatação mudou, nunca os valores.
+            'csv da pauta, 1.º período' => ['body', "/classes/{$class}/pauta-avaliacao/csv/{$first}?formato=convencional"],
+            'csv da pauta, 2.º período' => ['body', "/classes/{$class}/pauta-avaliacao/csv/{$second}?formato=convencional"],
+            'csv do momento guardado' => ['body', "/classes/{$class}/pauta-avaliacao/historico/{$export}/csv?formato=convencional"],
             'evolução do aluno, índice' => ['inertia', '/evolucao'],
             'evolução da turma' => ['inertia', "/classes/{$class}/evolucao"],
             'evolução do aluno (Carolina)' => ['inertia', "/classes/{$class}/evolucao/{$carolina}"],

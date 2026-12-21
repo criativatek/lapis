@@ -105,9 +105,9 @@ class EvaluationSheetSnapshotExportTest extends TestCase
             ->orderByDesc('id')->firstOrFail()->ulid);
     }
 
-    private function csv(User $teacher, string $classUlid, string $exportUlid): TestResponse
+    private function csv(User $teacher, string $classUlid, string $exportUlid, string $query = ''): TestResponse
     {
-        return $this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/historico/{$exportUlid}/csv");
+        return $this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/historico/{$exportUlid}/csv{$query}");
     }
 
     private function xlsx(User $teacher, string $classUlid, string $exportUlid): TestResponse
@@ -266,6 +266,27 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         }
     }
 
+    #[Test]
+    public function the_kept_csv_defaults_to_the_portuguese_dialect_and_honours_formato_convencional(): void
+    {
+        $teacher = $this->seedDemo();
+        [$classUlid, $periodUlid, $enrollmentUlid] = $this->context($teacher);
+
+        $this->decide($teacher, $classUlid, $periodUlid, $enrollmentUlid, '3');
+        $exportUlid = $this->keep($teacher, $classUlid, $periodUlid, 'Momento intercalar');
+
+        $default = (string) $this->csv($teacher, $classUlid, $exportUlid)->getContent();
+        $this->assertStringContainsString('Nº;Aluno;', $default);
+        $this->assertStringNotContainsString('Nº,Aluno,', $default);
+
+        $conventional = (string) $this->csv($teacher, $classUlid, $exportUlid, '?formato=convencional')->getContent();
+        $this->assertStringContainsString('Nº,Aluno,', $conventional);
+        $this->assertStringNotContainsString('Nº;Aluno;', $conventional);
+
+        // Um valor desconhecido cai no formato por omissão.
+        $this->assertSame($default, (string) $this->csv($teacher, $classUlid, $exportUlid, '?formato=xpto')->getContent());
+    }
+
     // ------------------------------------- o ficheiro representa o passado
 
     #[Test]
@@ -293,7 +314,7 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         // E o que lá está é o 3, não o 4.
         $carolinaLine = collect(explode("\n", $csvAfter))->first(fn (string $line): bool => str_contains($line, 'Carolina Nunes'));
         $this->assertIsString($carolinaLine);
-        $this->assertStringContainsString('"3"', '"'.str_replace(',', '","', trim($carolinaLine)).'"');
+        $this->assertContains('3', str_getcsv(trim($carolinaLine), ';', '"', ''));
 
         // Guardar um momento NOVO é que traz o 4.
         $newUlid = $this->keep($teacher, $classUlid, $periodUlid, 'Momento de dezembro');
@@ -571,12 +592,13 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         $this->assertIsInt($percentageColumn);
         $this->assertIsInt($scaleColumn);
 
-        $this->assertSame($expectedPercentage, $row[$percentageColumn]);
-        $this->assertSame($scaleValue, $row[$scaleColumn]);
+        // Dialeto português por omissão: só a vírgula decimal difere.
+        $this->assertSame(str_replace('.', ',', $expectedPercentage), $row[$percentageColumn]);
+        $this->assertSame(str_replace('.', ',', (string) $scaleValue), $row[$scaleColumn]);
 
         // O que a coluna da percentagem NÃO é: o número do nível. Numa escala
         // de 1 a 5 seria um «3.000» — a leitura que o ecrã mostrava.
-        $this->assertDoesNotMatchRegularExpression('/^[0-9]\.000$/', $row[$percentageColumn]);
+        $this->assertDoesNotMatchRegularExpression('/^[0-9][.,]000$/', $row[$percentageColumn]);
     }
 
     #[Test]
@@ -648,8 +670,8 @@ class EvaluationSheetSnapshotExportTest extends TestCase
     private function csvHeaderOf(string $body): array
     {
         foreach ($this->csvLines($body) as $line) {
-            if (str_starts_with($line, 'Nº,') || str_starts_with($line, '"Nº"')) {
-                return str_getcsv($line, ',', '"', '\\');
+            if (str_starts_with($line, 'Nº;') || str_starts_with($line, '"Nº"')) {
+                return str_getcsv($line, ';', '"', '');
             }
         }
 
@@ -663,7 +685,7 @@ class EvaluationSheetSnapshotExportTest extends TestCase
     {
         foreach ($this->csvLines($body) as $line) {
             if (str_contains($line, $name)) {
-                return str_getcsv($line, ',', '"', '\\');
+                return str_getcsv($line, ';', '"', '');
             }
         }
 

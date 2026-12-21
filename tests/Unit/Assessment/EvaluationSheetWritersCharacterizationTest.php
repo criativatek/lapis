@@ -4,6 +4,7 @@ namespace Tests\Unit\Assessment;
 
 use App\Models\ClassificationScope;
 use App\Models\SheetMomentKind;
+use App\Services\Assessment\Export\CsvDialect;
 use App\Services\Assessment\Export\EvaluationSheetCellText;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
@@ -39,19 +40,56 @@ class EvaluationSheetWritersCharacterizationTest extends TestCase
     #[Test]
     public function the_csv_of_a_kept_sheet_is_unchanged(): void
     {
-        $this->assertSameAsFixture('kept.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::kept(withSelfAssessment: false)));
+        $this->assertSameAsFixture('kept.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::kept(withSelfAssessment: false), CsvDialect::Conventional));
     }
 
     #[Test]
     public function the_csv_of_a_kept_sheet_with_self_assessment_is_unchanged(): void
     {
-        $this->assertSameAsFixture('kept-self-assessment.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::kept(withSelfAssessment: true)));
+        $this->assertSameAsFixture('kept-self-assessment.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::kept(withSelfAssessment: true), CsvDialect::Conventional));
     }
 
     #[Test]
     public function the_csv_of_the_live_sheet_is_unchanged(): void
     {
-        $this->assertSameAsFixture('live.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::live()));
+        $this->assertSameAsFixture('live.csv', (new EvaluationSheetCsvWriter)->write(EvaluationSheetSample::live(), CsvDialect::Conventional));
+    }
+
+    #[Test]
+    public function the_portuguese_csv_only_changes_the_delimiter_and_the_decimal_separator(): void
+    {
+        foreach ([EvaluationSheetSample::kept(withSelfAssessment: true), EvaluationSheetSample::live()] as $document) {
+            $writer = new EvaluationSheetCsvWriter;
+            $conventional = $this->parseCsv($writer->write($document, CsvDialect::Conventional), ',');
+            $portuguese = $this->parseCsv($writer->write($document), ';');
+
+            $this->assertStringStartsWith(EvaluationSheetCsvWriter::BOM, $writer->write($document));
+            $this->assertSameSize($conventional, $portuguese);
+
+            foreach ($conventional as $i => $row) {
+                $expected = array_map(fn (?string $cell): ?string => is_numeric($cell) ? str_replace('.', ',', $cell) : $cell, $row);
+                $this->assertSame($expected, $portuguese[$i]);
+            }
+        }
+    }
+
+    /**
+     * @return list<list<string|null>>
+     */
+    private function parseCsv(string $csv, string $delimiter): array
+    {
+        $handle = fopen('php://temp', 'r+');
+        fwrite($handle, substr($csv, strlen(EvaluationSheetCsvWriter::BOM)));
+        rewind($handle);
+        $rows = [];
+
+        while (($row = fgetcsv($handle, null, $delimiter, '"', '')) !== false) {
+            $rows[] = $row;
+        }
+
+        fclose($handle);
+
+        return $rows;
     }
 
     // ------------------------------------------------------------ Excel

@@ -50,6 +50,16 @@ junte os dois num mesmo livro está a comparar dois momentos, e colunas
 desalinhadas tornariam isso adivinhação. O que nunca se cruza são as origens —
 `fromLiveSheet()` e `fromSnapshot()`.
 
+**Dois formatos de CSV.** O CSV abre-se por duplo clique no Excel em português, por
+isso o formato de omissão usa `;` como separador de campos e `,` como separador
+decimal (`CsvDialect::Portuguese`). O CSV convencional — `,` entre campos e `.`
+nas casas decimais — continua disponível com `?formato=convencional`
+(`CsvDialect::Conventional`), em ambas as rotas (`evaluation-sheets.csv` e
+`evaluation-sheets.snapshot.csv`); qualquer outro valor cai no formato de
+omissão. **Só muda a formatação, nunca os valores** (percentagens e valor na
+escala têm os mesmos dígitos); o BOM e o nome do ficheiro são os mesmos. A
+auditoria regista o dialeto em `csv_dialect`. O motor de cálculo não é tocado.
+
 No ficheiro, a **proposta** e a **decisão** têm colunas separadas. Num CSV não há
 negrito nem itálico, e a distinção que o ecrã faz pela tipografia só a estrutura
 a pode fazer aqui; «Origem do nível» di-lo por palavras.

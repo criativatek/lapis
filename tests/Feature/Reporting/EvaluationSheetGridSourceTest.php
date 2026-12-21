@@ -253,7 +253,7 @@ class EvaluationSheetGridSourceTest extends TestCase
         $this->decide('Carolina Nunes', '4');
 
         $cells = $this->cells($this->liveGrid());
-        $csv = $this->csvOf($this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/csv/{$this->periodUlid()}"));
+        $csv = $this->csvOf($this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/csv/{$this->periodUlid()}?formato=convencional"));
 
         $header = array_shift($csv);
         $this->assertNotEmpty($csv);

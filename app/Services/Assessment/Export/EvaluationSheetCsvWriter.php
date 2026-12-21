@@ -31,7 +31,7 @@ class EvaluationSheetCsvWriter
     /** BOM UTF-8, para o Excel em Windows abrir os acentos em vez de mojibake. */
     public const BOM = "\xEF\xBB\xBF";
 
-    public function write(EvaluationSheetDocument $document): string
+    public function write(EvaluationSheetDocument $document, CsvDialect $dialect = CsvDialect::Portuguese): string
     {
         $handle = fopen('php://temp', 'r+');
 
@@ -40,13 +40,13 @@ class EvaluationSheetCsvWriter
         }
 
         foreach ($this->preamble($document) as $line) {
-            fputcsv($handle, $line);
+            fputcsv($handle, $line, $dialect->delimiter(), '"', '');
         }
 
-        fputcsv($handle, $this->header($document));
+        fputcsv($handle, $this->header($document), $dialect->delimiter(), '"', '');
 
         foreach ($document->students as $student) {
-            fputcsv($handle, $this->row($document, $student));
+            fputcsv($handle, $this->row($document, $student, $dialect), $dialect->delimiter(), '"', '');
         }
 
         rewind($handle);
@@ -159,7 +159,7 @@ class EvaluationSheetCsvWriter
      * @param  array<string, mixed>  $student
      * @return list<string>
      */
-    protected function row(EvaluationSheetDocument $document, array $student): array
+    protected function row(EvaluationSheetDocument $document, array $student, CsvDialect $dialect): array
     {
         $withSelfAssessment = $document->hasSelfAssessment();
 
@@ -182,7 +182,7 @@ class EvaluationSheetCsvWriter
             $domainId = (int) $domain['domain_id'];
             $studentDomain = $byDomainId[$domainId] ?? null;
 
-            $row[] = EvaluationSheetCellText::percentage($studentDomain === null ? null : $studentDomain['normalized_value']);
+            $row[] = EvaluationSheetCellText::percentage($studentDomain === null ? null : $studentDomain['normalized_value'], $dialect->decimalSeparator());
 
             $proposed = EvaluationSheetCellText::level($studentDomain);
             $decided = EvaluationSheetCellText::decidedLevel($studentDomain);
@@ -208,8 +208,10 @@ class EvaluationSheetCsvWriter
         /** @var array<string, mixed> $overall */
         $overall = $student['overall'];
 
-        $row[] = EvaluationSheetCellText::percentage($overall['normalized_value']);
-        $row[] = (string) ($overall['scale_value'] ?? '');
+        $row[] = EvaluationSheetCellText::percentage($overall['normalized_value'], $dialect->decimalSeparator());
+        // Só o separador decimal muda; os dígitos são os de sempre.
+        $scaleValue = (string) ($overall['scale_value'] ?? '');
+        $row[] = is_numeric($scaleValue) ? str_replace('.', $dialect->decimalSeparator(), $scaleValue) : $scaleValue;
         $row[] = EvaluationSheetCellText::level($overall);
 
         if ($withSelfAssessment) {

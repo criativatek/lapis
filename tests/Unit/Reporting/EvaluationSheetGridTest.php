@@ -4,6 +4,7 @@ namespace Tests\Unit\Reporting;
 
 use App\Models\ClassificationScope;
 use App\Models\EvaluationSheetExport;
+use App\Services\Assessment\Export\CsvDialect;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Reporting\ClassDocuments\EvaluationSheetGrid;
@@ -252,7 +253,7 @@ class EvaluationSheetGridTest extends TestCase
     {
         $document = EvaluationSheetSample::kept(withSelfAssessment: false);
         $grid = $this->build($document);
-        $csv = $this->csvRows((new EvaluationSheetCsvWriter)->write($document));
+        $csv = $this->csvRows((new EvaluationSheetCsvWriter)->write($document, CsvDialect::Conventional));
 
         $header = array_shift($csv);
         $column = fn (string $name): int => array_search($name, $header, true);
