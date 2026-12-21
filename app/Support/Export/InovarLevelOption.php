@@ -33,12 +33,6 @@ use Carbon\CarbonInterface;
  */
 class InovarLevelOption
 {
-    /**
-     * A header that names a level or a classification. Deliberately narrow:
-     * the cost of a wrong pre-selection is a mark written in the wrong column.
-     */
-    protected const NAMES_A_LEVEL = '/n[íi]vel|classifica/iu';
-
     public static function includedByDefault(AcademicPeriod $period, CarbonInterface $now): bool
     {
         if (in_array($period->status, [AcademicPeriodStatus::Closed, AcademicPeriodStatus::Archived], true)) {
@@ -49,14 +43,16 @@ class InovarLevelOption
     }
 
     /**
-     * The column to pre-select, or null when nothing in the file says so.
+     * The column to SUGGEST, or null when nothing in the file says so. A
+     * suggestion is not a choice: nothing is written to it until the teacher
+     * confirms it on the preparation screen.
      *
      * @param  list<InovarTemplateColumn>  $candidates
      */
     public static function suggestedColumn(array $candidates): ?string
     {
         foreach ($candidates as $candidate) {
-            if ($candidate->header !== null && preg_match(self::NAMES_A_LEVEL, $candidate->header) === 1) {
+            if ($candidate->header !== null && InovarHeaderName::namesALevel($candidate->header)) {
                 return $candidate->column;
             }
         }

@@ -63,7 +63,7 @@ class BuildEvaluationSheet
     ) {}
 
     /**
-     * @param  bool  $withProposalBasis  se a leitura traz a proposta de HOJE ao lado da guardada e o aviso de desatualizada. Na unidade que fecha o ano isso obriga a apurar os resultados das outras unidades, e quem não vai ler esses campos não tem por que os pagar — é o caso do Quadro Síntese, que abre a pauta de cada unidade e faz a sua própria leitura do ano.
+     * @param  bool  $withProposalBasis  se a leitura traz a proposta de HOJE ao lado da guardada e o aviso de desatualizada. Em qualquer unidade com uma anterior isso obriga a apurar os resultados das unidades anteriores, e quem não vai ler esses campos não tem por que os pagar — é o caso do Quadro Síntese, que abre a pauta de cada unidade e faz a sua própria leitura do ano.
      * @param  bool  $withElements  se cada domínio de cada aluno traz `elements`, a lista dos instrumentos que entraram (ou ficaram de fora) do quantitativo. É leitura do ecrã VIVO: a fotografia não o leva, para o payload v3 ficar intacto e porque a origem de um número já guardado seria uma segunda verdade a manter. Para o histórico fica como trabalho futuro. Sem este parâmetro a chave `elements` não existe.
      * @param  AssessmentCutoff|null  $cutoff  limita os elementos à data (ou à janela de datas) em que foram aplicados. Null é o comportamento de sempre, byte a byte.
      * @param  bool  $official  false numa leitura por intervalo de um momento personalizado: sem classificação nem decisão por domínio (acompanhamento, não a pauta da unidade).
@@ -109,16 +109,16 @@ class BuildEvaluationSheet
             $resolvedScope,
         ) : [];
 
-        // DE QUE NÚMERO NASCE A PROPOSTA DESTA UNIDADE — o resultado dela a meio
-        // do ano, a avaliação contínua final na unidade que o fecha. A pauta
+        // DE QUE NÚMERO NASCE A PROPOSTA DESTA UNIDADE — o resultado dela na
+        // primeira unidade, a avaliação contínua até ela em qualquer outra. A pauta
         // precisa de o saber por duas razões: para o poder mostrar ao professor
         // quando ele abre a decisão (uma proposta cuja origem não está no ecrã
         // não se pode conferir) e para dizer quando a proposta GUARDADA já não
         // corresponde ao que os dados dizem hoje.
         //
-        // As linhas já calculadas seguem para lá: numa unidade intermédia isto
-        // não custa consulta nenhuma, e na última paga-se o cálculo das outras
-        // unidades uma vez para a turma inteira.
+        // As linhas já calculadas seguem para lá: na primeira unidade isto não
+        // custa consulta nenhuma, e nas outras paga-se o cálculo das unidades
+        // anteriores uma vez para a turma inteira.
         $basisByEnrollment = [];
 
         if ($withProposalBasis && $official) {

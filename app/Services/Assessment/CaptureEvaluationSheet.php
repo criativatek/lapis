@@ -92,6 +92,7 @@ class CaptureEvaluationSheet
      *  - `$file` — where the produced file lives and the checksum of its bytes.
      *
      * @param  list<string>  $extraWarnings
+     * @param  array<string, mixed>  $extraPayload
      */
     public function capture(
         SchoolClass $class,
@@ -105,6 +106,7 @@ class CaptureEvaluationSheet
         ?GeneratedExportFile $file = null,
         SheetMomentKind $moment = SheetMomentKind::Final,
         ?AssessmentInterval $interval = null,
+        array $extraPayload = [],
     ): EvaluationSheetExport {
         // O INTERVALO PRÓPRIO manda: a unidade é a que contém a data final, e a
         // data de referência é a data final. O que o chamador passou para estes
@@ -190,6 +192,11 @@ class CaptureEvaluationSheet
             'scale' => $sheet['scale'],
             'warnings' => $warnings,
         ];
+
+        // O que a ocasião acrescenta ao documento congelado (a leitura que a
+        // grelha do Inovar escreveu). Só chaves novas: nunca sobrepõe o que a
+        // pauta já diz.
+        $payload = [...$extraPayload, ...$payload];
 
         if ($interval !== null) {
             $payload['interval'] = [

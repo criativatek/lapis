@@ -205,6 +205,8 @@ class BuildClassSynopsis
                         'moment_label' => (string) $snapshot->moment_label,
                         'effective_at' => $snapshot->effective_at?->toDateString(),
                         'kept_at' => $snapshot->exported_at->toDateString(),
+                        // De onde veio a fotografia: dito em dados, para o ecrã o escrever.
+                        'origin' => $snapshot->adapter === 'inovar' ? 'inovar_export' : 'snapshot',
                     ],
                 ];
             }
@@ -222,9 +224,15 @@ class BuildClassSynopsis
      * fez (ver `CaptureEvaluationSheet::CURRENT_VERSION`). Ficam no Histórico,
      * onde continuam inteiras e legíveis.
      *
-     * SÓ AS DO PRÓPRIO PRODUTO, e não as da grelha do Inovar: um ficheiro
-     * exportado para outro sistema é a mesma pauta vista de outro ângulo, e
-     * mostrá-lo aqui como se fosse um momento próprio duplicaria a cronologia.
+     * AS GUARDADAS COM A EXPORTAÇÃO PARA O INOVAR TAMBÉM (`adapter = 'inovar'`).
+     * Exportar a grelha consolida o momento exatamente como guardar a pauta
+     * (docs/evaluation-sheet-exports.md), e um professor que só guardou a
+     * intercalar por essa via não pode ver a coluna vazia. Lê-se SÓ do payload
+     * congelado, e o resultado é uma fotografia INFORMATIVA como as outras
+     * (product-direction §3.10): NUNCA é fonte do que se exporta para o Inovar
+     * (as fontes em app/Services/Export não a leem), e não entra na avaliação
+     * contínua. Um mesmo momento aparece UMA vez: entre as pautas em vigor do
+     * mesmo período e tipo, ganha a mais recente, seja qual for o adaptador.
      *
      * A MAIS RECENTE GANHA. Um professor que guardou a intercalar três vezes
      * corrigiu-se duas; a última é a que ele quis deixar.
@@ -242,7 +250,7 @@ class BuildClassSynopsis
             ->withoutCustomInterval()
             ->where('class_id', $class->getKey())
             ->whereIn('academic_period_id', $periods->pluck('id'))
-            ->where('adapter', 'snapshot')
+            ->whereIn('adapter', ['snapshot', 'inovar'])
             ->where('scope', ClassificationScope::Period)
             ->orderBy('exported_at')
             ->orderBy('id')

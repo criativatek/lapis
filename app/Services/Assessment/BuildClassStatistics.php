@@ -2176,7 +2176,9 @@ class BuildClassStatistics
      *
      * The ACCUMULATED figure, because that is what the Quadro Síntese already
      * places a mention on. Banding the standalone one instead would give the
-     * same student two different mentions on two screens (§0).
+     * same student two different mentions on two screens (§0). It is an
+     * analytical reading and not what the Inovar export writes, which is the
+     * continuous assessment up to the unit (product-direction §3.10).
      *
      * @param  array<string, mixed>  $row
      */

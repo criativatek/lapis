@@ -259,6 +259,10 @@ class EvaluationSheetController extends Controller
             'isFinalUnit' => $selected !== null
                 && $periods->count() > 1
                 && app(FormalProposalBasis::class)->isFinalUnit($class, $selected),
+            // A proposta nasce da avaliação contínua até à unidade aberta —
+            // qualquer unidade com pelo menos uma anterior.
+            'proposalFromContinuous' => $selected !== null
+                && app(FormalProposalBasis::class)->isFromContinuous($class, $selected),
             // OS MOMENTOS FORMAIS por consolidar relativos à unidade aberta —
             // só os finais, que são os que «terminaram». Informação derivada
             // do calendário e dos momentos válidos: nada se guarda, nada se

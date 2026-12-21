@@ -203,7 +203,9 @@ function momentTitle(moment: SynopticMoment): string {
         return `${moment.moment_label} — fotografia informativa. Ainda não foi guardada nenhuma pauta deste momento.`;
     }
 
-    return `${moment.moment_label} — fotografia guardada a ${moment.snapshot.kept_at}, com data de referência ${moment.snapshot.effective_at ?? '—'}. Não entra na avaliação contínua.`;
+    const origin = moment.snapshot.origin === 'inovar_export' ? ' (guardada com a exportação para o Inovar)' : '';
+
+    return `${moment.moment_label} — fotografia guardada a ${moment.snapshot.kept_at}${origin}, com data de referência ${moment.snapshot.effective_at ?? '—'}. Não entra na avaliação contínua.`;
 }
 
 /**
@@ -277,6 +279,11 @@ const continuousUnitsSentence = computed(() => {
                                 <Camera v-if="!moment.is_formal" class="size-3 opacity-70" aria-hidden="true" />
                                 <span class="uppercase">{{ moment.label }}</span>
                             </button>
+                            <!-- Uma intercalar guardada só pela exportação para
+                                 o Inovar lê-se do mesmo modo, mas diz de onde veio. -->
+                            <span v-if="moment.snapshot?.origin === 'inovar_export'" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-origin">
+                                guardada com a exportação para o Inovar
+                            </span>
                         </th>
 
                         <!-- O INDICADOR FORMAL, e a barra que o separa de tudo

@@ -7,6 +7,11 @@
  * o professor está a ver. O servidor é quem sabe qual é a última unidade — a
  * página recebe `isFinalUnit` e não a deduz.
  *
+ * A PROPOSTA NASCE DA AVALIAÇÃO CONTÍNUA EM QUALQUER UNIDADE COM PELO MENOS UMA
+ * ANTERIOR (decisão de 2026-12-21), não só na última. O servidor di-lo em
+ * `proposalFromContinuous`; `isFinalUnit` continua a querer dizer «fecha o ano»
+ * e é o que governa a «classificação final».
+ *
  * DUAS COISAS, DOIS NOMES. A proposta que o Lapispro calcula e a classificação
  * que o professor atribui no fim do ano deixaram de partilhar uma palavra:
  * «proposta calculada» é do Lapispro, «classificação final» é do professor.
@@ -26,7 +31,26 @@ export function decisionHeading(isFinalUnit: boolean, scaleLabel: string): strin
     return isFinalUnit ? FINAL_CLASSIFICATION : scaleLabel;
 }
 
-/** O cabeçalho da coluna da proposta. */
-export function proposalHeading(isFinalUnit: boolean): string {
-    return isFinalUnit ? CALCULATED_PROPOSAL : 'Proposta';
+/** O cabeçalho da coluna da proposta: «calculada» sempre que nasce da avaliação contínua. */
+export function proposalHeading(fromContinuous: boolean): string {
+    return fromContinuous ? CALCULATED_PROPOSAL : 'Proposta';
+}
+
+/** «até ao 2.º Período» — o fim da frase que diz até onde vai a avaliação contínua. */
+export function continuousUpTo(periodLabel?: string | null): string {
+    return periodLabel ? `até ao ${periodLabel}` : 'até este período';
+}
+
+/**
+ * PORQUE É QUE UMA PROPOSTA GUARDADA ESTÁ DESATUALIZADA, dito por palavras.
+ *
+ * Numa unidade intermédia a proposta passou a nascer da avaliação contínua até
+ * essa unidade: uma proposta guardada antes disso pode já não coincidir sem
+ * nenhuma pontuação ter mudado. Na unidade final e na primeira, a razão é só
+ * a de sempre.
+ */
+export function staleProposalReason(isFinalUnit: boolean, fromContinuous: boolean): string {
+    return fromContinuous && !isFinalUnit
+        ? 'A proposta passou a resultar da avaliação contínua até este período, ou as pontuações mudaram desde que foi gerada.'
+        : 'As pontuações mudaram desde que a proposta foi gerada.';
 }

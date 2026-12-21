@@ -20,6 +20,7 @@ use App\Services\Export\InovarExportPreviewBuilder;
 use App\Services\Export\InovarTemplateReader;
 use App\Support\Assessment\EvaluationSheetException;
 use App\Support\Export\EvaluationSheetExportStorage;
+use App\Support\Export\InovarColumnMapping;
 use App\Support\Export\InovarLevelOption;
 use App\Support\Export\InovarTemplateException;
 use App\Support\Export\InovarTemplateStorage;
@@ -146,7 +147,9 @@ class EvaluationSheetInovarExportController extends Controller
         $data = $request->validate([
             'resolutions' => ['nullable', 'array', 'max:500'],
             'resolutions.*' => ['nullable', 'integer'],
-        ], [], ['resolutions' => 'correspondências confirmadas']);
+            'column_mappings' => ['nullable', 'array', 'max:60'],
+            'column_mappings.*' => ['nullable', 'regex:/^(ignore|[0-9]{1,18})$/'],
+        ], [], ['resolutions' => 'correspondências confirmadas', 'column_mappings' => 'colunas associadas']);
 
         if (! $this->uploads->exists($token)) {
             return back()->withErrors(['template' => 'A grelha carregada já não está disponível. Carregue-a novamente.']);
@@ -171,6 +174,7 @@ class EvaluationSheetInovarExportController extends Controller
                 $template,
                 $moment,
                 $this->resolutions($data['resolutions'] ?? null),
+                InovarColumnMapping::sanitize($data['column_mappings'] ?? null),
             ),
         ]);
     }
@@ -205,10 +209,13 @@ class EvaluationSheetInovarExportController extends Controller
             // escreve em ninguém.
             'resolutions' => ['nullable', 'array', 'max:500'],
             'resolutions.*' => ['nullable', 'integer'],
+            'column_mappings' => ['nullable', 'array', 'max:60'],
+            'column_mappings.*' => ['nullable', 'regex:/^(ignore|[0-9]{1,18})$/'],
         ], [], [
             'level_column' => 'coluna do nível',
             'moment_label' => 'título do momento',
             'resolutions' => 'correspondências confirmadas',
+            'column_mappings' => 'colunas associadas',
         ]);
 
         if (! $this->uploads->exists($token)) {
@@ -237,6 +244,8 @@ class EvaluationSheetInovarExportController extends Controller
             $period,
             $template,
             resolutions: $this->resolutions($data['resolutions'] ?? null),
+            columnMappings: InovarColumnMapping::sanitize($data['column_mappings'] ?? null),
+            manualMapping: true,
         );
 
         if ($preview['summary']['blocking_errors'] !== []) {
@@ -298,6 +307,7 @@ class EvaluationSheetInovarExportController extends Controller
                 'level_column' => $levelColumn,
                 'moment_label' => $data['moment_label'] ?? null,
                 'moment' => SheetMomentKind::fromRequest($data['moment'] ?? null),
+                'reading' => $this->readingRecord($preview),
                 'cell_count' => count($cells),
                 'level_cell_count' => count($levelCells),
             ]);
@@ -380,6 +390,7 @@ class EvaluationSheetInovarExportController extends Controller
                 $moment,
                 AssessmentMomentOrigin::InovarExport,
                 adapter: 'inovar',
+                extraPayload: $context['reading'],
                 extraWarnings: $this->exportWarnings(
                     $preview,
                     $decided,
@@ -420,6 +431,10 @@ class EvaluationSheetInovarExportController extends Controller
                 'cells' => (int) $context['cell_count'],
                 'level_included' => (bool) $context['include_level'],
                 'level_column' => $context['level_column'],
+                'ignored_columns' => array_values(array_map(
+                    fn (array $domain): string => (string) $domain['inovar_column'],
+                    array_filter($preview['domains'], fn (array $domain): bool => $domain['ignored']),
+                )),
                 'level_cells' => (int) $context['level_cell_count'],
                 'warnings' => (int) $export->warning_count,
             ],
@@ -440,6 +455,7 @@ class EvaluationSheetInovarExportController extends Controller
      * spreadsheet, not about the pauta.
      *
      * @param  array<int, int>  $resolutions  linha da grelha → matrícula escolhida pelo professor
+     * @param  array<string, int|string>  $columnMappings  coluna da grelha → domínio escolhido, ou «ignorar»
      * @return array<string, mixed>
      */
     protected function preparation(
@@ -448,8 +464,16 @@ class EvaluationSheetInovarExportController extends Controller
         InovarTemplate $template,
         SheetMomentKind $moment = SheetMomentKind::Final,
         array $resolutions = [],
+        array $columnMappings = [],
     ): array {
-        $preview = $this->previewBuilder->build($class, $period, $template, resolutions: $resolutions);
+        $preview = $this->previewBuilder->build(
+            $class,
+            $period,
+            $template,
+            resolutions: $resolutions,
+            columnMappings: $columnMappings,
+            manualMapping: true,
+        );
         $decided = $this->decidedLevels($period, $preview['students']);
 
         $candidates = array_map(fn (InovarTemplateColumn $column): array => [
@@ -504,8 +528,9 @@ class EvaluationSheetInovarExportController extends Controller
         return [
             'students' => $students,
             'domains' => $preview['domains'],
+            'profile_domains' => $preview['profile_domains'],
             'summary' => $preview['summary'],
-            'source' => $preview['source'],
+            'source' => $this->sourceFor($preview['source'], $moment),
             // Os alunos da turma, para as listas de escolha das linhas ambíguas.
             'candidates' => $preview['candidates'],
             'level' => [
@@ -525,6 +550,64 @@ class EvaluationSheetInovarExportController extends Controller
             'moment' => $moment->value,
             'moment_label' => $this->momentLabel($period, null, $moment),
             'effective_at' => $this->capture->defaultEffectiveDate($period)->toDateString(),
+        ];
+    }
+
+    /**
+     * A leitura que o ecrã afirma, com o que a unidade em curso acrescenta.
+     *
+     * Numa exportação intercalar a unidade em curso entra com os resultados que
+     * já existem: é a avaliação contínua à data, ponderada pelo perfil, e não a
+     * fotografia do intervalo.
+     *
+     * @param  array<string, mixed>  $source
+     * @return array<string, mixed>
+     */
+    protected function sourceFor(array $source, SheetMomentKind $moment): array
+    {
+        if ($moment === SheetMomentKind::Interim && isset($source['reading']['statement'])) {
+            $source['reading']['statement'] .= ' Inclui os resultados já disponíveis da unidade em curso, com a ponderação do perfil.';
+        }
+
+        return $source;
+    }
+
+    /**
+     * O QUE FICA DITO NO REGISTO sobre a leitura que foi escrita (D3): qual foi,
+     * as unidades formais que entraram e, por aluno e domínio, a banda escrita
+     * e as unidades cujo resultado a compôs. Só ids e rótulos — nunca nomes.
+     *
+     * Vive no payload congelado da pauta guardada, por isso uma exportação
+     * antiga, sem esta chave, continua a ler-se como sempre se leu.
+     *
+     * @param  array<string, mixed>  $preview
+     * @return array<string, mixed>
+     */
+    protected function readingRecord(array $preview): array
+    {
+        $cells = [];
+
+        foreach ($preview['values'] as $value) {
+            if (! $value['writable']) {
+                continue;
+            }
+
+            $cells[(int) $value['enrollment_id']][(int) $value['domain_id']] = [
+                'band' => $value['qualitative_band'],
+                'inovar_code' => $value['inovar_code'],
+                'units' => array_map('intval', $value['units']),
+                'decided_by_teacher' => (bool) $value['decided_by_teacher'],
+                'decision_kind' => $value['decision_kind'] ?? null,
+            ];
+        }
+
+        return [
+            'reading' => $preview['source']['reading']['kind'],
+            'reading_detail' => [
+                'through' => $preview['source']['reading']['through_label'],
+                'units' => $preview['source']['reading']['units'],
+                'cells' => $cells,
+            ],
         ];
     }
 

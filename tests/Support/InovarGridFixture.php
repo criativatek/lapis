@@ -44,6 +44,8 @@ class InovarGridFixture
      *                                         - level_column: an UNNAMED column carrying a number per student, as one real
      *                                         grid has (column I, values 2/3/4/5, no header of its own). Off by
      *                                         default, because the other real grid has no such column at all.
+     *                                         - level_header: the header text of that column (default none — the real grids
+     *                                         name nothing), to prove «Nível» / «Classificação» are recognised as a level
      *                                         - level_values: the values to write down that column, cycled over the roll
      *                                         (default 3, 4, 5)
      *                                         - format: 'xls' (default, what INOVAR itself produces) or 'xlsx', the
@@ -69,6 +71,10 @@ class InovarGridFixture
             foreach ($domains as $column => $name) {
                 $sheet->setCellValue($column.'3', $name);
             }
+        }
+
+        if (isset($options['level_column'], $options['level_header'])) {
+            $sheet->setCellValue($options['level_column'].'3', $options['level_header']);
         }
 
         $row = 4;

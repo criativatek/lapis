@@ -11,9 +11,10 @@ import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
-import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading } from '@/lib/finalClassification';
+import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
 import { ACCUMULATED, ACCUMULATED_EXPLANATION, ACCUMULATED_LONG } from '@/lib/readings';
 import type { RectificationReasonOption, RectificationScale, RectificationState } from '@/lib/rectification';
+import { truncatePercent } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import { statusToneClasses } from '@/lib/statusTone';
@@ -83,6 +84,8 @@ const props = defineProps<{
     rows: Row[];
     /** A unidade que fecha o ano: a proposta nasce da avaliação contínua do ano. */
     isFinalUnit?: boolean;
+    /** A proposta nasce da avaliação contínua até esta unidade (qualquer unidade com pelo menos uma anterior). */
+    proposalFromContinuous?: boolean;
     /** O que publicar faz ao momento final da unidade; null sem perfil ou sem unidade. */
     finalMoment?: { state: 'consolidated' | 'automatic' | 'optional'; unit_label: string } | null;
     rectificationReasons?: RectificationReasonOption[];
@@ -106,7 +109,7 @@ function basePath(periodUlid?: string): string {
 // The period's own weighted average, as Resultados prints it. "—" for a null (no
 // computable result), never 0.
 function pct(value: string | null): string {
-    return value === null ? '—' : `${Number(value).toFixed(1)}%`;
+    return value === null ? '—' : `${truncatePercent(value)}%`;
 }
 
 // «15.000» stored is «15» read; «15.500» stays «15,5». Never string surgery on
@@ -424,7 +427,11 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                 {{ errorFor }}
             </p>
 
-            <FinalUnitNotice v-if="isFinalUnit && rows.length > 0" :period-label="selectedPeriod?.label" />
+            <FinalUnitNotice
+                v-if="(proposalFromContinuous || isFinalUnit) && rows.length > 0"
+                :period-label="selectedPeriod?.label"
+                :closes-the-year="isFinalUnit === true"
+            />
 
             <EmptyState v-if="rows.length === 0" title="Sem alunos neste período." />
 
@@ -440,7 +447,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                             <th class="px-3 py-2 text-right font-medium">
                                 Média Ponderada
                             </th>
-                            <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(isFinalUnit === true) }}</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(proposalFromContinuous === true || isFinalUnit === true) }}</th>
                             <th class="px-3 py-2 text-right font-medium">Autoavaliação</th>
                             <th class="px-3 py-2 text-right font-medium" :title="isFinalUnit ? `${schoolClass.decision_label} no fim do ano letivo` : undefined">
                                 {{ decisionHeading(isFinalUnit === true, schoolClass.decision_label) }}
@@ -484,7 +491,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                     <span
                                         v-if="row.classification?.proposal_is_stale"
                                         class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-                                        title="Proposta desatualizada: as pontuações mudaram desde que foi gerada. Use «Gerar / atualizar propostas» antes de a usar."
+                                        :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Use «Gerar / atualizar propostas» antes de a usar.`"
                                         data-test="stale-proposal"
                                     >
                                         <CircleAlert class="size-3" aria-hidden="true" /> Desatualizada
@@ -650,6 +657,10 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                 <template v-if="isFinalUnit">
                     A <strong>{{ proposalHeading(true) }}</strong> é a avaliação contínua do ano — a média dos
                     resultados de cada período — lida na escala do perfil
+                </template>
+                <template v-else-if="proposalFromContinuous">
+                    A <strong>{{ proposalHeading(true) }}</strong> é a avaliação contínua até este período — a média dos
+                    resultados desta unidade e das anteriores — lida na escala do perfil
                 </template>
                 <template v-else>
                     A <strong>Proposta</strong> é esse resultado lido na escala do perfil

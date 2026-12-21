@@ -68,6 +68,7 @@ class ConsolidateAssessmentMoment
      * ocasião acrescenta (a grelha do Inovar).
      *
      * @param  list<string>  $extraWarnings
+     * @param  array<string, mixed>  $extraPayload  chaves acrescentadas ao documento da pauta pedida (a leitura do Inovar)
      * @param  string|null  $alsoLabel  título estrutural do OUTRO final a consolidar na mesma transação
      * @return array{0: EvaluationSheetExport, 1: AssessmentMoment} a pauta pedida e o momento
      */
@@ -85,8 +86,9 @@ class ConsolidateAssessmentMoment
         ?GeneratedExportFile $file = null,
         ?string $alsoLabel = null,
         ?AssessmentInterval $interval = null,
+        array $extraPayload = [],
     ): array {
-        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file, $alsoLabel, $interval): array {
+        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file, $alsoLabel, $interval, $extraPayload): array {
             // OPERAÇÃO ÚNICA (final do ano + final da última unidade): o outro
             // momento nasce primeiro, com o seu título estrutural, a mesma data,
             // autor e origem. A pauta pedida continua a ser a de `id` mais alto.
@@ -120,6 +122,7 @@ class ConsolidateAssessmentMoment
                 file: $file,
                 moment: $moment,
                 interval: $interval,
+                extraPayload: $extraPayload,
             );
 
             return [$primary, $this->header($primary, $companion, $moment, $origin, $author)];

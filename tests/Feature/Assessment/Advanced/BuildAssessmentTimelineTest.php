@@ -3,6 +3,7 @@
 namespace Tests\Feature\Assessment\Advanced;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMomentOrigin;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\Enrollment;
@@ -12,6 +13,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\SchoolClass;
+use App\Models\SheetMomentKind;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\SubscriptionStatus;
@@ -21,6 +23,8 @@ use App\Services\Assessment\Advanced\BuildAssessmentTimeline;
 use App\Services\Assessment\Advanced\TimelineComparability;
 use App\Services\Assessment\Advanced\TimelineMovement;
 use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\ProposeClassifications;
 use App\Support\Assessment\AssessmentCutoff;
 use App\Support\Entitlements\Entitlements;
@@ -428,6 +432,73 @@ class BuildAssessmentTimelineTest extends TestCase
 
         $livePoint = 'period:'.collect($after['points'])->firstWhere('kind', 'period')['period_ulid'];
         $this->assertSame('5', $cell($after, 'Carolina Nunes', $livePoint)['classification']['assigned']['code'], 'while the live period follows');
+    }
+
+    /** The interim saved only through the Inovar export (adapter `inovar`, with its moment header). */
+    private function keepThroughInovar(string $label): string
+    {
+        return $this->asTenant(function () use ($label): string {
+            $class = $this->class();
+
+            [$export] = app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
+                $class,
+                $class->academicYear->periods()->where('sequence', 1)->firstOrFail(),
+                ClassificationScope::Period,
+                $label,
+                Carbon::parse('2026-12-15'),
+                $this->teacher,
+                SheetMomentKind::Interim,
+                AssessmentMomentOrigin::InovarExport,
+                adapter: 'inovar',
+            );
+
+            return $export->ulid;
+        });
+    }
+
+    #[Test]
+    public function a_moment_saved_through_the_inovar_export_is_a_frozen_point_with_its_origin_said(): void
+    {
+        $this->decide('Carolina Nunes', '3');
+        $exportUlid = $this->keepThroughInovar('Intercalar pelo Inovar');
+
+        $before = $this->timeline();
+        $point = collect($before['points'])->firstWhere('key', 'moment:'.$exportUlid);
+
+        $this->assertNotNull($point, 'The Inovar-consolidated moment is on the timeline.');
+        $this->assertSame('frozen', $point['basis']['kind']);
+        $this->assertSame('Guardado a 15/12/2026, com a exportação para o Inovar', $point['basis']['label']);
+
+        $this->decide('Carolina Nunes', '5');
+        $after = $this->timeline();
+
+        $cell = fn (array $timeline): array => $this->byName($timeline)['Carolina Nunes']['cells']['moment:'.$exportUlid];
+        $this->assertSame($cell($before), $cell($after), 'never recalculated');
+        $this->assertSame('3', $cell($after)['classification']['assigned']['code']);
+    }
+
+    #[Test]
+    public function a_moment_with_a_plain_snapshot_and_an_inovar_sheet_is_one_point(): void
+    {
+        $plain = $this->asTenant(function (): string {
+            $class = $this->class();
+
+            return app(CaptureEvaluationSheet::class)->capture(
+                $class,
+                $class->academicYear->periods()->where('sequence', 1)->firstOrFail(),
+                ClassificationScope::Period,
+                'Intercalar',
+                Carbon::parse('2026-12-15'),
+                $this->teacher,
+                moment: SheetMomentKind::Interim,
+            )->ulid;
+        });
+        $inovar = $this->keepThroughInovar('Intercalar');
+
+        $keys = array_column($this->timeline()['points'], 'key');
+
+        $this->assertContains('moment:'.$plain, $keys);
+        $this->assertNotContains('moment:'.$inovar, $keys, 'the same moment, once');
     }
 
     #[Test]

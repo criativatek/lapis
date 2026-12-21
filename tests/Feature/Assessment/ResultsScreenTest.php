@@ -81,7 +81,7 @@ class ResultsScreenTest extends TestCase
 
         $this->assertStringContainsString('font-medium">Autoavaliação</th>', $screen);
         // «Proposta», e «Proposta calculada» na unidade que fecha o ano.
-        $this->assertStringContainsString('{{ proposalHeading(isFinalUnit === true) }}', $screen);
+        $this->assertStringContainsString('{{ proposalHeading(proposalFromContinuous === true || isFinalUnit === true) }}', $screen);
 
         // The third is named by the scale — «Nível atribuído» where the scale is
         // made of bands, «Classificação atribuída» where it is an interval — so
