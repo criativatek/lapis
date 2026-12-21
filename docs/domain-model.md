@@ -491,6 +491,18 @@ valor muda.
 fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
 (`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`.
 
+**O que se exporta para o Inovar (decisão de 2026-12-21).** A referência da
+exportação é sempre a **avaliação contínua formal** até ao momento em causa, com
+as decisões do professor. Nunca é o desempenho acumulado, que é analítico, nem
+uma fotografia de um intervalo (avaliação intercalar ou leitura circunscrita a um
+período), que é só informativa. Nas unidades intermédias, a proposta também
+resulta da avaliação contínua até essa unidade; uma unidade sem resultados não
+conta como zero, e a média incide sobre os resultados de cada unidade, nunca
+sobre médias já acumuladas. Ver
+[product-direction.md §3.10](product-direction.md). O alinhamento da
+implementação foi aprovado e está em curso
+([evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta)).
+
 **Período aberto por omissão.** Resultados, Classificações e Pauta (e a exportação CSV
 da Pauta), sem período no pedido, abrem o corrente (`CurrentPeriod::among`): o que
 contém hoje; senão o último já iniciado; senão o primeiro. Um período pedido
@@ -527,6 +539,10 @@ Na unidade que fecha o ano (havendo outras antes, `closes_year` no momento), a c
 do semestre mostra a apreciação do **próprio resultado do semestre**; a proposta e a
 decisão guardadas nessa unidade são a classificação final do ano e vivem na «Leitura
 anual (avaliação contínua)», já identificadas. Os domínios não mudam.
+
+As fotografias que o Quadro Síntese mostra (avaliações intercalares e pautas
+guardadas) são informativas. Nenhuma é fonte de uma exportação para o Inovar
+(§6.4, decisão de 2026-12-21).
 
 ### 6.8 O que é persistido e o que é calculado
 
