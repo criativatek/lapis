@@ -7,8 +7,8 @@ use App\Models\AcademicPeriod;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
-use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\ContinuousAssessment;
 use App\Services\Assessment\CoverageExplanation;
 use App\Services\Assessment\DomainAppreciationDecisions;
 use App\Support\Export\InovarColumnMapping;
@@ -18,9 +18,10 @@ use Illuminate\Support\Collection;
 /**
  * What would be written, and everything standing in the way of writing it.
  *
- * NOTHING IS CALCULATED HERE. The mentions come from BuildResultsProgression —
- * the same read model the Quadro Síntese shows — so what a school uploads to
- * INOVAR is what the teacher already read on screen, and there is no second
+ * NOTHING IS CALCULATED HERE. The mentions come from ContinuousResultsSource —
+ * the continuous assessment by domain up to the unit being exported, the same
+ * reading the Pauta and the Quadro Síntese build on — so what a school uploads
+ * to INOVAR is what the teacher already read on screen, and there is no second
  * opinion about anybody's marks.
  *
  * The teacher sees this before anything is filled in, which is the point: a
@@ -36,10 +37,10 @@ use Illuminate\Support\Collection;
 class InovarExportPreviewBuilder
 {
     public function __construct(
-        protected BuildResultsProgression $progression,
         protected InovarCodeResolver $codes,
         protected ClassResultsCalculator $calculator,
         protected CoverageExplanation $coverage,
+        protected ContinuousAssessment $continuous,
         protected InovarStudentMatcher $matcher,
         protected DomainAppreciationDecisions $decisions,
     ) {}
@@ -59,11 +60,12 @@ class InovarExportPreviewBuilder
         array $columnMappings = [],
         bool $manualMapping = false,
     ): array {
-        // The period as it stands, unless a kept moment was handed over. The
-        // grid, the matching, the filling and the fidelity checks are identical
-        // either way — only where the mentions come from differs (§9, §10).
-        $source ??= new CurrentPeriodResultsSource(
-            $class, $period, $this->progression, $this->calculator, $this->coverage, $this->codes, $this->decisions,
+        // A avaliação contínua até esta unidade (product-direction §3.10). Uma
+        // fonte à parte só se entrega a quem a queira substituir — nenhum
+        // caminho de produção o faz: nem a fotografia de um momento guardado
+        // nem o desempenho acumulado são fonte do que se exporta.
+        $source ??= new ContinuousResultsSource(
+            $class, $period, $this->calculator, $this->coverage, $this->continuous, $this->codes, $this->decisions,
         );
 
         $enrollments = $this->enrollments($class);
@@ -93,6 +95,10 @@ class InovarExportPreviewBuilder
             'source' => [
                 'label' => $source->label(),
                 'reference_label' => $source->referenceLabel(),
+                // QUE LEITURA se escreve, dita por palavras e pelas unidades que
+                // entraram — é o que o ecrã de preparação afirma e o que o
+                // registo guarda (§3.10).
+                'reading' => $source->reading(),
             ],
             'summary' => [
                 'matched_students' => count(array_filter($students, fn (array $row): bool => $row['matched'])),
@@ -312,7 +318,9 @@ class InovarExportPreviewBuilder
                     'row' => $student['row'],
                     'column' => $domain['inovar_column'],
                     'student' => $student['display_name'],
+                    'enrollment_id' => (int) $student['enrollment_id'],
                     'domain' => $domain['lapis_domain'],
+                    'domain_id' => (int) $domain['lapis_domain_id'],
                     'qualitative_band' => $cell['band_label'] ?? null,
                     'inovar_code' => $code,
                     // Se aquela menção é a DECISÃO do professor sobre o domínio
@@ -326,6 +334,8 @@ class InovarExportPreviewBuilder
                     // — a cell nobody has graded yet says nothing about whether
                     // anybody was there.
                     'coverage_elements' => $cell['coverage_elements'] ?? [],
+                    // As unidades formais cujo resultado entrou nesta banda.
+                    'units' => $cell['units'] ?? [],
                     // No mention is no mark. The cell is left exactly as the
                     // grid had it — never an F, never a zero (§10).
                     'writable' => $code !== null,
@@ -336,9 +346,8 @@ class InovarExportPreviewBuilder
         return $rows;
     }
 
-    // Reading the mentions and resolving a band's code moved to
-    // CurrentPeriodResultsSource, which is now one of two places that can
-    // answer that question. The builder no longer knows which it is talking to.
+    // Reading the mentions and resolving a band's code lives in the source
+    // (ContinuousResultsSource). The builder never asks how it knows.
 
     /**
      * O QUE IMPEDE A EXPORTAÇÃO DE AVANÇAR — e apenas isso.

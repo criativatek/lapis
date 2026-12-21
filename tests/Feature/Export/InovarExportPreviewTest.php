@@ -395,7 +395,7 @@ class InovarExportPreviewTest extends TestCase
     {
         $source = (string) file_get_contents(app_path('Services/Export/InovarExportPreviewBuilder.php'));
 
-        $this->assertStringContainsString('BuildResultsProgression', $source);
+        $this->assertStringContainsString('ContinuousResultsSource', $source);
         // No arithmetic, no band matching, no engine.
         $this->assertStringNotContainsString('band_min_normalized', $source);
         $this->assertStringNotContainsString('CalculationEngine', $source);

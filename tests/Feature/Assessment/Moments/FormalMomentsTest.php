@@ -659,8 +659,9 @@ class FormalMomentsTest extends TestCase
                 ?GeneratedExportFile $file = null,
                 SheetMomentKind $moment = SheetMomentKind::Final,
                 ?AssessmentInterval $interval = null,
+                array $extraPayload = [],
             ): EvaluationSheetExport {
-                $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment, $interval);
+                $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment, $interval, $extraPayload);
 
                 if ($scope === ClassificationScope::Period) {
                     throw new RuntimeException('a segunda captura falhou');

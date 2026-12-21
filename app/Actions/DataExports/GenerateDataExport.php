@@ -519,8 +519,7 @@ class GenerateDataExport
         // Called ONCE per class — never inside a per-student/per-row loop —
         // and reused for both the "Média Ponderada" figures and the scale
         // Proposta, exactly like ClassificationController::alongsideResults()
-        // and CurrentPeriodResultsSource already do for the product's own
-        // screens. This IS the canonical formula; nothing here recomputes it.
+        // already does for the product's own screens. This IS the canonical formula; nothing here recomputes it.
         $progressionByClass = $classes->mapWithKeys(
             fn (SchoolClass $class) => [$class->id => $this->progression->for($class)],
         )->all();

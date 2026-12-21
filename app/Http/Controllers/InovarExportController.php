@@ -9,9 +9,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Export\FillInovarTemplate;
 use App\Services\Export\InovarExportPreviewBuilder;
-use App\Services\Export\InovarExportSource;
 use App\Services\Export\InovarTemplateReader;
-use App\Services\Export\InterimSnapshotSource;
 use App\Support\Export\InovarTemplateException;
 use App\Support\Export\InovarTemplateStorage;
 use App\Support\Usage\UsageEventType;
@@ -90,7 +88,7 @@ class InovarExportController extends Controller
             'period' => ['ulid' => $selected->ulid, 'label' => $selected->label],
             'token' => $token,
             'interim' => $this->interimPayload($interim),
-            'preview' => $this->previewBuilder->build($class, $selected, $template, $this->sourceFor($interim)),
+            'preview' => $this->previewBuilder->build($class, $selected, $template),
         ]);
     }
 
@@ -130,7 +128,7 @@ class InovarExportController extends Controller
         try {
             $templatePath = $this->storage->absolutePath($token);
             $template = $this->reader->read($templatePath);
-            $preview = $this->previewBuilder->build($class, $selected, $template, $this->sourceFor($interim));
+            $preview = $this->previewBuilder->build($class, $selected, $template);
 
             if ($preview['summary']['blocking_errors'] !== []) {
                 return back()->withErrors(['template' => $preview['summary']['blocking_errors'][0]]);
@@ -203,7 +201,11 @@ class InovarExportController extends Controller
     }
 
     /**
-     * The kept moment being exported, if this is that kind of export.
+     * The kept moment the teacher came from, if any.
+     *
+     * IT IS ONLY CONTEXT. What is written is always the continuous assessment up
+     * to this unit, as it stands now (product-direction §3.10): the photograph of
+     * the moment stays viewable as information and is never the source.
      *
      * Resolved from the request rather than the route so the whole flow — the
      * upload, the preview and the download — is the SAME three endpoints a
@@ -227,15 +229,6 @@ class InovarExportController extends Controller
             ->where('class_id', $class->id)
             ->where('ulid', $ulid)
             ->firstOrFail();
-    }
-
-    /**
-     * Where the mentions come from — a stored photograph, or the period as it
-     * stands. Null lets the builder use its own default.
-     */
-    protected function sourceFor(?InterimAssessment $interim): ?InovarExportSource
-    {
-        return $interim === null ? null : new InterimSnapshotSource($interim);
     }
 
     /**

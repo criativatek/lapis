@@ -6,17 +6,22 @@ use App\Models\AcademicPeriod;
 use App\Models\AssessmentMoment;
 use App\Models\AuditEvent;
 use App\Models\Classification;
+use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\EvaluationSheetExport;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\ScaleLevel;
 use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
+use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\ProposeClassifications;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Hashing\CanonicalPayload;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -622,6 +627,172 @@ class EvaluationSheetInovarExportTest extends TestCase
             hash('sha256', (string) Storage::disk($export->file_disk)->get((string) $export->file_path)),
             $export->file_checksum,
         );
+    }
+
+    // ============================================ C2 · a avaliação contínua
+
+    #[Test]
+    public function the_first_unit_writes_exactly_the_cells_it_always_wrote(): void
+    {
+        $grid = $this->grid();
+        $upload = $this->upload($grid['path']);
+        $preparation = $this->preparation($upload);
+
+        // A leitura de sempre da primeira unidade: a banda do Quadro Síntese,
+        // com o código Inovar dessa banda.
+        $expected = $this->asTenant(function () use ($preparation): array {
+            $class = $this->schoolClass();
+            $progression = app(BuildResultsProgression::class)->for($class);
+            $names = Domain::pluck('id', 'name')->all();
+            $byName = [];
+
+            foreach ($progression['students'] as $student) {
+                foreach ($student['periods'][0]['domains'] as $domain) {
+                    $level = $domain['mention'] === null ? null : ScaleLevel::find($domain['mention']['scale_level_id']);
+                    $byName[$student['name']][$domain['domain_id']] = $level?->inovar_code;
+                }
+            }
+
+            $cells = [];
+
+            foreach ($preparation['students'] as $student) {
+                foreach ($student['domains'] as $cell) {
+                    $cells[$cell['column'].$student['row']] = $byName[$student['name']][$names[$cell['domain']]] ?? null;
+                }
+            }
+
+            return $cells;
+        });
+
+        $this->assertNotEmpty(array_filter($expected));
+
+        $this->confirm($this->token($upload))->assertRedirect();
+        $sheet = $this->storedSheet($this->latestExport());
+
+        foreach ($expected as $coordinate => $code) {
+            if ($code !== null) {
+                $this->assertSame($code, $sheet->getCell($coordinate)->getValue(), "célula {$coordinate}");
+            }
+        }
+    }
+
+    #[Test]
+    public function the_preparation_says_which_reading_is_written(): void
+    {
+        $grid = $this->grid();
+
+        $preparation = $this->preparation($this->upload($grid['path']));
+
+        $this->assertSame('continuous_assessment', $preparation['source']['reading']['kind']);
+        $this->assertSame('As menções vêm da avaliação contínua até ao 1.º Semestre.', $preparation['source']['reading']['statement']);
+    }
+
+    #[Test]
+    public function an_interim_export_reads_the_live_continuous_assessment_including_the_unit_in_progress(): void
+    {
+        $grid = $this->grid();
+
+        $final = $this->preparation($this->upload($grid['path']));
+
+        $response = $this->actingAs($this->teacher)->post($this->base().'?momento=interim', [
+            'template' => UploadedFile::fake()->createWithContent('grelha.xls', (string) file_get_contents($grid['path'])),
+        ]);
+        $interim = $this->preparation($response);
+
+        $this->assertSame('interim', $interim['moment']);
+        $this->assertStringContainsString('unidade em curso', $interim['source']['reading']['statement']);
+
+        // É a mesma leitura viva: nenhuma fotografia pelo meio.
+        $codes = fn (array $preparation): array => array_map(
+            fn (array $student): array => array_column($student['domains'], 'code', 'column'),
+            $preparation['students'],
+        );
+
+        $this->assertSame($codes($final), $codes($interim));
+    }
+
+    #[Test]
+    public function the_payload_records_the_reading_that_was_written(): void
+    {
+        $grid = $this->grid();
+        $upload = $this->upload($grid['path']);
+        $preparation = $this->preparation($upload);
+
+        $this->confirm($this->token($upload))->assertRedirect();
+
+        $export = $this->latestExport();
+        $payload = $export->payload;
+
+        $this->assertSame('continuous_assessment', $payload['reading']);
+        $this->assertSame('1.º Semestre', $payload['reading_detail']['through']);
+        $this->assertSame([1], array_column($payload['reading_detail']['units'], 'sequence'));
+        $this->assertSame(CanonicalPayload::hash($payload), $export->payload_hash);
+
+        // Por aluno e domínio: a banda escrita e as unidades que entraram.
+        $written = 0;
+
+        foreach ($payload['reading_detail']['cells'] as $byDomain) {
+            foreach ($byDomain as $cell) {
+                $this->assertNotNull($cell['inovar_code']);
+                $this->assertNotNull($cell['band']);
+                $this->assertSame([(int) $this->period()->getKey()], $cell['units']);
+                $written++;
+            }
+        }
+
+        $this->assertSame($preparation['summary']['ready_cells'], $written);
+
+        // Só ids e rótulos: nenhum nome de aluno.
+        $this->assertStringNotContainsString('Carolina', json_encode($payload['reading_detail']));
+    }
+
+    #[Test]
+    public function a_saved_export_never_changes_when_the_results_do(): void
+    {
+        $grid = $this->grid();
+        $upload = $this->upload($grid['path']);
+        $this->confirm($this->token($upload))->assertRedirect();
+
+        $export = $this->latestExport();
+        $bytes = (string) Storage::disk($export->file_disk)->get((string) $export->file_path);
+
+        $this->asTenant(function (): void {
+            StudentItemScore::query()->where('result_state', 'assessed')->update(['points_earned' => 0]);
+        });
+
+        // Uma nova preparação já lê outros resultados…
+        $again = $this->preparation($this->upload($grid['path']));
+        $this->assertNotEmpty($again['students']);
+
+        // …e o que ficou guardado continua exatamente como foi escrito.
+        $fresh = $export->fresh();
+        $this->assertSame($export->payload, $fresh->payload);
+        $this->assertSame($export->payload_hash, $fresh->payload_hash);
+        $this->assertSame($export->file_checksum, $fresh->file_checksum);
+        $this->assertSame($bytes, (string) Storage::disk($fresh->file_disk)->get((string) $fresh->file_path));
+    }
+
+    #[Test]
+    public function an_older_export_without_the_key_keeps_displaying_as_before(): void
+    {
+        $class = $this->schoolClass();
+        $period = $this->period();
+
+        $old = $this->asTenant(fn (): EvaluationSheetExport => app(CaptureEvaluationSheet::class)->capture(
+            $class,
+            $period,
+            ClassificationScope::Period,
+            'Conselho de Turma',
+            Carbon::parse('2026-12-10'),
+            $this->teacher,
+            adapter: 'inovar',
+        ));
+
+        $this->assertArrayNotHasKey('reading', $old->payload);
+
+        $this->actingAs($this->teacher)
+            ->get("/classes/{$class->ulid}/pauta-avaliacao/historico")
+            ->assertOk();
     }
 
     // ==================================================== D · correspondência

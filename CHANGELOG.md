@@ -25,6 +25,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.319.0] — 2026-12-21
+
+> **O Inovar recebe a avaliação contínua.**
+
+### Alterado
+- As colunas de domínio da grelha do Inovar passam a levar a apreciação da avaliação contínua por domínio até à
+  unidade exportada, com as decisões do professor. Deixam de levar o desempenho acumulado, que é uma leitura
+  analítica. Na primeira unidade do ano, o resultado é o mesmo de antes.
+- Na avaliação intercalar, a exportação usa a avaliação contínua com os resultados disponíveis da unidade em curso.
+  A fotografia intercalar continua visível, mas só como informação.
+- Cada exportação nova regista a leitura usada. As exportações anteriores não são recalculadas.
+
 ## [0.318.0] — 2026-12-21
 
 > **A proposta de cada período nasce da avaliação contínua até esse período.**

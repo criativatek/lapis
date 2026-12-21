@@ -531,7 +531,12 @@ export type InovarExportPreparation = {
     };
     /** Os alunos da turma, para as listas de escolha. */
     candidates: InovarMatchCandidate[];
-    source: { label: string; reference_label: string | null };
+    source: {
+        label: string;
+        reference_label: string | null;
+        /** A leitura que se escreve: a avaliação contínua até à unidade, dita por palavras. */
+        reading?: { kind: string; through_label: string; statement: string };
+    };
     level: {
         candidates: InovarLevelCandidate[];
         /** On for a moment that closes the period, off for one taken along the way. */
