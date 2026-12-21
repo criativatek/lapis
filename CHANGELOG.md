@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.324.0] — 2026-12-21
+
+> **Uma exportação intercalar para o Inovar fica registada como intercalar.**
+
+### Corrigido
+- Exportação intercalar para o Inovar: carregar a grelha no separador intercalar mantinha o ecrã e o registo como
+  exportação final, com a coluna do nível ligada por omissão. Passa a ficar intercalar, com o nível desligado. O
+  conteúdo das menções não muda.
+- Numa turma arquivada, a Pauta e a exportação para o Inovar dizem que a turma está arquivada e que se reativa para
+  guardar ou consolidar, em vez de tratarem o professor como observador.
+- No Quadro Síntese, «Exportar para INOVAR» abre a Pauta do período em curso, e não o último período do ano.
+- Excel do Quadro Síntese: um elemento sem nada contabilizado (por exemplo, por falta) e uma unidade sem elementos
+  ficam com as células vazias, e não com zeros.
+- A data de fim do período na exportação para o Inovar e as percentagens das Classificações aparecem no formato
+  português.
+- Restauro de uma cópia: quando o momento consolidado de um relatório é de outra turma, a pré-visualização avisa que o
+  relatório fica sem base, como já fazia quando o momento não vinha no ficheiro.
+
 ## [0.320.0] — 2026-12-21
 
 > **No fim do ano, a decisão final do professor por domínio segue para o Inovar.**
