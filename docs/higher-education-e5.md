@@ -42,7 +42,7 @@ Ver `docs/backup-schema.md` (linha 56). Resumo:
   (derivada do nome: uma chave que não bata certo é recusada); ano repetido (mesmo nível, instituição e
   designação) no mesmo ficheiro é recusado.
 - `higher_education_score_events`: o histórico, incluindo `exam_decision` e os fechos coletivos a zero
-  (`improvement_concluded_zero`). Só se acrescenta: igual por ulid ⇒ existente; igual por conteúdo (uma
+  (`improvement_bulk_zero`). Só se acrescenta: igual por ulid ⇒ existente; igual por conteúdo (uma
   restauração anterior atribuiu-lhe um ulid novo) ⇒ existente; nada se reescreve nem se duplica.
 - `higher_education_regimes.revision` (≤55 ⇒ 1).
 - Ficheiros ≤55: o ano resolve-se pela designação **dentro do ficheiro e do nível** (`YearReference`), e cada

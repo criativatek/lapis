@@ -59,7 +59,7 @@ class HigherEducationBackup56Test extends TestCase
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/melhorias/concluir", [
             'operation' => (string) Str::ulid(), 'pending' => $closing['pending'], 'fingerprint' => $closing['fingerprint'],
         ])->assertSessionHasNoErrors();
-        $this->assertSame(count($closing['pending']), DB::table('higher_education_score_events')->where('action', 'improvement_concluded_zero')->count(), 'O fecho coletivo registou um zero por estudante pendente.');
+        $this->assertSame(count($closing['pending']), DB::table('higher_education_score_events')->where('action', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO)->count(), 'O fecho coletivo registou um zero por estudante pendente.');
 
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[2]->ulid, 'season' => 'normal', 'taken_on' => '2027-01-20', 'score' => '12.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[2]->ulid, 'season' => 'appeal', 'taken_on' => '2027-02-05', 'score' => '15.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
@@ -120,14 +120,16 @@ class HigherEducationBackup56Test extends TestCase
     }
 
     #[Test]
-    public function the_history_action_column_holds_the_longest_known_action(): void
+    public function every_known_history_action_fits_the_action_column(): void
     {
-        $column = collect(Schema::getColumns('higher_education_score_events'))->firstWhere('name', 'action');
-
-        // `improvement_concluded_zero` (26) não cabia nos 24 originais: em MySQL estrito o fecho coletivo falhava.
-        $this->assertGreaterThanOrEqual(26, strlen('improvement_concluded_zero'));
+        // A coluna tem 24 caracteres (migração 000400). Todas as ações conhecidas — incluindo `imported`, que o
+        // restauro de cópias ≤55 escreve — têm de caber, em MySQL estrito sobretudo.
+        foreach (HigherEducationScoreEvent::ACTIONS as $action) {
+            $this->assertLessThanOrEqual(24, strlen($action), $action);
+        }
         if (DB::getDriverName() === 'mysql') {
-            $this->assertSame('varchar(40)', $column['type']);
+            $column = collect(Schema::getColumns('higher_education_score_events'))->firstWhere('name', 'action');
+            $this->assertSame('varchar(24)', $column['type']);
         }
     }
 
@@ -148,7 +150,7 @@ class HigherEducationBackup56Test extends TestCase
         $events = collect($backup['higher_education_score_events']);
         $this->assertSame(DB::table('higher_education_score_events')->count(), $events->count());
         $this->assertContains('exam_decision', $events->pluck('subject')->all());
-        $this->assertContains('improvement_concluded_zero', $events->pluck('action')->all());
+        $this->assertContains(HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO, $events->pluck('action')->all());
         // Em claro no ficheiro (como as restantes colunas cifradas), cifrado na base de dados.
         $this->assertContains('Justificação fictícia A corrigida.', $events->pluck('justification')->all());
         $this->assertContains('Motivo fictício da decisão.', $events->pluck('reason')->all());

@@ -3,6 +3,7 @@
 namespace App\Services\Import\Backup;
 
 use App\Domain\HigherEducation\DecimalString;
+use App\Models\HigherEducationScoreEvent;
 use Illuminate\Support\Str;
 
 /**
@@ -44,7 +45,7 @@ final class ValidateHigherEducationRows
      */
     private const EVENT_ACTIONS = [
         'score' => ['recorded', 'corrected', 'marked_absent', 'absence_cancelled', 'cleared', 'imported'],
-        'improvement' => ['improvement_recorded', 'improvement_corrected', 'improvement_cleared', 'improvement_concluded_zero', 'imported'],
+        'improvement' => ['improvement_recorded', 'improvement_corrected', 'improvement_cleared', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO, 'imported'],
         'exam' => ['exam_recorded', 'exam_corrected', 'imported'],
         'exam_decision' => ['exam_considered'],
     ];
