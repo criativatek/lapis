@@ -1,9 +1,11 @@
 name: ci-ensaios
 
 # EXPERIMENTAL — só corre por push no ramo ci/otimizacao-ensaios. Não integrar.
-# Mede, na MESMA máquina, a suite sequencial (linha de base, igual ao tests.yml)
-# contra variantes paralelas, e guarda o JUnit de cada execução para provar que
-# o conjunto de testes executados e os seus resultados são idênticos.
+# Ensaio 2: ambiente igual ao tests.yml da main (incluindo os cinco opt-ins das
+# garantias MySQL, que o ensaio 1 não ligou).
+#  - pareado: sequencial (linha de base) vs paralelo-4 na MESMA máquina, com o
+#    JUnit de cada um para provar que os testcases e os resultados coincidem.
+#  - proposta: exatamente os passos do tests.yml proposto, para a duração ponta a ponta.
 
 on:
   push:
@@ -17,10 +19,23 @@ concurrency:
   group: ci-ensaios
   cancel-in-progress: false
 
+env:
+  DB_CONNECTION: mysql
+  DB_HOST: 127.0.0.1
+  DB_PORT: 3306
+  DB_DATABASE: lapis_testing
+  DB_USERNAME: root
+  DB_PASSWORD: ''
+  FOUNDER_MYSQL_SCRATCH: '1'
+  SUPPORT_MYSQL_SCRATCH: '1'
+  VOUCHER_MYSQL_SCRATCH: '1'
+  RECTIFICATION_MYSQL_SCRATCH: '1'
+  CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
+
 jobs:
   pareado:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 170
     services:
       mysql:
         image: mysql:9.7
@@ -34,15 +49,8 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
-    env:
-      DB_CONNECTION: mysql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_DATABASE: lapis_testing
-      DB_USERNAME: root
-      DB_PASSWORD: ''
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
@@ -50,60 +58,43 @@ jobs:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
       - name: Máquina
         run: |
           mkdir -p out
-          { lscpu | grep -E 'Model name|^CPU\(s\)'; nproc; free -g | head -2; } | tee out/maquina.txt
-      - name: Setup Application (igual ao tests.yml)
+          { lscpu | grep -E 'Model name|^CPU\(s\)'; free -g | head -2; } | tee out/maquina.txt
+      - name: Setup Application
         run: |
           S=$SECONDS; composer setup; echo "setup $((SECONDS-S))" >> out/tempos.txt
-      - name: Instalar paratest (só no ensaio)
-        run: |
-          composer require --dev brianium/paratest --no-interaction || composer require --dev brianium/paratest --no-interaction -W
-          git diff --stat composer.json composer.lock | tee out/composer-diff.txt
-          git diff composer.json composer.lock > out/composer.patch
-      - name: Estáticos cronometrados (incl. Vitest)
-        continue-on-error: true
-        run: |
-          t() { local n=$1; shift; local S=$SECONDS; "$@"; local rc=$?; echo "$n $((SECONDS-S)) rc=$rc" >> out/tempos.txt; return 0; }
-          t eslint npm run lint:check
-          t vue-tsc npm run types:check
-          t pint vendor/bin/pint --parallel --test
-          t phpstan vendor/bin/phpstan analyse --memory-limit=1G
-          t vitest npm run test:unit
-      - name: PHPUnit sequencial (linha de base)
+      - name: PHPUnit sequencial (linha de base, como o ci:check)
         continue-on-error: true
         run: |
           php artisan config:clear
           S=$SECONDS; php artisan test --log-junit out/junit-seq.xml; rc=$?
           echo "phpunit-seq $((SECONDS-S)) rc=$rc" >> out/tempos.txt
+          exit $rc
       - name: PHPUnit paralelo 4 processos
         continue-on-error: true
         run: |
           php artisan config:clear
           S=$SECONDS; php artisan test --parallel --processes=4 --log-junit out/junit-par4.xml; rc=$?
           echo "phpunit-par4 $((SECONDS-S)) rc=$rc" >> out/tempos.txt
-      - name: Assert migrations roll back cleanly
-        continue-on-error: true
-        run: |
-          S=$SECONDS; php artisan migrate:fresh --force && php artisan migrate:rollback --force; rc=$?
-          echo "rollback $((SECONDS-S)) rc=$rc" >> out/tempos.txt
+          exit $rc
       - name: Resumo
         if: always()
         run: cat out/maquina.txt out/tempos.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pareado
+          name: pareado-2
           path: out/
           retention-days: 14
 
-  paralelo-mysql:
+  proposta:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 120
     services:
       mysql:
         image: mysql:9.7
@@ -117,60 +108,26 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
-    env:
-      DB_CONNECTION: mysql
-      DB_HOST: 127.0.0.1
-      DB_PORT: 3306
-      DB_DATABASE: lapis_testing
-      DB_USERNAME: root
-      DB_PASSWORD: ''
     steps:
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      - name: Máquina
+        run: lscpu | grep -E 'Model name|^CPU\(s\)' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
-      - name: Máquina
-        run: |
-          mkdir -p out
-          { lscpu | grep -E 'Model name|^CPU\(s\)'; nproc; free -g | head -2; } | tee out/maquina.txt
-      - name: Setup
-        run: |
-          composer setup
-          composer require --dev brianium/paratest --no-interaction || composer require --dev brianium/paratest --no-interaction -W
-      - name: Paralelo 4 (MySQL por omissão)
-        continue-on-error: true
-        run: |
-          php artisan config:clear
-          S=$SECONDS; php artisan test --parallel --processes=4 --recreate-databases --log-junit out/junit-par4.xml; rc=$?
-          echo "par4-default $((SECONDS-S)) rc=$rc" >> out/tempos.txt
-      - name: MySQL sem fsync por commit (só durabilidade; o motor é o mesmo)
-        run: |
-          php -r '$p=new PDO("mysql:host=127.0.0.1;port=3306","root",""); $p->exec("SET GLOBAL innodb_flush_log_at_trx_commit=2"); $p->exec("SET GLOBAL sync_binlog=0"); print_r($p->query("SELECT @@innodb_flush_log_at_trx_commit f, @@sync_binlog b")->fetch(PDO::FETCH_ASSOC));' | tee -a out/maquina.txt
-      - name: Paralelo 4 (MySQL sem fsync)
-        continue-on-error: true
-        run: |
-          php artisan config:clear
-          S=$SECONDS; php artisan test --parallel --processes=4 --recreate-databases --log-junit out/junit-par4-nofsync.xml; rc=$?
-          echo "par4-nofsync $((SECONDS-S)) rc=$rc" >> out/tempos.txt
-      - name: Paralelo 8 (MySQL sem fsync)
-        continue-on-error: true
-        run: |
-          php artisan config:clear
-          S=$SECONDS; php artisan test --parallel --processes=8 --recreate-databases --log-junit out/junit-par8-nofsync.xml; rc=$?
-          echo "par8-nofsync $((SECONDS-S)) rc=$rc" >> out/tempos.txt
-      - name: Resumo
-        if: always()
-        run: cat out/maquina.txt out/tempos.txt | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: paralelo-mysql
-          path: out/
-          retention-days: 14
+      - name: Setup Application
+        run: composer setup
+      - name: Run CI Checks
+        run: composer ci:parallel
+      - name: Assert migrations roll back cleanly
+        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
