@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Plus, Printer, Trash2 } from '@lucide/vue';
 import {
     computed,
+    nextTick,
     onBeforeUnmount,
     onMounted,
     reactive,
@@ -360,10 +361,22 @@ function applyTemplate(): void {
 
 /* ------------------------------------------------------------- Classificações */
 
+/*
+ * Cada rascunho guarda a revisão sobre a qual foi escrito: é essa que segue para o
+ * servidor. Se entretanto outra janela gravou, o servidor recusa e a célula entra em
+ * conflito; só uma decisão explícita da docente («Substituir pelo meu valor») a grava
+ * por cima, e mesmo essa volta a ser verificada no servidor.
+ */
 type CellDraft = {
     score: string;
     status: ScoreCell['status'];
     portfolio: string;
+    revision: number | null;
+};
+type ImprovementDraft = {
+    value: string;
+    justification: string;
+    revision: number | null;
 };
 
 function cellKey(enrollment: string, component: string): string {
@@ -371,9 +384,7 @@ function cellKey(enrollment: string, component: string): string {
 }
 
 const cells = reactive<Record<string, CellDraft>>({});
-const improvementDrafts = reactive<
-    Record<string, { value: string; justification: string }>
->({});
+const improvementDrafts = reactive<Record<string, ImprovementDraft>>({});
 
 function storedCell(enrollment: string, component: string): CellDraft {
     const stored = props.scores[enrollment]?.[component];
@@ -382,18 +393,17 @@ function storedCell(enrollment: string, component: string): CellDraft {
         score: toInputText(stored?.score),
         status: stored?.status ?? 'recorded',
         portfolio: toInputText(stored?.portfolio_points),
+        revision: props.revisions.scores[enrollment]?.[component] ?? null,
     };
 }
 
-function storedImprovement(enrollment: string): {
-    value: string;
-    justification: string;
-} {
+function storedImprovement(enrollment: string): ImprovementDraft {
     const improvement = props.improvements[enrollment];
 
     return {
         value: toInputText(improvement?.value),
         justification: improvement?.justification ?? '',
+        revision: props.revisions.improvements[enrollment] ?? null,
     };
 }
 
@@ -401,27 +411,35 @@ function storedImprovement(enrollment: string): {
  * Rascunhos da grelha: um por estudante e prova. Criam-se para o que ainda não tem
  * rascunho — o que a docente já escreveu e não guardou nunca é apagado — e voltam a
  * correr quando o servidor traz estudantes ou provas novos (a página não é recriada).
+ * Uma célula sem alterações acompanha o servidor, incluindo a revisão.
  */
 function ensureDrafts(): void {
     for (const student of props.students) {
         for (const component of props.regime?.components ?? []) {
             const key = cellKey(student.enrollment, component.ulid);
 
-            if (!(key in cells)) {
+            if (
+                !(key in cells) ||
+                (!cellChanged(student.enrollment, component.ulid) &&
+                    !(key in conflicts))
+            ) {
                 cells[key] = storedCell(student.enrollment, component.ulid);
             }
         }
 
-        if (!(student.enrollment in improvementDrafts)) {
+        const improvementKey = improvementConflictKey(student.enrollment);
+
+        if (
+            !(student.enrollment in improvementDrafts) ||
+            (!improvementChanged(student.enrollment) &&
+                !(improvementKey in conflicts))
+        ) {
             improvementDrafts[student.enrollment] = storedImprovement(
                 student.enrollment,
             );
         }
     }
 }
-
-ensureDrafts();
-watch(() => [props.students, props.regime], ensureDrafts);
 
 /* Uma célula está alterada quando difere do que o servidor tem: é só isso que se envia. */
 function cellChanged(enrollment: string, component: string): boolean {
@@ -466,6 +484,108 @@ function improvementChanged(enrollment: string): boolean {
     );
 }
 
+/* -------------------------------------------------------------------- Conflitos */
+
+type Conflict = { message: string };
+const conflicts = reactive<Record<string, Conflict>>({});
+
+function improvementConflictKey(enrollment: string): string {
+    return `${enrollment}|melhoria`;
+}
+
+function describeCellValue(
+    status: string | null | undefined,
+    value: string | null | undefined,
+): string {
+    if (status === 'absent') {
+        return 'falta';
+    }
+
+    if (value === null || value === undefined || value === '') {
+        return 'sem classificação';
+    }
+
+    return formatDecimal(value);
+}
+
+/* O que a docente precisa para decidir: o que está guardado (e desde quando, por quem) e o que escreveu. */
+function conflictDetails(
+    enrollment: string,
+    component: string,
+): { stored: string; mine: string; when: string | null } {
+    const stored = props.scores[enrollment]?.[component];
+    const draft = cells[cellKey(enrollment, component)];
+    const last = cellHistory(enrollment, component)[0];
+
+    return {
+        stored: describeCellValue(stored?.status, stored?.score),
+        mine: describeCellValue(draft?.status, draft?.score),
+        when: last
+            ? `${formatWhen(last.at)}${last.by ? `, por ${last.by}` : ''}`
+            : null,
+    };
+}
+
+function improvementConflictDetails(enrollment: string): {
+    stored: string;
+    mine: string;
+    when: string | null;
+} {
+    const stored = props.improvements[enrollment];
+    const draft = improvementDrafts[enrollment];
+    const last = props.history.improvements[enrollment]?.[0];
+
+    return {
+        stored: stored ? formatDecimal(stored.value) : 'sem decisão',
+        mine:
+            draft && draft.value.trim() !== ''
+                ? draft.value.trim()
+                : 'sem decisão',
+        when: last
+            ? `${formatWhen(last.at)}${last.by ? `, por ${last.by}` : ''}`
+            : null,
+    };
+}
+
+function keepStoredScore(enrollment: string, component: string): void {
+    const key = cellKey(enrollment, component);
+    cells[key] = storedCell(enrollment, component);
+    delete conflicts[key];
+}
+
+function keepStoredImprovement(enrollment: string): void {
+    improvementDrafts[enrollment] = storedImprovement(enrollment);
+    delete conflicts[improvementConflictKey(enrollment)];
+}
+
+/* A decisão inequívoca: grava o valor da docente sobre a revisão que agora viu. Se mudar outra vez, há novo conflito. */
+function replaceWithMyScore(enrollment: string, component: string): void {
+    const key = cellKey(enrollment, component);
+    cells[key].revision =
+        props.revisions.scores[enrollment]?.[component] ?? null;
+    delete conflicts[key];
+    saveGrades();
+}
+
+function replaceWithMyImprovement(enrollment: string): void {
+    improvementDrafts[enrollment].revision =
+        props.revisions.improvements[enrollment] ?? null;
+    delete conflicts[improvementConflictKey(enrollment)];
+    saveGrades();
+}
+
+ensureDrafts();
+watch(
+    () => [
+        props.students,
+        props.regime,
+        props.scores,
+        props.improvements,
+        props.revisions,
+    ],
+    ensureDrafts,
+);
+
 const pendingChanges = computed(() => {
     let count = 0;
 
@@ -479,6 +599,8 @@ const pendingChanges = computed(() => {
 
     return count;
 });
+
+const conflictCount = computed(() => Object.keys(conflicts).length);
 
 /* Ninguém perde notas por fechar a página sem querer. */
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {
@@ -514,51 +636,73 @@ const gradesForm = useForm({
 });
 const gradesProblem = ref<string | null>(null);
 const gradesSaved = ref<string | null>(null);
+/* Erros encontrados antes de enviar: ficam junto da célula, como os do servidor. */
+const localErrors = reactive<Record<string, string>>({});
 
-const gradesErrors = computed(() => Object.values(gradesForm.errors));
 const gradeErrorBag = computed(
     () => gradesForm.errors as Record<string, string | undefined>,
+);
+const errorCount = computed(
+    () =>
+        Object.keys(localErrors).length +
+        Object.keys(gradeErrorBag.value).filter(
+            (key) => !key.startsWith('conflicts.'),
+        ).length,
 );
 
 function cellError(enrollment: string, component: string): string | undefined {
     return (
-        gradeErrorBag.value[`conflicts.scores.${enrollment}.${component}`] ??
+        localErrors[cellKey(enrollment, component)] ??
         gradeErrorBag.value[`scores.${enrollment}.${component}`]
     );
 }
 
 function cellInConflict(enrollment: string, component: string): boolean {
-    return (
-        gradeErrorBag.value[`conflicts.scores.${enrollment}.${component}`] !==
-        undefined
-    );
+    return cellKey(enrollment, component) in conflicts;
 }
 
 function improvementError(enrollment: string): string | undefined {
     return (
-        gradeErrorBag.value[`conflicts.improvements.${enrollment}`] ??
+        localErrors[improvementConflictKey(enrollment)] ??
         gradeErrorBag.value[`improvements.${enrollment}`]
     );
 }
 
-const conflictCount = computed(
-    () =>
-        Object.keys(gradeErrorBag.value).filter((key) =>
-            key.startsWith('conflicts.'),
-        ).length,
-);
-
-/* Num conflito, a docente escolhe: ficar com o valor guardado noutra janela, ou voltar a guardar o seu. */
-function useStoredScore(enrollment: string, component: string): void {
-    cells[cellKey(enrollment, component)] = storedCell(enrollment, component);
-    gradesForm.clearErrors(
-        `conflicts.scores.${enrollment}.${component}` as never,
-    );
+function improvementInConflict(enrollment: string): boolean {
+    return improvementConflictKey(enrollment) in conflicts;
 }
 
-function useStoredImprovement(enrollment: string): void {
-    improvementDrafts[enrollment] = storedImprovement(enrollment);
-    gradesForm.clearErrors(`conflicts.improvements.${enrollment}` as never);
+/* Leva o teclado ao primeiro problema, pela ordem da grelha. */
+function focusFirstProblem(): void {
+    for (const student of props.students) {
+        for (const component of props.regime?.components ?? []) {
+            if (
+                cellError(student.enrollment, component.ulid) ||
+                cellInConflict(student.enrollment, component.ulid)
+            ) {
+                focusCell(`s-${student.enrollment}-${component.ulid}`);
+
+                return;
+            }
+        }
+
+        if (
+            improvementError(student.enrollment) ||
+            improvementInConflict(student.enrollment)
+        ) {
+            focusCell(`i-${student.enrollment}`);
+
+            return;
+        }
+    }
+}
+
+function focusCell(id: string): void {
+    void nextTick(() => {
+        const element = document.getElementById(id);
+        element?.scrollIntoView?.({ block: 'center' });
+        element?.focus();
+    });
 }
 
 function cellHistory(enrollment: string, component: string): HistoryEntry[] {
@@ -621,42 +765,45 @@ function changeStatus(
     draft.status = next;
 }
 
-function historyLine(entry: HistoryEntry): string {
-    const describe = (status: string | null, value: string | null): string => {
-        if (status === 'absent') {
-            return 'falta';
-        }
-
-        if (value === null) {
-            return 'sem classificação';
-        }
-
-        return formatDecimal(value);
-    };
-    const when = new Date(entry.at).toLocaleString('pt-PT', {
+function formatWhen(at: string): string {
+    return new Date(at).toLocaleString('pt-PT', {
         dateStyle: 'short',
         timeStyle: 'short',
     });
+}
+
+function historyLine(entry: HistoryEntry): string {
     const scale = entry.max_score
         ? ` (em ${formatDecimal(entry.max_score)})`
         : '';
 
-    return `${when} · ${entry.by ?? '—'} · ${describe(entry.previous_status, entry.previous_value)} → ${describe(entry.new_status, entry.new_value)}${scale}`;
+    return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}`;
 }
 
 function saveGrades(): void {
     gradesProblem.value = null;
     gradesSaved.value = null;
+
+    for (const key of Object.keys(localErrors)) {
+        delete localErrors[key];
+    }
+
     const scores: ScorePayload[] = [];
     const sentKeys: string[] = [];
 
     for (const student of props.students) {
         for (const component of props.regime?.components ?? []) {
-            if (!cellChanged(student.enrollment, component.ulid)) {
+            const key = cellKey(student.enrollment, component.ulid);
+
+            // Um conflito por decidir nunca segue no «Guardar»: espera pela decisão da docente.
+            if (
+                !cellChanged(student.enrollment, component.ulid) ||
+                key in conflicts
+            ) {
                 continue;
             }
 
-            const cell = cells[cellKey(student.enrollment, component.ulid)];
+            const cell = cells[key];
             const texts =
                 cell.status === 'absent'
                     ? []
@@ -665,18 +812,20 @@ function saveGrades(): void {
                       );
 
             if (texts.some((text) => !isValidDecimal(text))) {
-                gradesProblem.value = `Há um valor que não é um número (${student.name} — ${component.label}). Use algarismos, com vírgula ou ponto.`;
+                localErrors[key] =
+                    'Não é um número. Use algarismos, com vírgula ou ponto.';
 
-                return;
+                continue;
             }
 
             if (texts.some((text) => !hasAtMostTwoDecimals(text))) {
-                gradesProblem.value = `Use no máximo duas casas decimais (${student.name} — ${component.label}).`;
+                localErrors[key] =
+                    'Use no máximo duas casas decimais (por exemplo, 14,75).';
 
-                return;
+                continue;
             }
 
-            sentKeys.push(cellKey(student.enrollment, component.ulid));
+            sentKeys.push(key);
             scores.push({
                 enrollment: student.enrollment,
                 component: component.ulid,
@@ -686,10 +835,7 @@ function saveGrades(): void {
                     component.allows_portfolio && cell.status !== 'absent'
                         ? toWire(cell.portfolio)
                         : null,
-                revision:
-                    props.revisions.scores[student.enrollment]?.[
-                        component.ulid
-                    ] ?? null,
+                revision: cell.revision,
             });
         }
     }
@@ -698,7 +844,9 @@ function saveGrades(): void {
     const sentImprovements: string[] = [];
 
     for (const student of props.students) {
-        if (!improvementChanged(student.enrollment)) {
+        const key = improvementConflictKey(student.enrollment);
+
+        if (!improvementChanged(student.enrollment) || key in conflicts) {
             continue;
         }
 
@@ -708,15 +856,17 @@ function saveGrades(): void {
             draft.value.trim() !== '' &&
             (!isValidDecimal(draft.value) || !hasAtMostTwoDecimals(draft.value))
         ) {
-            gradesProblem.value = `O acréscimo de melhoria de ${student.name} tem de ser um número com no máximo duas casas decimais.`;
+            localErrors[key] =
+                'O acréscimo tem de ser um número com no máximo duas casas decimais.';
 
-            return;
+            continue;
         }
 
         if (draft.value.trim() !== '' && draft.justification.trim() === '') {
-            gradesProblem.value = `Indique a justificação do acréscimo de melhoria de ${student.name}.`;
+            localErrors[key] =
+                'Indique a justificação do acréscimo de melhoria.';
 
-            return;
+            continue;
         }
 
         sentImprovements.push(student.enrollment);
@@ -724,12 +874,26 @@ function saveGrades(): void {
             enrollment: student.enrollment,
             value: toWire(draft.value),
             justification: draft.justification.trim(),
-            revision: props.revisions.improvements[student.enrollment] ?? null,
+            revision: draft.revision,
         });
     }
 
+    if (Object.keys(localErrors).length > 0) {
+        gradesProblem.value = `Nada foi gravado: ${Object.keys(localErrors).length === 1 ? 'há um valor a corrigir' : `há ${Object.keys(localErrors).length} valores a corrigir`}. O cursor foi levado ao primeiro.`;
+        focusFirstProblem();
+
+        return;
+    }
+
     if (scores.length === 0 && improvements.length === 0) {
-        gradesProblem.value = 'Não há alterações por guardar.';
+        gradesProblem.value =
+            conflictCount.value > 0
+                ? 'Decida primeiro os conflitos assinalados.'
+                : 'Não há alterações por guardar.';
+
+        if (conflictCount.value > 0) {
+            focusFirstProblem();
+        }
 
         return;
     }
@@ -752,14 +916,33 @@ function saveGrades(): void {
                         storedImprovement(enrollment);
                 }
 
-                gradesSaved.value = `Guardado: ${sentKeys.length + sentImprovements.length} ${sentKeys.length + sentImprovements.length === 1 ? 'alteração' : 'alterações'}.`;
+                const saved = sentKeys.length + sentImprovements.length;
+                gradesSaved.value = `Guardado: ${saved} ${saved === 1 ? 'alteração' : 'alterações'}.`;
             },
             // Num erro ou conflito nada foi gravado, e o que a docente escreveu continua na grelha.
-            onError: () => {
+            onError: (errors: Record<string, string>) => {
+                for (const [field, message] of Object.entries(errors)) {
+                    const score = field.match(
+                        /^conflicts\.scores\.([^.]+)\.([^.]+)$/,
+                    );
+                    const improvement = field.match(
+                        /^conflicts\.improvements\.([^.]+)$/,
+                    );
+
+                    if (score) {
+                        conflicts[cellKey(score[1], score[2])] = { message };
+                    } else if (improvement) {
+                        conflicts[improvementConflictKey(improvement[1])] = {
+                            message,
+                        };
+                    }
+                }
+
                 gradesProblem.value =
                     conflictCount.value > 0
-                        ? 'Nada foi gravado: há valores alterados noutra janela. Veja as células assinaladas.'
+                        ? 'Nada foi gravado: há valores alterados noutra janela. Decida cada conflito assinalado; as suas outras alterações continuam na grelha.'
                         : 'Nada foi gravado. Corrija os valores assinalados.';
+                focusFirstProblem();
             },
         });
 }
@@ -1424,10 +1607,15 @@ function printPage(): void {
                                     :key="component.ulid"
                                     class="min-w-48 space-y-2 px-3 py-3"
                                     :class="{
-                                        'bg-destructive/5': cellError(
-                                            student.enrollment,
-                                            component.ulid,
-                                        ),
+                                        'bg-destructive/5':
+                                            cellInConflict(
+                                                student.enrollment,
+                                                component.ulid,
+                                            ) ||
+                                            cellError(
+                                                student.enrollment,
+                                                component.ulid,
+                                            ),
                                         'bg-amber-50 dark:bg-amber-950/30':
                                             !cellError(
                                                 student.enrollment,
@@ -1565,6 +1753,10 @@ function printPage(): void {
                                         </template>
                                         <p
                                             v-if="
+                                                !cellInConflict(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                ) &&
                                                 !cellError(
                                                     student.enrollment,
                                                     component.ulid,
@@ -1599,7 +1791,7 @@ function printPage(): void {
                                                 }}</template
                                             >
                                         </p>
-                                        <div
+                                        <p
                                             v-if="
                                                 cellError(
                                                     student.enrollment,
@@ -1607,50 +1799,125 @@ function printPage(): void {
                                                 )
                                             "
                                             :id="`e-${student.enrollment}-${component.ulid}`"
-                                            class="space-y-1 text-xs text-destructive"
+                                            class="text-xs text-destructive"
                                             role="alert"
                                         >
-                                            <p>
-                                                {{
-                                                    cellError(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                }}
-                                            </p>
-                                            <Button
-                                                v-if="
-                                                    cellInConflict(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                "
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                class="min-h-9"
-                                                :data-test="`use-stored-${student.enrollment}-${component.ulid}`"
-                                                @click="
-                                                    useStoredScore(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                "
-                                            >
-                                                Usar o valor guardado
-                                            </Button>
+                                            {{
+                                                cellError(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                            }}
+                                        </p>
+                                        <div
+                                            v-if="
+                                                cellInConflict(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                            "
+                                            :id="`e-${student.enrollment}-${component.ulid}`"
+                                            class="space-y-2 rounded-md border border-destructive/40 bg-background p-2 text-xs"
+                                            role="alert"
+                                            :data-test="`conflict-${student.enrollment}-${component.ulid}`"
+                                        >
                                             <p
-                                                v-if="
-                                                    cellInConflict(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                "
-                                                class="text-muted-foreground"
+                                                class="font-medium text-destructive"
                                             >
-                                                Ou carregue em «Guardar» para
-                                                gravar o seu valor por cima.
+                                                Alterado noutra janela depois de
+                                                abrir esta página.
                                             </p>
+                                            <dl
+                                                class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
+                                            >
+                                                <dt
+                                                    class="text-muted-foreground"
+                                                >
+                                                    Guardado agora
+                                                </dt>
+                                                <dd class="font-medium">
+                                                    {{
+                                                        conflictDetails(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ).stored
+                                                    }}
+                                                    <span
+                                                        v-if="
+                                                            conflictDetails(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            ).when
+                                                        "
+                                                        class="font-normal text-muted-foreground"
+                                                        >({{
+                                                            conflictDetails(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            ).when
+                                                        }})</span
+                                                    >
+                                                </dd>
+                                                <dt
+                                                    class="text-muted-foreground"
+                                                >
+                                                    O seu valor
+                                                </dt>
+                                                <dd class="font-medium">
+                                                    {{
+                                                        conflictDetails(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ).mine
+                                                    }}
+                                                </dd>
+                                            </dl>
+                                            <div class="flex flex-wrap gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="min-h-9"
+                                                    :data-test="`keep-stored-${student.enrollment}-${component.ulid}`"
+                                                    @click="
+                                                        keepStoredScore(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                >
+                                                    Manter o valor guardado ({{
+                                                        conflictDetails(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ).stored
+                                                    }})
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    class="min-h-9"
+                                                    :disabled="
+                                                        gradesForm.processing
+                                                    "
+                                                    :data-test="`replace-mine-${student.enrollment}-${component.ulid}`"
+                                                    @click="
+                                                        replaceWithMyScore(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                >
+                                                    Substituir pelo meu valor
+                                                    ({{
+                                                        conflictDetails(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ).mine
+                                                    }})
+                                                </Button>
+                                            </div>
                                         </div>
                                         <details
                                             v-if="
@@ -1751,39 +2018,108 @@ function printPage(): void {
                                             placeholder="Justificação"
                                             :disabled="!canEdit"
                                         />
-                                        <div
+                                        <p
                                             v-if="
                                                 improvementError(
                                                     student.enrollment,
                                                 )
                                             "
-                                            class="space-y-1 text-xs text-destructive"
+                                            class="text-xs text-destructive"
                                             role="alert"
                                         >
-                                            <p>
-                                                {{
-                                                    improvementError(
-                                                        student.enrollment,
-                                                    )
-                                                }}
-                                            </p>
-                                            <Button
-                                                v-if="
-                                                    gradeErrorBag[
-                                                        `conflicts.improvements.${student.enrollment}`
-                                                    ]
-                                                "
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                class="min-h-9"
-                                                @click="
-                                                    useStoredImprovement(
-                                                        student.enrollment,
-                                                    )
-                                                "
-                                                >Usar o valor guardado</Button
+                                            {{
+                                                improvementError(
+                                                    student.enrollment,
+                                                )
+                                            }}
+                                        </p>
+                                        <div
+                                            v-if="
+                                                improvementInConflict(
+                                                    student.enrollment,
+                                                )
+                                            "
+                                            class="space-y-2 rounded-md border border-destructive/40 bg-background p-2 text-xs"
+                                            role="alert"
+                                        >
+                                            <p
+                                                class="font-medium text-destructive"
                                             >
+                                                Alterado noutra janela depois de
+                                                abrir esta página.
+                                            </p>
+                                            <dl
+                                                class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
+                                            >
+                                                <dt
+                                                    class="text-muted-foreground"
+                                                >
+                                                    Guardado agora
+                                                </dt>
+                                                <dd class="font-medium">
+                                                    {{
+                                                        improvementConflictDetails(
+                                                            student.enrollment,
+                                                        ).stored
+                                                    }}
+                                                    <span
+                                                        v-if="
+                                                            improvementConflictDetails(
+                                                                student.enrollment,
+                                                            ).when
+                                                        "
+                                                        class="font-normal text-muted-foreground"
+                                                        >({{
+                                                            improvementConflictDetails(
+                                                                student.enrollment,
+                                                            ).when
+                                                        }})</span
+                                                    >
+                                                </dd>
+                                                <dt
+                                                    class="text-muted-foreground"
+                                                >
+                                                    O seu valor
+                                                </dt>
+                                                <dd class="font-medium">
+                                                    {{
+                                                        improvementConflictDetails(
+                                                            student.enrollment,
+                                                        ).mine
+                                                    }}
+                                                </dd>
+                                            </dl>
+                                            <div class="flex flex-wrap gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    class="min-h-9"
+                                                    @click="
+                                                        keepStoredImprovement(
+                                                            student.enrollment,
+                                                        )
+                                                    "
+                                                    >Manter o valor
+                                                    guardado</Button
+                                                >
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    size="sm"
+                                                    class="min-h-9"
+                                                    :disabled="
+                                                        gradesForm.processing
+                                                    "
+                                                    @click="
+                                                        replaceWithMyImprovement(
+                                                            student.enrollment,
+                                                        )
+                                                    "
+                                                    >Substituir pelo meu
+                                                    valor</Button
+                                                >
+                                            </div>
                                         </div>
                                     </template>
                                 </td>
@@ -1799,16 +2135,29 @@ function printPage(): void {
                     >
                         {{ gradesProblem }}
                     </p>
-                    <ul
-                        v-if="gradesErrors.length > 0"
-                        role="alert"
-                        class="list-disc space-y-1 pl-5 text-sm text-destructive"
-                        data-test="grades-errors"
+                    <p
+                        v-if="errorCount + conflictCount > 0"
+                        class="text-sm text-destructive"
+                        data-test="grades-summary"
                     >
-                        <li v-for="message in gradesErrors" :key="message">
-                            {{ message }}
-                        </li>
-                    </ul>
+                        {{
+                            errorCount > 0
+                                ? `${errorCount} ${errorCount === 1 ? 'valor a corrigir' : 'valores a corrigir'}`
+                                : ''
+                        }}{{ errorCount > 0 && conflictCount > 0 ? ' · ' : ''
+                        }}{{
+                            conflictCount > 0
+                                ? `${conflictCount} ${conflictCount === 1 ? 'conflito por decidir' : 'conflitos por decidir'}`
+                                : ''
+                        }}
+                        <Button
+                            type="button"
+                            variant="link"
+                            class="h-auto p-0 align-baseline"
+                            @click="focusFirstProblem"
+                            >Ir para o primeiro</Button
+                        >
+                    </p>
                     <p
                         class="text-sm text-muted-foreground"
                         aria-live="polite"

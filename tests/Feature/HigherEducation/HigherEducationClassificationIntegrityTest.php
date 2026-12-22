@@ -18,6 +18,7 @@ use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use LogicException;
@@ -291,6 +292,12 @@ class HigherEducationClassificationIntegrityTest extends TestCase
         $this->assertSame('improvement_corrected', $last->action);
         $this->assertSame('1.00', $last->previous_value);
         $this->assertSame('1.50', $last->new_value);
+        $this->assertSame('Trabalho fictício revisto', $last->justification);
+
+        // A justificação é texto livre sobre o estudante: em repouso, nunca em claro.
+        $raw = DB::table('higher_education_score_events')->where('id', $last->id)->value('justification');
+        $this->assertNotSame('Trabalho fictício revisto', $raw);
+        $this->assertStringNotContainsString('fictício', (string) $raw);
     }
 
     #[Test]

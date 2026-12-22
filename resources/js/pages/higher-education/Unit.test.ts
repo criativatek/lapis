@@ -27,7 +27,9 @@ vi.mock('@inertiajs/vue3', () => ({
             setError: vi.fn(),
             defaults: vi.fn(),
             post: vi.fn(),
-            put: vi.fn(),
+            put: vi.fn((_url: string, options: Record<string, any>) => {
+                form.lastOptions = options;
+            }),
         };
         form.transform = vi.fn(
             (callback: (data: Record<string, unknown>) => unknown) => {
@@ -199,18 +201,101 @@ describe('higher-education/Unit', () => {
         );
     });
 
-    it('recusa mais de duas casas decimais antes de enviar', async () => {
+    it('num conflito mostra o guardado e o seu valor, e o «Guardar» genérico nunca o sobrescreve', async () => {
         forms.length = 0;
-        const wrapper = mount(Unit, { props: base });
+        const props = {
+            ...base,
+            students: [
+                { enrollment: 'e1', name: 'Estudante Teste A', number: null },
+                { enrollment: 'e2', name: 'Estudante Teste B', number: null },
+            ],
+            scores: {
+                e1: {
+                    c1: {
+                        score: '14.50',
+                        status: 'recorded' as const,
+                        portfolio_points: null,
+                    },
+                },
+            },
+            revisions: {
+                regime: 1,
+                scores: { e1: { c1: 7 } },
+                improvements: {},
+                exams: {},
+            },
+        };
+        const wrapper = mount(Unit, { props });
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+        await wrapper.get('#s-e1-c1').setValue('12');
+        await wrapper.get('#s-e2-c1').setValue('16');
+        await wrapper.get('form').trigger('submit');
+
+        const grades = forms.find((form) => 'scores' in form)!;
+        // O servidor recusa: outra janela gravou 15 na célula da Ana (revisão 9).
+        await wrapper.setProps({
+            scores: {
+                e1: {
+                    c1: {
+                        score: '15.00',
+                        status: 'recorded',
+                        portfolio_points: null,
+                    },
+                },
+            },
+            revisions: {
+                regime: 1,
+                scores: { e1: { c1: 9 } },
+                improvements: {},
+                exams: {},
+            },
+        });
+        grades.lastOptions.onError({
+            'conflicts.scores.e1.c1': 'Alterada noutra janela.',
+        });
+        await wrapper.vm.$nextTick();
+
+        const panel = wrapper.get('[data-test="conflict-e1-c1"]').text();
+        expect(panel).toContain('Guardado agora');
+        expect(panel).toContain('15,00');
+        expect(panel).toContain('O seu valor');
+        expect(panel).toContain('12');
+        expect(
+            (wrapper.get('#s-e2-c1').element as HTMLInputElement).value,
+        ).toBe('16');
+
+        // O «Guardar» genérico só leva a célula sem conflito.
+        grades.put.mockClear();
+        await wrapper.get('form').trigger('submit');
+        expect(
+            grades.transformed.scores.map(
+                (score: { enrollment: string }) => score.enrollment,
+            ),
+        ).toEqual(['e2']);
+
+        // «Substituir pelo meu valor» grava sobre a revisão que a docente acabou de ver.
+        await wrapper.get('[data-test="replace-mine-e1-c1"]').trigger('click');
+        const replaced = grades.transformed.scores.find(
+            (score: { enrollment: string }) => score.enrollment === 'e1',
+        );
+        expect(replaced).toMatchObject({ score: '12', revision: 9 });
+    });
+
+    it('um valor inválido fica assinalado junto da célula e nada é enviado', async () => {
+        forms.length = 0;
+        const wrapper = mount(Unit, { props: base, attachTo: document.body });
         await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
         await wrapper.get('#s-e1-c1').setValue('9,495');
         await wrapper.get('form').trigger('submit');
+        await wrapper.vm.$nextTick();
 
-        expect(wrapper.get('[data-test="grades-problem"]').text()).toContain(
-            'duas casas decimais',
+        expect(wrapper.get('#e-e1-c1').text()).toContain('duas casas decimais');
+        expect(wrapper.get('[data-test="grades-summary"]').text()).toContain(
+            '1 valor a corrigir',
         );
         expect(
             forms.find((form) => 'scores' in form)?.put,
         ).not.toHaveBeenCalled();
+        wrapper.unmount();
     });
 });

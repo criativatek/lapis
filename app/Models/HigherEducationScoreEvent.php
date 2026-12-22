@@ -78,6 +78,9 @@ class HigherEducationScoreEvent extends Model
             'new_value' => 'decimal:2',
             'new_portfolio_points' => 'decimal:2',
             'max_score' => 'decimal:2',
+            // Texto livre sobre um estudante: cifrado em repouso, como no resto da aplicação.
+            'justification' => 'encrypted',
+            'reason' => 'encrypted',
             'created_at' => 'datetime',
         ];
     }
