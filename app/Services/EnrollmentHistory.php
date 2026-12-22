@@ -73,6 +73,8 @@ class EnrollmentHistory
         'higher_education_component_scores' => 'classificações das provas',
         'higher_education_improvements' => 'melhorias registadas',
         'higher_education_exam_attempts' => 'tentativas de exame',
+        // O histórico das classificações: a prova do que foi registado, mesmo depois de apagado.
+        'higher_education_score_events' => 'histórico das classificações',
     ];
 
     /**
