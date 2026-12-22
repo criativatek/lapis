@@ -59,11 +59,23 @@ Sem migrações. A assiduidade registada, as regras de contagem e a avaliação 
 - **Pontos positivos e alertas enviados à IA:** passam a ter uma versão própria, sem o título da intervenção e sem a
   contagem e a severidade das ocorrências disciplinares nem o comportamento meritório. O painel e os documentos do
   professor mostram o mesmo que antes.
-- **Reescrita de relatórios:** deixa de estar disponível nas secções «Resumo de intervenções» e «Registos do aluno»,
-  porque o texto que compõem conta e nomeia medidas. A edição manual mantém-se integral e nas restantes secções nada muda.
+- **Reescrita de relatórios:** deixa de estar disponível nas secções «Estratégias e medidas implementadas» (relatório de
+  turma) e «Registos e intervenções» (relatório individual), porque o texto que compõem conta e nomeia medidas, e nas
+  secções «Registos do período» (turma), «Síntese» e «Distribuição por categoria» (relatório de registos), porque incluem
+  ocorrências disciplinares, apoios e contactos. A composição, a consulta, a edição manual e a exportação destas secções
+  mantêm-se integrais; nas restantes secções nada muda.
+- **Nomes de domínio:** nos contextos enviados à IA, um domínio cujo nome não seja uma designação curricular normalizada
+  segue como referência neutra («Domínio 1», «Domínio 2»…), numa ordem que não depende do nome. Deixa de existir a
+  substituição «domínio sem designação enviada». O professor continua a ver os nomes reais em toda a aplicação.
+- **Evidência mínima da síntese de acompanhamento:** passa a contar só a informação que pode ser enviada, para que a
+  possibilidade de pedir a síntese não revele a existência de informação reservada.
 - **Instruções à IA:** retiram a referência a omissões intencionais; as versões dos dois prompts sobem.
 - **Auditoria local da sugestão de estratégias:** deixa de gravar a contagem de estratégias retidas. Os registos já
   gravados não se alteram.
+
+> Publicada a 2026-12-22 diretamente sobre a 0.327.0, incluindo as alterações da 0.328.0. Sem migrações. A IA continuou
+> suspensa em produção durante e depois da publicação. Estas alterações técnicas não constituem validação jurídica da
+> utilização da IA.
 
 ## [0.328.0] — 2026-12-22
 
