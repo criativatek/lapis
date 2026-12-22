@@ -171,6 +171,7 @@ final class StudentWeekSchedule
         // turmas, com as suas exceções — duas consultas para a semana inteira.
         /** @var Collection<int, AcademicYear> $years */
         $years = AcademicYear::query()
+            ->forSchool()
             ->whereDate('starts_on', '<=', $to)
             ->whereDate('ends_on', '>=', $from)
             ->orderByDesc('starts_on')

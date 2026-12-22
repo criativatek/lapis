@@ -189,6 +189,7 @@ class AccompanimentController extends Controller
         $this->authorizeCreation($user, $organization);
 
         $classes = SchoolClass::query()
+            ->inSchool()
             ->when(! $institutional, fn (Builder $query) => $query->taughtBy($user))
             ->with(['subject', 'academicYear'])
             ->get()
@@ -236,7 +237,7 @@ class AccompanimentController extends Controller
             'canCreateStudent' => ! $institutional,
             'responsibilities' => AccompanimentResponsibility::options(),
             'today' => $organization->today()->toDateString(),
-            'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->orderByDesc('starts_on')->get(), $request)),
+            'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(), $request)),
             'area' => $this->areaFor($user, $organization),
         ]);
     }

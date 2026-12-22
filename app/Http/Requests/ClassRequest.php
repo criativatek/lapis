@@ -44,7 +44,7 @@ class ClassRequest extends FormRequest
                     ->where('subject_id', $subjectId)
                     ->ignore($classId),
             ],
-            'academic_year_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(AcademicYear::class)],
+            'academic_year_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
             'subject_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(Subject::class)],
             'grade_level' => ['nullable', 'string', 'max:16'],
             // «Turma de apoio». Opcional e falso por omissão: sem ele a turma é

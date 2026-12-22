@@ -27,13 +27,19 @@ class BelongsToCurrentOrganization implements ValidationRule
     public function __construct(
         protected string $model,
         protected string $column = 'id',
+        protected ?Closure $constrain = null,
     ) {}
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
-        $exists = $this->model::query()
-            ->where($this->column, $value)
-            ->exists();
+        $query = $this->model::query()->where($this->column, $value);
+
+        // Uma restrição a mais sobre o mesmo âmbito da organização (ex.: só anos da escola).
+        if ($this->constrain !== null) {
+            ($this->constrain)($query);
+        }
+
+        $exists = $query->exists();
 
         if (! $exists) {
             $fail(__('O registo selecionado é inválido.'));

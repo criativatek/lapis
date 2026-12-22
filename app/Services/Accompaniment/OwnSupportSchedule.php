@@ -217,7 +217,7 @@ final class OwnSupportSchedule
      */
     public function classes(User $user): array
     {
-        return array_values(SchoolClass::query()->taughtBy($user)->notArchived()->with('subject')->orderBy('label')->get()
+        return array_values(SchoolClass::query()->taughtBy($user)->inSchool()->notArchived()->with('subject')->orderBy('label')->get()
             ->map(fn (SchoolClass $class): array => [
                 'ulid' => $class->ulid,
                 'label' => $class->label,

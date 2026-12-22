@@ -280,7 +280,7 @@ class TimetableImportController extends Controller implements HasMiddleware
      */
     protected function teacherClasses(Request $request, AcademicYear $academicYear): Collection
     {
-        return SchoolClass::query()
+        return SchoolClass::query()->inSchool()
             ->where('academic_year_id', $academicYear->getKey())
             ->whereHas('teachers', fn ($query) => $query->whereKey($this->user($request)->getKey()))
             ->with(['subject', 'recurringLessonSlots'])
@@ -290,7 +290,7 @@ class TimetableImportController extends Controller implements HasMiddleware
 
     protected function selectedAcademicYear(Request $request): ?AcademicYear
     {
-        $years = AcademicYear::query()->orderByDesc('starts_on')->get();
+        $years = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get();
         $selectedId = $request->session()->get('academic_year_id');
 
         return $this->resolveAcademicYear->for($years, is_int($selectedId) ? $selectedId : null);

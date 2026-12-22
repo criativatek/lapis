@@ -391,6 +391,7 @@ class AccompanimentSynthesisSource implements ReportSource
         }
 
         $years = AcademicYear::query()
+            ->forSchool()
             ->whereDate('starts_on', '<=', $to)
             ->whereDate('ends_on', '>=', $from)
             ->orderByDesc('starts_on')

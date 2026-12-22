@@ -58,7 +58,7 @@ class HandleInertiaRequests extends Middleware
         $user = $request->user();
         $closureStatus = app(ClosureStatusPresenter::class);
         $academicYears = $hasOrganization
-            ? AcademicYear::query()->orderByDesc('starts_on')->get()
+            ? AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get()
             : collect();
         $selectedAcademicYear = app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request);
 

@@ -51,7 +51,7 @@ final class DashboardContextFactory
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(DashboardContext::TIMEZONE);
 
-        $academicYears = AcademicYear::query()->get();
+        $academicYears = AcademicYear::query()->forSchool()->get();
         $currentAcademicYear = $this->retentionClassifier->currentYearFor($academicYears);
         $academicYear ??= $currentAcademicYear;
 
