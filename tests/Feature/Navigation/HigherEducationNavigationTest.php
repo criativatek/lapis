@@ -154,6 +154,49 @@ class HigherEducationNavigationTest extends TestCase
     }
 
     #[Test]
+    public function a_unit_of_another_year_wins_over_the_remembered_year_and_becomes_the_remembered_one(): void
+    {
+        [$teacher, $organization] = $this->personalAccount('Docente Outro Ano');
+        $this->grant($organization, $teacher);
+        $older = $this->higherYear($organization, '2025/2026 Superior', 'Instituição Fictícia B');
+        $newer = $this->higherYear($organization, '2026/2027 Superior', 'Instituição Fictícia A');
+        $class = $this->makeClass($organization, 'Turma Superior Fictícia', [$teacher->id => 'owner']);
+        $this->inTenant($organization, fn () => $class->update(['academic_year_id' => $older->id]));
+
+        // O ano lembrado é o mais recente; a unidade aberta é do mais antigo.
+        $response = $this->actAs($teacher, $organization)->withSession(['higher_education_academic_year_id' => $newer->id])->get("/superior/unidades/{$class->ulid}")->assertOk();
+        $props = $response->viewData('page')['props'];
+
+        $this->assertSame('2025/2026 Superior', $props['workContext']['academicYear']);
+        $this->assertSame(['2026/2027 Superior' => false, '2025/2026 Superior' => true], array_column($props['selectableAcademicYears'], 'is_current', 'label'));
+        $this->assertSame($older->id, session('higher_education_academic_year_id'));
+    }
+
+    #[Test]
+    public function the_units_view_lists_only_the_units_of_the_selected_year(): void
+    {
+        [$teacher, $organization] = $this->personalAccount('Docente Vista Unidades');
+        $this->grant($organization, $teacher);
+        $older = $this->higherYear($organization, '2025/2026 Superior', null);
+        $newer = $this->higherYear($organization, '2026/2027 Superior', null);
+        foreach ([[$older, 'Turma Antiga Fictícia'], [$newer, 'Turma Nova Fictícia']] as [$year, $label]) {
+            $class = $this->makeClass($organization, $label, [$teacher->id => 'owner']);
+            $this->inTenant($organization, fn () => $class->update(['academic_year_id' => $year->id]));
+        }
+        $session = ['higher_education_academic_year_id' => $older->id];
+
+        $units = fn (string $query): array => array_column(
+            $this->actAs($teacher, $organization)->withSession($session)->get("/superior{$query}")->assertOk()->viewData('page')['props']['years'],
+            'label',
+        );
+
+        $this->assertSame(['2025/2026 Superior'], $units('?vista=unidades'));
+        // O painel e os anos continuam a ver todos.
+        $this->assertCount(2, $units(''));
+        $this->assertCount(2, $units('?vista=anos'));
+    }
+
+    #[Test]
     public function an_account_with_both_levels_keeps_the_school_reachable_and_the_context_follows_the_selected_year(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Dois Níveis B');

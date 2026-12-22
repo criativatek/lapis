@@ -23,6 +23,7 @@ use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\HigherEducation\HigherEducationYearsOverview;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
+use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -31,10 +32,21 @@ use Inertia\Response;
 
 class HigherEducationController extends Controller
 {
-    public function index(Request $request, HigherEducationYearsOverview $overview): Response
+    public function index(Request $request, HigherEducationYearsOverview $overview, HigherEducationContext $context): Response
     {
+        $years = $overview->for($request->user());
+
+        // «Unidades curriculares» é a vista do ano SELECIONADO: só esse ano, e não todos.
+        if ($request->query('vista') === 'unidades') {
+            $selected = $context->resolve($request, $context->years())['year'];
+
+            if ($selected !== null) {
+                $years = array_values(array_filter($years, fn (array $year): bool => $year['ulid'] === $selected->ulid));
+            }
+        }
+
         return Inertia::render('higher-education/Index', [
-            'years' => $overview->for($request->user()),
+            'years' => $years,
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'canCreate' => Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
             // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
