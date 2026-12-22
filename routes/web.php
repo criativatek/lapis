@@ -68,6 +68,7 @@ use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HigherEducationController;
+use App\Http\Controllers\HigherEducationStudentImportController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InovarExportController;
 use App\Http\Controllers\InstitutionAdminController;
@@ -802,6 +803,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
         Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:30,1')->name('students.import.preview');
+        Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1')->name('students.import.confirm');
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
