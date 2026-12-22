@@ -6,7 +6,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 
 interface Item { ulid: string; name?: string; label?: string; code?: string; kind?: string; year?: string; subject?: string }
-const props = defineProps<{ options: { hasSchoolIdentity: boolean; academicYears: Item[]; subjects: Item[]; scales: Item[]; assessmentProfiles: Item[] } }>();
+const props = defineProps<{ canImport: boolean; options: { hasSchoolIdentity: boolean; academicYears: Item[]; subjects: Item[]; scales: Item[]; assessmentProfiles: Item[] } }>();
 const selection = reactive({ school_identity: false, academic_years: [] as string[], subjects: [] as string[], scales: [] as string[], assessment_profiles: [] as string[] });
 const processing = ref(false);
 
@@ -60,7 +60,7 @@ async function download(): Promise<void> {
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Heading title="Partilhar configuração" description="Escolha a estrutura que pretende partilhar com um colega." />
-            <Button as-child variant="outline" size="sm" class="self-start sm:self-auto">
+            <Button v-if="canImport" as-child variant="outline" size="sm" class="self-start sm:self-auto">
                 <Link href="/configuracao/importar"><Download class="size-4" /> Importar configuração</Link>
             </Button>
         </div>

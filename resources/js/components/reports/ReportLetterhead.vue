@@ -55,7 +55,7 @@ const logoFailed = ref(false);
         </div>
     </header>
 
-    <p v-if="!identity.is_configured" class="text-xs text-muted-foreground">
+    <p v-if="!identity.is_configured" class="text-xs text-muted-foreground identity-hint">
         A identidade da escola ainda não foi configurada; o documento usa o nome da conta. Pode preenchê-la em
         Definições → Identidade da escola.
     </p>
