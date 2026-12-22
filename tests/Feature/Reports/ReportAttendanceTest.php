@@ -400,10 +400,10 @@ class ReportAttendanceTest extends TestCase
 
         $section = $this->studentAttendanceSection($enrollment);
 
-        // Cada falta conta uma vez; a aula sem registo não é presença nem falta, mas o total pode estar incompleto.
+        // Cada falta conta uma vez; a aula sem registo não é presença nem falta, mas o total de faltas pode estar incompleto.
         $this->assertSame(
-            'Nas aulas com assiduidade registada, o aluno registou 4 faltas durante o período em análise. '
-            .'Existe 1 aula lecionada sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            'Constam 4 faltas nos registos de assiduidade disponíveis. '
+            .'Existe uma aula lecionada sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.',
             $section->body,
         );
 
@@ -496,7 +496,7 @@ class ReportAttendanceTest extends TestCase
     #[Test]
     public function the_sentence_has_three_states_with_agreement(): void
     {
-        $incomplete = ' Existe 1 aula lecionada sem registo de assiduidade, pelo que o total pode estar incompleto.';
+        $incomplete = ' Existe uma aula lecionada sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.';
 
         // Completa.
         $this->assertSame('O aluno registou 3 faltas durante o período em análise.', StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 3, 'not_recorded' => 0]));
@@ -504,12 +504,12 @@ class ReportAttendanceTest extends TestCase
         $this->assertSame('O aluno não registou faltas durante o período em análise.', StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 0, 'not_recorded' => 0]));
 
         // Incompleta, no singular e no plural.
-        $this->assertSame('Nas aulas com assiduidade registada, o aluno registou 3 faltas durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 3, 'not_recorded' => 1]));
-        $this->assertSame('Nas aulas com assiduidade registada, o aluno registou uma falta durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 1, 'not_recorded' => 1]));
-        $this->assertSame('Nas aulas com assiduidade registada, o aluno não registou faltas durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 0, 'not_recorded' => 1]));
+        $this->assertSame('Constam 3 faltas nos registos de assiduidade disponíveis.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 3, 'not_recorded' => 1]));
+        $this->assertSame('Consta uma falta nos registos de assiduidade disponíveis.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 1, 'not_recorded' => 1]));
+        $this->assertSame('Não constam faltas nos registos de assiduidade disponíveis.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 0, 'not_recorded' => 1]));
         $this->assertSame(
-            'Nas aulas com assiduidade registada, o aluno registou 2 faltas durante o período em análise. '
-            .'Existem 4 aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            'Constam 2 faltas nos registos de assiduidade disponíveis. '
+            .'Existem 4 aulas lecionadas sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.',
             StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 2, 'not_recorded' => 4]),
         );
 
@@ -760,8 +760,8 @@ class ReportAttendanceTest extends TestCase
         $this->asTenant(fn () => $report->sections()->where('key', SectionKey::StudentAttendance->value)->firstOrFail()->update(['data' => $data]));
 
         $this->assertSame(
-            'Nas aulas com assiduidade registada, o aluno registou 2 faltas durante o período em análise. '
-            .'Existem 2 aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            'Constam 2 faltas nos registos de assiduidade disponíveis. '
+            .'Existem 2 aulas lecionadas sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.',
             $this->screenSection($report)['body'],
         );
     }

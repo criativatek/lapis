@@ -45,11 +45,17 @@ class StudentAttendanceAbsences
             return Phrase::sentence('O aluno', $result, 'durante o período em análise');
         }
 
+        $listed = match ($absent) {
+            0 => 'Não constam faltas',
+            1 => 'Consta uma falta',
+            default => 'Constam '.$absent.' faltas',
+        };
+
         return Phrase::paragraph([
-            Phrase::sentence('Nas aulas com assiduidade registada, o aluno', $result, 'durante o período em análise'),
+            $listed.' nos registos de assiduidade disponíveis.',
             $notRecorded === 1
-                ? 'Existe 1 aula lecionada sem registo de assiduidade, pelo que o total pode estar incompleto.'
-                : 'Existem '.$notRecorded.' aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.',
+                ? 'Existe uma aula lecionada sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.'
+                : 'Existem '.$notRecorded.' aulas lecionadas sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.',
         ]);
     }
 

@@ -31,8 +31,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Alterado
 - **Uma frase, em três estados:** «O aluno registou N faltas durante o período em análise.» (também «uma falta» e «não
-  registou faltas»); quando há aulas lecionadas sem registo de assiduidade, «Nas aulas com assiduidade registada, o aluno
-  registou N faltas… Existem K aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.»; sem
+  registou faltas»); quando há aulas lecionadas sem registo de assiduidade, «Constam N faltas nos registos de assiduidade
+  disponíveis. Existem K aulas lecionadas sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.»; sem
   nenhum registo, «Não existem registos de assiduidade para o período em análise.». Deixam de aparecer o total de
   presenças e o número de aulas.
 - **Tabela:** só «Data» e «Faltas», por ordem cronológica, uma linha por data, com as faltas alinhadas à direita no
