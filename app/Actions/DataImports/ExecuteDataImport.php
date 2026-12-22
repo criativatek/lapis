@@ -653,6 +653,8 @@ class ExecuteDataImport
                     $student->identity()->create([
                         'organization_id' => $organization->getKey(),
                         'display_name' => $row['display_name'],
+                        // Schema v56: só os estudantes do superior trazem o número de processo.
+                        'school_number' => $row['school_number'] ?? null,
                     ]);
                 }
 

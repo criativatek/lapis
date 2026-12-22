@@ -19,6 +19,7 @@ use App\Models\ClassNotebookEntry;
 use App\Models\DataExport;
 use App\Models\DiaryTag;
 use App\Models\Domain;
+use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\EvaluationSheetExport;
 use App\Models\EvidenceRecord;
@@ -3102,6 +3103,10 @@ class GenerateDataExport
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
 
+        // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
+        $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
+        $higherStudentIds = $enrollments->filter(fn (Enrollment $enrollment): bool => $higherClassIds->has($enrollment->class_id))->pluck('student_id')->flip()->all();
+
         // The moments point at their content by ulid; every one of these is in the file.
         $momentRefs = [
             'sheets' => $evaluationSheetExports->pluck('ulid', 'id'),
@@ -3180,11 +3185,21 @@ class GenerateDataExport
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
             'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs))->values(),
-            'students' => $students->map(fn (Student $student): array => [
-                'ulid' => $student->ulid,
-                'pseudonym_code' => $student->pseudonym_code,
-                'display_name' => $student->identity?->display_name,
-            ])->values(),
+            // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
+            // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
+            'students' => $students->map(function (Student $student) use ($higherStudentIds): array {
+                $row = [
+                    'ulid' => $student->ulid,
+                    'pseudonym_code' => $student->pseudonym_code,
+                    'display_name' => $student->identity?->display_name,
+                ];
+
+                if (isset($higherStudentIds[$student->getKey()]) && $student->identity?->school_number !== null) {
+                    $row['school_number'] = $student->identity->school_number;
+                }
+
+                return $row;
+            })->values(),
             'enrollments' => $enrollments->map(fn (Enrollment $enrollment): array => [
                 'ulid' => $enrollment->ulid,
                 'class_ulid' => $classes->firstWhere('id', $enrollment->class_id)?->ulid,

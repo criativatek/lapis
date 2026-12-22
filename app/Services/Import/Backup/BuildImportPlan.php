@@ -1103,6 +1103,7 @@ class BuildImportPlan
                 'reason' => null,
                 'preserve_ulid' => ! $elsewhere->has($row['ulid']),
                 'display_name' => $row['display_name'],
+                'school_number' => $row['school_number'] ?? null,
             ];
         })->values()->all();
     }

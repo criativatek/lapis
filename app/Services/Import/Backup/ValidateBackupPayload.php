@@ -58,6 +58,7 @@ use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionStatus;
 use App\Services\Export\InovarCodeResolver;
+use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Support\Assessment\SupportedCalculationRules;
 use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
@@ -100,6 +101,9 @@ use Throwable;
  */
 class ValidateBackupPayload
 {
+    /** O limite do número de estudante na aplicação (StoreStudentRequest, lista de estudantes). */
+    private const int MAX_SCHOOL_NUMBER = 30;
+
     public function __construct(
         private readonly SecretScanner $secretScanner,
         private readonly ValidateRecordFollowupRows $followupRows,
@@ -185,7 +189,7 @@ class ValidateBackupPayload
             'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
-            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name'], function (array $row) use (&$rowIssues): ?array {
+            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validStudentRow($row, $rowIssues);
             }),
             'enrollments' => $this->whitelistRows($decoded, 'enrollments', ['ulid', 'class_ulid', 'student_ulid', 'status', 'enrolled_on', 'left_on', 'class_number'], function (array $row) use (&$rowIssues): ?array {
@@ -325,6 +329,9 @@ class ValidateBackupPayload
         // Schema v36 (E13, EE10) — the exporter's own individual goals, with their
         // observations and reviews. Absent in a backup ≤35: zero rows, never an error.
         $canonical['student_goals'] = app(ValidateStudentGoalRows::class)->validate($decoded, $rowIssues);
+
+        // Schema v56 — um número de estudante não se repete na mesma unidade: a segunda ficha é recusada, com a sua inscrição.
+        $canonical = $this->withoutRepeatedStudentNumbers($canonical, $rowIssues);
 
         // Schema v56 — the stable year reference of the rows that point at a year: when the file carries it
         // and the year is in the file, the designation must be that year's. A row that says otherwise is refused.
@@ -623,6 +630,51 @@ class ValidateBackupPayload
         return $canonical;
     }
 
+    /**
+     * @param  array<string, mixed>  $canonical
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>
+     */
+    private function withoutRepeatedStudentNumbers(array $canonical, array &$rowIssues): array
+    {
+        $normalizer = new StudentListNormalizer;
+        $numbers = [];
+
+        foreach ($canonical['students'] ?? [] as $student) {
+            if (isset($student['school_number'])) {
+                $numbers[$student['ulid']] = $normalizer->numberKey($student['school_number']);
+            }
+        }
+
+        $seen = [];
+        $refused = [];
+
+        foreach ($canonical['enrollments'] ?? [] as $enrollment) {
+            $key = $numbers[$enrollment['student_ulid'] ?? ''] ?? null;
+
+            if ($key === null) {
+                continue;
+            }
+
+            $slot = $enrollment['class_ulid']."\0".$key;
+
+            if (isset($seen[$slot]) && $seen[$slot] !== $enrollment['student_ulid']) {
+                $refused[$enrollment['student_ulid']] = true;
+                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($enrollment['student_ulid']) ? $enrollment['student_ulid'] : null, 'reason' => $this->t('Número de estudante repetido na mesma unidade curricular.')];
+
+                continue;
+            }
+
+            $seen[$slot] = $enrollment['student_ulid'];
+        }
+
+        if ($refused !== []) {
+            $canonical['students'] = array_values(array_filter($canonical['students'], fn (array $student): bool => ! isset($refused[$student['ulid']])));
+        }
+
+        return $canonical;
+    }
+
     private function nullableUlid(mixed $value): ?string
     {
         return $this->isUlid($value) ? $value : null;
@@ -826,11 +878,27 @@ class ValidateBackupPayload
             return null;
         }
 
-        return [
+        $student = [
             'ulid' => $ulid,
             'pseudonym_code' => $row['pseudonym_code'],
             'display_name' => $this->nullableString($row['display_name'] ?? null),
         ];
+
+        // Schema v56 — o número de processo, só de estudantes do superior. Ausente (escola, ≤55) ⇒ sem chave.
+        if (array_key_exists('school_number', $row) && $row['school_number'] !== null) {
+            $number = $row['school_number'];
+            $normalizer = new StudentListNormalizer;
+
+            if (! is_string($number) || $normalizer->trim($number) === '' || mb_strlen($number) > self::MAX_SCHOOL_NUMBER || $normalizer->isEmail($number)) {
+                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Número de estudante inválido (vazio, com mais de :max caracteres ou com aspeto de correio eletrónico).', ['max' => (string) self::MAX_SCHOOL_NUMBER])];
+
+                return null;
+            }
+
+            $student['school_number'] = $number;
+        }
+
+        return $student;
     }
 
     /**
