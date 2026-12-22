@@ -25,6 +25,10 @@ class HigherEducationImprovement extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['value' => 'decimal:2'];
+        return [
+            'value' => 'decimal:2',
+            // Texto livre sobre um estudante: cifrado em repouso, como o do histórico e o resto da aplicação.
+            'justification' => 'encrypted',
+        ];
     }
 }
