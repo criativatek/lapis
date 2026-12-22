@@ -190,7 +190,10 @@ class ClassAnalysisContextTest extends TestCase
         $this->assertStringContainsString('61.20', $rendered);
         $this->assertStringContainsString('Suficiente', $rendered);
         $this->assertStringContainsString('66.7', $rendered);
-        $this->assertStringContainsString('Compreensão leitora', $rendered);
+        // «Compreensão leitora» is not a standard designation: it travels as a
+        // neutral reference (DomainLabels), with its figures intact.
+        $this->assertStringContainsString('Por domínio: Domínio 1: média 58.00', $rendered);
+        $this->assertStringNotContainsString('Compreensão leitora', $rendered);
         $this->assertStringContainsString('2.40', $rendered);
         $this->assertStringContainsString('Português', $rendered);
         $this->assertStringContainsString('2.º Período', $rendered);
@@ -204,11 +207,12 @@ class ClassAnalysisContextTest extends TestCase
 
         $rendered = $this->rendered($statistics);
 
-        // Domain labels are free text somebody typed. Passing them through
-        // `add()` like everything else is what makes this true — the allowlist
-        // alone would have carried the name straight through.
+        // Domain labels are free text somebody typed: a name that is not a standard
+        // designation travels as «Domínio N» (DomainLabels), so not even the
+        // pseudonymised remainder of the sentence leaves the server.
         $this->assertStringNotContainsString('Bruno Alves', $rendered);
-        $this->assertStringContainsString('Apoio a Aluno A', $rendered);
+        $this->assertStringNotContainsString('Apoio a', $rendered);
+        $this->assertStringContainsString('Por domínio: Domínio 1:', $rendered);
     }
 
     #[Test]

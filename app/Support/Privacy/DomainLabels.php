@@ -84,8 +84,10 @@ final class DomainLabels
      * hidden name in that list would say something about it. They go by the
      * domain's own id (creation order); rows without one keep their place after.
      *
-     * @param  list<mixed>  $rows
-     * @return list<mixed>
+     * @template T
+     *
+     * @param  array<array-key, T>  $rows
+     * @return list<T>
      */
     public static function inStableOrder(array $rows, string $idKey = 'domain_id'): array
     {

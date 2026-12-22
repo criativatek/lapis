@@ -185,11 +185,11 @@ final class ClassAnalysisContext
         // so that the position of a name says nothing about it.
         $domains = DomainLabels::inStableOrder(array_filter($domains, 'is_array'));
         $labels = DomainLabels::forNames(array_map(
-            fn (mixed $domain): mixed => is_array($domain) ? ($domain['label'] ?? null) : null,
+            fn (array $domain): mixed => $domain['label'] ?? null,
             $domains,
         ));
 
-        $context->addList('Por domínio', array_values(array_map(
+        $context->addList('Por domínio', array_map(
             fn (array $domain): string => $labels->label(self::scalar($domain['label'] ?? null))
                 .': média '.self::scalar($domain['period_average'] ?? null)
                 .', acumulada '.self::scalar($domain['accumulated_average'] ?? null)
@@ -197,7 +197,7 @@ final class ClassAnalysisContext
                 .', sucesso '.self::scalar($domain['success_rate'] ?? null).'%'
                 .', sem resultado '.self::scalar($domain['students_without_result'] ?? null),
             $domains,
-        )));
+        ));
     }
 
     /**
