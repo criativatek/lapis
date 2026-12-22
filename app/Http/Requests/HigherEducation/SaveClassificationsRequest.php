@@ -2,11 +2,18 @@
 
 namespace App\Http\Requests\HigherEducation;
 
+use App\Http\Requests\HigherEducation\Concerns\ValidatesGradeDecimals;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Só as células alteradas, cada uma com a revisão que o docente via. Os valores têm no
+ * máximo duas casas decimais: o servidor nunca arredonda em silêncio o que foi escrito.
+ */
 class SaveClassificationsRequest extends FormRequest
 {
+    use ValidatesGradeDecimals;
+
     public function authorize(): bool
     {
         return true;
@@ -17,6 +24,28 @@ class SaveClassificationsRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['scores' => ['array'], 'scores.*.enrollment' => ['required', 'string'], 'scores.*.component' => ['required', 'string'], 'scores.*.score' => ['nullable', 'numeric', 'min:0'], 'scores.*.status' => ['required', Rule::in(['recorded', 'absent', 'alternative'])], 'scores.*.portfolio_points' => ['nullable', 'numeric', 'min:0'], 'improvements' => ['array'], 'improvements.*.enrollment' => ['required', 'string'], 'improvements.*.value' => ['nullable', 'numeric', 'min:0'], 'improvements.*.justification' => ['nullable', 'string']];
+        return [
+            'operation' => ['nullable', 'ulid'],
+            'scores' => ['array', 'max:2000'],
+            'scores.*.enrollment' => ['required', 'string'],
+            'scores.*.component' => ['required', 'string'],
+            'scores.*.score' => $this->gradeDecimal('9999.99'),
+            'scores.*.status' => ['required', Rule::in(['recorded', 'absent', 'alternative'])],
+            'scores.*.portfolio_points' => $this->gradeDecimal('999.99'),
+            'scores.*.revision' => ['nullable', 'integer', 'min:1'],
+            'improvements' => ['array', 'max:1000'],
+            'improvements.*.enrollment' => ['required', 'string'],
+            'improvements.*.value' => $this->gradeDecimal('99.99'),
+            'improvements.*.justification' => ['nullable', 'string', 'max:2000'],
+            'improvements.*.revision' => ['nullable', 'integer', 'min:1'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return $this->gradeDecimalMessages();
     }
 }
