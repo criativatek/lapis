@@ -6,29 +6,51 @@ use App\Domain\HigherEducation\DecimalString;
 use App\Models\Enrollment;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationRegime;
+use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\HigherEducation\ScoreHistory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Regista (ou corrige) uma tentativa de exame. Uma falta nunca tem
- * classificação, e a classificação nunca excede a cotação máxima do exame.
+ * Regista (ou corrige) uma tentativa de exame. Uma falta nunca tem classificação, e a
+ * classificação nunca excede a cotação máxima do exame. Cada registo e cada correção
+ * ficam no histórico; corrigir sobre uma revisão que entretanto mudou é recusado.
  */
 class SaveHigherEducationExamAttempt
 {
+    public function __construct(private readonly ScoreHistory $history) {}
+
     /**
      * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
      */
     public function create(SchoolClass $class, Enrollment $enrollment, array $data, User $recorder): HigherEducationExamAttempt
     {
-        $this->validate($class, $data);
+        return DB::transaction(function () use ($class, $enrollment, $data, $recorder): HigherEducationExamAttempt {
+            $regime = $this->lockRegime($class);
+            $attributes = $this->attributes($regime, $data);
 
-        return HigherEducationExamAttempt::create([
-            ...$data,
-            'enrollment_id' => $enrollment->id,
-            'class_id' => $class->id,
-            'recorded_by' => $recorder->id,
-        ]);
+            $attempt = HigherEducationExamAttempt::create([
+                ...$attributes,
+                'enrollment_id' => $enrollment->id,
+                'class_id' => $class->id,
+                'recorded_by' => $recorder->id,
+            ]);
+
+            $this->history->record($class, $recorder, null, [
+                'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                'enrollment_id' => $enrollment->id,
+                'exam_attempt_id' => $attempt->id,
+                'action' => 'exam_recorded',
+                'new_status' => $attempt->status,
+                'new_value' => $attempt->score,
+                'max_score' => $regime->exam_max_score,
+                'reason' => $attempt->season,
+            ]);
+
+            return $attempt;
+        });
     }
 
     /**
@@ -36,24 +58,78 @@ class SaveHigherEducationExamAttempt
      */
     public function update(SchoolClass $class, HigherEducationExamAttempt $attempt, array $data, User $recorder): void
     {
-        $this->validate($class, $data);
+        DB::transaction(function () use ($class, $attempt, $data, $recorder): void {
+            $regime = $this->lockRegime($class);
+            $attempt->refresh();
+            $attributes = $this->attributes($regime, $data);
 
-        $attempt->update([...$data, 'recorded_by' => $recorder->id]);
+            $unchanged = ($attributes['status'] ?? $attempt->status) === $attempt->status
+                && $this->sameDecimal($attempt->score, array_key_exists('score', $attributes) ? $attributes['score'] : $attempt->score)
+                && ($attributes['season'] ?? $attempt->season) === $attempt->season
+                && (array_key_exists('taken_on', $attributes) ? $attributes['taken_on'] : $attempt->taken_on?->toDateString()) === $attempt->taken_on?->toDateString();
+            if ($unchanged) {
+                return;
+            }
+
+            $current = $this->history->examRevisions($class)[$attempt->id] ?? null;
+            $sent = isset($data['revision']) ? (int) $data['revision'] : null;
+            if ($sent !== $current) {
+                throw ValidationException::withMessages([
+                    'conflicts.exam' => __('Esta tentativa de exame foi alterada noutra janela depois de abrir esta página. O seu valor não foi gravado.'),
+                ]);
+            }
+
+            $previous = ['status' => $attempt->status, 'score' => $attempt->score];
+            $attempt->update([...$attributes, 'recorded_by' => $recorder->id]);
+
+            $this->history->record($class, $recorder, null, [
+                'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                'enrollment_id' => $attempt->enrollment_id,
+                'exam_attempt_id' => $attempt->id,
+                'action' => 'exam_corrected',
+                'previous_status' => $previous['status'],
+                'previous_value' => $previous['score'],
+                'new_status' => $attempt->status,
+                'new_value' => $attempt->score,
+                'max_score' => $regime->exam_max_score,
+                'reason' => $attempt->season,
+            ]);
+        });
+    }
+
+    private function lockRegime(SchoolClass $class): HigherEducationRegime
+    {
+        return HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->firstOrFail();
     }
 
     /**
      * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
      */
-    private function validate(SchoolClass $class, array $data): void
+    private function attributes(HigherEducationRegime $regime, array $data): array
     {
-        $regime = HigherEducationRegime::query()->where('class_id', $class->id)->firstOrFail();
-        $score = $data['score'] ?? null;
+        $score = DecimalString::nullable($data['score'] ?? null);
 
         if (($data['status'] ?? null) === 'absent' && $score !== null) {
             throw ValidationException::withMessages(['score' => __('Uma falta não pode ter classificação.')]);
         }
-        if ($score !== null && bccomp(DecimalString::from($score), $regime->exam_max_score, 2) > 0) {
+        if ($score !== null && bccomp($score, $regime->exam_max_score, 10) > 0) {
             throw ValidationException::withMessages(['score' => __('A classificação excede a cotação máxima do exame.')]);
         }
+
+        return collect($data)->except('revision')->all();
+    }
+
+    /**
+     * @param  numeric-string|null  $stored
+     */
+    private function sameDecimal(?string $stored, mixed $incoming): bool
+    {
+        $incoming = DecimalString::nullable($incoming);
+        if ($stored === null || $incoming === null) {
+            return $stored === $incoming;
+        }
+
+        return bccomp($stored, $incoming, 10) === 0;
     }
 }

@@ -19,7 +19,6 @@ use App\Models\HigherEducationExamAttempt;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Services\ClassService;
-use App\Services\HigherEducation\ClassificationRecords;
 use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\HigherEducation\HigherEducationYearsOverview;
 use App\Services\StudentEnrollmentService;
@@ -27,7 +26,6 @@ use App\Services\SubjectCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -94,17 +92,15 @@ class HigherEducationController extends Controller
         return back();
     }
 
-    public function applyTemplate(SchoolClass $class, ClassificationRecords $records, SaveHigherEducationRegime $saveRegime): RedirectResponse
+    public function applyTemplate(Request $request, SchoolClass $class, SaveHigherEducationRegime $saveRegime): RedirectResponse
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'replace' => ['sometimes', 'boolean'],
+            'revision' => ['nullable', 'integer', 'min:1'],
+        ]);
 
-        if ($records->existFor($class)) {
-            throw ValidationException::withMessages([
-                'components' => __('Não é possível alterar a estrutura porque já existem classificações registadas.'),
-            ]);
-        }
-
-        $saveRegime->execute($class, RegimeTemplate::attributes());
+        $saveRegime->applyTemplate($class, RegimeTemplate::attributes(), (bool) ($validated['replace'] ?? false), $validated['revision'] ?? null);
 
         return back();
     }
@@ -125,6 +121,7 @@ class HigherEducationController extends Controller
             $request->validated('scores', []),
             $request->validated('improvements', []),
             $request->user(),
+            $request->validated('operation'),
         );
 
         return back();

@@ -23,10 +23,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property numeric-string $exam_max_score
  * @property numeric-string|null $portfolio_cap
  * @property list<string>|null $criteria
+ * @property int $revision
  * @property-read SchoolClass $schoolClass
  * @property-read Collection<int, HigherEducationComponent> $components
  */
-#[Fillable(['class_id', 'global_minimum', 'improvement_max', 'exam_minimum', 'exam_max_score', 'portfolio_cap', 'criteria'])]
+#[Fillable(['class_id', 'global_minimum', 'improvement_max', 'exam_minimum', 'exam_max_score', 'portfolio_cap', 'criteria', 'revision'])]
 class HigherEducationRegime extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -47,6 +48,7 @@ class HigherEducationRegime extends Model
     {
         return [
             'criteria' => 'array',
+            'revision' => 'integer',
             'global_minimum' => 'decimal:2',
             'improvement_max' => 'decimal:2',
             'exam_minimum' => 'decimal:2',

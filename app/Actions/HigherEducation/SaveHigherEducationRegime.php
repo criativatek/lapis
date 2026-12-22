@@ -19,27 +19,79 @@ use Illuminate\Validation\ValidationException;
  */
 class SaveHigherEducationRegime
 {
-    private const DECIMAL_SCALE = 2;
+    /** Comparações exatas: `bccomp` trunca à escala dada, e 20,005 nunca pode passar por 20,00. */
+    private const DECIMAL_SCALE = 10;
 
     private const REGIME_DECIMAL_FIELDS = ['global_minimum', 'improvement_max', 'exam_minimum', 'exam_max_score', 'portfolio_cap'];
 
     public function __construct(private readonly ClassificationRecords $records) {}
 
     /**
+     * Grava o regime. Quando ele já existe, o pedido tem de trazer a revisão que o docente
+     * via: outra janela que tenha gravado entretanto torna o pedido num conflito, e nada
+     * se grava. Cada gravação sobe a revisão, que identifica as regras usadas no cálculo.
+     *
      * @param  array<string, mixed>  $data  O regime validado, com a lista `components`.
      */
     public function execute(SchoolClass $class, array $data): void
     {
         DB::transaction(function () use ($class, $data): void {
-            $regime = HigherEducationRegime::firstOrCreate(['class_id' => $class->id]);
+            $regime = HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->first();
 
-            if ($this->records->existFor($class)) {
-                $this->refuseStructuralChanges($regime, $data);
+            if ($regime !== null) {
+                $this->refuseStaleRevision($regime, $data['revision'] ?? null);
+                if ($this->records->existFor($class)) {
+                    $this->refuseStructuralChanges($regime, $data);
+                }
             }
 
-            $regime->update(collect($data)->except('components')->all());
+            $attributes = collect($data)->except(['components', 'revision'])->all();
+            if ($regime === null) {
+                $regime = HigherEducationRegime::create([...$attributes, 'class_id' => $class->id, 'revision' => 1]);
+            } else {
+                $regime->update([...$attributes, 'revision' => $regime->revision + 1]);
+            }
             $this->syncComponents($regime, $data['components']);
         });
+    }
+
+    /**
+     * Aplica um modelo. Nunca substitui em silêncio um regime que já existe: só com
+     * pedido expresso de substituição, sobre a revisão que o docente via, e sem registos.
+     *
+     * @param  array<string, mixed>  $template
+     */
+    public function applyTemplate(SchoolClass $class, array $template, bool $replace, mixed $revision): void
+    {
+        DB::transaction(function () use ($class, $template, $replace, $revision): void {
+            $regime = HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->first();
+
+            if ($this->records->existFor($class)) {
+                throw ValidationException::withMessages([
+                    'components' => __('Não é possível alterar a estrutura porque já existem classificações registadas.'),
+                ]);
+            }
+            if ($regime !== null && ! $replace) {
+                throw ValidationException::withMessages([
+                    'template' => __('Esta unidade já tem um regime de avaliação. Aplicar o modelo substitui-o: confirme a substituição.'),
+                ]);
+            }
+            if ($regime !== null) {
+                $this->refuseStaleRevision($regime, $revision);
+            }
+
+            // Na mesma transação (ponto de gravação aninhado): ninguém grava entre a verificação e a substituição.
+            $this->execute($class, [...$template, 'revision' => $regime?->revision]);
+        });
+    }
+
+    private function refuseStaleRevision(HigherEducationRegime $regime, mixed $revision): void
+    {
+        if ($revision === null || (int) $revision !== $regime->revision) {
+            throw ValidationException::withMessages([
+                'regime' => __('O regime de avaliação foi alterado noutra janela depois de abrir esta página. Atualize a página e volte a fazer a alteração.'),
+            ]);
+        }
     }
 
     /**
