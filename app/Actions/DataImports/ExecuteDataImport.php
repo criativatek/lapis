@@ -85,6 +85,7 @@ class ExecuteDataImport
         private readonly WriteStudentNotebookEntries $studentNotebookWriter,
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly WritePedagogicalResources $resourcesWriter,
+        private readonly WriteHigherEducation $higherEducationWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -305,6 +306,13 @@ class ExecuteDataImport
                 [...$this->recordsWriter->interventionIds, ...$this->accompanimentsWriter->measureIdsByUlid],
             );
 
+            // Schema v55 (ensino superior, experimental) — regimes, components, scores, improvements and
+            // exam attempts, AFTER the classes and the enrolments they point at. Insert-only; the
+            // capability is never asked for (it closes the area, not the data).
+            $higherEducationCounts = $this->higherEducationWriter->write(
+                $rows, $canonical, $classModels['byUlid'], $enrollmentSummary['byUlid'], $organization,
+            );
+
             // Schema v53 (E17, P2) — the reading anchors of the class measures, AFTER the measures and
             // the moments they point at. Insert-only: an anchor never changes once it exists.
             $readingAnchorsCreated = $this->readingAnchorsWriter->write(
@@ -398,6 +406,11 @@ class ExecuteDataImport
                 'results_analysis_notes_created' => $resultsAnalysisNotesCreated,
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'assessment_adaptation_exceptions_created' => $adaptationExceptionsCreated,
+                'higher_education_regimes_created' => $higherEducationCounts['higher_education_regimes_created'],
+                'higher_education_components_created' => $higherEducationCounts['higher_education_components_created'],
+                'higher_education_component_scores_created' => $higherEducationCounts['higher_education_component_scores_created'],
+                'higher_education_improvements_created' => $higherEducationCounts['higher_education_improvements_created'],
+                'higher_education_exam_attempts_created' => $higherEducationCounts['higher_education_exam_attempts_created'],
                 'intervention_reading_anchors_created' => $readingAnchorsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,

@@ -1,0 +1,481 @@
+<?php
+
+namespace App\Services\Import\Backup;
+
+use App\Domain\HigherEducation\DecimalString;
+use Illuminate\Support\Str;
+
+/**
+ * Schema v55 (Ensino Superior) — the shape and the COHERENCE of the five
+ * collections of the higher education module in a backup: `higher_education_regimes`,
+ * `higher_education_components`, `higher_education_component_scores`,
+ * `higher_education_improvements` and `higher_education_exam_attempts`.
+ *
+ * The limits are the ones the module itself enforces (the migrations and the Form Requests /
+ * Actions that write the same data): a regime per class, at most six components per regime whose
+ * weights add up to 100 %, a score never above the component's maximum, an absence never with a
+ * score, portfolio points only where the component admits them and never above the regime's cap
+ * or the score, an improvement within the regime's maximum and always justified, an exam score
+ * within the regime's maximum.
+ *
+ * A malformed, repeated or incoherent row is set aside with a fixed sentence that NEVER repeats a
+ * value: the rows are results of students. A regime whose components do not add up to 100 % is
+ * set aside whole, with its components, and whatever hangs from it is then left without a
+ * parent. Absent in a backup ≤54 ⇒ nothing, never an error.
+ */
+final class ValidateHigherEducationRows
+{
+    private const REGIMES = 'higher_education_regimes';
+
+    private const COMPONENTS = 'higher_education_components';
+
+    private const SCORES = 'higher_education_component_scores';
+
+    private const IMPROVEMENTS = 'higher_education_improvements';
+
+    private const ATTEMPTS = 'higher_education_exam_attempts';
+
+    /** The most components a regime may have (SaveRegimeRequest). */
+    private const MAX_COMPONENTS = 6;
+
+    private const SCORE_STATUSES = ['recorded', 'absent', 'alternative'];
+
+    private const ATTEMPT_STATUSES = ['recorded', 'absent'];
+
+    private const SEASONS = ['normal', 'appeal', 'special'];
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>}
+     */
+    public function validate(array $decoded, array &$rowIssues): array
+    {
+        $classUlids = [];
+
+        foreach (is_array($decoded['classes'] ?? null) ? $decoded['classes'] : [] as $class) {
+            if (is_array($class) && is_string($class['ulid'] ?? null)) {
+                $classUlids[$class['ulid']] = true;
+            }
+        }
+
+        $classOfEnrollment = [];
+
+        foreach (is_array($decoded['enrollments'] ?? null) ? $decoded['enrollments'] : [] as $enrollment) {
+            if (is_array($enrollment) && is_string($enrollment['ulid'] ?? null) && is_string($enrollment['class_ulid'] ?? null)) {
+                $classOfEnrollment[$enrollment['ulid']] = $enrollment['class_ulid'];
+            }
+        }
+
+        $regimes = $this->regimes($decoded, $classUlids, $rowIssues);
+        $components = $this->components($decoded, $regimes, $rowIssues);
+
+        // A regime whose components do not add up to 100 % is not a regime the module could have
+        // saved: it leaves, whole, with its components.
+        $totals = [];
+
+        foreach ($components as $component) {
+            $totals[$component['regime_ulid']] = bcadd($totals[$component['regime_ulid']] ?? '0', DecimalString::from($component['weight']), 2);
+        }
+
+        foreach ($regimes as $ulid => $regime) {
+            if (isset($totals[$ulid]) && bccomp(DecimalString::from($totals[$ulid]), '100.00', 2) !== 0) {
+                $rowIssues[] = ['domain' => self::REGIMES, 'ulid' => $ulid, 'reason' => (string) __('Regime de avaliação incoerente: a soma dos pesos das provas não é 100 %.')];
+                unset($regimes[$ulid]);
+            }
+        }
+
+        $components = array_filter($components, fn (array $component): bool => isset($regimes[$component['regime_ulid']]));
+        $componentsByUlid = [];
+
+        foreach ($components as $component) {
+            $componentsByUlid[$component['ulid']] = $component;
+        }
+
+        $regimeOfClass = [];
+
+        foreach ($regimes as $regime) {
+            $regimeOfClass[$regime['class_ulid']] = $regime;
+        }
+
+        return [
+            self::REGIMES => array_values($regimes),
+            self::COMPONENTS => array_values($components),
+            self::SCORES => $this->scores($decoded, $componentsByUlid, $regimes, $classOfEnrollment, $rowIssues),
+            self::IMPROVEMENTS => $this->improvements($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
+            self::ATTEMPTS => $this->attempts($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, true>  $classUlids
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, array<string, mixed>> by ulid
+     */
+    private function regimes(array $decoded, array $classUlids, array &$rowIssues): array
+    {
+        $valid = [];
+        $classesTaken = [];
+
+        foreach ($this->rowsOf($decoded, self::REGIMES) as $row) {
+            $ulid = $this->ulidOf($row);
+            $regime = $this->regime($row, $classUlids);
+
+            if ($regime === null) {
+                $rowIssues[] = ['domain' => self::REGIMES, 'ulid' => $ulid, 'reason' => (string) __('Regime de avaliação do ensino superior com campos em falta, inválidos ou sem turma neste ficheiro.')];
+
+                continue;
+            }
+
+            if (isset($valid[$regime['ulid']]) || isset($classesTaken[$regime['class_ulid']])) {
+                $rowIssues[] = ['domain' => self::REGIMES, 'ulid' => $ulid, 'reason' => (string) __('Regime de avaliação duplicado neste ficheiro (um por unidade curricular).')];
+
+                continue;
+            }
+
+            $valid[$regime['ulid']] = $regime;
+            $classesTaken[$regime['class_ulid']] = true;
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, true>  $classUlids
+     * @return array<string, mixed>|null
+     */
+    private function regime(array $row, array $classUlids): ?array
+    {
+        $globalMinimum = $this->decimal($row['global_minimum'] ?? null, '0', '20');
+        $improvementMax = $this->decimal($row['improvement_max'] ?? null, '0', '9.99');
+        $examMinimum = $this->decimal($row['exam_minimum'] ?? null, '0', '9999.99');
+        $examMaxScore = $this->decimal($row['exam_max_score'] ?? null, '0.01', '9999.99');
+        $portfolioCap = ($row['portfolio_cap'] ?? null) === null ? null : $this->decimal($row['portfolio_cap'], '0', '999.99');
+        $criteria = $row['criteria'] ?? null;
+
+        if (! $this->isUlid($row['ulid'] ?? null) || ! is_string($row['class_ulid'] ?? null) || ! isset($classUlids[$row['class_ulid']])
+            || $globalMinimum === null || $improvementMax === null || $examMinimum === null || $examMaxScore === null
+            || (($row['portfolio_cap'] ?? null) !== null && $portfolioCap === null)
+            || ! $this->criteriaAreValid($criteria)) {
+            return null;
+        }
+
+        return [
+            'ulid' => $row['ulid'], 'class_ulid' => $row['class_ulid'],
+            'global_minimum' => $globalMinimum, 'improvement_max' => $improvementMax, 'exam_minimum' => $examMinimum,
+            'exam_max_score' => $examMaxScore, 'portfolio_cap' => $portfolioCap, 'criteria' => $criteria === null ? null : array_values($criteria),
+            'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+        ];
+    }
+
+    private function criteriaAreValid(mixed $criteria): bool
+    {
+        if ($criteria === null) {
+            return true;
+        }
+
+        if (! is_array($criteria) || count($criteria) > 10) {
+            return false;
+        }
+
+        foreach ($criteria as $criterion) {
+            if (! is_string($criterion) || $criterion === '' || mb_strlen($criterion) > 200) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function components(array $decoded, array $regimes, array &$rowIssues): array
+    {
+        $valid = [];
+        $positions = [];
+        $perRegime = [];
+
+        foreach ($this->rowsOf($decoded, self::COMPONENTS) as $row) {
+            $ulid = $this->ulidOf($row);
+            $component = $this->component($row, $regimes);
+
+            if ($component === null) {
+                $rowIssues[] = ['domain' => self::COMPONENTS, 'ulid' => $ulid, 'reason' => (string) __('Prova de um regime de avaliação com campos em falta, inválidos ou sem regime neste ficheiro.')];
+
+                continue;
+            }
+
+            $regimeUlid = $component['regime_ulid'];
+
+            if (isset($valid[$component['ulid']]) || isset($positions[$regimeUlid][$component['position']]) || ($perRegime[$regimeUlid] ?? 0) >= self::MAX_COMPONENTS) {
+                $rowIssues[] = ['domain' => self::COMPONENTS, 'ulid' => $ulid, 'reason' => (string) __('Prova duplicada, com posição repetida ou em excesso neste ficheiro.')];
+
+                continue;
+            }
+
+            $valid[$component['ulid']] = $component;
+            $positions[$regimeUlid][$component['position']] = true;
+            $perRegime[$regimeUlid] = ($perRegime[$regimeUlid] ?? 0) + 1;
+        }
+
+        return array_values($valid);
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @return array<string, mixed>|null
+     */
+    private function component(array $row, array $regimes): ?array
+    {
+        $weight = $this->decimal($row['weight'] ?? null, '0.01', '100');
+        $minimumValue = ($row['minimum_value'] ?? null) === null ? null : $this->decimal($row['minimum_value'], '0', '9999.99');
+        $minimumBase = $this->decimal($row['minimum_base'] ?? null, '0.01', '9999.99');
+        $maxScore = $this->decimal($row['max_score'] ?? null, '0.01', '9999.99');
+        $position = $row['position'] ?? null;
+
+        if (! $this->isUlid($row['ulid'] ?? null) || ! is_string($row['regime_ulid'] ?? null) || ! isset($regimes[$row['regime_ulid']])
+            || ! is_string($row['label'] ?? null) || trim($row['label']) === '' || mb_strlen($row['label']) > 120
+            || ! is_int($position) || $position < 1 || $position > 65535
+            || $weight === null || $minimumBase === null || $maxScore === null
+            || (($row['minimum_value'] ?? null) !== null && $minimumValue === null)
+            || ! is_bool($row['allows_portfolio'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'ulid' => $row['ulid'], 'regime_ulid' => $row['regime_ulid'], 'label' => $row['label'], 'position' => $position,
+            'weight' => $weight, 'minimum_value' => $minimumValue, 'minimum_base' => $minimumBase, 'max_score' => $maxScore,
+            'allows_portfolio' => $row['allows_portfolio'],
+            'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $components
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function scores(array $decoded, array $components, array $regimes, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $valid = [];
+        $seen = [];
+
+        foreach ($this->rowsOf($decoded, self::SCORES) as $row) {
+            $component = is_string($row['component_ulid'] ?? null) ? ($components[$row['component_ulid']] ?? null) : null;
+            $regime = $component === null ? null : ($regimes[$component['regime_ulid']] ?? null);
+            $score = $component === null || $regime === null ? null : $this->score($row, $component, $regime, $classOfEnrollment);
+
+            if ($score === null) {
+                $rowIssues[] = ['domain' => self::SCORES, 'ulid' => null, 'reason' => (string) __('Classificação de uma prova com campos em falta, inválidos ou de um aluno que não é desta unidade curricular.')];
+
+                continue;
+            }
+
+            $key = $score['component_ulid'].':'.$score['enrollment_ulid'];
+
+            if (isset($seen[$key])) {
+                $rowIssues[] = ['domain' => self::SCORES, 'ulid' => null, 'reason' => (string) __('Classificação de uma prova duplicada neste ficheiro.')];
+
+                continue;
+            }
+
+            $seen[$key] = true;
+            $valid[] = $score;
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, mixed>  $component
+     * @param  array<string, mixed>  $regime
+     * @param  array<string, string>  $classOfEnrollment
+     * @return array<string, mixed>|null
+     */
+    private function score(array $row, array $component, array $regime, array $classOfEnrollment): ?array
+    {
+        $status = $row['status'] ?? null;
+        $enrollmentUlid = $row['enrollment_ulid'] ?? null;
+        $score = ($row['score'] ?? null) === null ? null : $this->decimal($row['score'], '0', (string) $component['max_score']);
+        $points = ($row['portfolio_points'] ?? null) === null ? null : $this->decimal($row['portfolio_points'], '0', (string) ($regime['portfolio_cap'] ?? '0'));
+
+        if (! is_string($status) || ! in_array($status, self::SCORE_STATUSES, true)
+            || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $regime['class_ulid']
+            || (($row['score'] ?? null) !== null && $score === null)
+            || (($row['portfolio_points'] ?? null) !== null && $points === null)
+            // A absence never carries a score; «registada» without a value is not stored (empty is not zero).
+            || ($status === 'absent' && $score !== null)
+            || ($status === 'recorded' && $score === null)) {
+            return null;
+        }
+
+        // Portfolio points: only in a component that admits them, never above the score.
+        if ($points !== null && (! $component['allows_portfolio'] || $regime['portfolio_cap'] === null || ($score !== null && bccomp(DecimalString::from($points), DecimalString::from($score), 2) > 0))) {
+            return null;
+        }
+
+        return [
+            'component_ulid' => $component['ulid'], 'enrollment_ulid' => $enrollmentUlid, 'score' => $score, 'status' => $status,
+            'portfolio_points' => $points, 'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
+            'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $regimeOfClass
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function improvements(array $decoded, array $regimeOfClass, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $valid = [];
+        $seen = [];
+
+        foreach ($this->rowsOf($decoded, self::IMPROVEMENTS) as $row) {
+            $classUlid = $row['class_ulid'] ?? null;
+            $enrollmentUlid = $row['enrollment_ulid'] ?? null;
+            $regime = is_string($classUlid) ? ($regimeOfClass[$classUlid] ?? null) : null;
+            $value = $regime === null ? null : $this->decimal($row['value'] ?? null, '0', (string) $regime['improvement_max']);
+            $justification = $row['justification'] ?? null;
+
+            if ($regime === null || $value === null || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid
+                || ! is_string($justification) || trim($justification) === '' || mb_strlen($justification) > 65000
+                || isset($seen[$enrollmentUlid])) {
+                $rowIssues[] = ['domain' => self::IMPROVEMENTS, 'ulid' => null, 'reason' => (string) __('Melhoria de nota com campos em falta, inválidos, sem justificação, repetida ou de um aluno que não é desta unidade curricular.')];
+
+                continue;
+            }
+
+            $seen[$enrollmentUlid] = true;
+            $valid[] = [
+                'class_ulid' => $classUlid, 'enrollment_ulid' => $enrollmentUlid, 'value' => $value, 'justification' => $justification,
+                'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
+                'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+            ];
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $regimeOfClass
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function attempts(array $decoded, array $regimeOfClass, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $valid = [];
+        $seen = [];
+
+        foreach ($this->rowsOf($decoded, self::ATTEMPTS) as $row) {
+            $ulid = $this->ulidOf($row);
+            $classUlid = $row['class_ulid'] ?? null;
+            $enrollmentUlid = $row['enrollment_ulid'] ?? null;
+            $regime = is_string($classUlid) ? ($regimeOfClass[$classUlid] ?? null) : null;
+            $score = ($row['score'] ?? null) === null || $regime === null ? null : $this->decimal($row['score'], '0', (string) $regime['exam_max_score']);
+            $status = $row['status'] ?? null;
+            $takenOn = $row['taken_on'] ?? null;
+
+            if ($regime === null || $ulid === null || isset($seen[$ulid])
+                || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid
+                || ! is_string($row['season'] ?? null) || ! in_array($row['season'], self::SEASONS, true)
+                || ! is_string($status) || ! in_array($status, self::ATTEMPT_STATUSES, true)
+                || (($row['score'] ?? null) !== null && $score === null)
+                || ($status === 'absent' && $score !== null)
+                || ($takenOn !== null && (! is_string($takenOn) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $takenOn) !== 1 || strtotime($takenOn) === false))) {
+                $rowIssues[] = ['domain' => self::ATTEMPTS, 'ulid' => $ulid, 'reason' => (string) __('Tentativa de exame com campos em falta, inválidos, repetida ou de um aluno que não é desta unidade curricular.')];
+
+                continue;
+            }
+
+            $seen[$ulid] = true;
+            $valid[] = [
+                'ulid' => $ulid, 'class_ulid' => $classUlid, 'enrollment_ulid' => $enrollmentUlid, 'season' => $row['season'],
+                'taken_on' => $takenOn, 'score' => $score, 'status' => $status,
+                'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
+                'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+            ];
+        }
+
+        return $valid;
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @return list<array<string, mixed>>
+     */
+    private function rowsOf(array $decoded, string $key): array
+    {
+        $rows = [];
+
+        foreach (is_array($decoded[$key] ?? null) ? $decoded[$key] : [] as $row) {
+            if (is_array($row)) {
+                $rows[] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function ulidOf(array $row): ?string
+    {
+        return $this->isUlid($row['ulid'] ?? null) ? (string) $row['ulid'] : null;
+    }
+
+    private function isUlid(mixed $value): bool
+    {
+        return is_string($value) && Str::isUlid($value);
+    }
+
+    /**
+     * An exact decimal, as the text the export writes («9.50»): never a float, which would have
+     * lost the digits on the way. Whole numbers are accepted as such. Returned with two decimals
+     * and inside [$minimum, $maximum], or null.
+     *
+     * @return numeric-string|null
+     */
+    private function decimal(mixed $value, string $minimum, string $maximum): ?string
+    {
+        if (is_int($value)) {
+            $value = (string) $value;
+        }
+
+        if (! is_string($value) || preg_match('/^\d{1,4}(\.\d{1,2})?$/', $value) !== 1) {
+            return null;
+        }
+
+        $normalised = bcadd(DecimalString::from($value), '0', 2);
+
+        if (bccomp($normalised, DecimalString::from($minimum), 2) < 0 || bccomp($normalised, DecimalString::from($maximum), 2) > 0) {
+            return null;
+        }
+
+        return $normalised;
+    }
+
+    private function email(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' && mb_strlen($value) <= 255 ? $value : null;
+    }
+
+    private function moment(mixed $value): ?string
+    {
+        return is_string($value) && $value !== '' && strtotime($value) !== false ? $value : null;
+    }
+}
