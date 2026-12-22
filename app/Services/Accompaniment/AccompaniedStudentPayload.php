@@ -42,7 +42,7 @@ class AccompaniedStudentPayload
     {
         $student->loadMissing('identity');
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
 
         $enrollments = Enrollment::query()
             ->inSchool()
