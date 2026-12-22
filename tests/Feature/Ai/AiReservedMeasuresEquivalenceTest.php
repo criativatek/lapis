@@ -1,0 +1,176 @@
+<?php
+
+namespace Tests\Feature\Ai;
+
+use App\Models\AcademicPeriod;
+use App\Models\EvidenceKind;
+use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
+use App\Services\Assessment\Progress\BuildStudentProgress;
+use App\Services\Assessment\Progress\BuildStudentStrengths;
+use PHPUnit\Framework\Attributes\Test;
+
+/**
+ * A INFORMAÇÃO PEDAGÓGICA RESERVADA NÃO INFLUENCIA O PEDIDO ENVIADO À IA.
+ *
+ * Dado o mesmo conteúdo pedagógico AUTORIZADO, o pedido final que o fornecedor
+ * (fictício) recebe — instrução e contexto completos — é IDÊNTICO, quer o aluno
+ * não tenha medidas reservadas, tenha uma, várias, com revisão pendente, com
+ * eficácia favorável, com títulos livres sensíveis, em qualquer posição da lista
+ * ou em quantidade acima do limite de linhas. Vale para os dois percursos que
+ * falam de medidas (síntese de acompanhamento e sugestão de estratégias),
+ * incluindo as frases de alerta e de ponto positivo.
+ *
+ * O professor continua a ver tudo no ecrã: o último teste prova que o painel não
+ * mudou.
+ */
+class AiReservedMeasuresEquivalenceTest extends ReservedMeasuresScenarios
+{
+    /** O cenário sem reservadas de cada grupo: o pedido a que os outros têm de ser iguais. */
+    private const BASELINE = [
+        'sem-eficaz' => 'A. nenhuma reservada',
+        'com-eficaz' => 'A2. nenhuma reservada (com uma autorizada favorável)',
+        'nenhuma' => 'J. nenhuma de qualquer tipo',
+    ];
+
+    /** Nada disto pode aparecer, em nenhum cenário, em nenhum dos dois pedidos. */
+    private const MUST_NOT_APPEAR = [
+        'psicopedag', 'dislexia', 'perturbação da linguagem', 'Rui', 'Zé Maria', 'Luz Costa', 'Pinto',
+        'Tempo suplementar', 'processo', 'disciplinar', 'Grade', 'Contacto', 'Apoio:', self::PROCESS_NUMBER,
+        'sem designação enviada', 'não designado', 'omitidas de propósito', 'só aparecem contadas', 'OBJETIVO-SECRETO',
+        // Os títulos livres das reservadas e das autorizadas.
+        'Apoio de leitura', 'Plano de estudo', 'Pequeno grupo',
+    ];
+
+    /** @return array<string, array{followup: string, strategy: string}> */
+    private function requestsOfEveryScenario(): array
+    {
+        $groups = $this->authorisedGroups();
+        $requests = [];
+
+        foreach ($this->scenarios() as $name => $scenario) {
+            $requests[$name] = $this->requestsFor([...$groups[$scenario['group']], ...$scenario['reserved']], $scenario['records'] ?? []);
+        }
+
+        return $requests;
+    }
+
+    #[Test]
+    public function the_request_is_identical_whatever_reserved_measures_the_student_has(): void
+    {
+        $requests = $this->requestsOfEveryScenario();
+
+        foreach ($this->scenarios() as $name => $scenario) {
+            $baseline = $requests[self::BASELINE[$scenario['group']]];
+
+            $this->assertSame($baseline['followup'], $requests[$name]['followup'], "Síntese: «{$name}» difere do aluno sem reservadas.");
+            $this->assertSame($baseline['strategy'], $requests[$name]['strategy'], "Sugestão: «{$name}» difere do aluno sem reservadas.");
+        }
+    }
+
+    #[Test]
+    public function nothing_that_betrays_a_reserved_measure_reaches_the_engine_in_any_scenario(): void
+    {
+        foreach ($this->requestsOfEveryScenario() as $name => $request) {
+            foreach ($request as $path => $text) {
+                foreach (self::MUST_NOT_APPEAR as $forbidden) {
+                    $this->assertStringNotContainsString($forbidden, $text, "«{$forbidden}» chegou ao fornecedor ({$path}, {$name}).");
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function the_authorised_information_is_still_there_and_still_useful(): void
+    {
+        $requests = $this->requestsOfEveryScenario();
+        $withReserved = $requests['H. reservadas acima do limite de linhas'];
+
+        // Síntese: total e revisão pendente das AUTORIZADAS, uma linha por cada uma.
+        $this->assertStringContainsString("Intervenções registadas: 2\n", $withReserved['followup']);
+        $this->assertStringContainsString("Intervenções à espera de revisão: 1\n", $withReserved['followup']);
+        $this->assertStringContainsString('tipo Apoio pedagógico, domínio', $withReserved['followup']);
+        $this->assertStringContainsString('tipo Apoio ao estudo e à organização, domínio', $withReserved['followup']);
+        $this->assertStringContainsString('eficácia registada Evolução parcial', $withReserved['followup']);
+        $this->assertStringContainsString('Existe 1 intervenção com revisão pendente.', $withReserved['followup']);
+
+        // Sugestão: as famílias gerais das autorizadas.
+        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Apoio pedagógico | Apoio ao estudo e à organização', $withReserved['strategy']);
+
+        // Ponto positivo: só quando uma AUTORIZADA é favorável, e sem título.
+        $this->assertStringNotContainsString('evolução favorável', $requests['E. reservadas com eficácia favorável']['followup']);
+        $favourable = $requests['E2. reservadas favoráveis ao lado de uma autorizada favorável']['followup'];
+        $this->assertSame(1, substr_count($favourable, 'Uma intervenção regista evolução favorável observada.'));
+        $this->assertStringContainsString('tipo Apoio pedagógico, domínio', $favourable);
+        $this->assertStringContainsString('eficácia registada Evolução favorável', $favourable);
+    }
+
+    #[Test]
+    public function a_student_whose_measures_are_all_reserved_reads_like_a_student_with_none(): void
+    {
+        $requests = $this->requestsOfEveryScenario();
+        $onlyReserved = $requests['I. nenhuma autorizada, só reservadas'];
+
+        $this->assertStringContainsString("Intervenções registadas: 0\n", $onlyReserved['followup']);
+        $this->assertStringContainsString('Intervenções à espera de revisão: 0', $onlyReserved['followup']);
+        $this->assertStringNotContainsString('revisão pendente', $onlyReserved['followup']);
+        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Nenhuma estratégia anterior registada neste domínio.', $onlyReserved['strategy']);
+    }
+
+    #[Test]
+    public function the_panel_still_shows_the_teacher_everything(): void
+    {
+        $groups = $this->authorisedGroups();
+        $scenarios = $this->scenarios();
+
+        $this->requestsFor([...$groups['sem-eficaz'], ...$scenarios['F. reservadas com títulos livres sensíveis']['reserved']]);
+
+        $this->asTenant(function (): void {
+            $class = $this->schoolClass();
+            $enrollment = $this->enrollment(1);
+            $progress = app(BuildStudentProgress::class)->for($class, $enrollment);
+            $period = ($progress['selectedPeriod']['id'] ?? null) === null ? null : AcademicPeriod::find((int) $progress['selectedPeriod']['id']);
+
+            // O painel conta e nomeia todas.
+            $this->assertSame(5, $progress['interventions']['total']);
+
+            $panel = collect(app(BuildStudentStrengths::class)->for($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringContainsString('A intervenção «Apoio psicopedagógico', $panel);
+
+            $forAi = collect(app(BuildStudentStrengths::class)->forAi($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringNotContainsString('favorável', $forAi);
+            $this->assertStringNotContainsString('psicopedag', $forAi);
+        });
+
+        $this->requestsFor([...$groups['sem-eficaz'], ...$scenarios['D. reservadas com revisão pendente']['reserved']]);
+
+        $this->asTenant(function (): void {
+            $class = $this->schoolClass();
+            $enrollment = $this->enrollment(1);
+            $progress = app(BuildStudentProgress::class)->for($class, $enrollment);
+            $period = ($progress['selectedPeriod']['id'] ?? null) === null ? null : AcademicPeriod::find((int) $progress['selectedPeriod']['id']);
+
+            $panel = collect(app(BuildStudentFactualAlerts::class)->for($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringContainsString('Existem 3 intervenções com revisão pendente.', $panel);
+
+            $forAi = collect(app(BuildStudentFactualAlerts::class)->forAi($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringContainsString('Existe 1 intervenção com revisão pendente.', $forAi);
+        });
+
+        $this->requestsFor($groups['sem-eficaz'], [EvidenceKind::Incident, EvidenceKind::Incident]);
+
+        $this->asTenant(function (): void {
+            $class = $this->schoolClass();
+            $enrollment = $this->enrollment(1);
+            $progress = app(BuildStudentProgress::class)->for($class, $enrollment);
+            $period = ($progress['selectedPeriod']['id'] ?? null) === null ? null : AcademicPeriod::find((int) $progress['selectedPeriod']['id']);
+
+            // O professor continua a ver a contagem e a gravidade; a IA não.
+            $panel = collect(app(BuildStudentFactualAlerts::class)->for($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringContainsString('Existem 2 ocorrências disciplinares registadas', $panel);
+            $this->assertStringContainsString('A mais grave está classificada como', $panel);
+
+            $forAi = collect(app(BuildStudentFactualAlerts::class)->forAi($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
+            $this->assertStringNotContainsString('disciplinar', $forAi);
+        });
+    }
+}
