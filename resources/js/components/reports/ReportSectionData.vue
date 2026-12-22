@@ -159,7 +159,7 @@ function lessonOutcomeLabel(outcome: unknown): string {
               : 'Por registar';
 }
 
-type ComposedTable = { caption: string | null; headers: string[]; rows: string[][] };
+type ComposedTable = { caption: string | null; headers: string[]; rows: string[][]; numeric: number[] };
 
 // A passagem de testemunho (E15-6) e a assiduidade individual (só as faltas, por
 // data) trazem as tabelas JÁ COMPOSTAS pelo servidor
@@ -172,6 +172,8 @@ const composedTables = computed<ComposedTable[]>(() => {
 
     return (props.data.tables as Record<string, unknown>[])
         .map((table) => ({
+            // Colunas numéricas (alinham à direita) só quando o servidor as indica.
+            numeric: Array.isArray(table.numeric) ? table.numeric.filter((index): index is number => typeof index === 'number') : [],
             caption: typeof table.caption === 'string' ? table.caption : null,
             headers: Array.isArray(table.headers) ? table.headers.map((header) => String(header)) : [],
             rows: Array.isArray(table.rows)
@@ -197,14 +199,21 @@ const composedTables = computed<ComposedTable[]>(() => {
             </caption>
             <thead>
                 <tr class="border-b border-border text-left text-xs text-muted-foreground">
-                    <th v-for="(header, headerIndex) in table.headers" :key="headerIndex" scope="col" class="py-1.5 pr-3 font-medium">
+                    <th
+                        v-for="(header, headerIndex) in table.headers"
+                        :key="headerIndex"
+                        scope="col"
+                        :class="['py-1.5 pr-3 font-medium', table.numeric.includes(headerIndex) && 'text-right tabular-nums']"
+                    >
                         {{ header }}
                     </th>
                 </tr>
             </thead>
             <tbody>
                 <tr v-for="(row, rowIndex) in table.rows" :key="rowIndex" class="border-b border-border/50 align-top last:border-0">
-                    <td v-for="(cell, cellIndex) in row" :key="cellIndex" class="py-1.5 pr-3">{{ cell }}</td>
+                    <td v-for="(cell, cellIndex) in row" :key="cellIndex" :class="['py-1.5 pr-3', table.numeric.includes(cellIndex) && 'text-right tabular-nums']">
+                        {{ cell }}
+                    </td>
                 </tr>
             </tbody>
         </table>

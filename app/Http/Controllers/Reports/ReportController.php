@@ -709,17 +709,17 @@ class ReportController extends Controller
                 'heading' => (string) ($section['heading'] ?? ''),
                 'position' => (int) ($section['position'] ?? 0),
                 'included' => true,
-                'body' => StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false)),
+                'body' => $section['body'] ?? null,
                 // The same structure the .docx and the PDF are built from, so
                 // the screen renders a list as a list instead of printing the
                 // marker a composer wrote (§10, §37).
-                'blocks' => $this->documents->blocks(StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false))),
+                'blocks' => $this->documents->blocks($section['body'] ?? null),
                 'edited' => (bool) ($section['edited'] ?? false),
                 'can_restore' => false,
                 'has_content' => true,
                 'sources' => $section['sources'] ?? [],
-                // Relatórios gravados antes de `data.tables`: a mesma tabela, derivada das rows.
-                'data' => StudentAttendanceAbsences::withTables((string) ($section['key'] ?? ''), $section['data'] ?? null),
+                // Finalizado: o gravado tal como está; só sem `data.tables` (até à 0.322.0) se deriva a tabela antiga.
+                'data' => StudentAttendanceAbsences::storedTables((string) ($section['key'] ?? ''), $section['data'] ?? null),
             ], (array) data_get($report->document, 'sections', [])));
         }
 

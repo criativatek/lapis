@@ -33,6 +33,35 @@ describe('ReportSectionData — assiduidade individual (só as faltas, compostas
         expect(wrapper.text()).not.toContain('Presente');
     });
 
+    it('alinha à direita a coluna Faltas (cabeçalho e valores) só quando o servidor a declara numérica', () => {
+        const wrapper = mountSection({ tables: [{ ...absences, numeric: [1] }], rows: [], totals: { recorded: 4, absent: 4, not_recorded: 0 } });
+        const headers = wrapper.findAll('th');
+        const first = wrapper.findAll('tbody tr')[0].findAll('td');
+
+        expect(headers[0].classes()).not.toContain('text-right');
+        expect(headers[1].classes()).toEqual(expect.arrayContaining(['text-right', 'tabular-nums']));
+        expect(first[0].classes()).not.toContain('text-right');
+        expect(first[1].classes()).toEqual(expect.arrayContaining(['text-right', 'tabular-nums']));
+    });
+
+    it('uma tabela gravada sem `numeric` fica como estava, à esquerda', () => {
+        const wrapper = mountSection({ tables: [absences], rows: [], totals: { recorded: 4, absent: 4, not_recorded: 0 } });
+
+        expect(wrapper.findAll('th, td').some((cell) => cell.classes().includes('text-right'))).toBe(false);
+    });
+
+    it('desenha tal como está a tabela antiga de três colunas gravada', () => {
+        const wrapper = mountSection({
+            tables: [{ caption: 'Faltas por data', headers: ['Data', 'Faltas', 'Disciplina e aula'], rows: [['12/03/2027', '2', 'Matemática (7.º A): aulas 14 e 15']] }],
+            rows: [],
+            totals: { recorded: 2, absent: 2, not_recorded: 0 },
+        });
+
+        expect(wrapper.find('caption').text()).toBe('Faltas por data');
+        expect(wrapper.findAll('th')).toHaveLength(3);
+        expect(wrapper.text()).toContain('Matemática (7.º A): aulas 14 e 15');
+    });
+
     it('não desenha nenhuma tabela quando não há faltas', () => {
         const wrapper = mountSection({ rows: [], totals: { recorded: 2, present: 2, absent: 0, not_recorded: 0 } });
 

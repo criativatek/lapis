@@ -294,7 +294,7 @@ class ReportDocumentBuilder
 
             $sections[] = [
                 'heading' => (string) ($section['heading'] ?? ''),
-                'blocks' => $this->blocks(StudentAttendanceAbsences::body((string) ($section['key'] ?? ''), $section['data'] ?? null, $section['body'] ?? null, (bool) ($section['edited'] ?? false))),
+                'blocks' => $this->blocks($section['body'] ?? null),
                 'tables' => SectionTables::for((string) ($section['key'] ?? ''), $section['data'] ?? null),
             ];
         }
@@ -315,7 +315,7 @@ class ReportDocumentBuilder
             ->map(fn (ReportSection $section) => [
                 'heading' => $section->heading,
                 'blocks' => $this->blocks(StudentAttendanceAbsences::body($section->key, $section->data, $section->body, $section->edited)),
-                'tables' => SectionTables::for($section->key, $section->data),
+                'tables' => SectionTables::for($section->key, StudentAttendanceAbsences::withTables($section->key, $section->data)),
             ])
             ->values()
             ->all());

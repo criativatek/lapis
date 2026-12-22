@@ -30,13 +30,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **A assiduidade do relatório individual passa a dizer só as faltas.**
 
 ### Alterado
-- **Uma frase:** «O aluno registou N faltas durante o período em análise.», «… registou uma falta…», «O aluno não
-  registou faltas…» ou «Não existem registos de assiduidade para o período em análise.». Deixam de aparecer o total de
-  presenças, o número de aulas e a referência às aulas sem assiduidade registada.
-- **Tabela:** só «Data» e «Faltas», por ordem cronológica, uma linha por data. A soma é o total da frase. Sem faltas
-  não há tabela.
-- **Relatórios já gravados ou finalizados:** apresentam-se da mesma forma no ecrã, na impressão, no PDF e no Word, sem
-  que nada do que está gravado seja reescrito. Um texto escrito pelo professor mantém-se tal como está.
+- **Uma frase, em três estados:** «O aluno registou N faltas durante o período em análise.» (também «uma falta» e «não
+  registou faltas»); quando há aulas lecionadas sem registo de assiduidade, «Nas aulas com assiduidade registada, o aluno
+  registou N faltas… Existem K aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.»; sem
+  nenhum registo, «Não existem registos de assiduidade para o período em análise.». Deixam de aparecer o total de
+  presenças e o número de aulas.
+- **Tabela:** só «Data» e «Faltas», por ordem cronológica, uma linha por data, com as faltas alinhadas à direita no
+  ecrã, na impressão, no PDF e no Word. A soma é o total da frase. Sem faltas não há tabela.
+- **Relatórios já gravados:** os rascunhos e os relatórios novos usam o modelo atual. Os relatórios finalizados e
+  assinados mantêm-se tal como foram gravados, com o texto e a tabela de então, no ecrã, na impressão, no PDF e no Word;
+  nada do que está gravado é reescrito. Um texto escrito pelo professor mantém-se tal como está.
 
 ### Corrigido
 - No ecrã e na impressão, as datas do detalhe das aulas e da cronologia de registos aparecem em formato português.

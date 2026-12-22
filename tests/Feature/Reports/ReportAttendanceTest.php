@@ -23,6 +23,7 @@ use App\Models\StudentIdentity;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Reporting\CreateReport;
+use App\Services\Reporting\Export\DocxRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Reporting\Export\SectionTables;
 use App\Services\Reporting\FinalizeReport;
@@ -35,8 +36,11 @@ use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * As secções «Assiduidade» do módulo de relatórios — turma e individual (§ do
@@ -396,8 +400,12 @@ class ReportAttendanceTest extends TestCase
 
         $section = $this->studentAttendanceSection($enrollment);
 
-        // Cada falta conta uma vez; a aula sem registo não é presença nem falta.
-        $this->assertSame('O aluno registou 4 faltas durante o período em análise.', $section->body);
+        // Cada falta conta uma vez; a aula sem registo não é presença nem falta, mas o total pode estar incompleto.
+        $this->assertSame(
+            'Nas aulas com assiduidade registada, o aluno registou 4 faltas durante o período em análise. '
+            .'Existe 1 aula lecionada sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            $section->body,
+        );
 
         $tables = SectionTables::for(SectionKey::StudentAttendance->value, $section->data);
 
@@ -406,6 +414,7 @@ class ReportAttendanceTest extends TestCase
             'caption' => null,
             'headers' => ['Data', 'Faltas'],
             'rows' => [[$this->dayOfFirstPeriod(3), '3'], [$this->dayOfFirstPeriod(7), '1']],
+            'numeric' => [1],
         ]], $tables);
         $this->assertSame(4, array_sum(array_column($tables[0]['rows'], 1)));
     }
@@ -482,15 +491,121 @@ class ReportAttendanceTest extends TestCase
         $this->assertSame([], SectionTables::for(SectionKey::StudentAttendance->value, $section->data));
     }
 
-    // ------------------------------------------- relatórios gravados por versões anteriores
+    // ------------------------------------------------ três estados da frase
+
+    #[Test]
+    public function the_sentence_has_three_states_with_agreement(): void
+    {
+        $incomplete = ' Existe 1 aula lecionada sem registo de assiduidade, pelo que o total pode estar incompleto.';
+
+        // Completa.
+        $this->assertSame('O aluno registou 3 faltas durante o período em análise.', StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 3, 'not_recorded' => 0]));
+        $this->assertSame('O aluno registou uma falta durante o período em análise.', StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 1, 'not_recorded' => 0]));
+        $this->assertSame('O aluno não registou faltas durante o período em análise.', StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 0, 'not_recorded' => 0]));
+
+        // Incompleta, no singular e no plural.
+        $this->assertSame('Nas aulas com assiduidade registada, o aluno registou 3 faltas durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 3, 'not_recorded' => 1]));
+        $this->assertSame('Nas aulas com assiduidade registada, o aluno registou uma falta durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 1, 'not_recorded' => 1]));
+        $this->assertSame('Nas aulas com assiduidade registada, o aluno não registou faltas durante o período em análise.'.$incomplete, StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 0, 'not_recorded' => 1]));
+        $this->assertSame(
+            'Nas aulas com assiduidade registada, o aluno registou 2 faltas durante o período em análise. '
+            .'Existem 4 aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            StudentAttendanceAbsences::sentence(['recorded' => 5, 'absent' => 2, 'not_recorded' => 4]),
+        );
+
+        // Sem registos.
+        $this->assertSame(StudentAttendanceAbsences::NO_RECORDS, StudentAttendanceAbsences::sentence(['recorded' => 0, 'absent' => 0, 'not_recorded' => 3]));
+    }
+
+    #[Test]
+    public function the_new_table_declares_its_numeric_column_and_sums_to_the_sentence(): void
+    {
+        $enrollment = $this->enrollment(3);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 5, 9, 16, AttendanceStatus::Absent);
+
+        $section = $this->studentAttendanceSection($enrollment);
+        $table = $section->data['tables'][0];
+
+        $this->assertSame([1], $table['numeric']);
+        $this->assertSame([1], SectionTables::numericColumns(SectionTables::for(SectionKey::StudentAttendance->value, $section->data)[0]));
+        $this->assertSame(3, array_sum(array_column($table['rows'], 1)));
+        $this->assertSame('O aluno registou 3 faltas durante o período em análise.', $section->body);
+    }
+
+    #[Test]
+    public function the_pdf_aligns_the_absences_column_right_including_its_header(): void
+    {
+        $document = [
+            'title' => 'Relatório individual', 'subtitle' => '', 'draft_note' => null, 'notices' => [],
+            'identity' => ['name' => 'Escola', 'header_lines' => [], 'footer_note' => null, 'logo' => null],
+            'sections' => [[
+                'heading' => 'Assiduidade',
+                'blocks' => [],
+                'tables' => [['caption' => null, 'headers' => ['Data', 'Faltas'], 'rows' => [['01/10/2027', '2']], 'numeric' => [1]]],
+            ]],
+            'meta' => ['status' => 'draft', 'author' => 'Docente', 'signature_caption' => 'Docente responsável', 'closing' => null],
+        ];
+
+        $html = View::make('reports.document', ['document' => $document])->render();
+
+        $this->assertStringContainsString('<th class="">Data</th>', $html);
+        $this->assertStringContainsString('<th class="n">Faltas</th>', $html);
+        $this->assertStringContainsString('<td class="n">2</td>', $html);
+        $this->assertStringContainsString('<td class="">01/10/2027</td>', $html);
+    }
+
+    #[Test]
+    public function the_word_file_aligns_only_the_declared_numeric_column_right(): void
+    {
+        $document = [
+            'title' => 'Relatório individual', 'subtitle' => '', 'draft_note' => null, 'notices' => [],
+            'identity' => ['name' => 'Escola', 'header_lines' => [], 'footer_note' => null, 'logo' => null],
+            'sections' => [[
+                'heading' => 'Assiduidade',
+                'blocks' => [],
+                'tables' => [['caption' => null, 'headers' => ['Data', 'Faltas'], 'rows' => [['01/10/2027', '2'], ['02/10/2027', '1']], 'numeric' => [1]]],
+            ]],
+            'meta' => ['status' => 'draft', 'author' => 'Docente', 'signature_caption' => 'Docente responsável', 'closing' => null],
+        ];
+
+        $xml = $this->docxXml($document);
+
+        // Cabeçalho e duas linhas da coluna «Faltas»; a coluna «Data» fica como estava.
+        $this->assertSame(3, substr_count($xml, '<w:jc w:val="right"/>'));
+
+        $document['sections'][0]['tables'][0]['numeric'] = [];
+        $this->assertSame(0, substr_count($this->docxXml($document), '<w:jc w:val="right"/>'));
+    }
 
     /**
-     * Um relatório como as versões anteriores o gravaram: frase com presenças e
-     * `rows`/`totals`, sem tabela (até à 0.322.0) ou com a de três colunas (0.323.0).
+     * @param  array<string, mixed>  $document
+     */
+    private function docxXml(array $document): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'lapis-test-docx-');
+        file_put_contents($path, app(DocxRenderer::class)->render($document));
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        unlink($path);
+
+        return $xml;
+    }
+
+    // ------------------------------------------- relatórios gravados por versões anteriores
+
+    private const OLD_BODY = 'Registaram-se uma presença e duas faltas em 3 aulas com assiduidade consolidada no 1.º Semestre.';
+
+    /**
+     * Um rascunho como as versões anteriores o gravaram: frase com presenças e a tabela de três
+     * colunas (0.323.0–0.325.0) ou sem tabela (até à 0.322.0), com `rows` e `totals`.
      *
      * @return array{0: Report, 1: array<string, mixed>}
      */
-    private function legacyReport(): array
+    private function legacyReport(bool $withTables = true): array
     {
         $enrollment = $this->enrollment(6);
         $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
@@ -498,16 +613,77 @@ class ReportAttendanceTest extends TestCase
         $this->consolidatedLesson($enrollment, 4, 9, 16, AttendanceStatus::Present);
 
         $section = $this->studentAttendanceSection($enrollment);
-        $data = [
-            'rows' => $section->data['rows'],
-            'totals' => $section->data['totals'],
-            'tables' => [['caption' => 'Faltas por data', 'headers' => ['Data', 'Faltas', 'Disciplina e aula'], 'rows' => [['x', '2', 'y']]]],
-        ];
-        $body = 'Registaram-se uma presença e duas faltas em 3 aulas com assiduidade consolidada no 1.º Semestre.';
+        $data = ['rows' => $section->data['rows'], 'totals' => $section->data['totals']];
 
-        $this->asTenant(fn () => $section->update(['body' => $body, 'generated_body' => $body, 'data' => $data]));
+        if ($withTables) {
+            $data['tables'] = [['caption' => 'Faltas por data', 'headers' => ['Data', 'Faltas', 'Disciplina e aula'], 'rows' => [['x', '2', 'y']]]];
+        }
+
+        $this->asTenant(fn () => $section->update(['body' => self::OLD_BODY, 'generated_body' => self::OLD_BODY, 'data' => $data]));
 
         return [$this->asTenant(fn (): Report => $section->report), $data];
+    }
+
+    /**
+     * Assina o rascunho antigo tal como estava (o documento fica com o gravado em `$data`).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function signedAsStored(Report $report, array $data): Report
+    {
+        $this->asTenant(fn () => app(FinalizeReport::class)->finalize($report->fresh(), $this->teacher));
+
+        return $this->asTenant(function () use ($report, $data): Report {
+            $finalized = $report->fresh();
+            $document = (array) $finalized->document;
+
+            foreach ($document['sections'] as &$section) {
+                if ($section['key'] === SectionKey::StudentAttendance->value) {
+                    $section['body'] = self::OLD_BODY;
+                    $section['edited'] = false;
+                    $section['data'] = $data;
+                }
+            }
+            unset($section);
+
+            $finalized->forceFill(['document' => $document, 'document_hash' => Report::hashFor($document)])->saveQuietly();
+
+            return $finalized->fresh();
+        });
+    }
+
+    /**
+     * O `document` e o `document_hash` tal como estão na BD.
+     *
+     * @return array{0: mixed, 1: mixed}
+     */
+    private function rawDocument(Report $report): array
+    {
+        $row = $this->asTenant(fn () => DB::table('reports')->where('id', $report->id)->first(['document', 'document_hash']));
+
+        return [$row->document, $row->document_hash];
+    }
+
+    /**
+     * Corre a leitura e as exportações de um finalizado e devolve as instruções de escrita vistas.
+     *
+     * @return list<string>
+     */
+    private function writesWhileReading(Report $report): array
+    {
+        $writes = [];
+        DB::listen(function ($query) use (&$writes): void {
+            if (preg_match('/^\s*(insert|update|delete|replace)\b/i', $query->sql)) {
+                $writes[] = $query->sql;
+            }
+        });
+
+        $this->screenSection($report);
+        $document = $this->asTenant(fn (): array => app(ReportDocumentBuilder::class)->build($report->fresh()));
+        View::make('reports.document', ['document' => $document])->render();
+        $this->docxXml($document);
+
+        return $writes;
     }
 
     private function exportedText(Report $report): string
@@ -518,52 +694,159 @@ class ReportAttendanceTest extends TestCase
         ));
     }
 
+    /**
+     * O que o ecrã recebe do controlador para a assiduidade.
+     *
+     * @return array<string, mixed>
+     */
+    private function screenSection(Report $report): array
+    {
+        $sections = null;
+
+        $this->actingAs($this->teacher)
+            ->get(route('reports.show', $report))
+            ->assertOk()
+            ->assertInertia(function ($page) use (&$sections): void {
+                $sections = $page->toArray()['props']['sections'];
+            });
+
+        return collect($sections)->firstWhere('key', SectionKey::StudentAttendance->value);
+    }
+
     private function assertShowsOnlyAbsences(string $text): void
     {
         $this->assertStringContainsString('O aluno registou 2 faltas durante o período em análise.', $text);
         $this->assertStringContainsString('["Data","Faltas"]', $text);
         $this->assertStringContainsString('["'.$this->dayOfFirstPeriod(3).'","2"]', $text);
+        $this->assertStringContainsString('"numeric":[1]', $text);
         $this->assertStringNotContainsString('presença', $text);
         $this->assertStringNotContainsString('Disciplina e aula', $text);
         $this->assertStringNotContainsString($this->dayOfFirstPeriod(4), $text);
     }
 
     #[Test]
-    public function an_older_draft_and_signed_report_show_only_absences_without_rewriting_what_is_stored(): void
+    public function an_older_draft_is_recomposed_on_reading_and_signs_the_new_model(): void
     {
-        [$report, $data] = $this->legacyReport();
+        [$report] = $this->legacyReport();
         $stored = fn (): ReportSection => $this->asTenant(fn () => $report->sections()->where('key', SectionKey::StudentAttendance->value)->firstOrFail());
         $before = $stored()->getAttributes();
 
         $this->assertShowsOnlyAbsences($this->exportedText($report));
+
+        $screen = $this->screenSection($report);
+        $this->assertSame('O aluno registou 2 faltas durante o período em análise.', $screen['body']);
+        $this->assertSame(['Data', 'Faltas'], $screen['data']['tables'][0]['headers']);
+        $this->assertSame([1], $screen['data']['tables'][0]['numeric']);
+
+        // Nada do que está gravado no rascunho é reescrito.
         $this->assertSame($before, $stored()->getAttributes());
 
-        // Assinado agora: o documento guarda o que o ecrã mostrava.
+        // Assinado agora: o documento guarda o que o ecrã mostrava (modelo atual).
         $this->asTenant(fn () => app(FinalizeReport::class)->finalize($report->fresh(), $this->teacher));
-        $this->assertShowsOnlyAbsences($this->exportedText($report));
+        $document = $this->asTenant(fn (): array => (array) $report->fresh()->document);
+        $section = collect($document['sections'])->firstWhere('key', SectionKey::StudentAttendance->value);
 
-        // Assinado por uma versão anterior: o documento antigo não é reescrito.
-        $finalized = $this->asTenant(fn (): Report => $report->fresh());
-        $document = (array) $finalized->document;
+        $this->assertSame('O aluno registou 2 faltas durante o período em análise.', $section['body']);
+        $this->assertSame(['Data', 'Faltas'], $section['data']['tables'][0]['headers']);
+        $this->assertSame([1], $section['data']['tables'][0]['numeric']);
+        $this->assertShowsOnlyAbsences($this->exportedText($report));
+    }
+
+    #[Test]
+    public function an_older_draft_with_unrecorded_lessons_reads_as_incomplete(): void
+    {
+        [$report, $data] = $this->legacyReport();
+        $data['totals']['not_recorded'] = 2;
+        $this->asTenant(fn () => $report->sections()->where('key', SectionKey::StudentAttendance->value)->firstOrFail()->update(['data' => $data]));
+
+        $this->assertSame(
+            'Nas aulas com assiduidade registada, o aluno registou 2 faltas durante o período em análise. '
+            .'Existem 2 aulas lecionadas sem registo de assiduidade, pelo que o total pode estar incompleto.',
+            $this->screenSection($report)['body'],
+        );
+    }
+
+    #[Test]
+    public function a_signed_report_shows_exactly_what_was_stored_on_every_medium(): void
+    {
+        [$report, $data] = $this->legacyReport();
+        $signed = $this->signedAsStored($report, $data);
+        $rawBefore = $this->rawDocument($signed);
+
+        // Ecrã: o texto e a tabela de três colunas gravados, sem `numeric`.
+        $screen = $this->screenSection($signed);
+        $this->assertSame(self::OLD_BODY, $screen['body']);
+        $this->assertSame($data['tables'], $screen['data']['tables']);
+        $this->assertCount(3, $screen['data']['tables'][0]['headers']);
+        $this->assertSame('Faltas por data', $screen['data']['tables'][0]['caption']);
+
+        // Impressão e PDF (o mesmo HTML) e Word.
+        $document = $this->asTenant(fn (): array => app(ReportDocumentBuilder::class)->build($signed->fresh()));
+        $html = View::make('reports.document', ['document' => $document])->render();
+        $this->assertStringContainsString('Registaram-se uma presença e duas faltas', $html);
+        $this->assertStringContainsString('Faltas por data', $html);
+        $this->assertStringContainsString('Disciplina e aula', $html);
+        $this->assertStringNotContainsString('O aluno registou', $html);
+
+        $xml = $this->docxXml($document);
+        $this->assertStringContainsString('Registaram-se uma presença e duas faltas', $xml);
+        $this->assertStringContainsString('Disciplina e aula', $xml);
+        $this->assertStringContainsString('Faltas por data', $xml);
+        // A tabela antiga mantém o alinhamento que tinha (a heurística de colunas numéricas, 3 colunas).
+        $this->assertSame(SectionTables::numericColumns($data['tables'][0]), SectionTables::numericColumns(SectionTables::for(SectionKey::StudentAttendance->value, $data)[0]));
+
+        // Nada foi reescrito na base de dados: nem `document`, nem `document_hash`, e o selo mantém-se.
+        $this->assertSame([], $this->writesWhileReading($signed));
+        $this->assertSame($rawBefore, $this->rawDocument($signed));
+        $this->assertTrue($this->asTenant(fn (): bool => $signed->fresh()->isIntact()));
+    }
+
+    #[Test]
+    public function a_signed_report_keeps_the_teachers_own_text(): void
+    {
+        [$report, $data] = $this->legacyReport();
+        $signed = $this->signedAsStored($report, $data);
+        $document = (array) $signed->document;
 
         foreach ($document['sections'] as &$section) {
             if ($section['key'] === SectionKey::StudentAttendance->value) {
-                $section['body'] = 'Registaram-se uma presença e duas faltas em 3 aulas com assiduidade consolidada.';
-                $section['data'] = $data;
+                $section['body'] = 'Texto escrito pelo professor.';
+                $section['edited'] = true;
             }
         }
         unset($section);
 
-        $finalized->forceFill(['document' => $document]);
+        $this->asTenant(fn () => $signed->forceFill(['document' => $document, 'document_hash' => Report::hashFor($document)])->saveQuietly());
 
-        $text = $this->asTenant(fn (): string => (string) json_encode(
-            app(ReportDocumentBuilder::class)->build($finalized),
-            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
-        ));
+        $this->assertSame('Texto escrito pelo professor.', $this->screenSection($signed->fresh())['body']);
+        $this->assertStringContainsString('Texto escrito pelo professor.', $this->exportedText($signed));
+    }
 
-        $this->assertStringContainsString('O aluno registou 2 faltas durante o período em análise.', $text);
-        $this->assertStringNotContainsString('presença', $text);
-        $this->assertStringNotContainsString('Disciplina e aula', $text);
+    #[Test]
+    public function a_signed_report_stored_without_tables_derives_the_old_three_column_table(): void
+    {
+        [$report, $data] = $this->legacyReport(withTables: false);
+        $signed = $this->signedAsStored($report, $data);
+        $rawBefore = $this->rawDocument($signed);
+
+        $screen = $this->screenSection($signed);
+        $this->assertSame(self::OLD_BODY, $screen['body']);
+
+        $table = $screen['data']['tables'][0];
+        $this->assertSame('Faltas por data', $table['caption']);
+        $this->assertSame(['Data', 'Faltas', 'Disciplina e aula'], $table['headers']);
+        $this->assertSame($this->dayOfFirstPeriod(3), $table['rows'][0][0]);
+        $this->assertSame('2', $table['rows'][0][1]);
+        $this->assertArrayNotHasKey('numeric', $table);
+
+        $text = $this->exportedText($signed);
+        $this->assertStringContainsString('Registaram-se uma presença e duas faltas', $text);
+        $this->assertStringContainsString('Disciplina e aula', $text);
+        $this->assertStringNotContainsString('"numeric"', $text);
+
+        $this->assertSame([], $this->writesWhileReading($signed));
+        $this->assertSame($rawBefore, $this->rawDocument($signed));
+        $this->assertTrue($this->asTenant(fn (): bool => $signed->fresh()->isIntact()));
     }
 
     #[Test]
