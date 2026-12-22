@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
 use App\Models\AcademicPeriod;
 use App\Models\AuditEvent;
+use App\Models\Domain;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
@@ -536,7 +537,9 @@ class WritingAssistantTest extends TestCase
         $section = $this->sectionWith(
             $report,
             "{$name} revela dificuldades na planificação da escrita.",
-            SectionKey::StudentsRequiringAttention,
+            // A prose section a teacher can type a name into. «Alunos que requerem
+            // acompanhamento particular» is no longer rewritable at all.
+            SectionKey::OverallAssessment,
         );
 
         $this->engine->willReturnUsing(
@@ -871,5 +874,83 @@ class WritingAssistantTest extends TestCase
 
         $this->assertNull($suggestion['text']);
         $this->assertStringContainsString('mesmo texto', (string) $suggestion['message']);
+    }
+
+    /**
+     * «Alunos que requerem acompanhamento particular» compõe a nota livre do
+     * professor sobre um aluno concreto, ligada ao nome — a razão que já exclui a
+     * cronologia. Nunca é oferecida à reescrita nem chega ao motor; a composição,
+     * a edição e a consulta ficam intactas.
+     */
+    #[Test]
+    public function the_students_requiring_attention_section_is_never_rewritten(): void
+    {
+        $this->assertFalse(SectionCatalogue::isRewritable(SectionKey::StudentsRequiringAttention));
+        $this->assertFalse(SectionCatalogue::isRewritable(SectionKey::RecordsTimeline));
+
+        $report = $this->report();
+        $section = $this->asTenant(fn (): ReportSection => $report->sections()->firstOrCreate(
+            ['key' => SectionKey::StudentsRequiringAttention->value],
+            ['heading' => 'Alunos que requerem acompanhamento particular', 'position' => 99, 'body' => ''],
+        ));
+        $this->asTenant(fn () => $section->update(['body' => 'Requer acompanhamento particular o seguinte aluno:'."\n".'— Aluno A: precisa de mais tempo nas provas.']));
+
+        $this->asTenant(function () use ($report, $section): void {
+            $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+        });
+
+        $this->rewrite($report, $section);
+
+        $this->assertNull($this->suggestion());
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    /**
+     * Um nome de domínio ou de disciplina escrito pela organização, que não é uma
+     * designação normalizada, segue como marcador e volta intacto: «Plano de
+     * acompanhamento» e «Escrita criativa» produzem o mesmo pedido (a regra do
+     * «Domínio N», aplicada à reescrita).
+     */
+    #[Test]
+    public function a_free_domain_or_subject_name_leaves_as_a_marker_and_two_names_give_the_same_request(): void
+    {
+        $sent = [];
+
+        foreach (['Plano de acompanhamento', 'Escrita criativa'] as $name) {
+            $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => $name]));
+
+            $report = $this->report();
+            $section = $this->sectionWith($report, 'Os resultados em '.$name.' melhoraram face ao período anterior.');
+            $this->engine->willReturn('Os resultados em [[FA]] melhoraram em relação ao período anterior.');
+
+            $this->rewrite($report, $section);
+
+            $content = $this->engine->lastRequest()?->content;
+            $this->assertNotNull($content, 'The section was sent.');
+            $this->assertStringNotContainsString($name, $content);
+            $this->assertStringNotContainsString(mb_strtolower($name), $content);
+            $sent[] = $content;
+
+            // The name comes back exactly as written.
+            $suggestion = $this->suggestion();
+            $this->assertNotNull($suggestion);
+            $this->assertStringContainsString($name, (string) ($suggestion['text'] ?? ''));
+        }
+
+        $this->assertSame($sent[0], $sent[1]);
+    }
+
+    /** A standard designation is plain prose and travels as written. */
+    #[Test]
+    public function a_standard_domain_name_is_not_hidden_from_the_rewrite(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Oralidade']));
+        $report = $this->report();
+        $section = $this->sectionWith($report, 'Os resultados de oralidade melhoraram face ao período anterior.');
+        $this->engine->willReturn('Os resultados de oralidade melhoraram em relação ao período anterior.');
+
+        $this->rewrite($report, $section);
+
+        $this->assertStringContainsString('oralidade', (string) $this->engine->lastRequest()?->content);
     }
 }

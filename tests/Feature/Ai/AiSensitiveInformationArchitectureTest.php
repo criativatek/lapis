@@ -194,6 +194,8 @@ class AiSensitiveInformationArchitectureTest extends TestCase
                 || in_array($key, [
                     SectionKey::InterventionsSummary, SectionKey::StudentRecords,
                     SectionKey::ClassRecords, SectionKey::RecordsSummary, SectionKey::RecordsDistribution,
+                    // Texto livre do professor sobre um aluno concreto, ligado ao nome.
+                    SectionKey::RecordsTimeline, SectionKey::StudentsRequiringAttention,
                 ], strict: true);
 
             if ($sensitive && SectionCatalogue::isRewritable($key)) {

@@ -64,6 +64,13 @@ class SectionCatalogue
      *                    é a maneira de um bloco passar a concluir pelo outro, e os
      *                    textos são do professor sobre um aluno.
      *
+     *   students_requiring_attention (alunos que requerem acompanhamento particular)
+     *                    compõe «— <aluno>: <nota do professor>»: texto livre sobre um
+     *                    aluno concreto, ligado ao seu nome, que o próprio modelo cifra
+     *                    por ser sensível (`Report::casts()`). É a razão que já exclui
+     *                    `records_timeline`, com o nome colado à nota. A composição, a
+     *                    edição manual, a consulta e a exportação ficam intactas.
+     *
      *   interventions_summary, student_records
      *                    compõem, sem IA, contagens e rótulos de intervenções («foram
      *                    registadas três intervenções dirigidas ao aluno», «intervenções
@@ -114,6 +121,7 @@ class SectionCatalogue
         SectionKey::RecordsScope,
         SectionKey::SchoolScope,
         SectionKey::RecordsTimeline,
+        SectionKey::StudentsRequiringAttention,
         SectionKey::ClassAttendance,
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,

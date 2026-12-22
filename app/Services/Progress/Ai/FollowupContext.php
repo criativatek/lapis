@@ -6,6 +6,7 @@ use App\Support\Privacy\AiContext;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SubjectLabels;
 
 /**
  * The minimum a synthesis of one student's Evolução needs, expressed as an
@@ -122,7 +123,7 @@ final class FollowupContext
         $selectedPeriod = is_array($progress['selectedPeriod'] ?? null) ? $progress['selectedPeriod'] : null;
 
         $context
-            ->add('Disciplina', $subject)
+            ->add('Disciplina', SubjectLabels::forAi($subject))
             ->add('Ano de escolaridade', $gradeLevel)
             ->add('Período em análise', $selectedPeriod === null ? null : self::scalar($selectedPeriod['label'] ?? null))
             ->add('Leitura principal', self::scalar($reading['label'] ?? null))

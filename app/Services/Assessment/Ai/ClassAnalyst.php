@@ -66,14 +66,39 @@ class ClassAnalyst
     }
 
     /**
+     * Whether this period has enough in it to be read — THE SAME MINIMUM AS
+     * THE RESULTS READING (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`).
+     *
+     * Two buttons over the same class cannot have two privacy floors. With one
+     * or two students with a result, the class average IS one student's result
+     * (or nearly), and the per-student lines are a pseudonym away from a child
+     * everybody in the room can name. The floor lives here, in the service, so
+     * no controller can forget it.
+     *
+     * @param  array<string, mixed>  $statistics  exactly what `BuildClassStatistics::for()` returned.
+     */
+    public function hasEnoughEvidence(array $statistics): bool
+    {
+        $summary = is_array($statistics['summary'] ?? null) ? $statistics['summary'] : [];
+
+        return ($statistics['selected_period'] ?? null) !== null
+            && (int) ($summary['students_with_result'] ?? 0) >= ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT;
+    }
+
+    /**
      * @param  array<string, mixed>  $statistics  exactly what `BuildClassStatistics::for()` returned.
      *
      * @throws AiUnavailable when the plan does not include it, or nothing is configured
      * @throws AiQuotaExceeded when a ceiling has been reached
-     * @throws AiRequestFailed when the engine refuses, errors, times out, or answers with nothing usable
+     * @throws AiRequestFailed when there is too little to read, or when the engine
+     *                         refuses, errors, times out, or answers with nothing usable
      */
     public function analyse(SchoolClass $class, array $statistics, User $author): ClassAnalysis
     {
+        if (! $this->hasEnoughEvidence($statistics)) {
+            throw AiRequestFailed::unusableAnswer('too few students have a result in this period');
+        }
+
         // The one place a class becomes a context, and the only place the
         // subject and grade level are read off the model. Nothing else about
         // the class — its label, its ulid, its teacher — is looked at.
