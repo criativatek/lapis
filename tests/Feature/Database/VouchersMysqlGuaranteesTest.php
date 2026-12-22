@@ -39,7 +39,7 @@ class VouchersMysqlGuaranteesTest extends TestCase
 {
     use AssertsMysqlRejection;
 
-    private const DATABASE = 'lapis_founder_scratch';
+    private const DATABASE = 'lapis_vouchers_scratch';
 
     protected function setUp(): void
     {
