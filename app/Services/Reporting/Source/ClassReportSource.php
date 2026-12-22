@@ -14,6 +14,7 @@ use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
 use App\Services\Reporting\MomentReportBasis;
+use App\Services\Reporting\YearEnd\YearEndReading;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -61,7 +62,7 @@ class ClassReportSource implements ReportSource
         $facts = match ($report->scope_kind) {
             ReportScopeKind::Interim => $this->fromSnapshot($report, $class),
             // M5: a leitura que o momento guardou — o motor nunca é chamado.
-            ReportScopeKind::Moment => $this->fromMoment($report, $class),
+            ReportScopeKind::Moment => [...$this->fromMoment($report, $class), 'year_end' => $this->yearEndFacts($report)],
             default => $this->fromLive($report, $class),
         };
 
@@ -300,6 +301,21 @@ class ClassReportSource implements ReportSource
             // A data é a do momento, e não a em que a leitura foi tirada.
             'reference_date' => $moment->reference_date->toDateString(),
         ];
+    }
+
+    /**
+     * A avaliação contínua que o final do ano congelou (síntese do momento), copiada —
+     * nunca recalculada. Num momento que não é o final do ano diz `not_year_final`.
+     *
+     * @return array<string, mixed>
+     */
+    protected function yearEndFacts(Report $report): array
+    {
+        $moment = $report->assessmentMoment;
+
+        return $moment instanceof AssessmentMoment
+            ? app(YearEndReading::class)->for($moment)
+            : ['available' => false, 'reason' => 'not_year_final'];
     }
 
     /**

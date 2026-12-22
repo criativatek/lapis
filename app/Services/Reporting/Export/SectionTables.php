@@ -57,6 +57,7 @@ class SectionTables
             SectionKey::HandoverScope, SectionKey::HandoverClass, SectionKey::HandoverWork,
             SectionKey::HandoverAssessment, SectionKey::HandoverMeasures, SectionKey::HandoverStudents,
             SectionKey::HandoverPending => self::composed($data),
+            SectionKey::YearEndContinuous, SectionKey::YearEndStudents, SectionKey::StudentYearEnd => self::composed($data),
 
             default => [],
         };

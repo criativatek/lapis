@@ -158,7 +158,7 @@ type ComposedTable = { caption: string | null; headers: string[]; rows: string[]
 // (`data.tables`, o formato neutro de SectionTables::composed): o ecrã, o PDF e o
 // Word desenham as mesmas linhas, e aqui nada se calcula nem se reordena.
 const composedTables = computed<ComposedTable[]>(() => {
-    if (!(props.sectionKey.startsWith('handover_') || props.sectionKey === 'student_attendance') || !Array.isArray(props.data?.tables)) {
+    if (!(props.sectionKey.startsWith('handover_') || props.sectionKey.startsWith('year_end_') || props.sectionKey === 'student_year_end' || props.sectionKey === 'student_attendance') || !Array.isArray(props.data?.tables)) {
         return [];
     }
 

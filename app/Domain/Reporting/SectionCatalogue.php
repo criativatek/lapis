@@ -138,6 +138,9 @@ class SectionCatalogue
         SectionKey::HandoverStudents,
         SectionKey::HandoverPending,
         SectionKey::HandoverNote,
+        SectionKey::YearEndContinuous,
+        SectionKey::YearEndStudents,
+        SectionKey::StudentYearEnd,
     ];
 
     /** Whether the writing assistant may be offered for this section at all. */
@@ -202,6 +205,19 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::ClassEvolution,
                 'Evolução da turma',
+            ),
+            // Só tem conteúdo num relatório sobre o momento «final do ano»: copia a avaliação
+            // contínua que o encerramento congelou, sem a recalcular. A versão por aluno
+            // nomeia-os, por isso nasce desligada (§28, §57).
+            new SectionDefinition(
+                SectionKey::YearEndContinuous,
+                'Avaliação contínua do ano (registada no encerramento)',
+            ),
+            new SectionDefinition(
+                SectionKey::YearEndStudents,
+                'Avaliação contínua do ano por aluno',
+                defaultIncluded: false,
+                mayNameStudents: true,
             ),
             // Off by default: the reference structure does not ask for it, and
             // a student's own reading of themselves is not something a class
@@ -310,6 +326,10 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::StudentClassification,
                 'Classificação atribuída',
+            ),
+            new SectionDefinition(
+                SectionKey::StudentYearEnd,
+                'Avaliação contínua do ano (registada no encerramento)',
             ),
             new SectionDefinition(
                 SectionKey::StudentSelfAssessment,
