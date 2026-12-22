@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.327.0] — 2026-12-22
+
+> **O Quadro Síntese mostra a decisão do professor por domínio e diz quando a exportação para o Inovar foi feita.**
+
+### Alterado
+- Quadro Síntese, vista por domínio: quando o professor decidiu o domínio no momento formal, aparece «Prof. N»
+  (com moldura) ao lado da percentagem. Passando o cursor por cima vê-se a decisão e a proposta calculada. Sem
+  decisão, nada muda. A legenda explica a marca.
+- Quadro Síntese, momentos formais: o rótulo diz «valores atuais · exportada a DD/MM/AAAA» quando houve exportação
+  para o Inovar, em vez de sugerir que os valores mostrados são os que foram exportados. Os momentos intercalares
+  mantêm «guardada com a exportação para o Inovar».
+- O motor de avaliação, as classificações e as exportações não mudam; nada histórico é recalculado.
+
 ## [0.326.0] — 2026-12-21
 
 > **Primeiro contacto mais curto.** Da conta nova à primeira turma sem procurar nada: o Painel diz o próximo passo,
