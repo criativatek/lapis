@@ -31,9 +31,12 @@ use BackedEnum;
  *               suggestion does not repeat it — and cannot be read as a statement
  *               about health, disability, protection, social or family context.
  *   null        the item is WITHHELD. Nothing about it leaves, not even a
- *               generic word; it is only counted, in a sentence that is the same
- *               for every withheld item, so the count says «there are N» and
- *               never «of which kind».
+ *               generic word, and NOT EVEN THAT IT EXISTS: no count, no line,
+ *               no date, no state, no domain, no effectiveness, no review, and
+ *               no total that would give the count back by subtraction. A
+ *               request about a student who has withheld measures is the same
+ *               request as one about a student who has none (see
+ *               `authorisedInterventions()`).
  *
  * The rule of thumb that decided each line, written down so a reviewer can
  * disagree with a line rather than with a mood:
@@ -49,12 +52,20 @@ use BackedEnum;
  *
  * WHERE IT IS APPLIED: by every AI context that talks about measures, and
  * nowhere else may a context read a measure's name
- * (`AiSensitiveInformationArchitectureTest`).
+ * (`AiSensitiveInformationArchitectureTest`). The exclusion happens BEFORE any
+ * aggregation, count, sort, row limit, alert, positive point or serialisation,
+ * so a withheld measure can neither be seen nor take the place of one that may
+ * be sent.
  *
- * FREE TEXT IS THE OTHER HALF. A designation that a teacher typed into a
- * sentence cannot be generalised without rewriting the sentence, so the
- * designations of every WITHHELD item are also handed to `FreeTextGuard`
- * (`withheldDesignations()`), which refuses the request instead.
+ * FREE TEXT IS THE OTHER HALF, AND IT IS NOT FULLY COVERED. A designation that a
+ * teacher typed into a sentence cannot be generalised without rewriting the
+ * sentence, so the designations of every WITHHELD item that are unambiguous are
+ * also handed to `FreeTextGuard` (`withheldDesignations()`), which refuses the
+ * request instead. The designations that are also ordinary teaching vocabulary
+ * (`ORDINARY_IN_FREE_TEXT`) are NOT refused in free text, and a title written by
+ * a teacher is never checked against the catalogue: what a teacher writes
+ * deliberately in a text that goes to a writing assistant is theirs to decide.
+ * Nothing in this class makes a free-text context free of measure names.
  */
 final class MeasureDisclosure
 {
@@ -68,11 +79,6 @@ final class MeasureDisclosure
     public const DIFFERENTIATION = 'Diferenciação pedagógica';
 
     public const SOCIAL = 'Promoção de competências sociais';
-
-    /** The sentence that stands for every withheld measure, in every context. */
-    public const WITHHELD_SENTENCE_ONE = '1 estratégia registada sem designação enviada';
-
-    public const WITHHELD_SENTENCE_MANY = ' estratégias registadas sem designação enviada';
 
     /**
      * The code of an `InterventionType` → its generalised label, or null.
@@ -195,6 +201,10 @@ final class MeasureDisclosure
      * The code of an `EvidenceKind` → the label under which that kind of record
      * may be counted, or null.
      *
+     * NEITHER IS A COUNT OF DISCIPLINARY OCCURRENCES, until a specific ground for
+     * sending it is approved: it is withheld, and from the total, like the two
+     * below.
+     *
      * A COUNT OF «APOIO» OR «CONTACTO» RECORDS IS NOT A PEDAGOGICAL INDICATOR.
      * It says that somebody supported the child outside the classroom, or
      * spoke to the family, and a model asked about results needs neither. Both
@@ -206,8 +216,12 @@ final class MeasureDisclosure
      */
     public const EVIDENCE_KINDS = [
         EvidenceKind::Homework->value => 'Trabalho de casa',
-        EvidenceKind::Incident->value => 'Ocorrência disciplinar',
-        EvidenceKind::PositiveBehaviour->value => 'Comportamento meritório',
+        // A count of disciplinary occurrences (and the gravest severity) is not
+        // sent to any AI context while no specific, approved ground exists for it.
+        EvidenceKind::Incident->value => null,
+        // Conduct in the other direction: kept out as well, or its count would give
+        // the disciplinary one back by subtraction from the total.
+        EvidenceKind::PositiveBehaviour->value => null,
         EvidenceKind::Participation->value => 'Participação',
         EvidenceKind::Progress->value => 'Progresso',
         EvidenceKind::Difficulty->value => 'Dificuldade',
@@ -320,6 +334,9 @@ final class MeasureDisclosure
      * What may be said about a set of interventions: the distinct generalised
      * labels, and how many interventions have none.
      *
+     * THE COUNT OF WITHHELD ROWS IS FOR LOCAL USE (the audit trail) AND MUST NOT
+     * BE WRITTEN INTO ANY REQUEST.
+     *
      * @param  list<array<string, mixed>>  $rows
      * @return array{labels: list<string>, withheld: int}
      */
@@ -369,14 +386,36 @@ final class MeasureDisclosure
         return ['labels' => array_keys($kept), 'withheld' => $withheld];
     }
 
-    /** The sentence for the number of withheld interventions, or null when there are none. */
-    public static function withheldSentence(int $withheld): ?string
+    /**
+     * The interventions an AI context may speak about, as the same shape
+     * `BuildStudentProgress::interventions()` returns — and nothing else.
+     *
+     * A WITHHELD ROW IS REMOVED BEFORE ANYTHING IS COUNTED. `total`,
+     * `individual` and `needing_review` are recomputed from the rows that stay,
+     * so they cannot give the withheld ones back by subtraction, and a caller
+     * that later applies a row limit takes the first N of what may be sent
+     * rather than the first N of everything. A student whose interventions are
+     * all withheld comes out exactly like a student with none.
+     *
+     * @param  array<string, mixed>  $interventions  the `interventions` block of `BuildStudentProgress`
+     * @return array{total: int, individual: int, needing_review: int, rows: list<array<string, mixed>>}
+     */
+    public static function authorisedInterventions(array $interventions): array
     {
-        if ($withheld <= 0) {
-            return null;
+        $rows = [];
+
+        foreach ((array) ($interventions['rows'] ?? []) as $row) {
+            if (is_array($row) && self::forIntervention($row) !== null) {
+                $rows[] = $row;
+            }
         }
 
-        return $withheld === 1 ? self::WITHHELD_SENTENCE_ONE : $withheld.self::WITHHELD_SENTENCE_MANY;
+        return [
+            'total' => count($rows),
+            'individual' => count(array_filter($rows, fn (array $row): bool => ($row['is_individual'] ?? false) === true)),
+            'needing_review' => count(array_filter($rows, fn (array $row): bool => ($row['needs_review'] ?? false) === true)),
+            'rows' => $rows,
+        ];
     }
 
     /** The label under which a kind of record may be counted, or null when it is withheld. */

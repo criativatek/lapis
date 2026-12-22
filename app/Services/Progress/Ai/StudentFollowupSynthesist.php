@@ -2,6 +2,7 @@
 
 namespace App\Services\Progress\Ai;
 
+use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\User;
@@ -12,8 +13,11 @@ use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
+use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
+use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\MeasureDisclosure;
 
 /**
  * «Síntese de acompanhamento (IA)» — a reading of one student's Evolução.
@@ -27,13 +31,15 @@ use App\Support\Privacy\AiPayloadSanitizer;
  * requested about this enrolment, which is a thing a school may legitimately
  * need to be able to look up.
  *
- * IT SITS ON THE FACTS, NOT BESIDE THEM. Evolução do Aluno already computes
- * `factualAlerts` and `strengths` deterministically on every request, and those
- * are handed to this reading as the facts to work from. So the panel shows what
- * the system counted, and then — separately, labelled, and in the language of
- * possibility — what a model made of it. A teacher who distrusts the second can
- * still read the first, which is the whole of «distinguir facto de
- * interpretação» (§8).
+ * IT SITS ON THE FACTS, NOT BESIDE THEM. Evolução do Aluno computes
+ * `factualAlerts` and `strengths` deterministically on every request, and the
+ * same facts are handed to this reading — but built by `forAi()`, not the panel's
+ * own lists: the panel's sentences may name an intervention (a title) or count
+ * one that is withheld from the engine, and the engine's facts may do neither.
+ * So the panel shows what the system counted, and then — separately, labelled,
+ * and in the language of possibility — what a model made of what the engine was
+ * allowed to be told. A teacher who distrusts the second can still read the
+ * first, which is the whole of «distinguir facto de interpretação» (§8).
  *
  * A READING, NEVER A WRITE. This class has no relationship to any model it
  * could change. It takes arrays and returns six blocks of text. There is no
@@ -52,6 +58,8 @@ class StudentFollowupSynthesist
         protected AiGateway $gateway,
         protected AiPayloadSanitizer $sanitizer,
         protected AuditLog $audit,
+        protected BuildStudentFactualAlerts $factualAlerts,
+        protected BuildStudentStrengths $strengths,
     ) {}
 
     public function isAvailable(): bool
@@ -87,16 +95,26 @@ class StudentFollowupSynthesist
             return true;
         }
 
+        // ONLY WHAT AN AI CONTEXT MAY BE TOLD COUNTS. The gate must not tell a student
+        // with withheld measures or conduct records from one with nothing: if it
+        // counted them, the first would produce a (near-empty) request and the second
+        // none, and that difference would be the information that was left out.
         $records = is_array($progress['records'] ?? null) ? $progress['records'] : [];
-        $interventions = is_array($progress['interventions'] ?? null) ? $progress['interventions'] : [];
+        $namedRecords = 0;
 
-        return (int) ($records['total'] ?? 0) > 0 || (int) ($interventions['total'] ?? 0) > 0;
+        foreach (is_array($records['kinds'] ?? null) ? $records['kinds'] : [] as $count) {
+            if (is_array($count) && MeasureDisclosure::evidenceKind($count['value'] ?? null) !== null) {
+                $namedRecords += (int) ($count['count'] ?? 0);
+            }
+        }
+
+        $interventions = MeasureDisclosure::authorisedInterventions(is_array($progress['interventions'] ?? null) ? $progress['interventions'] : []);
+
+        return $namedRecords > 0 || $interventions['total'] > 0;
     }
 
     /**
      * @param  array<string, mixed>  $progress  exactly what `BuildStudentProgress::for()` returned.
-     * @param  list<array<string, mixed>>  $factualAlerts  the panel's own deterministic attention sentences.
-     * @param  list<array<string, mixed>>  $strengths  the panel's own deterministic progress sentences.
      *
      * @throws AiUnavailable when the plan does not include it, or nothing is configured
      * @throws AiQuotaExceeded when a ceiling has been reached
@@ -107,23 +125,27 @@ class StudentFollowupSynthesist
         SchoolClass $class,
         Enrollment $enrollment,
         array $progress,
-        array $factualAlerts,
-        array $strengths,
         User $author,
     ): FollowupSynthesis {
         if (! $this->hasEnoughEvidence($progress)) {
             throw AiRequestFailed::unusableAnswer('this enrolment has no result, record or intervention yet');
         }
 
+        $periodId = $progress['selectedPeriod']['id'] ?? null;
+        $period = $periodId === null ? null : AcademicPeriod::find((int) $periodId);
+
         // The one place a class becomes a context, and the only place the
         // subject and grade level are read off a model. Nothing else about the
         // class or the enrolment — labels, ulids, class numbers — is looked at.
+        $domainLabels = FollowupContext::domainLabelsFor($progress);
+
         $context = FollowupContext::build(
             $progress,
-            $factualAlerts,
-            $strengths,
+            $this->factualAlerts->forAi($class, $enrollment, $progress, $period, $domainLabels),
+            $this->strengths->forAi($class, $enrollment, $progress, $period, $domainLabels),
             $class->subject->name,
             $class->grade_level === null ? null : (string) $class->grade_level,
+            $domainLabels,
         );
 
         $payload = $context->toPayload($this->sanitizer);
