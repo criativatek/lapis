@@ -99,6 +99,7 @@ class AccompanimentController extends Controller
         // Uma consulta para as turmas de todos, e outra para saber em que alunos
         // o utilizador leciona: nada por linha.
         $enrollments = $studentIds === [] ? collect() : Enrollment::query()
+            ->inSchool()
             ->whereIn('student_id', $studentIds)
             ->with('schoolClass.academicYear')
             ->get()

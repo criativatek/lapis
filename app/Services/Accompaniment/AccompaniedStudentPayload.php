@@ -45,6 +45,7 @@ class AccompaniedStudentPayload
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
 
         $enrollments = Enrollment::query()
+            ->inSchool()
             ->where('student_id', $student->getKey())
             ->with(['schoolClass.subject', 'schoolClass.academicYear', 'schoolClass.teachers:id,name'])
             ->orderBy('enrolled_on')

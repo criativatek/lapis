@@ -99,6 +99,7 @@ final class StudentWeekSchedule
 
         /** @var Collection<int, Enrollment> $enrollments */
         $enrollments = Enrollment::query()
+            ->inSchool()
             ->where('student_id', $student->getKey())
             ->with(['schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('enrolled_on')

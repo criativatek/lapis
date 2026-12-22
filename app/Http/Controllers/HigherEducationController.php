@@ -50,7 +50,7 @@ class HigherEducationController extends Controller
             ...$request->validated(),
             'education_level' => EducationLevel::Higher,
             'country_code' => 'PT',
-            'status' => AcademicYear::query()->exists() ? AcademicYearStatus::Draft : AcademicYearStatus::Active,
+            'status' => AcademicYear::query()->forHigherEducation()->exists() ? AcademicYearStatus::Draft : AcademicYearStatus::Active,
         ]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Ano letivo do ensino superior criado.')]);
 
