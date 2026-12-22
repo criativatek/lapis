@@ -90,10 +90,6 @@ class ClassAnalyst
             instruction: ClassAnalysisPrompt::text(),
             content: $payload,
             promptVersion: ClassAnalysisPrompt::VERSION,
-            // The class and period this reading is OF, as a hash — so two
-            // readings of the same class are recognisable in `ai_usage_events`
-            // without the events carrying anything about the class.
-            subjectHash: hash('sha256', $class->ulid.'|'.(string) ($statistics['selected_period']['id'] ?? '')),
         ), $author);
 
         $analysis = ClassAnalysisParser::parse($answer->text);

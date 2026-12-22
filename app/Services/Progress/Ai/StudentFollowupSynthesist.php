@@ -155,10 +155,6 @@ class StudentFollowupSynthesist
             instruction: FollowupSynthesisPrompt::text(),
             content: $payload,
             promptVersion: FollowupSynthesisPrompt::VERSION,
-            // Which enrolment this reading is OF, as a hash — so two syntheses
-            // of the same student are recognisable in `ai_usage_events` without
-            // the events carrying anything about the student.
-            subjectHash: hash('sha256', $enrollment->ulid),
         ), $author);
 
         $synthesis = FollowupSynthesisParser::parse($answer->text);
