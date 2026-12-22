@@ -60,6 +60,20 @@ class HigherEducationScoreEvent extends Model
 
     public const UPDATED_AT = null;
 
+    public const ACTION_IMPROVEMENT_BULK_ZERO = 'improvement_bulk_zero';
+
+    /**
+     * Todas as ações que o histórico conhece. A coluna `action` tem 24 caracteres: um teste garante que
+     * nenhuma passa disso (em MySQL estrito seria um erro 1406, em SQLite passaria sem se ver).
+     *
+     * @var list<string>
+     */
+    public const ACTIONS = [
+        'recorded', 'corrected', 'cleared', 'marked_absent', 'absence_cancelled',
+        'improvement_recorded', 'improvement_corrected', 'improvement_cleared', self::ACTION_IMPROVEMENT_BULK_ZERO,
+        'exam_recorded', 'exam_corrected', 'exam_considered',
+    ];
+
     /** @return list<string> */
     public function uniqueIds(): array
     {

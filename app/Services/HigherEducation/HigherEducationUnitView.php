@@ -4,6 +4,7 @@ namespace App\Services\HigherEducation;
 
 use App\Domain\HigherEducation\StudentResult;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
@@ -257,7 +258,7 @@ class HigherEducationUnitView
         $results = $this->results->forClass($class);
         $decisions = $this->results->examDecisions($class);
 
-        return array_values($enrollments->map(function (Enrollment $enrollment) use ($results, $improvements, $decisions): array {
+        return array_values($enrollments->map(function (Enrollment $enrollment) use ($class, $results, $improvements, $decisions): array {
             $result = $results[$enrollment->id];
             $decision = $decisions[$enrollment->id] ?? null;
 
@@ -284,6 +285,8 @@ class HigherEducationUnitView
                     'at' => $decision->created_at->toIso8601String(),
                     'revision' => $decision->id,
                     'in_force' => $result->consideredAttempt !== null,
+                    // Decidida antes de uma tentativa nova ou corrigida: já não se aplica, decide-se de novo.
+                    'stale' => $this->results->examDecisionIsStale($class, $decision),
                 ],
                 'simulated_final' => $result->simulatedFinal,
                 'conclusion' => $this->conclusion($result),
@@ -320,6 +323,9 @@ class HigherEducationUnitView
         $pending = [];
         $pendingBelowThreshold = 0;
         foreach ($enrollments as $enrollment) {
+            if ($enrollment->status !== EnrollmentStatus::Active) {
+                continue;
+            }
             $result = $results[$enrollment->id] ?? null;
             $state = $result->improvementState ?? 'awaiting_scores';
             if (! array_key_exists($state, $counts)) {
