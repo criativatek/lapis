@@ -68,6 +68,7 @@ use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HigherEducationController;
+use App\Http\Controllers\HigherEducationYearController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InovarExportController;
 use App\Http\Controllers\InstitutionAdminController;
@@ -797,6 +798,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::middleware('module:higher_education')->prefix('superior')->name('higher-education.')->group(function () {
         Route::get('/', [HigherEducationController::class, 'index'])->name('index');
         Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store');
+        Route::put('anos/{year}', [HigherEducationYearController::class, 'update'])->name('years.update');
         Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store');
         Route::get('unidades/{class}', [HigherEducationController::class, 'show'])->name('units.show');
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');

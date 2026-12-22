@@ -43,6 +43,8 @@ class AcademicYearRequest extends FormRequest
                 'required', 'string', 'max:32',
                 Rule::unique('academic_years', 'label')
                     ->where('organization_id', $organizationId)
+                    // Só entre os anos da escola: o Ensino Superior tem a sua própria unicidade.
+                    ->where('education_level', 'school')
                     ->ignore($yearId),
             ],
             'starts_on' => ['required', 'date'],

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\HigherEducation\InstitutionKey;
 use Database\Factories\AcademicYearFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $region_code
  * @property EducationLevel $education_level
  * @property string|null $institution_name
+ * @property string $institution_key
  * @property Carbon|null $closed_at
  * @property int|null $closed_by
  */
@@ -48,6 +50,20 @@ class AcademicYear extends Model
     public function getRouteKeyName(): string
     {
         return 'ulid';
+    }
+
+    /**
+     * `institution_key` é derivada: acompanha SEMPRE o nome da instituição. Calcula-se ao criar e
+     * recalcula-se quando o nome (ou o nível) muda; nunca se escreve à mão. Nos anos da escola é ''.
+     * A unicidade (nível, chave, designação) é validada nos pedidos (422) e imposta pelo índice.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (AcademicYear $year): void {
+            if (! $year->exists || $year->isDirty(['institution_name', 'education_level'])) {
+                $year->institution_key = InstitutionKey::forYear($year->education_level ?? EducationLevel::School, $year->institution_name);
+            }
+        });
     }
 
     protected function casts(): array
