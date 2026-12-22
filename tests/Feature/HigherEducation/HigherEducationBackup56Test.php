@@ -15,6 +15,7 @@ use App\Services\HigherEducation\HigherEducationUnitView;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
@@ -54,9 +55,11 @@ class HigherEducationBackup56Test extends TestCase
         $this->grade('11.00', '13.00', null, 3)->assertSessionHasNoErrors();
 
         $closing = $this->unitProps()['improvementClosing'];
+        $this->assertNotEmpty($closing['pending'], 'sem melhorias por decidir: '.json_encode([$closing['counts'], $this->unitProps()['results']]));
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/melhorias/concluir", [
             'operation' => (string) Str::ulid(), 'pending' => $closing['pending'], 'fingerprint' => $closing['fingerprint'],
         ])->assertSessionHasNoErrors();
+        $this->assertSame(count($closing['pending']), DB::table('higher_education_score_events')->where('action', 'improvement_concluded_zero')->count(), 'O fecho coletivo registou um zero por estudante pendente.');
 
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[2]->ulid, 'season' => 'normal', 'taken_on' => '2027-01-20', 'score' => '12.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[2]->ulid, 'season' => 'appeal', 'taken_on' => '2027-02-05', 'score' => '15.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
@@ -114,6 +117,18 @@ class HigherEducationBackup56Test extends TestCase
                 'events' => $events,
             ];
         });
+    }
+
+    #[Test]
+    public function the_history_action_column_holds_the_longest_known_action(): void
+    {
+        $column = collect(Schema::getColumns('higher_education_score_events'))->firstWhere('name', 'action');
+
+        // `improvement_concluded_zero` (26) não cabia nos 24 originais: em MySQL estrito o fecho coletivo falhava.
+        $this->assertGreaterThanOrEqual(26, strlen('improvement_concluded_zero'));
+        if (DB::getDriverName() === 'mysql') {
+            $this->assertSame('varchar(40)', $column['type']);
+        }
     }
 
     #[Test]
