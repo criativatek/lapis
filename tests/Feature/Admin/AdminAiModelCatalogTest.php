@@ -32,7 +32,9 @@ class AdminAiModelCatalogTest extends TestCase
     {
         parent::setUp();
 
-        config(['lapis.ai.driver' => null, 'lapis.ai.key' => null, 'lapis.ai.model' => null]);
+        // An engine is named, as at boot with the switch on: the model list is only
+        // consulted while the global switch lets anything leave (see GlobalAiSwitchContainmentTest).
+        config(['lapis.ai.driver' => 'anthropic', 'lapis.ai.key' => null, 'lapis.ai.model' => null]);
 
         Http::preventStrayRequests();
 
@@ -51,6 +53,7 @@ class AdminAiModelCatalogTest extends TestCase
     private function storeCredential(): void
     {
         PlatformSetting::current()->storeAiCredential(self::KEY);
+        PlatformSetting::current()->forceFill(['ai_enabled' => true])->save();
     }
 
     /**
@@ -217,6 +220,32 @@ class AdminAiModelCatalogTest extends TestCase
     }
 
     #[Test]
+    public function with_the_switch_off_the_vendor_is_not_asked_and_the_cached_list_stays(): void
+    {
+        $this->storeCredential();
+        $this->anthropic->append($this->claudeCatalogue());
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->getJson('/admin/ai/models?provider=anthropic')->assertJsonCount(5, 'models');
+
+        PlatformSetting::current()->forceFill(['ai_enabled' => false])->save();
+        $this->anthropic->append($this->claudePage([$this->claude('claude-sonnet-6', 'Claude Sonnet 6', '2026-12-01T00:00:00Z')]));
+
+        $this->actingAs($admin)->getJson('/admin/ai/models?provider=anthropic&refresh=1')
+            ->assertOk()
+            ->assertJsonPath('suspended', true)
+            ->assertJsonCount(5, 'models');
+
+        $this->assertSame(1, $this->anthropic->count(), 'The queued answer must not have been used.');
+
+        // Nothing cached and nothing to ask: an explained, empty answer.
+        $this->actingAs($admin)->getJson('/admin/ai/models?provider=gemini&refresh=1')
+            ->assertJsonPath('status', 'suspended')
+            ->assertJsonPath('models', []);
+        Http::assertNothingSent();
+    }
+
+    #[Test]
     public function the_list_is_cached_until_it_is_refreshed(): void
     {
         $this->storeCredential();
@@ -289,6 +318,9 @@ class AdminAiModelCatalogTest extends TestCase
     public function a_name_that_is_not_listed_is_refused_with_the_likely_one(): void
     {
         $this->storeCredential();
+        // Stored off, as a real first activation: the request itself turns it on,
+        // and confirming the model is the one consultation the stored switch allows.
+        PlatformSetting::current()->forceFill(['ai_enabled' => false])->save();
         $this->anthropic->append($this->claudeCatalogue());
 
         $this->save(['ai_model' => 'Sonnet'])->assertSessionHasErrors([
