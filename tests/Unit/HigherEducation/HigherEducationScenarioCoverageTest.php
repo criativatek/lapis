@@ -9,20 +9,33 @@ use App\Domain\HigherEducation\RegimeInput;
 use App\Domain\HigherEducation\ScoreInput;
 use App\Domain\HigherEducation\StudentInput;
 use App\Domain\HigherEducation\StudentResult;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * Cobertura de cenários de aceitação (T01–T30) por dados fictícios («UC A»,
- * «Estudante 1», «Elemento PE1»). Cada teste reproduz um cenário no motor
- * atual. Quando o motor coincide com o esperado, afirma-se o esperado; quando
- * diverge, afirma-se o comportamento ATUAL e o comentário indica o esperado.
- * Os cenários que o motor não suporta, ou que são de infraestrutura (contextos,
- * permissões, identidade, restauro), não têm teste aqui.
+ * Cenários de aceitação (T01–T30) reproduzidos com dados fictícios («UC A»,
+ * «Elemento PE1»). Cada teste pertence a um ou mais grupos, e só o grupo diz o
+ * que o teste vale:
+ *
+ * - `superior-aceitacao`: o resultado esperado vem das regras gerais do regime
+ *   (limiar, mínimos, ausência, melhoria, exame) e o motor coincide com ele.
+ * - `superior-regressao`: protege a aritmética do motor (média ponderada
+ *   exata, fronteiras do limiar, arredondamento final único).
+ * - `superior-caracterizacao`: fixa o comportamento ATUAL onde ele diverge do
+ *   esperado ou onde a regra ainda não foi validada; o comentário diz o
+ *   esperado. NÃO é uma validação pedagógica: muda quando a decisão for tomada.
+ * - `superior-decisao-humana`: o resultado depende de uma decisão do
+ *   responsável do produto ou do docente que ainda não existe.
+ *
+ * As regras de duas unidades curriculares concretas não se generalizam às
+ * restantes. Os cenários que o motor não suporta, ou que são de infraestrutura
+ * (contextos, permissões, identidade, restauro), não têm teste aqui.
  */
 class HigherEducationScenarioCoverageTest extends TestCase
 {
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t01_scores_on_different_scales_are_normalized_before_the_fifty_fifty_average(): void
     {
         $result = $this->twoTests('8.00', '75.00', secondMax: '100.00');
@@ -34,6 +47,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t02_a_score_just_below_the_minimum_is_not_rounded_up_and_goes_to_exam(): void
     {
         $result = $this->twoTests('7.99', '16.00');
@@ -47,6 +61,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t03_a_score_still_to_be_entered_keeps_the_unit_open_and_is_not_an_absence(): void
     {
         $result = $this->twoTests('16.00', null);
@@ -59,6 +74,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t04_an_effective_absence_goes_to_exam_and_the_other_score_is_not_a_result(): void
     {
         $result = $this->twoTests('16.00', null, secondStatus: 'absent');
@@ -71,6 +87,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t05_the_exact_global_threshold_approves_with_half_up_rounding(): void
     {
         $result = $this->twoTests('8.00', '11.00');
@@ -81,6 +98,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
     public function t06_an_average_below_the_threshold_without_improvement_is_not_approved_and_is_preserved(): void
     {
         $result = $this->twoTests('8.00', '10.80');
@@ -94,6 +112,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t07_the_improvement_lifts_an_eligible_average_to_the_threshold(): void
     {
         $result = $this->twoTests('8.00', '8.00', improvement: '1.50');
@@ -105,6 +124,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t08_the_improvement_does_not_cure_a_failed_component_minimum(): void
     {
         $result = $this->twoTests('7.90', '18.00', improvement: '1.50');
@@ -117,6 +137,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
     public function t09_the_improvement_is_capped_at_twenty_and_the_average_is_preserved(): void
     {
         $result = $this->twoTests('18.00', '20.00', improvement: '1.50');
@@ -129,6 +150,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t10_a_portfolio_substituted_answer_is_inside_the_score_and_counted_once(): void
     {
         // Elemento PE1: 4,5 de carteira + 11 nas restantes perguntas = 15,5, lançado já como classificação da prova.
@@ -140,6 +162,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t11_an_exam_result_replaces_the_periodic_outcome_and_is_never_averaged(): void
     {
         $result = $this->twoTests('7.00', '11.00', exams: [new ExamAttemptInput('e1', 'normal', '12.00', 'recorded')]);
@@ -151,6 +174,8 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
+    #[Group('superior-decisao-humana')]
     public function t12_exam_attempts_are_kept_apart_and_differing_results_wait_for_the_teacher(): void
     {
         $attempts = [
@@ -168,6 +193,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-aceitacao')]
     public function t12_an_attempt_below_the_exam_minimum_never_counts_and_equal_rounded_results_collapse(): void
     {
         $failedThenPassed = $this->twoTests('7.00', '11.00', exams: [
@@ -187,6 +213,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-regressao')]
     public function t13_a_second_period_regime_with_set_minimums_gives_the_expected_final_and_average(): void
     {
         // UC A, 2.ª época: Elemento G (4/6, peso 30, mínimo 3/6) e Elemento T (9/14, peso 70, mínimo 7/14).
@@ -206,6 +233,8 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
+    #[Group('superior-decisao-humana')]
     public function t15_a_project_and_discussion_regime_without_exam_is_calculated_from_its_own_components(): void
     {
         $regime = new RegimeInput('9.50', '9.50', '20.00', [
@@ -227,6 +256,8 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
+    #[Group('superior-decisao-humana')]
     public function t22_an_average_in_the_band_needing_a_complementary_test_is_never_given_a_grade(): void
     {
         $result = $this->twoTests('9.00', '9.00');
@@ -239,6 +270,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-caracterizacao')]
     public function t30_resubmitting_the_same_improvement_gives_one_increase_and_the_same_result(): void
     {
         $first = $this->twoTests('8.00', '8.00', improvement: '1.50');
@@ -252,6 +284,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-regressao')]
     public function an_exact_average_on_the_threshold_is_not_lost_to_truncating_each_normalization(): void
     {
         // UC A: duas provas de cotação 30, peso 50/50; 14/30 e 14,5/30 dão exatamente 9,50 de média
@@ -268,6 +301,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-regressao')]
     public function the_threshold_boundary_is_exact_on_both_sides(): void
     {
         $justBelow = $this->twoTests('9.49', '9.49');
@@ -292,6 +326,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
+    #[Group('superior-regressao')]
     public function rounding_to_the_final_grade_happens_once_on_the_exact_average(): void
     {
         // 12,5 exatos por escalas que não dividem certo (12/30 e 25,5/30 → 8 e 17 → 12,5): arredonda para 13.
