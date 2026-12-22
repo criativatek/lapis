@@ -6,10 +6,20 @@ final class HigherEducationCalculator
 {
     private const SCALE = 4;
 
+    /**
+     * Escala das contas exatas da média: só multiplicações e somas de valores com poucas casas,
+     * por isso o resultado é exato (nenhuma divisão intermédia).
+     */
+    private const EXACT_SCALE = 40;
+
     public function calculate(RegimeInput $regime, StudentInput $student): StudentResult
     {
         $components = [];
-        $weighted = '0';
+        // A média ponderada guarda-se como uma fração exata (numerador / denominador) e divide-se
+        // uma só vez no fim. Truncar cada normalização antes de somar fazia uma média exata de
+        // 9,50 (ex.: 14/30 e 14,5/30, pesos iguais) sair 9,4999 — abaixo do limiar.
+        $weightedNumerator = '0';
+        $weightedDenominator = '1';
         $weights = '0';
         $absent = false;
         $open = false;
@@ -32,7 +42,13 @@ final class HigherEducationCalculator
                         self::SCALE,
                     ) >= 0;
                 }
-                $weighted = bcadd($weighted, bcmul($component->weight, $normalized, self::SCALE), self::SCALE);
+                // n/d + peso × nota × 20 / cotação = (n × cotação + peso × nota × 20 × d) / (d × cotação)
+                $weightedNumerator = bcadd(
+                    bcmul($weightedNumerator, $component->maxScore, self::EXACT_SCALE),
+                    bcmul(bcmul(bcmul($component->weight, $effectiveScore, self::EXACT_SCALE), '20', self::EXACT_SCALE), $weightedDenominator, self::EXACT_SCALE),
+                    self::EXACT_SCALE,
+                );
+                $weightedDenominator = bcmul($weightedDenominator, $component->maxScore, self::EXACT_SCALE);
                 $weights = bcadd($weights, $component->weight, self::SCALE);
             }
             if ($meetsMinimum === false) {
@@ -48,7 +64,9 @@ final class HigherEducationCalculator
             ];
         }
 
-        $averageRaw = (! $absent && ! $open && bccomp($weights, '0', self::SCALE) > 0) ? bcdiv($weighted, $weights, self::SCALE) : null;
+        $averageRaw = (! $absent && ! $open && bccomp($weights, '0', self::SCALE) > 0)
+            ? bcdiv($weightedNumerator, bcmul($weightedDenominator, $weights, self::EXACT_SCALE), self::SCALE)
+            : null;
         $adjustedRaw = null;
         $reasons = [];
         $periodicFinal = null;
