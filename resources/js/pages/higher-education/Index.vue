@@ -158,8 +158,9 @@ function onUnitNameInput(): void {
         </PageHeader>
 
         <p class="text-sm text-muted-foreground">
-            Os resultados são simulações de apoio ao docente, nunca
-            classificações oficiais.
+            Resultados calculados segundo as regras de avaliação configuradas.
+            Sujeitos a validação pelo docente. Não substituem a pauta oficial da
+            instituição.
         </p>
 
         <EmptyState
