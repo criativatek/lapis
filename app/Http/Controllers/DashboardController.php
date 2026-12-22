@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\Accompaniment;
 use App\Models\AssessmentProfile;
 use App\Models\Enrollment;
 use App\Models\Instrument;
@@ -17,6 +18,7 @@ use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -67,20 +69,50 @@ class DashboardController extends Controller
         // à mão mas nunca é o seu «próximo passo» (decisões 9.7 e 9.8).
         $accompanimentOnly = $selectedYearClasses->isEmpty() && ($dashboard['accompaniment']['has_work'] ?? false) === true;
 
+        $readiness = $this->readiness(
+            $academicYears,
+            $selectedAcademicYear,
+            $selectedYearClasses,
+            $hasSubjects,
+            $accompanimentOnly,
+            $entitlements->allows('classes') || $entitlements->allows('lessons'),
+        );
+
+        // Com a área EE/Inclusão ativa e nada começado (sem turmas, sem
+        // acompanhamentos), a frase do topo oferece também «Novo acompanhamento»:
+        // é a porta natural de quem não vai lecionar turmas. Só a quem o pode criar
+        // (as mesmas políticas do ecrã de destino). Não é um bloco: a chave só
+        // existe quando é verdade e o Painel dos outros não muda.
+        $newAccompaniment = $this->newAccompanimentDoor($teacher, $entitlements, $selectedYearClasses, $dashboard);
+
         return Inertia::render('Dashboard', [
             'teacherName' => $teacher->name,
-            'readiness' => $this->readiness(
-                $academicYears,
-                $selectedAcademicYear,
-                $selectedYearClasses,
-                $hasSubjects,
-                $accompanimentOnly,
-                $entitlements->allows('classes') || $entitlements->allows('lessons'),
-            ),
+            'readiness' => $newAccompaniment === null ? $readiness : [...$readiness, 'new_accompaniment' => $newAccompaniment],
             'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects, $accompanimentOnly),
             // O dia, a semana, a fila, o arrumado, as turmas e o período.
             'dashboard' => $dashboard,
         ]);
+    }
+
+    /**
+     * @param  Collection<int, SchoolClass>  $selectedYearClasses
+     * @param  array<string, mixed>  $dashboard
+     * @return array{label: string, href: string}|null
+     */
+    private function newAccompanimentDoor(User $teacher, Entitlements $entitlements, Collection $selectedYearClasses, array $dashboard): ?array
+    {
+        $glance = $dashboard['accompaniment'] ?? null;
+
+        if ($selectedYearClasses->isNotEmpty() || ! is_array($glance) || ($glance['has_work'] ?? true) !== false || ! $entitlements->allows('accompaniment')) {
+            return null;
+        }
+
+        $organization = app(CurrentOrganization::class)->get();
+
+        $mayCreate = Gate::forUser($teacher)->allows('createOwn', [Accompaniment::class, $organization])
+            || Gate::forUser($teacher)->allows('assign', [Accompaniment::class, $organization]);
+
+        return $mayCreate ? ['label' => 'Novo acompanhamento', 'href' => route('accompaniment.create', absolute: false)] : null;
     }
 
     /**
@@ -100,7 +132,7 @@ class DashboardController extends Controller
      * @param  Collection<int, AcademicYear>  $academicYears
      * @param  Collection<int, SchoolClass>  $selectedYearClasses  as turmas do professor no ano escolhido
      * @param  bool  $accompanimentOnly  vive dos acompanhamentos e não tem turmas neste ano: os passos de turma e de avaliação nunca são o seu «próximo passo», e o ano letivo não é porta dos blocos
-     * @return array{is_ready: bool, can_work: bool, prepare_year?: array{label: string, href: string}, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
+     * @return array{is_ready: bool, can_work: bool, has_class: bool, prepare_year?: array{label: string, href: string}, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
      */
     private function readiness(
         Collection $academicYears,
@@ -220,7 +252,12 @@ class DashboardController extends Controller
                         ? ($profileCta === null
                             ? 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'
                             : 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
-                        : ($profileCta === null ? 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.' : 'Crie ou reutilize um perfil para este ano.')),
+                        : match (true) {
+                            // Sem ano letivo não há onde criar um perfil — falta o ano, não a permissão.
+                            $selectedAcademicYear === null => 'Um perfil pertence a um ano letivo: primeiro o ano letivo.',
+                            $profileCta === null => 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.',
+                            default => 'Crie ou reutilize um perfil para este ano.',
+                        }),
                 'completed' => $hasAssessmentProfile,
                 'cta' => $profileCta,
             ],
@@ -272,6 +309,9 @@ class DashboardController extends Controller
 
         return [
             'is_ready' => $items->every(fn (array $item): bool => $item['completed']),
+            // O professor já tem turma neste ano: enquanto não tem, a lista fica
+            // no topo do Painel e os «Primeiros passos» (todos de turma) esperam.
+            'has_class' => $hasClass,
             // O que deixa os blocos de trabalho aparecer: há um ano letivo no
             // contexto. Sem turmas ou sem perfis, cada bloco mostra o seu
             // próprio estado vazio.

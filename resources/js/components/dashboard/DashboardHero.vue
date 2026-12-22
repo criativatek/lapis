@@ -15,6 +15,12 @@ const props = defineProps<{
     queue: QueueItem[];
     canOpenAssessments: boolean;
     canOpenRecords: boolean;
+    /** O próximo passo REAL da lista «Prepare o ano letivo» (o que ela mostra como «Próximo passo»), não uma página fixa. */
+    nextStep?: { label: string; href: string } | null;
+    /** Sem próximo passo para esta pessoa (é do responsável da organização): o que falta, dito pela própria lista. */
+    waitingFor?: string | null;
+    /** Área EE/Inclusão ativa, sem turmas nem acompanhamentos: a segunda porta da frase. */
+    newAccompaniment?: { label: string; href: string } | null;
 }>();
 
 const STORAGE_KEY = 'lapis.dashboard.pendencias';
@@ -112,7 +118,16 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
                  painel já dava não se perde: uma linha, sem cartão. -->
             <!-- Quem vive dos acompanhamentos e não tem turmas não é empurrado para criar uma. -->
             <p v-if="!data.context.has_classes && !data.accompaniment?.has_work" class="text-sm text-muted-foreground" data-testid="no-classes">
-                Ainda sem turmas neste ano letivo. <Link href="/classes" class="font-medium text-primary hover:underline">Crie a primeira turma</Link> para o painel começar a trabalhar por si.
+                Ainda sem turmas neste ano letivo.
+                <template v-if="nextStep">
+                    Próximo passo: <Link :href="nextStep.href" class="font-medium text-primary hover:underline" data-testid="hero-next-step">{{ nextStep.label }}</Link><template v-if="newAccompaniment">, ou <Link :href="newAccompaniment.href" class="font-medium text-primary hover:underline" data-testid="hero-new-accompaniment">{{ newAccompaniment.label }}</Link></template>.
+                </template>
+                <template v-else>
+                    <template v-if="waitingFor">{{ waitingFor }}</template>
+                    <template v-if="newAccompaniment">
+                        Pode já <Link :href="newAccompaniment.href" class="font-medium text-primary hover:underline" data-testid="hero-new-accompaniment">{{ newAccompaniment.label }}</Link>.
+                    </template>
+                </template>
             </p>
 
             <!-- Container queries: o número de colunas depende da largura do INVÓLUCRO

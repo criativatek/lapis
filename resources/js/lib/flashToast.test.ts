@@ -1,0 +1,44 @@
+import { router } from '@inertiajs/vue3';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'vue-sonner';
+import { initializeFlashToast } from './flashToast';
+
+let listener: ((event: Event) => void) | null = null;
+
+vi.mock('@inertiajs/vue3', () => ({
+    router: {
+        on: vi.fn((_name: string, callback: (event: Event) => void) => {
+            listener = callback;
+        }),
+        visit: vi.fn(),
+    },
+}));
+
+vi.mock('vue-sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() } }));
+
+function flash(toastData: unknown): void {
+    listener?.(new CustomEvent('flash', { detail: { flash: { toast: toastData } } }));
+}
+
+describe('flashToast', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        initializeFlashToast();
+    });
+
+    it('mostra a mensagem como sempre, sem ação', () => {
+        flash({ type: 'success', message: 'Guardado.' });
+
+        expect(toast.success).toHaveBeenCalledWith('Guardado.', undefined);
+    });
+
+    it('com ação, o aviso traz um botão que visita o destino', () => {
+        flash({ type: 'success', message: 'Ano letivo guardado.', action: { label: 'Seguinte: disciplinas →', href: '/subjects' } });
+
+        const options = vi.mocked(toast.success).mock.calls[0][1] as { action: { label: string; onClick: () => void } };
+        expect(options.action.label).toBe('Seguinte: disciplinas →');
+
+        options.action.onClick();
+        expect(router.visit).toHaveBeenCalledWith('/subjects');
+    });
+});

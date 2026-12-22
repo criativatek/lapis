@@ -25,6 +25,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.326.0] — 2026-12-21
+
+> **Primeiro contacto mais curto.** Da conta nova à primeira turma sem procurar nada: o Painel diz o próximo passo,
+> o primeiro ano letivo já nasce ativo, a primeira disciplina só pede o nome e a turma nova abre nos alunos. Sem
+> migrações, sem menus novos e sem campos obrigatórios novos.
+
+### Alterado
+- **Painel, ainda sem turma:** a lista «Prepare o ano letivo» sobe para o topo (antes só estava aí sem ano letivo), com
+  os passos «Para avaliar» recolhidos; o cartão «Primeiros passos» só aparece quando existe a primeira turma; a frase do
+  topo aponta para o próximo passo real da lista (ou diz o que falta, quando o passo é do responsável da organização)
+  em vez de levar sempre às turmas. Com a área EE/Inclusão ativa e sem turmas nem acompanhamentos, a frase oferece
+  também «Novo acompanhamento». Nenhum bloco novo: é a mesma lista noutra posição.
+- **«Peça ao responsável»:** o passo do perfil de avaliação deixa de o dizer a quem é o próprio responsável e só precisa
+  do ano letivo («Um perfil pertence a um ano letivo: primeiro o ano letivo.»).
+- **Ano letivo:** o primeiro ano da organização nasce «Ativo» (o seletor continua a permitir mudar; os seguintes nascem
+  em rascunho) e o formulário traz o ano escolar habitual como valores iniciais — 1 de setembro a 31 de agosto, dois
+  semestres separados no fim de janeiro, a confirmar com o calendário da escola. Ao guardar, enquanto não houver
+  disciplinas, o aviso oferece «Seguinte: disciplinas →». Os avisos podem agora trazer um botão de ação.
+- **Disciplinas:** o estado vazio tem «Adicionar a primeira disciplina», a página mostra a ajuda «Gerir disciplinas» e,
+  depois da primeira disciplina e enquanto não houver turmas, a ligação «Criar a primeira turma →». O código passa a ser
+  opcional: vazio, é gerado a partir do nome (PORT, EF, TIC…) e, havendo outro igual na organização, ganha um número
+  (PORT2). Os códigos existentes ficam como estão; editar sem mudar o código mantém-no e limpá-lo gera um novo.
+- **Menu:** «Estrutura do Ano Letivo» passa a «Ano letivo e disciplinas» (o mesmo item, a mesma página).
+- **Turma nova:** sem alunos, a secção abre com «Importar lista» e «Adicionar um a um»; «Adicionar aluno existente» só
+  aparece a quem já tem alunos a que recorrer; «Ativar turma» deixa de ser o botão em destaque; «Eliminar
+  definitivamente» passa para o menu ⋯; «Concluir» só aparece com alunos; e, enquanto a turma não tem alunos, o horário e
+  os grupos (Pro) ficam depois da inscrição.
+- **Conta nova:** nasce com a faixa «Atualizámos os Termos…» já dispensada, no mesmo momento em que se grava a aceitação.
+
+### Documentação
+- Artigos de ajuda «Gerir disciplinas», «Começar a utilizar o Lapispro», «Inscrever um aluno numa turma» e «Ciclo de
+  vida da turma» atualizados; `docs/academic-structure.md` com o novo rótulo.
+
 ## [0.325.0] — 2026-12-21
 
 > **Os relatórios impressos, em PDF e em Word deixam de ter falhas de paginação.**

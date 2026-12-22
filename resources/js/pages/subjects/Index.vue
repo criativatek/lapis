@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm } from '@inertiajs/vue3';
 import { BookPlus, Pencil, Trash2 } from '@lucide/vue';
 import { ref } from 'vue';
 import AcademicStructureTabs from '@/components/AcademicStructureTabs.vue';
+import ContextualHelp from '@/components/ContextualHelp.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -27,10 +28,18 @@ type Subject = {
     in_use: boolean;
 };
 
-defineProps<{
-    subjects: Subject[];
-    canManage: boolean;
-}>();
+withDefaults(
+    defineProps<{
+        subjects: Subject[];
+        canManage: boolean;
+        /** Pode criar turmas (política): a ligação «Criar a primeira turma» só se oferece a quem pode. */
+        canCreateClass?: boolean;
+        /** O professor já tem pelo menos uma turma: a ligação deixa de ser precisa. */
+        hasClasses?: boolean;
+        helpArticles?: { id: string; title: string; summary: string }[];
+    }>(),
+    { canCreateClass: false, hasClasses: false, helpArticles: () => [] },
+);
 
 const open = ref(false);
 const editing = ref<Subject | null>(null);
@@ -90,7 +99,15 @@ function destroy(subject: Subject): void {
             </Button>
         </div>
 
-        <EmptyState v-if="subjects.length === 0" title="Ainda não há disciplinas." />
+        <EmptyState
+            v-if="subjects.length === 0"
+            title="Ainda não há disciplinas."
+            :description="canManage ? 'Uma turma pertence sempre a uma disciplina. Basta o nome — o código é opcional.' : 'As disciplinas são criadas pelo responsável da organização.'"
+        >
+            <template v-if="canManage" #action>
+                <Button data-test="add-first-subject" @click="openCreate"><BookPlus class="size-4" /> Adicionar a primeira disciplina</Button>
+            </template>
+        </EmptyState>
 
         <TableShell v-else>
             <template #head>
@@ -126,16 +143,23 @@ function destroy(subject: Subject): void {
             </template>
         </TableShell>
 
+        <!-- O passo seguinte, só enquanto ainda não há turmas: apaga-se sozinho. -->
+        <p v-if="subjects.length > 0 && !hasClasses && canCreateClass" class="text-sm" data-test="next-step-class">
+            <Link href="/classes/create" class="inline-flex min-h-11 items-center font-medium text-primary hover:underline sm:min-h-9">Criar a primeira turma →</Link>
+        </p>
+
         <p v-if="canManage && subjects.some((subject) => subject.in_use)" class="text-xs text-muted-foreground">
             Uma disciplina que já está a ser utilizada por turmas, perfis de avaliação ou outros registos não pode ser eliminada.
         </p>
+
+        <ContextualHelp :articles="helpArticles" />
 
         <Dialog v-model:open="open">
             <DialogContent>
                 <form @submit.prevent="submit">
                     <DialogHeader>
                         <DialogTitle>{{ editing ? 'Editar disciplina' : 'Nova disciplina' }}</DialogTitle>
-                        <DialogDescription>Nome e código da disciplina.</DialogDescription>
+                        <DialogDescription>O nome chega. O código é opcional: se o deixar vazio, é gerado a partir do nome.</DialogDescription>
                     </DialogHeader>
 
                     <div class="grid gap-4 py-4">
@@ -145,7 +169,7 @@ function destroy(subject: Subject): void {
                             <InputError :message="form.errors.name" />
                         </div>
                         <div class="grid gap-2">
-                            <Label for="code">Código</Label>
+                            <Label for="code">Código (opcional)</Label>
                             <Input id="code" v-model="form.code" placeholder="Ex.: PT7" />
                             <InputError :message="form.errors.code" />
                         </div>

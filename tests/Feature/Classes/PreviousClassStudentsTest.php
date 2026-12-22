@@ -442,4 +442,20 @@ class PreviousClassStudentsTest extends TestCase
 
         $this->bring($target, $source, [])->assertSessionHasErrors('student_ulids');
     }
+
+    #[Test]
+    public function the_existing_student_search_is_offered_only_to_a_teacher_who_already_has_students(): void
+    {
+        $first = $this->makeClass('7.º A');
+
+        // Primeira turma, nenhum aluno em lado nenhum: a pesquisa seria uma caixa vazia.
+        $this->actingAs($this->teacher)->get("/classes/{$first->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canReuseStudents', false));
+
+        $this->enrol($first, 'Ana Costa', 3);
+        $second = $this->makeClass('7.º B');
+
+        $this->actingAs($this->teacher)->get("/classes/{$second->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('canReuseStudents', true));
+    }
 }

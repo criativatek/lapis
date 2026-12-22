@@ -32,12 +32,30 @@ const props = defineProps<{
      * necessários.
      */
     accompanimentOnly?: boolean;
+    /**
+     * Ainda sem turma: os passos «Para avaliar» (perfis) ficam recolhidos, com o
+     * mesmo padrão do acompanhamento — só interessam a quem já tem turma para avaliar.
+     */
+    collapseAssess?: boolean;
     /** Um ano letivo posterior a outro e ainda por preparar: leva à página «Preparar este ano letivo». */
     prepareYear?: { label: string; href: string } | null;
 }>();
 
-const mainItems = computed(() => (props.accompanimentOnly ? props.items.filter((item) => item.tier === 'essential') : props.items));
-const optionalItems = computed(() => (props.accompanimentOnly ? props.items.filter((item) => item.tier !== 'essential') : []));
+const mainItems = computed(() => {
+    if (props.accompanimentOnly) {
+        return props.items.filter((item) => item.tier === 'essential');
+    }
+
+    return props.collapseAssess ? props.items.filter((item) => item.tier !== 'assess') : props.items;
+});
+const optionalItems = computed(() => {
+    if (props.accompanimentOnly) {
+        return props.items.filter((item) => item.tier !== 'essential');
+    }
+
+    return props.collapseAssess ? props.items.filter((item) => item.tier === 'assess') : [];
+});
+const optionalLabel = computed(() => (props.accompanimentOnly ? 'Só se for lecionar turmas' : 'Para avaliar, mais tarde'));
 
 const emit = defineEmits<{ dismiss: [] }>();
 
@@ -106,13 +124,13 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
             </li>
         </ol>
 
-        <!-- Só para quem vive dos acompanhamentos: o que é de turmas fica recolhido e é opcional. -->
+        <!-- O que ainda não é preciso fica recolhido: para quem vive dos acompanhamentos, o que é de turmas; para quem ainda não tem turma, os perfis. -->
         <details v-if="optionalItems.length > 0" class="group mt-4 rounded-xl border border-dashed border-border p-4" data-testid="readiness-optional">
             <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium">
-                Só se for lecionar turmas
+                {{ optionalLabel }}
                 <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
             </summary>
-            <ol class="mt-3 space-y-3" aria-label="Só se for lecionar turmas">
+            <ol class="mt-3 space-y-3" :aria-label="optionalLabel">
                 <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                     <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                         <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />

@@ -35,7 +35,7 @@ type Period = {
  * ordem de cada um é uma propriedade do conjunto — mudar um de sequência mexe
  * nos outros. Isso é uma gravação em bloco, e continua a ser uma.
  */
-type YearData = {
+export type YearData = {
     label: string;
     starts_on: string;
     ends_on: string;

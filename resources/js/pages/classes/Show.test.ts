@@ -105,11 +105,12 @@ function option(version_id: number, label: string) {
     };
 }
 
-function mountPage(schoolClassOverrides: Record<string, unknown> = {}) {
+function mountPage(schoolClassOverrides: Record<string, unknown> = {}, extraProps: Record<string, unknown> = {}) {
     const props = baseProps();
     const wrapper = mount(Show, {
         props: {
             ...props,
+            ...extraProps,
             schoolClass: { ...props.schoolClass, ...schoolClassOverrides },
         },
     });
@@ -150,7 +151,8 @@ describe('classes/Show — enrollment quota (limit) error', () => {
     });
 
     it('renders the backend quota message once the enrollment form.errors.limit is set', async () => {
-        const wrapper = mountPage();
+        // Com alunos, o formulário de inscrição está à vista (numa turma vazia abre-se a pedido).
+        const wrapper = mountPage({}, { students: [student()] });
 
         enrollmentForm().errors.limit =
             'Atingiu o limite de 300 alunos ativos do seu plano. Os dados existentes são mantidos — para inscrever outro, reduza primeiro o número de alunos ativos.';
@@ -344,9 +346,10 @@ describe('classes/Show — Concluir no topo e no fim', () => {
         // Largura total em mobile, sem ficar fixo por cima da lista.
         expect(concluir[1].attributes('class') ?? '').toContain('w-full');
 
+        // Sem alunos não há nada a concluir: o botão só aparece quando a lista tem alunos.
         const empty = mountPage();
 
-        expect(empty.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(1);
+        expect(empty.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(0);
     });
 });
 
@@ -489,7 +492,10 @@ describe('classes/Show — eliminar turma em preparação', () => {
         });
         wrappers.push(eligible, notEligible);
 
-        expect(deleteButton(eligible)).toBeDefined();
+        // Vive no menu ⋯ (um gesto de distância), nunca como botão à vista.
+        expect(eligible.find('[data-test="class-more-actions"]').exists()).toBe(true);
+        expect(notEligible.find('[data-test="class-more-actions"]').exists()).toBe(false);
+        expect(deleteButton(eligible)).toBeUndefined();
         expect(deleteButton(notEligible)).toBeUndefined();
     });
 });
@@ -1044,15 +1050,28 @@ describe('classes/Show — aluno que já existe', () => {
         vi.unstubAllGlobals();
     });
 
-    it('offers «Adicionar aluno existente» in a class that is not a support class', () => {
-        const wrapper = mountPage({ is_support_class: false });
+    it('offers «Adicionar aluno existente» to a teacher who already has students', () => {
+        const wrapper = mountPage({ is_support_class: false }, { students: [student()], canReuseStudents: true });
+
+        expect(wrapper.text()).toContain('Adicionar aluno existente');
+    });
+
+    it('does not offer the empty search to a teacher with no students to reuse', () => {
+        const wrapper = mountPage({ is_support_class: false }, { students: [student()], canReuseStudents: false });
+
+        expect(wrapper.text()).not.toContain('Adicionar aluno existente');
+        expect(wrapper.text()).not.toContain('Aluno ainda não existe no Lapispro?');
+    });
+
+    it('keeps the search in a support class, which lives on it', () => {
+        const wrapper = mountPage({ is_support_class: true }, { canReuseStudents: false });
 
         expect(wrapper.text()).toContain('Adicionar aluno existente');
     });
 
     it('creates the student straight away when no similar one exists', async () => {
         vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) }));
-        const wrapper = mountPage();
+        const wrapper = mountPage({}, { students: [student()] });
 
         enrollmentForm().name = 'Rita Nova';
         await wrapper.find('form[class*="sm:grid-cols"]').trigger('submit');
@@ -1064,7 +1083,7 @@ describe('classes/Show — aluno que já existe', () => {
     it('asks first when a similar student exists, and does not create until the teacher decides', async () => {
         const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [candidate] }) });
         vi.stubGlobal('fetch', fetchMock);
-        const wrapper = mountPage();
+        const wrapper = mountPage({}, { students: [student()] });
 
         enrollmentForm().name = 'Maria Silva';
         await wrapper.find('form[class*="sm:grid-cols"]').trigger('submit');
@@ -1075,5 +1094,76 @@ describe('classes/Show — aluno que já existe', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Maria Silva' });
         expect(enrollmentForm().post).not.toHaveBeenCalled();
         expect(document.body.textContent).toContain('Já existe um aluno parecido');
+    });
+});
+
+/**
+ * Turma nova: a inscrição de alunos vem primeiro, com duas portas, e o resto da
+ * página espera por eles.
+ */
+describe('classes/Show — turma ainda sem alunos', () => {
+    it('opens the students section with the two doors and nothing else in front', () => {
+        const wrapper = mountPage({ status: 'preparation' });
+        const empty = wrapper.get('[data-test="roster-empty"]');
+
+        expect(empty.text()).toContain('Esta turma ainda não tem alunos.');
+        expect(empty.get('[data-test="roster-import"]').text()).toContain('Importar lista');
+        expect(empty.get('[data-test="roster-add-one"]').text()).toContain('Adicionar um a um');
+        // Nem o formulário nem a pesquisa de existentes antes de escolher.
+        expect(wrapper.find('form[class*="sm:grid-cols"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Adicionar aluno existente');
+        // Nem «Concluir», nem «Importar lista» repetido no cabeçalho da secção.
+        expect(wrapper.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(0);
+        expect(wrapper.findAll('button').filter((b) => b.text().includes('Importar lista'))).toHaveLength(1);
+    });
+
+    it('«Adicionar um a um» unfolds the existing enrolment form', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.get('[data-test="roster-add-one"]').trigger('click');
+
+        expect(wrapper.find('[data-test="roster-empty"]').exists()).toBe(false);
+        expect(wrapper.find('form[class*="sm:grid-cols"]').exists()).toBe(true);
+    });
+
+    it('«Importar lista» opens the existing import dialog', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.get('[data-test="roster-import"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        expect(document.body.textContent).toContain('Importar lista de turma');
+    });
+
+    it('puts the enrolment in front of the schedule and the groups only while the class is empty', () => {
+        const slots = [{ ulid: 's1', day_of_week: 1, starts_at: '08:30', ends_at: '10:00', class_group_label: null }];
+        const extra = { recurringLessonSlots: slots, classGroups: [] };
+
+        // A ordem é a da própria estrutura, não só a do olho: é a que o teclado e o leitor de ecrã seguem.
+        const studentsFirst = (wrapper: ReturnType<typeof mountPage>): boolean => {
+            const html = wrapper.get('[data-test="class-setup-blocks"]').html();
+
+            return html.indexOf('add-students-section') < html.indexOf('id="horario"');
+        };
+
+        expect(studentsFirst(mountPage({}, extra))).toBe(true);
+        expect(studentsFirst(mountPage({}, { ...extra, students: [student()] }))).toBe(false);
+    });
+
+    it('keeps the enrolment where it is after the first student, until the page is opened again', async () => {
+        const slots = [{ ulid: 's1', day_of_week: 1, starts_at: '08:30', ends_at: '10:00', class_group_label: null }];
+        const wrapper = mountPage({}, { recurringLessonSlots: slots, classGroups: [] });
+
+        await wrapper.setProps({ students: [student()] } as never);
+
+        const html = wrapper.get('[data-test="class-setup-blocks"]').html();
+        expect(html.indexOf('add-students-section')).toBeLessThan(html.indexOf('id="horario"'));
+    });
+
+    it('«Ativar turma» is no longer the highlighted action', () => {
+        const wrapper = mountPage({ status: 'preparation' });
+        const activate = wrapper.findAll('button').find((button) => button.text() === 'Ativar turma');
+
+        expect(activate?.attributes('data-variant')).toBe('outline');
     });
 });
