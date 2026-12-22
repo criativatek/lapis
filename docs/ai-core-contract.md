@@ -287,6 +287,17 @@ período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`) —, verificado no ser
 dele nada é enviado: com um ou dois alunos, a média da turma é o resultado de um
 aluno.
 
+**Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
+conduta de um aluno concreto, com a observação livre do professor: não é
+reescrevível no relatório individual (`SectionCatalogue::NOT_REWRITABLE_IN`,
+`isRewritableIn`), por decisão do responsável de 22/12/2026. No relatório de turma
+descreve a turma e continua reescrevível. A decisão não se estende a outras secções.
+
+**Mensagem de informação insuficiente.** Quando um portão de evidência recusa, a
+mensagem é «A informação disponível para esta análise é insuficiente.» Nunca diz
+que não há registos: podem existir registos e medidas, visíveis na página, que
+nenhum contexto de IA pode conter nem contar.
+
 **Secção «Alunos que requerem acompanhamento particular».** Compõe a nota livre do
 professor sobre um aluno concreto, ligada ao nome: não é reescrevível
 (`SectionCatalogue::NOT_REWRITABLE`), pela mesma razão que a cronologia dos

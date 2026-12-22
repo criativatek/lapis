@@ -154,7 +154,7 @@ class ReportWritingAssistant
 
         $key = SectionKey::tryFrom($section->key);
 
-        if ($key === null || ! SectionCatalogue::isRewritable($key)) {
+        if ($key === null || ! SectionCatalogue::isRewritableIn($report->type, $key)) {
             return false;
         }
 

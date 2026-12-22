@@ -660,7 +660,7 @@ watch(
                     </button>
                     <AiTextPrivacyNotice
                         :findings="incidentPrivacy.findings.value"
-                        notice="O texto é reescrito por inteligência artificial. Os nomes dos alunos da turma que a aplicação reconhece são substituídos antes do envio e repostos na sugestão; números, datas e horas não são enviados. Informação de saúde ou de outra natureza sensível não é enviada: se o texto a contiver, o pedido é recusado."
+                        notice="O texto é reescrito por inteligência artificial. Os nomes dos alunos da turma que a aplicação reconhece são substituídos antes do envio e repostos na sugestão; números, datas e horas escritos com algarismos não são enviados. Antes do envio, o texto é verificado: se contiver termos de saúde ou de outra natureza sensível que a aplicação reconheça, o pedido é recusado. A verificação não reconhece todas as formulações — reveja o texto antes de pedir."
                         action-label="Aperfeiçoar mesmo assim"
                         @edit="incidentPrivacy.edit()"
                         @proceed="incidentPrivacy.proceed()"

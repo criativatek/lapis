@@ -12,6 +12,7 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\Report;
 use App\Models\ReportSection;
+use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
@@ -952,5 +953,51 @@ class WritingAssistantTest extends TestCase
         $this->rewrite($report, $section);
 
         $this->assertStringContainsString('oralidade', (string) $this->engine->lastRequest()?->content);
+    }
+
+    /**
+     * «Comportamento e atitude» no relatório INDIVIDUAL é um juízo sobre a conduta
+     * de um aluno concreto: nunca é oferecido à reescrita nem chega ao motor. A
+     * edição manual continua integral. No relatório de turma a mesma secção
+     * descreve a turma e continua reescrevível (decisão só para o individual).
+     */
+    #[Test]
+    public function the_behaviour_section_of_an_individual_report_is_never_rewritten_but_stays_editable(): void
+    {
+        $this->assertFalse(SectionCatalogue::isRewritableIn(ReportType::Student, SectionKey::BehaviourAttitude));
+        $this->assertTrue(SectionCatalogue::isRewritableIn(ReportType::SchoolClass, SectionKey::BehaviourAttitude));
+        $this->assertNotContains(SectionKey::BehaviourAttitude->value, SectionCatalogue::rewritableKeysFor(ReportType::Student));
+        $this->assertContains(SectionKey::BehaviourAttitude->value, SectionCatalogue::rewritableKeysFor(ReportType::SchoolClass));
+
+        $report = $this->asTenant(fn (): Report => app(CreateReport::class)->forStudent(
+            enrollment: $this->schoolClass()->activeEnrollments()->orderBy('class_number')->firstOrFail(),
+            author: $this->teacher,
+            period: $this->period(),
+            sectionKeys: [SectionKey::StudentIdentification->value, SectionKey::BehaviourAttitude->value],
+        ));
+        $section = $this->sectionWith($report, 'Revela empenho e participa com regularidade nas atividades.', SectionKey::BehaviourAttitude);
+
+        $this->asTenant(function () use ($report, $section): void {
+            $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+        });
+
+        $this->rewrite($report, $section);
+
+        $this->assertNull($this->suggestion());
+        $this->assertNull($this->engine->lastRequest());
+
+        // A edição manual não muda.
+        $this->actingAs($this->teacher)
+            ->put("/reports/{$report->ulid}/seccoes/{$section->ulid}", ['body' => 'Texto escrito à mão pelo professor.'])
+            ->assertRedirect();
+        $this->assertSame('Texto escrito à mão pelo professor.', $this->asTenant(fn () => $section->fresh()->body));
+
+        // O mesmo texto no relatório de turma continua a poder ser aperfeiçoado.
+        $classReport = $this->report();
+        $classSection = $this->sectionWith($classReport, 'A turma revela empenho e participa com regularidade.', SectionKey::BehaviourAttitude);
+
+        $this->asTenant(function () use ($classReport, $classSection): void {
+            $this->assertTrue(app(ReportWritingAssistant::class)->mayRewrite($classReport->fresh(), $classSection->fresh()));
+        });
     }
 }
