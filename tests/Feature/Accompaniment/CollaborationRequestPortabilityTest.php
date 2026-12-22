@@ -335,7 +335,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $upload = $this->backupUpload($this->owner, $this->personal);
         $backup = $this->backupJson($upload);
 
-        $this->assertSame(54, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(55, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
 
         $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);

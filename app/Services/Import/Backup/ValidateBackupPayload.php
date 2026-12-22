@@ -14,6 +14,7 @@ use App\Models\ClassificationStatus;
 use App\Models\ClassNotebookEntry;
 use App\Models\ClassStatus;
 use App\Models\DisciplinarySeverity;
+use App\Models\EducationLevel;
 use App\Models\EnrollmentStatus;
 use App\Models\EvaluationAdaptationCode;
 use App\Models\EvidenceKind;
@@ -149,7 +150,7 @@ class ValidateBackupPayload
             // did not fit in what this importer reads. The preview says so; it is not an error.
             'evaluation_sheets_omitted' => ($decoded['evaluation_sheets_omitted'] ?? false) === true,
 
-            'academic_years' => $this->whitelistRows($decoded, 'academic_years', ['ulid', 'label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code'], function (array $row) use (&$rowIssues): ?array {
+            'academic_years' => $this->whitelistRows($decoded, 'academic_years', ['ulid', 'label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code', 'education_level', 'institution_name'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validAcademicYearRow($row, $rowIssues);
             }),
             'subjects' => $this->whitelistRows($decoded, 'subjects', ['ulid', 'name', 'code'], function (array $row) use (&$rowIssues): ?array {
@@ -323,6 +324,10 @@ class ValidateBackupPayload
         // Schema v36 (E13, EE10) — the exporter's own individual goals, with their
         // observations and reviews. Absent in a backup ≤35: zero rows, never an error.
         $canonical['student_goals'] = app(ValidateStudentGoalRows::class)->validate($decoded, $rowIssues);
+
+        // Schema v55 (ensino superior, experimental) — regimes, components, scores, improvements and
+        // exam attempts of the higher education units. Absent in a backup ≤54: zero rows, never an error.
+        $canonical = [...$canonical, ...app(ValidateHigherEducationRows::class)->validate($decoded, $rowIssues)];
 
         // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their marks
         // on the system set. Absent in a backup ≤36: zero rows, never an error.
@@ -843,6 +848,10 @@ class ValidateBackupPayload
             || ! is_string($row['country_code'] ?? null) || mb_strlen($row['country_code']) !== 2
             || ! (is_string($row['region_code'] ?? null) || ($row['region_code'] ?? null) === null)
             || (is_string($row['region_code'] ?? null) && mb_strlen($row['region_code']) > 8)
+            // Schema v55 — absent in a backup ≤54 (a school year); present, it is a known level
+            // and an institution name that fits the column.
+            || (array_key_exists('education_level', $row) && ($row['education_level'] === null || EducationLevel::tryFrom((string) $row['education_level']) === null))
+            || ! (($row['institution_name'] ?? null) === null || (is_string($row['institution_name']) && mb_strlen($row['institution_name']) <= 160))
         ) {
             $rowIssues[] = ['domain' => 'academic_years', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Campos obrigatórios em falta ou inválidos.')];
 
@@ -852,6 +861,9 @@ class ValidateBackupPayload
         return [
             'ulid' => $ulid, 'label' => $row['label'], 'starts_on' => $row['starts_on'], 'ends_on' => $row['ends_on'],
             'status' => $row['status'], 'country_code' => $row['country_code'], 'region_code' => $row['region_code'] ?? null,
+            // Schema v55 — `null` when the file does not say (a backup ≤54): it restores as a school year.
+            'education_level' => $row['education_level'] ?? null,
+            'institution_name' => is_string($row['institution_name'] ?? null) && $row['institution_name'] !== '' ? $row['institution_name'] : null,
         ];
     }
 

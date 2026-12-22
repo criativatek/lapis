@@ -314,6 +314,11 @@ class GenerateDataExport
         // observations and reviews they recorded (StudentGoalBackupRows).
         $studentGoalRows = app(StudentGoalBackupRows::class)->for($user);
 
+        // Schema v55 (ensino superior, experimental) — regimes, provas, classificações, melhorias e
+        // tentativas de exame das turmas do exportador. SEMPRE, haja ou não a capacidade
+        // `higher_education`: revogá-la fecha a área, os dados ficam e a cópia leva-os.
+        $higherEducationRows = app(HigherEducationBackupRows::class)->for($classes, $enrollments);
+
         // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their
         // favourites/hidden marks on the system set (DiaryTagBackupRows).
         $diaryTagRows = app(DiaryTagBackupRows::class)->for($user);
@@ -665,11 +670,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows);
             $sheetBlocks = [];
         }
 
@@ -1783,6 +1788,8 @@ class GenerateDataExport
             'ulid' => $year->ulid, 'label' => $year->label,
             'starts_on' => $year->starts_on->toDateString(), 'ends_on' => $year->ends_on->toDateString(),
             'status' => $year->status->value, 'country_code' => $year->country_code, 'region_code' => $year->region_code,
+            // Schema v55 — o nível e a instituição: um ano do superior volta como superior.
+            'education_level' => $year->education_level->value, 'institution_name' => $year->institution_name,
         ];
     }
 
@@ -3020,6 +3027,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
      * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
+     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>}  $higherEducationRows  schema v55: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
@@ -3080,6 +3088,7 @@ class GenerateDataExport
         array $collaborationRequestRows = [],
         ?array $resourceRows = null,
         array $directCollaborationRows = [],
+        array $higherEducationRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3144,6 +3153,11 @@ class GenerateDataExport
                 'direct_collaboration_requests',
                 'pedagogical_resources',
                 'pedagogical_resource_links',
+                'higher_education_regimes',
+                'higher_education_components',
+                'higher_education_component_scores',
+                'higher_education_improvements',
+                'higher_education_exam_attempts',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3270,6 +3284,12 @@ class GenerateDataExport
             // Schema v36 (E13, EE10) — the exporter's own individual goals, anchored on the
             // accompaniments above. Restorable only into a PERSONAL organization, same account.
             'student_goals' => $studentGoalRows,
+            // Schema v55 (ensino superior, experimental) — todos os dados, haja ou não a capacidade.
+            'higher_education_regimes' => $higherEducationRows['regimes'] ?? [],
+            'higher_education_components' => $higherEducationRows['components'] ?? [],
+            'higher_education_component_scores' => $higherEducationRows['scores'] ?? [],
+            'higher_education_improvements' => $higherEducationRows['improvements'] ?? [],
+            'higher_education_exam_attempts' => $higherEducationRows['attempts'] ?? [],
             // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],

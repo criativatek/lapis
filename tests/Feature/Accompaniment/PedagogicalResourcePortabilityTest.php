@@ -172,8 +172,8 @@ class PedagogicalResourcePortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(54, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(54, $backup['schema_version']);
+        $this->assertSame(55, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(55, $backup['schema_version']);
         $this->assertContains('pedagogical_resources', $backup['capabilities']);
         $this->assertContains('pedagogical_resource_links', $backup['capabilities']);
 

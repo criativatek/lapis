@@ -112,6 +112,7 @@ class BuildImportPlan
         private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
+        private readonly BuildHigherEducationPlan $higherEducationPlan,
     ) {}
 
     /**
@@ -301,6 +302,11 @@ class BuildImportPlan
             collect([...$records['rows']['interventions'], ...$accompaniments['rows']['accompaniment_measures']])->keyBy('ulid'),
         );
 
+        // Schema v55 (ensino superior, experimental) — the regime, components, scores, improvements
+        // and exam attempts of the higher education units: needs the classes and the enrolments
+        // classified above. Never asks for the capability: revoking it closes the area, not the data.
+        $higherEducation = $this->higherEducationPlan->build($canonical, $destination, $actor, $classesByUlid, $enrollmentsByUlid);
+
         // Schema v53 (E17, P2) — the reading anchors of the measures: needs the measures, the moments
         // and the domains classified above, and the enrolments whose values it carries.
         $readingAnchors = $this->readingAnchorsPlan->build(
@@ -432,6 +438,7 @@ class BuildImportPlan
             $resultsAnalysisNotes['rows'],
             $instrumentStudentComments['rows'],
             $adaptationExceptions['rows'],
+            $higherEducation['rows'],
             $readingAnchors['rows'],
             $classNotebookEntries['rows'],
             $accompaniments['rows'],
@@ -713,7 +720,10 @@ class BuildImportPlan
             $existing = $lookups['existing']->get($row['ulid']);
             $match = $existing ?? $existingByLabel->get($row['label']);
             $diverges = $match !== null && ($match->label !== $row['label'] || $match->starts_on->toDateString() !== $row['starts_on']
-                || $match->ends_on->toDateString() !== $row['ends_on'] || $match->status->value !== $row['status']);
+                || $match->ends_on->toDateString() !== $row['ends_on'] || $match->status->value !== $row['status']
+                // Schema v55: only when the file says its level (a backup ≤54 is silent, never a divergence).
+                || (($row['education_level'] ?? null) !== null
+                    && ($match->education_level->value !== $row['education_level'] || $match->institution_name !== ($row['institution_name'] ?? null))));
 
             if ($existing !== null || ($lookups['elsewhere']->has($row['ulid']) && $match !== null)) {
                 return ['ulid' => $row['ulid'], 'label' => $row['label'], 'classification' => $diverges ? 'conflict' : 'existing',
@@ -729,6 +739,7 @@ class BuildImportPlan
                 'ulid' => $row['ulid'], 'label' => $row['label'], 'classification' => 'new', 'reason' => null,
                 'starts_on' => $row['starts_on'], 'ends_on' => $row['ends_on'], 'status' => $row['status'],
                 'country_code' => $row['country_code'], 'region_code' => $row['region_code'],
+                'education_level' => $row['education_level'] ?? null, 'institution_name' => $row['institution_name'] ?? null,
             ];
 
             if ($lookups['elsewhere']->has($row['ulid'])) {

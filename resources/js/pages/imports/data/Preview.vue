@@ -229,6 +229,28 @@ const domainGroups: {
             { key: 'lesson_attendances', label: 'Assiduidade' },
         ],
     },
+    {
+        title: 'Ensino Superior',
+        domains: [
+            {
+                key: 'higher_education_regimes',
+                label: 'Regimes de avaliação',
+            },
+            { key: 'higher_education_components', label: 'Provas' },
+            {
+                key: 'higher_education_component_scores',
+                label: 'Classificações das provas',
+            },
+            {
+                key: 'higher_education_improvements',
+                label: 'Melhorias de nota',
+            },
+            {
+                key: 'higher_education_exam_attempts',
+                label: 'Tentativas de exame',
+            },
+        ],
+    },
 ];
 
 const summaryGroups: {
@@ -368,6 +390,28 @@ const summaryGroups: {
             { key: 'lesson_plans_created', label: 'Planificações de aula' },
             { key: 'lesson_reminders_created', label: 'Lembretes pessoais' },
             { key: 'lesson_attendances_created', label: 'Assiduidade' },
+        ],
+    },
+    {
+        title: 'Ensino Superior',
+        items: [
+            {
+                key: 'higher_education_regimes_created',
+                label: 'Regimes de avaliação',
+            },
+            { key: 'higher_education_components_created', label: 'Provas' },
+            {
+                key: 'higher_education_component_scores_created',
+                label: 'Classificações das provas',
+            },
+            {
+                key: 'higher_education_improvements_created',
+                label: 'Melhorias de nota',
+            },
+            {
+                key: 'higher_education_exam_attempts_created',
+                label: 'Tentativas de exame',
+            },
         ],
     },
     {
