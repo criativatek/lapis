@@ -59,7 +59,7 @@ class HigherEducationBackupTest extends TestCase
 
     /**
      * A higher education year with a unit: a regime of two tests (50 % + 50 %), four students, scores
-     * (a miss, an alternative with portfolio points, decimals 9.49 / 9.50), improvements (0 and 0.30)
+     * (a miss, an alternative with portfolio points, decimals 9.49 / 9.50), improvements (0, 0.30 and 0)
      * and several exam attempts (several of them approved) — plus a school class in a school year.
      *
      * @return array{class: SchoolClass, other: SchoolClass}
@@ -95,6 +95,9 @@ class HigherEducationBackupTest extends TestCase
             $record($second, $d, '7.99', 'recorded');
             HigherEducationImprovement::create(['class_id' => $class->id, 'enrollment_id' => $a->id, 'value' => '0.00', 'justification' => 'Justificação fictícia de zero.', 'recorded_by' => $teacher->id]);
             HigherEducationImprovement::create(['class_id' => $class->id, 'enrollment_id' => $c->id, 'value' => '0.30', 'justification' => 'Justificação fictícia.', 'recorded_by' => $teacher->id]);
+            // D: 9.495 with no improvement would stay open; registering 0 sends D to the exam, where
+            // two approved attempts with different grades leave the outcome to the teacher.
+            HigherEducationImprovement::create(['class_id' => $class->id, 'enrollment_id' => $d->id, 'value' => '0.00', 'justification' => 'Justificação fictícia de zero para D.', 'recorded_by' => $teacher->id]);
 
             $attempt = function (Enrollment $enrollment, string $season, ?string $takenOn, ?string $score, string $status) use ($class, $teacher): void {
                 $this->travel(1)->minutes();
@@ -280,7 +283,7 @@ class HigherEducationBackupTest extends TestCase
         $this->assertCount(2, $backup['higher_education_regimes']);
         $this->assertCount(3, $backup['higher_education_components']);
         $this->assertCount(9, $backup['higher_education_component_scores']);
-        $this->assertCount(2, $backup['higher_education_improvements']);
+        $this->assertCount(3, $backup['higher_education_improvements']);
         $this->assertCount(5, $backup['higher_education_exam_attempts']);
 
         $scores = collect($backup['higher_education_component_scores']);
@@ -332,6 +335,15 @@ class HigherEducationBackupTest extends TestCase
         $this->assertSame(['0.30', 'Justificação fictícia.'], $after['students'][2]['improvement']);
         $this->assertCount(2, $after['students'][1]['attempts']);
         $this->assertSame(['normal', 'absent'], [$after['students'][1]['attempts'][0][0], $after['students'][1]['attempts'][0][3]]);
+
+        // The calculated outcome, not only the stored values: the scenario reaches the teacher's
+        // decision (two approved attempts with different grades) and approvals by exam, among them
+        // one after a missed normal season — identical after the restore.
+        $examStates = collect($after['results'])->pluck('exam_state')->all();
+        $this->assertContains('teacher_decision', $examStates);
+        $this->assertContains('approved', $examStates);
+        $this->assertSame(collect($before['results'])->pluck('exam_state')->all(), $examStates);
+        $this->assertSame(collect($before['results'])->pluck('simulated_final')->all(), collect($after['results'])->pluck('simulated_final')->all());
 
         // The file's recorder is a person of ANOTHER account: nothing is attributed to the one that restores.
         $this->assertSame(0, $this->inTenant($destination, fn (): int => HigherEducationComponentScore::query()->whereNotNull('recorded_by')->count()));
