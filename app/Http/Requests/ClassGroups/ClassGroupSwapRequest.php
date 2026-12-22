@@ -36,10 +36,10 @@ class ClassGroupSwapRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'first_enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'first_enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool())],
             'second_enrollment_id' => [
                 'required', 'integer', 'different:first_enrollment_id',
-                new BelongsToCurrentOrganization(Enrollment::class),
+                new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool()),
             ],
             'effective_from' => ['required', 'date_format:Y-m-d'],
         ];

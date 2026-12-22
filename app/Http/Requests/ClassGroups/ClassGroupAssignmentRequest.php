@@ -41,7 +41,7 @@ class ClassGroupAssignmentRequest extends FormRequest
         return [
             'assignments' => ['present', 'array', 'max:500'],
             'assignments.*.enrollment_id' => [
-                'required', 'integer', new BelongsToCurrentOrganization(Enrollment::class),
+                'required', 'integer', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool()),
             ],
             'assignments.*.class_group_id' => [
                 'required', 'integer', new BelongsToCurrentOrganization(ClassGroup::class),

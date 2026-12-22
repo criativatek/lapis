@@ -76,7 +76,7 @@ class TimetableImportConfirmRequest extends FormRequest
             // read exclusively to phrase the closing message.
             'unassociated_count' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'rows' => ['required', 'array', 'min:1'],
-            'rows.*.class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'rows.*.class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool())],
             'rows.*.day_of_week' => ['required', 'integer', 'between:1,7'],
             'rows.*.starts_at' => ['required', 'date_format:H:i'],
             'rows.*.ends_at' => ['required', 'date_format:H:i', 'after:rows.*.starts_at'],

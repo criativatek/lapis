@@ -44,7 +44,7 @@ class ClassGroupMoveRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool())],
             'class_group_id' => ['nullable', 'integer', new BelongsToCurrentOrganization(ClassGroup::class)],
             'effective_from' => ['required', 'date_format:Y-m-d'],
         ];

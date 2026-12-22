@@ -79,7 +79,7 @@ class CorrectionImportController extends Controller
         $extensions = $this->registry->acceptedExtensions();
 
         $data = $request->validate([
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool())],
             'source' => ['required', 'string', 'in:'.implode(',', array_map(
                 fn (CorrectionGridSource $source): string => $source->value,
                 $this->registry->supportedSources(),

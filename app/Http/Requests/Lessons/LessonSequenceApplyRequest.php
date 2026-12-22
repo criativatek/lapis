@@ -36,7 +36,7 @@ class LessonSequenceApplyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool())],
             'class_group_id' => ['nullable', 'integer'],
             // Um dia do calendário, no fuso da aplicação — nunca um instante.
             'from' => ['required', 'date_format:Y-m-d'],

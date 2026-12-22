@@ -59,7 +59,7 @@ class RecordExternalSubjectResultRequest extends FormRequest
         $versionId = $schoolClass instanceof SchoolClass ? $schoolClass->assessment_profile_version_id : null;
 
         return [
-            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool())],
             'origin' => ['required', 'string', 'max:64'],
             'recorded_on' => ['required', 'date_format:Y-m-d'],
             'period_id' => [

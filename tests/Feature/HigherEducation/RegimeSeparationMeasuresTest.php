@@ -157,7 +157,7 @@ class RegimeSeparationMeasuresTest extends TestCase
 
         $this->assertNotEmpty($facts);
         $this->assertTrue($facts[0]['exceptions_withheld'], 'A UC não é turma da escola: não conta como «leciona».');
-        $this->assertNotNull($measure->id);
+        $this->assertSame('RELATORIO-UC', $measure->title);
     }
 
     #[Test]

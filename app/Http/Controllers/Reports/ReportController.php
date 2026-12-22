@@ -323,7 +323,7 @@ class ReportController extends Controller
                     strict: true,
                 )),
                 'nullable',
-                new BelongsToCurrentOrganization(SchoolClass::class),
+                new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool()),
             ],
             'academic_year_id' => ['nullable', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
             // §21: the filters a Registos report is built with.
@@ -336,9 +336,9 @@ class ReportController extends Controller
             // teacher may actually use, so a ulid from elsewhere is ignored
             // rather than trusted.
             'template' => ['nullable', 'string', 'max:40'],
-            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
-            'enrollment_id' => ['nullable', new BelongsToCurrentOrganization(Enrollment::class)],
-            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class, 'id', fn ($query) => $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id')))],
+            'enrollment_id' => ['nullable', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool())],
+            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class, 'id', fn ($query) => $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))],
             // M5: a versão de um momento consolidado em que o relatório se apoia (o `ulid`).
             'moment' => ['nullable', 'string', 'max:40'],
             'tone' => ['nullable', Rule::enum(ReportTone::class)],
@@ -815,7 +815,7 @@ class ReportController extends Controller
             // §57: the students the teacher flagged. Listing them is one
             // decision; letting the document name them is a separate one.
             'teacher_input.students_requiring_attention' => ['nullable', 'array'],
-            'teacher_input.students_requiring_attention.*.enrollment_id' => ['required', new BelongsToCurrentOrganization(Enrollment::class)],
+            'teacher_input.students_requiring_attention.*.enrollment_id' => ['required', new BelongsToCurrentOrganization(Enrollment::class, 'id', fn ($query) => $query->inSchool())],
             'teacher_input.students_requiring_attention.*.note' => ['nullable', 'string', 'max:500'],
             'name_students' => ['sometimes', 'boolean'],
             // §50: revisable while the report is a draft. The policy above

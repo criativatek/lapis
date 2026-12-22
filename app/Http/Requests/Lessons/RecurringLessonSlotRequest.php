@@ -55,7 +55,7 @@ class RecurringLessonSlotRequest extends FormRequest
         }
 
         return [
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool())],
             // «Participantes»: NULL é a turma inteira, e é o que todos os
             // tempos já existentes dizem — nenhum backfill, nenhum professor
             // tem de rever o horário que já configurou (§22 do briefing).

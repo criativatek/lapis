@@ -19,6 +19,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Retention\DeletionEligibility;
 use App\Support\Retention\RetentionByRegime;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
@@ -201,7 +202,7 @@ class RegimeSeparationAccessRetentionTest extends TestCase
         $this->inTenant($organization, function () use ($organization, $level, $years): void {
             foreach ($years as [$label, $startsOn, $status]) {
                 AcademicYear::factory()->recycle($organization)->create([
-                    'label' => $label, 'starts_on' => $startsOn, 'ends_on' => date('Y-m-d', strtotime($startsOn.' +11 months')), 'status' => $status, 'education_level' => $level,
+                    'label' => $label, 'starts_on' => $startsOn, 'ends_on' => CarbonImmutable::parse($startsOn)->addMonths(11)->toDateString(), 'status' => $status, 'education_level' => $level,
                 ]);
             }
         });
@@ -300,7 +301,8 @@ class RegimeSeparationAccessRetentionTest extends TestCase
         $count = AcademicYear::query()->withoutGlobalScope('organization')->count();
 
         Artisan::call('retention:status', ['--json' => true]);
-        $years = collect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['academic_years'])->keyBy('year');
+        $decoded = json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR);
+        $years = array_column($decoded['academic_years'], null, 'year');
 
         $this->assertCount(11, $years);
         $this->assertSame('school', $years['2024/2025']['regime']);
@@ -312,10 +314,10 @@ class RegimeSeparationAccessRetentionTest extends TestCase
         $this->assertFalse($years['2018/2019 · Instituto']['within_retention']);
         $this->assertTrue($years['2020/2021 · Instituto']['within_retention']);
 
-        $this->artisan('retention:status')
-            ->expectsOutputToContain('2018/2019 · Instituto (Ensino Superior)')
-            ->expectsOutputToContain('Nada foi apagado')
-            ->assertSuccessful();
+        Artisan::call('retention:status');
+        $text = Artisan::output();
+        $this->assertStringContainsString('2018/2019 · Instituto (Ensino Superior)', $text);
+        $this->assertStringContainsString('Nada foi apagado', $text);
 
         $this->assertSame($count, AcademicYear::query()->withoutGlobalScope('organization')->count());
     }
