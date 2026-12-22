@@ -28,6 +28,7 @@ use App\Services\SubjectCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -110,7 +111,18 @@ class HigherEducationController extends Controller
     public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service): RedirectResponse
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
-        $service->enrollNew($class, ['name' => $request->validated('name'), 'school_number' => $request->validated('number')]);
+        $number = trim((string) $request->validated('number'));
+
+        // O mesmo número já inscrito nesta UC é o mesmo estudante ou um conflito: nunca uma ficha nova.
+        if ($number !== '') {
+            $taken = $class->enrollments()->with('student.identity')->get()
+                ->contains(fn ($enrollment): bool => mb_strtolower(trim((string) $enrollment->student?->identity?->school_number)) === mb_strtolower($number));
+            if ($taken) {
+                throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use a ficha do estudante.', ['number' => $number])]);
+            }
+        }
+
+        $service->enrollNew($class, ['name' => $request->validated('name'), 'school_number' => $number === '' ? null : $number]);
 
         return back();
     }

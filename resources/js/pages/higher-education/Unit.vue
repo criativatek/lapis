@@ -11,6 +11,7 @@ import {
     watch,
 } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
+import StudentListImport from '@/components/higher-education/StudentListImport.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
@@ -228,6 +229,12 @@ const base = computed(() => `/superior/unidades/${props.unit.ulid}`);
 /* ------------------------------------------------------------------ Estudantes */
 
 const studentForm = useForm({ name: '', number: '' });
+
+const importOpen = ref(false);
+
+function onStudentsImported(): void {
+    router.reload();
+}
 
 function addStudent(): void {
     studentForm.post(`${base.value}/estudantes`, {
@@ -1573,6 +1580,39 @@ function printPage(): void {
                     </tr>
                 </template>
             </TableShell>
+
+            <section
+                v-if="canEdit"
+                class="space-y-3 rounded-xl border border-border p-4"
+                aria-labelledby="import-heading"
+                data-test="student-import"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 id="import-heading" class="font-semibold">
+                            Colar uma lista de estudantes
+                        </h3>
+                        <p class="text-sm text-muted-foreground">
+                            Copie as colunas do Excel (nome e número) e cole-as
+                            aqui. Vê tudo antes de inscrever.
+                        </p>
+                    </div>
+                    <Button
+                        v-if="!importOpen"
+                        type="button"
+                        class="min-h-11"
+                        data-test="open-import"
+                        @click="importOpen = true"
+                        >Colar lista</Button
+                    >
+                </div>
+                <StudentListImport
+                    v-if="importOpen"
+                    :class-ulid="unit.ulid"
+                    @imported="onStudentsImported"
+                    @cancel="importOpen = false"
+                />
+            </section>
 
             <form
                 v-if="canEdit"
