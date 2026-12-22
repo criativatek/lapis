@@ -11,7 +11,7 @@ return [
     'category' => 'Turmas e alunos',
     'order' => 10,
     'content' => [
-        'Uma turma pertence sempre a um ano letivo e a uma disciplina — configure-os primeiro, se ainda não o fez. Criam-se em «Organização do Ano Letivo → Estrutura do Ano Letivo», nos separadores dos anos letivos e das Disciplinas. Enquanto faltar um deles, o formulário de nova turma avisa-o e não deixa criar a turma.',
+        'Uma turma pertence sempre a um ano letivo e a uma disciplina — configure-os primeiro, se ainda não o fez. Criam-se em «Organização do Ano Letivo → Ano letivo e disciplinas», nos separadores dos anos letivos e das Disciplinas. Enquanto faltar um deles, o formulário de nova turma avisa-o e não deixa criar a turma.',
         'Só o responsável da organização (quem a criou) pode criar anos letivos e disciplinas. Se faz parte da organização de outra pessoa e falta um deles, peça-lhe que o crie.',
         'Ao criar a turma indica um nome (por exemplo, «7.º A»), o ano letivo, a disciplina e, opcionalmente, o ano de escolaridade.',
         'Pode associar logo um perfil de avaliação ATIVO — só um perfil já ativado pode ser associado, nunca um rascunho. Se ainda não tiver um perfil pronto, pode criar a turma sem ele e associá-lo mais tarde, a partir da própria página da turma.',

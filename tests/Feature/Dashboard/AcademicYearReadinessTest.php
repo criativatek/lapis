@@ -36,6 +36,50 @@ class AcademicYearReadinessTest extends TestCase
         );
     }
 
+    public function test_without_a_class_the_readiness_says_so_and_the_profile_step_names_the_missing_year_not_the_owner(): void
+    {
+        $teacher = User::factory()->create();
+
+        $this->actingAs($teacher)->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page
+                ->where('readiness.has_class', false)
+                // A conta pessoal: a própria pessoa é a responsável — falta o ano, não a permissão.
+                ->where('readiness.items.3.id', 'assessment_profile')
+                ->where('readiness.items.3.description', 'Um perfil pertence a um ano letivo: primeiro o ano letivo.')
+                ->missing('readiness.new_accompaniment'),
+        );
+    }
+
+    public function test_with_a_year_but_nobody_to_ask_the_profile_step_still_says_to_ask_the_owner(): void
+    {
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+        $this->forTenant($organization, fn () => AcademicYear::factory()->recycle($organization)->create(['status' => 'active']));
+        $member = User::factory()->create();
+        $organization->members()->attach($member, ['joined_at' => now()]);
+
+        $this->actingAs($member)->withSession(['organization_id' => $organization->getKey()])->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page
+                ->where('readiness.items.3.description', 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.'),
+        );
+    }
+
+    public function test_a_class_makes_has_class_true(): void
+    {
+        $teacher = User::factory()->create();
+        $organization = $teacher->personalOrganization();
+        $this->forTenant($organization, function () use ($organization, $teacher): void {
+            $year = AcademicYear::factory()->recycle($organization)->create(['status' => 'active']);
+            $subject = Subject::factory()->recycle($organization)->create();
+            $class = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            $class->teachers()->attach($teacher, ['role' => 'owner']);
+        });
+
+        $this->actingAs($teacher)->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page->where('readiness.has_class', true),
+        );
+    }
+
     public function test_a_draft_academic_year_still_needs_activation_and_blocks_the_rest(): void
     {
         $teacher = User::factory()->create();

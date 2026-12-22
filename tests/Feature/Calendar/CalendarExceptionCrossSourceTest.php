@@ -29,7 +29,7 @@ use Tests\TestCase;
  * inteiro desta fase (§29-30, §36 D-G).
  *
  * Um feriado pode chegar a `academic_calendar_exceptions` por três caminhos: o
- * professor escreve-o à mão em «Estrutura do Ano Letivo»; a importação do .xlsx da
+ * professor escreve-o à mão em «Ano letivo e disciplinas»; a importação do .xlsx da
  * escola escreve-o; a sugestão de feriados nacionais escreve-o. Cada um deles tem os
  * seus próprios testes e todos passam. Nada disso garante o que este ficheiro
  * garante: que os três, seja qual for a ORDEM por que aconteçam, reconhecem o
@@ -237,7 +237,7 @@ class CalendarExceptionCrossSourceTest extends TestCase
 
     /**
      * ESCRITO À MÃO PRIMEIRO, SUGERIDO DEPOIS. O professor escreve o seu «1.º de
-     * Maio» pela porta de sempre — «+ Adicionar», em «Estrutura do Ano Letivo» — e
+     * Maio» pela porta de sempre — «+ Adicionar», em «Ano letivo e disciplinas» — e
      * a sugestão de feriados nacionais reconhece-o pela MESMA regra que reconhece
      * uma linha importada. Não há aqui um terceiro emparelhador.
      */

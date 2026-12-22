@@ -73,7 +73,7 @@ const props = defineProps<{
         /**
          * Se quem vê este calendário também pode gerir a estrutura do ano
          * letivo (feriados e interrupções incluídos) — a mesma Gate que
-         * autoriza a edição das exceções em «Estrutura do Ano Letivo». Só
+         * autoriza a edição das exceções em «Ano letivo e disciplinas». Só
          * quando verdadeiro é que uma exceção mostrada aqui ganha um caminho
          * de correção; caso contrário fica texto simples, como sempre foi.
          */
@@ -401,7 +401,7 @@ function dayTint(day: CalendarDay): string {
 /**
  * PARA ONDE VAI QUEM PRECISA DE CORRIGIR UMA EXCEÇÃO — a mesma página de
  * edição do ano letivo onde o ExceptionsManager já vive, e nenhuma rota nova:
- * é «Estrutura do Ano Letivo» que sabe editar e apagar exceções, este
+ * é «Ano letivo e disciplinas» que sabe editar e apagar exceções, este
  * calendário continua a ser só uma leitura. `null` quando não há ano letivo
  * selecionado ou quando quem vê não tem a Gate `update` sobre ele — nesse caso
  * a exceção mostrada fica texto simples, como sempre foi.
@@ -786,12 +786,12 @@ function destroyEvent(event: CalendarEvent): void {
         <EmptyState
             v-if="!academicYear || !month || !navigation"
             title="Ainda não há um ano letivo para mostrar"
-            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Estrutura do Ano Letivo» e ele aparece aqui."
+            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Ano letivo e disciplinas» e ele aparece aqui."
             :icon="CalendarDays"
         >
             <template #action>
                 <Button as-child variant="outline">
-                    <Link href="/academic-years">Estrutura do Ano Letivo</Link>
+                    <Link href="/academic-years">Ano letivo e disciplinas</Link>
                 </Button>
             </template>
         </EmptyState>
@@ -866,7 +866,7 @@ function destroyEvent(event: CalendarEvent): void {
             >
                 Este ano letivo ainda não tem períodos definidos. O calendário
                 mostra os dias na mesma — os períodos aparecem assim que
-                estiverem criados em «Estrutura do Ano Letivo».
+                estiverem criados em «Ano letivo e disciplinas».
             </p>
 
             <!--

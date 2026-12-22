@@ -20,9 +20,11 @@ class SubjectRequest extends FormRequest
 
         return [
             'name' => ['required', 'string', 'max:120'],
-            // Code unique within the organization — scoped, not a bare unique:.
+            // O código é opcional: vazio, o servidor gera-o a partir do nome
+            // (SubjectCodeGenerator). Escrito, é único dentro da organização —
+            // com âmbito, não um unique: simples.
             'code' => [
-                'required', 'string', 'max:32',
+                'nullable', 'string', 'max:32',
                 Rule::unique('subjects', 'code')
                     ->where('organization_id', $organizationId)
                     ->ignore($subjectId),

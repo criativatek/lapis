@@ -59,6 +59,10 @@ class SchoolReportTest extends TestCase
     {
         parent::setUp();
 
+        // Dados criados com o relógio fixo, antes do avanço mais abaixo: com o relógio
+        // real, o created_at ficaria no futuro quando a data real passasse a do avanço.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->owner = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
         $this->organization = $this->owner->personalOrganization();

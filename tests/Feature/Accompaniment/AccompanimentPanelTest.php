@@ -194,6 +194,31 @@ class AccompanimentPanelTest extends TestCase
     }
 
     #[Test]
+    public function with_the_area_on_and_nothing_started_the_first_sentence_also_offers_a_new_accompaniment(): void
+    {
+        [$teacher, $organization] = $this->accompanist('pro');
+
+        $readiness = $this->dashboard($teacher, $organization)['readiness'];
+
+        $this->assertFalse($readiness['has_class']);
+        $this->assertSame(['label' => 'Novo acompanhamento', 'href' => '/acompanhamento/novo'], $readiness['new_accompaniment']);
+    }
+
+    #[Test]
+    public function the_new_accompaniment_door_closes_with_a_class_and_is_never_offered_without_the_area(): void
+    {
+        [$teacher, $organization] = $this->accompanist('pro');
+        $this->makeClass($organization, '5.º A', [$teacher->id => 'owner']);
+
+        $readiness = $this->dashboard($teacher, $organization)['readiness'];
+        $this->assertTrue($readiness['has_class']);
+        $this->assertArrayNotHasKey('new_accompaniment', $readiness);
+
+        $plain = User::factory()->create();
+        $this->assertArrayNotHasKey('new_accompaniment', $this->dashboard($plain, $plain->personalOrganization())['readiness']);
+    }
+
+    #[Test]
     public function an_organization_without_the_module_has_the_panel_it_always_had(): void
     {
         $teacher = User::factory()->create();

@@ -47,6 +47,27 @@ class RegistrationTest extends TestCase
         $response->assertRedirect(route('dashboard', absolute: false));
     }
 
+    /**
+     * Quem acaba de aceitar os textos em vigor não é avisado de que «foram
+     * atualizados»: a dispensa da faixa é gravada com a aceitação.
+     */
+    public function test_a_new_account_starts_with_the_privacy_notice_already_dismissed(): void
+    {
+        $this->post(route('register.store'), [
+            'name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password',
+            'password_confirmation' => 'password',
+        ]);
+
+        $user = User::where('email', 'test@example.com')->firstOrFail();
+
+        $this->assertNotNull($user->terms_accepted_at);
+        $this->assertNotNull($user->privacy_notice_dismissed_at);
+        $this->assertTrue($user->terms_accepted_at->equalTo($user->privacy_notice_dismissed_at));
+        $this->assertFalse($user->shouldSeePrivacyNotice());
+    }
+
     public function test_an_ordinary_visit_has_no_prefilled_email(): void
     {
         $this->get(route('register'))->assertInertia(fn ($page) => $page

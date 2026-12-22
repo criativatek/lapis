@@ -27,6 +27,10 @@
     <style>
         @include('documents.partials.letterhead-styles')
 
+        /* Uma nota de rodapé longa passava por baixo de «Página N / T», que é
+           desenhada à direita depois do render: reserva-se-lhe o lugar. */
+        #footer { padding-right: 24mm; }
+
         /* Em serifa: é um documento. DejaVu Serif embarca no dompdf tal
            como a Sans, por isso rende igual em qualquer instalação. */
         h1 {
@@ -102,18 +106,29 @@
             font-size: 8.5pt;
         }
 
-        table.data caption {
-            text-align: left;
+        /* Um bloco antes da tabela e não um caption: o dompdf centra-o e
+           deixa-o no fundo de uma página com a tabela na seguinte. */
+        .table-caption {
             font-size: 8pt;
             color: #555;
+            margin: 2.5mm 0 0 0;
             padding-bottom: 1.2mm;
             /* The caption belongs to the table under it. */
             page-break-after: avoid;
         }
 
+        .table-caption + table.data {
+            margin-top: 0;
+        }
+
         /* The header row repeats when a long table crosses a page. */
         table.data thead {
             display: table-header-group;
+        }
+
+        /* O cabeçalho nunca fica no fundo de uma página sem a primeira linha. */
+        table.data thead tr {
+            page-break-after: avoid;
         }
 
         table.data tr {
@@ -137,6 +152,14 @@
 
         table.data th.n, table.data td.n {
             text-align: right;
+        }
+
+        /* Um número encostado à direita colava-se ao texto da coluna seguinte. */
+        table.data th.n, table.data td.n {
+            padding-right: 6mm;
+        }
+
+        table.data th.n:last-child, table.data td.n:last-child {
             padding-right: 0;
         }
 
@@ -200,14 +223,17 @@
         @endforeach
 
         @foreach ($section['tables'] as $table)
+            {{-- Só os números à direita; o texto fica à esquerda, como no
+                 ecrã e no Word. --}}
+            @php($numeric = \App\Services\Reporting\Export\SectionTables::numericColumns($table))
+            @if ($table['caption'])
+                <div class="table-caption">{{ $table['caption'] }}</div>
+            @endif
             <table class="data">
-                @if ($table['caption'])
-                    <caption>{{ $table['caption'] }}</caption>
-                @endif
                 <thead>
                     <tr>
                         @foreach ($table['headers'] as $index => $header)
-                            <th class="{{ $index > 0 && count($table['headers']) > 2 ? 'n' : '' }}">{{ $header }}</th>
+                            <th class="{{ in_array($index, $numeric, true) ? 'n' : '' }}">{{ $header }}</th>
                         @endforeach
                     </tr>
                 </thead>
@@ -215,7 +241,7 @@
                     @foreach ($table['rows'] as $row)
                         <tr>
                             @foreach ($row as $index => $cell)
-                                <td class="{{ $index > 0 && count($table['headers']) > 2 ? 'n' : '' }}">{{ $cell }}</td>
+                                <td class="{{ in_array($index, $numeric, true) ? 'n' : '' }}">{{ $cell }}</td>
                             @endforeach
                         </tr>
                     @endforeach
