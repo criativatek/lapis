@@ -165,7 +165,9 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         $this->assertStringContainsString('Momento intercalar', $body);
         $this->assertStringContainsString('7.º A', $body);
         $this->assertStringContainsString('Português', $body);
-        $this->assertStringContainsString('2026-12-15', $body);
+        // A data de referência, como se lê em Portugal.
+        $this->assertStringContainsString('15/12/2026', $body);
+        $this->assertStringNotContainsString('2026-12-15', $body);
         $this->assertStringContainsString('Momento guardado', $body);
 
         // A tabela, com a proposta e a decisão em colunas SEPARADAS.
@@ -615,23 +617,33 @@ class EvaluationSheetSnapshotExportTest extends TestCase
 
         $rows = $this->openXlsx($this->xlsx($teacher, $classUlid, $exportUlid));
         $studentRow = null;
+        $rawRow = null;
+        $scaleColumn = null;
 
         foreach ($rows as $row) {
+            $scaleColumn ??= array_search('Valor na escala', $row, true) ?: null;
+
             if (in_array('Carolina Nunes', array_map('strval', $row), true)) {
                 $studentRow = array_map('strval', $row);
+                $rawRow = $row;
 
                 break;
             }
         }
 
         $this->assertIsArray($studentRow, 'A linha da aluna tem de estar no Excel.');
+        $this->assertIsArray($rawRow);
+        $this->assertIsInt($scaleColumn, 'O Excel tem de ter a coluna «Valor na escala».');
 
         // A percentagem, escrita como número e arredondada a uma casa — a mesma
         // que o CSV escreve e a mesma que a fotografia guardou.
         $this->assertContains((string) $expected, $studentRow);
-        // E o valor na escala continua a ter a sua própria célula, como texto:
-        // um «3» numa escala de 1 a 5 não é uma quantidade a somar.
-        $this->assertContains($scaleValue, $studentRow);
+        // E o valor na escala tem a sua própria célula, COMO NÚMERO REAL
+        // (0.328.0): o mesmo número que a fotografia guardou, sem arredondamento,
+        // e que o Excel mostra com três casas decimais.
+        $this->assertIsNumeric($rawRow[$scaleColumn]);
+        $this->assertFalse(is_string($rawRow[$scaleColumn]));
+        $this->assertSame((float) $scaleValue, (float) $rawRow[$scaleColumn]);
     }
 
     /**

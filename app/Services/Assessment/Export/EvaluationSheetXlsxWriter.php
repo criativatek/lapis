@@ -87,11 +87,11 @@ class EvaluationSheetXlsxWriter
         ];
 
         if ($document->effectiveAt !== null) {
-            $lines[] = ['Data de referência', $document->effectiveAt];
+            $lines[] = ['Data de referência', EvaluationSheetCellText::date($document->effectiveAt)];
         }
 
         if ($document->isHistorical) {
-            $lines[] = ['Pauta guardada em', (string) $document->keptAt];
+            $lines[] = ['Pauta guardada em', EvaluationSheetCellText::dateTime($document->keptAt)];
 
             if ($document->authorName !== null) {
                 $lines[] = ['Guardada por', $document->authorName];
@@ -245,10 +245,7 @@ class EvaluationSheetXlsxWriter
             $overall = $student['overall'];
 
             $this->writePercentage($sheet, $column, $row, $overall['normalized_value'] ?? null);
-            // O VALOR NA ESCALA É TEXTO. Um «3» numa escala de 1 a 5 não é uma
-            // quantidade a somar, e escrevê-lo como número convidaria a folha a
-            // fazer médias de níveis — que não é uma operação que exista.
-            $this->writeText($sheet, $column + 1, $row, (string) ($overall['scale_value'] ?? ''));
+            $this->writeScaleValue($sheet, $column + 1, $row, $overall['scale_value'] ?? null);
             $this->writeText($sheet, $column + 2, $row, EvaluationSheetCellText::level($overall));
 
             if ($withSelfAssessment) {
@@ -403,6 +400,36 @@ class EvaluationSheetXlsxWriter
         // de nível deixa de ser um código; e um número de processo com zeros à
         // esquerda perdia-os pelo caminho.
         $sheet->setCellValueExplicit([$column, $row], $value, DataType::TYPE_STRING);
+        $sheet->getStyle([$column, $row])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    }
+
+    /**
+     * O VALOR NA ESCALA, COMO NÚMERO REAL DO EXCEL — decisão do responsável do
+     * produto (0.328.0): o professor ordena, filtra e usa-o em fórmulas.
+     *
+     * O número é o guardado, sem arredondamento nenhum: a escala guarda três
+     * casas decimais (DECIMAL(6,3)) e o formato «0.000» só decide a forma, que
+     * o Excel escreve com o separador decimal das definições regionais
+     * («4,000» em português). Sem valor, a célula fica VAZIA, nunca zero
+     * (§13.3); um zero guardado é um zero. Um valor que não seja número sai
+     * como texto, tal como veio, em vez de se inventar um número.
+     */
+    protected function writeScaleValue(Worksheet $sheet, int $column, int $row, mixed $value): void
+    {
+        $text = trim((string) ($value ?? ''));
+
+        if ($text === '') {
+            return;
+        }
+
+        if (! is_numeric($text)) {
+            $this->writeText($sheet, $column, $row, $text);
+
+            return;
+        }
+
+        $sheet->setCellValueExplicit([$column, $row], (float) $text, DataType::TYPE_NUMERIC);
+        $sheet->getStyle([$column, $row])->getNumberFormat()->setFormatCode('0.000');
         $sheet->getStyle([$column, $row])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }
 
