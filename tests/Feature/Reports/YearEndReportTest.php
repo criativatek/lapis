@@ -435,7 +435,16 @@ class YearEndReportTest extends TestCase
         // Sem pesos declarados e com todas as unidades contadas, só ficam o semestre e o resultado.
         $this->assertSame(['Semestre', 'Resultado'], $units['headers']);
         $this->assertSame(array_column($row['units'], 'label'), array_column($units['rows'], 0));
-        $this->assertSame(array_column($moment->synthesis['domains'], 'name'), array_column($this->table($report, SectionKey::StudentYearEnd, 'Por domínio')['rows'], 0));
+        // Os domínios com resultado na tabela; os sem resultado numa frase — nenhum se perde.
+        $withResult = array_column(array_filter($row['domains'], fn (array $domain): bool => $domain['value'] !== null), 'name');
+        $without = array_column(array_filter($row['domains'], fn (array $domain): bool => $domain['value'] === null), 'name');
+        $this->assertSame(array_values($withResult), array_column($this->table($report, SectionKey::StudentYearEnd, 'Por domínio')['rows'], 0));
+        $this->assertNotSame([], $without);
+        foreach ($without as $name) {
+            $this->assertStringContainsString($name, (string) $section->body);
+        }
+        $this->assertStringContainsString('Sem resultado em ', (string) $section->body);
+        $this->assertSame(array_column($moment->synthesis['domains'], 'name'), array_column($row['domains'], 'name'));
     }
 
     #[Test]

@@ -78,6 +78,17 @@ class StudentYearEndComposer implements SectionComposer
             ]),
         ];
 
+        // OS DOMÍNIOS SEM RESULTADO numa frase, e não em linhas de travessões: a ausência de avaliação
+        // diz-se como ausência, nunca como um desempenho.
+        $domainsWithout = array_values(array_map(
+            fn (array $domain): string => (string) $domain['name'],
+            array_filter((array) ($student['domains'] ?? []), fn (array $domain): bool => ($domain['value'] ?? null) === null),
+        ));
+        if ($domainsWithout !== []) {
+            $last = array_pop($domainsWithout);
+            $paragraphs[] = 'Sem resultado em '.($domainsWithout === [] ? $last : implode(', ', $domainsWithout).' e '.$last).'.';
+        }
+
         if (is_array($ownLaterChange)) {
             $paragraphs[] = YearEndWriting::studentLaterChange($ownLaterChange, $scaleKind, $context->generatedOn);
         }
@@ -123,7 +134,7 @@ class StudentYearEndComposer implements SectionComposer
                     ($domain['value'] ?? null) === null && ($domain['proposal'] ?? null) === null ? '—' : YearEndWriting::proposal($domain, $scaleKind),
                     ...($domainDecisions ? [YearEndWriting::decision($domain, $scaleKind)] : []),
                 ],
-                (array) ($student['domains'] ?? []),
+                array_values(array_filter((array) ($student['domains'] ?? []), fn (array $domain): bool => ($domain['value'] ?? null) !== null)),
             )),
             W::table('Alterações face à versão original', ['Campo', 'Versão original', 'Esta versão'], $changes),
         ]));
