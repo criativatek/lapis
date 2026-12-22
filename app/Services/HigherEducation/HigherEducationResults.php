@@ -85,6 +85,42 @@ class HigherEducationResults
     }
 
     /**
+     * Uma representação estável de tudo o que pesa na decisão coletiva sobre as melhorias: as regras do
+     * regime e, para cada inscrição, as classificações, faltas, o acréscimo registado, as tentativas de
+     * exame e o resultado calculado. Calcula-se sempre no servidor; se mudar entre a pré-visualização e a
+     * confirmação, a confirmação é recusada.
+     */
+    public function improvementClosingFingerprint(SchoolClass $class): string
+    {
+        $regime = HigherEducationRegime::query()->where('class_id', $class->id)->with('components')->first();
+        $results = $this->forClass($class);
+        $improvements = HigherEducationImprovement::query()->where('class_id', $class->id)->get()->keyBy('enrollment_id');
+        $state = [
+            'regime' => $regime === null ? null : [
+                $regime->global_minimum, $regime->improvement_max, $regime->exam_minimum, $regime->exam_max_score, $regime->portfolio_cap,
+                $regime->components->map(fn (HigherEducationComponent $component) => [$component->ulid, $component->weight, $component->minimum_value, $component->minimum_base, $component->max_score])->all(),
+            ],
+            'students' => [],
+        ];
+        foreach ($class->enrollments()->orderBy('ulid')->get() as $enrollment) {
+            $result = $results[$enrollment->id] ?? null;
+            $improvement = $improvements->get($enrollment->id);
+            $state['students'][] = [
+                $enrollment->ulid,
+                $enrollment->status->value,
+                $improvement === null ? null : [$improvement->value, $improvement->justification],
+                $result === null ? null : [
+                    $result->components, $result->average, $result->adjusted, $result->periodicState, $result->reasons,
+                    $result->periodicFinal, $result->examAttempts, $result->examState, $result->simulatedFinal,
+                    $result->improvementState, $result->improvementApplied, $result->consideredAttempt,
+                ],
+            ];
+        }
+
+        return hash('sha256', (string) json_encode($state, JSON_THROW_ON_ERROR));
+    }
+
+    /**
      * A decisão em vigor sobre a tentativa de exame que conta: a mais recente de cada estudante.
      *
      * @return array<int, HigherEducationScoreEvent> Por enrollment_id.
@@ -118,6 +154,7 @@ class HigherEducationResults
                 $component->minimum_base,
                 $component->max_score,
             ))->all()),
+            $regime->improvement_max,
         );
     }
 

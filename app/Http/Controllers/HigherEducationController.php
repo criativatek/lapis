@@ -172,9 +172,10 @@ class HigherEducationController extends Controller
             'operation' => ['required', 'ulid'],
             'pending' => ['present', 'array', 'max:2000'],
             'pending.*' => ['string'],
+            'fingerprint' => ['required', 'string', 'size:64'],
         ]);
 
-        $count = $conclude->execute($class, array_values($validated['pending']), $validated['operation'], $request->user());
+        $count = $conclude->execute($class, array_values($validated['pending']), $validated['fingerprint'], $validated['operation'], $request->user());
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{0} Nenhuma decisão em falta.|{1} Registado «sem acréscimo» para 1 estudante.|[2,*] Registado «sem acréscimo» para :count estudantes.', $count, ['count' => $count])]);
 
         return back();

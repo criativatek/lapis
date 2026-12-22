@@ -9,6 +9,7 @@ use App\Models\HigherEducationScoreEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
@@ -112,7 +113,7 @@ class HigherEducationStatesAndImprovementTest extends TestCase
         $this->assertEqualsCanonicalizing([$this->heEnrollments[2]->ulid, $this->heEnrollments[3]->ulid], $pending);
 
         $operation = (string) Str::ulid();
-        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $pending])->assertSessionHasNoErrors();
+        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $pending, 'fingerprint' => $closing['fingerprint']])->assertSessionHasNoErrors();
 
         $values = DB::table('higher_education_improvements')->pluck('value', 'enrollment_id')->map(fn ($value) => number_format((float) $value, 2, '.', ''))->all();
         $this->assertSame('1.00', $values[$this->heEnrollments[0]->id], 'atribuído intacto');
@@ -138,20 +139,22 @@ class HigherEducationStatesAndImprovementTest extends TestCase
         $this->higherUnit(students: 2);
         $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
         $this->grade('13.00', '13.00', student: 1)->assertSessionHasNoErrors();
-        $pending = $this->unitProps()['improvementClosing']['pending'];
+        $preview = $this->unitProps()['improvementClosing'];
+        $pending = $preview['pending'];
         $operation = (string) Str::ulid();
 
         // Entretanto, outra janela atribui 1,00 ao segundo estudante.
         $this->grade('13.00', '13.00', ['value' => '1.00', 'justification' => 'Trabalho fictício'], student: 1)->assertSessionHasNoErrors();
 
         // A pré-visualização já não corresponde: recusado, nada escrito.
-        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $pending])->assertSessionHasErrors('conclude');
+        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $pending, 'fingerprint' => $preview['fingerprint']])->assertSessionHasErrors('conclude');
         $this->assertSame(1, DB::table('higher_education_improvements')->count());
 
         // Com a pré-visualização atual: só o primeiro; repetir a operação não duplica nada.
-        $current = $this->unitProps()['improvementClosing']['pending'];
-        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $current])->assertSessionHasNoErrors();
-        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $current])->assertSessionHasNoErrors();
+        $current = $this->unitProps()['improvementClosing'];
+        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $current['pending'], 'fingerprint' => $current['fingerprint']])->assertSessionHasNoErrors();
+        // Repetir a mesma operação (falha de ligação, duplo clique): não duplica nada.
+        $this->heAct()->post($this->concludeUrl(), ['operation' => $operation, 'pending' => $current['pending'], 'fingerprint' => $current['fingerprint']])->assertSessionHasNoErrors();
 
         $this->assertSame(2, DB::table('higher_education_improvements')->count());
         $this->assertSame(0, bccomp('1.00', (string) DB::table('higher_education_improvements')->where('enrollment_id', $this->heEnrollments[1]->id)->value('value'), 2));
@@ -159,11 +162,101 @@ class HigherEducationStatesAndImprovementTest extends TestCase
     }
 
     #[Test]
+    public function a_conclusion_confirmed_over_a_stale_preview_is_refused_even_when_the_pending_list_did_not_change(): void
+    {
+        // Revisão externa da #381: a pré-visualização mostrava um estudante aprovado com 14; noutra janela
+        // uma classificação é corrigida e a média passa a 9 (mínimos cumpridos). Continua elegível e sem
+        // decisão — a lista de pendentes é igual —, mas a consequência do zero mudou: agora segue para exame.
+        $this->higherUnit();
+        $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
+        $preview = $this->unitProps()['improvementClosing'];
+
+        $this->grade('9.00', '9.00')->assertSessionHasNoErrors();
+        $this->assertSame($preview['pending'], $this->unitProps()['improvementClosing']['pending'], 'a lista de pendentes não mudou');
+
+        $this->heAct()->post($this->concludeUrl(), [
+            'operation' => (string) Str::ulid(),
+            'pending' => $preview['pending'],
+            'fingerprint' => $preview['fingerprint'] ?? null,
+        ])->assertSessionHasErrors('conclude');
+
+        $this->assertSame(0, DB::table('higher_education_improvements')->count(), 'nada foi registado');
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function changesAfterThePreview(): array
+    {
+        return [
+            'nota que muda a aprovação' => ['grade'],
+            'falta corrigida noutra prova' => ['absence'],
+            'melhoria registada noutra janela' => ['improvement'],
+            'tentativa de exame registada' => ['exam'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('changesAfterThePreview')]
+    public function any_relevant_change_after_the_preview_refuses_the_conclusion(string $change): void
+    {
+        $this->higherUnit(students: 3);
+        $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
+        $this->grade('12.00', '12.00', student: 1)->assertSessionHasNoErrors();
+        $this->grade('6.00', '7.00', student: 2)->assertSessionHasNoErrors();
+        $preview = $this->unitProps()['improvementClosing'];
+
+        match ($change) {
+            'grade' => $this->grade('9.00', '9.00')->assertSessionHasNoErrors(),
+            'absence' => $this->grade('14.00', null, secondStatus: 'absent')->assertSessionHasNoErrors(),
+            'improvement' => $this->grade('12.00', '12.00', ['value' => '0.50', 'justification' => 'Fictícia'], student: 1)->assertSessionHasNoErrors(),
+            'exam' => $this->examAttempt('12.00', student: 2)->assertSessionHasNoErrors(),
+        };
+
+        $this->heAct()->post($this->concludeUrl(), [
+            'operation' => (string) Str::ulid(),
+            'pending' => $preview['pending'],
+            'fingerprint' => $preview['fingerprint'] ?? null,
+        ])->assertSessionHasErrors('conclude');
+
+        $this->assertSame(0, DB::table('higher_education_score_events')->where('action', 'improvement_concluded_zero')->count(), "nada registado: {$change}");
+    }
+
+    #[Test]
+    public function a_regime_without_improvement_never_leaves_decisions_pending(): void
+    {
+        // Orientação do responsável: a regra das UC locais (acréscimo de melhoria, também para aprovados)
+        // nunca se aplica a um regime que não a configurou. Melhoria máxima 0 = este regime não tem acréscimo.
+        $this->higherUnit();
+        $this->saveRegime(['improvement_max' => '0', 'components' => $this->currentComponents()])->assertSessionHasNoErrors();
+        $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
+        $result = $this->resultFor();
+
+        $this->assertSame('not_offered', $result['improvement_state']);
+        $this->assertSame('concluded', $result['conclusion'], 'aprovado e concluído: nada fica à espera de uma decisão de melhoria');
+        $this->assertSame(0, $this->unitProps()['improvementClosing']['counts']['pending']);
+    }
+
+    #[Test]
+    public function the_preview_says_how_many_students_without_improvement_stay_below_the_threshold(): void
+    {
+        $this->higherUnit(students: 3);
+        $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
+        $this->grade('9.00', '9.00', student: 1)->assertSessionHasNoErrors();
+        $this->grade('9.20', '9.40', student: 2)->assertSessionHasNoErrors();
+
+        $closing = $this->unitProps()['improvementClosing'];
+        $this->assertSame(3, $closing['counts']['pending']);
+        $this->assertSame(2, $closing['pending_below_threshold'], 'sem acréscimo, ficam abaixo do limiar e seguem para exame');
+    }
+
+    #[Test]
     public function the_justification_of_a_collective_zero_identifies_the_operation(): void
     {
         $this->higherUnit();
         $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
-        $this->heAct()->post($this->concludeUrl(), ['operation' => (string) Str::ulid(), 'pending' => $this->unitProps()['improvementClosing']['pending']])->assertSessionHasNoErrors();
+        $closing = $this->unitProps()['improvementClosing'];
+        $this->heAct()->post($this->concludeUrl(), ['operation' => (string) Str::ulid(), 'pending' => $closing['pending'], 'fingerprint' => $closing['fingerprint']])->assertSessionHasNoErrors();
 
         $improvement = $this->inTenant($this->heOrganization, fn () => HigherEducationImprovement::query()->sole());
         $this->assertSame(__(ConcludeImprovementRecords::JUSTIFICATION), $improvement->justification);
@@ -217,6 +310,17 @@ class HigherEducationStatesAndImprovementTest extends TestCase
         $this->heAct()->post($this->decisionUrl(), ['enrollment' => $this->heEnrollments[0]->ulid, 'attempt' => $approved->ulid, 'reason' => 'Tentativa'])->assertSessionHasErrors('attempt');
         $this->heAct()->post($this->decisionUrl(), ['enrollment' => $this->heEnrollments[0]->ulid, 'attempt' => $failed->ulid, 'reason' => 'Tentativa'])->assertSessionHasErrors('attempt');
         $this->assertSame(0, DB::table('higher_education_score_events')->where('subject', HigherEducationScoreEvent::SUBJECT_EXAM_DECISION)->count());
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function currentComponents(): array
+    {
+        return array_map(fn ($component) => [
+            'ulid' => $component->ulid, 'label' => $component->label, 'weight' => '50.00', 'minimum_value' => '8.00',
+            'minimum_base' => '20.00', 'max_score' => '20.00', 'allows_portfolio' => (bool) $component->allows_portfolio,
+        ], $this->heComponents);
     }
 
     private function concludeUrl(): string

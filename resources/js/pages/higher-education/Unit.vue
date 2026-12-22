@@ -109,7 +109,12 @@ export type StudentResult = {
         | 'teacher_decision';
     simulated_final: number | null;
     improvement_state:
-        'awaiting_scores' | 'pending' | 'zero' | 'assigned' | 'not_applicable';
+        | 'not_offered'
+        | 'awaiting_scores'
+        | 'pending'
+        | 'zero'
+        | 'assigned'
+        | 'not_applicable';
     improvement_applied: string | null;
     considered_attempt: string | null;
     exam_decision: {
@@ -176,6 +181,8 @@ export type Props = {
             number
         >;
         pending: string[];
+        pending_below_threshold: number;
+        fingerprint: string;
     } | null;
     history: {
         scores: Record<string, Record<string, HistoryEntry[]>>;
@@ -1096,6 +1103,8 @@ function reasonText(reason: StudentResult['reasons'][number]): string {
 
 function improvementText(result: StudentResult): string {
     switch (result.improvement_state) {
+        case 'not_offered':
+            return '—';
         case 'awaiting_scores':
             return '—';
         case 'pending':
@@ -1172,6 +1181,7 @@ function confirmConclude(): void {
         {
             operation: newOperationId(),
             pending: props.improvementClosing.pending,
+            fingerprint: props.improvementClosing.fingerprint,
         },
         {
             preserveScroll: true,
@@ -2841,6 +2851,33 @@ function printPage(): void {
                         estão abaixo do limiar seguem para exame. Pode depois
                         corrigir cada um individualmente; a alteração fica no
                         histórico.
+                        <template
+                            v-if="
+                                improvementClosing.pending_below_threshold > 0
+                            "
+                            ><strong
+                                >{{
+                                    improvementClosing.pending_below_threshold
+                                }}
+                                {{
+                                    improvementClosing.pending_below_threshold ===
+                                    1
+                                        ? 'estudante fica'
+                                        : 'estudantes ficam'
+                                }}
+                                abaixo do limiar</strong
+                            >
+                            sem acréscimo e
+                            {{
+                                improvementClosing.pending_below_threshold === 1
+                                    ? 'segue'
+                                    : 'seguem'
+                            }}
+                            para exame.</template
+                        >
+                        Se alguma classificação, falta, melhoria ou tentativa
+                        mudar entretanto, a confirmação é recusada e os números
+                        voltam a ser apresentados.
                     </p>
                     <p
                         v-if="concludeError"

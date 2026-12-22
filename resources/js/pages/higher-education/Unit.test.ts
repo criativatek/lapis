@@ -122,6 +122,8 @@ const base: Props = {
             awaiting_scores: 0,
         },
         pending: [],
+        pending_below_threshold: 0,
+        fingerprint: 'f'.repeat(64),
     },
     canEdit: true,
 };

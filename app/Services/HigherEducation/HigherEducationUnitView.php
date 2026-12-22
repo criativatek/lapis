@@ -318,14 +318,26 @@ class HigherEducationUnitView
         $results = $this->results->forClass($class);
         $counts = ['assigned' => 0, 'zero' => 0, 'pending' => 0, 'not_applicable' => 0, 'awaiting_scores' => 0];
         $pending = [];
+        $pendingBelowThreshold = 0;
         foreach ($enrollments as $enrollment) {
-            $state = $results[$enrollment->id]->improvementState ?? 'awaiting_scores';
-            $counts[$state] = ($counts[$state] ?? 0) + 1;
+            $result = $results[$enrollment->id] ?? null;
+            $state = $result->improvementState ?? 'awaiting_scores';
+            if (! array_key_exists($state, $counts)) {
+                continue;
+            }
+            $counts[$state]++;
             if ($state === 'pending') {
                 $pending[] = $enrollment->ulid;
+                // Sem acréscimo, quem está abaixo do limiar fica abaixo dele e segue para exame.
+                $pendingBelowThreshold += $result?->periodicState === 'open_below_global' ? 1 : 0;
             }
         }
 
-        return ['counts' => $counts, 'pending' => $pending];
+        return [
+            'counts' => $counts,
+            'pending' => $pending,
+            'pending_below_threshold' => $pendingBelowThreshold,
+            'fingerprint' => $this->results->improvementClosingFingerprint($class),
+        ];
     }
 }

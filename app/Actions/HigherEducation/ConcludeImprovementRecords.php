@@ -35,11 +35,12 @@ class ConcludeImprovementRecords
 
     /**
      * @param  list<string>  $expectedPending  Os ulids das inscrições que o docente viu como «sem decisão».
+     * @param  string  $expectedFingerprint  A impressão do estado que o docente viu na pré-visualização (calculada pelo servidor).
      * @return int Quantos zeros foram registados.
      */
-    public function execute(SchoolClass $class, array $expectedPending, string $operation, User $recorder): int
+    public function execute(SchoolClass $class, array $expectedPending, string $expectedFingerprint, string $operation, User $recorder): int
     {
-        return DB::transaction(function () use ($class, $expectedPending, $operation, $recorder): int {
+        return DB::transaction(function () use ($class, $expectedPending, $expectedFingerprint, $operation, $recorder): int {
             HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->firstOrFail();
 
             if ($this->history->operationAlreadyApplied($class, $operation)) {
@@ -52,7 +53,9 @@ class ConcludeImprovementRecords
             $expected = array_values(array_unique($expectedPending));
             sort($expected);
 
-            if ($pendingUlids !== $expected) {
+            // Não basta a lista de pendentes ser a mesma: uma nota corrigida noutra janela pode mudar a
+            // consequência do zero (aprovado → segue para exame). Qualquer mudança no estado recusa.
+            if ($pendingUlids !== $expected || ! hash_equals($this->results->improvementClosingFingerprint($class), $expectedFingerprint)) {
                 throw ValidationException::withMessages([
                     'conclude' => __('A situação das melhorias mudou desde que abriu a pré-visualização. Reveja os números e confirme outra vez.'),
                 ]);

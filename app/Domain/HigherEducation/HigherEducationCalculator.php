@@ -141,7 +141,7 @@ final class HigherEducationCalculator
         }
         $simulated = $periodicFinal ?? $examFinal;
 
-        [$improvementState, $improvementApplied] = $this->improvementOutcome($student, $absent, $open, $minimumFailed, $averageRaw, $adjustedRaw);
+        [$improvementState, $improvementApplied] = $this->improvementOutcome($regime, $student, $absent, $open, $minimumFailed, $averageRaw, $adjustedRaw);
 
         return new StudentResult(
             $components,
@@ -168,8 +168,12 @@ final class HigherEducationCalculator
      * @param  numeric-string|null  $adjustedRaw
      * @return array{0: string, 1: string|null}
      */
-    private function improvementOutcome(StudentInput $student, bool $absent, bool $open, bool $minimumFailed, ?string $averageRaw, ?string $adjustedRaw): array
+    private function improvementOutcome(RegimeInput $regime, StudentInput $student, bool $absent, bool $open, bool $minimumFailed, ?string $averageRaw, ?string $adjustedRaw): array
     {
+        // Um regime sem acréscimo de melhoria nunca deixa decisões pendentes: a regra das UC locais não se generaliza.
+        if ($regime->improvementMax !== null && bccomp($regime->improvementMax, '0', self::SCALE) === 0) {
+            return ['not_offered', null];
+        }
         if ($absent || $minimumFailed) {
             return ['not_applicable', null];
         }
