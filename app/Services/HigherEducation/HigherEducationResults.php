@@ -10,6 +10,7 @@ use App\Domain\HigherEducation\ScoreInput;
 use App\Domain\HigherEducation\StudentInput;
 use App\Domain\HigherEducation\StudentResult;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
@@ -42,7 +43,7 @@ class HigherEducationResults
         $regimeInput = $this->regimeInput($regime);
         $improvements = HigherEducationImprovement::query()->where('class_id', $class->id)->get()->keyBy('enrollment_id');
         $attempts = HigherEducationExamAttempt::query()->where('class_id', $class->id)->orderBy('id')->get()->groupBy('enrollment_id');
-        $decisions = $withDecision ? $this->examDecisions($class) : [];
+        $decisions = $withDecision ? $this->examDecisionsInForce($class) : [];
         $attemptUlids = HigherEducationExamAttempt::query()->where('class_id', $class->id)->pluck('ulid', 'id');
 
         $results = [];
@@ -75,7 +76,8 @@ class HigherEducationResults
     {
         $results = $this->forClass($class);
         $pending = [];
-        foreach ($class->enrollments()->get() as $enrollment) {
+        // Só inscrições ativas: um estudante retirado ou transferido não recebe decisões coletivas.
+        foreach ($class->enrollments()->where('status', EnrollmentStatus::Active)->get() as $enrollment) {
             if (($results[$enrollment->id] ?? null)?->improvementState === 'pending') {
                 $pending[$enrollment->ulid] = $enrollment;
             }
@@ -118,6 +120,44 @@ class HigherEducationResults
         }
 
         return hash('sha256', (string) json_encode($state, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * As decisões sobre a tentativa que conta que continuam válidas: uma decisão tomada antes de uma
+     * tentativa ter sido registada ou corrigida está desatualizada e deixa de se aplicar — o docente
+     * volta a decidir, com as tentativas que agora existem.
+     *
+     * @return array<int, HigherEducationScoreEvent> Por enrollment_id.
+     */
+    public function examDecisionsInForce(SchoolClass $class): array
+    {
+        $lastExamChange = $this->lastExamChanges($class);
+
+        return array_filter(
+            $this->examDecisions($class),
+            fn (HigherEducationScoreEvent $decision): bool => $decision->id > ($lastExamChange[$decision->enrollment_id] ?? 0),
+        );
+    }
+
+    public function examDecisionIsStale(SchoolClass $class, HigherEducationScoreEvent $decision): bool
+    {
+        return $decision->id < ($this->lastExamChanges($class)[$decision->enrollment_id] ?? 0);
+    }
+
+    /**
+     * @return array<int, int> A última alteração de tentativas de exame, por enrollment_id.
+     */
+    private function lastExamChanges(SchoolClass $class): array
+    {
+        return HigherEducationScoreEvent::query()
+            ->where('class_id', $class->id)
+            ->where('subject', HigherEducationScoreEvent::SUBJECT_EXAM)
+            ->selectRaw('enrollment_id, MAX(id) as last_change')
+            ->groupBy('enrollment_id')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->enrollment_id => (int) $row->last_change])
+            ->all();
     }
 
     /**

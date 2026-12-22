@@ -28,6 +28,7 @@ use App\Services\SubjectCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -98,11 +99,17 @@ class HigherEducationController extends Controller
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
         $validated = $request->validate([
+            'template' => ['sometimes', Rule::in(RegimeTemplate::keys())],
             'replace' => ['sometimes', 'boolean'],
             'revision' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $saveRegime->applyTemplate($class, RegimeTemplate::attributes(), (bool) ($validated['replace'] ?? false), $validated['revision'] ?? null);
+        $saveRegime->applyTemplate(
+            $class,
+            RegimeTemplate::attributes($validated['template'] ?? RegimeTemplate::TWO_EXAMS),
+            (bool) ($validated['replace'] ?? false),
+            $validated['revision'] ?? null,
+        );
 
         return back();
     }

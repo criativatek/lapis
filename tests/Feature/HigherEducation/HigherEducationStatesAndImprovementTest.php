@@ -125,7 +125,7 @@ class HigherEducationStatesAndImprovementTest extends TestCase
 
         $events = DB::table('higher_education_score_events')->where('operation_ulid', $operation)->get();
         $this->assertCount(2, $events);
-        $this->assertSame(['improvement_concluded_zero'], $events->pluck('action')->unique()->values()->all());
+        $this->assertSame([HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO], $events->pluck('action')->unique()->values()->all());
         $this->assertNotNull($events->first()->recorded_by);
         $this->assertNotNull($events->first()->created_at);
 
@@ -158,7 +158,7 @@ class HigherEducationStatesAndImprovementTest extends TestCase
 
         $this->assertSame(2, DB::table('higher_education_improvements')->count());
         $this->assertSame(0, bccomp('1.00', (string) DB::table('higher_education_improvements')->where('enrollment_id', $this->heEnrollments[1]->id)->value('value'), 2));
-        $this->assertSame(1, DB::table('higher_education_score_events')->where('action', 'improvement_concluded_zero')->count());
+        $this->assertSame(1, DB::table('higher_education_score_events')->where('action', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO)->count());
     }
 
     #[Test]
@@ -219,7 +219,7 @@ class HigherEducationStatesAndImprovementTest extends TestCase
             'fingerprint' => $preview['fingerprint'] ?? null,
         ])->assertSessionHasErrors('conclude');
 
-        $this->assertSame(0, DB::table('higher_education_score_events')->where('action', 'improvement_concluded_zero')->count(), "nada registado: {$change}");
+        $this->assertSame(0, DB::table('higher_education_score_events')->where('action', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO)->count(), "nada registado: {$change}");
     }
 
     #[Test]
@@ -235,6 +235,90 @@ class HigherEducationStatesAndImprovementTest extends TestCase
         $this->assertSame('not_offered', $result['improvement_state']);
         $this->assertSame('concluded', $result['conclusion'], 'aprovado e concluído: nada fica à espera de uma decisão de melhoria');
         $this->assertSame(0, $this->unitProps()['improvementClosing']['counts']['pending']);
+    }
+
+    #[Test]
+    public function every_history_action_fits_the_action_column(): void
+    {
+        // Revisão da #381: «improvement_concluded_zero» (26) não cabia em string(24) — erro 1406 em MySQL estrito.
+        foreach (HigherEducationScoreEvent::ACTIONS as $action) {
+            $this->assertLessThanOrEqual(24, strlen($action), $action);
+        }
+        // E nenhuma ação escrita no código fica fora da lista fechada.
+        $written = [];
+        foreach (array_merge(glob(app_path('Actions/HigherEducation/*.php')) ?: [], glob(app_path('Services/HigherEducation/*.php')) ?: []) as $file) {
+            preg_match_all("/'action' => '([a-z_]+)'/", (string) file_get_contents($file), $matches);
+            $written = [...$written, ...$matches[1]];
+        }
+        $this->assertSame([], array_values(array_diff(array_unique($written), HigherEducationScoreEvent::ACTIONS)));
+    }
+
+    #[Test]
+    public function without_improvement_a_student_below_the_threshold_goes_straight_to_exam(): void
+    {
+        $this->higherUnit();
+        $this->saveRegime(['improvement_max' => '0', 'components' => $this->currentComponents()])->assertSessionHasNoErrors();
+        $this->grade('9.00', '9.00')->assertSessionHasNoErrors();
+        $result = $this->resultFor();
+
+        $this->assertSame('exam_required', $result['periodic_state']);
+        $this->assertSame(['global_minimum'], $result['reasons']);
+        $this->assertSame('exam_pending', $result['conclusion']);
+    }
+
+    #[Test]
+    public function the_collective_conclusion_only_touches_active_enrollments(): void
+    {
+        $this->higherUnit(students: 2);
+        $this->grade('14.00', '14.00')->assertSessionHasNoErrors();
+        $this->grade('13.00', '13.00', student: 1)->assertSessionHasNoErrors();
+        DB::table('enrollments')->where('id', $this->heEnrollments[1]->id)->update(['status' => 'left']);
+
+        $closing = $this->unitProps()['improvementClosing'];
+        $this->assertSame([$this->heEnrollments[0]->ulid], $closing['pending']);
+        $this->assertSame(1, $closing['counts']['pending']);
+        $this->heAct()->post($this->concludeUrl(), ['operation' => (string) Str::ulid(), 'pending' => $closing['pending'], 'fingerprint' => $closing['fingerprint']])->assertSessionHasNoErrors();
+
+        $this->assertSame(0, DB::table('higher_education_improvements')->where('enrollment_id', $this->heEnrollments[1]->id)->count(), 'a inscrição que saiu não recebe o zero coletivo');
+    }
+
+    #[Test]
+    public function a_considered_attempt_decided_before_the_attempts_changed_is_stale_and_must_be_decided_again(): void
+    {
+        $this->higherUnit();
+        $this->grade('6.00', '7.00')->assertSessionHasNoErrors();
+        $this->examAttempt('11.00')->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[0]->ulid, 'season' => 'special', 'score' => '13.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
+        [, $special] = $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->orderBy('id')->get()->all());
+        $this->heAct()->post($this->decisionUrl(), ['enrollment' => $this->heEnrollments[0]->ulid, 'attempt' => $special->ulid, 'reason' => 'Regulamento fictício'])->assertSessionHasNoErrors();
+        $this->assertSame(13, $this->resultFor()['simulated_final']);
+
+        // Uma tentativa nova (ou corrigida) depois da decisão: a decisão deixa de se aplicar.
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[0]->ulid, 'season' => 'appeal', 'score' => '15.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
+        $result = $this->resultFor();
+        $this->assertSame('teacher_decision', $result['exam_state']);
+        $this->assertNull($result['simulated_final']);
+        $this->assertSame('provisional', $result['conclusion']);
+        $this->assertTrue($result['exam_decision']['stale']);
+        $this->assertFalse($result['exam_decision']['in_force']);
+    }
+
+    #[Test]
+    public function the_generic_template_brings_no_rule_of_the_local_units_and_the_improvement_cap_is_bounded(): void
+    {
+        // Sem classificações: substituir pelo modelo genérico, que não traz nenhuma regra das UC locais.
+        $this->higherUnit();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/regime/modelo", ['template' => 'two_exams', 'replace' => true, 'revision' => $this->heRegimeRevision()])->assertSessionHasNoErrors();
+        $regime = $this->unitProps()['regime'];
+
+        $this->assertSame('0.00', $regime['improvement_max'], 'sem acréscimo de melhoria');
+        $this->assertNull($regime['portfolio_cap'], 'sem carteira');
+        foreach ($regime['components'] as $component) {
+            $this->assertNull($component['minimum_value'], 'sem mínimos por prova');
+            $this->assertFalse($component['allows_portfolio']);
+        }
+
+        $this->saveRegime(['improvement_max' => '5.01', 'components' => $this->currentComponents()])->assertSessionHasErrors('improvement_max');
     }
 
     #[Test]

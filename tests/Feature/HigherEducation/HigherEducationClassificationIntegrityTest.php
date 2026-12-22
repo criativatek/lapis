@@ -62,7 +62,7 @@ class HigherEducationClassificationIntegrityTest extends TestCase
         $year = $this->inTenant($this->organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
         $this->actAs($this->teacher, $this->organization)->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'label' => 'Turma Teste'])->assertSessionHasNoErrors();
         $this->class = $this->inTenant($this->organization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
-        $this->actAs($this->teacher, $this->organization)->post($this->unit('regime/modelo'))->assertSessionHasNoErrors();
+        $this->actAs($this->teacher, $this->organization)->post($this->unit('regime/modelo'), ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors();
         foreach (['Estudante Fictício A', 'Estudante Fictício B'] as $index => $name) {
             $this->actAs($this->teacher, $this->organization)->post($this->unit('estudantes'), ['name' => $name, 'number' => 'F0'.($index + 1)])->assertSessionHasNoErrors();
         }

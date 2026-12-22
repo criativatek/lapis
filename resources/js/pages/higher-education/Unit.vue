@@ -118,6 +118,7 @@ export type StudentResult = {
     improvement_applied: string | null;
     considered_attempt: string | null;
     exam_decision: {
+        stale?: boolean;
         attempt: string | null;
         reason: string | null;
         by: string | null;
@@ -370,11 +371,19 @@ function saveRegime(): void {
         .put(`${base.value}/regime`, { preserveScroll: true });
 }
 
-function applyTemplate(): void {
+type TemplateKey = 'two_exams' | 'two_exams_minimums_improvement';
+
+const TEMPLATE_LABELS: Record<TemplateKey, string> = {
+    two_exams: 'Duas provas escritas',
+    two_exams_minimums_improvement:
+        'Duas provas com mínimos e acréscimo de melhoria',
+};
+
+function applyTemplate(template: TemplateKey = 'two_exams'): void {
     if (props.regime === null) {
         router.post(
             `${base.value}/regime/modelo`,
-            {},
+            { template },
             { preserveScroll: true },
         );
 
@@ -384,12 +393,12 @@ function applyTemplate(): void {
     // Nunca em silêncio: o regime desta unidade é substituído pelo do modelo.
     if (
         window.confirm(
-            'Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «Duas provas escritas»?',
+            `Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «${TEMPLATE_LABELS[template]}»?`,
         )
     ) {
         router.post(
             `${base.value}/regime/modelo`,
-            { replace: true, revision: props.regime.revision },
+            { template, replace: true, revision: props.regime.revision },
             { preserveScroll: true },
         );
     }
@@ -1352,12 +1361,27 @@ function printPage(): void {
                     description="O regime diz quantas provas há, quanto vale cada uma e a partir de que nota se cumpre o mínimo. Pode começar por um modelo e ajustá-lo depois."
                 >
                     <template v-if="canEdit" #action>
-                        <Button
-                            class="min-h-11"
-                            data-test="apply-template"
-                            @click="applyTemplate"
-                            >Usar o modelo "Duas provas escritas"</Button
-                        >
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <Button
+                                class="min-h-11"
+                                data-test="apply-template"
+                                @click="applyTemplate('two_exams')"
+                                >Usar o modelo «Duas provas escritas»</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="min-h-11"
+                                data-test="apply-template-local"
+                                @click="
+                                    applyTemplate(
+                                        'two_exams_minimums_improvement',
+                                    )
+                                "
+                            >
+                                Usar «Duas provas com mínimos e acréscimo de
+                                melhoria»
+                            </Button>
+                        </div>
                     </template>
                 </EmptyState>
                 <InputError
@@ -1369,9 +1393,12 @@ function printPage(): void {
                     class="text-center"
                 />
                 <p class="text-center text-sm text-muted-foreground">
-                    O modelo: duas provas escritas de 50 % cada, mínimo de 8 em
-                    20 em cada prova, nota global mínima de 9,5, melhoria até
-                    1,5 valores e exame com mínimo de 9,5.
+                    «Duas provas escritas»: duas provas de 50 %, aprovação a
+                    partir de 9,5 e exame com mínimo de 9,5 — sem mínimos por
+                    prova, sem carteira e sem acréscimo de melhoria. «Com
+                    mínimos e acréscimo de melhoria»: além disso, mínimo de 8 em
+                    20 em cada prova, carteira até 5 e acréscimo de melhoria até
+                    1,5. Ajusta-se tudo depois.
                 </p>
             </div>
 
@@ -2722,6 +2749,15 @@ function printPage(): void {
                                 <span class="block">{{
                                     EXAM_LABELS[result.exam_state]
                                 }}</span>
+                                <span
+                                    v-if="result.exam_decision?.stale"
+                                    class="block text-xs font-medium text-amber-800 dark:text-amber-200"
+                                    data-test="stale-decision"
+                                >
+                                    A decisão anterior sobre a tentativa já não
+                                    se aplica: as tentativas mudaram depois
+                                    dela. Decida de novo.
+                                </span>
                                 <span
                                     v-if="
                                         result.considered_attempt &&
