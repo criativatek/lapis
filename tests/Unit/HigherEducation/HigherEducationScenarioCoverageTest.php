@@ -187,7 +187,7 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
-    public function t13_a_second_period_regime_with_set_minimums_gives_the_expected_final_but_shows_a_truncated_average(): void
+    public function t13_a_second_period_regime_with_set_minimums_gives_the_expected_final_and_average(): void
     {
         // UC A, 2.ª época: Elemento G (4/6, peso 30, mínimo 3/6) e Elemento T (9/14, peso 70, mínimo 7/14).
         $regime = new RegimeInput('9.50', '9.50', '20.00', [
@@ -200,8 +200,8 @@ class HigherEducationScenarioCoverageTest extends TestCase
         $this->assertTrue($result->components[1]['meets_minimum']);
         $this->assertSame('approved', $result->periodicState);
         $this->assertSame(13, $result->periodicFinal);
-        // O dossiê espera 13,00. O motor trunca a normalização (9/14 → 12,8571) e mostra 12,999 (ver bug da nota de cobertura).
-        $this->assertSame('12.999', $result->average);
+        // 0,3 × 4/6 × 20 + 0,7 × 9/14 × 20 = 4 + 9 = 13 exatos: a média já não sai truncada (12,999).
+        $this->assertSame('13.00', $result->average);
         // Fora do motor: conservar o Elemento G entre épocas e não somar em duplicado os testes iniciais.
     }
 
@@ -252,11 +252,10 @@ class HigherEducationScenarioCoverageTest extends TestCase
     }
 
     #[Test]
-    public function bug_an_exact_average_can_fall_below_the_threshold_because_each_normalization_is_truncated(): void
+    public function an_exact_average_on_the_threshold_is_not_lost_to_truncating_each_normalization(): void
     {
-        $this->markTestSkipped('Bug: a normalização por componente trunca a 4 casas (HigherEducationCalculator::calculate) e a média de 9,50 exata sai 9,4999 — aprovação perdida.');
-
-        // UC A: duas provas de cotação 30, peso 50/50; 14/30 e 14,5/30 dão exatamente 9,50 de média.
+        // UC A: duas provas de cotação 30, peso 50/50; 14/30 e 14,5/30 dão exatamente 9,50 de média
+        // (antes da correção, cada normalização era truncada a 4 casas e a média saía 9,4999).
         $regime = new RegimeInput('9.50', '9.50', '20.00', [
             new ComponentInput('a', 'Elemento A', '50.00', '8.00', '20.00', '30.00'),
             new ComponentInput('b', 'Elemento B', '50.00', '8.00', '20.00', '30.00'),
@@ -266,6 +265,44 @@ class HigherEducationScenarioCoverageTest extends TestCase
         $this->assertSame('9.50', $result->average);
         $this->assertSame('approved', $result->periodicState);
         $this->assertSame(10, $result->periodicFinal);
+    }
+
+    #[Test]
+    public function the_threshold_boundary_is_exact_on_both_sides(): void
+    {
+        $justBelow = $this->twoTests('9.49', '9.49');
+        $this->assertSame('9.49', $justBelow->average);
+        $this->assertSame('open_below_global', $justBelow->periodicState);
+        $this->assertNull($justBelow->periodicFinal);
+
+        $onTheThreshold = $this->twoTests('9.50', '9.50');
+        $this->assertSame('9.50', $onTheThreshold->average);
+        $this->assertSame('approved', $onTheThreshold->periodicState);
+        $this->assertSame(10, $onTheThreshold->periodicFinal);
+
+        // Abaixo por pouco numa escala que não divide certo: 14/30 e 14,49/30 dão 9,4966… — continua abaixo.
+        $regime = new RegimeInput('9.50', '9.50', '20.00', [
+            new ComponentInput('a', 'Elemento A', '50.00', '8.00', '20.00', '30.00'),
+            new ComponentInput('b', 'Elemento B', '50.00', '8.00', '20.00', '30.00'),
+        ]);
+        $nearlyThere = $this->calculate($regime, ['a' => '14.00', 'b' => '14.49']);
+        $this->assertSame('9.496', $nearlyThere->average);
+        $this->assertSame('open_below_global', $nearlyThere->periodicState);
+        $this->assertNull($nearlyThere->periodicFinal);
+    }
+
+    #[Test]
+    public function rounding_to_the_final_grade_happens_once_on_the_exact_average(): void
+    {
+        // 12,5 exatos por escalas que não dividem certo (12/30 e 25,5/30 → 8 e 17 → 12,5): arredonda para 13.
+        $regime = new RegimeInput('9.50', '9.50', '20.00', [
+            new ComponentInput('a', 'Elemento A', '50.00', '0.00', '20.00', '30.00'),
+            new ComponentInput('b', 'Elemento B', '50.00', '0.00', '20.00', '30.00'),
+        ]);
+        $result = $this->calculate($regime, ['a' => '12.00', 'b' => '25.50']);
+
+        $this->assertSame('12.50', $result->average);
+        $this->assertSame(13, $result->periodicFinal);
     }
 
     /**
