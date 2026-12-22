@@ -286,6 +286,12 @@ export type SynopticMoment = {
     closes_year?: boolean;
     source: 'live' | 'snapshot' | 'none';
     snapshot: { ulid: string; moment_label: string; effective_at: string | null; kept_at: string; origin?: 'snapshot' | 'inovar_export' } | null;
+    /**
+     * A última exportação para o Inovar deste momento, à parte da fotografia. Num
+     * momento formal os valores são vivos: o que se sabe é QUANDO foi exportada,
+     * não o que seguiu no ficheiro.
+     */
+    inovar_export?: { ulid: string; exported_at: string; effective_at: string | null } | null;
 };
 
 export type SynopticElement = {

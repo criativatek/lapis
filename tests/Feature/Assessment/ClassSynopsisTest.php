@@ -4,9 +4,12 @@ namespace Tests\Feature\Assessment;
 
 use App\Models\AssessmentMomentOrigin;
 use App\Models\AssessmentMomentStatus;
+use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\Enrollment;
+use App\Models\EvaluationSheetExport;
+use App\Models\RectificationReason;
 use App\Models\ScaleLevel;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
@@ -15,8 +18,12 @@ use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Assessment\BuildClassSynopsis;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\DecideDomainAppreciation;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
+use App\Services\Assessment\ProposeClassifications;
+use App\Services\Assessment\PublishClassifications;
+use App\Services\Assessment\RectifyClassification;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
@@ -647,5 +654,160 @@ class ClassSynopsisTest extends TestCase
         // E o custo absoluto continua ligado ao número de UNIDADES TEMPORAIS —
         // duas, neste ano — e não a nada que uma turma grande traga consigo.
         $this->assertLessThanOrEqual(80, $large, "O Quadro Síntese custou {$large} consultas.");
+    }
+
+    // ------------------------------------------- exportação para o Inovar (formal)
+
+    /** A exportação para o Inovar de um momento FORMAL (adaptador `inovar`, momento final). */
+    private function exportFormalThroughInovar(int $sequence, string $on): EvaluationSheetExport
+    {
+        return $this->asTenant(function () use ($sequence, $on): EvaluationSheetExport {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $period = $class->academicYear->periods()->where('sequence', $sequence)->firstOrFail();
+
+            [$export] = app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
+                $class,
+                $period,
+                ClassificationScope::Period,
+                'Final do '.$period->label,
+                Carbon::parse($on),
+                $this->teacher,
+                SheetMomentKind::Final,
+                AssessmentMomentOrigin::InovarExport,
+                adapter: 'inovar',
+            );
+
+            return $export;
+        });
+    }
+
+    #[Test]
+    public function a_formal_moment_says_when_it_was_last_exported_to_inovar_and_never_what_the_file_held(): void
+    {
+        $key = $this->keyFor(1, SheetMomentKind::Final);
+
+        $this->assertNull(collect($this->synopsis()['moments'])->keyBy('key')[$key]['inovar_export'], 'Sem exportação, nada a dizer.');
+
+        $export = $this->exportFormalThroughInovar(1, '2026-12-14');
+
+        $moment = collect($this->synopsis()['moments'])->keyBy('key')[$key];
+
+        $this->assertSame('live', $moment['source']);
+        $this->assertSame((string) $export->ulid, $moment['inovar_export']['ulid']);
+        $this->assertSame('2026-12-15', $moment['inovar_export']['exported_at']);
+        $this->assertSame('2026-12-14', $moment['inovar_export']['effective_at']);
+        $this->assertSame(['ulid', 'exported_at', 'effective_at'], array_keys($moment['inovar_export']), 'Nada do conteúdo do ficheiro.');
+    }
+
+    #[Test]
+    public function the_last_inovar_export_is_not_hidden_by_a_later_plain_snapshot(): void
+    {
+        $key = $this->keyFor(1, SheetMomentKind::Final);
+        $export = $this->exportFormalThroughInovar(1, '2026-12-14');
+
+        $this->travelTo(Carbon::parse('2026-12-16 10:00:00'));
+        $this->asTenant(function (): void {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $period = $class->academicYear->periods()->where('sequence', 1)->firstOrFail();
+
+            app(CaptureEvaluationSheet::class)->capture(
+                $class,
+                $period,
+                ClassificationScope::Period,
+                'Final do '.$period->label,
+                Carbon::parse('2026-12-16'),
+                $this->teacher,
+                moment: SheetMomentKind::Final,
+            );
+        });
+
+        $moment = collect($this->synopsis()['moments'])->keyBy('key')[$key];
+
+        $this->assertSame('snapshot', $moment['snapshot']['origin'], 'A fotografia mais recente continua a ser a guardada à parte.');
+        $this->assertSame((string) $export->ulid, $moment['inovar_export']['ulid']);
+        $this->assertSame('2026-12-15', $moment['inovar_export']['exported_at']);
+    }
+
+    #[Test]
+    public function after_a_rectification_the_formal_column_shows_the_new_value_and_the_export_stays_as_it_was(): void
+    {
+        $key = $this->keyFor(1, SheetMomentKind::Final);
+
+        $classification = $this->asTenant(function (): Classification {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $period = $class->academicYear->periods()->where('sequence', 1)->firstOrFail();
+
+            app(ProposeClassifications::class)->forPeriod($class, $period);
+
+            $row = Classification::query()
+                ->where('academic_period_id', $period->id)
+                ->where('scope', ClassificationScope::Period)
+                ->where('enrollment_id', $this->enrollmentOf($class, 'Carolina Nunes')->getKey())
+                ->firstOrFail();
+
+            app(ConfirmClassification::class)->confirm($row, $this->teacher, $this->levelId($class, '4'));
+            app(PublishClassifications::class)->forPeriod($class, $period, ClassificationScope::Period);
+
+            return $row->fresh();
+        });
+
+        $export = $this->exportFormalThroughInovar(1, '2026-12-14');
+        $frozen = $this->asTenant(fn (): EvaluationSheetExport => EvaluationSheetExport::query()->findOrFail($export->getKey()));
+        $payloadBefore = $frozen->payload;
+        $hashBefore = $frozen->payload_hash;
+
+        $before = $this->reading($this->student($this->synopsis(), 'Carolina Nunes'), $key);
+
+        $this->travelTo(Carbon::parse('2026-12-17 09:00:00'));
+        $this->asTenant(function () use ($classification): void {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $live = Classification::query()->where('enrollment_id', $classification->enrollment_id)
+                ->where('academic_period_id', $classification->academic_period_id)
+                ->where('scope', ClassificationScope::Period)
+                ->whereNull('superseded_by_id')
+                ->firstOrFail();
+
+            app(RectifyClassification::class)->rectify(
+                $live,
+                $this->teacher,
+                RectificationReason::EntryError,
+                null,
+                $this->levelId($class, '3'),
+                null,
+                $live->lock_version,
+                false,
+            );
+        });
+
+        $synopsis = $this->synopsis();
+        $after = $this->reading($this->student($synopsis, 'Carolina Nunes'), $key);
+        $moment = collect($synopsis['moments'])->keyBy('key')[$key];
+
+        // A coluna formal é VIVA: mostra o valor novo…
+        $this->assertSame('4', $before['classification']['final_scale_level_code'] ?? null);
+        $this->assertSame('3', $after['classification']['final_scale_level_code'] ?? null);
+        // …e diz QUANDO foi exportada, sem tocar no que ficou registado.
+        $this->assertSame('2026-12-15', $moment['inovar_export']['exported_at']);
+
+        $stored = $this->asTenant(fn (): EvaluationSheetExport => EvaluationSheetExport::query()->findOrFail($export->getKey()));
+        $this->assertSame($hashBefore, $stored->payload_hash);
+        $this->assertEquals($payloadBefore, $stored->payload);
+        $this->assertTrue($stored->isIntact());
+    }
+
+    #[Test]
+    public function an_interim_exported_to_inovar_also_carries_the_export_date(): void
+    {
+        $this->keepInterimThroughInovar(1, '2026-11-20');
+
+        $moment = collect($this->synopsis()['moments'])->keyBy('key')[$this->keyFor(1, SheetMomentKind::Interim)];
+
+        $this->assertSame('inovar_export', $moment['snapshot']['origin']);
+        $this->assertSame('2026-12-15', $moment['inovar_export']['exported_at']);
+    }
+
+    private function levelId(SchoolClass $class, string $code): int
+    {
+        return (int) $class->profileVersion->scale->levels()->where('code', $code)->firstOrFail()->getKey();
     }
 }
