@@ -315,4 +315,38 @@ describe('higher-education/Unit', () => {
         ).not.toHaveBeenCalled();
         wrapper.unmount();
     });
+
+    it('na grelha, Enter leva ao estudante seguinte na mesma prova e «F» marca falta', async () => {
+        forms.length = 0;
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                students: [
+                    {
+                        enrollment: 'e1',
+                        name: 'Estudante Teste A',
+                        number: null,
+                    },
+                    {
+                        enrollment: 'e2',
+                        name: 'Estudante Teste B',
+                        number: null,
+                    },
+                ],
+            },
+            attachTo: document.body,
+        });
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+
+        const first = wrapper.get('#s-e1-c1');
+        (first.element as HTMLInputElement).focus();
+        await first.trigger('keydown', { key: 'Enter' });
+        expect(document.activeElement?.id).toBe('s-e2-c1');
+
+        await wrapper.get('#s-e2-c1').trigger('keydown', { key: 'F' });
+        expect(
+            (wrapper.get('#s-e2-c1').element as HTMLInputElement).value,
+        ).toBe('Falta');
+        wrapper.unmount();
+    });
 });

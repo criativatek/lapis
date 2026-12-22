@@ -87,7 +87,7 @@ final class HigherEducationCalculator
             if (bccomp($adjustedRaw, $regime->globalMinimum, self::SCALE) >= 0) {
                 $periodicState = 'approved';
                 $periodicFinal = $this->integer($adjustedRaw);
-            } elseif ($student->improvement === null) {
+            } elseif ($student->improvement === null && ! $this->improvementNotOffered($regime)) {
                 $periodicState = 'open_below_global';
             } else {
                 $periodicState = 'exam_required';
@@ -209,5 +209,14 @@ final class HigherEducationCalculator
     private function integer(string $value): int
     {
         return (int) bcadd($value, '0.5', 0);
+    }
+
+    /**
+     * Um regime sem acréscimo de melhoria (máximo 0) não deixa ninguém à espera dessa decisão: abaixo
+     * do limiar segue logo para exame, como quem decidiu «sem acréscimo».
+     */
+    private function improvementNotOffered(RegimeInput $regime): bool
+    {
+        return $regime->improvementMax !== null && bccomp($regime->improvementMax, '0', self::SCALE) === 0;
     }
 }

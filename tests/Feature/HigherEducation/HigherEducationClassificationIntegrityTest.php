@@ -62,7 +62,7 @@ class HigherEducationClassificationIntegrityTest extends TestCase
         $year = $this->inTenant($this->organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
         $this->actAs($this->teacher, $this->organization)->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'label' => 'Turma Teste'])->assertSessionHasNoErrors();
         $this->class = $this->inTenant($this->organization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
-        $this->actAs($this->teacher, $this->organization)->post($this->unit('regime/modelo'))->assertSessionHasNoErrors();
+        $this->actAs($this->teacher, $this->organization)->post($this->unit('regime/modelo'), ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors();
         foreach (['Estudante Fictício A', 'Estudante Fictício B'] as $index => $name) {
             $this->actAs($this->teacher, $this->organization)->post($this->unit('estudantes'), ['name' => $name, 'number' => 'F0'.($index + 1)])->assertSessionHasNoErrors();
         }
@@ -393,6 +393,14 @@ class HigherEducationClassificationIntegrityTest extends TestCase
             ->where("history.scores.{$this->first->ulid}.{$this->examOne->ulid}.0.action", 'corrected')
             ->where("history.scores.{$this->first->ulid}.{$this->examOne->ulid}.0.previous_value", '14.00')
             ->where("history.scores.{$this->first->ulid}.{$this->examOne->ulid}.1.action", 'recorded'));
+    }
+
+    #[Test]
+    public function a_number_already_enrolled_in_the_unit_is_refused_on_manual_enrollment(): void
+    {
+        $this->actAs($this->teacher, $this->organization)->post($this->unit('estudantes'), ['name' => 'Outra Pessoa Fictícia', 'number' => 'f01'])
+            ->assertSessionHasErrors('number');
+        $this->assertSame(2, $this->inTenant($this->organization, fn () => $this->class->enrollments()->count()));
     }
 
     /**

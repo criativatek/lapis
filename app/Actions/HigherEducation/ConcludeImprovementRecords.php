@@ -73,7 +73,7 @@ class ConcludeImprovementRecords
                 $this->history->record($class, $recorder, $operation, [
                     'subject' => HigherEducationScoreEvent::SUBJECT_IMPROVEMENT,
                     'enrollment_id' => $enrollment->id,
-                    'action' => 'improvement_concluded_zero',
+                    'action' => HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO,
                     'new_value' => '0.00',
                     'justification' => __(self::JUSTIFICATION),
                 ]);

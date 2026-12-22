@@ -11,6 +11,7 @@ import {
     watch,
 } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
+import StudentListImport from '@/components/higher-education/StudentListImport.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
@@ -118,6 +119,7 @@ export type StudentResult = {
     improvement_applied: string | null;
     considered_attempt: string | null;
     exam_decision: {
+        stale?: boolean;
         attempt: string | null;
         reason: string | null;
         by: string | null;
@@ -228,6 +230,12 @@ const base = computed(() => `/superior/unidades/${props.unit.ulid}`);
 /* ------------------------------------------------------------------ Estudantes */
 
 const studentForm = useForm({ name: '', number: '' });
+
+const importOpen = ref(false);
+
+function onStudentsImported(): void {
+    router.reload();
+}
 
 function addStudent(): void {
     studentForm.post(`${base.value}/estudantes`, {
@@ -370,11 +378,19 @@ function saveRegime(): void {
         .put(`${base.value}/regime`, { preserveScroll: true });
 }
 
-function applyTemplate(): void {
+type TemplateKey = 'two_exams' | 'two_exams_minimums_improvement';
+
+const TEMPLATE_LABELS: Record<TemplateKey, string> = {
+    two_exams: 'Duas provas escritas',
+    two_exams_minimums_improvement:
+        'Duas provas com mínimos e acréscimo de melhoria',
+};
+
+function applyTemplate(template: TemplateKey = 'two_exams'): void {
     if (props.regime === null) {
         router.post(
             `${base.value}/regime/modelo`,
-            {},
+            { template },
             { preserveScroll: true },
         );
 
@@ -384,12 +400,12 @@ function applyTemplate(): void {
     // Nunca em silêncio: o regime desta unidade é substituído pelo do modelo.
     if (
         window.confirm(
-            'Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «Duas provas escritas»?',
+            `Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «${TEMPLATE_LABELS[template]}»?`,
         )
     ) {
         router.post(
             `${base.value}/regime/modelo`,
-            { replace: true, revision: props.regime.revision },
+            { template, replace: true, revision: props.regime.revision },
             { preserveScroll: true },
         );
     }
@@ -983,6 +999,275 @@ function saveGrades(): void {
         });
 }
 
+/* ------------------------------------------------------------ Grelha compacta */
+
+/*
+ * A grelha comporta-se como uma folha de cálculo: Enter (ou ↓) vai para o estudante
+ * seguinte na mesma prova, Shift+Enter (ou ↑) para o anterior, Tab para o campo seguinte.
+ * «F» numa nota marca falta (com confirmação se já houver nota); Delete numa falta anula-a.
+ * Os campos secundários (estado, carteira, justificação, histórico, conflitos) ficam numa
+ * linha de detalhe que se abre só quando é precisa — e abre-se sozinha num conflito.
+ */
+const expandedRows = reactive<Record<string, boolean>>({});
+
+/* Ao entrar na grelha, a página sobe para a grelha ocupar o ecrã: mais estudantes à vista. */
+function bringGridIntoView(event: FocusEvent): void {
+    const scroller = event.currentTarget as HTMLElement | null;
+
+    if (!scroller || typeof window === 'undefined') {
+        return;
+    }
+
+    const top = scroller.getBoundingClientRect().top;
+
+    if (top > 96) {
+        scroller.scrollIntoView?.({ block: 'start' });
+    }
+}
+const gridSearch = ref('');
+const gridSearchMessage = ref<string | null>(null);
+
+function toggleRow(enrollment: string): void {
+    expandedRows[enrollment] = !expandedRows[enrollment];
+}
+
+function rowHasProblem(enrollment: string): boolean {
+    return (
+        (props.regime?.components ?? []).some(
+            (component) =>
+                cellError(enrollment, component.ulid) !== undefined ||
+                cellInConflict(enrollment, component.ulid),
+        ) ||
+        improvementError(enrollment) !== undefined ||
+        improvementInConflict(enrollment)
+    );
+}
+
+watch(
+    () => Object.keys(conflicts).length + Object.keys(localErrors).length,
+    () => {
+        for (const student of props.students) {
+            if (rowHasProblem(student.enrollment)) {
+                expandedRows[student.enrollment] = true;
+            }
+        }
+    },
+);
+
+function gridColumns(): number {
+    return (
+        (props.regime?.components.length ?? 0) +
+        (Number(props.regime?.improvement_max ?? 0) > 0 ? 1 : 0)
+    );
+}
+
+function focusGrid(row: number, column: number): boolean {
+    const element = document.querySelector<HTMLInputElement>(
+        `[data-grid-row="${row}"][data-grid-col="${column}"]`,
+    );
+
+    if (!element) {
+        return false;
+    }
+
+    element.focus();
+    element.select?.();
+    element.scrollIntoView?.({ block: 'nearest' });
+
+    return true;
+}
+
+function onGridKey(
+    event: KeyboardEvent,
+    row: number,
+    column: number,
+    enrollment: string,
+    component: string | null,
+): void {
+    if (
+        event.key === 'Enter' ||
+        event.key === 'ArrowDown' ||
+        event.key === 'ArrowUp'
+    ) {
+        event.preventDefault();
+        const step =
+            event.key === 'ArrowUp' || (event.key === 'Enter' && event.shiftKey)
+                ? -1
+                : 1;
+        focusGrid(row + step, column);
+
+        return;
+    }
+
+    if (component === null) {
+        return;
+    }
+
+    const draft = cells[cellKey(enrollment, component)];
+
+    if (
+        (event.key === 'f' || event.key === 'F') &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        draft?.status !== 'absent'
+    ) {
+        event.preventDefault();
+        changeStatus(enrollment, component, 'absent');
+
+        return;
+    }
+
+    if (
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        draft?.status === 'absent'
+    ) {
+        event.preventDefault();
+        changeStatus(enrollment, component, 'recorded');
+    }
+}
+
+function normalizeSearch(text: string): string {
+    return text
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+const gridMatches = computed(() => {
+    const query = normalizeSearch(gridSearch.value);
+
+    if (query === '') {
+        return new Set<string>();
+    }
+
+    return new Set(
+        props.students
+            .filter((student) =>
+                normalizeSearch(
+                    `${student.name} ${student.number ?? ''}`,
+                ).includes(query),
+            )
+            .map((student) => student.enrollment),
+    );
+});
+
+/* Localizar: leva o cursor à primeira nota do primeiro estudante encontrado. */
+function locateStudent(): void {
+    const index = props.students.findIndex((student) =>
+        gridMatches.value.has(student.enrollment),
+    );
+
+    if (index < 0) {
+        gridSearchMessage.value =
+            gridSearch.value.trim() === ''
+                ? null
+                : 'Nenhum estudante com esse nome ou número.';
+
+        return;
+    }
+
+    gridSearchMessage.value = `${gridMatches.value.size} ${gridMatches.value.size === 1 ? 'estudante encontrado' : 'estudantes encontrados'}.`;
+    focusGrid(index, 0);
+}
+
+function cellSummary(enrollment: string, component: string): string {
+    const draft = cells[cellKey(enrollment, component)];
+
+    if (!draft) {
+        return '';
+    }
+
+    const parts: string[] = [];
+
+    if (draft.status === 'alternative') {
+        parts.push('alternativa');
+    }
+
+    if (draft.portfolio.trim() !== '') {
+        parts.push(`carteira ${draft.portfolio.trim()}`);
+    }
+
+    return parts.join(' · ');
+}
+
+/* ------------------------------------------------------------ Exames (secção) */
+
+type ExamFilter = 'relevant' | 'all';
+const examFilter = ref<ExamFilter>('relevant');
+const examSearch = ref('');
+
+const resultsByEnrollment = computed(
+    () => new Map(props.results.map((result) => [result.enrollment, result])),
+);
+
+/* Só os estudantes a quem o exame diz respeito: encaminhados para exame ou com tentativas registadas. */
+function examRelevant(enrollment: string): boolean {
+    const result = resultsByEnrollment.value.get(enrollment);
+
+    return (
+        (props.exams[enrollment] ?? []).length > 0 ||
+        result?.periodic_state === 'exam_required'
+    );
+}
+
+const examRows = computed(() => {
+    const query = normalizeSearch(examSearch.value);
+
+    return props.students.filter(
+        (student) =>
+            (examFilter.value === 'all' || examRelevant(student.enrollment)) &&
+            (query === '' ||
+                normalizeSearch(
+                    `${student.name} ${student.number ?? ''}`,
+                ).includes(query)),
+    );
+});
+
+const examRelevantCount = computed(
+    () =>
+        props.students.filter((student) => examRelevant(student.enrollment))
+            .length,
+);
+
+const problemSummary = computed(() => {
+    const parts: string[] = [];
+
+    if (errorCount.value > 0) {
+        parts.push(
+            `${errorCount.value} ${errorCount.value === 1 ? 'valor a corrigir' : 'valores a corrigir'}`,
+        );
+    }
+
+    if (conflictCount.value > 0) {
+        parts.push(
+            `${conflictCount.value} ${conflictCount.value === 1 ? 'conflito por decidir' : 'conflitos por decidir'}`,
+        );
+    }
+
+    return parts.join(' · ');
+});
+
+/* Um acréscimo escrito sem justificação abre o detalhe, onde a justificação se escreve. */
+function openJustificationIfNeeded(enrollment: string): void {
+    const draft = improvementDrafts[enrollment];
+
+    if (
+        draft &&
+        draft.value.trim() !== '' &&
+        draft.justification.trim() === ''
+    ) {
+        expandedRows[enrollment] = true;
+    }
+}
+
+function examSituation(enrollment: string): string {
+    const result = resultsByEnrollment.value.get(enrollment);
+
+    return result ? periodicText(result) : '';
+}
+
 /* ---------------------------------------------------------------------- Exames */
 
 const examOpen = ref(false);
@@ -1305,6 +1590,39 @@ function printPage(): void {
                 </template>
             </TableShell>
 
+            <section
+                v-if="canEdit"
+                class="space-y-3 rounded-xl border border-border p-4"
+                aria-labelledby="import-heading"
+                data-test="student-import"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 id="import-heading" class="font-semibold">
+                            Colar uma lista de estudantes
+                        </h3>
+                        <p class="text-sm text-muted-foreground">
+                            Copie as colunas do Excel (nome e número) e cole-as
+                            aqui. Vê tudo antes de inscrever.
+                        </p>
+                    </div>
+                    <Button
+                        v-if="!importOpen"
+                        type="button"
+                        class="min-h-11"
+                        data-test="open-import"
+                        @click="importOpen = true"
+                        >Colar lista</Button
+                    >
+                </div>
+                <StudentListImport
+                    v-if="importOpen"
+                    :class-ulid="unit.ulid"
+                    @imported="onStudentsImported"
+                    @cancel="importOpen = false"
+                />
+            </section>
+
             <form
                 v-if="canEdit"
                 class="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
@@ -1352,12 +1670,27 @@ function printPage(): void {
                     description="O regime diz quantas provas há, quanto vale cada uma e a partir de que nota se cumpre o mínimo. Pode começar por um modelo e ajustá-lo depois."
                 >
                     <template v-if="canEdit" #action>
-                        <Button
-                            class="min-h-11"
-                            data-test="apply-template"
-                            @click="applyTemplate"
-                            >Usar o modelo "Duas provas escritas"</Button
-                        >
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <Button
+                                class="min-h-11"
+                                data-test="apply-template"
+                                @click="applyTemplate('two_exams')"
+                                >Usar o modelo «Duas provas escritas»</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="min-h-11"
+                                data-test="apply-template-local"
+                                @click="
+                                    applyTemplate(
+                                        'two_exams_minimums_improvement',
+                                    )
+                                "
+                            >
+                                Usar «Duas provas com mínimos e acréscimo de
+                                melhoria»
+                            </Button>
+                        </div>
                     </template>
                 </EmptyState>
                 <InputError
@@ -1369,9 +1702,12 @@ function printPage(): void {
                     class="text-center"
                 />
                 <p class="text-center text-sm text-muted-foreground">
-                    O modelo: duas provas escritas de 50 % cada, mínimo de 8 em
-                    20 em cada prova, nota global mínima de 9,5, melhoria até
-                    1,5 valores e exame com mínimo de 9,5.
+                    «Duas provas escritas»: duas provas de 50 %, aprovação a
+                    partir de 9,5 e exame com mínimo de 9,5 — sem mínimos por
+                    prova, sem carteira e sem acréscimo de melhoria. «Com
+                    mínimos e acréscimo de melhoria»: além disso, mínimo de 8 em
+                    20 em cada prova, carteira até 5 e acréscimo de melhoria até
+                    1,5. Ajusta-se tudo depois.
                 </p>
             </div>
 
@@ -1730,703 +2066,996 @@ function printPage(): void {
             </EmptyState>
 
             <template v-else>
-                <form class="space-y-3" @submit.prevent="saveGrades">
-                    <p class="text-sm text-muted-foreground">
-                        Escreva as notas com vírgula ou ponto. Uma caixa vazia
-                        quer dizer «por lançar», não zero.
-                    </p>
-                    <TableShell>
-                        <template #head>
-                            <tr>
-                                <th scope="col" class="px-3 py-2.5 font-medium">
-                                    Estudante
-                                </th>
-                                <th
-                                    v-for="component in regime.components"
-                                    :key="component.ulid"
-                                    scope="col"
-                                    class="px-3 py-2.5 font-medium"
+                <form
+                    class="space-y-2"
+                    data-test="grades-form"
+                    @submit.prevent="saveGrades"
+                >
+                    <div class="flex flex-wrap items-end justify-between gap-2">
+                        <div class="flex items-end gap-2">
+                            <div class="grid gap-1">
+                                <Label for="grid-search" class="text-xs"
+                                    >Localizar estudante</Label
                                 >
-                                    {{ component.label }}
-                                    <span class="block text-xs font-normal"
-                                        >(em
-                                        {{
-                                            formatDecimal(component.max_score)
-                                        }})</span
-                                    >
-                                </th>
-                                <th scope="col" class="px-3 py-2.5 font-medium">
-                                    Melhoria (até
-                                    {{ formatDecimal(regime.improvement_max) }})
-                                </th>
-                            </tr>
-                        </template>
-                        <template #body>
-                            <tr
-                                v-for="student in students"
-                                :key="student.enrollment"
-                                class="align-top"
+                                <Input
+                                    id="grid-search"
+                                    v-model="gridSearch"
+                                    class="h-9 w-56"
+                                    placeholder="Nome ou número"
+                                    data-test="grid-search"
+                                    @keydown.enter.prevent="locateStudent"
+                                />
+                            </div>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="h-9"
+                                @click="locateStudent"
+                                >Ir</Button
                             >
-                                <th
-                                    scope="row"
-                                    class="px-3 py-3 text-left font-medium"
-                                >
-                                    {{ student.name
-                                    }}<span
-                                        v-if="student.number"
-                                        class="block text-xs font-normal text-muted-foreground"
-                                        >{{ student.number }}</span
+                            <p
+                                v-if="gridSearchMessage"
+                                class="text-xs text-muted-foreground"
+                                aria-live="polite"
+                            >
+                                {{ gridSearchMessage }}
+                            </p>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Enter: estudante seguinte · Shift+Enter: anterior ·
+                            Tab: campo seguinte ·
+                            <kbd class="rounded border px-1">F</kbd>: falta ·
+                            <kbd class="rounded border px-1">Delete</kbd> numa
+                            falta: anular · vazio = por lançar, nunca zero
+                        </p>
+                    </div>
+
+                    <div
+                        class="max-h-[calc(100vh-9rem)] min-h-64 scroll-mt-20 overflow-auto rounded-xl border border-border"
+                        data-test="grades-scroller"
+                        @focusin="bringGridIntoView"
+                    >
+                        <table
+                            class="w-full border-separate border-spacing-0 text-sm"
+                        >
+                            <thead class="text-left text-muted-foreground">
+                                <tr>
+                                    <th
+                                        scope="col"
+                                        class="sticky top-0 left-0 z-30 min-w-48 border-b border-border bg-muted px-2 py-1.5 font-medium"
                                     >
-                                </th>
-                                <td
-                                    v-for="component in regime.components"
-                                    :key="component.ulid"
-                                    class="min-w-48 space-y-2 px-3 py-3"
-                                    :class="{
-                                        'bg-destructive/5':
-                                            cellInConflict(
-                                                student.enrollment,
-                                                component.ulid,
-                                            ) ||
-                                            cellError(
-                                                student.enrollment,
-                                                component.ulid,
-                                            ),
-                                        'bg-amber-50 dark:bg-amber-950/30':
-                                            !cellError(
-                                                student.enrollment,
-                                                component.ulid,
-                                            ) &&
-                                            cellChanged(
-                                                student.enrollment,
-                                                component.ulid,
-                                            ),
-                                    }"
-                                    :data-test="`cell-${student.enrollment}-${component.ulid}`"
-                                >
-                                    <template
+                                        Estudante
+                                    </th>
+                                    <th
+                                        v-for="component in regime.components"
+                                        :key="component.ulid"
+                                        scope="col"
+                                        class="sticky top-0 z-20 border-b border-border bg-muted px-2 py-1.5 font-medium"
+                                    >
+                                        {{ component.label }}
+                                        <span class="text-xs font-normal"
+                                            >/{{
+                                                formatDecimal(
+                                                    component.max_score,
+                                                )
+                                            }}</span
+                                        >
+                                    </th>
+                                    <th
                                         v-if="
-                                            cells[
-                                                cellKey(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
-                                            ]
+                                            Number(regime.improvement_max) > 0
                                         "
+                                        scope="col"
+                                        class="sticky top-0 z-20 border-b border-border bg-muted px-2 py-1.5 font-medium"
                                     >
-                                        <Label
-                                            :for="`s-${student.enrollment}-${component.ulid}`"
-                                            class="sr-only"
-                                            >Nota de {{ student.name }} em
-                                            {{ component.label }}</Label
-                                        >
-                                        <Input
-                                            :id="`s-${student.enrollment}-${component.ulid}`"
-                                            v-model="
-                                                cells[
-                                                    cellKey(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                ].score
-                                            "
-                                            inputmode="decimal"
-                                            placeholder="Nota"
-                                            :aria-invalid="
-                                                cellError(
-                                                    student.enrollment,
-                                                    component.ulid,
+                                        Acréscimo
+                                        <span class="text-xs font-normal"
+                                            >≤{{
+                                                formatDecimal(
+                                                    regime.improvement_max,
                                                 )
-                                                    ? 'true'
-                                                    : undefined
-                                            "
-                                            :aria-describedby="
-                                                cellError(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
-                                                    ? `e-${student.enrollment}-${component.ulid}`
-                                                    : undefined
-                                            "
-                                            :disabled="
-                                                !canEdit ||
-                                                cells[
-                                                    cellKey(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                ].status === 'absent'
-                                            "
-                                        />
-                                        <Label
-                                            :for="`st-${student.enrollment}-${component.ulid}`"
-                                            class="sr-only"
-                                            >Estado de {{ student.name }} em
-                                            {{ component.label }}</Label
+                                            }}</span
                                         >
-                                        <NativeSelect
-                                            :id="`st-${student.enrollment}-${component.ulid}`"
-                                            :model-value="
-                                                cells[
-                                                    cellKey(
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="sticky top-0 z-20 border-b border-border bg-muted px-2 py-1.5"
+                                    >
+                                        <span class="sr-only">Detalhes</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template
+                                    v-for="(student, rowIndex) in students"
+                                    :key="student.enrollment"
+                                >
+                                    <tr
+                                        :class="{
+                                            'bg-primary/10': gridMatches.has(
+                                                student.enrollment,
+                                            ),
+                                        }"
+                                        :data-test="`grid-row-${student.enrollment}`"
+                                    >
+                                        <th
+                                            scope="row"
+                                            class="sticky left-0 z-10 max-w-56 truncate border-b border-border bg-background px-2 py-0.5 text-left font-medium"
+                                            :class="{
+                                                'bg-primary/10':
+                                                    gridMatches.has(
                                                         student.enrollment,
-                                                        component.ulid,
-                                                    )
-                                                ].status
-                                            "
-                                            :disabled="!canEdit"
-                                            @update:model-value="
-                                                (value) =>
-                                                    changeStatus(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                        value as ScoreCell['status'],
-                                                    )
-                                            "
+                                                    ),
+                                            }"
+                                            :title="`${student.name}${student.number ? ' · ' + student.number : ''}`"
                                         >
-                                            <option
-                                                v-for="(
-                                                    label, value
-                                                ) in STATUS_LABELS"
-                                                :key="value"
-                                                :value="value"
+                                            {{ student.name
+                                            }}<span
+                                                v-if="student.number"
+                                                class="ml-1 text-xs font-normal text-muted-foreground"
+                                                >{{ student.number }}</span
                                             >
-                                                {{ label }}
-                                            </option>
-                                        </NativeSelect>
-                                        <template
-                                            v-if="
-                                                component.allows_portfolio &&
-                                                cells[
-                                                    cellKey(
+                                        </th>
+                                        <td
+                                            v-for="(
+                                                component, columnIndex
+                                            ) in regime.components"
+                                            :key="component.ulid"
+                                            class="border-b border-border px-1 py-px"
+                                            :class="{
+                                                'bg-destructive/10':
+                                                    cellInConflict(
                                                         student.enrollment,
                                                         component.ulid,
-                                                    )
-                                                ].status !== 'absent'
-                                            "
+                                                    ) ||
+                                                    cellError(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    ),
+                                                'bg-amber-50 dark:bg-amber-950/30':
+                                                    !cellError(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    ) &&
+                                                    !cellInConflict(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    ) &&
+                                                    cellChanged(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    ),
+                                            }"
+                                            :data-test="`cell-${student.enrollment}-${component.ulid}`"
                                         >
-                                            <Label
-                                                :for="`p-${student.enrollment}-${component.ulid}`"
-                                                class="sr-only"
-                                                >Pontos da carteira de
-                                                {{ student.name }} em
-                                                {{ component.label }}</Label
-                                            >
-                                            <Input
-                                                :id="`p-${student.enrollment}-${component.ulid}`"
-                                                v-model="
+                                            <template
+                                                v-if="
                                                     cells[
                                                         cellKey(
                                                             student.enrollment,
                                                             component.ulid,
                                                         )
-                                                    ].portfolio
+                                                    ]
                                                 "
-                                                inputmode="decimal"
-                                                placeholder="Carteira (pontos)"
-                                                :disabled="!canEdit"
-                                            />
-                                        </template>
-                                        <p
+                                            >
+                                                <label
+                                                    :for="`s-${student.enrollment}-${component.ulid}`"
+                                                    class="sr-only"
+                                                    >Nota de
+                                                    {{ student.name }} em
+                                                    {{ component.label }}</label
+                                                >
+                                                <input
+                                                    v-if="
+                                                        cells[
+                                                            cellKey(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            )
+                                                        ].status !== 'absent'
+                                                    "
+                                                    :id="`s-${student.enrollment}-${component.ulid}`"
+                                                    v-model="
+                                                        cells[
+                                                            cellKey(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            )
+                                                        ].score
+                                                    "
+                                                    inputmode="decimal"
+                                                    autocomplete="off"
+                                                    class="h-7 w-20 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive"
+                                                    :data-grid-row="rowIndex"
+                                                    :data-grid-col="columnIndex"
+                                                    :disabled="!canEdit"
+                                                    :aria-invalid="
+                                                        cellError(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ) ||
+                                                        cellInConflict(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                            ? 'true'
+                                                            : undefined
+                                                    "
+                                                    :aria-describedby="
+                                                        cellError(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        ) ||
+                                                        cellInConflict(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                            ? `e-${student.enrollment}-${component.ulid}`
+                                                            : undefined
+                                                    "
+                                                    @keydown="
+                                                        onGridKey(
+                                                            $event,
+                                                            rowIndex,
+                                                            columnIndex,
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                />
+                                                <input
+                                                    v-else
+                                                    :id="`s-${student.enrollment}-${component.ulid}`"
+                                                    value="Falta"
+                                                    readonly
+                                                    class="h-7 w-20 rounded-md border border-input bg-muted px-2 text-center text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                    :data-grid-row="rowIndex"
+                                                    :data-grid-col="columnIndex"
+                                                    @keydown="
+                                                        onGridKey(
+                                                            $event,
+                                                            rowIndex,
+                                                            columnIndex,
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                />
+                                                <span
+                                                    v-if="
+                                                        cellSummary(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                    class="ml-1 text-[11px] text-muted-foreground"
+                                                    >{{
+                                                        cellSummary(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    }}</span
+                                                >
+                                                <p
+                                                    v-if="
+                                                        cellError(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                    :id="`e-${student.enrollment}-${component.ulid}`"
+                                                    class="text-[11px] leading-tight text-destructive"
+                                                    role="alert"
+                                                >
+                                                    {{
+                                                        cellError(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    }}
+                                                </p>
+                                                <p
+                                                    v-else-if="
+                                                        cellInConflict(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    "
+                                                    :id="`e-${student.enrollment}-${component.ulid}`"
+                                                    class="text-[11px] leading-tight text-destructive"
+                                                    role="alert"
+                                                >
+                                                    Alterado noutra janela —
+                                                    decida no detalhe.
+                                                </p>
+                                            </template>
+                                        </td>
+                                        <td
                                             v-if="
-                                                !cellInConflict(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                ) &&
-                                                !cellError(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                ) &&
-                                                cellChanged(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
+                                                Number(regime.improvement_max) >
+                                                0
                                             "
-                                            class="text-xs text-amber-800 dark:text-amber-200"
+                                            class="border-b border-border px-1 py-px"
+                                            :class="{
+                                                'bg-destructive/10':
+                                                    improvementError(
+                                                        student.enrollment,
+                                                    ) ||
+                                                    improvementInConflict(
+                                                        student.enrollment,
+                                                    ),
+                                                'bg-amber-50 dark:bg-amber-950/30':
+                                                    !improvementError(
+                                                        student.enrollment,
+                                                    ) &&
+                                                    improvementChanged(
+                                                        student.enrollment,
+                                                    ),
+                                            }"
                                         >
-                                            Por guardar<template
+                                            <template
                                                 v-if="
-                                                    scores[
+                                                    improvementDrafts[
                                                         student.enrollment
-                                                    ]?.[component.ulid]
+                                                    ]
                                                 "
                                             >
-                                                · guardado:
+                                                <label
+                                                    :for="`i-${student.enrollment}`"
+                                                    class="sr-only"
+                                                    >Acréscimo de melhoria de
+                                                    {{ student.name }}</label
+                                                >
+                                                <input
+                                                    :id="`i-${student.enrollment}`"
+                                                    v-model="
+                                                        improvementDrafts[
+                                                            student.enrollment
+                                                        ].value
+                                                    "
+                                                    inputmode="decimal"
+                                                    autocomplete="off"
+                                                    placeholder="—"
+                                                    class="h-7 w-16 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                    :data-grid-row="rowIndex"
+                                                    :data-grid-col="
+                                                        regime.components.length
+                                                    "
+                                                    :disabled="!canEdit"
+                                                    :aria-invalid="
+                                                        improvementError(
+                                                            student.enrollment,
+                                                        )
+                                                            ? 'true'
+                                                            : undefined
+                                                    "
+                                                    @keydown="
+                                                        onGridKey(
+                                                            $event,
+                                                            rowIndex,
+                                                            regime.components
+                                                                .length,
+                                                            student.enrollment,
+                                                            null,
+                                                        )
+                                                    "
+                                                    @input="
+                                                        openJustificationIfNeeded(
+                                                            student.enrollment,
+                                                        )
+                                                    "
+                                                />
+                                                <p
+                                                    v-if="
+                                                        improvementError(
+                                                            student.enrollment,
+                                                        )
+                                                    "
+                                                    class="text-[11px] leading-tight text-destructive"
+                                                    role="alert"
+                                                >
+                                                    {{
+                                                        improvementError(
+                                                            student.enrollment,
+                                                        )
+                                                    }}
+                                                </p>
+                                            </template>
+                                        </td>
+                                        <td
+                                            class="border-b border-border px-1 py-px text-right"
+                                        >
+                                            <button
+                                                type="button"
+                                                class="inline-flex h-7 min-w-8 items-center justify-center rounded-md px-1 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                :aria-expanded="
+                                                    expandedRows[
+                                                        student.enrollment
+                                                    ]
+                                                        ? 'true'
+                                                        : 'false'
+                                                "
+                                                :aria-controls="`details-${student.enrollment}`"
+                                                :aria-label="`Detalhes de ${student.name}: estado, carteira, justificação e histórico`"
+                                                :data-test="`details-toggle-${student.enrollment}`"
+                                                @click="
+                                                    toggleRow(
+                                                        student.enrollment,
+                                                    )
+                                                "
+                                            >
                                                 {{
-                                                    scores[student.enrollment][
-                                                        component.ulid
-                                                    ].status === 'absent'
-                                                        ? 'falta'
-                                                        : formatDecimal(
-                                                              scores[
-                                                                  student
-                                                                      .enrollment
-                                                              ][component.ulid]
-                                                                  .score,
-                                                          )
-                                                }}</template
-                                            >
-                                        </p>
-                                        <p
-                                            v-if="
-                                                cellError(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
-                                            "
-                                            :id="`e-${student.enrollment}-${component.ulid}`"
-                                            class="text-xs text-destructive"
-                                            role="alert"
-                                        >
-                                            {{
-                                                cellError(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
-                                            }}
-                                        </p>
-                                        <div
-                                            v-if="
-                                                cellInConflict(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                )
-                                            "
-                                            :id="`e-${student.enrollment}-${component.ulid}`"
-                                            class="space-y-2 rounded-md border border-destructive/40 bg-background p-2 text-xs"
-                                            role="alert"
-                                            :data-test="`conflict-${student.enrollment}-${component.ulid}`"
-                                        >
-                                            <p
-                                                class="font-medium text-destructive"
-                                            >
-                                                Alterado noutra janela depois de
-                                                abrir esta página.
-                                            </p>
-                                            <dl
-                                                class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
-                                            >
-                                                <dt
-                                                    class="text-muted-foreground"
-                                                >
-                                                    Guardado agora
-                                                </dt>
-                                                <dd class="font-medium">
-                                                    {{
-                                                        conflictDetails(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        ).stored
-                                                    }}
-                                                    <span
-                                                        v-if="
-                                                            conflictDetails(
-                                                                student.enrollment,
-                                                                component.ulid,
-                                                            ).when
-                                                        "
-                                                        class="font-normal text-muted-foreground"
-                                                        >({{
-                                                            conflictDetails(
-                                                                student.enrollment,
-                                                                component.ulid,
-                                                            ).when
-                                                        }})</span
-                                                    >
-                                                </dd>
-                                                <dt
-                                                    class="text-muted-foreground"
-                                                >
-                                                    O seu valor
-                                                </dt>
-                                                <dd class="font-medium">
-                                                    {{
-                                                        conflictDetails(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        ).mine
-                                                    }}
-                                                </dd>
-                                            </dl>
-                                            <div class="flex flex-wrap gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="min-h-9"
-                                                    :data-test="`keep-stored-${student.enrollment}-${component.ulid}`"
-                                                    @click="
-                                                        keepStoredScore(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        )
-                                                    "
-                                                >
-                                                    Manter o valor guardado ({{
-                                                        conflictDetails(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        ).stored
-                                                    }})
-                                                </Button>
-                                                <Button
-                                                    type="button"
-                                                    variant="destructive"
-                                                    size="sm"
-                                                    class="min-h-9"
-                                                    :disabled="
-                                                        gradesForm.processing
-                                                    "
-                                                    :data-test="`replace-mine-${student.enrollment}-${component.ulid}`"
-                                                    @click="
-                                                        replaceWithMyScore(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        )
-                                                    "
-                                                >
-                                                    Substituir pelo meu valor
-                                                    ({{
-                                                        conflictDetails(
-                                                            student.enrollment,
-                                                            component.ulid,
-                                                        ).mine
-                                                    }})
-                                                </Button>
-                                            </div>
-                                        </div>
-                                        <details
-                                            v-if="
-                                                cellHistory(
-                                                    student.enrollment,
-                                                    component.ulid,
-                                                ).length > 0
-                                            "
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            <summary class="cursor-pointer">
-                                                Histórico ({{
-                                                    cellHistory(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    ).length
-                                                }})
-                                            </summary>
-                                            <ol
-                                                class="mt-1 space-y-0.5"
-                                                :data-test="`history-${student.enrollment}-${component.ulid}`"
-                                            >
-                                                <li
-                                                    v-for="(
-                                                        entry, index
-                                                    ) in cellHistory(
-                                                        student.enrollment,
-                                                        component.ulid,
-                                                    )"
-                                                    :key="index"
-                                                >
-                                                    {{ historyLine(entry) }}
-                                                </li>
-                                            </ol>
-                                        </details>
-                                    </template>
-                                </td>
-                                <td
-                                    class="min-w-48 space-y-2 px-3 py-3"
-                                    :class="{
-                                        'bg-destructive/5': improvementError(
-                                            student.enrollment,
-                                        ),
-                                        'bg-amber-50 dark:bg-amber-950/30':
-                                            !improvementError(
-                                                student.enrollment,
-                                            ) &&
-                                            improvementChanged(
-                                                student.enrollment,
-                                            ),
-                                    }"
-                                >
-                                    <template
-                                        v-if="
-                                            improvementDrafts[
-                                                student.enrollment
-                                            ]
-                                        "
+                                                    expandedRows[
+                                                        student.enrollment
+                                                    ]
+                                                        ? '▴'
+                                                        : '⋯'
+                                                }}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                    <tr
+                                        v-if="expandedRows[student.enrollment]"
+                                        :id="`details-${student.enrollment}`"
+                                        class="bg-muted/30"
                                     >
-                                        <Label
-                                            :for="`i-${student.enrollment}`"
-                                            class="sr-only"
-                                            >Acréscimo de melhoria de
-                                            {{ student.name }}</Label
+                                        <td
+                                            :colspan="gridColumns() + 2"
+                                            class="border-b border-border px-3 py-2"
                                         >
-                                        <Input
-                                            :id="`i-${student.enrollment}`"
-                                            v-model="
-                                                improvementDrafts[
-                                                    student.enrollment
-                                                ].value
-                                            "
-                                            inputmode="decimal"
-                                            placeholder="Valor (0 = decidiu não melhorar)"
-                                            :disabled="!canEdit"
-                                            :aria-invalid="
-                                                improvementError(
-                                                    student.enrollment,
-                                                )
-                                                    ? 'true'
-                                                    : undefined
-                                            "
-                                        />
-                                        <Label
-                                            :for="`ij-${student.enrollment}`"
-                                            class="sr-only"
-                                            >Justificação do acréscimo de
-                                            melhoria de
-                                            {{ student.name }}</Label
-                                        >
-                                        <Input
-                                            :id="`ij-${student.enrollment}`"
-                                            v-model="
-                                                improvementDrafts[
-                                                    student.enrollment
-                                                ].justification
-                                            "
-                                            placeholder="Justificação"
-                                            :disabled="!canEdit"
-                                        />
-                                        <p
-                                            v-if="
-                                                improvementError(
-                                                    student.enrollment,
-                                                )
-                                            "
-                                            class="text-xs text-destructive"
-                                            role="alert"
-                                        >
-                                            {{
-                                                improvementError(
-                                                    student.enrollment,
-                                                )
-                                            }}
-                                        </p>
-                                        <div
-                                            v-if="
-                                                improvementInConflict(
-                                                    student.enrollment,
-                                                )
-                                            "
-                                            class="space-y-2 rounded-md border border-destructive/40 bg-background p-2 text-xs"
-                                            role="alert"
-                                        >
-                                            <p
-                                                class="font-medium text-destructive"
+                                            <div
+                                                class="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
                                             >
-                                                Alterado noutra janela depois de
-                                                abrir esta página.
-                                            </p>
-                                            <dl
-                                                class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
-                                            >
-                                                <dt
-                                                    class="text-muted-foreground"
+                                                <div
+                                                    v-for="component in regime.components"
+                                                    :key="component.ulid"
+                                                    class="space-y-1.5 text-xs"
                                                 >
-                                                    Guardado agora
-                                                </dt>
-                                                <dd class="font-medium">
-                                                    {{
-                                                        improvementConflictDetails(
-                                                            student.enrollment,
-                                                        ).stored
-                                                    }}
-                                                    <span
-                                                        v-if="
-                                                            improvementConflictDetails(
-                                                                student.enrollment,
-                                                            ).when
-                                                        "
-                                                        class="font-normal text-muted-foreground"
-                                                        >({{
-                                                            improvementConflictDetails(
-                                                                student.enrollment,
-                                                            ).when
-                                                        }})</span
+                                                    <p class="font-medium">
+                                                        {{ component.label }}
+                                                    </p>
+                                                    <div
+                                                        class="flex flex-wrap items-center gap-2"
                                                     >
-                                                </dd>
-                                                <dt
-                                                    class="text-muted-foreground"
-                                                >
-                                                    O seu valor
-                                                </dt>
-                                                <dd class="font-medium">
-                                                    {{
-                                                        improvementConflictDetails(
-                                                            student.enrollment,
-                                                        ).mine
-                                                    }}
-                                                </dd>
-                                            </dl>
-                                            <div class="flex flex-wrap gap-2">
-                                                <Button
-                                                    type="button"
-                                                    variant="outline"
-                                                    size="sm"
-                                                    class="min-h-9"
-                                                    @click="
-                                                        keepStoredImprovement(
-                                                            student.enrollment,
-                                                        )
+                                                        <label
+                                                            :for="`st-${student.enrollment}-${component.ulid}`"
+                                                            class="text-muted-foreground"
+                                                            >Estado</label
+                                                        >
+                                                        <NativeSelect
+                                                            :id="`st-${student.enrollment}-${component.ulid}`"
+                                                            :model-value="
+                                                                cells[
+                                                                    cellKey(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    )
+                                                                ].status
+                                                            "
+                                                            :disabled="!canEdit"
+                                                            @update:model-value="
+                                                                (value) =>
+                                                                    changeStatus(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                        value as ScoreCell['status'],
+                                                                    )
+                                                            "
+                                                        >
+                                                            <option
+                                                                v-for="(
+                                                                    label, value
+                                                                ) in STATUS_LABELS"
+                                                                :key="value"
+                                                                :value="value"
+                                                            >
+                                                                {{ label }}
+                                                            </option>
+                                                        </NativeSelect>
+                                                        <template
+                                                            v-if="
+                                                                component.allows_portfolio &&
+                                                                cells[
+                                                                    cellKey(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    )
+                                                                ].status !==
+                                                                    'absent'
+                                                            "
+                                                        >
+                                                            <label
+                                                                :for="`p-${student.enrollment}-${component.ulid}`"
+                                                                class="text-muted-foreground"
+                                                                >Carteira</label
+                                                            >
+                                                            <input
+                                                                :id="`p-${student.enrollment}-${component.ulid}`"
+                                                                v-model="
+                                                                    cells[
+                                                                        cellKey(
+                                                                            student.enrollment,
+                                                                            component.ulid,
+                                                                        )
+                                                                    ].portfolio
+                                                                "
+                                                                inputmode="decimal"
+                                                                class="h-8 w-16 rounded-md border border-input bg-background px-2 text-right"
+                                                                :disabled="
+                                                                    !canEdit
+                                                                "
+                                                            />
+                                                        </template>
+                                                    </div>
+                                                    <div
+                                                        v-if="
+                                                            cellInConflict(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            )
+                                                        "
+                                                        class="space-y-2 rounded-md border border-destructive/40 bg-background p-2"
+                                                        role="alert"
+                                                        :data-test="`conflict-${student.enrollment}-${component.ulid}`"
+                                                    >
+                                                        <p
+                                                            class="font-medium text-destructive"
+                                                        >
+                                                            Alterado noutra
+                                                            janela depois de
+                                                            abrir esta página.
+                                                        </p>
+                                                        <dl
+                                                            class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
+                                                        >
+                                                            <dt
+                                                                class="text-muted-foreground"
+                                                            >
+                                                                Guardado agora
+                                                            </dt>
+                                                            <dd
+                                                                class="font-medium"
+                                                            >
+                                                                {{
+                                                                    conflictDetails(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    ).stored
+                                                                }}
+                                                                <span
+                                                                    v-if="
+                                                                        conflictDetails(
+                                                                            student.enrollment,
+                                                                            component.ulid,
+                                                                        ).when
+                                                                    "
+                                                                    class="font-normal text-muted-foreground"
+                                                                    >({{
+                                                                        conflictDetails(
+                                                                            student.enrollment,
+                                                                            component.ulid,
+                                                                        ).when
+                                                                    }})</span
+                                                                >
+                                                            </dd>
+                                                            <dt
+                                                                class="text-muted-foreground"
+                                                            >
+                                                                O seu valor
+                                                            </dt>
+                                                            <dd
+                                                                class="font-medium"
+                                                            >
+                                                                {{
+                                                                    conflictDetails(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    ).mine
+                                                                }}
+                                                            </dd>
+                                                        </dl>
+                                                        <div
+                                                            class="flex flex-wrap gap-2"
+                                                        >
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                class="min-h-9"
+                                                                :data-test="`keep-stored-${student.enrollment}-${component.ulid}`"
+                                                                @click="
+                                                                    keepStoredScore(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    )
+                                                                "
+                                                            >
+                                                                Manter o valor
+                                                                guardado ({{
+                                                                    conflictDetails(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    ).stored
+                                                                }})
+                                                            </Button>
+                                                            <Button
+                                                                type="button"
+                                                                variant="destructive"
+                                                                size="sm"
+                                                                class="min-h-9"
+                                                                :disabled="
+                                                                    gradesForm.processing
+                                                                "
+                                                                :data-test="`replace-mine-${student.enrollment}-${component.ulid}`"
+                                                                @click="
+                                                                    replaceWithMyScore(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    )
+                                                                "
+                                                            >
+                                                                Substituir pelo
+                                                                meu valor ({{
+                                                                    conflictDetails(
+                                                                        student.enrollment,
+                                                                        component.ulid,
+                                                                    ).mine
+                                                                }})
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                    <details
+                                                        v-if="
+                                                            cellHistory(
+                                                                student.enrollment,
+                                                                component.ulid,
+                                                            ).length > 0
+                                                        "
+                                                        class="text-muted-foreground"
+                                                    >
+                                                        <summary
+                                                            class="cursor-pointer"
+                                                        >
+                                                            Histórico ({{
+                                                                cellHistory(
+                                                                    student.enrollment,
+                                                                    component.ulid,
+                                                                ).length
+                                                            }})
+                                                        </summary>
+                                                        <ol
+                                                            class="mt-1 space-y-0.5"
+                                                            :data-test="`history-${student.enrollment}-${component.ulid}`"
+                                                        >
+                                                            <li
+                                                                v-for="(
+                                                                    entry, index
+                                                                ) in cellHistory(
+                                                                    student.enrollment,
+                                                                    component.ulid,
+                                                                )"
+                                                                :key="index"
+                                                            >
+                                                                {{
+                                                                    historyLine(
+                                                                        entry,
+                                                                    )
+                                                                }}
+                                                            </li>
+                                                        </ol>
+                                                    </details>
+                                                </div>
+                                                <div
+                                                    v-if="
+                                                        Number(
+                                                            regime.improvement_max,
+                                                        ) > 0 &&
+                                                        improvementDrafts[
+                                                            student.enrollment
+                                                        ]
                                                     "
-                                                    >Manter o valor
-                                                    guardado</Button
+                                                    class="space-y-1.5 text-xs"
                                                 >
-                                                <Button
-                                                    type="button"
-                                                    variant="destructive"
-                                                    size="sm"
-                                                    class="min-h-9"
-                                                    :disabled="
-                                                        gradesForm.processing
-                                                    "
-                                                    @click="
-                                                        replaceWithMyImprovement(
-                                                            student.enrollment,
-                                                        )
-                                                    "
-                                                    >Substituir pelo meu
-                                                    valor</Button
-                                                >
+                                                    <p class="font-medium">
+                                                        Acréscimo de melhoria
+                                                    </p>
+                                                    <label
+                                                        :for="`ij-${student.enrollment}`"
+                                                        class="text-muted-foreground"
+                                                        >Justificação
+                                                        (obrigatória com
+                                                        valor)</label
+                                                    >
+                                                    <Input
+                                                        :id="`ij-${student.enrollment}`"
+                                                        v-model="
+                                                            improvementDrafts[
+                                                                student
+                                                                    .enrollment
+                                                            ].justification
+                                                        "
+                                                        class="h-8"
+                                                        :disabled="!canEdit"
+                                                    />
+                                                    <div
+                                                        v-if="
+                                                            improvementInConflict(
+                                                                student.enrollment,
+                                                            )
+                                                        "
+                                                        class="space-y-2 rounded-md border border-destructive/40 bg-background p-2"
+                                                        role="alert"
+                                                    >
+                                                        <p
+                                                            class="font-medium text-destructive"
+                                                        >
+                                                            Alterado noutra
+                                                            janela depois de
+                                                            abrir esta página.
+                                                        </p>
+                                                        <dl
+                                                            class="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5"
+                                                        >
+                                                            <dt
+                                                                class="text-muted-foreground"
+                                                            >
+                                                                Guardado agora
+                                                            </dt>
+                                                            <dd
+                                                                class="font-medium"
+                                                            >
+                                                                {{
+                                                                    improvementConflictDetails(
+                                                                        student.enrollment,
+                                                                    ).stored
+                                                                }}
+                                                            </dd>
+                                                            <dt
+                                                                class="text-muted-foreground"
+                                                            >
+                                                                O seu valor
+                                                            </dt>
+                                                            <dd
+                                                                class="font-medium"
+                                                            >
+                                                                {{
+                                                                    improvementConflictDetails(
+                                                                        student.enrollment,
+                                                                    ).mine
+                                                                }}
+                                                            </dd>
+                                                        </dl>
+                                                        <div
+                                                            class="flex flex-wrap gap-2"
+                                                        >
+                                                            <Button
+                                                                type="button"
+                                                                variant="outline"
+                                                                size="sm"
+                                                                class="min-h-9"
+                                                                @click="
+                                                                    keepStoredImprovement(
+                                                                        student.enrollment,
+                                                                    )
+                                                                "
+                                                                >Manter o valor
+                                                                guardado</Button
+                                                            >
+                                                            <Button
+                                                                type="button"
+                                                                variant="destructive"
+                                                                size="sm"
+                                                                class="min-h-9"
+                                                                :disabled="
+                                                                    gradesForm.processing
+                                                                "
+                                                                @click="
+                                                                    replaceWithMyImprovement(
+                                                                        student.enrollment,
+                                                                    )
+                                                                "
+                                                            >
+                                                                Substituir pelo
+                                                                meu valor
+                                                            </Button>
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </template>
-                                </td>
-                            </tr>
-                        </template>
-                    </TableShell>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
 
-                    <p
-                        v-if="gradesProblem"
-                        role="alert"
-                        class="text-sm text-destructive"
-                        data-test="grades-problem"
+                    <div
+                        class="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-2 backdrop-blur"
                     >
-                        {{ gradesProblem }}
-                    </p>
-                    <p
-                        v-if="errorCount + conflictCount > 0"
-                        class="text-sm text-destructive"
-                        data-test="grades-summary"
-                    >
-                        {{
-                            errorCount > 0
-                                ? `${errorCount} ${errorCount === 1 ? 'valor a corrigir' : 'valores a corrigir'}`
-                                : ''
-                        }}{{ errorCount > 0 && conflictCount > 0 ? ' · ' : ''
-                        }}{{
-                            conflictCount > 0
-                                ? `${conflictCount} ${conflictCount === 1 ? 'conflito por decidir' : 'conflitos por decidir'}`
-                                : ''
-                        }}
+                        <div class="text-sm">
+                            <p
+                                v-if="gradesProblem"
+                                role="alert"
+                                class="text-destructive"
+                                data-test="grades-problem"
+                            >
+                                {{ gradesProblem }}
+                            </p>
+                            <p
+                                v-if="errorCount + conflictCount > 0"
+                                class="text-destructive"
+                                data-test="grades-summary"
+                            >
+                                {{ problemSummary }}
+                                <Button
+                                    type="button"
+                                    variant="link"
+                                    class="h-auto p-0 align-baseline"
+                                    @click="focusFirstProblem"
+                                    >Ir para o primeiro</Button
+                                >
+                            </p>
+                            <p
+                                class="text-muted-foreground"
+                                aria-live="polite"
+                                data-test="grades-status"
+                            >
+                                <template
+                                    v-if="gradesSaved && pendingChanges === 0"
+                                    >{{ gradesSaved }}</template
+                                >
+                                <template v-else-if="pendingChanges > 0"
+                                    >{{ pendingChanges }}
+                                    {{
+                                        pendingChanges === 1
+                                            ? 'alteração por guardar'
+                                            : 'alterações por guardar'
+                                    }}.</template
+                                >
+                                <template v-else
+                                    >Sem alterações por guardar.</template
+                                >
+                            </p>
+                        </div>
                         <Button
-                            type="button"
-                            variant="link"
-                            class="h-auto p-0 align-baseline"
-                            @click="focusFirstProblem"
-                            >Ir para o primeiro</Button
+                            v-if="canEdit"
+                            type="submit"
+                            class="min-h-11"
+                            :disabled="gradesForm.processing"
+                            >Guardar<template v-if="pendingChanges > 0">
+                                ({{ pendingChanges }})</template
+                            ></Button
                         >
-                    </p>
-                    <p
-                        class="text-sm text-muted-foreground"
-                        aria-live="polite"
-                        data-test="grades-status"
-                    >
-                        <template v-if="gradesSaved && pendingChanges === 0">{{
-                            gradesSaved
-                        }}</template>
-                        <template v-else-if="pendingChanges > 0"
-                            >{{ pendingChanges }}
-                            {{
-                                pendingChanges === 1
-                                    ? 'alteração por guardar'
-                                    : 'alterações por guardar'
-                            }}.</template
-                        >
-                    </p>
-
-                    <Button
-                        v-if="canEdit"
-                        type="submit"
-                        class="min-h-11"
-                        :disabled="gradesForm.processing"
-                        >Guardar</Button
-                    >
+                    </div>
                 </form>
 
-                <section class="space-y-3" aria-labelledby="exams-heading">
-                    <h3 id="exams-heading" class="text-base font-semibold">
-                        Exames
-                    </h3>
-                    <p class="text-sm text-muted-foreground">
-                        Cada tentativa fica registada; uma tentativa corrige-se,
-                        não se apaga.
-                    </p>
-                    <ul class="space-y-2">
-                        <li
-                            v-for="student in students"
-                            :key="student.enrollment"
-                            class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border p-3"
-                        >
-                            <div>
-                                <p class="font-medium">{{ student.name }}</p>
-                                <p
-                                    v-if="
-                                        (exams[student.enrollment] ?? [])
-                                            .length === 0
-                                    "
-                                    class="text-sm text-muted-foreground"
+                <section
+                    class="space-y-3"
+                    aria-labelledby="exams-heading"
+                    data-test="exams-section"
+                >
+                    <div class="flex flex-wrap items-end justify-between gap-2">
+                        <div>
+                            <h3
+                                id="exams-heading"
+                                class="text-base font-semibold"
+                            >
+                                Exames
+                            </h3>
+                            <p class="text-sm text-muted-foreground">
+                                Cada tentativa fica registada; corrige-se, não
+                                se apaga.
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-end gap-2">
+                            <div class="grid gap-1">
+                                <Label for="exam-filter" class="text-xs"
+                                    >Mostrar</Label
                                 >
-                                    Sem tentativas.
-                                </p>
-                                <ul v-else class="text-sm">
-                                    <li
+                                <NativeSelect
+                                    id="exam-filter"
+                                    v-model="examFilter"
+                                    data-test="exam-filter"
+                                >
+                                    <option value="relevant">
+                                        Encaminhados para exame ou com
+                                        tentativas ({{ examRelevantCount }})
+                                    </option>
+                                    <option value="all">
+                                        Todos os estudantes ({{
+                                            students.length
+                                        }})
+                                    </option>
+                                </NativeSelect>
+                            </div>
+                            <div class="grid gap-1">
+                                <Label for="exam-search" class="text-xs"
+                                    >Localizar</Label
+                                >
+                                <Input
+                                    id="exam-search"
+                                    v-model="examSearch"
+                                    class="h-9 w-48"
+                                    placeholder="Nome ou número"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <p
+                        v-if="examRows.length === 0"
+                        class="rounded-xl border border-dashed p-3 text-sm text-muted-foreground"
+                        data-test="exams-empty"
+                    >
+                        {{
+                            examFilter === 'relevant'
+                                ? 'Nenhum estudante segue para exame nem tem tentativas registadas.'
+                                : 'Nenhum estudante encontrado.'
+                        }}
+                    </p>
+                    <TableShell v-else>
+                        <template #head>
+                            <tr>
+                                <th scope="col" class="px-2 py-1.5 font-medium">
+                                    Estudante
+                                </th>
+                                <th scope="col" class="px-2 py-1.5 font-medium">
+                                    Avaliação contínua
+                                </th>
+                                <th scope="col" class="px-2 py-1.5 font-medium">
+                                    Tentativas
+                                </th>
+                                <th scope="col" class="px-2 py-1.5">
+                                    <span class="sr-only">Ações</span>
+                                </th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="student in examRows"
+                                :key="student.enrollment"
+                                :data-test="`exam-row-${student.enrollment}`"
+                            >
+                                <th
+                                    scope="row"
+                                    class="px-2 py-1 text-left font-medium"
+                                >
+                                    {{ student.name
+                                    }}<span
+                                        v-if="student.number"
+                                        class="ml-1 text-xs font-normal text-muted-foreground"
+                                        >{{ student.number }}</span
+                                    >
+                                </th>
+                                <td class="px-2 py-1 text-xs">
+                                    {{ examSituation(student.enrollment) }}
+                                </td>
+                                <td class="px-2 py-1 text-xs">
+                                    <span
+                                        v-if="
+                                            (exams[student.enrollment] ?? [])
+                                                .length === 0
+                                        "
+                                        class="text-muted-foreground"
+                                        >Sem tentativas</span
+                                    >
+                                    <span
                                         v-for="attempt in exams[
                                             student.enrollment
-                                        ]"
+                                        ] ?? []"
                                         :key="attempt.ulid"
-                                        class="flex flex-wrap items-center gap-2"
+                                        class="mr-3 inline-flex items-center gap-1"
                                     >
-                                        <span>
-                                            {{ SEASON_LABELS[attempt.season]
-                                            }}<template v-if="attempt.taken_on">
-                                                ·
-                                                {{
-                                                    attempt.taken_on
-                                                        .split('-')
-                                                        .reverse()
-                                                        .join('/')
-                                                }}</template
-                                            >
-                                            ·
-                                            {{
-                                                attempt.status === 'absent'
-                                                    ? 'Faltou'
-                                                    : formatDecimal(
-                                                          attempt.score,
-                                                      )
-                                            }}
-                                            <span class="text-muted-foreground"
-                                                >({{
-                                                    EXAM_STATUS_LABELS[
-                                                        attempt.status
-                                                    ]
-                                                }})</span
-                                            >
-                                        </span>
+                                        {{ SEASON_LABELS[attempt.season] }}:
+                                        {{
+                                            attempt.status === 'absent'
+                                                ? 'faltou'
+                                                : formatDecimal(attempt.score)
+                                        }}
                                         <Button
                                             v-if="canEdit"
                                             type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            class="min-h-11"
+                                            variant="link"
+                                            class="h-auto p-0 text-xs"
                                             :aria-label="`Corrigir a tentativa de ${student.name}`"
                                             @click="
                                                 openExam(
@@ -2434,24 +3063,26 @@ function printPage(): void {
                                                     attempt,
                                                 )
                                             "
-                                            >Corrigir</Button
+                                            >corrigir</Button
                                         >
-                                    </li>
-                                </ul>
-                            </div>
-                            <Button
-                                v-if="canEdit"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="min-h-11"
-                                :aria-label="`Registar tentativa de exame de ${student.name}`"
-                                @click="openExam(student.enrollment)"
-                            >
-                                <Plus class="size-4" /> Registar tentativa
-                            </Button>
-                        </li>
-                    </ul>
+                                    </span>
+                                </td>
+                                <td class="px-2 py-1 text-right">
+                                    <Button
+                                        v-if="canEdit"
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        class="min-h-9"
+                                        :aria-label="`Registar tentativa de exame de ${student.name}`"
+                                        @click="openExam(student.enrollment)"
+                                    >
+                                        <Plus class="size-4" /> Tentativa
+                                    </Button>
+                                </td>
+                            </tr>
+                        </template>
+                    </TableShell>
                 </section>
             </template>
         </section>
@@ -2722,6 +3353,15 @@ function printPage(): void {
                                 <span class="block">{{
                                     EXAM_LABELS[result.exam_state]
                                 }}</span>
+                                <span
+                                    v-if="result.exam_decision?.stale"
+                                    class="block text-xs font-medium text-amber-800 dark:text-amber-200"
+                                    data-test="stale-decision"
+                                >
+                                    A decisão anterior sobre a tentativa já não
+                                    se aplica: as tentativas mudaram depois
+                                    dela. Decida de novo.
+                                </span>
                                 <span
                                     v-if="
                                         result.considered_attempt &&
