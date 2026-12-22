@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use Database\Factories\AcademicYearFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -69,12 +70,40 @@ class AcademicYear extends Model
     public static function containing(string $date): ?self
     {
         return static::query()
-            ->where('education_level', EducationLevel::School)
+            ->forSchool()
             ->whereDate('starts_on', '<=', $date)
             ->whereDate('ends_on', '>=', $date)
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
             ->first();
+    }
+
+    /**
+     * Só os anos do básico e secundário. O ensino superior vive à parte (`/superior`):
+     * qualquer ecrã ou cálculo do contexto da escola parte daqui.
+     *
+     * @param  Builder<AcademicYear>  $query
+     * @return Builder<AcademicYear>
+     */
+    public function scopeForSchool(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('education_level'), EducationLevel::School);
+    }
+
+    /**
+     * Só os anos do ensino superior (a área `/superior`).
+     *
+     * @param  Builder<AcademicYear>  $query
+     * @return Builder<AcademicYear>
+     */
+    public function scopeForHigherEducation(Builder $query): Builder
+    {
+        return $query->where($query->qualifyColumn('education_level'), EducationLevel::Higher);
+    }
+
+    public function isHigherEducation(): bool
+    {
+        return $this->education_level === EducationLevel::Higher;
     }
 
     /**

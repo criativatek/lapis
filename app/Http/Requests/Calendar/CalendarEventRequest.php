@@ -92,7 +92,7 @@ class CalendarEventRequest extends FormRequest
             $user = $this->user();
 
             $mine = SchoolClass::query()
-                ->taughtBy($user)
+                ->taughtBy($user)->inSchool()
                 ->pluck('ulid')
                 ->all();
 

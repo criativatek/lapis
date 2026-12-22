@@ -164,6 +164,7 @@ class ReportController extends Controller
             // A school-wide report has no class to take its year from, so the
             // year is chosen directly (§24).
             'academicYears' => array_values(AcademicYear::query()
+                ->forSchool()
                 ->orderByDesc('starts_on')
                 ->get()
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label])
@@ -324,7 +325,7 @@ class ReportController extends Controller
                 'nullable',
                 new BelongsToCurrentOrganization(SchoolClass::class),
             ],
-            'academic_year_id' => ['nullable', new BelongsToCurrentOrganization(AcademicYear::class)],
+            'academic_year_id' => ['nullable', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
             // §21: the filters a Registos report is built with.
             'kinds' => ['nullable', 'array'],
             'kinds.*' => [Rule::enum(EvidenceKind::class)],
@@ -1234,12 +1235,12 @@ class ReportController extends Controller
     protected function yearFor(?SchoolClass $class, mixed $yearId): AcademicYear
     {
         if ($class !== null) {
-            return AcademicYear::findOrFail((int) $class->academic_year_id);
+            return AcademicYear::query()->forSchool()->findOrFail((int) $class->academic_year_id);
         }
 
         abort_if($yearId === null, 422, 'Um relatório por registos precisa de um ano letivo.');
 
-        return AcademicYear::findOrFail((int) $yearId);
+        return AcademicYear::query()->forSchool()->findOrFail((int) $yearId);
     }
 
     protected function requireClass(?SchoolClass $class): SchoolClass
@@ -1279,7 +1280,7 @@ class ReportController extends Controller
      */
     protected function teachingClasses(): array
     {
-        return array_values(SchoolClass::query()
+        return array_values(SchoolClass::query()->inSchool()
             ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->withExists(['teachers as writable' => fn ($teachers) => $teachers
                 ->whereKey($this->user()->getKey())

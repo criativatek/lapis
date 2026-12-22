@@ -80,7 +80,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         // from this one list, so the week and the manual list below it can
         // never disagree about which turmas they are about.
         $schoolClasses = SchoolClass::query()
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->with('subject')
             ->orderBy('label')
             ->get();

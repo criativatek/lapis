@@ -614,7 +614,7 @@ class CorrectionImportController extends Controller
     {
         // Importar correções é avaliar: só as turmas onde se pode, nunca as observadas nem as arquivadas.
         $classes = SchoolClass::query()
-            ->writtenBy($this->user())
+            ->writtenBy($this->user())->inSchool()
             ->notArchived()
             ->with(['subject', 'academicYear.periods'])
             ->orderByDesc('created_at')

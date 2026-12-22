@@ -43,13 +43,13 @@ class LessonServiceReportController extends Controller implements HasMiddleware
 
         /** @var User $teacher */
         $teacher = $request->user();
-        $years = AcademicYear::query()->orderByDesc('starts_on')->get();
+        $years = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get();
         $selectedId = $request->session()->get('academic_year_id');
         $year = $this->resolveAcademicYear->for($years, is_int($selectedId) ? $selectedId : null);
 
         $classes = $year === null ? collect() : SchoolClass::query()
             ->where('academic_year_id', $year->getKey())
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->with('subject')
             ->orderBy('label')
             ->get();

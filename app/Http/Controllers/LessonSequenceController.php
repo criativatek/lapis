@@ -65,7 +65,7 @@ class LessonSequenceController extends Controller implements HasMiddleware
             'sequences' => $sequences,
             'subjects' => Subject::orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
-            'academicYears' => AcademicYear::orderByDesc('starts_on')->get(['id', 'label'])
+            'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
         ]);
     }
@@ -263,7 +263,7 @@ class LessonSequenceController extends Controller implements HasMiddleware
      */
     protected function applicableClassesFor(User $user, LessonSequence $sequence): array
     {
-        return array_values(SchoolClass::query()
+        return array_values(SchoolClass::query()->inSchool()
             ->notArchived()
             ->where('subject_id', $sequence->subject_id)
             ->when($sequence->grade_level !== null, fn ($query) => $query->where('grade_level', $sequence->grade_level))

@@ -32,7 +32,7 @@ final class ConfigurationSharingController extends Controller
     {
         return Inertia::render('config-sharing/Export', ['canImport' => $this->canImport($tenant), 'options' => [
             'hasSchoolIdentity' => ! (OrganizationIdentity::query()->first()?->isEmpty() ?? true),
-            'academicYears' => AcademicYear::query()->orderByDesc('starts_on')->get(['ulid', 'label']),
+            'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['ulid', 'label']),
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'scales' => Scale::query()->whereNotNull('organization_id')->orderBy('name')->get(['ulid', 'name', 'kind']),
             'assessmentProfiles' => AssessmentProfile::query()->with(['academicYear:id,label', 'subject:id,name,code'])->suggestible()->orderBy('name')->get()->map(fn ($profile): array => ['ulid' => $profile->ulid, 'name' => $profile->name, 'year' => $profile->academicYear->label, 'subject' => $profile->subject->name]),

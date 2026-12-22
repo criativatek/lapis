@@ -501,7 +501,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
     // Classes — the teacher's own turmas (gated by the classes module). Students
     // are enrolled from the class detail page.
-    Route::middleware('module:institution_admin')->group(function () {
+    Route::middleware(['module:institution_admin', 'school-class'])->group(function () {
         // Must precede `classes/{class}` so "reassignment" is not consumed as a class ULID.
         Route::get('classes/reassignment', [ClassReassignmentController::class, 'index'])->name('classes.reassignment.index');
         Route::post('classes/reassignment/{class}/assign', [ClassReassignmentController::class, 'assign'])->name('classes.reassignment.assign');
@@ -534,7 +534,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('classes/schedule-setup', [ClassController::class, 'scheduleSetup'])->name('classes.schedule-setup');
     });
 
-    Route::middleware(['module:classes', 'usage:classes'])->group(function () {
+    Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {
         Route::get('classes', [ClassController::class, 'index'])->name('classes.index');
         Route::get('classes/create', [ClassController::class, 'create'])->name('classes.create');
         // Antes de `classes/{class}`, pela mesma razão de `classes/schedule-setup`
@@ -936,7 +936,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('{accompaniment}/reatribuir', [AccompanimentContinuityController::class, 'reassign'])->name('reassign');
     });
 
-    Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {
+    Route::middleware(['module:lessons', 'usage:lessons', 'school-class'])->group(function () {
         // «Horário do Professor» — the whole week in one read-only page, and
         // the standalone home of both ways of filling it in. Distinct from
         // classes.schedule-setup, which stays exactly where it is as Turmas'
@@ -1112,7 +1112,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
 
     // Instruments and the grading grid. Created inside a class; the grid is the
     // instrument's own page.
-    Route::middleware(['module:instruments', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:instruments', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('instruments', [InstrumentController::class, 'index'])->name('instruments.index');
         // The front door when no class is already known from context (this
         // area's own "+ Novo" button) — a thin picker that then hands off to
@@ -1188,7 +1188,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     });
 
     // Results — the calculation engine's output for a class, per period.
-    Route::middleware(['module:results', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:results', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('results', [ResultsController::class, 'index'])->name('results.index');
         // Declared BEFORE the {period?} wildcard, which would otherwise swallow
         // it and go looking for a period called «quadro-sintese».
@@ -1454,7 +1454,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // que se finaliza e se exporta. A pauta, que já viveu neste módulo como
     // `pautas.*`, é hoje a Pauta de Avaliação e vive em Avaliação
     // (`evaluation-sheets.*`, dentro de `module:results`).
-    Route::middleware(['module:reports', 'usage:reports'])->group(function () {
+    Route::middleware(['module:reports', 'usage:reports', 'school-class'])->group(function () {
         Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
 
         // Every literal segment is declared before `reports/{report}`, or it
@@ -1530,7 +1530,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Evolução do Aluno — one student's year, read forwards. A VIEW, not a
     // document: Relatórios already produces the document, and this feeds it
     // without replacing it (§3 do brief).
-    Route::middleware(['module:student_progress', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:student_progress', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('evolucao', [StudentProgressController::class, 'index'])->name('student-progress.index');
         Route::get('classes/{class}/evolucao', [StudentProgressController::class, 'show'])->name('student-progress.class');
         // Through the ENROLMENT, never a student id: a result belongs to the
@@ -1563,7 +1563,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     });
 
     // Records — the teacher's logbook (§14). Qualitative evidence, never a grade.
-    Route::middleware(['module:records', 'usage:records'])->group(function () {
+    Route::middleware(['module:records', 'usage:records', 'school-class'])->group(function () {
         Route::get('records', [RecordConsultationController::class, 'index'])->name('records.index');
         Route::post('records/acompanhamento/confirmacoes', [RecordConsultationController::class, 'confirm'])->name('records.followup.confirm');
         Route::delete('records/acompanhamento/confirmacoes/{confirmation}', [RecordConsultationController::class, 'undo'])->name('records.followup.undo');
@@ -1585,7 +1585,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     });
 
     // Self-assessment (§15). Compared with the calculated grade, never summed in.
-    Route::middleware(['module:self_assessments', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:self_assessments', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('self-assessments', [SelfAssessmentController::class, 'index'])->name('self-assessments.index');
         Route::get('classes/{class}/self-assessments/{period?}', [SelfAssessmentController::class, 'show'])->name('self-assessments.show');
         // A new self-assessment with the class's current criteria, and the wording of
@@ -1624,7 +1624,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // whole class — never part of the calculation. PATCH stays the light
     // status-only action so the quick "Concluir" button does not have to
     // resend the whole record; PUT is the full edit.
-    Route::middleware(['module:interventions', 'usage:interventions'])->group(function () {
+    Route::middleware(['module:interventions', 'usage:interventions', 'school-class'])->group(function () {
         Route::get('interventions', [InterventionController::class, 'index'])->name('interventions.index');
         Route::get('classes/{class}/interventions', [InterventionController::class, 'show'])->name('interventions.show');
         Route::post('classes/{class}/interventions', [InterventionController::class, 'store'])->name('interventions.store');

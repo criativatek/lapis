@@ -128,6 +128,18 @@ class SchoolClass extends Model
     }
 
     /**
+     * Só as turmas do básico e secundário: uma unidade curricular do ensino superior
+     * (turma de um ano letivo `higher`) nunca entra numa lista ou seletor da escola.
+     *
+     * @param  Builder<SchoolClass>  $query
+     * @return Builder<SchoolClass>
+     */
+    public function scopeInSchool(Builder $query): Builder
+    {
+        return $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'));
+    }
+
+    /**
      * As turmas que continuam nas listas por omissão — não arquivadas.
      *
      * NÃO SE CHAMA `scopeActive()`, de propósito. Já existe `ClassStatus::Active`

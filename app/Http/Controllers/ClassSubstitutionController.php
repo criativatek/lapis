@@ -47,7 +47,7 @@ class ClassSubstitutionController extends Controller
         $organization = $this->authorizedOrganization();
         $today = $organization->today();
 
-        $classes = SchoolClass::query()
+        $classes = SchoolClass::query()->inSchool()
             ->notArchived()
             ->whereIn('status', [ClassStatus::Preparation, ClassStatus::Active])
             ->whereHas('teachers')
