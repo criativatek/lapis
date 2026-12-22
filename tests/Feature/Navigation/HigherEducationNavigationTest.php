@@ -226,6 +226,25 @@ class HigherEducationNavigationTest extends TestCase
             ?? AcademicYear::factory()->recycle($organization)->create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30']));
     }
 
+    #[Test]
+    public function leaving_the_higher_education_context_needs_a_session_and_only_forgets_the_higher_year(): void
+    {
+        // Sem sessão: nunca chega ao controlador.
+        $this->post('/academic-years/contexto/escola')->assertRedirect('/login');
+
+        [$teacher, $organization] = $this->personalAccount('Docente Fictícia Saída');
+        $school = $this->inTenant($organization, fn () => AcademicYear::factory()->create(['organization_id' => $organization->id, 'label' => '2026/2027']));
+        $higher = $this->inTenant($organization, fn () => AcademicYear::factory()->create(['organization_id' => $organization->id, 'label' => '2026/2027 Sup', 'education_level' => EducationLevel::Higher]));
+
+        // A rota não recebe identificadores: não há nada de outra organização que possa aceitar.
+        $this->actAs($teacher, $organization)
+            ->withSession(['academic_year_id' => $school->id, 'higher_education_academic_year_id' => $higher->id])
+            ->post('/academic-years/contexto/escola', ['academic_year' => 'qualquer', 'organization' => 'outra'])
+            ->assertRedirect()
+            ->assertSessionMissing('higher_education_academic_year_id')
+            ->assertSessionHas('academic_year_id', $school->id);
+    }
+
     /**
      * @param  array<string, mixed>  $session
      * @return array<string, mixed>
