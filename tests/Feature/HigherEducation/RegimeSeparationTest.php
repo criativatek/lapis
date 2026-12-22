@@ -217,11 +217,11 @@ class RegimeSeparationTest extends TestCase
             'label' => $this->schoolYear->label, 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
         ]);
 
-        $response->assertSessionHasErrors(['label' => 'Já existe um ano letivo com esta designação. Acrescente a instituição, por exemplo «2026/2027 · Politécnico».']);
+        $response->assertSessionHasErrors(['label' => 'Já existe um ano letivo com esta designação nesta conta, da escola ou do Ensino Superior. Escolha outra designação.']);
 
-        // Com a instituição no nome, passa.
+        // Com outra designação, passa (a instituição fica no seu próprio campo).
         $this->asTeacher()->post('/superior/anos', [
-            'label' => '2026/2027 · Instituição Fictícia', 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31',
+            'label' => '2027/2028', 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
         ])->assertSessionHasNoErrors();
     }
 
