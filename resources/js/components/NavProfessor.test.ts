@@ -11,6 +11,11 @@ vi.mock('@inertiajs/vue3', async () => {
     const { defineComponent, h } = await import('vue');
 
     return {
+        usePage: () => ({
+            get url() {
+                return currentUrl.value;
+            },
+        }),
         Link: defineComponent({
             props: { href: { type: String, default: '' } },
             setup:
@@ -24,7 +29,10 @@ vi.mock('@inertiajs/vue3', async () => {
 vi.mock('@/composables/useCurrentUrl', () => ({
     useCurrentUrl: () => ({
         currentUrl,
-        isCurrentUrl: (href: string) => currentUrl.value === href,
+        // Como o real: compara só o caminho, nunca a query.
+        isCurrentUrl: (href: string) =>
+            new URL(href, 'http://localhost').pathname ===
+            new URL(currentUrl.value, 'http://localhost').pathname,
     }),
 }));
 
@@ -46,8 +54,18 @@ function item(overrides: Partial<SharedNavItem>): SharedNavItem {
 const section: SharedNavSection = {
     label: 'Organização do ano letivo',
     items: [
-        item({ key: 'teacher-timetable', label: 'Horário do Professor', href: '/timetable' }),
-        item({ key: 'lessons', label: 'Aulas e Sumários', icon: 'Presentation', priority: true, href: '/lessons' }),
+        item({
+            key: 'teacher-timetable',
+            label: 'Horário do Professor',
+            href: '/timetable',
+        }),
+        item({
+            key: 'lessons',
+            label: 'Aulas e Sumários',
+            icon: 'Presentation',
+            priority: true,
+            href: '/lessons',
+        }),
     ],
 };
 
@@ -55,7 +73,10 @@ function menu(url: string, collapsed = false) {
     currentUrl.value = url;
 
     return mount({
-        render: () => h(SidebarProvider, { defaultOpen: !collapsed }, () => h(NavProfessor, { section })),
+        render: () =>
+            h(SidebarProvider, { defaultOpen: !collapsed }, () =>
+                h(NavProfessor, { section }),
+            ),
     });
 }
 
@@ -67,15 +88,21 @@ describe('NavProfessor — prioridade de «Aulas e Sumários»', () => {
         expect(lessons.attributes('data-priority')).toBe('true');
         expect(lessons.attributes('data-active')).not.toBe('true');
         expect(lessons.classes()).toContain('before:bg-blue-400');
-        expect(wrapper.find('a[href="/timetable"]').attributes('data-priority')).toBeUndefined();
+        expect(
+            wrapper.find('a[href="/timetable"]').attributes('data-priority'),
+        ).toBeUndefined();
     });
 
     it('dentro de Aulas: o ativo sobrepõe-se com outra estrutura (barra âmbar, preenchimento)', () => {
         const lessons = menu('/lessons').find('a[href="/lessons"]');
 
         expect(lessons.attributes('data-active')).toBe('true');
-        expect(lessons.classes()).toContain('data-[active=true]:before:bg-sidebar-primary');
-        expect(lessons.classes()).toContain('data-[active=true]:bg-sidebar-accent');
+        expect(lessons.classes()).toContain(
+            'data-[active=true]:before:bg-sidebar-primary',
+        );
+        expect(lessons.classes()).toContain(
+            'data-[active=true]:bg-sidebar-accent',
+        );
     });
 
     it('um item comum ativo não ganha a marca de prioridade', () => {
@@ -110,7 +137,17 @@ describe('NavProfessor — «em breve» só para páginas por construir', () => 
             render: () =>
                 h(SidebarProvider, { defaultOpen: true }, () =>
                     h(NavProfessor, {
-                        section: { label: null, items: [item({ key: 'later', label: 'Mais tarde', href: null, built: false })] },
+                        section: {
+                            label: null,
+                            items: [
+                                item({
+                                    key: 'later',
+                                    label: 'Mais tarde',
+                                    href: null,
+                                    built: false,
+                                }),
+                            ],
+                        },
                     }),
                 ),
         });
@@ -134,7 +171,8 @@ describe('NavProfessor — o módulo de Educação Especial e Inclusão', () => 
                                 item({
                                     key: 'accompaniment',
                                     label: 'EE/Inclusão',
-                                    description: 'Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.',
+                                    description:
+                                        'Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.',
                                     href: '/acompanhamento',
                                 }),
                             ],
@@ -145,7 +183,9 @@ describe('NavProfessor — o módulo de Educação Especial e Inclusão', () => 
 
         const link = wrapper.get('a[href="/acompanhamento"]');
         expect(link.text()).toBe('EE/Inclusão');
-        expect(link.attributes('title')).toContain('Educação Especial e Inclusão');
+        expect(link.attributes('title')).toContain(
+            'Educação Especial e Inclusão',
+        );
         expect(wrapper.text()).not.toContain('Acompanhamento');
     });
 });
@@ -162,8 +202,18 @@ describe('NavProfessor — a entrada «Colaboração»', () => {
                         section: {
                             label: 'Ação pedagógica',
                             items: [
-                                item({ key: 'records', label: 'Registos', href: '/records' }),
-                                item({ key: 'collaboration', label: 'Colaboração', description: 'Pedidos de colaboração entre profissionais.', href: '/colaboracao/pedidos' }),
+                                item({
+                                    key: 'records',
+                                    label: 'Registos',
+                                    href: '/records',
+                                }),
+                                item({
+                                    key: 'collaboration',
+                                    label: 'Colaboração',
+                                    description:
+                                        'Pedidos de colaboração entre profissionais.',
+                                    href: '/colaboracao/pedidos',
+                                }),
                             ],
                         },
                     }),
@@ -174,16 +224,72 @@ describe('NavProfessor — a entrada «Colaboração»', () => {
     it('aparece uma só vez, como ligação, e leva a contagem dos pedidos à espera — só o número', () => {
         const wrapper = collaborationMenu({ collaboration: 2 });
 
-        expect(wrapper.findAll('a[href="/colaboracao/pedidos"]')).toHaveLength(1);
+        expect(wrapper.findAll('a[href="/colaboracao/pedidos"]')).toHaveLength(
+            1,
+        );
         expect(wrapper.findAll('a')).toHaveLength(2);
         expect(wrapper.text()).not.toContain('em breve');
-        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toContain('2');
+        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toContain(
+            '2',
+        );
         expect(wrapper.get('a[href="/records"]').text()).toBe('Registos');
     });
 
     it('sem pedidos à espera não mostra contagem nenhuma', () => {
         const wrapper = collaborationMenu({ collaboration: 0 });
 
-        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toBe('Colaboração');
+        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toBe(
+            'Colaboração',
+        );
+    });
+});
+
+describe('NavProfessor — vistas do mesmo painel do ensino superior', () => {
+    const higher: SharedNavSection = {
+        label: null,
+        items: [
+            item({
+                key: 'he-dashboard',
+                label: 'Painel',
+                href: 'http://localhost/superior',
+            }),
+            item({
+                key: 'he-units',
+                label: 'Unidades curriculares',
+                href: 'http://localhost/superior?vista=unidades',
+            }),
+            item({
+                key: 'he-years',
+                label: 'Anos letivos',
+                href: 'http://localhost/superior?vista=anos',
+            }),
+        ],
+    };
+
+    function higherMenu(url: string) {
+        currentUrl.value = url;
+
+        return mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: true }, () =>
+                    h(NavProfessor, { section: higher }),
+                ),
+        });
+    }
+
+    const activeOf = (wrapper: ReturnType<typeof higherMenu>) =>
+        wrapper
+            .findAll('a')
+            .filter((link) => link.attributes('data-active') === 'true')
+            .map((link) => link.text());
+
+    it('o painel só é o atual sem `vista`; cada vista só com o seu parâmetro', () => {
+        expect(activeOf(higherMenu('/superior'))).toEqual(['Painel']);
+        expect(activeOf(higherMenu('/superior?vista=unidades'))).toEqual([
+            'Unidades curriculares',
+        ]);
+        expect(activeOf(higherMenu('/superior?vista=anos'))).toEqual([
+            'Anos letivos',
+        ]);
     });
 });

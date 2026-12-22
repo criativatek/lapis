@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import {
     SidebarGroup,
     SidebarGroupLabel,
@@ -28,6 +28,7 @@ function badge(item: SharedNavItem): number {
 }
 
 const { isCurrentUrl, currentUrl } = useCurrentUrl();
+const page = usePage();
 
 /**
  * Whether this entry is the page being looked at.
@@ -40,11 +41,25 @@ const { isCurrentUrl, currentUrl } = useCurrentUrl();
  * once, next to the entry itself (§36).
  */
 function isActive(item: SharedNavItem): boolean {
+    if (item.href && item.href.includes('?')) {
+        // Uma vista do mesmo painel (`/superior?vista=anos`): só é a atual com os MESMOS parâmetros.
+        return (
+            pageUrl().search ===
+                new URL(item.href, 'http://localhost').search &&
+            isCurrentUrl(item.href)
+        );
+    }
+
     if (item.href && isCurrentUrl(item.href)) {
-        return true;
+        // O painel em `/superior` não é a atual quando se está numa das suas vistas.
+        return !pageUrl().searchParams.has('vista');
     }
 
     return item.match.some((fragment) => currentUrl.value.includes(fragment));
+}
+
+function pageUrl(): URL {
+    return new URL(page.url, 'http://localhost');
 }
 
 /**
@@ -56,7 +71,9 @@ function isActive(item: SharedNavItem): boolean {
  * wanted, invisible when not (§7).
  */
 function hint(item: SharedNavItem): string {
-    return item.description ? `${item.label} — ${item.description}` : item.label;
+    return item.description
+        ? `${item.label} — ${item.description}`
+        : item.label;
 }
 
 /**
@@ -118,7 +135,13 @@ const priorityClasses =
                     >
                         <component :is="navIcon(item.icon)" />
                         <span>{{ item.label }}</span>
-                        <span v-if="badge(item) > 0" class="sr-only">({{ badge(item) === 1 ? '1 pedido à espera de ação sua' : `${badge(item)} pedidos à espera de ação sua` }})</span>
+                        <span v-if="badge(item) > 0" class="sr-only"
+                            >({{
+                                badge(item) === 1
+                                    ? '1 pedido à espera de ação sua'
+                                    : `${badge(item)} pedidos à espera de ação sua`
+                            }})</span
+                        >
                     </Link>
                 </SidebarMenuButton>
                 <SidebarMenuBadge

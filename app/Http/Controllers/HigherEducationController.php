@@ -39,6 +39,12 @@ class HigherEducationController extends Controller
             'years' => $overview->for($request->user()),
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'canCreate' => Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
+            // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
+            'view' => match ($request->query('vista')) {
+                'unidades' => 'unidades',
+                'anos' => 'anos',
+                default => 'painel',
+            },
         ]);
     }
 
