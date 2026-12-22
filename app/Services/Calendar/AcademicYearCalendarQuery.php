@@ -24,7 +24,7 @@ use Carbon\CarbonImmutable;
  * action of the teacher's, and never from here.
  *
  * O QUARTO — `academic_calendar_exceptions` (Fase 5.4) — é lido aqui e escrito
- * em «Estrutura do Ano Letivo», ao lado dos períodos, porque é o que ele é: a
+ * em «Ano letivo e disciplinas», ao lado dos períodos, porque é o que ele é: a
  * outra metade da forma do ano. Um feriado e uma interrupção letiva NÃO são
  * acontecimentos: um acontecimento é pessoal e não impede aula nenhuma, uma
  * exceção é da organização inteira e é precisamente a coisa que diz que naquele

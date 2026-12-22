@@ -49,8 +49,19 @@ function data(): DashboardData {
 const q = (kind: QueueItem['kind'], key: string, href: string, action: string): QueueItem => ({ key, kind, title: `Título ${key}`, detail: 'detalhe', action, href, class: turma, emphasis: 'ink', count: 1 });
 const queue: QueueItem[] = [q('summary', 'a', '/lessons/a', 'Registar'), q('correction', 'b', '/assessments/b', 'Corrigir'), q('classifications', 'c', '/c/classifications', 'Continuar')];
 
-function mountHero(over: { d?: DashboardData; queue?: QueueItem[]; assessments?: boolean; records?: boolean } = {}) {
-    return mount(DashboardHero, { props: { teacherName: 'Nelson Matias', data: over.d ?? data(), queue: over.queue ?? [], canOpenAssessments: over.assessments ?? true, canOpenRecords: over.records ?? true } });
+function mountHero(over: { d?: DashboardData; queue?: QueueItem[]; assessments?: boolean; records?: boolean; nextStep?: { label: string; href: string }; waitingFor?: string; newAccompaniment?: { label: string; href: string } } = {}) {
+    return mount(DashboardHero, {
+        props: {
+            teacherName: 'Nelson Matias',
+            data: over.d ?? data(),
+            queue: over.queue ?? [],
+            canOpenAssessments: over.assessments ?? true,
+            canOpenRecords: over.records ?? true,
+            nextStep: over.nextStep ?? null,
+            waitingFor: over.waitingFor ?? null,
+            newAccompaniment: over.newAccompaniment ?? null,
+        },
+    });
 }
 
 describe('DashboardHero', () => {
@@ -160,7 +171,41 @@ describe('DashboardHero', () => {
         expect(wrapper.find('a[href="/assessments"]').exists()).toBe(true);
         // a orientação do painel anterior mantém-se, numa linha e sem cartão
         expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Ainda sem turmas neste ano letivo.');
-        expect(wrapper.get('[data-testid="no-classes"] a').attributes('href')).toBe('/classes');
+        // Sem próximo passo conhecido não se inventa uma página: só a frase.
+        expect(wrapper.find('[data-testid="no-classes"] a').exists()).toBe(false);
+    });
+
+    it('sem turmas, a frase aponta para o próximo passo real da lista', () => {
+        const d = data();
+        d.context.has_classes = false;
+        const wrapper = mountHero({ d, nextStep: { label: 'Configurar disciplinas', href: '/subjects' } });
+        const link = wrapper.get('[data-testid="hero-next-step"]');
+
+        expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Próximo passo: Configurar disciplinas');
+        expect(link.attributes('href')).toBe('/subjects');
+        expect(wrapper.find('a[href="/classes"]').exists()).toBe(false);
+    });
+
+    it('sem passo para esta pessoa, diz o que falta em vez de uma ligação', () => {
+        const d = data();
+        d.context.has_classes = false;
+        const wrapper = mountHero({ d, waitingFor: 'Ainda não existem disciplinas. Peça ao responsável da organização que as adicione.' });
+
+        expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Peça ao responsável da organização');
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+    });
+
+    it('com a área EE/Inclusão e nada começado, oferece também «Novo acompanhamento»', () => {
+        const d = data();
+        d.context.has_classes = false;
+        d.accompaniment = { has_work: false, today: 0, pending: 0, href: '/acompanhamento' };
+        const wrapper = mountHero({ d, nextStep: { label: 'Criar turma', href: '/classes/create' }, newAccompaniment: { label: 'Novo acompanhamento', href: '/acompanhamento/novo' } });
+
+        expect(wrapper.get('[data-testid="hero-next-step"]').attributes('href')).toBe('/classes/create');
+        expect(wrapper.get('[data-testid="hero-new-accompaniment"]').attributes('href')).toBe('/acompanhamento/novo');
+
+        // Sem a segunda porta (outra pessoa, outra área), não aparece.
+        expect(mountHero({ d, nextStep: { label: 'Criar turma', href: '/classes/create' } }).find('[data-testid="hero-new-accompaniment"]').exists()).toBe(false);
     });
 
     it('quem vive dos acompanhamentos não é empurrado para criar uma turma', () => {

@@ -44,7 +44,7 @@ use Inertia\Response;
  *
  * ATALHO PARA O ECRÃ MANUAL, E NUNCA UM SUBSTITUTO DELE. Tudo o que isto escreve
  * é um AcademicPeriod, uma AcademicCalendarException ou um CalendarEvent
- * ordinários, indistinguíveis dos escritos à mão em «Estrutura do Ano Letivo» e no
+ * ordinários, indistinguíveis dos escritos à mão em «Ano letivo e disciplinas» e no
  * calendário, editáveis e removíveis exatamente no mesmo sítio. Não cria nenhuma
  * Lesson e não apaga nenhuma: a materialização continua atrás dos botões do
  * professor, e limita-se a LER as exceções que daqui saiam (Fase 5.5).

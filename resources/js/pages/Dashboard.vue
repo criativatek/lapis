@@ -37,7 +37,16 @@ type FirstStepsItem = {
 const props = defineProps<{
     teacherName: string;
     /** `is_ready`: a lista toda cumprida (só decide se o cartão se mostra) · `can_work`: há um ano letivo, logo os blocos trabalham. */
-    readiness: { is_ready: boolean; can_work: boolean; items: ReadinessItem[]; accompaniment_only?: boolean; prepare_year?: { label: string; href: string } };
+    readiness: {
+        is_ready: boolean;
+        can_work: boolean;
+        /** O professor tem turma neste ano. Ausente (Painéis antigos) conta como «tem». */
+        has_class?: boolean;
+        items: ReadinessItem[];
+        accompaniment_only?: boolean;
+        prepare_year?: { label: string; href: string };
+        new_accompaniment?: { label: string; href: string };
+    };
     firstSteps: { dismissed: boolean; all_done: boolean; items: FirstStepsItem[] };
     /** O que o DashboardComposer sabe do dia: só factos, já gated por módulo. */
     dashboard: DashboardData;
@@ -62,10 +71,14 @@ const canOpenRecords = computed(() => canRead('records'));
 const canOpenOrganizationAudit = computed(() => canRead('audit_log'));
 // Never a modal, never blocking: an old, fully-adopted account already shows
 // nothing (all_done), the same way readiness() shows nothing once configured.
-const showFirstSteps = computed(() => !props.firstSteps.dismissed && !props.firstSteps.all_done);
+// Sem turma, os três passos (aluno, elemento, resultado) são todos impossíveis: o
+// cartão só aparece quando a primeira turma existe, e antes dela a lista da
+// preparação do ano é a única orientação.
+const noClass = computed(() => props.readiness.has_class === false);
+const showFirstSteps = computed(() => !noClass.value && !props.firstSteps.dismissed && !props.firstSteps.all_done);
 // Dispensar nunca é para sempre: com passos ainda por fazer, o cartão volta a
 // pedido (a rota já existia; faltava a porta).
-const canRestoreFirstSteps = computed(() => props.firstSteps.dismissed && !props.firstSteps.all_done);
+const canRestoreFirstSteps = computed(() => !noClass.value && props.firstSteps.dismissed && !props.firstSteps.all_done);
 
 // Enquanto a preparação do ano está à vista, «Turma criada» já aparece lá:
 // repeti-la nos primeiros passos seria o mesmo facto duas vezes.
@@ -143,6 +156,13 @@ const readinessCollapsedByDefault = computed(() => props.readiness.accompaniment
 const readinessOpened = ref(false);
 const readinessHidden = computed(() => (readinessCollapsedByDefault.value ? !readinessOpened.value : readinessDismissal.dismissed.value));
 const showReadiness = computed(() => !props.readiness.is_ready && !readinessHidden.value);
+// Ainda sem turma (e a viver de turmas): a lista sobe para o topo, antes dos blocos —
+// a ação que funciona não pode ficar abaixo da dobra, por baixo de blocos vazios.
+const readinessOnTop = computed(() => showReadiness.value && props.readiness.can_work && noClass.value && props.readiness.accompaniment_only !== true);
+
+// A frase do topo aponta para o próximo passo REAL da lista, não para uma página fixa.
+const heroNextStep = computed(() => props.readiness.items.find((item) => item.is_next && item.cta)?.cta ?? null);
+const heroWaitingFor = computed(() => (heroNextStep.value ? null : (props.readiness.items.find((item) => !item.completed && !item.can_act)?.description ?? null)));
 const canRestoreReadiness = computed(() => props.readiness.can_work && !props.readiness.is_ready && readinessHidden.value);
 
 function dismissReadiness(): void {
@@ -176,6 +196,9 @@ function restoreReadiness(): void {
             :queue="queue"
             :can-open-assessments="canOpenAssessments"
             :can-open-records="canOpenRecords"
+            :next-step="heroNextStep"
+            :waiting-for="heroWaitingFor"
+            :new-accompaniment="readiness.new_accompaniment ?? null"
         />
 
         <!-- A ligação à «Visão geral» do Acompanhamento: uma linha, só com o módulo e só para quem acompanha. -->
@@ -228,8 +251,23 @@ function restoreReadiness(): void {
             v-if="!readiness.is_ready && !readiness.can_work"
             :items="readiness.items"
             :can-work="false"
+            :collapse-assess="noClass"
             :show-getting-started-link="!showFirstSteps"
             :getting-started-href="gettingStartedHref"
+        />
+
+        <!-- Com ano letivo mas sem turma: a mesma lista, no topo e dispensável, com os
+             passos «Para avaliar» recolhidos. -->
+        <ReadinessChecklist
+            v-if="readinessOnTop"
+            :items="readiness.items"
+            :can-work="true"
+            dismissible
+            collapse-assess
+            :prepare-year="readiness.prepare_year ?? null"
+            :show-getting-started-link="!showFirstSteps"
+            :getting-started-href="gettingStartedHref"
+            @dismiss="dismissReadiness"
         />
 
         <template v-if="readiness.can_work">
@@ -272,7 +310,7 @@ function restoreReadiness(): void {
             </div>
 
             <ReadinessChecklist
-                v-if="showReadiness"
+                v-if="showReadiness && !readinessOnTop"
                 :items="readiness.items"
                 :can-work="true"
                 dismissible

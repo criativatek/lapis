@@ -49,9 +49,15 @@ class CreateNewUser implements CreatesNewUsers
                 'password' => $input['password'],
             ]);
 
+            // Quem acaba de aceitar os textos em vigor não precisa de ser avisado de
+            // que «foram atualizados»: a faixa da privacidade fica já dispensada,
+            // com o mesmo carimbo da aceitação, na mesma gravação.
+            $acceptedAt = now();
+
             $user->forceFill([
                 'terms_version' => LegalDocuments::termsVersion(),
-                'terms_accepted_at' => now(),
+                'terms_accepted_at' => $acceptedAt,
+                'privacy_notice_dismissed_at' => $acceptedAt,
             ])->save();
 
             $this->createPersonalOrganization->create($user);

@@ -171,7 +171,7 @@ class ShellNavigationTest extends TestCase
                 // it. «Calendário», not «Agenda»: same key, same module, only
                 // the copy changed (§17).
                 'calendar' => ['Organização do Ano Letivo', 'Calendário do Ano Letivo'],
-                'academic-structure' => ['Organização do Ano Letivo', 'Estrutura do Ano Letivo'],
+                'academic-structure' => ['Organização do Ano Letivo', 'Ano letivo e disciplinas'],
                 'teacher-timetable' => ['Organização do Ano Letivo', 'Horário do Professor'],
                 'assessment-profiles' => ['Configuração', 'Perfis de Avaliação'],
                 'settings' => ['Configuração', 'Configurações'],
@@ -347,7 +347,7 @@ class ShellNavigationTest extends TestCase
         // heading (§23, §41).
         // «calendar» JOINED THIS LIST IN THE BASE/PRO REALIGNMENT, in the
         // position config/navigation.php already gave it — first inside
-        // «Organização do Ano Letivo», before «Estrutura do Ano Letivo».
+        // «Organização do Ano Letivo», before «Ano letivo e disciplinas».
         // Matriz Mestre §2 ticks «Calendário mensal/anual» for all three
         // plans; the entry is not new, only reachable.
         $this->assertSame([
@@ -423,7 +423,7 @@ class ShellNavigationTest extends TestCase
 
             // «Organização do Ano Letivo» USED to vanish for Base too, when the
             // only things in it were the Pro calendar and Pro lessons. Since
-            // Fase 5.1 it also holds «Estrutura do Ano Letivo», whose module is
+            // Fase 5.1 it also holds «Ano letivo e disciplinas», whose module is
             // null — always available — so the group now stands for every plan,
             // carrying exactly the entries that plan is entitled to. It is
             // still not standing empty: that is the rule, and this is it
@@ -438,7 +438,7 @@ class ShellNavigationTest extends TestCase
             // timetable is Pro, and this is the group where the difference
             // between the two is visible.
             $this->assertSame(
-                ['Calendário do Ano Letivo', 'Estrutura do Ano Letivo'],
+                ['Calendário do Ano Letivo', 'Ano letivo e disciplinas'],
                 array_column($section['items'], 'label'),
             );
         });
@@ -465,7 +465,7 @@ class ShellNavigationTest extends TestCase
             $this->assertNotNull($section);
             $this->assertSame([
                 'Calendário do Ano Letivo',
-                'Estrutura do Ano Letivo',
+                'Ano letivo e disciplinas',
                 'Horário do Professor',
                 'Aulas e Sumários',
             ], array_column($section['items'], 'label'));
@@ -613,7 +613,7 @@ class ShellNavigationTest extends TestCase
     }
 
     /**
-     * Moved, not rebuilt: «Estrutura do Ano Letivo» still points at the same
+     * Moved, not rebuilt: «Ano letivo e disciplinas» still points at the same
      * academic-years.index it always did, and still answers there.
      */
     #[Test]

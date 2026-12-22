@@ -3,10 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\SubjectRequest;
+use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Services\SubjectCodeGenerator;
 use App\Services\SubjectUsage;
+use App\Support\Help\HelpArticle;
+use App\Support\Help\HelpCenter;
 use Illuminate\Database\QueryException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -14,7 +20,7 @@ use Inertia\Response;
 
 class SubjectController extends Controller
 {
-    public function index(SubjectUsage $usage): Response
+    public function index(Request $request, SubjectUsage $usage, HelpCenter $helpCenter): Response
     {
         Gate::authorize('viewAny', Subject::class);
 
@@ -33,23 +39,31 @@ class SubjectController extends Controller
             // A member still reads the catalogue every class depends on; only
             // the organization's owner manages it (Fatia 1).
             'canManage' => Gate::allows('create', Subject::class),
+            // «Criar a primeira turma →»: só enquanto o professor não tem nenhuma e pode criá-la.
+            'canCreateClass' => Gate::allows('create', SchoolClass::class),
+            'hasClasses' => SchoolClass::query()->whereHas('teachers', fn ($query) => $query->whereKey($request->user()?->getKey()))->exists(),
+            // «Precisa de ajuda?»: o artigo «Gerir disciplinas», já escrito para este ecrã.
+            'helpArticles' => $helpCenter->forContext('subjects.index')
+                ->map(fn (HelpArticle $article): array => $article->toArray())
+                ->values()
+                ->all(),
         ]);
     }
 
-    public function store(SubjectRequest $request): RedirectResponse
+    public function store(SubjectRequest $request, SubjectCodeGenerator $codes): RedirectResponse
     {
         Gate::authorize('create', Subject::class);
 
-        Subject::create($request->validated());
+        $this->saveWithCode($request, $codes, null, fn (array $data) => Subject::create($data));
 
         return to_route('subjects.index');
     }
 
-    public function update(SubjectRequest $request, Subject $subject): RedirectResponse
+    public function update(SubjectRequest $request, Subject $subject, SubjectCodeGenerator $codes): RedirectResponse
     {
         Gate::authorize('update', $subject);
 
-        $subject->update($request->validated());
+        $this->saveWithCode($request, $codes, $subject, fn (array $data) => $subject->update($data));
 
         return to_route('subjects.index');
     }
@@ -82,5 +96,39 @@ class SubjectController extends Controller
         }
 
         return to_route('subjects.index');
+    }
+
+    /**
+     * O código é opcional: se vier vazio (ao criar, ou quando o professor o limpa
+     * ao editar) gera-se a partir do nome. Um código escrito mantém-se como está,
+     * e editar sem o mudar não o toca. Dois pedidos em simultâneo podem escolher
+     * o mesmo código gerado: a base de dados recusa o segundo e volta-se a gerar.
+     *
+     * @param  \Closure(array<string, mixed>): mixed  $save
+     */
+    private function saveWithCode(SubjectRequest $request, SubjectCodeGenerator $codes, ?Subject $subject, \Closure $save): void
+    {
+        /** @var array{name: string, code?: string|null} $data */
+        $data = $request->validated();
+
+        if (filled($data['code'] ?? null)) {
+            $save($data);
+
+            return;
+        }
+
+        for ($attempt = 1; ; $attempt++) {
+            $data['code'] = $codes->for($data['name'], $subject);
+
+            try {
+                $save($data);
+
+                return;
+            } catch (UniqueConstraintViolationException $exception) {
+                if ($attempt >= 3) {
+                    throw $exception;
+                }
+            }
+        }
     }
 }

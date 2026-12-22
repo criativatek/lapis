@@ -570,3 +570,106 @@ describe('Dashboard — preparação do ano dispensável', () => {
         expect(wrapper.find('[data-test="restore-readiness"]').exists()).toBe(false);
     });
 });
+
+/**
+ * Primeiro contacto: sem turma, a lista «Prepare o ano letivo» sobe ao topo, os
+ * passos «Para avaliar» recolhem, os «Primeiros passos» esperam pela turma e a
+ * frase do topo aponta para o passo real da lista.
+ */
+describe('Dashboard — primeiro contacto (sem turma)', () => {
+    const year = { id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo ativo', description: 'O ano letivo está ativo.', completed: true, can_act: false, is_next: false, cta: null };
+    const subjects = { id: 'subjects', tier: 'work' as const, name: 'Disciplinas configuradas', description: 'Adicione as disciplinas que leciona.', completed: false, can_act: true, is_next: true, cta: { label: 'Configurar disciplinas', href: '/subjects' } };
+    const klass = { id: 'class', tier: 'work' as const, name: 'Turma criada', description: 'd', completed: false, can_act: false, is_next: false, cta: null };
+    const profile = { id: 'assessment_profile', tier: 'assess' as const, name: 'Perfil de avaliação para este ano', description: 'd', completed: false, can_act: false, is_next: false, cta: null };
+    const steps = [
+        { id: 'class', name: 'Turma criada', description: 'd', completed: false, cta: null },
+        { id: 'student', name: 'Aluno inscrito', description: 'd', completed: false, cta: null },
+    ];
+
+    function mountFirstContact(readiness: Record<string, unknown> = {}, hasClasses = false) {
+        const base = data();
+        base.context.has_classes = hasClasses;
+
+        return mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: true, has_class: hasClasses, items: [year, subjects, klass, profile], ...readiness },
+                firstSteps: { dismissed: false, all_done: false, items: steps },
+                dashboard: base,
+            },
+        });
+    }
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    it('sem turma a lista fica no topo, antes dos blocos do dia', () => {
+        const html = mountFirstContact().html();
+
+        expect(html.indexOf('data-testid="readiness-checklist"')).toBeGreaterThan(-1);
+        expect(html.indexOf('data-testid="readiness-checklist"')).toBeLessThan(html.indexOf('data-testid="dashboard-blocks"'));
+    });
+
+    it('com turma, a lista volta a ficar por baixo dos blocos, como era', () => {
+        const html = mountFirstContact({ has_class: true }, true).html();
+
+        expect(html.indexOf('data-testid="dashboard-blocks"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
+    });
+
+    it('os passos «Para avaliar» ficam recolhidos', () => {
+        const wrapper = mountFirstContact();
+        const checklist = wrapper.get('[data-testid="readiness-checklist"]');
+
+        expect(checklist.findAll('ol[aria-label="Preparação do ano letivo"] [data-tier="assess"]')).toHaveLength(0);
+        const optional = checklist.get('[data-testid="readiness-optional"]');
+        expect(optional.element.tagName).toBe('DETAILS');
+        expect(optional.attributes('open')).toBeUndefined();
+        expect(optional.text()).toContain('Perfil de avaliação para este ano');
+    });
+
+    it('os «Primeiros passos» só aparecem quando existe turma', () => {
+        expect(mountFirstContact().find('ul[aria-label="Primeiros passos"]').exists()).toBe(false);
+        expect(mountFirstContact().find('[data-test="restore-first-steps"]').exists()).toBe(false);
+        expect(mountFirstContact({ has_class: true }, true).find('ul[aria-label="Primeiros passos"]').exists()).toBe(true);
+    });
+
+    it('a frase do topo leva ao próximo passo da lista e não a /classes', () => {
+        const wrapper = mountFirstContact();
+
+        expect(wrapper.get('[data-testid="hero-next-step"]').attributes('href')).toBe('/subjects');
+        expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Configurar disciplinas');
+        expect(wrapper.find('[data-testid="no-classes"] a[href="/classes"]').exists()).toBe(false);
+    });
+
+    it('sem passo para esta pessoa, a frase repete o que a lista diz que falta', () => {
+        const blocked = { ...subjects, can_act: false, is_next: false, cta: null, description: 'Ainda não existem disciplinas. Peça ao responsável da organização que as adicione.' };
+        const wrapper = mountFirstContact({ items: [year, blocked, klass, profile] });
+
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Peça ao responsável da organização que as adicione.');
+    });
+
+    it('a área EE/Inclusão sem nada começado oferece «Novo acompanhamento» na frase do topo', () => {
+        const wrapper = mountFirstContact({ new_accompaniment: { label: 'Novo acompanhamento', href: '/acompanhamento/novo' } });
+
+        expect(wrapper.get('[data-testid="hero-new-accompaniment"]').attributes('href')).toBe('/acompanhamento/novo');
+        // Continua a haver uma só lista e nenhum bloco novo.
+        expect(wrapper.findAll('[data-testid="readiness-checklist"]')).toHaveLength(1);
+    });
+
+    it('quem só acompanha mantém a lista recolhida por baixo, como antes', () => {
+        const html = mountFirstContact({ accompaniment_only: true }).html();
+
+        expect(html).not.toContain('data-testid="readiness-checklist"');
+        expect(html).toContain('data-test="restore-readiness"');
+    });
+
+    it('sem ano letivo a lista é o único conteúdo, também com os passos «Para avaliar» recolhidos', () => {
+        const wrapper = mountFirstContact({ can_work: false, items: [{ ...year, completed: false, can_act: true, is_next: true, cta: { label: 'Criar ano letivo', href: '/academic-years/create' } }, subjects, klass, profile] });
+
+        expect(wrapper.find('[data-testid="dashboard-blocks"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="readiness-checklist"]').find('[data-testid="readiness-optional"]').exists()).toBe(true);
+        expect(wrapper.get('[data-testid="hero-next-step"]').attributes('href')).toBe('/academic-years/create');
+    });
+});

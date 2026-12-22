@@ -379,3 +379,55 @@ describe('a intercalar guardada com a exportação para o Inovar', () => {
         expect(wrapper.find('[data-testid="moment-origin"]').exists()).toBe(false);
     });
 });
+
+describe('o momento formal exportado para o Inovar', () => {
+    function withExports(formal: Synopsis['moments'][number]['inovar_export'], interimOrigin?: 'snapshot' | 'inovar_export'): Synopsis {
+        const data = synopsis();
+        data.moments[0] = {
+            ...data.moments[0],
+            source: 'snapshot',
+            snapshot: { ulid: 's1', moment_label: 'Momento intercalar', effective_at: '2026-11-20', kept_at: '2026-11-21', origin: interimOrigin ?? 'snapshot' },
+            inovar_export: interimOrigin === 'inovar_export' ? { ulid: 'x0', exported_at: '2026-11-21', effective_at: '2026-11-20' } : null,
+        };
+        // Mesmo com uma fotografia da origem «inovar_export», o formal é VIVO.
+        data.moments[1] = {
+            ...data.moments[1],
+            source: 'live',
+            snapshot: formal ? { ulid: 's2', moment_label: 'Final', effective_at: '2027-01-26', kept_at: formal.exported_at, origin: 'inovar_export' } : null,
+            inovar_export: formal,
+        };
+
+        return data;
+    }
+
+    const exported = { ulid: 'x1', exported_at: '2027-01-27', effective_at: '2027-01-26' };
+
+    it('diz «valores atuais · exportada a …» e nunca «guardada»', () => {
+        const wrapper = render(true, withExports(exported));
+
+        expect(wrapper.get('[data-testid="moment-export"]').text()).toBe('valores atuais · exportada a 27/01/2027');
+        expect(wrapper.find('[data-testid="moment-origin"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('guardada com a exportação');
+    });
+
+    it('o título do formal explica que os valores podem ter mudado depois', () => {
+        const wrapper = render(true, withExports(exported));
+        const title = wrapper.get('button[aria-label*="resultado formal"]').attributes('title');
+
+        expect(title).toContain('Exportada para o Inovar a 27/01/2027');
+        expect(title).toContain('podem ter mudado depois');
+    });
+
+    it('sem exportação, o formal não leva rótulo nenhum', () => {
+        const wrapper = render(true, withExports(null));
+
+        expect(wrapper.find('[data-testid="moment-export"]').exists()).toBe(false);
+    });
+
+    it('o intercalar mantém o rótulo «guardada com a exportação» e não o dos valores atuais', () => {
+        const wrapper = render(true, withExports(null, 'inovar_export'));
+
+        expect(wrapper.get('[data-testid="moment-origin"]').text()).toBe('guardada com a exportação para o Inovar');
+        expect(wrapper.find('[data-testid="moment-export"]').exists()).toBe(false);
+    });
+});
