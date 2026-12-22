@@ -10,6 +10,7 @@ use App\Models\HomeworkStatus;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentStatus;
+use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Support\Collection;
 
 /**
@@ -64,10 +65,50 @@ class BuildStudentFactualAlerts
      */
     public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
     {
+        return $this->compose($class, $enrollment, $progress, $period, forAi: false);
+    }
+
+    /**
+     * The same sentences, built only from what an AI context may be told.
+     *
+     * THE PANEL'S LIST AND THE ENGINE'S LIST ARE NOT THE SAME LIST. The panel
+     * shows the teacher everything. The engine must not be able to tell, from
+     * any of these sentences, that a measure that `MeasureDisclosure` withholds
+     * exists, so here: the interventions are first reduced to the authorised
+     * ones (the «revisão pendente» sentence counts those and no others, and
+     * disappears when none of them is pending), and the records are first
+     * reduced to the kinds that may be named (a domain whose only record is an
+     * «Apoio» or a «Contacto» is not turned into «sem registo» or kept out of it
+     * by a record the engine may not know of). Everything else is untouched: the
+     * wording is the panel's and so are the counts of homework, difficulty and
+     * disciplinary records.
+     *
+     * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
+     * @return list<array{key: string, sentence: string, count: int}>
+     */
+    public function forAi(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
+    {
+        $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
+
+        return $this->compose($class, $enrollment, $progress, $period, forAi: true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $progress
+     * @return list<array{key: string, sentence: string, count: int}>
+     */
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forAi): array
+    {
         $allRecords = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
             ->get();
+
+        if ($forAi) {
+            $allRecords = $allRecords
+                ->filter(fn (EvidenceRecord $record): bool => MeasureDisclosure::evidenceKind($record->kind) !== null)
+                ->values();
+        }
 
         $periodRecords = $period === null
             ? $allRecords

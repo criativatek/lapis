@@ -20,11 +20,13 @@ namespace App\Services\Progress\Ai;
  * paragraphs about them; this instruction says it may not, and
  * `FollowupSynthesisParser` refuses an answer that tried.
  *
- * THE MODEL NEVER RECEIVES FREE TEXT ABOUT THE STUDENT. Descriptions of
- * records, objectives of interventions and the teacher's own notes are not
- * sent — see `FollowupContext`. So the instruction can safely say «tudo o que
- * recebes são factos contados pelo sistema», and that claim is true by
- * construction rather than by hope.
+ * THE MODEL DOES NOT RECEIVE THE TEXT A TEACHER WROTE ABOUT THE STUDENT.
+ * Descriptions of records, titles, objectives and notes of interventions and the
+ * teacher's own notes are not sent — see `FollowupContext`. What a teacher
+ * names (a domain) is a short label that is cleaned before it travels, and is
+ * the one exception to «counted by the system». The instruction asks for
+ * prudence about what the data cannot say; it does not tell the engine that
+ * anything was left out, because that, too, would be information.
  *
  * CLOSED, WITH NOTHING INTERPOLATED. The facts travel as `content` on `AiAsk` —
  * a `SanitisedPayload`, which the type system will not let anyone concatenate
@@ -32,7 +34,7 @@ namespace App\Services\Progress\Ai;
  */
 class FollowupSynthesisPrompt
 {
-    public const VERSION = 'lapis-followup-synthesis/2';
+    public const VERSION = 'lapis-followup-synthesis/3';
 
     public static function text(): string
     {
@@ -106,7 +108,7 @@ class FollowupSynthesisPrompt
 
         A AUTOAVALIAÇÃO é o que o aluno disse sobre si próprio. Podes assinalar que a perceção registada e a evidência disponível podem não coincidir, e que isso pode ser um bom ponto de partida para uma conversa. Não podes concluir daí nada sobre o aluno — nem que se sobrestima, nem que se subestima, nem que não tem noção do seu trabalho.
 
-        AS INTERVENÇÕES chegam-te como estados e categorias, nunca como o texto que as descreve. O tipo de uma intervenção chega num rótulo genérico, ou como «não designado» quando a designação não é enviada de propósito; não tentes adivinhar o que está por trás de um tipo não designado nem porque foi aplicada. Podes assinalar que uma intervenção está em curso, concluída, ou à espera de revisão, e podes observar o que aconteceu aos resultados desde que começou. Não podes avaliar se foi bem escolhida, nem declarar que foi ela a causa do que mudou.
+        AS INTERVENÇÕES chegam-te como estados e categorias gerais, nunca como o texto que as descreve. O tipo de uma intervenção chega num rótulo genérico; não tentes adivinhar o que está por trás de um rótulo, nem porque a intervenção foi aplicada, nem que outras possam existir para além das que te são dadas. Podes assinalar que uma intervenção está em curso, concluída, ou à espera de revisão, e podes observar o que aconteceu aos resultados desde que começou. Não podes avaliar se foi bem escolhida, nem declarar que foi ela a causa do que mudou.
         PROMPT;
     }
 

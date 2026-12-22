@@ -10,6 +10,7 @@ use App\Models\HomeworkStatus;
 use App\Models\InterventionEffectiveness;
 use App\Models\SchoolClass;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Support\Collection;
 
 /**
@@ -36,6 +37,38 @@ class BuildStudentStrengths
      */
     public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
     {
+        return $this->compose($class, $enrollment, $progress, $period, forAi: false);
+    }
+
+    /**
+     * The same points, built only from what an AI context may be told.
+     *
+     * THE ONLY POINT THAT DIFFERS IS THE FAVOURABLE INTERVENTION. The panel's
+     * sentence names the intervention («A intervenção «<título>» regista…»),
+     * and a title is free text the engine must not read, or, when the teacher
+     * wrote none, the designation of a catalogue measure. The engine's sentence
+     * has no name at all, and is derived only from interventions that
+     * `MeasureDisclosure` authorises: if the only favourable intervention is a
+     * withheld one the point is left out ALTOGETHER — a generic sentence in its
+     * place would say that a measure exists. The other four points do not
+     * concern measures and are exactly the panel's.
+     *
+     * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
+     * @return list<array{key: string, sentence: string}>
+     */
+    public function forAi(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
+    {
+        $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
+
+        return $this->compose($class, $enrollment, $progress, $period, forAi: true);
+    }
+
+    /**
+     * @param  array<string, mixed>  $progress
+     * @return list<array{key: string, sentence: string}>
+     */
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forAi): array
+    {
         $records = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
@@ -53,7 +86,7 @@ class BuildStudentStrengths
             $this->largestRise($progress),
             $this->positiveBehaviour($records, $periodPhrase),
             $this->homeworkDone($records, $periodPhrase),
-            $this->favourableIntervention($progress),
+            $this->favourableIntervention($progress, withTitle: ! $forAi),
         ]));
     }
 
@@ -159,13 +192,14 @@ class BuildStudentStrengths
      * direction).
      *
      * @param  array<string, mixed>  $progress
+     * @param  bool  $withTitle  the panel names the intervention; the engine's sentence never does
      * @return array{key: string, sentence: string}|null
      */
-    protected function favourableIntervention(array $progress): ?array
+    protected function favourableIntervention(array $progress, bool $withTitle = true): ?array
     {
         foreach ((array) ($progress['interventions']['rows'] ?? []) as $row) {
             if (($row['effectiveness'] ?? null) === InterventionEffectiveness::Effective->shortLabel()) {
-                $title = $row['title'] ?? null;
+                $title = $withTitle ? ($row['title'] ?? null) : null;
 
                 return [
                     'key' => 'favourable_intervention',

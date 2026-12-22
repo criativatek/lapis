@@ -64,6 +64,17 @@ class SectionCatalogue
      *                    é a maneira de um bloco passar a concluir pelo outro, e os
      *                    textos são do professor sobre um aluno.
      *
+     *   interventions_summary, student_records
+     *                    compõem, sem IA, contagens e rótulos de intervenções («foram
+     *                    registadas três intervenções dirigidas ao aluno», «intervenções
+     *                    de <tipo>», o título de uma medida destacada). Essas frases
+     *                    contam e nomeiam também as medidas que `MeasureDisclosure` retira
+     *                    de todos os contextos de IA, e o texto composto não distingue
+     *                    umas das outras: não há filtragem fiável do texto já composto,
+     *                    por isso a reescrita por IA fica desligada nestas duas secções
+     *                    (a edição manual é integral). Texto que o professor acrescente à
+     *                    mão nelas continua a ser dele; só deixa de poder ser reescrito.
+     *
      *   synthesis_*      (a síntese de avaliação do acompanhamento, E13) — TODAS as
      *                    secções. Dados sobre um aluno acompanhado nunca chegam a
      *                    um motor de IA (D9), e cada frase é a composição
@@ -95,6 +106,8 @@ class SectionCatalogue
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,
         SectionKey::StudentMeasures,
+        SectionKey::InterventionsSummary,
+        SectionKey::StudentRecords,
         SectionKey::SynthesisScope,
         SectionKey::SynthesisInterventions,
         SectionKey::SynthesisActivities,
