@@ -8,13 +8,14 @@ use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
+use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
 /**
- * Schema v55 (Ensino Superior) — o regime de avaliação, as provas, as
+ * Schema v55/v56 (Ensino Superior) — o regime de avaliação, as provas, as
  * classificações, as melhorias e as tentativas de exame das turmas que o exportador leciona.
  *
  * Levam-se SEMPRE que existam, esteja ou não ativa a capacidade `higher_education` da
@@ -32,7 +33,7 @@ class HigherEducationBackupRows
     /**
      * @param  Collection<int, SchoolClass>  $classes
      * @param  Collection<int, Enrollment>  $enrollments
-     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>}
+     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>, events: list<array<string, mixed>>}
      */
     public function for(Collection $classes, Collection $enrollments): array
     {
@@ -44,15 +45,17 @@ class HigherEducationBackupRows
         $scores = HigherEducationComponentScore::query()->whereIn('component_id', $components->pluck('id'))->orderBy('id')->get();
         $improvements = HigherEducationImprovement::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
         $attempts = HigherEducationExamAttempt::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
+        $events = HigherEducationScoreEvent::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
 
         $recorderEmails = User::query()->withoutGlobalScopes()
-            ->whereIn('id', $scores->pluck('recorded_by')->merge($improvements->pluck('recorded_by'))->merge($attempts->pluck('recorded_by'))->filter()->unique())
+            ->whereIn('id', $scores->pluck('recorded_by')->merge($improvements->pluck('recorded_by'))->merge($attempts->pluck('recorded_by'))->merge($events->pluck('recorded_by'))->filter()->unique())
             ->pluck('email', 'id');
         $emailOf = fn (?int $userId): ?string => $userId === null ? null : $recorderEmails->get($userId);
         $moment = fn (?CarbonInterface $value): ?string => $value?->toIso8601String();
 
         $regimeUlids = $regimes->pluck('ulid', 'id');
         $componentUlids = $components->pluck('ulid', 'id');
+        $attemptUlids = $attempts->pluck('ulid', 'id');
 
         return [
             'regimes' => array_values($regimes->map(fn (HigherEducationRegime $regime): array => [
@@ -64,6 +67,8 @@ class HigherEducationBackupRows
                 'exam_max_score' => $regime->exam_max_score,
                 'portfolio_cap' => $regime->portfolio_cap,
                 'criteria' => $regime->criteria,
+                // Schema v56 — a revisão do regime: sobe a cada alteração gravada.
+                'revision' => $regime->revision,
                 'created_at' => $moment($regime->created_at),
                 'updated_at' => $moment($regime->updated_at),
             ])->all()),
@@ -113,6 +118,30 @@ class HigherEducationBackupRows
                     'recorded_by_email' => $emailOf($attempt->recorded_by),
                     'created_at' => $moment($attempt->created_at),
                     'updated_at' => $moment($attempt->updated_at),
+                ])->all()),
+            // Schema v56 — o histórico, pela ordem em que foi escrito (a revisão de uma célula é o último id).
+            // Justificações e motivos viajam em claro, como as restantes colunas cifradas; só o ficheiro os vê.
+            'events' => array_values($events->filter(fn (HigherEducationScoreEvent $event): bool => $enrollmentUlids->has($event->enrollment_id))
+                ->map(fn (HigherEducationScoreEvent $event): array => [
+                    'ulid' => $event->ulid,
+                    'class_ulid' => $classUlids->get($event->class_id),
+                    'enrollment_ulid' => $enrollmentUlids->get($event->enrollment_id),
+                    'subject' => $event->subject,
+                    'component_ulid' => $event->component_id === null ? null : $componentUlids->get($event->component_id),
+                    'exam_attempt_ulid' => $event->exam_attempt_id === null ? null : $attemptUlids->get($event->exam_attempt_id),
+                    'action' => $event->action,
+                    'previous_status' => $event->previous_status,
+                    'previous_value' => $event->previous_value,
+                    'previous_portfolio_points' => $event->previous_portfolio_points,
+                    'new_status' => $event->new_status,
+                    'new_value' => $event->new_value,
+                    'new_portfolio_points' => $event->new_portfolio_points,
+                    'max_score' => $event->max_score,
+                    'justification' => $event->justification,
+                    'reason' => $event->reason,
+                    'operation_ulid' => $event->operation_ulid,
+                    'recorded_by_email' => $emailOf($event->recorded_by),
+                    'created_at' => $moment($event->created_at),
                 ])->all()),
         ];
     }

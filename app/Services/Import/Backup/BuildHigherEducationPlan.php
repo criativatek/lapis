@@ -8,10 +8,12 @@ use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
+use App\Models\HigherEducationScoreEvent;
 use App\Models\Organization;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
@@ -51,12 +53,17 @@ class BuildHigherEducationPlan
         $components = $this->components($canonical['higher_education_components'] ?? [], $destination, $regimesByUlid);
         $componentsByUlid = collect($components)->keyBy('ulid');
 
+        $attempts = $this->attempts($canonical['higher_education_exam_attempts'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid);
+        /** @var Collection<int|string, array<string, mixed>> $attemptsByUlid */
+        $attemptsByUlid = collect($attempts)->filter(fn (array $row): bool => isset($row['ulid']))->keyBy('ulid');
+
         return ['rows' => [
             'higher_education_regimes' => $regimes,
             'higher_education_components' => $components,
             'higher_education_component_scores' => $this->scores($canonical['higher_education_component_scores'] ?? [], $destination, $actor, $componentsByUlid, $enrollmentsByUlid),
             'higher_education_improvements' => $this->improvements($canonical['higher_education_improvements'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
-            'higher_education_exam_attempts' => $this->attempts($canonical['higher_education_exam_attempts'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
+            'higher_education_exam_attempts' => $attempts,
+            'higher_education_score_events' => $this->events($canonical['higher_education_score_events'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid, $componentsByUlid, $attemptsByUlid),
         ]];
     }
 
@@ -336,6 +343,114 @@ class BuildHigherEducationPlan
                 'recorded_by' => $this->resolveAuthor($row['recorded_by_email'] ?? null, $actor),
             ];
         })->all());
+    }
+
+    /**
+     * Schema v56 — the score history. APPEND-ONLY: a line is never rewritten. The same ulid in the
+     * account is the same line (`existing`); a line whose ulid belongs to another organization came
+     * back under a fresh ulid in an earlier restore, so it is the same when a line with the same
+     * cell, action, values and moment is there and was not already matched (one for one) — restoring
+     * the same file twice never duplicates. A line under a test, attempt or enrolment that is a
+     * `conflict` is a `conflict` as well: history is never written under data it does not belong to.
+     * The preview never sees the justification or the reason: the writer reads them from the snapshot.
+     *
+     * @param  array<int, array<string, mixed>>  $rowsIn
+     * @param  Collection<int|string, array<string, mixed>>  $classesByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $enrollmentsByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $componentsByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $attemptsByUlid
+     * @return list<array<string, mixed>>
+     */
+    private function events(array $rowsIn, Organization $destination, User $actor, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $componentsByUlid, Collection $attemptsByUlid): array
+    {
+        if ($rowsIn === []) {
+            return [];
+        }
+
+        $lookups = $this->ulidLookups(HigherEducationScoreEvent::class, collect($rowsIn)->pluck('ulid'), $destination);
+        $enrollmentIds = $enrollmentsByUlid->pluck('existing_id')->filter();
+        /** @var array<string, list<HigherEducationScoreEvent>> $pool */
+        $pool = [];
+
+        if ($enrollmentIds->isNotEmpty()) {
+            $matchedByUlid = $lookups['existing']->pluck('id')->all();
+
+            foreach (HigherEducationScoreEvent::query()->where('organization_id', $destination->getKey())->whereIn('enrollment_id', $enrollmentIds)->orderBy('id')->get() as $candidate) {
+                if (! in_array($candidate->getKey(), $matchedByUlid, true)) {
+                    $pool[$this->eventKey($candidate->enrollment_id, $candidate->subject, $candidate->component_id, $candidate->exam_attempt_id, $candidate->action, [
+                        $candidate->previous_status, $candidate->previous_value, $candidate->previous_portfolio_points,
+                        $candidate->new_status, $candidate->new_value, $candidate->new_portfolio_points, $candidate->max_score,
+                    ], $candidate->operation_ulid, $candidate->created_at->format('Y-m-d H:i:s'), $candidate->justification, $candidate->reason)][] = $candidate;
+                }
+            }
+        }
+
+        return array_values(collect($rowsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $componentsByUlid, $attemptsByUlid, $lookups, $actor, &$pool): array {
+            $class = $classesByUlid->get($row['class_ulid']);
+            $enrollment = $enrollmentsByUlid->get($row['enrollment_ulid']);
+            $component = $row['component_ulid'] === null ? null : $componentsByUlid->get($row['component_ulid']);
+            $attempt = $row['exam_attempt_ulid'] === null ? null : $attemptsByUlid->get($row['exam_attempt_ulid']);
+
+            if ($this->isDeleted($class) || $this->isDeleted($enrollment) || $this->isDeleted($component) || $this->isDeleted($attempt)) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
+            $parentsUsable = $class !== null && $enrollment !== null
+                && in_array($class['classification'], ['new', 'existing'], true) && in_array($enrollment['classification'], ['new', 'existing'], true)
+                && ($row['component_ulid'] === null || ($component !== null && in_array($component['classification'], ['new', 'existing', 'conflict'], true)))
+                && ($row['exam_attempt_ulid'] === null || ($attempt !== null && in_array($attempt['classification'], ['new', 'existing', 'conflict'], true)));
+
+            if (! $parentsUsable) {
+                return ['ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('A unidade, o aluno, a prova ou a tentativa desta linha do histórico não pode ser restaurado.')];
+            }
+
+            if (($component['classification'] ?? null) === 'conflict' || ($attempt['classification'] ?? null) === 'conflict') {
+                return ['ulid' => $row['ulid'], 'classification' => 'conflict', 'reason' => $this->t('Pertence a uma prova ou tentativa que já existe nesta conta com outros dados: nada é gravado debaixo dela.')];
+            }
+
+            $match = $lookups['existing']->get($row['ulid']);
+
+            if ($match !== null) {
+                $diverges = $match->subject !== $row['subject'] || $match->action !== $row['action']
+                    || ! $this->same($match->new_value, $row['new_value']) || $match->new_status !== $row['new_status'];
+
+                return ['ulid' => $row['ulid'], 'classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $match->getKey()];
+            }
+
+            $enrollmentId = isset($enrollment['existing_id']) ? (int) $enrollment['existing_id'] : null;
+            $componentId = isset($component['existing_id']) ? (int) $component['existing_id'] : null;
+            $attemptId = isset($attempt['existing_id']) ? (int) $attempt['existing_id'] : null;
+            $parentsKnown = $enrollmentId !== null && ($row['component_ulid'] === null || $componentId !== null) && ($row['exam_attempt_ulid'] === null || $attemptId !== null);
+
+            if ($parentsKnown) {
+                $key = $this->eventKey($enrollmentId, $row['subject'], $componentId, $attemptId, $row['action'], [
+                    $row['previous_status'], $row['previous_value'], $row['previous_portfolio_points'],
+                    $row['new_status'], $row['new_value'], $row['new_portfolio_points'], $row['max_score'],
+                ], $row['operation_ulid'], Carbon::parse($row['created_at'])->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s'), $row['justification'], $row['reason']);
+
+                if (($pool[$key] ?? []) !== []) {
+                    $same = array_shift($pool[$key]);
+
+                    return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $same->getKey()];
+                }
+            }
+
+            return [
+                ...Arr::except($row, ['recorded_by_email', 'justification', 'reason']), 'classification' => 'new', 'reason' => null,
+                'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']),
+                'recorded_by' => $this->resolveAuthor($row['recorded_by_email'] ?? null, $actor),
+            ];
+        })->all());
+    }
+
+    /**
+     * @param  list<int|float|string|null>  $values  status/value pairs, in a fixed order
+     */
+    private function eventKey(int $enrollmentId, string $subject, ?int $componentId, ?int $attemptId, string $action, array $values, ?string $operation, string $moment, ?string $justification, ?string $reason): string
+    {
+        $normalised = array_map(fn (int|float|string|null $value): string => $value === null ? '' : (is_numeric($value) ? bcadd(DecimalString::from($value), '0', 2) : (string) $value), $values);
+
+        return implode('|', [$enrollmentId, $subject, $componentId ?? '', $attemptId ?? '', $action, ...$normalised, $operation ?? '', $moment, md5((string) $justification), md5((string) $reason)]);
     }
 
     private function attemptKey(int $enrollmentId, string $season, ?string $takenOn, string $status, int|float|string|null $score): string

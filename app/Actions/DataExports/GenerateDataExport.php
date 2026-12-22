@@ -314,7 +314,7 @@ class GenerateDataExport
         // observations and reviews they recorded (StudentGoalBackupRows).
         $studentGoalRows = app(StudentGoalBackupRows::class)->for($user);
 
-        // Schema v55 (ensino superior, experimental) — regimes, provas, classificações, melhorias e
+        // Schema v55/v56 (ensino superior) — regimes, provas, classificações, melhorias e
         // tentativas de exame das turmas do exportador. SEMPRE, haja ou não a capacidade
         // `higher_education`: revogá-la fecha a área, os dados ficam e a cópia leva-os.
         $higherEducationRows = app(HigherEducationBackupRows::class)->for($classes, $enrollments);
@@ -1772,6 +1772,7 @@ class GenerateDataExport
         return [
             'ulid' => $period->ulid,
             'academic_year' => $period->academicYear->label,
+            'academic_year_ulid' => $period->academicYear->ulid,
             'label' => $period->label,
             'kind' => $period->kind->value,
             'sequence' => $period->sequence,
@@ -1790,6 +1791,8 @@ class GenerateDataExport
             'status' => $year->status->value, 'country_code' => $year->country_code, 'region_code' => $year->region_code,
             // Schema v55 — o nível e a instituição: um ano do superior volta como superior.
             'education_level' => $year->education_level->value, 'institution_name' => $year->institution_name,
+            // Schema v56 — a chave normalizada da instituição (a identidade do ano é nível + chave + designação).
+            'institution_key' => $year->institution_key,
         ];
     }
 
@@ -1861,6 +1864,7 @@ class GenerateDataExport
             'name' => $profile->name,
             'description' => $profile->description,
             'academic_year' => $profile->academicYear?->label,
+            'academic_year_ulid' => $profile->academicYear?->ulid,
             'subject' => $profile->subject?->name,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
@@ -1942,6 +1946,7 @@ class GenerateDataExport
             'is_support_class' => $class->is_support_class,
             'status' => $class->status->value,
             'academic_year' => $class->academicYear->label,
+            'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
             'assessment_profile_version_ulid' => $class->assessment_profile_version_id === null
                 ? null
@@ -2691,6 +2696,7 @@ class GenerateDataExport
             'class_ulid' => $this->classUlidRef($report->class_id, $refs),
             'enrollment_ulid' => $report->enrollment?->ulid,
             'academic_year' => $report->academicYear?->label,
+            'academic_year_ulid' => $report->academicYear?->ulid,
             'academic_period_ulid' => $this->periodUlid($report->academic_period_id, $refs),
             'interim_assessment_ulid' => $report->interimAssessment?->ulid,
             // Schema v52 (M5) — the version of the consolidated moment a historical report rests on.
@@ -3027,7 +3033,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
      * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
-     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>}  $higherEducationRows  schema v55: the higher education regimes, components, scores, improvements and exam attempts
+     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
@@ -3158,6 +3164,7 @@ class GenerateDataExport
                 'higher_education_component_scores',
                 'higher_education_improvements',
                 'higher_education_exam_attempts',
+                'higher_education_score_events',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3290,6 +3297,8 @@ class GenerateDataExport
             'higher_education_component_scores' => $higherEducationRows['scores'] ?? [],
             'higher_education_improvements' => $higherEducationRows['improvements'] ?? [],
             'higher_education_exam_attempts' => $higherEducationRows['attempts'] ?? [],
+            // Schema v56 — o histórico das classificações (só se acrescenta, nunca se reescreve).
+            'higher_education_score_events' => $higherEducationRows['events'] ?? [],
             // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],

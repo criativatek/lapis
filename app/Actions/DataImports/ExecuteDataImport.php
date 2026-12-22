@@ -310,7 +310,7 @@ class ExecuteDataImport
             // exam attempts, AFTER the classes and the enrolments they point at. Insert-only; the
             // capability is never asked for (it closes the area, not the data).
             $higherEducationCounts = $this->higherEducationWriter->write(
-                $rows, $canonical, $classModels['byUlid'], $enrollmentSummary['byUlid'], $organization,
+                $rows, $canonical, $classModels['byUlid'], $enrollmentSummary['byUlid'], $organization, $actor,
             );
 
             // Schema v53 (E17, P2) — the reading anchors of the class measures, AFTER the measures and
@@ -411,6 +411,7 @@ class ExecuteDataImport
                 'higher_education_component_scores_created' => $higherEducationCounts['higher_education_component_scores_created'],
                 'higher_education_improvements_created' => $higherEducationCounts['higher_education_improvements_created'],
                 'higher_education_exam_attempts_created' => $higherEducationCounts['higher_education_exam_attempts_created'],
+                'higher_education_score_events_created' => $higherEducationCounts['higher_education_score_events_created'],
                 'intervention_reading_anchors_created' => $readingAnchorsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,

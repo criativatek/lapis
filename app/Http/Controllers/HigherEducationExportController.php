@@ -39,9 +39,9 @@ class HigherEducationExportController extends Controller
     {
         abort_unless($year->education_level === EducationLevel::Higher, 404);
 
-        $classes = SchoolClass::query()->where('academic_year_id', $year->id)->orderBy('label')->get()
+        $classes = array_values(SchoolClass::query()->where('academic_year_id', $year->id)->orderBy('label')->get()
             ->filter(fn (SchoolClass $class): bool => Gate::allows('view', $class))
-            ->values()->all();
+            ->all());
 
         return $this->respond($classes, 'year');
     }

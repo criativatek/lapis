@@ -7,7 +7,20 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (55) is what GenerateDataExport writes today. Version 55 (Ensino Superior) adds, to
+ * CURRENT (56) is what GenerateDataExport writes today. Version 56 (Ensino Superior, E5) makes the academic year
+ * identified by (level, institution, designation) instead of the designation alone: every row that points at a
+ * year (`academic_periods`, `assessment_profiles`, `classes`, `reports`) carries, next to the `academic_year`
+ * designation, the stable reference `academic_year_ulid`; every `academic_years` row carries `institution_key`
+ * (the normalised institution name, derived: a key that does not match the name is refused). It adds the
+ * collection `higher_education_score_events` (`ulid`, `class_ulid`, `enrollment_ulid`, `subject` score|improvement|
+ * exam|exam_decision, `component_ulid`, `exam_attempt_ulid`, `action`, the previous/new status, value and portfolio
+ * points as exact decimal text, `max_score`, `justification`, `reason` — in the clear, like the other sealed
+ * columns —, `operation_ulid`, `recorded_by_email`, `created_at`), restored append-only and never duplicated, and
+ * `revision` on every `higher_education_regimes` row (≤55 ⇒ 1). A backup ≤55 resolves the year by designation
+ * WITHIN the file and level, and each cell it writes gets one history line «Importado de cópia (esquema N)» that
+ * records the value as it is and never changes one. Earlier code refuses a v56 backup (unsupported newer).
+ *
+ * Version 55 (Ensino Superior) adds, to
  * every `academic_years` row, `education_level` (`school` or `higher`) and `institution_name` (text ≤160 or
  * null), and five collections: `higher_education_regimes` (one per class: `ulid`, `class_ulid`, the
  * thresholds `global_minimum`, `improvement_max`, `exam_minimum`, `exam_max_score`, `portfolio_cap`, the
@@ -422,7 +435,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 55;
+    public const int CURRENT = 56;
 
     public const int MINIMUM_SUPPORTED = 2;
 

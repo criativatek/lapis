@@ -8,7 +8,9 @@ use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
+use App\Models\HigherEducationScoreEvent;
 use App\Models\Organization;
+use App\Models\User;
 use Illuminate\Support\Carbon;
 
 /**
@@ -31,15 +33,22 @@ class WriteHigherEducation
      * @param  array<string, mixed>  $canonical  the snapshot (the justifications)
      * @param  array<string, int>  $classesByUlid
      * @param  array<string, int>  $enrollmentsByUlid
-     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int} the rows written
+     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int, higher_education_score_events_created: int} the rows written
      */
-    public function write(array $rows, array $canonical, array $classesByUlid, array $enrollmentsByUlid, Organization $organization): array
+    public function write(array $rows, array $canonical, array $classesByUlid, array $enrollmentsByUlid, Organization $organization, ?User $actor = null): array
     {
         $organizationId = (int) $organization->getKey();
         $counts = [
             'higher_education_regimes_created' => 0, 'higher_education_components_created' => 0, 'higher_education_component_scores_created' => 0,
-            'higher_education_improvements_created' => 0, 'higher_education_exam_attempts_created' => 0,
+            'higher_education_improvements_created' => 0, 'higher_education_exam_attempts_created' => 0, 'higher_education_score_events_created' => 0,
         ];
+        // A backup ≤55 has no history: each cell it writes gets one line saying where its value came from.
+        $importedFrom = (int) ($canonical['schema_version'] ?? 0);
+        $needsOrigin = $importedFrom < 56;
+        /** @var list<array{class: int, enrollment: int, subject: string, component: int|null, attempt: int|null, status: string|null, value: string|null, portfolio: string|null, max: string|null, moment: string}> $cells */
+        $cells = [];
+        /** @var array<int, HigherEducationComponent> $componentFacts */
+        $componentFacts = [];
 
         /** @var array<string, int> $regimeIds the regimes this restore wrote or found, by the file's ulid */
         $regimeIds = [];
@@ -60,6 +69,8 @@ class WriteHigherEducation
                 'class_id' => $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'turma do regime de avaliação'),
                 'global_minimum' => $row['global_minimum'], 'improvement_max' => $row['improvement_max'], 'exam_minimum' => $row['exam_minimum'],
                 'exam_max_score' => $row['exam_max_score'], 'portfolio_cap' => $row['portfolio_cap'], 'criteria' => $row['criteria'],
+                // Schema v56: the revision of the file; a backup ≤55 never had one revised (1).
+                'revision' => $row['revision'] ?? 1,
             ] + $this->moments($row))->save();
             $regimeIds[(string) $row['ulid']] = (int) $regime->getKey();
             $counts['higher_education_regimes_created']++;
@@ -103,6 +114,13 @@ class WriteHigherEducation
                 'score' => $row['score'], 'status' => $row['status'], 'portfolio_points' => $row['portfolio_points'], 'recorded_by' => $row['recorded_by'],
             ] + $this->moments($row))->save();
             $counts['higher_education_component_scores_created']++;
+            $component = $componentFacts[(int) $score->component_id] ??= HigherEducationComponent::query()->with('regime')->findOrFail($score->component_id);
+            $cells[] = [
+                'class' => (int) $component->regime->class_id,
+                'enrollment' => (int) $score->enrollment_id, 'subject' => HigherEducationScoreEvent::SUBJECT_SCORE, 'component' => (int) $score->component_id, 'attempt' => null,
+                'status' => $row['status'], 'value' => $row['score'], 'portfolio' => $row['portfolio_points'],
+                'max' => $component->max_score, 'moment' => (string) $score->created_at,
+            ];
         }
 
         $justifications = [];
@@ -125,9 +143,22 @@ class WriteHigherEducation
                 'value' => $row['value'], 'justification' => $justifications[(string) $row['enrollment_ulid']] ?? '', 'recorded_by' => $row['recorded_by'],
             ] + $this->moments($row))->save();
             $counts['higher_education_improvements_created']++;
+            $cells[] = [
+                'class' => (int) $improvement->class_id, 'enrollment' => (int) $improvement->enrollment_id, 'subject' => HigherEducationScoreEvent::SUBJECT_IMPROVEMENT,
+                'component' => null, 'attempt' => null, 'status' => null, 'value' => $row['value'], 'portfolio' => null, 'max' => null,
+                'moment' => (string) $improvement->created_at, 'justification' => $improvement->justification,
+            ];
         }
 
+        /** @var array<string, int> $attemptIds the attempts this restore wrote or found, by the file's ulid */
+        $attemptIds = [];
+        $regimeMaximums = HigherEducationRegime::query()->whereIn('class_id', array_values($classesByUlid))->pluck('exam_max_score', 'class_id');
+
         foreach ($rows['higher_education_exam_attempts'] ?? [] as $row) {
+            if (isset($row['existing_id'], $row['ulid']) && in_array($row['classification'], ['existing', 'conflict'], true)) {
+                $attemptIds[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -140,10 +171,100 @@ class WriteHigherEducation
                 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da tentativa de exame'),
                 'season' => $row['season'], 'taken_on' => $row['taken_on'], 'score' => $row['score'], 'status' => $row['status'], 'recorded_by' => $row['recorded_by'],
             ] + $this->moments($row))->save();
+            $attemptIds[(string) $row['ulid']] = (int) $attempt->getKey();
             $counts['higher_education_exam_attempts_created']++;
+            $cells[] = [
+                'class' => (int) $attempt->class_id, 'enrollment' => (int) $attempt->enrollment_id, 'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                'component' => null, 'attempt' => (int) $attempt->getKey(), 'status' => $row['status'], 'value' => $row['score'], 'portfolio' => null,
+                'max' => $regimeMaximums->get((int) $attempt->class_id), 'moment' => (string) $attempt->created_at, 'season' => $row['season'],
+            ];
+        }
+
+        $counts['higher_education_score_events_created'] = $this->writeEvents($rows['higher_education_score_events'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
+
+        if ($needsOrigin) {
+            $counts['higher_education_score_events_created'] += $this->writeOrigins($cells, $importedFrom, $organization, $actor);
         }
 
         return $counts;
+    }
+
+    /**
+     * Schema v56 — the history of the file, in the order of the file (the revision of a cell is the last id),
+     * appended and never rewritten. Reasons and justifications come from the snapshot, by the line's ulid.
+     *
+     * @param  array<int, array<string, mixed>>  $eventRows
+     * @param  array<string, mixed>  $canonical
+     * @param  array<string, int>  $classesByUlid
+     * @param  array<string, int>  $enrollmentsByUlid
+     * @param  array<string, int>  $componentIds
+     * @param  array<string, int>  $attemptIds
+     */
+    private function writeEvents(array $eventRows, array $canonical, Organization $organization, array $classesByUlid, array $enrollmentsByUlid, array $componentIds, array $attemptIds): int
+    {
+        $texts = [];
+
+        foreach ($canonical['higher_education_score_events'] ?? [] as $event) {
+            $texts[(string) $event['ulid']] = ['justification' => $event['justification'] ?? null, 'reason' => $event['reason'] ?? null];
+        }
+
+        $written = 0;
+
+        foreach ($eventRows as $row) {
+            if ($row['classification'] !== 'new') {
+                continue;
+            }
+
+            $event = new HigherEducationScoreEvent;
+            $event->timestamps = false;
+            $event->forceFill([
+                'ulid' => $this->writableUlid($row), 'organization_id' => (int) $organization->getKey(),
+                'class_id' => $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'unidade do histórico das classificações'),
+                'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'inscrição do histórico das classificações'),
+                'subject' => $row['subject'],
+                'component_id' => $this->resolveRequiredId($row['component_ulid'], $componentIds, 'prova do histórico das classificações'),
+                'exam_attempt_id' => $this->resolveRequiredId($row['exam_attempt_ulid'], $attemptIds, 'tentativa do histórico das classificações'),
+                'action' => $row['action'],
+                'previous_status' => $row['previous_status'], 'previous_value' => $row['previous_value'], 'previous_portfolio_points' => $row['previous_portfolio_points'],
+                'new_status' => $row['new_status'], 'new_value' => $row['new_value'], 'new_portfolio_points' => $row['new_portfolio_points'], 'max_score' => $row['max_score'],
+                'justification' => $texts[(string) $row['ulid']]['justification'] ?? null, 'reason' => $texts[(string) $row['ulid']]['reason'] ?? null,
+                'operation_ulid' => $row['operation_ulid'], 'recorded_by' => $row['recorded_by'],
+                'created_at' => Carbon::parse((string) $row['created_at'])->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s'),
+            ])->save();
+            $written++;
+        }
+
+        return $written;
+    }
+
+    /**
+     * A backup ≤55 carries no history. Each cell the restore wrote gets ONE line — «importado de cópia
+     * (esquema N)» — so its current value has an identifiable origin. It records the value as it is
+     * and never changes one: the cell was written before, with the file's own value.
+     *
+     * @param  list<array<string, mixed>>  $cells
+     */
+    private function writeOrigins(array $cells, int $importedFrom, Organization $organization, ?User $actor): int
+    {
+        $reason = "Importado de cópia (esquema {$importedFrom})";
+        $written = 0;
+
+        foreach ($cells as $cell) {
+            $event = new HigherEducationScoreEvent;
+            $event->timestamps = false;
+            $event->forceFill([
+                'organization_id' => (int) $organization->getKey(), 'class_id' => $cell['class'], 'enrollment_id' => $cell['enrollment'],
+                'subject' => $cell['subject'], 'component_id' => $cell['component'], 'exam_attempt_id' => $cell['attempt'], 'action' => 'imported',
+                'new_status' => $cell['status'], 'new_value' => $cell['value'], 'new_portfolio_points' => $cell['portfolio'], 'max_score' => $cell['max'],
+                // A justificação da melhoria já é texto cifrado da própria célula; aqui só vai a origem.
+                'justification' => $cell['subject'] === HigherEducationScoreEvent::SUBJECT_IMPROVEMENT ? ($cell['justification'] ?? null) : null,
+                'reason' => $reason,
+                'recorded_by' => $actor?->getKey(), 'created_at' => $cell['moment'],
+            ])->save();
+            $written++;
+        }
+
+        return $written;
     }
 
     /**

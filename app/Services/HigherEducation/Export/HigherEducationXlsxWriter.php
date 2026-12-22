@@ -222,10 +222,11 @@ class HigherEducationXlsxWriter
         $notRecorded = [];
 
         foreach ($components as $component) {
-            /** @var array<string, mixed>|null $score */
-            $score = (array) ($scores[(string) $component['ulid']] ?? []) ?: null;
+            $recorded = (array) ($scores[(string) $component['ulid']] ?? []);
+            /** @var array<string, mixed> $score */
+            $score = $recorded;
 
-            if ($score === null) {
+            if ($score === []) {
                 $notRecorded[] = "{$component['label']}: por lançar";
             } else {
                 $this->decimal($sheet, $column, $row, $score['score'] ?? null);
