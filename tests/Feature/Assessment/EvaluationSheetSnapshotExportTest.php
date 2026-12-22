@@ -165,7 +165,9 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         $this->assertStringContainsString('Momento intercalar', $body);
         $this->assertStringContainsString('7.º A', $body);
         $this->assertStringContainsString('Português', $body);
-        $this->assertStringContainsString('2026-12-15', $body);
+        // A data de referência, como se lê em Portugal.
+        $this->assertStringContainsString('15/12/2026', $body);
+        $this->assertStringNotContainsString('2026-12-15', $body);
         $this->assertStringContainsString('Momento guardado', $body);
 
         // A tabela, com a proposta e a decisão em colunas SEPARADAS.
@@ -630,8 +632,9 @@ class EvaluationSheetSnapshotExportTest extends TestCase
         // que o CSV escreve e a mesma que a fotografia guardou.
         $this->assertContains((string) $expected, $studentRow);
         // E o valor na escala continua a ter a sua própria célula, como texto:
-        // um «3» numa escala de 1 a 5 não é uma quantidade a somar.
-        $this->assertContains($scaleValue, $studentRow);
+        // um «3» numa escala de 1 a 5 não é uma quantidade a somar. Com a
+        // vírgula portuguesa, como no CSV; os dígitos são os guardados.
+        $this->assertContains(str_replace('.', ',', (string) $scaleValue), $studentRow);
     }
 
     /**

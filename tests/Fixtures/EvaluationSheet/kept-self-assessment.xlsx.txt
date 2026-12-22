@@ -34,9 +34,9 @@ B5|s|"1.º Semestre"|General|plain|none|FFFFFF
 A6|s|"Âmbito"|General|bold|none|FFFFFF
 B6|s|"Período"|General|plain|none|FFFFFF
 A7|s|"Data de referência"|General|bold|none|FFFFFF
-B7|s|"2026-12-15"|General|plain|none|FFFFFF
+B7|s|"15\/12\/2026"|General|plain|none|FFFFFF
 A8|s|"Pauta guardada em"|General|bold|none|FFFFFF
-B8|s|"2026-12-16T10:30:00+00:00"|General|plain|none|FFFFFF
+B8|s|"16\/12\/2026, 10:30"|General|plain|none|FFFFFF
 A9|s|"Guardada por"|General|bold|none|FFFFFF
 B9|s|"Professora Teste"|General|plain|none|FFFFFF
 A10|s|"Origem dos valores"|General|bold|none|FFFFFF

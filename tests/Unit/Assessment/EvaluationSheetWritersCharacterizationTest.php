@@ -150,6 +150,44 @@ class EvaluationSheetWritersCharacterizationTest extends TestCase
         $this->assertSame('', EvaluationSheetCellText::decidedLevel(null));
     }
 
+    #[Test]
+    public function the_header_dates_read_as_portuguese_dates_in_portuguese_time(): void
+    {
+        $this->assertSame('15/12/2026', EvaluationSheetCellText::date('2026-12-15'));
+        $this->assertSame('', EvaluationSheetCellText::date(null));
+        // Um texto que não é uma data sai como veio: não se inventa outra.
+        $this->assertSame('sem data', EvaluationSheetCellText::date('sem data'));
+
+        // Guardada em UTC, escrita na hora de Portugal — no inverno e no verão.
+        $this->assertSame('16/12/2026, 10:30', EvaluationSheetCellText::dateTime('2026-12-16T10:30:00+00:00'));
+        $this->assertSame('15/06/2027, 10:00', EvaluationSheetCellText::dateTime('2027-06-15T09:00:00+00:00'));
+        $this->assertSame('', EvaluationSheetCellText::dateTime(null));
+    }
+
+    #[Test]
+    public function the_scale_value_keeps_its_digits_and_only_takes_the_writers_decimal_separator(): void
+    {
+        $this->assertSame('4,000', EvaluationSheetCellText::scaleValue('4.000', ','));
+        $this->assertSame('4.000', EvaluationSheetCellText::scaleValue('4.000'));
+        $this->assertSame('', EvaluationSheetCellText::scaleValue(null, ','));
+        $this->assertSame('Bom', EvaluationSheetCellText::scaleValue('Bom', ','));
+    }
+
+    #[Test]
+    public function the_xlsx_writes_the_scale_value_as_portuguese_text(): void
+    {
+        // A escala guarda três casas decimais: é assim que o valor chega da base de dados.
+        $sheet = EvaluationSheetSample::sheet(withSelfAssessment: false);
+        $sheet['students'][0]['overall']['scale_value'] = '4.000';
+        $document = EvaluationSheetDocument::fromLiveSheet(EvaluationSheetSample::schoolClass(), EvaluationSheetSample::period(), $sheet, ClassificationScope::Period);
+
+        $fingerprint = $this->fingerprint((new EvaluationSheetXlsxWriter)->write($document));
+
+        // Continua TEXTO (um nível não se soma), agora com a vírgula portuguesa.
+        $this->assertStringContainsString('|s|"4,000"|', $fingerprint);
+        $this->assertStringNotContainsString('"4.000"', $fingerprint);
+    }
+
     // ------------------------------------------------------------ fromLiveSheet e o momento
 
     #[Test]

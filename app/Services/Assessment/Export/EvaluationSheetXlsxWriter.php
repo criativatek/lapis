@@ -87,11 +87,11 @@ class EvaluationSheetXlsxWriter
         ];
 
         if ($document->effectiveAt !== null) {
-            $lines[] = ['Data de referência', $document->effectiveAt];
+            $lines[] = ['Data de referência', EvaluationSheetCellText::date($document->effectiveAt)];
         }
 
         if ($document->isHistorical) {
-            $lines[] = ['Pauta guardada em', (string) $document->keptAt];
+            $lines[] = ['Pauta guardada em', EvaluationSheetCellText::dateTime($document->keptAt)];
 
             if ($document->authorName !== null) {
                 $lines[] = ['Guardada por', $document->authorName];
@@ -247,8 +247,9 @@ class EvaluationSheetXlsxWriter
             $this->writePercentage($sheet, $column, $row, $overall['normalized_value'] ?? null);
             // O VALOR NA ESCALA É TEXTO. Um «3» numa escala de 1 a 5 não é uma
             // quantidade a somar, e escrevê-lo como número convidaria a folha a
-            // fazer médias de níveis — que não é uma operação que exista.
-            $this->writeText($sheet, $column + 1, $row, (string) ($overall['scale_value'] ?? ''));
+            // fazer médias de níveis — que não é uma operação que exista. Texto
+            // em português: «4,000», com a vírgula, como no CSV.
+            $this->writeText($sheet, $column + 1, $row, EvaluationSheetCellText::scaleValue($overall['scale_value'] ?? null, ','));
             $this->writeText($sheet, $column + 2, $row, EvaluationSheetCellText::level($overall));
 
             if ($withSelfAssessment) {
