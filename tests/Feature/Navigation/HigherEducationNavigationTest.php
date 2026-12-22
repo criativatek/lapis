@@ -40,7 +40,10 @@ class HigherEducationNavigationTest extends TestCase
         $this->assertSame(['2026/2027'], array_column($props['selectableAcademicYears'], 'label'));
 
         // Escolher o ano do superior por um pedido à mão não muda nada: continua a escola.
-        $this->actAs($teacher, $organization)->post("/academic-years/{$higher->ulid}/select");
+        $this->actAs($teacher, $organization)->post("/academic-years/{$higher->ulid}/select")->assertRedirect('/dashboard');
+        // Nada se grava: nem o ano do superior em `academic_year_id` (o da escola), nem a chave do superior.
+        $this->assertNull(session('academic_year_id'));
+        $this->assertNull(session('higher_education_academic_year_id'));
         $props = $this->props($teacher, $organization, '/dashboard', ['higher_education_academic_year_id' => $higher->id]);
         $this->assertArrayNotHasKey('higherEducation', $props);
         $this->assertNotContains('he-dashboard', array_column($this->items($props), 'key'));

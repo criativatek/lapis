@@ -42,11 +42,15 @@ const page = usePage();
  */
 function isActive(item: SharedNavItem): boolean {
     if (item.href && item.href.includes('?')) {
-        // Uma vista do mesmo painel (`/superior?vista=anos`): só é a atual com os MESMOS parâmetros.
+        // Uma vista do mesmo painel (`/superior?vista=anos`): é a atual com os MESMOS parâmetros,
+        // seja qual for a ordem — ou numa página que a entrada declara em `match` (uma UC).
         return (
-            pageUrl().search ===
-                new URL(item.href, 'http://localhost').search &&
-            isCurrentUrl(item.href)
+            (isCurrentUrl(item.href) &&
+                sameParameters(
+                    pageUrl().search,
+                    new URL(item.href, 'http://localhost').search,
+                )) ||
+            item.match.some((fragment) => currentUrl.value.includes(fragment))
         );
     }
 
@@ -56,6 +60,16 @@ function isActive(item: SharedNavItem): boolean {
     }
 
     return item.match.some((fragment) => currentUrl.value.includes(fragment));
+}
+
+function sameParameters(first: string, second: string): boolean {
+    const normalise = (search: string) =>
+        [...new URLSearchParams(search).entries()]
+            .map(([key, value]) => `${key}=${value}`)
+            .sort()
+            .join('&');
+
+    return normalise(first) === normalise(second);
 }
 
 function pageUrl(): URL {

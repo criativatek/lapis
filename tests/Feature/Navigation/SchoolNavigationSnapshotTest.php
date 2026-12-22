@@ -92,6 +92,8 @@ class SchoolNavigationSnapshotTest extends TestCase
         $response = $this->actAs($user, $organization)->get($path);
         $this->assertSame(200, $response->getStatusCode(), "{$path} {$user->name}");
         $props = $response->viewData('page')['props'];
+        // O instantâneo foi gerado com `http://lapis.test`; o APP_URL do ambiente não conta.
+        $props['nav'] = json_decode(str_replace(rtrim(url('/'), '/'), 'http://lapis.test', (string) json_encode($props['nav'], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), true);
 
         return [
             'nav' => $props['nav'],

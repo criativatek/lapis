@@ -14,7 +14,13 @@ class AcademicYearContextController extends Controller
     {
         // Um ano do ensino superior põe a interface no contexto do superior; um da escola
         // (re)põe-na na escola. Cada nível guarda o seu ano (a seleção da escola não se perde).
-        if ($academic_year->isHigherEducation() && app(HigherEducationContext::class)->isAvailable()) {
+        if ($academic_year->isHigherEducation()) {
+            // Sem a capacidade, um ano do superior não é selecionável: nada se grava, nem em
+            // `academic_year_id` (o da escola), e quem pede volta ao Painel.
+            if (! app(HigherEducationContext::class)->isAvailable()) {
+                return to_route('dashboard');
+            }
+
             $request->session()->put(HigherEducationContext::SESSION_KEY, $academic_year->getKey());
 
             return to_route('higher-education.index');

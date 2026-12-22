@@ -292,4 +292,41 @@ describe('NavProfessor — vistas do mesmo painel do ensino superior', () => {
             'Anos letivos',
         ]);
     });
+
+    it('numa unidade curricular fica ativa «Unidades curriculares» (match), e a ordem dos parâmetros não conta', () => {
+        const withMatch: SharedNavSection = {
+            label: null,
+            items: [
+                item({
+                    key: 'he-units',
+                    label: 'Unidades curriculares',
+                    href: 'http://localhost/superior?vista=unidades',
+                    match: ['/superior/unidades'],
+                }),
+                item({
+                    key: 'he-years',
+                    label: 'Anos letivos',
+                    href: 'http://localhost/superior?vista=anos&x=1',
+                }),
+            ],
+        };
+        const active = (url: string) => {
+            currentUrl.value = url;
+
+            return mount({
+                render: () =>
+                    h(SidebarProvider, { defaultOpen: true }, () =>
+                        h(NavProfessor, { section: withMatch }),
+                    ),
+            })
+                .findAll('a')
+                .filter((link) => link.attributes('data-active') === 'true')
+                .map((link) => link.text());
+        };
+
+        expect(active('/superior/unidades/01JABC')).toEqual([
+            'Unidades curriculares',
+        ]);
+        expect(active('/superior?x=1&vista=anos')).toEqual(['Anos letivos']);
+    });
 });
