@@ -55,6 +55,9 @@ class HigherEducationScoreEvent extends Model
 
     public const SUBJECT_EXAM = 'exam';
 
+    /** A tentativa de exame que o docente decidiu considerar, com o motivo (exam_attempt_id). */
+    public const SUBJECT_EXAM_DECISION = 'exam_decision';
+
     public const UPDATED_AT = null;
 
     /** @return list<string> */
