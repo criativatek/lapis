@@ -69,10 +69,13 @@ class StudentYearEndComposer implements SectionComposer
         // UMA SÓ FRASE DE PROVENIÊNCIA: quando a retificação tocou este aluno, é ela que a diz.
         $paragraphs = [
             $rectifiedForThisStudent ? YearEndWriting::studentRectification($original) : YearEndWriting::provenance($provenance),
-            ($student['value'] ?? null) === null
-                ? 'No encerramento, a avaliação contínua deste aluno não tinha resultado.'
-                : 'No encerramento, a avaliação contínua deste aluno era de '.YearEndWriting::percentage($student['value']).'.',
-            ...$this->decisionSentences($student, $scaleKind),
+            // O valor e a decisão no mesmo parágrafo: dizem a mesma coisa sobre o mesmo aluno.
+            implode(' ', [
+                ($student['value'] ?? null) === null
+                    ? 'No encerramento, a avaliação contínua deste aluno não tinha resultado.'
+                    : 'No encerramento, a avaliação contínua deste aluno era de '.YearEndWriting::percentage($student['value']).'.',
+                ...$this->decisionSentences($student, $scaleKind),
+            ]),
         ];
 
         if (is_array($ownLaterChange)) {

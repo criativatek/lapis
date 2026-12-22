@@ -144,17 +144,15 @@ class FinalSynthesisComposer implements SectionComposer
             return null;
         }
 
-        return Phrase::paragraph([
-            $value === null
-                ? null
-                : Phrase::sentence('Em síntese, a avaliação contínua anual do aluno, registada no encerramento do ano letivo, foi de', YearEndWriting::percentage($value)),
-            $final !== null
-                ? Phrase::sentence('A classificação final atribuída pelo professor foi', $final)
-                : Phrase::sentence(
-                    'A classificação final ainda não estava confirmada pelo professor',
-                    $proposal === YearEndWriting::UNAVAILABLE ? null : '; a classificação proposta era '.$proposal,
-                ),
-        ]);
+        // UMA SÓ FRASE: a secção anual já detalha; aqui fica o que o leitor leva consigo.
+        $continuous = $value === null ? null : 'a avaliação contínua anual foi de '.YearEndWriting::percentage($value);
+        $grade = match (true) {
+            $final !== null => 'a classificação final atribuída pelo professor foi '.$final,
+            $proposal !== YearEndWriting::UNAVAILABLE => 'a classificação proposta, '.$proposal.', ainda não estava confirmada pelo professor',
+            default => 'a classificação final ainda não estava confirmada pelo professor',
+        };
+
+        return 'Em síntese, no encerramento do ano letivo, '.($continuous === null ? $grade : $continuous.($final !== null ? ' e ' : '; ').$grade).'.';
     }
 
     /**

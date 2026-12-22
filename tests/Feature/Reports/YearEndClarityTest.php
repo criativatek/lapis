@@ -117,8 +117,9 @@ class YearEndClarityTest extends TestCase
         $studentReport = $this->asTenant(fn () => Report::query()->latest('id')->firstOrFail());
         $recap = $this->body($studentReport, SectionKey::FinalSynthesis);
 
-        $this->assertStringContainsString('a avaliação contínua anual do aluno, registada no encerramento do ano letivo, foi de ', $recap);
-        $this->assertStringContainsString('A classificação final ainda não estava confirmada pelo professor', $recap);
+        $this->assertStringContainsString('Em síntese, no encerramento do ano letivo, a avaliação contínua anual foi de ', $recap);
+        $this->assertStringContainsString('ainda não estava confirmada pelo professor', $recap);
+        $this->assertStringNotContainsString('atribuída pelo professor', $recap);
     }
 
     #[Test]

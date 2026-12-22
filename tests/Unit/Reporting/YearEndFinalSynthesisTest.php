@@ -93,8 +93,7 @@ class YearEndFinalSynthesisTest extends TestCase
             'year_end' => $this->yearEnd([$this->row(7, '76.3', 'Bom'), $this->row(8, '10.0', null)]),
         ], enrollmentId: 7);
 
-        $this->assertStringContainsString('a avaliação contínua anual do aluno, registada no encerramento do ano letivo, foi de 76,3%.', $text);
-        $this->assertStringContainsString('A classificação final atribuída pelo professor foi Bom.', $text);
+        $this->assertStringContainsString('Em síntese, no encerramento do ano letivo, a avaliação contínua anual foi de 76,3% e a classificação final atribuída pelo professor foi Bom.', $text);
         $this->assertStringNotContainsString('77,8%', $text, 'A média acumulada do período apareceu como resultado anual.');
     }
 
@@ -106,8 +105,7 @@ class YearEndFinalSynthesisTest extends TestCase
             'year_end' => $this->yearEnd([$this->row(8, '32.5', null, 'Insuficiente')]),
         ], enrollmentId: 8);
 
-        $this->assertStringContainsString('foi de 32,5%.', $text);
-        $this->assertStringContainsString('A classificação final ainda não estava confirmada pelo professor; a classificação proposta era Insuficiente.', $text);
+        $this->assertStringContainsString('a avaliação contínua anual foi de 32,5%; a classificação proposta, Insuficiente, ainda não estava confirmada pelo professor.', $text);
         $this->assertStringNotContainsString('atribuída pelo professor', $text);
     }
 
