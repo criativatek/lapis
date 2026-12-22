@@ -289,8 +289,10 @@ class YearEndClarityTest extends TestCase
         $this->assertStringNotContainsString('Sem decisão', $written);
 
         $domains = collect($this->tables($report, SectionKey::StudentYearEnd))->firstWhere('caption', 'Por domínio');
+        // Nenhuma decisão por domínio confirmada: a coluna seria «Por confirmar» em todas as linhas e sai.
+        $this->assertSame(['Domínio', 'Avaliação contínua', 'Proposta'], $domains['headers']);
         foreach ($domains['rows'] as $row) {
-            $this->assertContains($row[3], ['Por confirmar', '—'], 'Uma decisão não confirmada diz-se «Por confirmar».');
+            $this->assertNotContains('Informação indisponível', $row, 'Um domínio sem resultado diz «—» na proposta.');
         }
     }
 
@@ -299,5 +301,28 @@ class YearEndClarityTest extends TestCase
     {
         $class = collect(SectionCatalogue::for(ReportType::SchoolClass))->filter(fn ($definition): bool => $definition->periodStatistics)->map(fn ($definition): string => $definition->key->value)->values()->all();
         $this->assertSame(['overall_assessment', 'class_distribution', 'domain_results', 'class_evolution'], $class);
+    }
+
+    #[Test]
+    public function the_teachers_decisions_are_listed_in_the_order_of_the_scale(): void
+    {
+        $moment = $this->yearFinal();
+        $levels = [['4', 'Bom'], ['3', 'Suficiente'], ['5', 'Muito Bom'], ['3', 'Suficiente'], ['2', 'Insuficiente']];
+
+        // Decisões confirmadas no encerramento, por uma ordem que NÃO é a da escala.
+        $this->rewriteSynthesis($moment, function (array $synthesis) use ($levels): array {
+            foreach ($synthesis['students'] as $index => &$student) {
+                if (isset($levels[$index])) {
+                    $student['decision'] = ['status' => 'confirmed', 'level' => ['code' => $levels[$index][0], 'label' => $levels[$index][1]], 'value' => $levels[$index][0]];
+                }
+            }
+
+            return $synthesis;
+        });
+
+        $report = $this->reportOn($this->fresh($moment), ['year_end_continuous']);
+        $table = collect($this->tables($report, SectionKey::YearEndContinuous))->firstWhere('caption', 'Decisões do professor');
+
+        $this->assertSame([['Insuficiente', '1'], ['Suficiente', '2'], ['Bom', '1'], ['Muito Bom', '1'], ['Por confirmar', '1']], $table['rows']);
     }
 }

@@ -205,7 +205,7 @@ final class YearEndWriting
     public static function fieldLabel(string $field): string
     {
         return match ($field) {
-            'value' => 'Avaliação contínua (%)',
+            'value' => 'Avaliação contínua',
             'proposal' => 'Classificação proposta',
             'level' => 'Nível proposto',
             'decision_status' => 'Estado da classificação final',
@@ -269,7 +269,8 @@ final class YearEndWriting
      */
     public static function studentRectification(array $original): string
     {
-        return 'Os resultados deste aluno foram retificados depois do encerramento (versão '.(int) $original['version'].', de '.W::date($original['rectified_on'] ?? null).').';
+        return 'Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo; os resultados deste aluno foram retificados depois do encerramento, a '
+            .W::date($original['rectified_on'] ?? null).' (versão '.(int) $original['version'].').';
     }
 
     /**

@@ -162,7 +162,7 @@ class YearEndWritingTest extends TestCase
     #[Test]
     public function the_field_labels_use_the_documents_vocabulary(): void
     {
-        $this->assertSame('Avaliação contínua (%)', Writing::fieldLabel('value'));
+        $this->assertSame('Avaliação contínua', Writing::fieldLabel('value'));
         $this->assertSame('registada', Writing::changeValue('presence', 'present'));
         $this->assertSame('não registada', Writing::changeValue('presence', 'absent'));
         $this->assertSame('17,5', Writing::changeValue('proposal', '17.5', 'numeric'));

@@ -103,7 +103,7 @@ class YearEndStudentsComposer implements SectionComposer
         }
 
         // Sem nenhuma nota, a coluna das notas seria uma coluna de travessões: não se imprime.
-        $studentHeaders = ['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor'];
+        $studentHeaders = ['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação final'];
         if ($anyNote) {
             $studentHeaders[] = 'Notas';
             $byStudent = array_map(fn (array $row): array => [...array_slice($row, 0, 5), $row[5] === '' ? '—' : $row[5]], $byStudent);

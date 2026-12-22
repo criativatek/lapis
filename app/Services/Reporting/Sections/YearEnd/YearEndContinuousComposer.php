@@ -62,11 +62,6 @@ class YearEndContinuousComposer implements SectionComposer
             $paragraphs[] = YearEndWriting::classRectification($yearEnd['original']);
         }
 
-        $laterChanges = YearEndWriting::classLaterChanges(array_values((array) ($yearEnd['later_changes'] ?? [])), $context->generatedOn);
-        if ($laterChanges !== null) {
-            $paragraphs[] = $laterChanges;
-        }
-
         // Com a dimensão da turma conhecida, a abertura já diz quantos faltam; sem ela, diz-se aqui.
         if ($classSize === null && $gaps['statistics_available'] && $without > 0) {
             $paragraphs[] = W::count($without, 'aluno não tem', 'alunos não têm').' avaliação contínua registada no encerramento.';
@@ -77,6 +72,12 @@ class YearEndContinuousComposer implements SectionComposer
             .' e '.($unconfirmed === 0 ? 'nenhuma' : Phrase::spelled($unconfirmed, feminine: true))
             .($unconfirmed === 1 ? ' estava por confirmar.' : ' estavam por confirmar.');
 
+        // As alterações posteriores vêm DEPOIS do que o encerramento registou: são outra categoria.
+        $laterChanges = YearEndWriting::classLaterChanges(array_values((array) ($yearEnd['later_changes'] ?? [])), $context->generatedOn);
+        if ($laterChanges !== null) {
+            $paragraphs[] = $laterChanges;
+        }
+
         if (! $provenance['weights_declared']) {
             $paragraphs[] = ($provenance['period_noun']['article'] ?? 'As').' '.YearEndWriting::unitNoun($provenance, plural: true).' não tinham pesos definidos.';
         } elseif ((array) $gaps['units_without_weight'] !== []) {
@@ -84,14 +85,19 @@ class YearEndContinuousComposer implements SectionComposer
         }
 
         $decisions = [];
+        $order = [];
         foreach ($students as $student) {
             $decision = $student['decision'] ?? null;
 
             if (is_array($decision) && YearEndWriting::isConfirmed($decision)) {
                 $label = YearEndWriting::decision($student, $scaleKind);
                 $decisions[$label] = ($decisions[$label] ?? 0) + 1;
+                $order[$label] ??= (string) ($decision['level']['code'] ?? $decision['value'] ?? $label);
             }
         }
+
+        // PELA ORDEM DA ESCALA (o código do nível ou o valor), nunca pela ordem em que apareceram.
+        uksort($decisions, fn (string $left, string $right): int => strnatcmp($order[$left], $order[$right]));
 
         $decisionRows = [];
         foreach ($decisions as $label => $count) {

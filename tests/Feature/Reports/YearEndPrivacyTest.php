@@ -104,7 +104,7 @@ class YearEndPrivacyTest extends TestCase
 
         // A foi afetado: a frase diz-lho, e a tabela traz só as suas alterações.
         $bodyA = (string) $this->section($reportA, SectionKey::StudentYearEnd)->body;
-        $this->assertStringContainsString('Os resultados deste aluno foram retificados depois do encerramento (versão 3, de 20/06/2027).', $bodyA);
+        $this->assertStringContainsString('os resultados deste aluno foram retificados depois do encerramento, a 20/06/2027 (versão 3).', $bodyA);
         $changes = collect($this->tables($reportA, SectionKey::StudentYearEnd))->firstWhere('caption', 'Alterações face à versão original');
         $this->assertNotNull($changes);
         $this->assertSame('12,3%', $changes['rows'][0][2]);

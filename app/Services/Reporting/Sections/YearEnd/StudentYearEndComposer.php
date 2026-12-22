@@ -64,17 +64,16 @@ class StudentYearEndComposer implements SectionComposer
         $ownLaterChange = collect((array) ($yearEnd['later_changes'] ?? []))
             ->first(fn (array $change): bool => (int) $change['enrollment_id'] === $enrollmentId);
 
+        $rectifiedForThisStudent = $original !== null && $ownDifferences !== [];
+
+        // UMA SÓ FRASE DE PROVENIÊNCIA: quando a retificação tocou este aluno, é ela que a diz.
         $paragraphs = [
-            YearEndWriting::provenance($provenance),
+            $rectifiedForThisStudent ? YearEndWriting::studentRectification($original) : YearEndWriting::provenance($provenance),
             ($student['value'] ?? null) === null
                 ? 'No encerramento, a avaliação contínua deste aluno não tinha resultado.'
                 : 'No encerramento, a avaliação contínua deste aluno era de '.YearEndWriting::percentage($student['value']).'.',
             ...$this->decisionSentences($student, $scaleKind),
         ];
-
-        if ($original !== null && $ownDifferences !== []) {
-            $paragraphs[] = YearEndWriting::studentRectification($original);
-        }
 
         if (is_array($ownLaterChange)) {
             $paragraphs[] = YearEndWriting::studentLaterChange($ownLaterChange, $scaleKind, $context->generatedOn);
@@ -94,7 +93,11 @@ class StudentYearEndComposer implements SectionComposer
         // SÓ AS COLUNAS QUE DIZEM ALGO: sem pesos declarados a coluna do peso seria «Não definido» em todas
         // as linhas, e se todas as unidades contaram a coluna «Contou» seria «sim» em todas.
         $weightsDeclared = (bool) $provenance['weights_declared'];
-        $allCounted = collect((array) ($student['units'] ?? []))->every(fn (array $unit): bool => (bool) ($unit['counted'] ?? false));
+        // Uma unidade «Sem resultado» já diz que não contou: a coluna só aparece quando uma unidade COM
+        // resultado não contou.
+        $allCounted = collect((array) ($student['units'] ?? []))->every(fn (array $unit): bool => (bool) ($unit['counted'] ?? false) || ($unit['value'] ?? null) === null);
+
+        $domainDecisions = collect((array) ($student['domains'] ?? []))->contains(fn (array $domain): bool => is_array($domain['decision'] ?? null) && YearEndWriting::isConfirmed($domain['decision']));
 
         $unitHeaders = [YearEndWriting::unitNoun($provenance, capital: true), ...($weightsDeclared ? ['Peso'] : []), 'Resultado', ...($allCounted ? [] : ['Contou'])];
         $unitRows = array_map(
@@ -109,12 +112,13 @@ class StudentYearEndComposer implements SectionComposer
 
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
             W::table('Contribuição de cada '.YearEndWriting::unitNoun($provenance), $unitHeaders, $unitRows),
-            W::table('Por domínio', ['Domínio', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor'], array_map(
+            // Sem nenhuma decisão por domínio confirmada, a coluna seria «Por confirmar» em todas as linhas.
+            W::table('Por domínio', ['Domínio', 'Avaliação contínua', 'Proposta', ...($domainDecisions ? ['Classificação final'] : [])], array_map(
                 fn (array $domain): array => [
                     W::cell((string) $domain['name']),
                     YearEndWriting::percentage($domain['value'] ?? null),
-                    YearEndWriting::proposal($domain, $scaleKind),
-                    YearEndWriting::decision($domain, $scaleKind),
+                    ($domain['value'] ?? null) === null && ($domain['proposal'] ?? null) === null ? '—' : YearEndWriting::proposal($domain, $scaleKind),
+                    ...($domainDecisions ? [YearEndWriting::decision($domain, $scaleKind)] : []),
                 ],
                 (array) ($student['domains'] ?? []),
             )),

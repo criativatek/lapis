@@ -248,7 +248,7 @@ class YearEndReportTest extends TestCase
         $this->assertSame(['Domínio', 'Alunos com resultado', 'Sem resultado'], $this->table($report, SectionKey::YearEndContinuous, 'Cobertura por domínio')['headers']);
 
         $perStudent = $this->table($report, SectionKey::YearEndStudents, 'Por aluno');
-        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor', 'Notas'], $perStudent['headers']);
+        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação final', 'Notas'], $perStudent['headers']);
         $row = collect($perStudent['rows'])->firstWhere(1, 'Carolina Nunes');
         $this->assertNotNull($row);
         $this->assertSame(Phrase::percentage($carolina['value']) ?? 'Sem resultado', $row[2]);
@@ -276,7 +276,7 @@ class YearEndReportTest extends TestCase
         @unlink($path);
 
         $this->assertStringContainsString('Carolina Nunes', $xml);
-        $this->assertStringContainsString('Decisão do professor', $xml);
+        $this->assertStringContainsString('Classificação final', $xml);
     }
 
     #[Test]
@@ -513,9 +513,9 @@ class YearEndReportTest extends TestCase
         $report = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $enrollmentId]);
 
         $firstUnit = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre')['rows'][0];
-        $this->assertSame(['Semestre', 'Resultado', 'Contou'], $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre')['headers']);
+        // «Sem resultado» já diz que a unidade não contou: a coluna «Contou» não se repete.
+        $this->assertSame(['Semestre', 'Resultado'], $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre')['headers']);
         $this->assertSame('Sem resultado', $firstUnit[1]);
-        $this->assertSame('não', $firstUnit[2]);
         $this->assertNotContains('0', $firstUnit);
         $this->assertNotContains('0%', $firstUnit);
 
