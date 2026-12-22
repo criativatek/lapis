@@ -181,7 +181,7 @@ final class MeasureGoalLinks
     {
         $organization = $this->currentOrganization->get();
         $today = $organization->today()->toDateString();
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
         $rows = [];
 
         $measures = $goal->measures()

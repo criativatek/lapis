@@ -12,6 +12,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\Retention\RetentionByRegime;
 use App\Support\Students\AbsorbedStudents;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -711,10 +712,8 @@ class BuildImportPlan
             ->whereIn('label', $referencedLabels->merge(collect($rowsIn)->pluck('label'))->unique())->get()->keyBy('label');
 
         $currentYears = AcademicYear::query()->where('organization_id', $destination->getKey())->get();
-        $currentYear = $this->retentionClassifier->currentYearFor($currentYears);
-        $withinRetention = $currentYear === null
-            ? collect()
-            : $this->retentionClassifier->classify($currentYears, $currentYear)->keyBy(fn (array $c) => $c['year']->label);
+        // A janela conta-se dentro de cada regime (escola e superior à parte).
+        $withinRetention = RetentionByRegime::classify($this->retentionClassifier, $currentYears)->keyBy(fn (array $c) => $c['year']->label);
 
         $rows = collect($rowsIn)->map(function (array $row) use ($lookups, $existingByLabel, $withinRetention): array {
             $existing = $lookups['existing']->get($row['ulid']);
