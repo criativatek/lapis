@@ -993,6 +993,21 @@ function saveGrades(): void {
  * linha de detalhe que se abre só quando é precisa — e abre-se sozinha num conflito.
  */
 const expandedRows = reactive<Record<string, boolean>>({});
+
+/* Ao entrar na grelha, a página sobe para a grelha ocupar o ecrã: mais estudantes à vista. */
+function bringGridIntoView(event: FocusEvent): void {
+    const scroller = event.currentTarget as HTMLElement | null;
+
+    if (!scroller || typeof window === 'undefined') {
+        return;
+    }
+
+    const top = scroller.getBoundingClientRect().top;
+
+    if (top > 96) {
+        scroller.scrollIntoView?.({ block: 'start' });
+    }
+}
 const gridSearch = ref('');
 const gridSearchMessage = ref<string | null>(null);
 
@@ -2029,8 +2044,9 @@ function printPage(): void {
                     </div>
 
                     <div
-                        class="max-h-[calc(100vh-17rem)] min-h-64 overflow-auto rounded-xl border border-border"
+                        class="max-h-[calc(100vh-9rem)] min-h-64 scroll-mt-20 overflow-auto rounded-xl border border-border"
                         data-test="grades-scroller"
+                        @focusin="bringGridIntoView"
                     >
                         <table
                             class="w-full border-separate border-spacing-0 text-sm"
@@ -2097,7 +2113,7 @@ function printPage(): void {
                                     >
                                         <th
                                             scope="row"
-                                            class="sticky left-0 z-10 max-w-56 truncate border-b border-border bg-background px-2 py-1 text-left font-medium"
+                                            class="sticky left-0 z-10 max-w-56 truncate border-b border-border bg-background px-2 py-0.5 text-left font-medium"
                                             :class="{
                                                 'bg-primary/10':
                                                     gridMatches.has(
@@ -2118,7 +2134,7 @@ function printPage(): void {
                                                 component, columnIndex
                                             ) in regime.components"
                                             :key="component.ulid"
-                                            class="border-b border-border px-1 py-0.5"
+                                            class="border-b border-border px-1 py-px"
                                             :class="{
                                                 'bg-destructive/10':
                                                     cellInConflict(
@@ -2182,7 +2198,7 @@ function printPage(): void {
                                                     "
                                                     inputmode="decimal"
                                                     autocomplete="off"
-                                                    class="h-8 w-20 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive"
+                                                    class="h-7 w-20 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[invalid=true]:border-destructive"
                                                     :data-grid-row="rowIndex"
                                                     :data-grid-col="columnIndex"
                                                     :disabled="!canEdit"
@@ -2225,7 +2241,7 @@ function printPage(): void {
                                                     :id="`s-${student.enrollment}-${component.ulid}`"
                                                     value="Falta"
                                                     readonly
-                                                    class="h-8 w-20 rounded-md border border-input bg-muted px-2 text-center text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                    class="h-7 w-20 rounded-md border border-input bg-muted px-2 text-center text-xs font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                     :data-grid-row="rowIndex"
                                                     :data-grid-col="columnIndex"
                                                     @keydown="
@@ -2292,7 +2308,7 @@ function printPage(): void {
                                                 Number(regime.improvement_max) >
                                                 0
                                             "
-                                            class="border-b border-border px-1 py-0.5"
+                                            class="border-b border-border px-1 py-px"
                                             :class="{
                                                 'bg-destructive/10':
                                                     improvementError(
@@ -2333,7 +2349,7 @@ function printPage(): void {
                                                     inputmode="decimal"
                                                     autocomplete="off"
                                                     placeholder="—"
-                                                    class="h-8 w-16 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                    class="h-7 w-16 rounded-md border border-input bg-background px-2 text-right tabular-nums focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                     :data-grid-row="rowIndex"
                                                     :data-grid-col="
                                                         regime.components.length
@@ -2380,11 +2396,11 @@ function printPage(): void {
                                             </template>
                                         </td>
                                         <td
-                                            class="border-b border-border px-1 py-0.5 text-right"
+                                            class="border-b border-border px-1 py-px text-right"
                                         >
                                             <button
                                                 type="button"
-                                                class="inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                class="inline-flex h-7 min-w-8 items-center justify-center rounded-md px-1 text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                                 :aria-expanded="
                                                     expandedRows[
                                                         student.enrollment
