@@ -240,15 +240,15 @@ class YearEndReportTest extends TestCase
         $carolina = collect($moment->synthesis['students'])->firstWhere('name', 'Carolina Nunes');
 
         $overview = $this->section($report, SectionKey::YearEndContinuous);
-        $this->assertStringContainsString('Informação lida do momento «'.$moment->label.'», versão 1, de 16/06/2027. Não foi recalculada.', (string) $overview->body);
+        $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a 16/06/2027.', (string) $overview->body);
         $this->assertSame(['Unidades e pesos', 'Decisões do professor'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
         $this->assertSame(['1.º Semestre', '2.º Semestre'], array_column($this->table($report, SectionKey::YearEndContinuous, 'Unidades e pesos')['rows'], 0));
 
         $perStudent = $this->table($report, SectionKey::YearEndStudents, 'Por aluno');
-        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Decisão do professor', 'Notas'], $perStudent['headers']);
+        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor', 'Notas'], $perStudent['headers']);
         $row = collect($perStudent['rows'])->firstWhere(1, 'Carolina Nunes');
         $this->assertNotNull($row);
-        $this->assertSame(Phrase::percentage($carolina['value']) ?? 'sem resultado', $row[2]);
+        $this->assertSame(Phrase::percentage($carolina['value']) ?? 'Sem resultado', $row[2]);
 
         $byDomain = $this->table($report, SectionKey::YearEndStudents, 'Por domínio');
         $this->assertSame(['N.º', 'Nome', ...array_column($moment->synthesis['domains'], 'name')], $byDomain['headers']);
@@ -290,8 +290,7 @@ class YearEndReportTest extends TestCase
 
         foreach ([SectionKey::YearEndContinuous, SectionKey::YearEndStudents] as $key) {
             $section = $this->section($report, $key);
-            $this->assertStringContainsString('não pôde ser verificada', (string) $section->body);
-            $this->assertStringContainsString('nada foi reconstruído', (string) $section->body);
+            $this->assertSame('Não foi possível verificar a integridade dos dados da avaliação anual. A informação não é apresentada.', $section->body);
             $this->assertSame([], $this->tables($report, $key));
             $this->assertStringNotContainsString('99', (string) $section->body);
         }
@@ -308,12 +307,12 @@ class YearEndReportTest extends TestCase
 
         $report = $this->classReport($this->fresh($moment));
 
-        $this->assertStringContainsString('não ficou registada', (string) $this->section($report, SectionKey::YearEndContinuous)->body);
+        $this->assertSame('A avaliação contínua anual não ficou registada no encerramento do ano letivo.', $this->section($report, SectionKey::YearEndContinuous)->body);
         $this->assertSame([], $this->tables($report, SectionKey::YearEndContinuous));
     }
 
     #[Test]
-    public function a_rectified_moment_shows_the_differences_against_the_original_and_the_reason(): void
+    public function a_rectified_moment_shows_the_differences_against_the_original_but_never_the_reason(): void
     {
         $original = $this->yearFinal();
         $rectified = $this->rectify($original);
@@ -323,9 +322,17 @@ class YearEndReportTest extends TestCase
         $report = $this->classReport($rectified);
         $body = (string) $this->section($report, SectionKey::YearEndContinuous)->body;
 
-        $this->assertStringContainsString('Esta é a versão 2; a versão original foi retificada a 20/06/2027. Motivo: «Corrigi um lançamento.».', $body);
+        $this->assertStringContainsString('na versão retificada de 20/06/2027.', $body);
+        $this->assertStringContainsString('O registo do encerramento do ano letivo foi retificado (versão 2, de 20/06/2027).', $body);
+        $this->assertStringNotContainsString('Corrigi um lançamento', $body);
 
-        $differences = $this->asTenant(fn (): array => app(ClassReportSource::class)->factsFor($report->fresh()))['year_end']['original']['differences'];
+        $original = $this->asTenant(fn (): array => app(ClassReportSource::class)->factsFor($report->fresh()))['year_end']['original'];
+        $differences = $original['differences'];
+
+        // O motivo livre da retificação não sai da leitura: é do histórico interno.
+        $this->assertArrayNotHasKey('reason', $original);
+        $this->assertStringNotContainsString('Corrigi um lançamento', json_encode($original, JSON_UNESCAPED_UNICODE));
+        $this->assertSame(count($differences), $original['affected_count']);
         $this->assertNotEmpty($differences);
 
         $changes = $this->table($report, SectionKey::YearEndStudents, 'Alterações face à versão original');
@@ -381,17 +388,16 @@ class YearEndReportTest extends TestCase
     // ------------------------------------------------------------ fora do âmbito
 
     #[Test]
-    public function a_moment_that_is_not_the_year_final_leaves_the_year_end_sections_empty(): void
+    public function a_moment_that_is_not_the_year_final_has_no_year_end_sections_at_all(): void
     {
         $this->yearFinal();
         $periodFinal = $this->asTenant(fn (): AssessmentMoment => AssessmentMoment::query()->where('kind', AssessmentMomentKind::PeriodFinal)->firstOrFail());
 
         $report = $this->classReport($periodFinal);
 
+        // As secções do fecho do ano nem sequer existem num relatório sobre outro momento.
         foreach ([SectionKey::YearEndContinuous, SectionKey::YearEndStudents] as $key) {
-            $section = $this->section($report, $key);
-            $this->assertNull($section->body);
-            $this->assertEmpty($section->data);
+            $this->assertSame(0, $this->asTenant(fn (): int => ReportSection::query()->where('report_id', $report->id)->where('key', $key->value)->count()), $key->value);
         }
 
         $facts = $this->asTenant(fn (): array => app(ClassReportSource::class)->factsFor($report->fresh()));
@@ -443,7 +449,7 @@ class YearEndReportTest extends TestCase
         $studentReport = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $enrollmentId]);
 
         $this->assertSame(
-            'Este aluno não tem avaliação contínua registada no encerramento do ano; nada foi reconstruído a partir dos dados de hoje.',
+            'Este aluno não tem avaliação contínua registada no encerramento do ano letivo.',
             $this->section($studentReport, SectionKey::StudentYearEnd)->body,
         );
         $this->assertSame([], $this->tables($studentReport, SectionKey::StudentYearEnd));
@@ -473,8 +479,9 @@ class YearEndReportTest extends TestCase
         $moment = $this->fresh($moment);
         $report = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $enrollmentId]);
 
-        $this->assertStringContainsString('A classificação final não estava confirmada no encerramento', (string) $this->section($report, SectionKey::StudentYearEnd)->body);
-        $this->assertStringNotContainsString('confirmada no encerramento, foi', (string) $this->section($report, SectionKey::StudentYearEnd)->body);
+        $body = (string) $this->section($report, SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('À data do encerramento, a classificação final ainda não estava confirmada pelo professor.', $body);
+        $this->assertStringNotContainsString('A classificação final atribuída pelo professor foi', $body);
 
         $classReport = $this->classReport($moment);
         $row = collect($this->table($classReport, SectionKey::YearEndStudents, 'Por aluno')['rows'])->firstWhere(1, 'Carolina Nunes');
@@ -502,7 +509,7 @@ class YearEndReportTest extends TestCase
         $report = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $enrollmentId]);
 
         $firstUnit = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada unidade')['rows'][0];
-        $this->assertSame('sem resultado', $firstUnit[2]);
+        $this->assertSame('Sem resultado', $firstUnit[2]);
         $this->assertSame('não', $firstUnit[3]);
         $this->assertNotContains('0', $firstUnit);
         $this->assertNotContains('0%', $firstUnit);

@@ -1,0 +1,287 @@
+<?php
+
+namespace Tests\Feature\Reports;
+
+use App\Domain\Reporting\SectionKey;
+use App\Models\AssessmentMoment;
+use App\Models\Classification;
+use App\Models\ClassificationScope;
+use App\Models\ClassificationStatus;
+use App\Models\RectificationReason;
+use App\Models\Report;
+use App\Models\ReportType;
+use App\Services\Reporting\Source\ClassReportSource;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Reports\Concerns\BuildsYearEndReports;
+use Tests\TestCase;
+
+/**
+ * O relatório do fim do ano não expõe ninguém a ninguém.
+ *
+ * Três cenários, com alunos e nomes fictícios: uma cadeia de retificações (A muda na versão 2,
+ * B na 3, C nunca) com motivos que citam terceiros; e uma classificação alterada depois do
+ * encerramento SEM retificar o registo. O que se verifica é o que ficou ESCRITO nas secções
+ * (texto e dados), que é o que o ecrã, o PDF e o Word leem.
+ */
+class YearEndPrivacyTest extends TestCase
+{
+    use BuildsYearEndReports;
+    use RefreshDatabase;
+
+    private const REASON_ONE = 'Corrigido a pedido da mãe do Rui Inventado.';
+
+    private const REASON_TWO = 'A Marta Fictícia reclamou; ver também o caso do Tomé Imaginário.';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->setUpYearEnd();
+    }
+
+    /**
+     * v1 (o encerramento) → v2 (A mudou) → v3 (B mudou); C nunca mudou. As sínteses são
+     * reescritas para o cenário ser exato, com o selo recalculado.
+     *
+     * @return array{moment: AssessmentMoment, a: array<string, mixed>, b: array<string, mixed>, c: array<string, mixed>, d: array<string, mixed>}
+     */
+    private function chain(): array
+    {
+        $first = $this->yearFinal();
+        $second = $this->rectifyWith($first, self::REASON_ONE, 0);
+        $third = $this->rectifyWith($second, self::REASON_TWO, 1);
+        $this->assertSame(3, $third->version);
+
+        $base = $this->synthesisStudents($this->fresh($first));
+        [$a, $b, $c, $d] = [$base[0], $base[1], $base[2], $base[3]];
+
+        $changeStudent = function (array $synthesis, array $student, string $value): array {
+            foreach ($synthesis['students'] as &$row) {
+                if ($row['enrollment_id'] === $student['enrollment_id']) {
+                    $row['value'] = $value;
+                }
+            }
+
+            return $synthesis;
+        };
+
+        $original = $this->fresh($first)->synthesis;
+        $afterSecond = $changeStudent($original, $a, '12.3');
+        $afterThird = $changeStudent($afterSecond, $b, '87.6');
+
+        $this->rewriteSynthesis($this->fresh($first), fn (array $synthesis): array => $original);
+        $this->rewriteSynthesis($this->fresh($second), fn (array $synthesis): array => $afterSecond);
+        $this->rewriteSynthesis($this->fresh($third), fn (array $synthesis): array => $afterThird);
+
+        return ['moment' => $this->fresh($third), 'a' => $a, 'b' => $b, 'c' => $c, 'd' => $d];
+    }
+
+    private function facts(Report $report): array
+    {
+        return $this->asTenant(fn (): array => app(ClassReportSource::class)->factsFor($report->fresh()));
+    }
+
+    // -------------------------------------------------- retificações sucessivas
+
+    #[Test]
+    public function a_students_report_only_carries_that_students_own_rectification(): void
+    {
+        ['moment' => $moment, 'a' => $a, 'b' => $b, 'c' => $c] = $this->chain();
+        $sections = $this->everySection(ReportType::Student);
+
+        // Comparou-se o ENCERRAMENTO ORIGINAL (v1) com a versão em que o relatório assenta (v3).
+        $differences = $this->facts($this->reportOn($moment, ['year_end_continuous'], 'class'))['year_end']['original']['differences'];
+        $this->assertEqualsCanonicalizing([$a['enrollment_id'], $b['enrollment_id']], array_column($differences, 'enrollment_id'));
+
+        $reportA = $this->reportOn($moment, $sections, 'student', ['enrollment_id' => $a['enrollment_id']]);
+        $reportC = $this->reportOn($moment, $sections, 'student', ['enrollment_id' => $c['enrollment_id']]);
+
+        // A foi afetado: a frase diz-lho, e a tabela traz só as suas alterações.
+        $bodyA = (string) $this->section($reportA, SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('Os resultados deste aluno foram retificados depois do encerramento (versão 3, de 20/06/2027).', $bodyA);
+        $changes = collect($this->tables($reportA, SectionKey::StudentYearEnd))->firstWhere('caption', 'Alterações face à versão original');
+        $this->assertNotNull($changes);
+        $this->assertSame('12,3%', $changes['rows'][0][2]);
+
+        $writtenA = $this->everythingWritten($reportA);
+        $this->assertStringNotContainsString('87,6%', $writtenA, 'A alteração de B apareceu no relatório de A.');
+        $this->assertStringNotContainsString($b['name'], $writtenA);
+        $this->assertStringNotContainsString($c['name'], $writtenA);
+
+        // C não foi afetado: só a proveniência, sem nada que sugira que o resultado mudou.
+        $bodyC = (string) $this->section($reportC, SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, na versão retificada de 20/06/2027.', $bodyC);
+        $this->assertStringNotContainsString('foram retificados', $bodyC);
+        $this->assertStringNotContainsString('retificação', $bodyC);
+        $this->assertNotContains('Alterações face à versão original', $this->captions($reportC, SectionKey::StudentYearEnd));
+
+        $writtenC = $this->everythingWritten($reportC);
+        foreach (['12,3%', '87,6%', $a['name'], $b['name']] as $foreign) {
+            $this->assertStringNotContainsString($foreign, $writtenC);
+        }
+
+        // E o motivo, texto livre do histórico interno, não está em lado nenhum.
+        foreach ([$writtenA, $writtenC] as $written) {
+            foreach (['Rui Inventado', 'Marta Fictícia', 'Tomé Imaginário', 'a pedido da mãe', 'reclamou'] as $fragment) {
+                $this->assertStringNotContainsString($fragment, $written);
+            }
+        }
+    }
+
+    #[Test]
+    public function the_class_report_without_names_counts_the_affected_students_and_never_names_anyone(): void
+    {
+        ['moment' => $moment] = $this->chain();
+
+        // Todas as secções que o catálogo da turma oferece, sem identificação nominal.
+        $report = $this->reportOn($moment, $this->everySection(ReportType::SchoolClass), 'class');
+        $written = $this->everythingWritten($report);
+
+        $body = (string) $this->section($report, SectionKey::YearEndContinuous)->body;
+        $this->assertStringContainsString('O registo do encerramento do ano letivo foi retificado (versão 3, de 20/06/2027). A retificação alterou os resultados de dois alunos.', $body);
+
+        foreach ($this->classNames() as $name) {
+            $this->assertStringNotContainsString($name, $written, "«{$name}» aparece num relatório de turma sem identificação nominal.");
+        }
+
+        foreach (['Rui Inventado', 'Marta Fictícia', 'Tomé Imaginário', 'a pedido da mãe', 'reclamou'] as $fragment) {
+            $this->assertStringNotContainsString($fragment, $written);
+        }
+
+        $this->assertSame('A identificação individual não foi incluída neste relatório.', $this->section($report, SectionKey::YearEndStudents)->body);
+    }
+
+    #[Test]
+    public function the_nominal_section_lists_the_changes_with_names_but_never_the_reason(): void
+    {
+        ['moment' => $moment, 'a' => $a, 'b' => $b, 'c' => $c] = $this->chain();
+
+        $report = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+
+        $changes = collect($this->tables($report, SectionKey::YearEndStudents))->firstWhere('caption', 'Alterações face à versão original');
+        $names = array_unique(array_column($changes['rows'], 1));
+        $this->assertEqualsCanonicalizing([$a['name'], $b['name']], $names);
+        $this->assertNotContains($c['name'], $names);
+
+        $written = $this->everythingWritten($report);
+        foreach (['Rui Inventado', 'Marta Fictícia', 'Tomé Imaginário', 'a pedido da mãe', 'reclamou', 'Motivo'] as $fragment) {
+            $this->assertStringNotContainsString($fragment, $written);
+        }
+    }
+
+    // --------------------------------------- alterações depois do encerramento
+
+    /**
+     * Uma classificação do último período mudada DEPOIS do encerramento, sem retificar o registo
+     * do encerramento: ou retificada (a decisão antiga fica substituída, como no fluxo real), ou
+     * simplesmente confirmada mais tarde. A demonstração não traz classificações, por isso criam-se.
+     */
+    private function changeClassificationAfterClosing(AssessmentMoment $moment, int $enrollmentId, bool $rectified): void
+    {
+        $closedAt = $moment->confirmed_at;
+
+        $this->asTenant(function () use ($moment, $enrollmentId, $rectified, $closedAt): void {
+            $class = $this->schoolClass();
+            $level = $class->profileVersion->scale->levels()->orderBy('sequence')->get()->last();
+            $common = [
+                'enrollment_id' => $enrollmentId,
+                'academic_period_id' => $moment->academic_period_id,
+                'scope' => ClassificationScope::Period,
+                'assessment_profile_version_id' => $class->profileVersion->id,
+                'final_value' => (string) $level->code,
+                'final_scale_level_id' => $level->id,
+                'confirmed_by' => $this->teacher->id,
+            ];
+
+            if (! $rectified) {
+                Classification::create([...$common, 'status' => ClassificationStatus::Confirmed, 'confirmed_at' => $closedAt->copy()->addDays(3)]);
+
+                return;
+            }
+
+            $original = Classification::create([...$common, 'status' => ClassificationStatus::Confirmed, 'confirmed_at' => $closedAt->copy()->subDay()]);
+            $original->forceFill(['status' => ClassificationStatus::Superseded, 'superseded_by_id' => $original->getKey()])->save();
+
+            $new = (new Classification)->forceFill([
+                ...$common,
+                'organization_id' => $original->organization_id,
+                'status' => ClassificationStatus::Published,
+                'confirmed_at' => $closedAt->copy()->addDays(3),
+                'published_at' => $closedAt->copy()->addDays(3),
+                'rectifies_id' => $original->getKey(),
+                'rectification_reason' => RectificationReason::EntryError,
+                'rectified_by' => $this->teacher->id,
+                'rectified_at' => $closedAt->copy()->addDays(3),
+                'lock_version' => 0,
+            ]);
+            $new->save();
+
+            $original->forceFill(['superseded_by_id' => $new->getKey()])->save();
+        });
+    }
+
+    #[Test]
+    public function a_classification_changed_after_closing_without_rectifying_it_is_a_third_category_for_that_student_only(): void
+    {
+        $moment = $this->yearFinal();
+        $students = $this->synthesisStudents($moment);
+        [$changed, $untouched] = [$students[3], $students[4]];
+
+        $this->changeClassificationAfterClosing($moment, (int) $changed['enrollment_id'], rectified: true);
+
+        // Aggregado: só a contagem, sem nomes.
+        $classReport = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class');
+        $body = (string) $this->section($classReport, SectionKey::YearEndContinuous)->body;
+        $this->assertStringContainsString('Depois do encerramento, uma classificação foi alterada sem retificação do registo do encerramento (consulta de 20/06/2027).', $body);
+        $this->assertStringNotContainsString('foi retificado (versão', $body, 'O registo do encerramento NÃO foi retificado.');
+        $this->assertStringNotContainsString($changed['name'], $this->everythingWritten($classReport));
+
+        // Nominal: a tabela própria, só com este aluno.
+        $nominal = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+        $later = collect($this->tables($nominal, SectionKey::YearEndStudents))->firstWhere('caption', 'Alterações posteriores ao encerramento');
+        $this->assertNotNull($later);
+        $this->assertSame(['N.º', 'Nome', 'Alteração', 'Data', 'Classificação atual'], $later['headers']);
+        $this->assertCount(1, $later['rows']);
+        $this->assertSame($changed['name'], $later['rows'][0][1]);
+        $this->assertSame('Classificação retificada', $later['rows'][0][2]);
+        $this->assertSame('23/06/2027', $later['rows'][0][3]);
+
+        // O aluno vê a sua; o outro não vê nada.
+        $own = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $changed['enrollment_id']]);
+        $ownBody = (string) $this->section($own, SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('Depois do encerramento, a classificação final deste aluno foi alterada sem retificação do registo do encerramento (retificação de 23/06/2027; consulta de 20/06/2027).', $ownBody);
+        $this->assertStringContainsString('Os resultados apresentados mantêm-se os registados no encerramento.', $ownBody);
+
+        $other = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $untouched['enrollment_id']]);
+        $otherBody = (string) $this->section($other, SectionKey::StudentYearEnd)->body;
+        $this->assertStringNotContainsString('Depois do encerramento', $otherBody);
+        $this->assertStringNotContainsString('retifica', $otherBody);
+    }
+
+    #[Test]
+    public function a_confirmation_after_closing_is_told_apart_from_a_rectification(): void
+    {
+        $moment = $this->yearFinal();
+        $changed = $this->synthesisStudents($moment)[5];
+
+        $this->changeClassificationAfterClosing($moment, (int) $changed['enrollment_id'], rectified: false);
+
+        $nominal = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+        $later = collect($this->tables($nominal, SectionKey::YearEndStudents))->firstWhere('caption', 'Alterações posteriores ao encerramento');
+
+        $this->assertSame('Classificação confirmada', $later['rows'][0][2]);
+        $this->assertSame([], collect($this->tables($nominal, SectionKey::YearEndStudents))->where('caption', 'Alterações face à versão original')->all());
+    }
+
+    #[Test]
+    public function without_later_changes_nothing_is_said_about_them(): void
+    {
+        $moment = $this->yearFinal();
+
+        $report = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+
+        $this->assertStringNotContainsString('Depois do encerramento', (string) $this->section($report, SectionKey::YearEndContinuous)->body);
+        $this->assertNotContains('Alterações posteriores ao encerramento', $this->captions($report, SectionKey::YearEndStudents));
+    }
+}

@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionDefinition;
 use App\Models\AcademicPeriod;
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
 use App\Models\InterimAssessment;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
@@ -144,11 +145,17 @@ class DeriveReport
 
         $existing = $source->sections()->orderBy('position')->get()->keyBy('key');
         $position = 0;
+        $yearFinal = $draft->assessmentMoment?->kind === AssessmentMomentKind::YearFinal;
 
         foreach (SectionCatalogue::for($source->type) as $definition) {
             $key = $definition->key->value;
 
             if (! in_array($key, $allowed, strict: true)) {
+                continue;
+            }
+
+            // As secções do fecho do ano só existem num relatório sobre o final do ano.
+            if ($definition->yearEndOnly && ! $yearFinal) {
                 continue;
             }
 

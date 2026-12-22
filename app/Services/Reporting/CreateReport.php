@@ -7,6 +7,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
 use App\Models\Enrollment;
 use App\Models\InterimAssessment;
 use App\Models\Report;
@@ -391,9 +392,12 @@ class CreateReport
             $tone = ReportTone::Objective;
         }
 
-        $plan = $this->planFor($type, $sectionKeys, $template);
+        // O momento «final do ano» muda o que um relatório começa por ter: as secções que só
+        // dizem a estatística do último período desligam-se, e as do fecho do ano só existem aqui.
+        $yearEndMoment = $this->yearEndMomentFrom($attributes);
+        $plan = $this->planFor($type, $sectionKeys, $template, $yearEndMoment !== null);
 
-        $report = DB::transaction(function () use ($type, $author, $attributes, $title, $tone, $plan, $options, $template): Report {
+        $report = DB::transaction(function () use ($type, $author, $attributes, $title, $tone, $plan, $options, $template, $yearEndMoment): Report {
             $report = Report::create([
                 'type' => $type,
                 'status' => ReportStatus::Draft,
@@ -410,7 +414,7 @@ class CreateReport
                 ...$attributes,
             ]);
 
-            $this->buildSections($report, $plan);
+            $this->buildSections($report, $plan, $yearEndMoment);
 
             return $report;
         });
@@ -437,7 +441,7 @@ class CreateReport
      *
      * @param  list<string>|null  $chosen
      */
-    protected function planFor(ReportType $type, ?array $chosen, ?ReportTemplate $template): SectionPlan
+    protected function planFor(ReportType $type, ?array $chosen, ?ReportTemplate $template, bool $yearEnd = false): SectionPlan
     {
         if ($template !== null) {
             $plan = SectionPlan::fromTemplate($type, $this->capabilities, $template->sections());
@@ -451,7 +455,7 @@ class CreateReport
             return SectionPlan::fromChosenKeys($type, $this->capabilities, $chosen);
         }
 
-        return SectionPlan::defaultFor($type, $this->capabilities);
+        return SectionPlan::defaultFor($type, $this->capabilities, $yearEnd);
     }
 
     /**
@@ -466,22 +470,65 @@ class CreateReport
         return $callerWasSilent ? ($template->tone() ?? $tone) : $tone;
     }
 
-    protected function buildSections(Report $report, SectionPlan $plan): void
+    /**
+     * O momento «final do ano» em que o relatório se apoia, ou null se o relatório não se
+     * apoia em nenhum ou o momento é de outro tipo. Lê-se do `assessment_moment_id` que o
+     * envelope vai guardar, para que nenhum chamador tenha de o repetir.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function yearEndMomentFrom(array $attributes): ?AssessmentMoment
     {
-        $headings = [];
+        $momentId = $attributes['assessment_moment_id'] ?? null;
 
-        foreach ($this->capabilities->sectionsFor($report->type) as $definition) {
-            $headings[$definition->key->value] = $definition->heading;
+        if ($momentId === null) {
+            return null;
         }
 
+        $moment = AssessmentMoment::query()->find($momentId);
+
+        return $moment instanceof AssessmentMoment && $moment->kind === AssessmentMomentKind::YearFinal ? $moment : null;
+    }
+
+    /** O nome do último período, tal como o momento o guardou; é o que identifica a estatística do relatório do ano. */
+    protected function periodLabelOf(AssessmentMoment $moment): ?string
+    {
+        $snapshot = data_get($moment->statistics, 'period.label_snapshot');
+
+        if (is_string($snapshot) && $snapshot !== '') {
+            return $snapshot;
+        }
+
+        $label = $moment->academicPeriod?->label;
+
+        return $label === null ? null : (string) $label;
+    }
+
+    protected function buildSections(Report $report, SectionPlan $plan, ?AssessmentMoment $yearEndMoment = null): void
+    {
+        $definitions = [];
+
+        foreach ($this->capabilities->sectionsFor($report->type) as $definition) {
+            $definitions[$definition->key->value] = $definition;
+        }
+
+        $periodLabel = $yearEndMoment === null ? null : $this->periodLabelOf($yearEndMoment);
         $position = 0;
 
         foreach ($plan->entries as $entry) {
+            $definition = $definitions[$entry['key']->value] ?? null;
+
+            // Uma secção do fecho do ano não existe fora de um relatório do final do ano:
+            // nem desligada. Assim nunca aparece vazia noutro relatório.
+            if ($definition?->yearEndOnly === true && $yearEndMoment === null) {
+                continue;
+            }
+
             $position += 10;
 
             $report->sections()->create([
                 'key' => $entry['key']->value,
-                'heading' => $headings[$entry['key']->value] ?? $entry['key']->value,
+                'heading' => $definition?->headingFor($yearEndMoment !== null, $periodLabel) ?? $entry['key']->value,
                 'position' => $position,
                 // Every allowed section gets a row; `included` is what decides
                 // whether it prints. Keeping the row means a teacher can turn a

@@ -3,6 +3,7 @@
 namespace App\Services\Reporting;
 
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
 use App\Models\AssessmentMomentStatus;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
@@ -140,11 +141,21 @@ class MomentReportBasis
      * O intervalo a que se limitam os registos, as medidas, a assiduidade e as aulas (D3):
      * do início do intervalo do momento até à sua data de referência.
      *
+     * O FINAL DO ANO fala do ano letivo inteiro. O momento `year_final` nasce com o intervalo
+     * da última unidade (é o mesmo fecho dela); usá-lo aqui faria a assiduidade, os registos,
+     * as aulas e as medidas de um relatório anual contarem só o último período, apresentados
+     * como se fossem o ano. Por isso a janela começa no início do ano letivo. Os relatórios
+     * finalizados não mudam: o seu conteúdo foi congelado quando se finalizaram.
+     *
      * @return array{0: string, 1: string}
      */
     public function window(AssessmentMoment $moment): array
     {
-        return [$moment->interval_starts_on->toDateString(), $moment->reference_date->toDateString()];
+        $startsOn = $moment->kind === AssessmentMomentKind::YearFinal
+            ? $moment->academicPeriod?->academicYear?->starts_on ?? $moment->interval_starts_on
+            : $moment->interval_starts_on;
+
+        return [$startsOn->toDateString(), $moment->reference_date->toDateString()];
     }
 
     /** A versão mais recente da cadeia do momento (em vigor, ou a anulada que a fechou). */

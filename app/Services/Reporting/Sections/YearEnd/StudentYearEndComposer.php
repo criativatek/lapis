@@ -15,6 +15,11 @@ use App\Services\Reporting\Sections\SectionComposer;
  * O valor, a proposta e a decisão são os que o encerramento guardou. Uma decisão por
  * confirmar nunca se apresenta como classificação final; um aluno que não está na
  * síntese não ganha leitura reconstruída — diz-se que não a tem.
+ *
+ * SÓ O QUE DIZ RESPEITO A ESTE ALUNO. De uma retificação do encerramento, o aluno só vê
+ * uma frase se foi ele o afetado — e então só as suas próprias alterações. Quem não foi
+ * afetado lê apenas a proveniência, sem qualquer sugestão de que o seu resultado mudou.
+ * O motivo da retificação nunca entra (é do histórico interno e pode citar outros alunos).
  */
 class StudentYearEndComposer implements SectionComposer
 {
@@ -42,38 +47,46 @@ class StudentYearEndComposer implements SectionComposer
 
         if (! is_array($student)) {
             return ComposedSection::of(
-                'Este aluno não tem avaliação contínua registada no encerramento do ano; nada foi reconstruído a partir dos dados de hoje.',
+                'Este aluno não tem avaliação contínua registada no encerramento do ano letivo.',
                 [ContentSource::Classification],
             );
         }
 
         $provenance = (array) $yearEnd['provenance'];
+        $scaleKind = $provenance['scale_kind'] ?? null;
         $original = is_array($yearEnd['original'] ?? null) ? $yearEnd['original'] : null;
 
+        // ANTES de qualquer frase sobre a retificação: o que é deste aluno, e só isso.
+        $ownDifferences = array_values(array_filter(
+            (array) ($original['differences'] ?? []),
+            fn (array $difference): bool => (int) $difference['enrollment_id'] === $enrollmentId,
+        ));
+        $ownLaterChange = collect((array) ($yearEnd['later_changes'] ?? []))
+            ->first(fn (array $change): bool => (int) $change['enrollment_id'] === $enrollmentId);
+
         $paragraphs = [
-            'Informação lida do momento '.W::quote((string) $provenance['label']).', versão '.(int) $provenance['version']
-                .', de '.W::date($provenance['reference_date']).'. Não foi recalculada.',
+            YearEndWriting::provenance($provenance),
             ($student['value'] ?? null) === null
                 ? 'No encerramento, a avaliação contínua deste aluno não tinha resultado.'
                 : 'No encerramento, a avaliação contínua deste aluno era de '.YearEndWriting::percentage($student['value']).'.',
-            ...$this->decisionSentences($student),
+            ...$this->decisionSentences($student, $scaleKind),
         ];
 
-        if ($original !== null) {
-            array_push($paragraphs, ...YearEndWriting::rectificationParagraphs($original));
+        if ($original !== null && $ownDifferences !== []) {
+            $paragraphs[] = YearEndWriting::studentRectification($original);
+        }
+
+        if (is_array($ownLaterChange)) {
+            $paragraphs[] = YearEndWriting::studentLaterChange($ownLaterChange, $scaleKind, $context->generatedOn);
         }
 
         $changes = [];
-        foreach ((array) ($original['differences'] ?? []) as $difference) {
-            if ((int) $difference['enrollment_id'] !== $enrollmentId) {
-                continue;
-            }
-
+        foreach ($ownDifferences as $difference) {
             foreach ((array) $difference['changes'] as $change) {
                 $changes[] = [
                     YearEndWriting::fieldLabel((string) $change['field']),
-                    YearEndWriting::changeValue((string) $change['field'], $change['original']),
-                    YearEndWriting::changeValue((string) $change['field'], $change['current']),
+                    YearEndWriting::changeValue((string) $change['field'], $change['original'], $scaleKind),
+                    YearEndWriting::changeValue((string) $change['field'], $change['current'], $scaleKind),
                 ];
             }
         }
@@ -82,18 +95,18 @@ class StudentYearEndComposer implements SectionComposer
             W::table('Contribuição de cada unidade', ['Unidade', 'Peso', 'Resultado', 'Contou'], array_map(
                 fn (array $unit): array => [
                     W::cell((string) $unit['label']),
-                    YearEndWriting::weight($unit['weight_percent'] ?? null, (bool) $provenance['weights_declared']),
+                    YearEndWriting::weight($unit['weight_percent'] ?? null, (bool) $provenance['weights_declared'], (bool) ($unit['counted'] ?? false)),
                     YearEndWriting::percentage($unit['value'] ?? null),
                     ($unit['counted'] ?? false) ? 'sim' : 'não',
                 ],
                 (array) ($student['units'] ?? []),
             )),
-            W::table('Por domínio', ['Domínio', 'Avaliação contínua', 'Proposta', 'Decisão'], array_map(
+            W::table('Por domínio', ['Domínio', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor'], array_map(
                 fn (array $domain): array => [
                     W::cell((string) $domain['name']),
                     YearEndWriting::percentage($domain['value'] ?? null),
-                    YearEndWriting::proposal($domain),
-                    YearEndWriting::decision($domain),
+                    YearEndWriting::proposal($domain, $scaleKind),
+                    YearEndWriting::decision($domain, $scaleKind),
                 ],
                 (array) ($student['domains'] ?? []),
             )),
@@ -105,19 +118,23 @@ class StudentYearEndComposer implements SectionComposer
      * @param  array<string, mixed>  $student
      * @return list<string>
      */
-    protected function decisionSentences(array $student): array
+    protected function decisionSentences(array $student, ?string $scaleKind): array
     {
-        $proposal = YearEndWriting::proposal($student);
+        $proposal = YearEndWriting::proposal($student, $scaleKind);
+        $hasProposal = $proposal !== YearEndWriting::UNAVAILABLE;
         $decision = $student['decision'] ?? null;
 
         if (is_array($decision) && YearEndWriting::isConfirmed($decision)) {
-            return [
-                ...($proposal === '—' ? [] : ['A proposta registada era '.$proposal.'.']),
-                'A decisão do professor, confirmada no encerramento, foi '.YearEndWriting::decision($student).'.',
-            ];
+            $final = YearEndWriting::decisionValue($decision, $scaleKind);
+
+            return [$final === null
+                ? 'A classificação final estava confirmada pelo professor, mas o seu valor não ficou registado.'
+                : 'A classificação final atribuída pelo professor foi '.$final.'.'];
         }
 
-        return ['A classificação final não estava confirmada no encerramento'
-            .($proposal === '—' ? '.' : '; a proposta era '.$proposal.'.')];
+        return [
+            'À data do encerramento, a classificação final ainda não estava confirmada pelo professor.'
+                .($hasProposal ? ' A classificação proposta era '.$proposal.'.' : ''),
+        ];
     }
 }

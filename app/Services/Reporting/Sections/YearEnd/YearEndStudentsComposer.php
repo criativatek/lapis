@@ -47,6 +47,7 @@ class YearEndStudentsComposer implements SectionComposer
         $gaps = (array) $yearEnd['gaps'];
         $domains = array_map(fn (array $domain): string => (string) $domain['name'], (array) $yearEnd['provenance']['domains']);
         $original = is_array($yearEnd['original'] ?? null) ? $yearEnd['original'] : null;
+        $scaleKind = $yearEnd['provenance']['scale_kind'] ?? null;
 
         $rectified = [];
         foreach ((array) ($original['differences'] ?? []) as $difference) {
@@ -82,8 +83,8 @@ class YearEndStudentsComposer implements SectionComposer
                 $number,
                 $name,
                 YearEndWriting::percentage($student['value'] ?? null),
-                YearEndWriting::proposal($student),
-                YearEndWriting::decision($student),
+                YearEndWriting::proposal($student, $scaleKind),
+                YearEndWriting::decision($student, $scaleKind),
                 $notes === [] ? '—' : implode('; ', $notes),
             ];
 
@@ -101,11 +102,16 @@ class YearEndStudentsComposer implements SectionComposer
             W::cell($row['name']),
         ], (array) $gaps['students_without_reading']);
 
-        $paragraphs = ['Valores lidos do momento '.W::quote((string) $yearEnd['provenance']['label']).', versão '
-            .(int) $yearEnd['provenance']['version'].'. Não foram recalculados.'];
+        $paragraphs = [YearEndWriting::provenance((array) $yearEnd['provenance'])];
 
         if ($original !== null) {
-            array_push($paragraphs, ...YearEndWriting::rectificationParagraphs($original));
+            $paragraphs[] = YearEndWriting::classRectification($original);
+        }
+
+        $laterChanges = array_values((array) ($yearEnd['later_changes'] ?? []));
+        $laterSentence = YearEndWriting::classLaterChanges($laterChanges, $context->generatedOn);
+        if ($laterSentence !== null) {
+            $paragraphs[] = $laterSentence;
         }
 
         if ($withoutReading !== []) {
@@ -119,16 +125,25 @@ class YearEndStudentsComposer implements SectionComposer
                     W::cell($difference['class_number'] === null ? null : (string) $difference['class_number']),
                     W::cell((string) $difference['name']),
                     YearEndWriting::fieldLabel((string) $change['field']),
-                    YearEndWriting::changeValue((string) $change['field'], $change['original']),
-                    YearEndWriting::changeValue((string) $change['field'], $change['current']),
+                    YearEndWriting::changeValue((string) $change['field'], $change['original'], $scaleKind),
+                    YearEndWriting::changeValue((string) $change['field'], $change['current'], $scaleKind),
                 ];
             }
         }
 
+        $later = array_map(fn (array $change): array => [
+            W::cell($change['class_number'] === null ? null : (string) $change['class_number']),
+            W::cell((string) $change['name']),
+            YearEndWriting::laterChangeLabel($change['kind'] ?? null),
+            W::date($change['date'] ?? null),
+            YearEndWriting::decisionValue((array) $change['current'], $scaleKind) ?? YearEndWriting::UNAVAILABLE,
+        ], $laterChanges);
+
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
-            W::table('Por aluno', ['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Decisão do professor', 'Notas'], $byStudent),
+            W::table('Por aluno', ['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor', 'Notas'], $byStudent),
             W::table('Por domínio', ['N.º', 'Nome', ...array_values(array_map(W::cell(...), $domains))], $domains === [] ? [] : $byDomain),
             W::table('Alterações face à versão original', ['N.º', 'Nome', 'Campo', 'Versão original', 'Esta versão'], $changes),
+            W::table('Alterações posteriores ao encerramento', ['N.º', 'Nome', 'Alteração', 'Data', 'Classificação atual'], $later),
             W::table('Sem avaliação contínua registada', ['N.º', 'Nome'], $withoutReading),
         ]));
     }

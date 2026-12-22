@@ -45,13 +45,17 @@ class YearEndContinuousComposer implements SectionComposer
         $unconfirmed = count((array) $gaps['decisions_unconfirmed']);
         $confirmed = count($students) - $unconfirmed;
 
-        $paragraphs = [
-            'Informação lida do momento '.W::quote((string) $provenance['label']).', versão '.(int) $provenance['version']
-                .', de '.W::date($provenance['reference_date']).'. Não foi recalculada.',
-        ];
+        $scaleKind = $provenance['scale_kind'] ?? null;
+        $paragraphs = [YearEndWriting::provenance($provenance)];
 
+        // A versão e a data, e QUANTOS alunos foram afetados: nunca quais, nem o motivo.
         if (is_array($yearEnd['original'] ?? null)) {
-            array_push($paragraphs, ...YearEndWriting::rectificationParagraphs($yearEnd['original']));
+            $paragraphs[] = YearEndWriting::classRectification($yearEnd['original']);
+        }
+
+        $laterChanges = YearEndWriting::classLaterChanges(array_values((array) ($yearEnd['later_changes'] ?? [])), $context->generatedOn);
+        if ($laterChanges !== null) {
+            $paragraphs[] = $laterChanges;
         }
 
         $paragraphs[] = 'Há avaliação contínua registada para '.W::students(count($students)).'.'
@@ -65,9 +69,9 @@ class YearEndContinuousComposer implements SectionComposer
             .($unconfirmed === 1 ? ' estava por confirmar.' : ' estavam por confirmar.');
 
         if (! $provenance['weights_declared']) {
-            $paragraphs[] = 'Os pesos das unidades não estavam declarados no perfil de avaliação.';
+            $paragraphs[] = 'As unidades não tinham pesos definidos.';
         } elseif ((array) $gaps['units_without_weight'] !== []) {
-            $paragraphs[] = 'Sem peso declarado: '.implode('; ', array_map(W::quote(...), (array) $gaps['units_without_weight'])).'.';
+            $paragraphs[] = 'Sem peso definido: '.implode('; ', array_map(W::quote(...), (array) $gaps['units_without_weight'])).'.';
         }
 
         $decisions = [];
@@ -75,7 +79,7 @@ class YearEndContinuousComposer implements SectionComposer
             $decision = $student['decision'] ?? null;
 
             if (is_array($decision) && YearEndWriting::isConfirmed($decision)) {
-                $label = YearEndWriting::decision($student);
+                $label = YearEndWriting::decision($student, $scaleKind);
                 $decisions[$label] = ($decisions[$label] ?? 0) + 1;
             }
         }
@@ -96,7 +100,7 @@ class YearEndContinuousComposer implements SectionComposer
                 ],
                 (array) $provenance['units'],
             )),
-            W::table('Decisões do professor', ['Nível/decisão', 'Alunos'], $decisionRows),
+            W::table('Decisões do professor', ['Classificação final', 'Alunos'], $decisionRows),
             W::table('Sem avaliação contínua registada', ['Situação', 'Alunos'], $gaps['statistics_available'] && $without > 0
                 ? [['Sem avaliação contínua registada no encerramento', (string) $without]]
                 : []),

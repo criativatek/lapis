@@ -193,18 +193,26 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::OverallAssessment,
                 'Síntese da avaliação global',
+                yearEndIncluded: false,
+                yearEndHeading: 'Síntese da avaliação global — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::ClassDistribution,
                 'Distribuição das classificações atribuídas',
+                yearEndIncluded: false,
+                yearEndHeading: 'Distribuição das classificações atribuídas — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::DomainResults,
                 'Análise dos resultados por domínio',
+                yearEndIncluded: false,
+                yearEndHeading: 'Análise dos resultados por domínio — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::ClassEvolution,
                 'Evolução da turma',
+                yearEndIncluded: false,
+                yearEndHeading: 'Evolução da turma — estatística do {period} (último período)',
             ),
             // Só tem conteúdo num relatório sobre o momento «final do ano»: copia a avaliação
             // contínua que o encerramento congelou, sem a recalcular. A versão por aluno
@@ -212,12 +220,14 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::YearEndContinuous,
                 'Avaliação contínua do ano (registada no encerramento)',
+                yearEndOnly: true,
             ),
             new SectionDefinition(
                 SectionKey::YearEndStudents,
                 'Avaliação contínua do ano por aluno',
                 defaultIncluded: false,
                 mayNameStudents: true,
+                yearEndOnly: true,
             ),
             // Off by default: the reference structure does not ask for it, and
             // a student's own reading of themselves is not something a class
@@ -230,6 +240,7 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::ClassRecords,
                 'Registos do período',
+                yearEndHeading: 'Registos do ano letivo',
             ),
             // Uma linha por aluno — a mesma razão que já desliga
             // `RecordsTimeline` e `StudentsRequiringAttention` por omissão:
@@ -297,6 +308,8 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::FinalSynthesis,
                 'Síntese final e perspetivas',
+                yearEndIncluded: false,
+                yearEndHeading: 'Síntese final e perspetivas — a partir da estatística do {period} (último período)',
             ),
         ];
     }
@@ -314,22 +327,31 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::StudentSynthesis,
                 'Síntese global',
+                yearEndIncluded: false,
+                yearEndHeading: 'Síntese global — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::StudentDomainPerformance,
                 'Desempenho por domínio',
+                yearEndIncluded: false,
+                yearEndHeading: 'Desempenho por domínio — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::StudentEvolution,
                 'Evolução',
+                yearEndIncluded: false,
+                yearEndHeading: 'Evolução — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::StudentClassification,
                 'Classificação atribuída',
+                yearEndIncluded: false,
+                yearEndHeading: 'Classificação atribuída — estatística do {period} (último período)',
             ),
             new SectionDefinition(
                 SectionKey::StudentYearEnd,
                 'Avaliação contínua do ano (registada no encerramento)',
+                yearEndOnly: true,
             ),
             new SectionDefinition(
                 SectionKey::StudentSelfAssessment,
@@ -377,6 +399,8 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::FinalSynthesis,
                 'Síntese final',
+                yearEndIncluded: false,
+                yearEndHeading: 'Síntese final — a partir da estatística do {period} (último período)',
             ),
         ];
     }

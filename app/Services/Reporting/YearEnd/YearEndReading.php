@@ -4,6 +4,9 @@ namespace App\Services\Reporting\YearEnd;
 
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentKind;
+use App\Models\Classification;
+use App\Models\ClassificationScope;
+use App\Models\ClassificationStatus;
 
 /**
  * A AVALIAÇÃO CONTÍNUA QUE O FINAL DO ANO CONGELOU, lida para um relatório.
@@ -13,6 +16,14 @@ use App\Models\AssessmentMomentKind;
  * entre versões é de igualdade de cadeias — nunca aritmética, nunca `float`
  * (§24.4). Nada se reconstrói a partir de dados vivos: se o momento não tem
  * síntese, ou se o hash não confere, a leitura diz que não está disponível e porquê.
+ *
+ * O MOTIVO DA RETIFICAÇÃO NÃO SAI DAQUI. É texto livre do professor, para o histórico interno: pode
+ * citar outros alunos, e um relatório individual ou de turma não é o sítio dele. Daqui só saem a
+ * versão e a data (rastreabilidade) e o que mudou, aluno a aluno.
+ *
+ * ALTERAÇÕES POSTERIORES SEM RETIFICAÇÃO DO FECHO (`later_changes`): uma leitura VIVA, só
+ * informativa, das classificações do último período alteradas depois do encerramento sem que o
+ * registo do encerramento tenha sido retificado. Nunca substitui nem recalcula o que o fecho guardou.
  *
  * AS LACUNAS FICAM À VISTA. Quem não tem leitura, unidades sem peso, unidades
  * sem resultado e decisões por confirmar vêm listadas, para que nenhuma secção
@@ -52,6 +63,8 @@ class YearEndReading
                 'version' => (int) $moment->version,
                 'reference_date' => $moment->reference_date->toDateString(),
                 'confirmed_on' => $moment->confirmed_at->toDateString(),
+                'period_label' => $this->periodLabel($moment),
+                'scale_kind' => $this->scaleKind($moment),
                 'hash_prefix' => substr((string) $moment->synthesis_hash, 0, 12),
                 'weights_declared' => (bool) ($synthesis['weights_declared'] ?? false),
                 'units' => $units,
@@ -60,7 +73,85 @@ class YearEndReading
             'students' => $students,
             'original' => $this->original($moment, $students),
             'gaps' => $this->gaps($moment, $units, $students),
+            'later_changes' => $this->laterChanges($moment, $students),
         ];
+    }
+
+    protected function periodLabel(AssessmentMoment $moment): ?string
+    {
+        $snapshot = data_get($moment->statistics, 'period.label_snapshot');
+
+        if (is_string($snapshot) && $snapshot !== '') {
+            return $snapshot;
+        }
+
+        $label = $moment->academicPeriod?->label;
+
+        return $label === null ? null : (string) $label;
+    }
+
+    /** `level`, `numeric` ou `percentage`: o que a escala do perfil diz, sem inferir nada; null se não se conhece. */
+    protected function scaleKind(AssessmentMoment $moment): ?string
+    {
+        $kind = $moment->profileVersion?->scale?->kind;
+
+        return is_string($kind) && $kind !== '' ? $kind : null;
+    }
+
+    /**
+     * As classificações do período alteradas DEPOIS do encerramento, sem retificação do fecho.
+     *
+     * Só informa: lê-se a classificação em vigor (nunca uma substituída), por inscrição, e diz-se
+     * quando e como mudou. Nada se recalcula. Uma retificação da classificação conta como tal;
+     * uma confirmação posterior (sem retificação) conta como confirmação.
+     *
+     * @param  list<array<string, mixed>>  $students
+     * @return list<array<string, mixed>>
+     */
+    protected function laterChanges(AssessmentMoment $moment, array $students): array
+    {
+        if ($moment->academic_period_id === null || $students === []) {
+            return [];
+        }
+
+        $identities = [];
+        foreach ($students as $student) {
+            $identities[(int) $student['enrollment_id']] = $this->identity($student);
+        }
+
+        $closedAt = $moment->confirmed_at;
+
+        $rows = Classification::query()
+            ->where('scope', ClassificationScope::Period)
+            ->where('academic_period_id', $moment->academic_period_id)
+            ->whereIn('enrollment_id', array_keys($identities))
+            ->where('status', '!=', ClassificationStatus::Superseded)
+            ->where(function ($query) use ($closedAt): void {
+                $query->where('rectified_at', '>', $closedAt)->orWhere('confirmed_at', '>', $closedAt);
+            })
+            ->with('finalScaleLevel')
+            ->get();
+
+        $changes = [];
+
+        foreach ($rows as $row) {
+            $rectified = $row->rectified_at !== null && $row->rectified_at->greaterThan($closedAt);
+            $when = $rectified ? $row->rectified_at : $row->confirmed_at;
+
+            $changes[] = $identities[(int) $row->enrollment_id] + [
+                'kind' => $rectified ? 'rectified_after_closing' : 'confirmed_after_closing',
+                'date' => $when->toDateString(),
+                'current' => [
+                    'status' => $row->status->value,
+                    'level' => $row->finalScaleLevel === null ? null : ['code' => $row->finalScaleLevel->code, 'label' => $row->finalScaleLevel->label],
+                    'value' => $row->final_value === null ? null : (string) $row->final_value,
+                ],
+            ];
+        }
+
+        usort($changes, fn (array $a, array $b): int => [(int) ($a['class_number'] ?? PHP_INT_MAX), $a['enrollment_id']] <=> [(int) ($b['class_number'] ?? PHP_INT_MAX), $b['enrollment_id']]);
+
+        return $changes;
     }
 
     /**
@@ -75,9 +166,9 @@ class YearEndReading
             return null;
         }
 
+        // Sem o motivo (texto livre do histórico interno): ver a nota da classe.
         $about = [
             'version' => (int) $moment->version,
-            'reason' => $moment->rectification_reason,
             'rectified_on' => $moment->confirmed_at->toDateString(),
         ];
 
@@ -86,19 +177,22 @@ class YearEndReading
             ->first();
 
         if (! $root instanceof AssessmentMoment || ! $root->hasSynthesis() || $root->synthesis === null) {
-            return [...$about, 'available' => false, 'reason_unavailable' => 'no_synthesis', 'differences' => []];
+            return [...$about, 'available' => false, 'reason_unavailable' => 'no_synthesis', 'differences' => [], 'affected_count' => 0];
         }
 
         if (! $root->synthesisIsIntact()) {
-            return [...$about, 'available' => false, 'reason_unavailable' => 'not_intact', 'differences' => []];
+            return [...$about, 'available' => false, 'reason_unavailable' => 'not_intact', 'differences' => [], 'affected_count' => 0];
         }
+
+        $differences = $this->differences(array_values((array) ($root->synthesis['students'] ?? [])), $students);
 
         return [
             ...$about,
             'available' => true,
             'reason_unavailable' => null,
             'original_label' => $root->label,
-            'differences' => $this->differences(array_values((array) ($root->synthesis['students'] ?? [])), $students),
+            'differences' => $differences,
+            'affected_count' => count($differences),
         ];
     }
 

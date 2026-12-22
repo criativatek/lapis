@@ -228,4 +228,73 @@ describe('reports/Create.vue — client', () => {
             expect(wrapper.find('[data-testid="report-use-consolidated"]').exists()).toBe(false);
         });
     });
+
+    describe('o relatório de fim de ano', () => {
+        const catalogue = [
+            { key: 'class_identification', heading: 'Identificação', module: null, default_included: true, needs_teacher_input: false, may_name_students: false, available: true, year_end_only: false, year_end_included: null, year_end_heading: null },
+            { key: 'overall_assessment', heading: 'Síntese da avaliação global', module: null, default_included: true, needs_teacher_input: false, may_name_students: false, available: true, year_end_only: false, year_end_included: false, year_end_heading: 'Síntese da avaliação global — estatística do {period} (último período)' },
+            { key: 'year_end_continuous', heading: 'Avaliação contínua do ano (registada no encerramento)', module: null, default_included: true, needs_teacher_input: false, may_name_students: false, available: true, year_end_only: true, year_end_included: null, year_end_heading: null },
+            { key: 'year_end_students', heading: 'Avaliação contínua do ano por aluno', module: null, default_included: false, needs_teacher_input: false, may_name_students: true, available: true, year_end_only: true, year_end_included: null, year_end_heading: null },
+        ];
+
+        const moments = [
+            { ulid: 'm-period', label: 'Final do 1.º período', kind: 'period_final', kind_label: 'Final de período', reference_date: '2026-12-15', version: 1, interim_assessment_id: null, usable: true, unavailable: null },
+            { ulid: 'm-year', label: 'Final do ano letivo', kind: 'year_final', kind_label: 'Final do ano', reference_date: '2027-06-16', version: 1, interim_assessment_id: null, usable: true, unavailable: null },
+        ];
+
+        function mountYearEnd(search = '') {
+            window.history.pushState({}, '', `/reports/novo${search}`);
+            vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+                new Response(JSON.stringify(contextPayload({ periods: [{ id: 10, label: '1.º Semestre' }, { id: 11, label: '2.º Semestre', consolidated: { reference_date: '2027-06-16', href: '/h', moment: 'm-year' } }], moments })), { status: 200 }),
+            );
+            const wrapper = mount(Create, { props: baseProps({ type: 'class', catalogue }) });
+            wrappers.push(wrapper);
+
+            return wrapper;
+        }
+
+        afterEach(() => {
+            window.history.pushState({}, '', '/');
+        });
+
+        it('hides the year-end sections until the chosen moment is the year final, and resets the defaults when it becomes one', async () => {
+            const wrapper = mountYearEnd();
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+            const [form] = created.forms as unknown as { sections: string[] }[];
+
+            expect(wrapper.find('#section-year_end_continuous').exists()).toBe(false);
+            expect(form.sections).toEqual(['class_identification', 'overall_assessment']);
+
+            await wrapper.get('[data-testid="report-base"] input[type="radio"]:not(:checked)').setValue(true);
+            await wrapper.get('#moment').setValue('m-period');
+            expect(wrapper.find('#section-year_end_continuous').exists()).toBe(false);
+
+            await wrapper.get('#moment').setValue('m-year');
+            expect(wrapper.find('#section-year_end_continuous').exists()).toBe(true);
+            expect(form.sections).toEqual(['class_identification', 'year_end_continuous']);
+            expect(wrapper.get('label[for="section-overall_assessment"]').text()).toContain('Síntese da avaliação global — estatística do 2.º Semestre (último período)');
+
+            await wrapper.get('#moment').setValue('m-period');
+            expect(wrapper.find('#section-year_end_continuous').exists()).toBe(false);
+            expect(form.sections).toEqual(['class_identification', 'overall_assessment']);
+            expect(wrapper.get('label[for="section-overall_assessment"]').text()).not.toContain('último período');
+        });
+
+        it('opens on the year-end moment, with its sections selected, when the link brings «momento»', async () => {
+            const wrapper = mountYearEnd('?type=class&class=class-a&momento=m-year');
+            await vi.waitFor(() => expect((created.forms[0] as unknown as { moment: string | null }).moment).toBe('m-year'));
+            const [form] = created.forms as unknown as { sections: string[] }[];
+
+            expect(wrapper.get('#moment').element).toHaveProperty('value', 'm-year');
+            expect(form.sections).toEqual(['class_identification', 'year_end_continuous']);
+            expect(wrapper.find('#section-year_end_students').exists()).toBe(true);
+        });
+
+        it('ignores a «momento» that does not exist for the class', async () => {
+            const wrapper = mountYearEnd('?momento=desconhecido');
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+
+            expect((created.forms[0] as unknown as { moment: string | null }).moment).toBeNull();
+        });
+    });
 });
