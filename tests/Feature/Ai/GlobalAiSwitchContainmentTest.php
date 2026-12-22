@@ -403,6 +403,87 @@ class GlobalAiSwitchContainmentTest extends TestCase
         Http::assertNothingSent();
     }
 
+    // --------------------------------------------- a driver of its own (the wire)
+
+    #[Test]
+    public function a_candidate_trial_with_a_driver_of_its_own_sends_nothing_with_the_switch_off(): void
+    {
+        $this->armSwitch(false);
+
+        // `askCandidate()` puts its own driver, model and key in force. With the
+        // switch off the boot override has nulled the driver, and this override
+        // would put one straight back: only the check at the wire stops it.
+        try {
+            app(AiGateway::class)->askCandidate($this->ask(AiUseCase::AdminCapabilityProbe), [
+                'lapis.ai.driver' => 'gemini',
+                'lapis.ai.model' => 'gemini-9-flash',
+                'lapis.ai.key' => self::KEY,
+            ]);
+            $this->fail('A candidate trial reached an engine with the switch off.');
+        } catch (AiUnavailable) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame([], $this->spy->received);
+        Http::assertNothingSent();
+        $this->assertSame(0, AiUsageEvent::query()->count());
+        // The override was put back: the switch still leaves no engine.
+        $this->assertNull(config('lapis.ai.driver'));
+    }
+
+    #[Test]
+    public function a_candidate_trial_reaches_the_engine_with_the_switch_on(): void
+    {
+        $this->armSwitch(true);
+
+        app(AiGateway::class)->askCandidate($this->ask(AiUseCase::AdminCapabilityProbe), [
+            'lapis.ai.driver' => 'gemini',
+            'lapis.ai.model' => 'gemini-9-flash',
+            'lapis.ai.key' => self::KEY,
+        ]);
+
+        // `trying()` drops the bound engine, so the real adapter answers, through the fake network.
+        Http::assertSentCount(1);
+    }
+
+    #[Test]
+    public function accepting_a_pending_model_asks_no_vendor_with_the_switch_off(): void
+    {
+        $this->armSwitch(false, provider: 'anthropic', automatic: true);
+        PlatformSetting::current()->forceFill(['ai_model_pending' => 'claude-sonnet-9-9'])->save();
+        $catalog = $this->catalogSpy();
+
+        $this->actingAs($this->admin())
+            ->post('/admin/ai/model/accept', ['model' => 'claude-sonnet-9-9'])
+            ->assertRedirect();
+
+        $this->assertSame(0, $catalog->calls);
+        $this->assertSame([], $this->spy->received);
+        Http::assertNothingSent();
+        $this->assertSame('claude-sonnet-5-5', PlatformSetting::current()->ai_model);
+    }
+
+    #[Test]
+    public function saving_the_settings_with_the_ai_left_off_asks_no_vendor(): void
+    {
+        $this->armSwitch(false);
+        $catalog = $this->catalogSpy();
+
+        // Changing the model while leaving the engine off: nothing to confirm
+        // with the vendor, because nothing will be sent with it.
+        $this->actingAs($this->admin())->put('/admin/ai', [
+            'ai_enabled' => false,
+            'ai_provider' => 'gemini',
+            'ai_model' => 'gemini-9-flash',
+            'ai_model_mode' => PlatformSetting::MODEL_MANUAL,
+        ]);
+
+        $this->assertSame(0, $catalog->calls);
+        $this->assertSame([], $this->spy->received);
+        Http::assertNothingSent();
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
+    }
+
     // ------------------------------------------------- the conventional product
 
     #[Test]
