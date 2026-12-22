@@ -384,19 +384,18 @@ function useConsolidated() {
 const chosenTemplate = computed(() => props.templates.find((row) => row.ulid === form.template) ?? null);
 
 // Quando o momento escolhido passa (ou deixa) de ser o do fim do ano, a lista volta ao que vem
-// selecionado em cada caso. Com um modelo escolhido, o modelo manda: só se tiram as secções do
-// fecho do ano quando já não se aplicam.
+// selecionado em cada caso. NO FIM DO ANO o modelo só arruma: os modelos foram feitos para
+// relatórios de período e não conhecem as secções anuais, por isso valem as do fim do ano (como
+// no servidor). Fora dele, com um modelo escolhido, só se tiram as secções do fecho do ano.
 watch(isYearEnd, (yearEnd) => {
-    if (chosenTemplate.value === null) {
+    if (yearEnd || chosenTemplate.value === null) {
         form.sections = defaultSections(yearEnd);
 
         return;
     }
 
-    if (!yearEnd) {
-        const yearEndOnly = new Set(props.catalogue.filter((row) => row.year_end_only).map((row) => row.key));
-        form.sections = form.sections.filter((key) => !yearEndOnly.has(key));
-    }
+    const yearEndOnly = new Set(props.catalogue.filter((row) => row.year_end_only).map((row) => row.key));
+    form.sections = form.sections.filter((key) => !yearEndOnly.has(key));
 });
 
 // Picking a template moves the checklist to what it turns on, so the screen
@@ -407,7 +406,7 @@ watch(
     () => {
         const template = chosenTemplate.value;
 
-        form.sections = template === null
+        form.sections = template === null || isYearEnd.value
             ? defaultSections(isYearEnd.value)
             : props.catalogue
                 .filter((row) => row.available && template.included.includes(row.key) && (isYearEnd.value || !row.year_end_only))

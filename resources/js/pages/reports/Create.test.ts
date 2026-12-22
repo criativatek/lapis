@@ -242,12 +242,12 @@ describe('reports/Create.vue — client', () => {
             { ulid: 'm-year', label: 'Final do ano letivo', kind: 'year_final', kind_label: 'Final do ano', reference_date: '2027-06-16', version: 1, interim_assessment_id: null, usable: true, unavailable: null },
         ];
 
-        function mountYearEnd(search = '') {
+        function mountYearEnd(search = '', extra: Record<string, unknown> = {}) {
             window.history.pushState({}, '', `/reports/novo${search}`);
             vi.spyOn(globalThis, 'fetch').mockResolvedValue(
                 new Response(JSON.stringify(contextPayload({ periods: [{ id: 10, label: '1.º Semestre' }, { id: 11, label: '2.º Semestre', consolidated: { reference_date: '2027-06-16', href: '/h', moment: 'm-year' } }], moments })), { status: 200 }),
             );
-            const wrapper = mount(Create, { props: baseProps({ type: 'class', catalogue }) });
+            const wrapper = mount(Create, { props: baseProps({ type: 'class', catalogue, ...extra }) });
             wrappers.push(wrapper);
 
             return wrapper;
@@ -288,6 +288,17 @@ describe('reports/Create.vue — client', () => {
             expect(wrapper.get('#moment').element).toHaveProperty('value', 'm-year');
             expect(form.sections).toEqual(['class_identification', 'year_end_continuous']);
             expect(wrapper.find('#section-year_end_students').exists()).toBe(true);
+        });
+
+        it('uses the year-end selection even when a period template is preselected', async () => {
+            const template = { ulid: 't-default', name: 'Padrão', description: null, kind: 'system', kind_label: 'Lapispro', is_default: true, included: ['class_identification', 'overall_assessment'] };
+            const wrapper = mountYearEnd('?type=class&class=class-a&momento=m-year', { templates: [template], preferredTemplate: 't-default' });
+            await vi.waitFor(() => expect((created.forms[0] as unknown as { moment: string | null }).moment).toBe('m-year'));
+            const [form] = created.forms as unknown as { sections: string[]; template: string }[];
+
+            expect(form.template).toBe('t-default');
+            expect(form.sections).toEqual(['class_identification', 'year_end_continuous']);
+            expect(wrapper.find('#section-year_end_continuous').exists()).toBe(true);
         });
 
         it('ignores a «momento» that does not exist for the class', async () => {

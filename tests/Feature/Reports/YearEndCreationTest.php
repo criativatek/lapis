@@ -8,6 +8,7 @@ use App\Models\AssessmentMomentKind;
 use App\Models\Report;
 use App\Models\ReportSection;
 use App\Models\ReportStatus;
+use App\Models\ReportTemplate;
 use App\Models\ReportType;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -61,6 +62,28 @@ class YearEndCreationTest extends TestCase
     }
 
     // ---------------------------------------------------- relatório do ano
+
+    #[Test]
+    public function a_period_template_arranges_but_does_not_decide_what_a_year_end_report_prints(): void
+    {
+        $moment = $this->yearFinal();
+        $template = ReportTemplate::withoutGlobalScope('organization')->whereNull('organization_id')
+            ->where('report_type', ReportType::SchoolClass->value)->where('is_default', true)->firstOrFail();
+
+        // O modelo de sistema inclui as secções de período; a base do fim do ano manda nas inclusões.
+        $this->assertContains('overall_assessment', array_column(array_filter($template->sections(), fn (array $section): bool => (bool) ($section['included'] ?? true)), 'key'));
+
+        $rows = $this->rows($this->createDefault($moment, 'class', ['template' => $template->ulid]));
+
+        $this->assertTrue($rows['year_end_continuous']->included);
+        $this->assertFalse($rows['year_end_students']->included);
+        foreach (self::LAST_PERIOD_STATISTICS as $key) {
+            if (isset($rows[$key])) {
+                $this->assertFalse($rows[$key]->included, "{$key} não pode vir ligada por um modelo de período num relatório anual.");
+            }
+        }
+        $this->assertTrue($rows['final_synthesis']->included);
+    }
 
     #[Test]
     public function a_year_end_class_report_starts_with_the_annual_information_and_the_last_period_statistics_off(): void

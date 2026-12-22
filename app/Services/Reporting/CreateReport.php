@@ -448,7 +448,22 @@ class CreateReport
 
             // The template arranges; an explicit checklist decides what prints.
             // Letting either one win outright would throw the other away.
-            return $chosen === null ? $plan : $plan->withInclusion($chosen);
+            if ($chosen !== null) {
+                return $plan->withInclusion($chosen);
+            }
+
+            // NO FIM DO ANO, o modelo arruma mas não decide o que se imprime: os modelos foram feitos
+            // para relatórios de período e não conhecem as secções anuais. Ficam as do fim do ano.
+            if ($yearEnd) {
+                $defaults = SectionPlan::defaultFor($type, $this->capabilities, true)->entries;
+
+                return $plan->withInclusion(array_values(array_map(
+                    fn (array $entry): string => $entry['key']->value,
+                    array_filter($defaults, fn (array $entry): bool => $entry['included']),
+                )));
+            }
+
+            return $plan;
         }
 
         if ($chosen !== null) {
