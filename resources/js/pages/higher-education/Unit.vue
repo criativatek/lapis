@@ -1,17 +1,42 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Plus, Printer, Trash2 } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
-import { EXAM_STATUS_LABELS, formatDecimal, isValidDecimal, SEASON_LABELS, STATUS_LABELS, toInputText, toWire } from '@/lib/higherEducation';
+import {
+    EXAM_STATUS_LABELS,
+    formatDecimal,
+    hasAtMostTwoDecimals,
+    isValidDecimal,
+    newOperationId,
+    sameDecimal,
+    SEASON_LABELS,
+    STATUS_LABELS,
+    toInputText,
+    toWire,
+} from '@/lib/higherEducation';
 
 export type RegimeComponent = {
     ulid: string;
@@ -24,6 +49,7 @@ export type RegimeComponent = {
 };
 
 export type Regime = {
+    revision: number;
     global_minimum: string;
     improvement_max: string;
     exam_minimum: string;
@@ -33,27 +59,86 @@ export type Regime = {
     components: RegimeComponent[];
 };
 
-export type ScoreCell = { score: string | null; status: 'recorded' | 'absent' | 'alternative'; portfolio_points: string | null };
-export type ExamAttempt = { ulid: string; season: 'normal' | 'appeal' | 'special'; taken_on: string | null; score: string | null; status: 'recorded' | 'absent' };
+export type ScoreCell = {
+    score: string | null;
+    status: 'recorded' | 'absent' | 'alternative';
+    portfolio_points: string | null;
+};
+export type ExamAttempt = {
+    ulid: string;
+    season: 'normal' | 'appeal' | 'special';
+    taken_on: string | null;
+    score: string | null;
+    status: 'recorded' | 'absent';
+};
 
 export type StudentResult = {
     enrollment: string;
     name: string;
     number: string | null;
-    components: { ulid: string; label: string; score: string | null; normalized: string | null; status: string | null; meets_minimum: boolean | null }[];
+    components: {
+        ulid: string;
+        label: string;
+        score: string | null;
+        normalized: string | null;
+        status: string | null;
+        meets_minimum: boolean | null;
+    }[];
     average: string | null;
     improvement: string | null;
     adjusted: string | null;
     periodic_state: 'approved' | 'open' | 'open_below_global' | 'exam_required';
     reasons: ('absent' | 'component_minimum' | 'global_minimum')[];
     periodic_final: number | null;
-    exam_attempts: { ulid: string; season: string; score: string | null; normalized: string | null; status: string; meets: boolean; rounded: number | null }[];
-    exam_state: 'not_needed' | 'not_applicable_yet' | 'pending' | 'approved' | 'not_approved' | 'teacher_decision';
+    exam_attempts: {
+        ulid: string;
+        season: string;
+        score: string | null;
+        normalized: string | null;
+        status: string;
+        meets: boolean;
+        rounded: number | null;
+    }[];
+    exam_state:
+        | 'not_needed'
+        | 'not_applicable_yet'
+        | 'pending'
+        | 'approved'
+        | 'not_approved'
+        | 'teacher_decision';
     simulated_final: number | null;
 };
 
+export type HistoryEntry = {
+    action: string;
+    previous_status: string | null;
+    previous_value: string | null;
+    previous_portfolio_points: string | null;
+    new_status: string | null;
+    new_value: string | null;
+    new_portfolio_points: string | null;
+    max_score: string | null;
+    justification: string | null;
+    by: string | null;
+    at: string;
+};
+
+export type Revisions = {
+    regime: number | null;
+    scores: Record<string, Record<string, number>>;
+    improvements: Record<string, number>;
+    exams: Record<string, number>;
+};
+
 export type Props = {
-    unit: { ulid: string; name: string; code: string; label: string; year_label: string; institution_name: string | null };
+    unit: {
+        ulid: string;
+        name: string;
+        code: string;
+        label: string;
+        year_label: string;
+        institution_name: string | null;
+    };
     regime: Regime | null;
     hasRecords: boolean;
     students: { enrollment: string; name: string; number: string | null }[];
@@ -61,6 +146,11 @@ export type Props = {
     improvements: Record<string, { value: string; justification: string }>;
     exams: Record<string, ExamAttempt[]>;
     results: StudentResult[];
+    revisions: Revisions;
+    history: {
+        scores: Record<string, Record<string, HistoryEntry[]>>;
+        improvements: Record<string, HistoryEntry[]>;
+    };
     canEdit: boolean;
 };
 
@@ -75,7 +165,10 @@ const TABS: { key: Tab; label: string }[] = [
 ];
 
 function initialTab(): Tab {
-    const requested = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('separador');
+    const requested =
+        typeof window === 'undefined'
+            ? null
+            : new URLSearchParams(window.location.search).get('separador');
     const found = TABS.find((tab) => tab.key === requested);
 
     return found ? found.key : props.regime === null ? 'regime' : 'resultados';
@@ -100,7 +193,10 @@ const base = computed(() => `/superior/unidades/${props.unit.ulid}`);
 const studentForm = useForm({ name: '', number: '' });
 
 function addStudent(): void {
-    studentForm.post(`${base.value}/estudantes`, { preserveScroll: true, onSuccess: () => studentForm.reset() });
+    studentForm.post(`${base.value}/estudantes`, {
+        preserveScroll: true,
+        onSuccess: () => studentForm.reset(),
+    });
 }
 
 /* ---------------------------------------------------------------------- Regime */
@@ -135,7 +231,14 @@ const regimeForm = useForm({
     ),
 });
 
-const regimeErrors = computed(() => regimeForm.errors as Record<string, string | undefined>);
+const regimeErrors = computed(
+    () => regimeForm.errors as Record<string, string | undefined>,
+);
+const page = usePage();
+/* Erros de pedidos que não passam pelo formulário (aplicar o modelo). */
+const pageErrors = computed(
+    () => (page.props.errors ?? {}) as Record<string, string | undefined>,
+);
 
 /*
  * O formulário nasce das props; quando o servidor devolve um regime novo (o modelo
@@ -169,7 +272,9 @@ const weightSum = computed(() => {
     const cents = regimeForm.components.reduce((sum, component) => {
         const text = component.weight.trim().replace(',', '.');
 
-        return sum + (isValidDecimal(text) ? Math.round(Number(text) * 100) : 0);
+        return (
+            sum + (isValidDecimal(text) ? Math.round(Number(text) * 100) : 0)
+        );
     }, 0);
 
     return cents / 100;
@@ -182,7 +287,15 @@ function addComponent(): void {
         return;
     }
 
-    regimeForm.components.push({ ulid: null, label: '', weight: '', minimum_value: '', minimum_base: '20', max_score: '20', allows_portfolio: false });
+    regimeForm.components.push({
+        ulid: null,
+        label: '',
+        weight: '',
+        minimum_value: '',
+        minimum_base: '20',
+        max_score: '20',
+        allows_portfolio: false,
+    });
 }
 
 function removeComponent(index: number): void {
@@ -199,12 +312,15 @@ function saveRegime(): void {
     regimeForm
         .transform((data) => ({
             ...data,
+            revision: props.regime?.revision ?? null,
             global_minimum: toWire(data.global_minimum),
             improvement_max: toWire(data.improvement_max),
             exam_minimum: toWire(data.exam_minimum),
             exam_max_score: toWire(data.exam_max_score),
             portfolio_cap: toWire(data.portfolio_cap),
-            criteria: data.criteria.map((text) => text.trim()).filter((text) => text !== ''),
+            criteria: data.criteria
+                .map((text) => text.trim())
+                .filter((text) => text !== ''),
             components: data.components.map((component) => ({
                 ...component,
                 ulid: component.ulid ?? undefined,
@@ -218,19 +334,68 @@ function saveRegime(): void {
 }
 
 function applyTemplate(): void {
-    router.post(`${base.value}/regime/modelo`, {}, { preserveScroll: true });
+    if (props.regime === null) {
+        router.post(
+            `${base.value}/regime/modelo`,
+            {},
+            { preserveScroll: true },
+        );
+
+        return;
+    }
+
+    // Nunca em silêncio: o regime desta unidade é substituído pelo do modelo.
+    if (
+        window.confirm(
+            'Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «Duas provas escritas»?',
+        )
+    ) {
+        router.post(
+            `${base.value}/regime/modelo`,
+            { replace: true, revision: props.regime.revision },
+            { preserveScroll: true },
+        );
+    }
 }
 
 /* ------------------------------------------------------------- Classificações */
 
-type CellDraft = { score: string; status: ScoreCell['status']; portfolio: string };
+type CellDraft = {
+    score: string;
+    status: ScoreCell['status'];
+    portfolio: string;
+};
 
 function cellKey(enrollment: string, component: string): string {
     return `${enrollment}|${component}`;
 }
 
 const cells = reactive<Record<string, CellDraft>>({});
-const improvementDrafts = reactive<Record<string, { value: string; justification: string }>>({});
+const improvementDrafts = reactive<
+    Record<string, { value: string; justification: string }>
+>({});
+
+function storedCell(enrollment: string, component: string): CellDraft {
+    const stored = props.scores[enrollment]?.[component];
+
+    return {
+        score: toInputText(stored?.score),
+        status: stored?.status ?? 'recorded',
+        portfolio: toInputText(stored?.portfolio_points),
+    };
+}
+
+function storedImprovement(enrollment: string): {
+    value: string;
+    justification: string;
+} {
+    const improvement = props.improvements[enrollment];
+
+    return {
+        value: toInputText(improvement?.value),
+        justification: improvement?.justification ?? '',
+    };
+}
 
 /*
  * Rascunhos da grelha: um por estudante e prova. Criam-se para o que ainda não tem
@@ -242,22 +407,15 @@ function ensureDrafts(): void {
         for (const component of props.regime?.components ?? []) {
             const key = cellKey(student.enrollment, component.ulid);
 
-            if (key in cells) {
-                continue;
+            if (!(key in cells)) {
+                cells[key] = storedCell(student.enrollment, component.ulid);
             }
-
-            const stored = props.scores[student.enrollment]?.[component.ulid];
-
-            cells[key] = {
-                score: toInputText(stored?.score),
-                status: stored?.status ?? 'recorded',
-                portfolio: toInputText(stored?.portfolio_points),
-            };
         }
 
         if (!(student.enrollment in improvementDrafts)) {
-            const improvement = props.improvements[student.enrollment];
-            improvementDrafts[student.enrollment] = { value: toInputText(improvement?.value), justification: improvement?.justification ?? '' };
+            improvementDrafts[student.enrollment] = storedImprovement(
+                student.enrollment,
+            );
         }
     }
 }
@@ -265,27 +423,246 @@ function ensureDrafts(): void {
 ensureDrafts();
 watch(() => [props.students, props.regime], ensureDrafts);
 
-type ScorePayload = { enrollment: string; component: string; score: string | null; status: string; portfolio_points: string | null };
-type ImprovementPayload = { enrollment: string; value: string | null; justification: string };
+/* Uma célula está alterada quando difere do que o servidor tem: é só isso que se envia. */
+function cellChanged(enrollment: string, component: string): boolean {
+    const draft = cells[cellKey(enrollment, component)];
 
-const gradesForm = useForm({ scores: [] as ScorePayload[], improvements: [] as ImprovementPayload[] });
-const gradesProblem = ref<string | null>(null);
+    if (!draft) {
+        return false;
+    }
 
-const gradesErrors = computed(() => Object.values(gradesForm.errors));
+    const stored = storedCell(enrollment, component);
 
-function saveGrades(): void {
-    gradesProblem.value = null;
-    const scores: ScorePayload[] = [];
+    if (draft.status !== stored.status) {
+        return true;
+    }
+
+    if (draft.status === 'absent') {
+        return false;
+    }
+
+    return (
+        !sameDecimal(draft.score, stored.score) ||
+        !sameDecimal(draft.portfolio, stored.portfolio)
+    );
+}
+
+function improvementChanged(enrollment: string): boolean {
+    const draft = improvementDrafts[enrollment];
+
+    if (!draft) {
+        return false;
+    }
+
+    const stored = storedImprovement(enrollment);
+
+    if (draft.value.trim() === '' && stored.value === '') {
+        return false;
+    }
+
+    return (
+        !sameDecimal(draft.value, stored.value) ||
+        draft.justification.trim() !== stored.justification
+    );
+}
+
+const pendingChanges = computed(() => {
+    let count = 0;
 
     for (const student of props.students) {
         for (const component of props.regime?.components ?? []) {
-            const cell = cells[cellKey(student.enrollment, component.ulid)];
+            count += cellChanged(student.enrollment, component.ulid) ? 1 : 0;
+        }
 
-            if (!cell) {
+        count += improvementChanged(student.enrollment) ? 1 : 0;
+    }
+
+    return count;
+});
+
+/* Ninguém perde notas por fechar a página sem querer. */
+function warnBeforeLeaving(event: BeforeUnloadEvent): void {
+    if (pendingChanges.value > 0) {
+        event.preventDefault();
+    }
+}
+
+onMounted(() => window.addEventListener('beforeunload', warnBeforeLeaving));
+onBeforeUnmount(() =>
+    window.removeEventListener('beforeunload', warnBeforeLeaving),
+);
+
+type ScorePayload = {
+    enrollment: string;
+    component: string;
+    score: string | null;
+    status: string;
+    portfolio_points: string | null;
+    revision: number | null;
+};
+type ImprovementPayload = {
+    enrollment: string;
+    value: string | null;
+    justification: string;
+    revision: number | null;
+};
+
+const gradesForm = useForm({
+    scores: [] as ScorePayload[],
+    improvements: [] as ImprovementPayload[],
+    operation: '',
+});
+const gradesProblem = ref<string | null>(null);
+const gradesSaved = ref<string | null>(null);
+
+const gradesErrors = computed(() => Object.values(gradesForm.errors));
+const gradeErrorBag = computed(
+    () => gradesForm.errors as Record<string, string | undefined>,
+);
+
+function cellError(enrollment: string, component: string): string | undefined {
+    return (
+        gradeErrorBag.value[`conflicts.scores.${enrollment}.${component}`] ??
+        gradeErrorBag.value[`scores.${enrollment}.${component}`]
+    );
+}
+
+function cellInConflict(enrollment: string, component: string): boolean {
+    return (
+        gradeErrorBag.value[`conflicts.scores.${enrollment}.${component}`] !==
+        undefined
+    );
+}
+
+function improvementError(enrollment: string): string | undefined {
+    return (
+        gradeErrorBag.value[`conflicts.improvements.${enrollment}`] ??
+        gradeErrorBag.value[`improvements.${enrollment}`]
+    );
+}
+
+const conflictCount = computed(
+    () =>
+        Object.keys(gradeErrorBag.value).filter((key) =>
+            key.startsWith('conflicts.'),
+        ).length,
+);
+
+/* Num conflito, a docente escolhe: ficar com o valor guardado noutra janela, ou voltar a guardar o seu. */
+function useStoredScore(enrollment: string, component: string): void {
+    cells[cellKey(enrollment, component)] = storedCell(enrollment, component);
+    gradesForm.clearErrors(
+        `conflicts.scores.${enrollment}.${component}` as never,
+    );
+}
+
+function useStoredImprovement(enrollment: string): void {
+    improvementDrafts[enrollment] = storedImprovement(enrollment);
+    gradesForm.clearErrors(`conflicts.improvements.${enrollment}` as never);
+}
+
+function cellHistory(enrollment: string, component: string): HistoryEntry[] {
+    return props.history.scores[enrollment]?.[component] ?? [];
+}
+
+/* A nota que a falta tirou: o histórico guarda-a, e anular a falta pode repô-la. */
+function scoreBeforeAbsence(
+    enrollment: string,
+    component: string,
+): string | null {
+    const entry = cellHistory(enrollment, component).find(
+        (item) => item.action === 'marked_absent',
+    );
+
+    return entry?.previous_value ?? null;
+}
+
+function changeStatus(
+    enrollment: string,
+    component: string,
+    next: ScoreCell['status'],
+): void {
+    const draft = cells[cellKey(enrollment, component)];
+
+    if (!draft) {
+        return;
+    }
+
+    if (next === 'absent' && draft.score.trim() !== '') {
+        const confirmed = window.confirm(
+            `Marcar falta? A nota ${draft.score.trim()} sai desta prova, mas fica no histórico e pode ser reposta.`,
+        );
+
+        if (!confirmed) {
+            return;
+        }
+
+        draft.score = '';
+        draft.portfolio = '';
+    }
+
+    if (
+        draft.status === 'absent' &&
+        next !== 'absent' &&
+        draft.score.trim() === ''
+    ) {
+        const previous = scoreBeforeAbsence(enrollment, component);
+
+        if (
+            previous !== null &&
+            window.confirm(
+                `Repor a nota anterior (${formatDecimal(previous)})?`,
+            )
+        ) {
+            draft.score = toInputText(previous);
+        }
+    }
+
+    draft.status = next;
+}
+
+function historyLine(entry: HistoryEntry): string {
+    const describe = (status: string | null, value: string | null): string => {
+        if (status === 'absent') {
+            return 'falta';
+        }
+
+        if (value === null) {
+            return 'sem classificação';
+        }
+
+        return formatDecimal(value);
+    };
+    const when = new Date(entry.at).toLocaleString('pt-PT', {
+        dateStyle: 'short',
+        timeStyle: 'short',
+    });
+    const scale = entry.max_score
+        ? ` (em ${formatDecimal(entry.max_score)})`
+        : '';
+
+    return `${when} · ${entry.by ?? '—'} · ${describe(entry.previous_status, entry.previous_value)} → ${describe(entry.new_status, entry.new_value)}${scale}`;
+}
+
+function saveGrades(): void {
+    gradesProblem.value = null;
+    gradesSaved.value = null;
+    const scores: ScorePayload[] = [];
+    const sentKeys: string[] = [];
+
+    for (const student of props.students) {
+        for (const component of props.regime?.components ?? []) {
+            if (!cellChanged(student.enrollment, component.ulid)) {
                 continue;
             }
 
-            const texts = [cell.score, cell.portfolio].filter((text) => text.trim() !== '');
+            const cell = cells[cellKey(student.enrollment, component.ulid)];
+            const texts =
+                cell.status === 'absent'
+                    ? []
+                    : [cell.score, cell.portfolio].filter(
+                          (text) => text.trim() !== '',
+                      );
 
             if (texts.some((text) => !isValidDecimal(text))) {
                 gradesProblem.value = `Há um valor que não é um número (${student.name} — ${component.label}). Use algarismos, com vírgula ou ponto.`;
@@ -293,58 +670,123 @@ function saveGrades(): void {
                 return;
             }
 
+            if (texts.some((text) => !hasAtMostTwoDecimals(text))) {
+                gradesProblem.value = `Use no máximo duas casas decimais (${student.name} — ${component.label}).`;
+
+                return;
+            }
+
+            sentKeys.push(cellKey(student.enrollment, component.ulid));
             scores.push({
                 enrollment: student.enrollment,
                 component: component.ulid,
                 score: cell.status === 'absent' ? null : toWire(cell.score),
                 status: cell.status,
-                portfolio_points: component.allows_portfolio && cell.status !== 'absent' ? toWire(cell.portfolio) : null,
+                portfolio_points:
+                    component.allows_portfolio && cell.status !== 'absent'
+                        ? toWire(cell.portfolio)
+                        : null,
+                revision:
+                    props.revisions.scores[student.enrollment]?.[
+                        component.ulid
+                    ] ?? null,
             });
         }
     }
 
     const improvements: ImprovementPayload[] = [];
+    const sentImprovements: string[] = [];
 
     for (const student of props.students) {
-        const draft = improvementDrafts[student.enrollment];
-
-        if (!draft) {
+        if (!improvementChanged(student.enrollment)) {
             continue;
         }
 
-        if (draft.value.trim() !== '' && !isValidDecimal(draft.value)) {
-            gradesProblem.value = `A melhoria de ${student.name} não é um número.`;
+        const draft = improvementDrafts[student.enrollment];
+
+        if (
+            draft.value.trim() !== '' &&
+            (!isValidDecimal(draft.value) || !hasAtMostTwoDecimals(draft.value))
+        ) {
+            gradesProblem.value = `O acréscimo de melhoria de ${student.name} tem de ser um número com no máximo duas casas decimais.`;
 
             return;
         }
 
         if (draft.value.trim() !== '' && draft.justification.trim() === '') {
-            gradesProblem.value = `Indique a justificação da melhoria de ${student.name}.`;
+            gradesProblem.value = `Indique a justificação do acréscimo de melhoria de ${student.name}.`;
 
             return;
         }
 
-        if (draft.value.trim() !== '' || props.improvements[student.enrollment]) {
-            improvements.push({ enrollment: student.enrollment, value: toWire(draft.value), justification: draft.justification.trim() });
-        }
+        sentImprovements.push(student.enrollment);
+        improvements.push({
+            enrollment: student.enrollment,
+            value: toWire(draft.value),
+            justification: draft.justification.trim(),
+            revision: props.revisions.improvements[student.enrollment] ?? null,
+        });
     }
 
+    if (scores.length === 0 && improvements.length === 0) {
+        gradesProblem.value = 'Não há alterações por guardar.';
+
+        return;
+    }
+
+    const operation = newOperationId();
+
     gradesForm
-        .transform(() => ({ scores, improvements }))
-        .put(`${base.value}/classificacoes`, { preserveScroll: true });
+        .transform(() => ({ scores, improvements, operation }))
+        .put(`${base.value}/classificacoes`, {
+            preserveScroll: true,
+            // O que foi gravado passa a mostrar o valor do servidor; o resto fica como estava.
+            onSuccess: () => {
+                for (const key of sentKeys) {
+                    const [enrollment, component] = key.split('|');
+                    cells[key] = storedCell(enrollment, component);
+                }
+
+                for (const enrollment of sentImprovements) {
+                    improvementDrafts[enrollment] =
+                        storedImprovement(enrollment);
+                }
+
+                gradesSaved.value = `Guardado: ${sentKeys.length + sentImprovements.length} ${sentKeys.length + sentImprovements.length === 1 ? 'alteração' : 'alterações'}.`;
+            },
+            // Num erro ou conflito nada foi gravado, e o que a docente escreveu continua na grelha.
+            onError: () => {
+                gradesProblem.value =
+                    conflictCount.value > 0
+                        ? 'Nada foi gravado: há valores alterados noutra janela. Veja as células assinaladas.'
+                        : 'Nada foi gravado. Corrija os valores assinalados.';
+            },
+        });
 }
 
 /* ---------------------------------------------------------------------- Exames */
 
 const examOpen = ref(false);
 const examEditing = ref<ExamAttempt | null>(null);
-const examForm = useForm({ enrollment: '', season: 'normal', taken_on: '', score: '', status: 'recorded' });
+const examForm = useForm({
+    enrollment: '',
+    season: 'normal',
+    taken_on: '',
+    score: '',
+    status: 'recorded',
+});
 
 function studentName(enrollment: string): string {
-    return props.students.find((student) => student.enrollment === enrollment)?.name ?? '';
+    return (
+        props.students.find((student) => student.enrollment === enrollment)
+            ?.name ?? ''
+    );
 }
 
-function openExam(enrollment: string, attempt: ExamAttempt | null = null): void {
+function openExam(
+    enrollment: string,
+    attempt: ExamAttempt | null = null,
+): void {
     examEditing.value = attempt;
     examForm.clearErrors();
     examForm.enrollment = enrollment;
@@ -357,20 +799,37 @@ function openExam(enrollment: string, attempt: ExamAttempt | null = null): void 
 
 function saveExam(): void {
     if (examForm.score.trim() !== '' && !isValidDecimal(examForm.score)) {
-        examForm.setError('score', 'A nota tem de ser um número, com vírgula ou ponto.');
+        examForm.setError(
+            'score',
+            'A nota tem de ser um número, com vírgula ou ponto.',
+        );
 
         return;
     }
 
-    const options = { preserveScroll: true, onSuccess: () => (examOpen.value = false) };
+    const options = {
+        preserveScroll: true,
+        onSuccess: () => (examOpen.value = false),
+    };
 
     if (examEditing.value) {
         examForm
-            .transform((data) => ({ taken_on: data.taken_on || null, score: data.status === 'absent' ? null : toWire(data.score), status: data.status }))
+            .transform((data) => ({
+                taken_on: data.taken_on || null,
+                score: data.status === 'absent' ? null : toWire(data.score),
+                status: data.status,
+                revision:
+                    props.revisions.exams[examEditing.value?.ulid ?? ''] ??
+                    null,
+            }))
             .put(`/superior/exames/${examEditing.value.ulid}`, options);
     } else {
         examForm
-            .transform((data) => ({ ...data, taken_on: data.taken_on || null, score: data.status === 'absent' ? null : toWire(data.score) }))
+            .transform((data) => ({
+                ...data,
+                taken_on: data.taken_on || null,
+                score: data.status === 'absent' ? null : toWire(data.score),
+            }))
             .post(`${base.value}/exames`, options);
     }
 }
@@ -394,7 +853,9 @@ const EXAM_LABELS: Record<StudentResult['exam_state'], string> = {
 };
 
 function periodicText(result: StudentResult): string {
-    return result.periodic_state === 'approved' ? `Aprovado — ${result.periodic_final ?? ''}` : PERIODIC_LABELS[result.periodic_state];
+    return result.periodic_state === 'approved'
+        ? `Aprovado — ${result.periodic_final ?? ''}`
+        : PERIODIC_LABELS[result.periodic_state];
 }
 
 function reasonText(reason: StudentResult['reasons'][number]): string {
@@ -419,12 +880,23 @@ function printPage(): void {
 
     <div class="mx-auto w-full max-w-6xl space-y-4 p-4">
         <p class="print:hidden">
-            <Link href="/superior" class="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">← Ensino Superior</Link>
+            <Link
+                href="/superior"
+                class="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline"
+                >← Ensino Superior</Link
+            >
         </p>
 
-        <PageHeader :title="unit.name" :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`" />
+        <PageHeader
+            :title="unit.name"
+            :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`"
+        />
 
-        <div class="flex flex-wrap gap-2 print:hidden" role="tablist" aria-label="Secções da unidade curricular">
+        <div
+            class="flex flex-wrap gap-2 print:hidden"
+            role="tablist"
+            aria-label="Secções da unidade curricular"
+        >
             <Button
                 v-for="item in TABS"
                 :id="`tab-${item.key}`"
@@ -443,8 +915,18 @@ function printPage(): void {
         </div>
 
         <!-- Estudantes -->
-        <section v-if="tab === 'estudantes'" id="panel-estudantes" role="tabpanel" aria-labelledby="tab-estudantes" class="space-y-4">
-            <EmptyState v-if="students.length === 0" title="Ainda não há estudantes nesta unidade curricular." description="Adicione o primeiro abaixo: basta o nome." />
+        <section
+            v-if="tab === 'estudantes'"
+            id="panel-estudantes"
+            role="tabpanel"
+            aria-labelledby="tab-estudantes"
+            class="space-y-4"
+        >
+            <EmptyState
+                v-if="students.length === 0"
+                title="Ainda não há estudantes nesta unidade curricular."
+                description="Adicione o primeiro abaixo: basta o nome."
+            />
             <TableShell v-else>
                 <template #head>
                     <tr>
@@ -454,235 +936,993 @@ function printPage(): void {
                 </template>
                 <template #body>
                     <tr v-for="student in students" :key="student.enrollment">
-                        <td class="px-4 py-3 text-muted-foreground">{{ student.number ?? '—' }}</td>
-                        <td class="px-4 py-3 font-medium">{{ student.name }}</td>
+                        <td class="px-4 py-3 text-muted-foreground">
+                            {{ student.number ?? '—' }}
+                        </td>
+                        <td class="px-4 py-3 font-medium">
+                            {{ student.name }}
+                        </td>
                     </tr>
                 </template>
             </TableShell>
 
-            <form v-if="canEdit" class="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end" @submit.prevent="addStudent">
+            <form
+                v-if="canEdit"
+                class="grid gap-3 rounded-xl border border-border p-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
+                @submit.prevent="addStudent"
+            >
                 <div class="grid gap-2">
                     <Label for="student-name">Nome do estudante</Label>
-                    <Input id="student-name" v-model="studentForm.name" maxlength="120" required />
+                    <Input
+                        id="student-name"
+                        v-model="studentForm.name"
+                        maxlength="120"
+                        required
+                    />
                     <InputError :message="studentForm.errors.name" />
                 </div>
                 <div class="grid gap-2">
                     <Label for="student-number">Número (opcional)</Label>
-                    <Input id="student-number" v-model="studentForm.number" maxlength="30" />
+                    <Input
+                        id="student-number"
+                        v-model="studentForm.number"
+                        maxlength="30"
+                    />
                     <InputError :message="studentForm.errors.number" />
                 </div>
-                <Button type="submit" class="min-h-11" :disabled="studentForm.processing"><Plus class="size-4" /> Adicionar estudante</Button>
+                <Button
+                    type="submit"
+                    class="min-h-11"
+                    :disabled="studentForm.processing"
+                    ><Plus class="size-4" /> Adicionar estudante</Button
+                >
             </form>
         </section>
 
         <!-- Regime -->
-        <section v-if="tab === 'regime'" id="panel-regime" role="tabpanel" aria-labelledby="tab-regime" class="space-y-4">
+        <section
+            v-if="tab === 'regime'"
+            id="panel-regime"
+            role="tabpanel"
+            aria-labelledby="tab-regime"
+            class="space-y-4"
+        >
             <div v-if="regime === null" class="space-y-3">
-                <EmptyState title="O regime de avaliação ainda não está definido." description="O regime diz quantas provas há, quanto vale cada uma e a partir de que nota se cumpre o mínimo. Pode começar por um modelo e ajustá-lo depois.">
+                <EmptyState
+                    title="O regime de avaliação ainda não está definido."
+                    description="O regime diz quantas provas há, quanto vale cada uma e a partir de que nota se cumpre o mínimo. Pode começar por um modelo e ajustá-lo depois."
+                >
                     <template v-if="canEdit" #action>
-                        <Button class="min-h-11" data-test="apply-template" @click="applyTemplate">Usar o modelo "Duas provas escritas"</Button>
+                        <Button
+                            class="min-h-11"
+                            data-test="apply-template"
+                            @click="applyTemplate"
+                            >Usar o modelo "Duas provas escritas"</Button
+                        >
                     </template>
                 </EmptyState>
+                <InputError
+                    :message="
+                        pageErrors.template ??
+                        pageErrors.regime ??
+                        pageErrors.components
+                    "
+                    class="text-center"
+                />
                 <p class="text-center text-sm text-muted-foreground">
-                    O modelo: duas provas escritas de 50 % cada, mínimo de 8 em 20 em cada prova, nota global mínima de 9,5, melhoria até 1,5 valores e exame com mínimo de 9,5.
+                    O modelo: duas provas escritas de 50 % cada, mínimo de 8 em
+                    20 em cada prova, nota global mínima de 9,5, melhoria até
+                    1,5 valores e exame com mínimo de 9,5.
                 </p>
             </div>
 
             <form v-else class="space-y-5" @submit.prevent="saveRegime">
-                <p v-if="hasRecords" class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100" data-test="records-warning" role="note">
-                    Já há classificações registadas. Só pode alterar textos (designações das provas e critérios): provas, pesos e mínimos ficam bloqueados para não alterar resultados já calculados.
+                <p
+                    v-if="hasRecords"
+                    class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                    data-test="records-warning"
+                    role="note"
+                >
+                    Já há classificações registadas. Só pode alterar textos
+                    (designações das provas e critérios): provas, pesos e
+                    mínimos ficam bloqueados para não alterar resultados já
+                    calculados.
                 </p>
 
                 <fieldset class="space-y-3">
                     <legend class="text-sm font-semibold">Provas</legend>
-                    <div v-for="(component, index) in regimeForm.components" :key="component.ulid ?? `new-${index}`" class="space-y-3 rounded-xl border border-border p-4">
+                    <div
+                        v-for="(component, index) in regimeForm.components"
+                        :key="component.ulid ?? `new-${index}`"
+                        class="space-y-3 rounded-xl border border-border p-4"
+                    >
                         <div class="grid gap-3 sm:grid-cols-[1fr_8rem]">
                             <div class="grid gap-2">
-                                <Label :for="`c-label-${index}`">Designação da prova</Label>
-                                <Input :id="`c-label-${index}`" v-model="component.label" maxlength="120" required :disabled="!canEdit" />
-                                <InputError :message="regimeErrors[`components.${index}.label`]" />
+                                <Label :for="`c-label-${index}`"
+                                    >Designação da prova</Label
+                                >
+                                <Input
+                                    :id="`c-label-${index}`"
+                                    v-model="component.label"
+                                    maxlength="120"
+                                    required
+                                    :disabled="!canEdit"
+                                />
+                                <InputError
+                                    :message="
+                                        regimeErrors[
+                                            `components.${index}.label`
+                                        ]
+                                    "
+                                />
                             </div>
                             <div class="grid gap-2">
-                                <Label :for="`c-weight-${index}`">Peso (%)</Label>
-                                <Input :id="`c-weight-${index}`" v-model="component.weight" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                                <InputError :message="regimeErrors[`components.${index}.weight`]" />
+                                <Label :for="`c-weight-${index}`"
+                                    >Peso (%)</Label
+                                >
+                                <Input
+                                    :id="`c-weight-${index}`"
+                                    v-model="component.weight"
+                                    inputmode="decimal"
+                                    required
+                                    :disabled="!canEdit || hasRecords"
+                                />
+                                <InputError
+                                    :message="
+                                        regimeErrors[
+                                            `components.${index}.weight`
+                                        ]
+                                    "
+                                />
                             </div>
                         </div>
                         <div class="grid gap-3 sm:grid-cols-3">
                             <div class="grid gap-2">
-                                <Label :for="`c-min-${index}`">Mínimo exigido (vazio = sem mínimo)</Label>
-                                <Input :id="`c-min-${index}`" v-model="component.minimum_value" inputmode="decimal" :disabled="!canEdit || hasRecords" />
-                                <InputError :message="regimeErrors[`components.${index}.minimum_value`]" />
+                                <Label :for="`c-min-${index}`"
+                                    >Mínimo exigido (vazio = sem mínimo)</Label
+                                >
+                                <Input
+                                    :id="`c-min-${index}`"
+                                    v-model="component.minimum_value"
+                                    inputmode="decimal"
+                                    :disabled="!canEdit || hasRecords"
+                                />
+                                <InputError
+                                    :message="
+                                        regimeErrors[
+                                            `components.${index}.minimum_value`
+                                        ]
+                                    "
+                                />
                             </div>
                             <div class="grid gap-2">
-                                <Label :for="`c-base-${index}`">em (escala do mínimo)</Label>
-                                <Input :id="`c-base-${index}`" v-model="component.minimum_base" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                                <InputError :message="regimeErrors[`components.${index}.minimum_base`]" />
+                                <Label :for="`c-base-${index}`"
+                                    >em (escala do mínimo)</Label
+                                >
+                                <Input
+                                    :id="`c-base-${index}`"
+                                    v-model="component.minimum_base"
+                                    inputmode="decimal"
+                                    required
+                                    :disabled="!canEdit || hasRecords"
+                                />
+                                <InputError
+                                    :message="
+                                        regimeErrors[
+                                            `components.${index}.minimum_base`
+                                        ]
+                                    "
+                                />
                             </div>
                             <div class="grid gap-2">
-                                <Label :for="`c-max-${index}`">Cotação máxima da prova</Label>
-                                <Input :id="`c-max-${index}`" v-model="component.max_score" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                                <InputError :message="regimeErrors[`components.${index}.max_score`]" />
+                                <Label :for="`c-max-${index}`"
+                                    >Cotação máxima da prova</Label
+                                >
+                                <Input
+                                    :id="`c-max-${index}`"
+                                    v-model="component.max_score"
+                                    inputmode="decimal"
+                                    required
+                                    :disabled="!canEdit || hasRecords"
+                                />
+                                <InputError
+                                    :message="
+                                        regimeErrors[
+                                            `components.${index}.max_score`
+                                        ]
+                                    "
+                                />
                             </div>
                         </div>
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <label class="inline-flex min-h-11 items-center gap-2 text-sm">
-                                <input v-model="component.allows_portfolio" type="checkbox" class="size-4" :disabled="!canEdit || hasRecords" />
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <label
+                                class="inline-flex min-h-11 items-center gap-2 text-sm"
+                            >
+                                <input
+                                    v-model="component.allows_portfolio"
+                                    type="checkbox"
+                                    class="size-4"
+                                    :disabled="!canEdit || hasRecords"
+                                />
                                 Admite pontos de carteira
                             </label>
-                            <Button v-if="canEdit && !hasRecords && regimeForm.components.length > 1" type="button" variant="ghost" size="sm" class="min-h-11" :aria-label="`Remover a prova ${component.label || index + 1}`" @click="removeComponent(index)">
+                            <Button
+                                v-if="
+                                    canEdit &&
+                                    !hasRecords &&
+                                    regimeForm.components.length > 1
+                                "
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11"
+                                :aria-label="`Remover a prova ${component.label || index + 1}`"
+                                @click="removeComponent(index)"
+                            >
                                 <Trash2 class="size-4" /> Remover
                             </Button>
                         </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3">
-                        <Button v-if="canEdit && !hasRecords && regimeForm.components.length < 6" type="button" variant="outline" class="min-h-11" @click="addComponent">
+                        <Button
+                            v-if="
+                                canEdit &&
+                                !hasRecords &&
+                                regimeForm.components.length < 6
+                            "
+                            type="button"
+                            variant="outline"
+                            class="min-h-11"
+                            @click="addComponent"
+                        >
                             <Plus class="size-4" /> Adicionar prova
                         </Button>
-                        <p class="text-sm" :class="weightSumOk ? 'text-muted-foreground' : 'font-medium text-destructive'" data-test="weight-sum" aria-live="polite">
-                            Soma dos pesos: {{ formatDecimal(weightSum.toFixed(2)) }} % <template v-if="!weightSumOk">— tem de ser 100 %</template>
+                        <p
+                            class="text-sm"
+                            :class="
+                                weightSumOk
+                                    ? 'text-muted-foreground'
+                                    : 'font-medium text-destructive'
+                            "
+                            data-test="weight-sum"
+                            aria-live="polite"
+                        >
+                            Soma dos pesos:
+                            {{ formatDecimal(weightSum.toFixed(2)) }} %
+                            <template v-if="!weightSumOk"
+                                >— tem de ser 100 %</template
+                            >
                         </p>
                     </div>
                     <InputError :message="regimeForm.errors.components" />
                 </fieldset>
 
                 <fieldset class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <legend class="mb-2 text-sm font-semibold">Mínimos e limites</legend>
+                    <legend class="mb-2 text-sm font-semibold">
+                        Mínimos e limites
+                    </legend>
                     <div class="grid gap-2">
-                        <Label for="r-global">Média mínima para aprovar (valores)</Label>
-                        <Input id="r-global" v-model="regimeForm.global_minimum" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                        <InputError :message="regimeForm.errors.global_minimum" />
+                        <Label for="r-global"
+                            >Média mínima para aprovar (valores)</Label
+                        >
+                        <Input
+                            id="r-global"
+                            v-model="regimeForm.global_minimum"
+                            inputmode="decimal"
+                            required
+                            :disabled="!canEdit || hasRecords"
+                        />
+                        <InputError
+                            :message="regimeForm.errors.global_minimum"
+                        />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="r-improvement">Melhoria máxima (valores)</Label>
-                        <Input id="r-improvement" v-model="regimeForm.improvement_max" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                        <InputError :message="regimeForm.errors.improvement_max" />
+                        <Label for="r-improvement"
+                            >Melhoria máxima (valores)</Label
+                        >
+                        <Input
+                            id="r-improvement"
+                            v-model="regimeForm.improvement_max"
+                            inputmode="decimal"
+                            required
+                            :disabled="!canEdit || hasRecords"
+                        />
+                        <InputError
+                            :message="regimeForm.errors.improvement_max"
+                        />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="r-portfolio">Máximo da carteira (valores, vazio = sem)</Label>
-                        <Input id="r-portfolio" v-model="regimeForm.portfolio_cap" inputmode="decimal" :disabled="!canEdit || hasRecords" />
-                        <InputError :message="regimeForm.errors.portfolio_cap" />
+                        <Label for="r-portfolio"
+                            >Máximo da carteira (valores, vazio = sem)</Label
+                        >
+                        <Input
+                            id="r-portfolio"
+                            v-model="regimeForm.portfolio_cap"
+                            inputmode="decimal"
+                            :disabled="!canEdit || hasRecords"
+                        />
+                        <InputError
+                            :message="regimeForm.errors.portfolio_cap"
+                        />
                     </div>
                     <div class="grid gap-2">
-                        <Label for="r-exam-min">Nota mínima no exame (em 20)</Label>
-                        <Input id="r-exam-min" v-model="regimeForm.exam_minimum" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
+                        <Label for="r-exam-min"
+                            >Nota mínima no exame (em 20)</Label
+                        >
+                        <Input
+                            id="r-exam-min"
+                            v-model="regimeForm.exam_minimum"
+                            inputmode="decimal"
+                            required
+                            :disabled="!canEdit || hasRecords"
+                        />
                         <InputError :message="regimeForm.errors.exam_minimum" />
                     </div>
                     <div class="grid gap-2">
                         <Label for="r-exam-max">Cotação máxima do exame</Label>
-                        <Input id="r-exam-max" v-model="regimeForm.exam_max_score" inputmode="decimal" required :disabled="!canEdit || hasRecords" />
-                        <InputError :message="regimeForm.errors.exam_max_score" />
+                        <Input
+                            id="r-exam-max"
+                            v-model="regimeForm.exam_max_score"
+                            inputmode="decimal"
+                            required
+                            :disabled="!canEdit || hasRecords"
+                        />
+                        <InputError
+                            :message="regimeForm.errors.exam_max_score"
+                        />
                     </div>
                 </fieldset>
 
                 <fieldset class="space-y-2">
-                    <legend class="text-sm font-semibold">Critérios pedagógicos</legend>
-                    <p class="text-xs text-muted-foreground">Sem ponderação — servem para o feedback aos estudantes.</p>
-                    <div v-for="(_, index) in regimeForm.criteria" :key="index" class="flex items-start gap-2">
+                    <legend class="text-sm font-semibold">
+                        Critérios pedagógicos
+                    </legend>
+                    <p class="text-xs text-muted-foreground">
+                        Sem ponderação — servem para o feedback aos estudantes.
+                    </p>
+                    <div
+                        v-for="(_, index) in regimeForm.criteria"
+                        :key="index"
+                        class="flex items-start gap-2"
+                    >
                         <div class="grid flex-1 gap-1">
-                            <Label :for="`criterion-${index}`" class="sr-only">Critério {{ index + 1 }}</Label>
-                            <Input :id="`criterion-${index}`" v-model="regimeForm.criteria[index]" maxlength="200" :disabled="!canEdit" />
-                            <InputError :message="regimeErrors[`criteria.${index}`]" />
+                            <Label :for="`criterion-${index}`" class="sr-only"
+                                >Critério {{ index + 1 }}</Label
+                            >
+                            <Input
+                                :id="`criterion-${index}`"
+                                v-model="regimeForm.criteria[index]"
+                                maxlength="200"
+                                :disabled="!canEdit"
+                            />
+                            <InputError
+                                :message="regimeErrors[`criteria.${index}`]"
+                            />
                         </div>
-                        <Button v-if="canEdit" type="button" variant="ghost" size="icon" class="size-11" :aria-label="`Remover o critério ${index + 1}`" @click="regimeForm.criteria.splice(index, 1)">
+                        <Button
+                            v-if="canEdit"
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            class="size-11"
+                            :aria-label="`Remover o critério ${index + 1}`"
+                            @click="regimeForm.criteria.splice(index, 1)"
+                        >
                             <Trash2 class="size-4" />
                         </Button>
                     </div>
-                    <Button v-if="canEdit && regimeForm.criteria.length < 10" type="button" variant="outline" class="min-h-11" @click="addCriterion"><Plus class="size-4" /> Adicionar critério</Button>
+                    <Button
+                        v-if="canEdit && regimeForm.criteria.length < 10"
+                        type="button"
+                        variant="outline"
+                        class="min-h-11"
+                        @click="addCriterion"
+                        ><Plus class="size-4" /> Adicionar critério</Button
+                    >
                 </fieldset>
 
-                <div v-if="canEdit">
-                    <Button type="submit" class="min-h-11" :disabled="regimeForm.processing">Guardar regime</Button>
+                <div v-if="canEdit" class="space-y-2">
+                    <InputError
+                        :message="regimeErrors.regime"
+                        data-test="regime-conflict"
+                    />
+                    <Button
+                        type="submit"
+                        class="min-h-11"
+                        :disabled="regimeForm.processing"
+                        >Guardar regime</Button
+                    >
                 </div>
             </form>
         </section>
 
         <!-- Classificações -->
-        <section v-if="tab === 'classificacoes'" id="panel-classificacoes" role="tabpanel" aria-labelledby="tab-classificacoes" class="space-y-6">
-            <EmptyState v-if="regime === null" title="Defina primeiro o regime de avaliação." description="Sem provas definidas não há onde lançar notas.">
-                <template #action><Button class="min-h-11" @click="selectTab('regime')">Ir para o regime</Button></template>
+        <section
+            v-if="tab === 'classificacoes'"
+            id="panel-classificacoes"
+            role="tabpanel"
+            aria-labelledby="tab-classificacoes"
+            class="space-y-6"
+        >
+            <EmptyState
+                v-if="regime === null"
+                title="Defina primeiro o regime de avaliação."
+                description="Sem provas definidas não há onde lançar notas."
+            >
+                <template #action
+                    ><Button class="min-h-11" @click="selectTab('regime')"
+                        >Ir para o regime</Button
+                    ></template
+                >
             </EmptyState>
-            <EmptyState v-else-if="students.length === 0" title="Ainda não há estudantes." description="Adicione os estudantes no separador «Estudantes».">
-                <template #action><Button class="min-h-11" @click="selectTab('estudantes')">Ir para os estudantes</Button></template>
+            <EmptyState
+                v-else-if="students.length === 0"
+                title="Ainda não há estudantes."
+                description="Adicione os estudantes no separador «Estudantes»."
+            >
+                <template #action
+                    ><Button class="min-h-11" @click="selectTab('estudantes')"
+                        >Ir para os estudantes</Button
+                    ></template
+                >
             </EmptyState>
 
             <template v-else>
                 <form class="space-y-3" @submit.prevent="saveGrades">
-                    <p class="text-sm text-muted-foreground">Escreva as notas com vírgula ou ponto. Uma caixa vazia quer dizer «por lançar», não zero.</p>
+                    <p class="text-sm text-muted-foreground">
+                        Escreva as notas com vírgula ou ponto. Uma caixa vazia
+                        quer dizer «por lançar», não zero.
+                    </p>
                     <TableShell>
                         <template #head>
                             <tr>
-                                <th scope="col" class="px-3 py-2.5 font-medium">Estudante</th>
-                                <th v-for="component in regime.components" :key="component.ulid" scope="col" class="px-3 py-2.5 font-medium">
-                                    {{ component.label }} <span class="block text-xs font-normal">(em {{ formatDecimal(component.max_score) }})</span>
+                                <th scope="col" class="px-3 py-2.5 font-medium">
+                                    Estudante
                                 </th>
-                                <th scope="col" class="px-3 py-2.5 font-medium">Melhoria (até {{ formatDecimal(regime.improvement_max) }})</th>
+                                <th
+                                    v-for="component in regime.components"
+                                    :key="component.ulid"
+                                    scope="col"
+                                    class="px-3 py-2.5 font-medium"
+                                >
+                                    {{ component.label }}
+                                    <span class="block text-xs font-normal"
+                                        >(em
+                                        {{
+                                            formatDecimal(component.max_score)
+                                        }})</span
+                                    >
+                                </th>
+                                <th scope="col" class="px-3 py-2.5 font-medium">
+                                    Melhoria (até
+                                    {{ formatDecimal(regime.improvement_max) }})
+                                </th>
                             </tr>
                         </template>
                         <template #body>
-                            <tr v-for="student in students" :key="student.enrollment" class="align-top">
-                                <th scope="row" class="px-3 py-3 text-left font-medium">{{ student.name }}<span v-if="student.number" class="block text-xs font-normal text-muted-foreground">{{ student.number }}</span></th>
-                                <td v-for="component in regime.components" :key="component.ulid" class="min-w-44 space-y-2 px-3 py-3">
-                                    <template v-if="cells[cellKey(student.enrollment, component.ulid)]">
-                                        <Label :for="`s-${student.enrollment}-${component.ulid}`" class="sr-only">Nota de {{ student.name }} em {{ component.label }}</Label>
+                            <tr
+                                v-for="student in students"
+                                :key="student.enrollment"
+                                class="align-top"
+                            >
+                                <th
+                                    scope="row"
+                                    class="px-3 py-3 text-left font-medium"
+                                >
+                                    {{ student.name
+                                    }}<span
+                                        v-if="student.number"
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        >{{ student.number }}</span
+                                    >
+                                </th>
+                                <td
+                                    v-for="component in regime.components"
+                                    :key="component.ulid"
+                                    class="min-w-48 space-y-2 px-3 py-3"
+                                    :class="{
+                                        'bg-destructive/5': cellError(
+                                            student.enrollment,
+                                            component.ulid,
+                                        ),
+                                        'bg-amber-50 dark:bg-amber-950/30':
+                                            !cellError(
+                                                student.enrollment,
+                                                component.ulid,
+                                            ) &&
+                                            cellChanged(
+                                                student.enrollment,
+                                                component.ulid,
+                                            ),
+                                    }"
+                                    :data-test="`cell-${student.enrollment}-${component.ulid}`"
+                                >
+                                    <template
+                                        v-if="
+                                            cells[
+                                                cellKey(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                            ]
+                                        "
+                                    >
+                                        <Label
+                                            :for="`s-${student.enrollment}-${component.ulid}`"
+                                            class="sr-only"
+                                            >Nota de {{ student.name }} em
+                                            {{ component.label }}</Label
+                                        >
                                         <Input
                                             :id="`s-${student.enrollment}-${component.ulid}`"
-                                            v-model="cells[cellKey(student.enrollment, component.ulid)].score"
+                                            v-model="
+                                                cells[
+                                                    cellKey(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                ].score
+                                            "
                                             inputmode="decimal"
                                             placeholder="Nota"
-                                            :disabled="!canEdit || cells[cellKey(student.enrollment, component.ulid)].status === 'absent'"
+                                            :aria-invalid="
+                                                cellError(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                                    ? 'true'
+                                                    : undefined
+                                            "
+                                            :aria-describedby="
+                                                cellError(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                                    ? `e-${student.enrollment}-${component.ulid}`
+                                                    : undefined
+                                            "
+                                            :disabled="
+                                                !canEdit ||
+                                                cells[
+                                                    cellKey(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                ].status === 'absent'
+                                            "
                                         />
-                                        <Label :for="`st-${student.enrollment}-${component.ulid}`" class="sr-only">Estado de {{ student.name }} em {{ component.label }}</Label>
-                                        <NativeSelect :id="`st-${student.enrollment}-${component.ulid}`" v-model="cells[cellKey(student.enrollment, component.ulid)].status" :disabled="!canEdit">
-                                            <option v-for="(label, value) in STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
+                                        <Label
+                                            :for="`st-${student.enrollment}-${component.ulid}`"
+                                            class="sr-only"
+                                            >Estado de {{ student.name }} em
+                                            {{ component.label }}</Label
+                                        >
+                                        <NativeSelect
+                                            :id="`st-${student.enrollment}-${component.ulid}`"
+                                            :model-value="
+                                                cells[
+                                                    cellKey(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                ].status
+                                            "
+                                            :disabled="!canEdit"
+                                            @update:model-value="
+                                                (value) =>
+                                                    changeStatus(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                        value as ScoreCell['status'],
+                                                    )
+                                            "
+                                        >
+                                            <option
+                                                v-for="(
+                                                    label, value
+                                                ) in STATUS_LABELS"
+                                                :key="value"
+                                                :value="value"
+                                            >
+                                                {{ label }}
+                                            </option>
                                         </NativeSelect>
-                                        <template v-if="component.allows_portfolio && cells[cellKey(student.enrollment, component.ulid)].status !== 'absent'">
-                                            <Label :for="`p-${student.enrollment}-${component.ulid}`" class="sr-only">Pontos da carteira de {{ student.name }} em {{ component.label }}</Label>
-                                            <Input :id="`p-${student.enrollment}-${component.ulid}`" v-model="cells[cellKey(student.enrollment, component.ulid)].portfolio" inputmode="decimal" placeholder="Carteira (pontos)" :disabled="!canEdit" />
+                                        <template
+                                            v-if="
+                                                component.allows_portfolio &&
+                                                cells[
+                                                    cellKey(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                ].status !== 'absent'
+                                            "
+                                        >
+                                            <Label
+                                                :for="`p-${student.enrollment}-${component.ulid}`"
+                                                class="sr-only"
+                                                >Pontos da carteira de
+                                                {{ student.name }} em
+                                                {{ component.label }}</Label
+                                            >
+                                            <Input
+                                                :id="`p-${student.enrollment}-${component.ulid}`"
+                                                v-model="
+                                                    cells[
+                                                        cellKey(
+                                                            student.enrollment,
+                                                            component.ulid,
+                                                        )
+                                                    ].portfolio
+                                                "
+                                                inputmode="decimal"
+                                                placeholder="Carteira (pontos)"
+                                                :disabled="!canEdit"
+                                            />
                                         </template>
+                                        <p
+                                            v-if="
+                                                !cellError(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                ) &&
+                                                cellChanged(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                            "
+                                            class="text-xs text-amber-800 dark:text-amber-200"
+                                        >
+                                            Por guardar<template
+                                                v-if="
+                                                    scores[
+                                                        student.enrollment
+                                                    ]?.[component.ulid]
+                                                "
+                                            >
+                                                · guardado:
+                                                {{
+                                                    scores[student.enrollment][
+                                                        component.ulid
+                                                    ].status === 'absent'
+                                                        ? 'falta'
+                                                        : formatDecimal(
+                                                              scores[
+                                                                  student
+                                                                      .enrollment
+                                                              ][component.ulid]
+                                                                  .score,
+                                                          )
+                                                }}</template
+                                            >
+                                        </p>
+                                        <div
+                                            v-if="
+                                                cellError(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                )
+                                            "
+                                            :id="`e-${student.enrollment}-${component.ulid}`"
+                                            class="space-y-1 text-xs text-destructive"
+                                            role="alert"
+                                        >
+                                            <p>
+                                                {{
+                                                    cellError(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                }}
+                                            </p>
+                                            <Button
+                                                v-if="
+                                                    cellInConflict(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                "
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                class="min-h-9"
+                                                :data-test="`use-stored-${student.enrollment}-${component.ulid}`"
+                                                @click="
+                                                    useStoredScore(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                "
+                                            >
+                                                Usar o valor guardado
+                                            </Button>
+                                            <p
+                                                v-if="
+                                                    cellInConflict(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )
+                                                "
+                                                class="text-muted-foreground"
+                                            >
+                                                Ou carregue em «Guardar» para
+                                                gravar o seu valor por cima.
+                                            </p>
+                                        </div>
+                                        <details
+                                            v-if="
+                                                cellHistory(
+                                                    student.enrollment,
+                                                    component.ulid,
+                                                ).length > 0
+                                            "
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            <summary class="cursor-pointer">
+                                                Histórico ({{
+                                                    cellHistory(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    ).length
+                                                }})
+                                            </summary>
+                                            <ol
+                                                class="mt-1 space-y-0.5"
+                                                :data-test="`history-${student.enrollment}-${component.ulid}`"
+                                            >
+                                                <li
+                                                    v-for="(
+                                                        entry, index
+                                                    ) in cellHistory(
+                                                        student.enrollment,
+                                                        component.ulid,
+                                                    )"
+                                                    :key="index"
+                                                >
+                                                    {{ historyLine(entry) }}
+                                                </li>
+                                            </ol>
+                                        </details>
                                     </template>
                                 </td>
-                                <td class="min-w-48 space-y-2 px-3 py-3">
-                                    <template v-if="improvementDrafts[student.enrollment]">
-                                        <Label :for="`i-${student.enrollment}`" class="sr-only">Melhoria de {{ student.name }}</Label>
-                                        <Input :id="`i-${student.enrollment}`" v-model="improvementDrafts[student.enrollment].value" inputmode="decimal" placeholder="Valor (0 = decidiu não melhorar)" :disabled="!canEdit" />
-                                        <Label :for="`ij-${student.enrollment}`" class="sr-only">Justificação da melhoria de {{ student.name }}</Label>
-                                        <Input :id="`ij-${student.enrollment}`" v-model="improvementDrafts[student.enrollment].justification" placeholder="Justificação" :disabled="!canEdit" />
+                                <td
+                                    class="min-w-48 space-y-2 px-3 py-3"
+                                    :class="{
+                                        'bg-destructive/5': improvementError(
+                                            student.enrollment,
+                                        ),
+                                        'bg-amber-50 dark:bg-amber-950/30':
+                                            !improvementError(
+                                                student.enrollment,
+                                            ) &&
+                                            improvementChanged(
+                                                student.enrollment,
+                                            ),
+                                    }"
+                                >
+                                    <template
+                                        v-if="
+                                            improvementDrafts[
+                                                student.enrollment
+                                            ]
+                                        "
+                                    >
+                                        <Label
+                                            :for="`i-${student.enrollment}`"
+                                            class="sr-only"
+                                            >Acréscimo de melhoria de
+                                            {{ student.name }}</Label
+                                        >
+                                        <Input
+                                            :id="`i-${student.enrollment}`"
+                                            v-model="
+                                                improvementDrafts[
+                                                    student.enrollment
+                                                ].value
+                                            "
+                                            inputmode="decimal"
+                                            placeholder="Valor (0 = decidiu não melhorar)"
+                                            :disabled="!canEdit"
+                                            :aria-invalid="
+                                                improvementError(
+                                                    student.enrollment,
+                                                )
+                                                    ? 'true'
+                                                    : undefined
+                                            "
+                                        />
+                                        <Label
+                                            :for="`ij-${student.enrollment}`"
+                                            class="sr-only"
+                                            >Justificação do acréscimo de
+                                            melhoria de
+                                            {{ student.name }}</Label
+                                        >
+                                        <Input
+                                            :id="`ij-${student.enrollment}`"
+                                            v-model="
+                                                improvementDrafts[
+                                                    student.enrollment
+                                                ].justification
+                                            "
+                                            placeholder="Justificação"
+                                            :disabled="!canEdit"
+                                        />
+                                        <div
+                                            v-if="
+                                                improvementError(
+                                                    student.enrollment,
+                                                )
+                                            "
+                                            class="space-y-1 text-xs text-destructive"
+                                            role="alert"
+                                        >
+                                            <p>
+                                                {{
+                                                    improvementError(
+                                                        student.enrollment,
+                                                    )
+                                                }}
+                                            </p>
+                                            <Button
+                                                v-if="
+                                                    gradeErrorBag[
+                                                        `conflicts.improvements.${student.enrollment}`
+                                                    ]
+                                                "
+                                                type="button"
+                                                variant="outline"
+                                                size="sm"
+                                                class="min-h-9"
+                                                @click="
+                                                    useStoredImprovement(
+                                                        student.enrollment,
+                                                    )
+                                                "
+                                                >Usar o valor guardado</Button
+                                            >
+                                        </div>
                                     </template>
                                 </td>
                             </tr>
                         </template>
                     </TableShell>
 
-                    <p v-if="gradesProblem" role="alert" class="text-sm text-destructive" data-test="grades-problem">{{ gradesProblem }}</p>
-                    <ul v-if="gradesErrors.length > 0" role="alert" class="list-disc space-y-1 pl-5 text-sm text-destructive">
-                        <li v-for="message in gradesErrors" :key="message">{{ message }}</li>
+                    <p
+                        v-if="gradesProblem"
+                        role="alert"
+                        class="text-sm text-destructive"
+                        data-test="grades-problem"
+                    >
+                        {{ gradesProblem }}
+                    </p>
+                    <ul
+                        v-if="gradesErrors.length > 0"
+                        role="alert"
+                        class="list-disc space-y-1 pl-5 text-sm text-destructive"
+                        data-test="grades-errors"
+                    >
+                        <li v-for="message in gradesErrors" :key="message">
+                            {{ message }}
+                        </li>
                     </ul>
+                    <p
+                        class="text-sm text-muted-foreground"
+                        aria-live="polite"
+                        data-test="grades-status"
+                    >
+                        <template v-if="gradesSaved && pendingChanges === 0">{{
+                            gradesSaved
+                        }}</template>
+                        <template v-else-if="pendingChanges > 0"
+                            >{{ pendingChanges }}
+                            {{
+                                pendingChanges === 1
+                                    ? 'alteração por guardar'
+                                    : 'alterações por guardar'
+                            }}.</template
+                        >
+                    </p>
 
-                    <Button v-if="canEdit" type="submit" class="min-h-11" :disabled="gradesForm.processing">Guardar</Button>
+                    <Button
+                        v-if="canEdit"
+                        type="submit"
+                        class="min-h-11"
+                        :disabled="gradesForm.processing"
+                        >Guardar</Button
+                    >
                 </form>
 
                 <section class="space-y-3" aria-labelledby="exams-heading">
-                    <h3 id="exams-heading" class="text-base font-semibold">Exames</h3>
-                    <p class="text-sm text-muted-foreground">Cada tentativa fica registada; uma tentativa corrige-se, não se apaga.</p>
+                    <h3 id="exams-heading" class="text-base font-semibold">
+                        Exames
+                    </h3>
+                    <p class="text-sm text-muted-foreground">
+                        Cada tentativa fica registada; uma tentativa corrige-se,
+                        não se apaga.
+                    </p>
                     <ul class="space-y-2">
-                        <li v-for="student in students" :key="student.enrollment" class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border p-3">
+                        <li
+                            v-for="student in students"
+                            :key="student.enrollment"
+                            class="flex flex-wrap items-start justify-between gap-2 rounded-xl border border-border p-3"
+                        >
                             <div>
                                 <p class="font-medium">{{ student.name }}</p>
-                                <p v-if="(exams[student.enrollment] ?? []).length === 0" class="text-sm text-muted-foreground">Sem tentativas.</p>
+                                <p
+                                    v-if="
+                                        (exams[student.enrollment] ?? [])
+                                            .length === 0
+                                    "
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    Sem tentativas.
+                                </p>
                                 <ul v-else class="text-sm">
-                                    <li v-for="attempt in exams[student.enrollment]" :key="attempt.ulid" class="flex flex-wrap items-center gap-2">
+                                    <li
+                                        v-for="attempt in exams[
+                                            student.enrollment
+                                        ]"
+                                        :key="attempt.ulid"
+                                        class="flex flex-wrap items-center gap-2"
+                                    >
                                         <span>
-                                            {{ SEASON_LABELS[attempt.season] }}<template v-if="attempt.taken_on"> · {{ attempt.taken_on.split('-').reverse().join('/') }}</template>
-                                            · {{ attempt.status === 'absent' ? 'Faltou' : formatDecimal(attempt.score) }}
-                                            <span class="text-muted-foreground">({{ EXAM_STATUS_LABELS[attempt.status] }})</span>
+                                            {{ SEASON_LABELS[attempt.season]
+                                            }}<template v-if="attempt.taken_on">
+                                                ·
+                                                {{
+                                                    attempt.taken_on
+                                                        .split('-')
+                                                        .reverse()
+                                                        .join('/')
+                                                }}</template
+                                            >
+                                            ·
+                                            {{
+                                                attempt.status === 'absent'
+                                                    ? 'Faltou'
+                                                    : formatDecimal(
+                                                          attempt.score,
+                                                      )
+                                            }}
+                                            <span class="text-muted-foreground"
+                                                >({{
+                                                    EXAM_STATUS_LABELS[
+                                                        attempt.status
+                                                    ]
+                                                }})</span
+                                            >
                                         </span>
-                                        <Button v-if="canEdit" type="button" variant="ghost" size="sm" class="min-h-11" :aria-label="`Corrigir a tentativa de ${student.name}`" @click="openExam(student.enrollment, attempt)">Corrigir</Button>
+                                        <Button
+                                            v-if="canEdit"
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="min-h-11"
+                                            :aria-label="`Corrigir a tentativa de ${student.name}`"
+                                            @click="
+                                                openExam(
+                                                    student.enrollment,
+                                                    attempt,
+                                                )
+                                            "
+                                            >Corrigir</Button
+                                        >
                                     </li>
                                 </ul>
                             </div>
-                            <Button v-if="canEdit" type="button" variant="outline" size="sm" class="min-h-11" :aria-label="`Registar tentativa de exame de ${student.name}`" @click="openExam(student.enrollment)">
+                            <Button
+                                v-if="canEdit"
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="min-h-11"
+                                :aria-label="`Registar tentativa de exame de ${student.name}`"
+                                @click="openExam(student.enrollment)"
+                            >
                                 <Plus class="size-4" /> Registar tentativa
                             </Button>
                         </li>
@@ -692,66 +1932,208 @@ function printPage(): void {
         </section>
 
         <!-- Resultados -->
-        <section v-if="tab === 'resultados'" id="panel-resultados" role="tabpanel" aria-labelledby="tab-resultados" class="space-y-4">
-            <p class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm font-medium" role="note" data-test="simulation-banner">
-                Simulação — não é uma classificação oficial nem é comunicada a ninguém. A decisão é do docente.
+        <section
+            v-if="tab === 'resultados'"
+            id="panel-resultados"
+            role="tabpanel"
+            aria-labelledby="tab-resultados"
+            class="space-y-4"
+        >
+            <p
+                class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm font-medium"
+                role="note"
+                data-test="simulation-banner"
+            >
+                Simulação — não é uma classificação oficial nem é comunicada a
+                ninguém. A decisão é do docente.
             </p>
 
-            <EmptyState v-if="regime === null" title="Ainda não há resultados." description="Defina o regime de avaliação para começar.">
-                <template #action><Button class="min-h-11" @click="selectTab('regime')">Ir para o regime</Button></template>
+            <EmptyState
+                v-if="regime === null"
+                title="Ainda não há resultados."
+                description="Defina o regime de avaliação para começar."
+            >
+                <template #action
+                    ><Button class="min-h-11" @click="selectTab('regime')"
+                        >Ir para o regime</Button
+                    ></template
+                >
             </EmptyState>
-            <EmptyState v-else-if="results.length === 0" title="Ainda não há estudantes." description="Adicione os estudantes no separador «Estudantes»." />
+            <EmptyState
+                v-else-if="results.length === 0"
+                title="Ainda não há estudantes."
+                description="Adicione os estudantes no separador «Estudantes»."
+            />
 
             <template v-else>
                 <div class="flex justify-end print:hidden">
-                    <Button variant="outline" class="min-h-11" data-test="print" @click="printPage"><Printer class="size-4" /> Imprimir</Button>
+                    <Button
+                        variant="outline"
+                        class="min-h-11"
+                        data-test="print"
+                        @click="printPage"
+                        ><Printer class="size-4" /> Imprimir</Button
+                    >
                 </div>
                 <TableShell>
                     <template #head>
                         <tr>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Estudante</th>
-                            <th v-for="component in regime.components" :key="component.ulid" scope="col" class="px-3 py-2.5 font-medium">{{ component.label }}</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">M</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Melhoria</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">R</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Avaliação periódica</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Exame</th>
-                            <th scope="col" class="px-3 py-2.5 font-medium">Resultado simulado</th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                Estudante
+                            </th>
+                            <th
+                                v-for="component in regime.components"
+                                :key="component.ulid"
+                                scope="col"
+                                class="px-3 py-2.5 font-medium"
+                            >
+                                {{ component.label }}
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                M
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                Melhoria
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                R
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                Avaliação periódica
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                Exame
+                            </th>
+                            <th scope="col" class="px-3 py-2.5 font-medium">
+                                Resultado simulado
+                            </th>
                         </tr>
                     </template>
                     <template #body>
-                        <tr v-for="result in results" :key="result.enrollment" class="align-top">
-                            <th scope="row" class="px-3 py-3 text-left font-medium">{{ result.name }}<span v-if="result.number" class="block text-xs font-normal text-muted-foreground">{{ result.number }}</span></th>
-                            <td v-for="component in result.components" :key="component.ulid" class="px-3 py-3">
-                                <template v-if="component.status === 'absent'">Falta</template>
-                                <template v-else>{{ formatDecimal(component.score) }}</template>
-                                <template v-if="component.meets_minimum === true"> <span aria-hidden="true">✓</span><span class="sr-only">(cumpre o mínimo)</span></template>
-                                <template v-else-if="component.meets_minimum === false"> <span aria-hidden="true" class="text-destructive">✗</span><span class="sr-only">(não cumpre o mínimo)</span></template>
+                        <tr
+                            v-for="result in results"
+                            :key="result.enrollment"
+                            class="align-top"
+                        >
+                            <th
+                                scope="row"
+                                class="px-3 py-3 text-left font-medium"
+                            >
+                                {{ result.name
+                                }}<span
+                                    v-if="result.number"
+                                    class="block text-xs font-normal text-muted-foreground"
+                                    >{{ result.number }}</span
+                                >
+                            </th>
+                            <td
+                                v-for="component in result.components"
+                                :key="component.ulid"
+                                class="px-3 py-3"
+                            >
+                                <template v-if="component.status === 'absent'"
+                                    >Falta</template
+                                >
+                                <template v-else>{{
+                                    formatDecimal(component.score)
+                                }}</template>
+                                <template
+                                    v-if="component.meets_minimum === true"
+                                >
+                                    <span aria-hidden="true">✓</span
+                                    ><span class="sr-only"
+                                        >(cumpre o mínimo)</span
+                                    ></template
+                                >
+                                <template
+                                    v-else-if="
+                                        component.meets_minimum === false
+                                    "
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        class="text-destructive"
+                                        >✗</span
+                                    ><span class="sr-only"
+                                        >(não cumpre o mínimo)</span
+                                    ></template
+                                >
                             </td>
-                            <td class="px-3 py-3">{{ formatDecimal(result.average) }}</td>
-                            <td class="px-3 py-3">{{ formatDecimal(result.improvement) }}</td>
-                            <td class="px-3 py-3">{{ formatDecimal(result.adjusted) }}</td>
+                            <td class="px-3 py-3">
+                                {{ formatDecimal(result.average) }}
+                            </td>
+                            <td class="px-3 py-3">
+                                {{ formatDecimal(result.improvement) }}
+                            </td>
+                            <td class="px-3 py-3">
+                                {{ formatDecimal(result.adjusted) }}
+                            </td>
                             <td class="min-w-48 px-3 py-3">
                                 {{ periodicText(result) }}
-                                <span v-if="result.periodic_state === 'exam_required' && result.reasons.length > 0" class="block text-xs text-muted-foreground">
-                                    ({{ result.reasons.map(reasonText).join('; ') }})
+                                <span
+                                    v-if="
+                                        result.periodic_state ===
+                                            'exam_required' &&
+                                        result.reasons.length > 0
+                                    "
+                                    class="block text-xs text-muted-foreground"
+                                >
+                                    ({{
+                                        result.reasons
+                                            .map(reasonText)
+                                            .join('; ')
+                                    }})
                                 </span>
                             </td>
                             <td class="min-w-48 px-3 py-3">
-                                <ul v-if="result.exam_attempts.length > 0" class="text-xs">
-                                    <li v-for="attempt in result.exam_attempts" :key="attempt.ulid">
-                                        {{ SEASON_LABELS[attempt.season] ?? attempt.season }}:
-                                        {{ attempt.status === 'absent' ? 'faltou' : formatDecimal(attempt.normalized) }}
-                                        <template v-if="attempt.status !== 'absent'"><span aria-hidden="true">{{ attempt.meets ? '✓' : '✗' }}</span><span class="sr-only">{{ attempt.meets ? '(cumpre o mínimo)' : '(não cumpre o mínimo)' }}</span></template>
+                                <ul
+                                    v-if="result.exam_attempts.length > 0"
+                                    class="text-xs"
+                                >
+                                    <li
+                                        v-for="attempt in result.exam_attempts"
+                                        :key="attempt.ulid"
+                                    >
+                                        {{
+                                            SEASON_LABELS[attempt.season] ??
+                                            attempt.season
+                                        }}:
+                                        {{
+                                            attempt.status === 'absent'
+                                                ? 'faltou'
+                                                : formatDecimal(
+                                                      attempt.normalized,
+                                                  )
+                                        }}
+                                        <template
+                                            v-if="attempt.status !== 'absent'"
+                                            ><span aria-hidden="true">{{
+                                                attempt.meets ? '✓' : '✗'
+                                            }}</span
+                                            ><span class="sr-only">{{
+                                                attempt.meets
+                                                    ? '(cumpre o mínimo)'
+                                                    : '(não cumpre o mínimo)'
+                                            }}</span></template
+                                        >
                                     </li>
                                 </ul>
-                                <span class="block">{{ EXAM_LABELS[result.exam_state] }}</span>
+                                <span class="block">{{
+                                    EXAM_LABELS[result.exam_state]
+                                }}</span>
                             </td>
-                            <td class="px-3 py-3 font-semibold">{{ result.simulated_final ?? '—' }}</td>
+                            <td class="px-3 py-3 font-semibold">
+                                {{ result.simulated_final ?? '—' }}
+                            </td>
                         </tr>
                     </template>
                 </TableShell>
-                <p class="text-xs text-muted-foreground">M = média ponderada das provas; R = M mais a melhoria (máx. 20). Os valores nunca se arredondam para cima antes do fim: 9,495 fica abaixo de 9,5. Só o resultado final arredonda às unidades (9,5 passa a 10).</p>
+                <p class="text-xs text-muted-foreground">
+                    M = média ponderada das provas; R = M mais a melhoria (máx.
+                    20). Os valores nunca se arredondam para cima antes do fim:
+                    9,495 fica abaixo de 9,5. Só o resultado final arredonda às
+                    unidades (9,5 passa a 10).
+                </p>
             </template>
         </section>
 
@@ -759,38 +2141,90 @@ function printPage(): void {
             <DialogContent>
                 <form @submit.prevent="saveExam">
                     <DialogHeader>
-                        <DialogTitle>{{ examEditing ? 'Corrigir tentativa de exame' : 'Registar tentativa de exame' }}</DialogTitle>
-                        <DialogDescription>{{ studentName(examForm.enrollment) }}</DialogDescription>
+                        <DialogTitle>{{
+                            examEditing
+                                ? 'Corrigir tentativa de exame'
+                                : 'Registar tentativa de exame'
+                        }}</DialogTitle>
+                        <DialogDescription>{{
+                            studentName(examForm.enrollment)
+                        }}</DialogDescription>
                     </DialogHeader>
                     <div class="grid gap-4 py-4">
                         <div v-if="!examEditing" class="grid gap-2">
                             <Label for="exam-season">Época</Label>
-                            <NativeSelect id="exam-season" v-model="examForm.season">
-                                <option v-for="(label, value) in SEASON_LABELS" :key="value" :value="value">{{ label }}</option>
+                            <NativeSelect
+                                id="exam-season"
+                                v-model="examForm.season"
+                            >
+                                <option
+                                    v-for="(label, value) in SEASON_LABELS"
+                                    :key="value"
+                                    :value="value"
+                                >
+                                    {{ label }}
+                                </option>
                             </NativeSelect>
                             <InputError :message="examForm.errors.season" />
                         </div>
                         <div class="grid gap-2">
                             <Label for="exam-date">Data (opcional)</Label>
-                            <Input id="exam-date" v-model="examForm.taken_on" type="date" />
+                            <Input
+                                id="exam-date"
+                                v-model="examForm.taken_on"
+                                type="date"
+                            />
                             <InputError :message="examForm.errors.taken_on" />
                         </div>
                         <div class="grid gap-2">
                             <Label for="exam-status">Estado</Label>
-                            <NativeSelect id="exam-status" v-model="examForm.status">
-                                <option v-for="(label, value) in EXAM_STATUS_LABELS" :key="value" :value="value">{{ label }}</option>
+                            <NativeSelect
+                                id="exam-status"
+                                v-model="examForm.status"
+                            >
+                                <option
+                                    v-for="(label, value) in EXAM_STATUS_LABELS"
+                                    :key="value"
+                                    :value="value"
+                                >
+                                    {{ label }}
+                                </option>
                             </NativeSelect>
                             <InputError :message="examForm.errors.status" />
                         </div>
-                        <div v-if="examForm.status !== 'absent'" class="grid gap-2">
-                            <Label for="exam-score">Nota (em {{ formatDecimal(regime?.exam_max_score) }})</Label>
-                            <Input id="exam-score" v-model="examForm.score" inputmode="decimal" />
+                        <div
+                            v-if="examForm.status !== 'absent'"
+                            class="grid gap-2"
+                        >
+                            <Label for="exam-score"
+                                >Nota (em
+                                {{
+                                    formatDecimal(regime?.exam_max_score)
+                                }})</Label
+                            >
+                            <Input
+                                id="exam-score"
+                                v-model="examForm.score"
+                                inputmode="decimal"
+                            />
                             <InputError :message="examForm.errors.score" />
                         </div>
                         <InputError :message="examForm.errors.enrollment" />
+                        <InputError
+                            :message="
+                                (
+                                    examForm.errors as Record<
+                                        string,
+                                        string | undefined
+                                    >
+                                )['conflicts.exam']
+                            "
+                        />
                     </div>
                     <DialogFooter>
-                        <Button type="submit" :disabled="examForm.processing">Guardar</Button>
+                        <Button type="submit" :disabled="examForm.processing"
+                            >Guardar</Button
+                        >
                     </DialogFooter>
                 </form>
             </DialogContent>
