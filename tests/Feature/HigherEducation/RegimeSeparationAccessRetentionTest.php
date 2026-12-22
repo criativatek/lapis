@@ -18,8 +18,9 @@ use App\Support\Accompaniment\StudentAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use App\Support\Retention\DeletionEligibility;
-use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Retention\RetentionByRegime;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Gate;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -288,13 +289,74 @@ class RegimeSeparationAccessRetentionTest extends TestCase
     {
         $organization = Organization::factory()->institutional()->create();
         $this->seedYears($organization, EducationLevel::School, $this->schoolYears());
-        $this->seedYears($organization, EducationLevel::Higher, [['2025/2026 · Instituto', '2025-09-01', AcademicYearStatus::Active]]);
+        $this->seedYears($organization, EducationLevel::Higher, [
+            ['2018/2019 · Instituto', '2018-09-01', AcademicYearStatus::Closed],
+            ['2019/2020 · Instituto', '2019-09-01', AcademicYearStatus::Closed],
+            ['2020/2021 · Instituto', '2020-09-01', AcademicYearStatus::Closed],
+            ['2021/2022 · Instituto', '2021-09-01', AcademicYearStatus::Closed],
+            ['2022/2023 · Instituto', '2022-09-01', AcademicYearStatus::Closed],
+            ['2023/2024 · Instituto', '2023-09-01', AcademicYearStatus::Active],
+        ]);
         $count = AcademicYear::query()->withoutGlobalScope('organization')->count();
 
-        $this->artisan('retention:status', ['--json' => true])->assertSuccessful();
-        $this->artisan('retention:status')->expectsOutputToContain('Nada foi apagado')->assertSuccessful();
+        Artisan::call('retention:status', ['--json' => true]);
+        $years = collect(json_decode(Artisan::output(), true, flags: JSON_THROW_ON_ERROR)['academic_years'])->keyBy('year');
+
+        $this->assertCount(11, $years);
+        $this->assertSame('school', $years['2024/2025']['regime']);
+        $this->assertSame('school', $years['2020/2021']['regime']);
+        $this->assertFalse($years['2020/2021']['within_retention']);
+        $this->assertSame('higher', $years['2023/2024 · Instituto']['regime']);
+        $this->assertTrue($years['2023/2024 · Instituto']['within_retention']);
+        $this->assertSame('higher', $years['2018/2019 · Instituto']['regime']);
+        $this->assertFalse($years['2018/2019 · Instituto']['within_retention']);
+        $this->assertTrue($years['2020/2021 · Instituto']['within_retention']);
+
+        $this->artisan('retention:status')
+            ->expectsOutputToContain('2018/2019 · Instituto (Ensino Superior)')
+            ->expectsOutputToContain('Nada foi apagado')
+            ->assertSuccessful();
 
         $this->assertSame($count, AcademicYear::query()->withoutGlobalScope('organization')->count());
-        $this->assertNotNull(app(CurrentOrganization::class));
+    }
+
+    #[Test]
+    public function two_active_years_in_one_regime_and_an_empty_regime_are_classified_within_each_regime(): void
+    {
+        $organization = Organization::factory()->institutional()->create();
+        $this->seedYears($organization, EducationLevel::Higher, [
+            ['2021/2022 · Instituto', '2021-09-01', AcademicYearStatus::Active],
+            ['2022/2023 · Instituto', '2022-09-01', AcademicYearStatus::Active],
+        ]);
+
+        // Regime da escola vazio: não aparece nem rebenta. Com dois ativos, vale o mais recente.
+        $result = $this->retention($organization);
+        $this->assertSame(['2022/2023 · Instituto' => true, '2021/2022 · Instituto' => true], $result);
+
+        $expected = $this->inTenant($organization, function (): array {
+            $years = AcademicYear::query()->get();
+            $classifier = app(AcademicYearRetentionClassifier::class);
+
+            return $classifier->classify($years, $classifier->currentYearFor($years))->mapWithKeys(fn (array $row): array => [$row['year']->label => $row['within_retention']])->all();
+        });
+        $this->assertEquals($expected, $result);
+    }
+
+    #[Test]
+    public function every_education_level_is_classified_so_a_new_regime_is_never_left_out(): void
+    {
+        $organization = Organization::factory()->institutional()->create();
+
+        foreach (EducationLevel::cases() as $index => $level) {
+            $this->seedYears($organization, $level, [["202{$index}/202".($index + 1), "202{$index}-09-01", AcademicYearStatus::Active]]);
+        }
+
+        $classified = $this->inTenant($organization, fn () => RetentionByRegime::classify(app(AcademicYearRetentionClassifier::class), AcademicYear::query()->get()));
+
+        $this->assertCount(count(EducationLevel::cases()), $classified);
+        $this->assertSame(
+            collect(EducationLevel::cases())->map->value->sort()->values()->all(),
+            $classified->map(fn (array $row): string => $row['year']->education_level->value)->sort()->values()->all(),
+        );
     }
 }

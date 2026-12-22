@@ -20,13 +20,13 @@ final class RetentionByRegime
 {
     /**
      * @param  Collection<int, AcademicYear>  $academicYears
-     * @return Collection<int, array{year: AcademicYear, within_retention: bool}> a escola primeiro, depois o superior
+     * @return Collection<int, array{year: AcademicYear, within_retention: bool}> por ordem dos regimes (EducationLevel::cases())
      */
     public static function classify(AcademicYearRetentionClassifier $classifier, Collection $academicYears): Collection
     {
         $classified = collect();
 
-        foreach ([EducationLevel::School, EducationLevel::Higher] as $level) {
+        foreach (EducationLevel::cases() as $level) {
             $years = $academicYears->filter(fn (AcademicYear $academicYear): bool => $academicYear->education_level === $level)->values();
             $current = $classifier->currentYearFor($years);
 

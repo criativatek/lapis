@@ -513,6 +513,7 @@ class AccompanimentStudentMeasureController extends Controller
         $teaching = DB::table('class_teachers')
             ->where('role', '!=', 'observer')
             ->whereIn('class_id', Enrollment::query()
+                ->inSchool()
                 ->where('student_id', $student->getKey())
                 ->where('status', EnrollmentStatus::Active)
                 ->select('class_id'))
