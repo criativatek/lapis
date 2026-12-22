@@ -3,7 +3,7 @@
 namespace App\Services\Progress\Ai;
 
 use App\Support\Privacy\AiContext;
-use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
 
@@ -99,7 +99,12 @@ final class FollowupContext
         array $strengths,
         string $subject,
         ?string $gradeLevel,
+        ?DomainLabels $domainLabels = null,
     ): AiContext {
+        // ONE INSTANCE PER REQUEST: the same domain gets the same reference in the
+        // domain lines, in the intervention lines and in the fact sentences. The
+        // caller that built those sentences passes the instance it used.
+        $domainLabels ??= self::domainLabelsFor($progress);
         $studentName = self::studentName($progress);
 
         // OS NOMES VOLTAM CURTOS — primeiro e último (§40). Uma análise que
@@ -131,9 +136,9 @@ final class FollowupContext
         self::addSinceLast($context, $progress['sinceLast'] ?? null);
         self::addClassComparison($context, $progress['classComparison'] ?? null);
         self::addSelfAssessment($context, $progress['selfAssessments'] ?? null);
-        self::addDomains($context, $progress['domains'] ?? null, $pseudonyms);
+        self::addDomains($context, $progress['domains'] ?? null, $domainLabels);
         self::addRecords($context, $progress['records'] ?? null);
-        self::addInterventions($context, $progress['interventions'] ?? null, $pseudonyms);
+        self::addInterventions($context, $progress['interventions'] ?? null, $domainLabels);
         self::addSentences($context, 'Facto assinalado pelo sistema', $factualAlerts);
         self::addSentences($context, 'Ponto positivo assinalado pelo sistema', $strengths);
 
@@ -141,20 +146,20 @@ final class FollowupContext
     }
 
     /**
-     * A name a teacher gave to a domain, as a label that may travel.
+     * The domain references of one request, numbered in the order the panel
+     * lists the domains. `DomainLabels` holds the single rule: a standard
+     * designation travels as it is, any other name as «Domínio N».
      *
-     * A DOMAIN'S NAME IS TEACHER-AUTHORED TEXT. It is almost always a curricular
-     * word («Leitura», «Cálculo»), and `add()` pseudonymises the student's own
-     * name in it, but nothing stops a teacher from titling a domain with a
-     * person or a situation. `FreeTextGuard::cleanLabel()` takes common names
-     * out and refuses a special category, and a refused label is replaced by a
-     * fixed sentence rather than sent.
+     * @param  array<string, mixed>  $progress
      */
-    private static function label(mixed $name, Pseudonyms $pseudonyms): string
+    public static function domainLabelsFor(array $progress): DomainLabels
     {
-        $text = self::scalar($name);
+        $rows = is_array($progress['domains']['rows'] ?? null) ? $progress['domains']['rows'] : [];
 
-        return (new FreeTextGuard)->cleanLabel($text, $pseudonyms) ?? 'domínio sem designação enviada';
+        return DomainLabels::forNames(array_map(
+            fn (mixed $row): mixed => is_array($row) ? ($row['name'] ?? null) : null,
+            DomainLabels::inStableOrder($rows),
+        ));
     }
 
     /**
@@ -264,7 +269,7 @@ final class FollowupContext
         }
     }
 
-    private static function addDomains(AiContext $context, mixed $domains, Pseudonyms $pseudonyms): void
+    private static function addDomains(AiContext $context, mixed $domains, DomainLabels $domainLabels): void
     {
         if (! is_array($domains) || ! is_array($domains['rows'] ?? null)) {
             return;
@@ -272,16 +277,15 @@ final class FollowupContext
 
         $lines = [];
 
-        foreach (array_slice($domains['rows'], 0, self::MAX_DOMAIN_ROWS) as $row) {
+        foreach (array_slice(DomainLabels::inStableOrder($domains['rows']), 0, self::MAX_DOMAIN_ROWS) as $row) {
             if (! is_array($row)) {
                 continue;
             }
 
-            // The domain's NAME, which a teacher wrote and which is what makes
-            // the reading legible — and which, being teacher-authored, is
-            // exactly the kind of field that could contain somebody's name. It
-            // goes through `add()` like everything else.
-            $line = self::label($row['name'] ?? null, $pseudonyms)
+            // The domain's NAME is teacher-authored and may carry anybody or
+            // anything: it travels only when it is a standard designation, and
+            // as a neutral reference otherwise (`DomainLabels`).
+            $line = $domainLabels->label(self::scalar($row['name'] ?? null))
                 .': '.(self::figure($row['weighted_average'] ?? null) ?? 'sem resultado');
 
             $mention = self::nullableScalar($row['mention'] ?? null);
@@ -386,9 +390,9 @@ final class FollowupContext
      * wrote about why a measure exists, and a measure exists for reasons that are
      * frequently a needs or a health statement. They are not read here at all.
      * The domain's name is the one teacher-authored label on a line, and it goes
-     * through `FreeTextGuard::cleanLabel()`.
+     * through `DomainLabels`.
      */
-    private static function addInterventions(AiContext $context, mixed $interventions, Pseudonyms $pseudonyms): void
+    private static function addInterventions(AiContext $context, mixed $interventions, DomainLabels $domainLabels): void
     {
         if (! is_array($interventions)) {
             return;
@@ -408,7 +412,7 @@ final class FollowupContext
             // THE TYPE IS DECIDED FROM THE CODES, NEVER FROM THE LABEL, and a row
             // that has none to give has already been removed above.
             $type = MeasureDisclosure::forIntervention($row);
-            $domain = is_string($row['domain'] ?? null) ? self::label($row['domain'], $pseudonyms) : null;
+            $domain = is_string($row['domain'] ?? null) ? $domainLabels->label($row['domain']) : null;
             $status = self::nullableScalar($row['status'] ?? null);
             $effectiveness = self::nullableScalar($row['effectiveness'] ?? null);
             $startedOn = self::nullableScalar($row['started_on'] ?? null);

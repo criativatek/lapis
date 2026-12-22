@@ -75,6 +75,18 @@ class SectionCatalogue
      *                    (a edição manual é integral). Texto que o professor acrescente à
      *                    mão nelas continua a ser dele; só deixa de poder ser reescrito.
      *
+     *   class_records, records_summary, records_distribution
+     *                    compõem, sem IA, a contagem e a repartição dos registos do
+     *                    caderno por tipo, valência e mês: incluem as ocorrências
+     *                    disciplinares («18 ocorrências disciplinares envolvendo 7 alunos»)
+     *                    e os registos de apoio e de contacto, que nenhum contexto de IA
+     *                    pode conter nem contar. Os números seguem mascarados, mas a
+     *                    existência e o tipo não, e o texto composto não separa o que pode
+     *                    ser dito do que não pode: por isso a reescrita por IA fica
+     *                    desligada nestas três secções, enquanto não houver composição
+     *                    própria sem esses tipos. A composição convencional, a edição
+     *                    manual, a consulta e a exportação ficam intactas.
+     *
      *   synthesis_*      (a síntese de avaliação do acompanhamento, E13) — TODAS as
      *                    secções. Dados sobre um aluno acompanhado nunca chegam a
      *                    um motor de IA (D9), e cada frase é a composição
@@ -108,6 +120,9 @@ class SectionCatalogue
         SectionKey::StudentMeasures,
         SectionKey::InterventionsSummary,
         SectionKey::StudentRecords,
+        SectionKey::ClassRecords,
+        SectionKey::RecordsSummary,
+        SectionKey::RecordsDistribution,
         SectionKey::SynthesisScope,
         SectionKey::SynthesisInterventions,
         SectionKey::SynthesisActivities,

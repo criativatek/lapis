@@ -14,6 +14,7 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiContext;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\FreeTextGuard;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
@@ -238,9 +239,9 @@ class InterventionStrategySuggester
             : $this->freeText->forOneWayRequest(mb_substr($objective, 0, self::MAX_OBJECTIVE_CHARACTERS), $classNames);
 
         $context = AiContext::about($classNames)
-            // A domain's name is text a teacher chose: names out, special category
-            // refused-and-replaced, never sent as it stands.
-            ->add('Domínio', $this->freeText->cleanLabel($domainName, $classNames) ?? 'domínio sem designação enviada')
+            // A domain's name is text a teacher chose: it travels only when it is a
+            // standard designation, and as «Domínio 1» otherwise (`DomainLabels`).
+            ->add('Domínio', DomainLabels::forNames([$domainName])->label($domainName))
             ->add('Finalidade escolhida', $purpose->value.' ('.$purpose->label().')')
             ->add('Padrão factual atual', $factualPattern);
 

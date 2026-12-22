@@ -137,12 +137,15 @@ class StudentFollowupSynthesist
         // The one place a class becomes a context, and the only place the
         // subject and grade level are read off a model. Nothing else about the
         // class or the enrolment — labels, ulids, class numbers — is looked at.
+        $domainLabels = FollowupContext::domainLabelsFor($progress);
+
         $context = FollowupContext::build(
             $progress,
-            $this->factualAlerts->forAi($class, $enrollment, $progress, $period),
-            $this->strengths->forAi($class, $enrollment, $progress, $period),
+            $this->factualAlerts->forAi($class, $enrollment, $progress, $period, $domainLabels),
+            $this->strengths->forAi($class, $enrollment, $progress, $period, $domainLabels),
             $class->subject->name,
             $class->grade_level === null ? null : (string) $class->grade_level,
+            $domainLabels,
         );
 
         $payload = $context->toPayload($this->sanitizer);

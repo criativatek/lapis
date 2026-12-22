@@ -153,9 +153,9 @@ antes de chegar ao `AiContext`/`AiPayloadSanitizer`:
 A lista de categorias especiais aplica-se **só** a texto livre. O contexto
 estruturado tem a sua regra, que é mais forte porque não depende de palavras: ver
 «Medidas e intervenções: generalizar ou excluir» abaixo. Um rótulo escrito pelo
-professor que entra num contexto estruturado (o nome de um domínio) passa por
-`FreeTextGuard::cleanLabel()`: nomes comuns saem e, se mencionar uma categoria
-especial, não é enviado e é substituído por «domínio sem designação enviada».
+professor que entra num contexto estruturado (o nome de um domínio) obedece a
+`DomainLabels` (ver «Nomes de domínio» abaixo): designação normalizada ou
+referência neutra «Domínio N».
 Na sugestão de estratégias, o título e o objetivo das intervenções anteriores
 **não** são enviados — só famílias genéricas dos tipos (deduplicadas). Uma
 estratégia excluída não deixa rasto no pedido: nem contagem, nem frase.
@@ -244,12 +244,28 @@ pelo professor, a pedido, passado por `FreeTextGuard`;
 o painel e o que o professor consulta não mudam. A auditoria da sugestão de
 estratégias já não regista nenhuma contagem de estratégias excluídas.
 
-**Secções de relatório com contagens e rótulos de medidas.** `interventions_summary`
+**Secções de relatório com contagens e rótulos de medidas ou de registos.**
+`class_records`, `records_summary` e `records_distribution` compõem a repartição dos
+registos por tipo (com ocorrências disciplinares, apoio e contacto): também
+ficam não reescrevíveis. `interventions_summary`
 e `student_records` contam e nomeiam intervenções, incluindo as excluídas, e o
 texto composto não as separa de forma fiável: a reescrita por IA está desligada
-nessas duas secções (`SectionCatalogue::NOT_REWRITABLE`); a edição manual é
+nessas secções (`SectionCatalogue::NOT_REWRITABLE`); a edição manual é
 integral. O texto que o professor escreve noutras secções é dele e passa por
 `FreeTextGuard`, com os limites acima.
+
+**Nomes de domínio.** O nome de um domínio é escrito pelo professor (nasce no perfil
+de avaliação) e não há marca que distinga uma designação normalizada de uma livre.
+A regra é uma só, em `App\Support\Privacy\DomainLabels`, usada por todos os
+contextos que enviam nomes de domínio (síntese, frases factuais, sugestão,
+análise de turma, análise de resultados): uma designação da lista normalizada
+(comparada sem maiúsculas nem acentos) segue como está; qualquer outra segue como
+«Domínio 1», «Domínio 2», … pela ordem em que os domínios são listados no pedido,
+igual para qualquer nome excluído (nada diz que houve exclusão) e igual em todas as
+frases do mesmo pedido, e as listas de domínios seguem a ordem do identificador do
+domínio e não a ordem alfabética do painel (a posição de um nome oculto não diz
+nada). A substituição «domínio sem designação enviada» deixou de
+existir. A aplicação, o painel e os documentos mostram sempre o nome real.
 
 **Texto livre é a outra metade, e não está totalmente coberta.** Uma designação
 escrita por um professor numa frase não se pode generalizar sem reescrever a
@@ -517,7 +533,7 @@ tabela é a referência do que cada uma envia **desde a 0.293.0**.
 | `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
 | `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção **autorizada** (as excluídas não existem para o pedido, nem nos totais), a **família genérica** do tipo, domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais construídas para o motor (`forAi()`), sem título de intervenção | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
 | `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas (nada sobre as excluídas, nem que existem), e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
-| `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis, nem `interventions_summary` e `student_records` (`SectionCatalogue::NOT_REWRITABLE`) |
+| `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis, nem `interventions_summary`, `student_records`, `class_records`, `records_summary` e `records_distribution`, que compõem contagens de medidas ou de registos por tipo, incluindo disciplinares, apoio e contacto (`SectionCatalogue::NOT_REWRITABLE`) |
 | `EvidenceDescriptionRewrite` | a descrição de uma ocorrência, com nomes em marcadores e passada a `FreeTextGuard` | o resto do registo |
 | `AdminConnectionTest`, `AdminCapabilityProbe` | texto fixo da aplicação e um registo sintético | dados reais |
 

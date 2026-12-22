@@ -4,6 +4,7 @@ namespace App\Services\Assessment\Ai;
 
 use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Privacy\AiContext;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\Pseudonyms;
 
 /**
@@ -178,18 +179,24 @@ final class ClassAnalysisContext
             return;
         }
 
-        // The domain's NAME, which a teacher wrote and which is what makes the
-        // reading legible — and which, being teacher-authored, is exactly the
-        // kind of field that could contain somebody's name. It goes through
-        // `add()` like everything else, so it is pseudonymised if it does.
+        // The domain's NAME is teacher-authored and may carry anybody or anything:
+        // it travels only as a standard designation, or as «Domínio N»
+        // (`DomainLabels`), and the list is in domain-id order, not alphabetical,
+        // so that the position of a name says nothing about it.
+        $domains = DomainLabels::inStableOrder(array_filter($domains, 'is_array'));
+        $labels = DomainLabels::forNames(array_map(
+            fn (mixed $domain): mixed => is_array($domain) ? ($domain['label'] ?? null) : null,
+            $domains,
+        ));
+
         $context->addList('Por domínio', array_values(array_map(
-            fn (array $domain): string => self::scalar($domain['label'] ?? null)
+            fn (array $domain): string => $labels->label(self::scalar($domain['label'] ?? null))
                 .': média '.self::scalar($domain['period_average'] ?? null)
                 .', acumulada '.self::scalar($domain['accumulated_average'] ?? null)
                 .', evolução '.self::scalar($domain['evolution_average'] ?? null)
                 .', sucesso '.self::scalar($domain['success_rate'] ?? null).'%'
                 .', sem resultado '.self::scalar($domain['students_without_result'] ?? null),
-            array_filter($domains, 'is_array'),
+            $domains,
         )));
     }
 

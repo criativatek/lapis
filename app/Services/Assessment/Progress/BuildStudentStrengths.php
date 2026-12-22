@@ -9,7 +9,9 @@ use App\Models\EvidenceRecord;
 use App\Models\HomeworkStatus;
 use App\Models\InterventionEffectiveness;
 use App\Models\SchoolClass;
+use App\Services\Progress\Ai\FollowupContext;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Support\Collection;
 
@@ -37,7 +39,7 @@ class BuildStudentStrengths
      */
     public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
     {
-        return $this->compose($class, $enrollment, $progress, $period, forAi: false);
+        return $this->compose($class, $enrollment, $progress, $period, null);
     }
 
     /**
@@ -56,15 +58,17 @@ class BuildStudentStrengths
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string}>
      */
-    public function forAi(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
+    public function forAi(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels = null): array
     {
+        $domainLabels ??= FollowupContext::domainLabelsFor($progress);
+
         $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
 
         // «Comportamento meritório» is conduct data like the disciplinary kind and
         // is withheld with it: a count of one without the other would give the
         // other back by subtraction.
         return array_values(array_filter(
-            $this->compose($class, $enrollment, $progress, $period, forAi: true),
+            $this->compose($class, $enrollment, $progress, $period, $domainLabels),
             fn (array $point): bool => $point['key'] !== 'positive_behaviour',
         ));
     }
@@ -73,8 +77,9 @@ class BuildStudentStrengths
      * @param  array<string, mixed>  $progress
      * @return list<array{key: string, sentence: string}>
      */
-    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forAi): array
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels): array
     {
+        $forAi = $domainLabels !== null;
         $records = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
@@ -88,8 +93,8 @@ class BuildStudentStrengths
         $periodPhrase = $period === null ? 'no ano letivo até à data' : 'no '.$period->label;
 
         return array_values(array_filter([
-            $this->highestDomain($progress),
-            $this->largestRise($progress),
+            $this->highestDomain($progress, $domainLabels),
+            $this->largestRise($progress, $domainLabels),
             $this->positiveBehaviour($records, $periodPhrase),
             $this->homeworkDone($records, $periodPhrase),
             $this->favourableIntervention($progress, withTitle: ! $forAi),
@@ -100,7 +105,7 @@ class BuildStudentStrengths
      * @param  array<string, mixed>  $progress
      * @return array{key: string, sentence: string}|null
      */
-    protected function highestDomain(array $progress): ?array
+    protected function highestDomain(array $progress, ?DomainLabels $domainLabels = null): ?array
     {
         $highest = $progress['domains']['highlights']['highest'] ?? null;
 
@@ -119,7 +124,7 @@ class BuildStudentStrengths
 
         return [
             'key' => 'highest_domain',
-            'sentence' => $highest['name'].' — ponto forte atual — '.$value.($mention === null ? '' : ' · '.$mention).'.',
+            'sentence' => ($domainLabels?->label((string) $highest['name']) ?? $highest['name']).' — ponto forte atual — '.$value.($mention === null ? '' : ' · '.$mention).'.',
         ];
     }
 
@@ -127,7 +132,7 @@ class BuildStudentStrengths
      * @param  array<string, mixed>  $progress
      * @return array{key: string, sentence: string}|null
      */
-    protected function largestRise(array $progress): ?array
+    protected function largestRise(array $progress, ?DomainLabels $domainLabels = null): ?array
     {
         $rise = $progress['domains']['highlights']['largest_rise'] ?? null;
 
@@ -143,7 +148,7 @@ class BuildStudentStrengths
 
         return [
             'key' => 'largest_rise',
-            'sentence' => $rise['name'].' — domínio em progressão — +'.$points.' p.p.',
+            'sentence' => ($domainLabels?->label((string) $rise['name']) ?? $rise['name']).' — domínio em progressão — +'.$points.' p.p.',
         ];
     }
 
