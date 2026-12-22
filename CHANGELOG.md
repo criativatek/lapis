@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.335.0] — 2026-12-22
+## [0.329.0] — 2026-12-22
 
 > **Os contextos enviados à IA deixam de depender de medidas educativas reservadas.**
 
