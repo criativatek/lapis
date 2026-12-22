@@ -191,7 +191,10 @@ class AiSensitiveInformationArchitectureTest extends TestCase
                 || str_contains($key->name, 'Measures')
                 // Contam e nomeiam medidas, incluindo as que nenhum contexto de IA pode
                 // dizer que existem; o texto composto não permite separá-las.
-                || in_array($key, [SectionKey::InterventionsSummary, SectionKey::StudentRecords], strict: true);
+                || in_array($key, [
+                    SectionKey::InterventionsSummary, SectionKey::StudentRecords,
+                    SectionKey::ClassRecords, SectionKey::RecordsSummary, SectionKey::RecordsDistribution,
+                ], strict: true);
 
             if ($sensitive && SectionCatalogue::isRewritable($key)) {
                 $offenders[] = $key->value;

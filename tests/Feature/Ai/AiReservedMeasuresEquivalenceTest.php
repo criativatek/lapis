@@ -3,6 +3,7 @@
 namespace Tests\Feature\Ai;
 
 use App\Models\AcademicPeriod;
+use App\Models\Domain;
 use App\Models\EvidenceKind;
 use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
 use App\Services\Assessment\Progress\BuildStudentProgress;
@@ -173,5 +174,48 @@ class AiReservedMeasuresEquivalenceTest extends ReservedMeasuresScenarios
             $forAi = collect(app(BuildStudentFactualAlerts::class)->forAi($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
             $this->assertStringNotContainsString('disciplinar', $forAi);
         });
+    }
+
+    /** @return array{followup: string, strategy: string} */
+    private function requestsWithDomainName(string $name): array
+    {
+        $this->pinnedDomain ??= $this->domainId(0);
+        $this->asTenant(fn () => Domain::query()->whereKey($this->pinnedDomain)->update(['name' => $name]));
+
+        // Um registo noutro domínio: o domínio renomeado entra na frase «domínios sem registo».
+        return $this->requestsFor($this->authorisedGroups()['sem-eficaz'], [EvidenceKind::Difficulty], recordsInDomainRow: 1);
+    }
+
+    #[Test]
+    public function a_sensitive_domain_name_reads_exactly_like_any_other_non_standard_name(): void
+    {
+        $reference = $this->requestsWithDomainName('Escrita criativa');
+
+        $this->assertStringContainsString('Domínio 1', $reference['followup']);
+        $this->assertStringContainsString('Domínio: Domínio 1', $reference['strategy']);
+        // A frase de domínios sem registo usa a mesma referência que as outras linhas.
+        $this->assertMatchesRegularExpression('/associado ao domínio «Domínio 1»|associados aos domínios «[^\n]*Domínio 1/u', $reference['followup']);
+
+        foreach (['Dislexia – Rui', 'Apoio psicopedagógico', 'NEE – medidas adicionais', 'Plano de acompanhamento', 'DISLEXIA - RUI', 'Rui Luz Costa'] as $name) {
+            $request = $this->requestsWithDomainName($name);
+
+            $this->assertSame($reference['followup'], $request['followup'], "Síntese: «{$name}» difere de um nome neutro.");
+            $this->assertSame($reference['strategy'], $request['strategy'], "Sugestão: «{$name}» difere de um nome neutro.");
+
+            foreach (['Dislexia', 'psicopedag', 'NEE', 'Plano de acompanhamento', 'Rui', 'sem designação enviada'] as $forbidden) {
+                $this->assertStringNotContainsString($forbidden, $request['followup'].$request['strategy']);
+            }
+        }
+    }
+
+    #[Test]
+    public function standard_domain_names_travel_as_they_are_with_or_without_accents_or_capitals(): void
+    {
+        foreach (['Leitura', 'leitura', 'LEITURA', 'Educação Literária', 'educacao literaria', 'Resolução de problemas', 'Cálculo mental'] as $name) {
+            $request = $this->requestsWithDomainName($name);
+
+            $this->assertStringContainsString('Domínio: '.trim($name), $request['strategy']);
+            $this->assertStringNotContainsString('Domínio 1', $request['followup']);
+        }
     }
 }

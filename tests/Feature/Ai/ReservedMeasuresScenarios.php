@@ -192,9 +192,9 @@ abstract class ReservedMeasuresScenarios extends TestCase
      * @param  list<EvidenceKind>  $records  registos do aluno (a descrição é sempre fictícia)
      * @return array{followup: string, strategy: string}
      */
-    protected function requestsFor(array $specs, array $records = []): array
+    protected function requestsFor(array $specs, array $records = [], ?int $recordsInDomainRow = null): array
     {
-        $this->asTenant(function () use ($specs, $records): void {
+        $this->asTenant(function () use ($specs, $records, $recordsInDomainRow): void {
             InterventionReview::withoutGlobalScopes()->delete();
             Intervention::withoutGlobalScopes()->withTrashed()->forceDelete();
             EvidenceRecord::withoutGlobalScopes()->withTrashed()->forceDelete();
@@ -204,6 +204,7 @@ abstract class ReservedMeasuresScenarios extends TestCase
                     'class_id' => $this->schoolClass()->getKey(),
                     'enrollment_id' => $this->enrollment(1)->getKey(),
                     'kind' => $kind,
+                    'domain_id' => $recordsInDomainRow === null ? null : $this->domainId($recordsInDomainRow),
                     'disciplinary_severity' => $kind === EvidenceKind::Incident ? DisciplinarySeverity::Grade4 : null,
                     'occurred_at' => '2027-06-10',
                     'description' => 'Descrição fictícia do registo.',
@@ -289,12 +290,20 @@ abstract class ReservedMeasuresScenarios extends TestCase
         );
     }
 
-    protected function domainId(): int
-    {
-        return $this->asTenant(function (): int {
-            $progress = app(BuildStudentProgress::class)->for($this->schoolClass(), $this->enrollment(1));
+    /** Fixa o domínio «0» (renomear um domínio muda a ordem das linhas do painel). */
+    protected ?int $pinnedDomain = null;
 
-            return (int) $progress['domains']['rows'][0]['domain_id'];
+    protected function domainId(int $row = 0): int
+    {
+        return $this->asTenant(function () use ($row): int {
+            $progress = app(BuildStudentProgress::class)->for($this->schoolClass(), $this->enrollment(1));
+            $ids = array_map(fn (array $domain): int => (int) $domain['domain_id'], $progress['domains']['rows']);
+
+            if ($this->pinnedDomain !== null) {
+                return $row === 0 ? $this->pinnedDomain : array_values(array_filter($ids, fn (int $id): bool => $id !== $this->pinnedDomain))[$row - 1];
+            }
+
+            return $ids[$row];
         });
     }
 
