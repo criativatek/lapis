@@ -48,6 +48,11 @@ const yearOpen = ref(false);
 const unitOpen = ref(false);
 
 const yearForm = useForm({ label: '', starts_on: '', ends_on: '', institution_name: '' });
+// O limite da designação é o da coluna (StoreYearRequest::LABEL_MAX_LENGTH). Sem `maxlength`: o
+// browser cortaria em silêncio um texto colado; aqui conta-se e o servidor recusa com uma mensagem.
+const YEAR_LABEL_MAX_LENGTH = 32;
+const yearLabelLength = computed(() => [...yearForm.label.trim()].length);
+const yearLabelTooLong = computed(() => yearLabelLength.value > YEAR_LABEL_MAX_LENGTH);
 const unitForm = useForm({ academic_year: '', name: '', code: '', label: '' });
 
 const hasYears = computed(() => props.years.length > 0);
@@ -164,7 +169,10 @@ function onUnitNameInput(): void {
                     <div class="grid gap-4 py-4">
                         <div class="grid gap-2">
                             <Label for="year-label">Designação</Label>
-                            <Input id="year-label" v-model="yearForm.label" placeholder="Ex.: 2026/2027" required />
+                            <Input id="year-label" v-model="yearForm.label" placeholder="Ex.: 2026/2027" required aria-describedby="year-label-count" />
+                            <p id="year-label-count" class="text-xs" :class="yearLabelTooLong ? 'text-destructive' : 'text-muted-foreground'">
+                                {{ yearLabelLength }}/{{ YEAR_LABEL_MAX_LENGTH }} caracteres<template v-if="yearLabelTooLong"> — encurte a designação; a instituição tem um campo próprio.</template>
+                            </p>
                             <InputError :message="yearForm.errors.label" />
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2 sm:gap-4">
