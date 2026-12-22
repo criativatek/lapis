@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Reports;
 
+use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
 use App\Models\AcademicPeriod;
 use App\Models\AuditEvent;
@@ -374,6 +375,60 @@ class WritingAssistantTest extends TestCase
 
             $this->assertFalse($assistant->mayRewrite($report, $identification));
         });
+    }
+
+    /**
+     * As secções que compõem contagens ou repartições de medidas e de registos
+     * por tipo (incluindo ocorrências disciplinares, apoio e contacto) nunca são
+     * oferecidas à reescrita por IA: o texto composto não separa o que pode ser
+     * dito do que não pode. A edição e a consulta ficam intactas.
+     */
+    #[Test]
+    public function sections_that_compose_counts_of_records_and_measures_are_not_offered_and_never_reach_the_engine(): void
+    {
+        $report = $this->report();
+        $keys = [
+            SectionKey::ClassRecords, SectionKey::RecordsSummary, SectionKey::RecordsDistribution,
+            SectionKey::InterventionsSummary, SectionKey::StudentRecords,
+        ];
+        $present = 0;
+
+        foreach ($keys as $key) {
+            $this->assertFalse(SectionCatalogue::isRewritable($key), $key->value);
+
+            $section = $this->asTenant(fn (): ?ReportSection => $report->sections()->where('key', $key->value)->first());
+
+            if ($section === null) {
+                continue;
+            }
+
+            $present++;
+            $this->asTenant(fn () => $section->update(['body' => 'Foram registadas 18 ocorrências envolvendo 7 alunos.']));
+
+            $this->asTenant(function () use ($report, $section): void {
+                $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+            });
+
+            $this->rewrite($report, $section);
+
+            $this->assertNull($this->suggestion());
+        }
+
+        $this->assertGreaterThanOrEqual(1, $present);
+
+        $this->actingAs($this->teacher)->get("/reports/{$report->ulid}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('sections', function ($sections) use ($keys): bool {
+                $blocked = array_map(fn (SectionKey $key): string => $key->value, $keys);
+
+                foreach ($sections as $section) {
+                    if (in_array($section['key'] ?? null, $blocked, true) && $section['can_rewrite'] !== false) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }));
     }
 
     // -------------------------------------------------- §43.11–§43.14, §13, §14

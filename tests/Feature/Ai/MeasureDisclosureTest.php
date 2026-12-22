@@ -25,7 +25,9 @@ use Tests\TestCase;
  * derived from the catalogue (a rule that read the catalogue would pass for any
  * catalogue). This file compares those lists with the enums in both directions,
  * walks the whole catalogue through the two contexts that mention measures, and
- * asserts that nothing leaves except the closed vocabulary and one fixed sentence.
+ * asserts that nothing leaves except the closed vocabulary: a withheld item
+ * leaves no trace at all, not even a count (`AiReservedMeasuresEquivalenceTest`
+ * proves that the whole request is the same with and without it).
  */
 class MeasureDisclosureTest extends TestCase
 {
@@ -313,7 +315,7 @@ class MeasureDisclosureTest extends TestCase
     }
 
     #[Test]
-    public function the_followup_context_sends_only_the_vocabulary_and_withheld_rows_say_so(): void
+    public function the_followup_context_sends_only_the_vocabulary_and_withheld_rows_leave_no_trace(): void
     {
         $text = $this->followupText([
             $this->row(['type_code' => 'individual_support']),
@@ -322,7 +324,14 @@ class MeasureDisclosureTest extends TestCase
         ]);
 
         $this->assertStringContainsString('tipo '.MeasureDisclosure::SUPPORT, $text);
-        $this->assertSame(2, substr_count($text, 'tipo não designado'));
+        // One line, one in the total: the two withheld rows are neither shown nor counted.
+        $this->assertSame(1, substr_count($text, 'tipo '));
+        $this->assertStringContainsString("Intervenções registadas: 1\n", $text);
+        $this->assertStringNotContainsString('não designado', $text);
+        $this->assertSame(
+            $this->followupText([$this->row(['type_code' => 'individual_support'])]),
+            $text,
+        );
         // The month of the start, not the day.
         $this->assertStringContainsString('início 2026-10', $text);
         $this->assertStringNotContainsString('2026-10-03', $text);
@@ -362,7 +371,6 @@ class MeasureDisclosureTest extends TestCase
             InterventionPurpose::Improvement,
             'O resultado é 55%.',
             $summary['labels'],
-            $summary['withheld'],
             null,
             Pseudonyms::none(),
         );
@@ -370,7 +378,10 @@ class MeasureDisclosureTest extends TestCase
         $text = $payload->text;
 
         $this->assertNoDesignation($designations, $text, 'strategy context');
-        $this->assertStringContainsString($summary['withheld'].MeasureDisclosure::WITHHELD_SENTENCE_MANY, $text);
+        $this->assertGreaterThan(0, $summary['withheld']);
+        // Withheld strategies are not counted in the request, however many there are.
+        $this->assertStringNotContainsString('sem designação enviada', $text);
+        $this->assertStringNotContainsString((string) $summary['withheld'], $text);
     }
 
     // ----------------------------------------------------------------- helpers

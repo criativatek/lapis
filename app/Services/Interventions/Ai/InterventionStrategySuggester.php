@@ -14,6 +14,7 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiContext;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\FreeTextGuard;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
@@ -44,9 +45,11 @@ use App\Support\Privacy\SensitiveFreeTextRefused;
  * five labels of `MeasureDisclosure`, such as «Apoio pedagógico» — never a title,
  * never an objective, and never the designation of a catalogue item: the name of
  * a measure such as «Apoio psicopedagógico» says that a child has a need, so it
- * is generalised or withheld, not sent), a fixed sentence counting the
- * strategies whose designation is not sent, and an optional teacher objective.
- * No item score, no student identifier, no name, no grade.
+ * is generalised or withheld, not sent), and an optional teacher objective.
+ * A strategy that is withheld contributes NOTHING: not a family, not a count and
+ * not a sentence saying that something was left out — a domain whose strategies
+ * are all withheld reads exactly like a domain with none. No item score, no
+ * student identifier, no name, no grade.
  *
  * THE TEACHER OBJECTIVE IS FREE TEXT AND IS TREATED AS SUCH. Before it is added
  * it goes through `FreeTextGuard`: the class's own names are pseudonymised, a
@@ -115,8 +118,7 @@ class InterventionStrategySuggester
     }
 
     /**
-     * @param  list<string>  $existingStrategyTypes  generic families only (`MeasureDisclosure`) — never a title, an objective or a catalogue designation; anything else is counted as withheld
-     * @param  int  $withheldCount  how many strategies in the domain are withheld: no type, or a type whose designation is not sent
+     * @param  list<string>  $existingStrategyTypes  generic families only (`MeasureDisclosure`) — never a title, an objective or a catalogue designation; anything else is dropped
      * @param  Pseudonyms  $classNames  the names of everybody in the class, for the teacher's free text
      * @return list<StrategySuggestion>
      *
@@ -130,7 +132,6 @@ class InterventionStrategySuggester
         InterventionPurpose $purpose,
         string $factualPattern,
         array $existingStrategyTypes,
-        int $withheldCount,
         ?string $teacherObjective,
         Pseudonyms $classNames,
         User $author,
@@ -141,17 +142,15 @@ class InterventionStrategySuggester
         )));
 
         // DEFENCE IN DEPTH: whatever the caller passes, only the closed
-        // vocabulary of `MeasureDisclosure` goes on; the rest is counted.
-        $checked = MeasureDisclosure::onlyVocabulary($existingStrategyTypes);
-        $existingStrategyTypes = $checked['labels'];
-        $withheldCount = max($withheldCount, 0) + $checked['withheld'];
+        // vocabulary of `MeasureDisclosure` goes on; the rest is dropped, and
+        // not counted anywhere (not even in the audit trail).
+        $existingStrategyTypes = MeasureDisclosure::onlyVocabulary($existingStrategyTypes)['labels'];
 
         $context = $this->context(
             $domainName,
             $purpose,
             $factualPattern,
             $existingStrategyTypes,
-            $withheldCount,
             $teacherObjective,
             $classNames,
         );
@@ -174,7 +173,6 @@ class InterventionStrategySuggester
             $domainName,
             $purpose,
             count($existingStrategyTypes),
-            $withheldCount,
             $teacherObjective !== null,
             count($suggestions),
             $answer->provider,
@@ -207,8 +205,13 @@ class InterventionStrategySuggester
      * special education. `MeasureDisclosure` reduces each type to one of five
      * families («Apoio pedagógico», …) where that keeps «this kind of measure
      * has been tried» — all the model needs to avoid repeating it — and
-     * withholds the rest. Withheld strategies, and those without a type, are
-     * only counted, in one fixed sentence.
+     * withholds the rest ENTIRELY: a withheld strategy, or one without a type,
+     * leaves no trace in the request. Not a count, not a sentence about
+     * «designations not sent»: that something was left out is itself what would
+     * say a need exists. When every strategy of the domain is withheld the field
+     * reads «Nenhuma estratégia anterior registada», the same words as for a
+     * domain with none, and the teacher — who sees every strategy on the screen
+     * — is the one who judges whether a proposal repeats one.
      *
      * TEACHER TEXT REMAINS CONTENT, NEVER INSTRUCTION. It is one labelled field
      * among others, flattened to a single line by `AiContext::add()` so it
@@ -225,7 +228,6 @@ class InterventionStrategySuggester
         InterventionPurpose $purpose,
         string $factualPattern,
         array $existingStrategyTypes,
-        int $withheldCount,
         ?string $teacherObjective,
         Pseudonyms $classNames,
     ): SanitisedPayload {
@@ -237,19 +239,16 @@ class InterventionStrategySuggester
             : $this->freeText->forOneWayRequest(mb_substr($objective, 0, self::MAX_OBJECTIVE_CHARACTERS), $classNames);
 
         $context = AiContext::about($classNames)
-            // A domain's name is text a teacher chose: names out, special category
-            // refused-and-replaced, never sent as it stands.
-            ->add('Domínio', $this->freeText->cleanLabel($domainName, $classNames) ?? 'domínio sem designação enviada')
+            // A domain's name is text a teacher chose: it travels only when it is a
+            // standard designation, and as «Domínio 1» otherwise (`DomainLabels`).
+            ->add('Domínio', DomainLabels::forNames([$domainName])->label($domainName))
             ->add('Finalidade escolhida', $purpose->value.' ('.$purpose->label().')')
             ->add('Padrão factual atual', $factualPattern);
 
-        if ($existingStrategyTypes === [] && $withheldCount === 0) {
+        if ($existingStrategyTypes === []) {
             $context->add('Estratégias já aplicadas neste domínio', 'Nenhuma estratégia anterior registada neste domínio.');
         } else {
             $context->addList('Estratégias já aplicadas neste domínio', $existingStrategyTypes);
-            // The SAME sentence for every withheld strategy — no type, or a
-            // type whose name would say what the child needs.
-            $context->add('Estratégias já aplicadas neste domínio', MeasureDisclosure::withheldSentence($withheldCount));
         }
 
         // Last, and named as what it is. Dropped entirely when absent rather
@@ -298,7 +297,6 @@ class InterventionStrategySuggester
         string $domainName,
         InterventionPurpose $purpose,
         int $existingStrategyTypeCount,
-        int $withheldStrategyCount,
         bool $teacherObjectiveSupplied,
         int $count,
         string $provider,
@@ -315,7 +313,6 @@ class InterventionStrategySuggester
                 'domain' => $domainName,
                 'purpose' => $purpose->value,
                 'existing_strategy_type_count' => $existingStrategyTypeCount,
-                'withheld_strategy_count' => $withheldStrategyCount,
                 'teacher_objective_supplied' => $teacherObjectiveSupplied,
                 'suggestion_count' => $count,
                 'prompt_version' => InterventionSuggestionPrompt::VERSION,

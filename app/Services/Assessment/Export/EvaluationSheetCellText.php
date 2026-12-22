@@ -4,6 +4,7 @@ namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\DecisionScaleReader;
 use App\Support\Assessment\PercentageDisplay;
+use Illuminate\Support\Carbon;
 
 /**
  * O TEXTO DE CADA CÉLULA DA PAUTA, escrito uma só vez.
@@ -35,6 +36,53 @@ final class EvaluationSheetCellText
         $text = PercentageDisplay::truncate($value);
 
         return $text === null ? '' : str_replace('.', $decimalSeparator, $text);
+    }
+
+    /**
+     * UMA DATA DO CABEÇALHO, como se lê em Portugal: «15/12/2026». O valor
+     * guardado não muda; muda só a forma de o escrever no ficheiro. Um texto que
+     * não se reconheça como data sai tal como veio, em vez de se inventar outro.
+     */
+    public static function date(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) === 1) {
+            return "{$parts[3]}/{$parts[2]}/{$parts[1]}";
+        }
+
+        return $value;
+    }
+
+    /**
+     * O MOMENTO EM QUE A PAUTA FOI GUARDADA, na hora de Portugal: «16/12/2026,
+     * 10:30» — a mesma forma da impressão. Guarda-se em UTC; escreve-se na hora
+     * em que o professor a guardou.
+     */
+    public static function dateTime(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return '';
+        }
+
+        try {
+            return Carbon::parse($value)->timezone((string) config('app.timezone'))->format('d/m/Y, H:i');
+        } catch (\Throwable) {
+            return $value;
+        }
+    }
+
+    /**
+     * O VALOR NA ESCALA com o separador decimal de quem escreve. Os dígitos são os
+     * guardados; um valor que não é número sai tal como veio.
+     */
+    public static function scaleValue(mixed $value, string $decimalSeparator = '.'): string
+    {
+        $text = (string) ($value ?? '');
+
+        return is_numeric($text) ? str_replace('.', $decimalSeparator, $text) : $text;
     }
 
     /**

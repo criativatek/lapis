@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.330.0] — 2026-12-21
+## [0.330.0] — 2026-12-22
 
 > **A assiduidade do relatório individual passa a dizer só as faltas.**
 
@@ -45,6 +45,42 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - No ecrã e na impressão, as datas do detalhe das aulas e da cronologia de registos aparecem em formato português.
 
 Sem migrações. A assiduidade registada, as regras de contagem e a avaliação não mudam.
+
+## [0.329.0] — 2026-12-22
+
+> **Os contextos enviados à IA deixam de depender de medidas educativas reservadas.**
+
+### Alterado
+- **Síntese de acompanhamento e sugestão de estratégias:** as intervenções de categoria reservada, incluindo as medidas
+  de turma, deixam de influenciar o que é enviado. Já não há linhas «não designado», frase de contagem, totais nem
+  revisões pendentes que as contem. Os totais e a revisão pendente passam a ser calculados só sobre o que pode ser
+  enviado, antes de limitar o número de linhas. Um aluno só com intervenções reservadas gera o mesmo pedido que um aluno
+  sem intervenções.
+- **Pontos positivos e alertas enviados à IA:** passam a ter uma versão própria, sem o título da intervenção e sem a
+  contagem e a severidade das ocorrências disciplinares nem o comportamento meritório. O painel e os documentos do
+  professor mostram o mesmo que antes.
+- **Reescrita de relatórios:** deixa de estar disponível nas secções «Resumo de intervenções» e «Registos do aluno»,
+  porque o texto que compõem conta e nomeia medidas. A edição manual mantém-se integral e nas restantes secções nada muda.
+- **Instruções à IA:** retiram a referência a omissões intencionais; as versões dos dois prompts sobem.
+- **Auditoria local da sugestão de estratégias:** deixa de gravar a contagem de estratégias retidas. Os registos já
+  gravados não se alteram.
+
+## [0.328.0] — 2026-12-22
+
+> **Ficheiros da Pauta mais fáceis de ler e de trabalhar: datas em português e o «Valor na escala» como número do Excel.**
+
+### Alterado
+- **Pauta guardada (CSV e Excel):** «Data de referência» passa a `15/12/2026` (antes `2026-12-15`) e «Pauta guardada em»
+  passa a `16/12/2026, 10:30`, na hora de Portugal (antes `2026-12-16T10:30:00+00:00`). Continuam a ser texto informativo.
+- **Excel da Pauta atual, da Pauta guardada e do pacote de reunião:** o «Valor na escala» deixa de ser texto e passa a ser
+  um número do Excel com três casas decimais, mostrado com o separador das definições regionais (`4,000` em português).
+  Pode ordenar-se, filtrar-se e usar-se em fórmulas. É o número guardado, sem arredondamento: o formato só muda a
+  forma de mostrar. Sem valor, a célula fica vazia, nunca zero; um zero guardado é zero; um valor que não seja número
+  continua texto.
+- Continuam como estavam: as percentagens (números), os níveis, menções e decisões (texto) e o CSV da Pauta atual (o
+  formato português já usava vírgula; o convencional continua com ponto).
+- Uma pauta guardada antes desta versão mantém a sua fotografia intacta; uma nova descarga escreve-a com esta
+  apresentação. O motor de avaliação, os valores guardados e a exportação para o Inovar não mudam; nada é recalculado.
 
 ## [0.327.0] — 2026-12-22
 

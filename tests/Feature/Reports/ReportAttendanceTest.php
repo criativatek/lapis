@@ -943,4 +943,45 @@ class ReportAttendanceTest extends TestCase
         $this->assertSame(StudentAttendanceAbsences::NO_RECORDS, $section->body);
         $this->assertNull($section->data);
     }
+
+    #[Test]
+    public function consulting_and_exporting_a_signed_report_through_the_real_routes_never_changes_the_stored_document(): void
+    {
+        $enrollment = $this->enrollment(6);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 4, 9, 16, AttendanceStatus::Present);
+
+        $section = $this->studentAttendanceSection($enrollment);
+        $report = $this->asTenant(fn (): Report => $section->report);
+        $this->asTenant(fn () => app(FinalizeReport::class)->finalize($report->fresh(), $this->teacher));
+        $signed = $this->asTenant(fn (): Report => $report->fresh());
+
+        // O documento congelado já traz a tabela Data | Faltas do modelo atual.
+        $frozen = collect(((array) $signed->document)['sections'])->firstWhere('key', SectionKey::StudentAttendance->value);
+        $this->assertSame(['Data', 'Faltas'], $frozen['data']['tables'][0]['headers']);
+        $this->assertSame([1], $frozen['data']['tables'][0]['numeric']);
+
+        $rawBefore = $this->rawDocument($signed);
+
+        $reportWrites = [];
+        DB::listen(function ($query) use (&$reportWrites): void {
+            if (preg_match('/^\s*(insert|update|delete|replace)\b.*\b(reports|report_sections)\b/is', $query->sql)) {
+                $reportWrites[] = $query->sql;
+            }
+        });
+
+        $this->actingAs($this->teacher)->get(route('reports.show', $signed))->assertOk();
+
+        $pdf = $this->actingAs($this->teacher)->get(route('reports.export.pdf', $signed))->assertOk();
+        $this->assertStringStartsWith('%PDF', (string) $pdf->baseResponse->getContent());
+
+        $word = $this->actingAs($this->teacher)->get(route('reports.export.docx', $signed))->assertOk();
+        $this->assertStringStartsWith('PK', (string) $word->baseResponse->getContent());
+
+        // Nem o corpo, nem as tabelas congeladas, nem o hash: nada no relatório foi escrito.
+        $this->assertSame([], $reportWrites);
+        $this->assertSame($rawBefore, $this->rawDocument($signed));
+        $this->assertTrue($this->asTenant(fn (): bool => $signed->fresh()->isIntact()));
+    }
 }
