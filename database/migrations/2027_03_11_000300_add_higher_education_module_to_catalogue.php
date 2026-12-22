@@ -17,7 +17,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::table('modules')->updateOrInsert(['key' => 'higher_education'], [
-            'name' => 'Ensino superior (experimental)',
+            'name' => 'Ensino Superior',
             'created_at' => now(),
             'updated_at' => now(),
         ]);

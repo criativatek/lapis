@@ -73,7 +73,7 @@ return [
                 // (Alunos acompanhados, Medidas e adaptações…) vive na própria
                 // área, não na barra lateral.
                 ['key' => 'accompaniment', 'label' => 'EE/Inclusão', 'icon' => 'HandHeart', 'module' => 'accompaniment', 'phase' => 1, 'route' => 'accompaniment.index', 'built' => true, 'description' => 'Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.', 'match' => ['/acompanhamento']],
-                ['key' => 'higher-education', 'label' => 'Ensino superior', 'icon' => 'University', 'module' => 'higher_education', 'phase' => 1, 'route' => 'higher-education.index', 'built' => true, 'description' => 'Unidades curriculares, regime de avaliação e resultados (experimental).', 'match' => ['/superior']],
+                ['key' => 'higher-education', 'label' => 'Ensino Superior', 'icon' => 'University', 'module' => 'higher_education', 'phase' => 1, 'route' => 'higher-education.index', 'built' => true, 'description' => 'Unidades curriculares, regime de avaliação e resultados.', 'match' => ['/superior']],
             ],
         ],
 

@@ -6,7 +6,6 @@ import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
@@ -416,18 +415,14 @@ function printPage(): void {
 </script>
 
 <template>
-    <Head :title="`${unit.name} — Ensino superior`" />
+    <Head :title="`${unit.name} — Ensino Superior`" />
 
     <div class="mx-auto w-full max-w-6xl space-y-4 p-4">
         <p class="print:hidden">
-            <Link href="/superior" class="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">← Ensino superior</Link>
+            <Link href="/superior" class="inline-flex min-h-11 items-center text-sm text-primary underline-offset-4 hover:underline">← Ensino Superior</Link>
         </p>
 
-        <PageHeader :title="unit.name" :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`">
-            <template #actions>
-                <Badge variant="secondary">Experimental</Badge>
-            </template>
-        </PageHeader>
+        <PageHeader :title="unit.name" :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`" />
 
         <div class="flex flex-wrap gap-2 print:hidden" role="tablist" aria-label="Secções da unidade curricular">
             <Button

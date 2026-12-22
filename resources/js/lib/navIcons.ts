@@ -83,7 +83,7 @@ const icons: Record<string, LucideIcon> = {
     Share2,
     CircleHelp,
     Table2,
-    // «Ensino superior (experimental)»: o edifício da universidade, distinto do capelo de «Alunos».
+    // «Ensino Superior»: o edifício da universidade, distinto do capelo de «Alunos».
     University,
 };
 

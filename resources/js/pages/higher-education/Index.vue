@@ -93,10 +93,10 @@ function onUnitNameInput(): void {
 </script>
 
 <template>
-    <Head title="Ensino superior" />
+    <Head title="Ensino Superior" />
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
-        <PageHeader title="Ensino superior" description="Unidades curriculares, regime de avaliação e resultados.">
+        <PageHeader title="Ensino Superior" description="Unidades curriculares, regime de avaliação e resultados.">
             <template v-if="canCreate" #actions>
                 <Button variant="outline" class="min-h-11" data-test="new-year" @click="openYear">
                     <CalendarPlus class="size-4" /> Novo ano letivo (superior)
@@ -107,10 +107,7 @@ function onUnitNameInput(): void {
             </template>
         </PageHeader>
 
-        <p>
-            <Badge variant="secondary" data-test="experimental-badge">Experimental</Badge>
-            <span class="ml-2 text-sm text-muted-foreground">Os resultados são simulações de apoio ao docente, nunca classificações oficiais.</span>
-        </p>
+        <p class="text-sm text-muted-foreground">Os resultados são simulações de apoio ao docente, nunca classificações oficiais.</p>
 
         <EmptyState
             v-if="!hasYears"

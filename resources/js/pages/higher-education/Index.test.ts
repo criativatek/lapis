@@ -31,7 +31,7 @@ describe('higher-education/Index', () => {
     it('sem anos guia: criar o ano, depois a unidade', () => {
         const wrapper = mount(Index, { props: { years: [], subjects: [], canCreate: true } });
 
-        expect(wrapper.text()).toContain('Experimental');
+        expect(wrapper.text()).not.toContain('Experimental');
         expect(wrapper.get('[data-test="first-year"]').text()).toContain('Criar o ano letivo');
         expect(wrapper.text()).toContain('nunca classificações oficiais');
     });

@@ -1,5 +1,5 @@
 /**
- * Decimais do ensino superior (experimental). O servidor envia strings com ponto («9.50»);
+ * Decimais do Ensino Superior. O servidor envia strings com ponto («9.50»);
  * a docente lê e escreve com vírgula («9,50»). Nunca se faz aritmética aqui: só apresentação.
  */
 
