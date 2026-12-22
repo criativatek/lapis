@@ -29,11 +29,11 @@ use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 class SectionTables
 {
     /**
-     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>}>
+     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>, numeric?: list<int>}>
      */
     public static function for(string $key, mixed $data): array
     {
-        $data = StudentAttendanceAbsences::withTables($key, $data);
+        $data = StudentAttendanceAbsences::storedTables($key, $data);
 
         if (! is_array($data)) {
             return [];
@@ -68,11 +68,15 @@ class SectionTables
      * percentagens, frações ou «—». A primeira coluna identifica a linha e as
      * tabelas de duas colunas ficam à esquerda, como sempre ficaram.
      *
-     * @param  array{headers: list<string>, rows: list<list<string>>}  $table
+     * @param  array{headers: list<string>, rows: list<list<string>>, numeric?: list<int>}  $table
      * @return list<int>
      */
     public static function numericColumns(array $table): array
     {
+        if (isset($table['numeric'])) {
+            return $table['numeric'];
+        }
+
         $numeric = [];
 
         for ($index = 1; count($table['headers']) > 2 && $index < count($table['headers']); $index++) {
@@ -92,7 +96,7 @@ class SectionTables
      * Tabelas já compostas pelo composer (`data.tables`), só validadas na forma.
      *
      * @param  array<string, mixed>  $data
-     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>}>
+     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>, numeric?: list<int>}>
      */
     protected static function composed(array $data): array
     {
@@ -112,11 +116,18 @@ class SectionTables
                 continue;
             }
 
-            $tables[] = [
+            $composed = [
                 'caption' => is_string($table['caption'] ?? null) ? $table['caption'] : null,
                 'headers' => $headers,
                 'rows' => $rows,
             ];
+
+            // Colunas numéricas indicadas por quem compôs a tabela (alinham à direita).
+            if (is_array($table['numeric'] ?? null)) {
+                $composed['numeric'] = array_values(array_map('intval', array_filter($table['numeric'], 'is_numeric')));
+            }
+
+            $tables[] = $composed;
         }
 
         return $tables;
