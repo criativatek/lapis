@@ -3217,19 +3217,19 @@ function printPage(): void {
                         >
                             <th
                                 scope="row"
-                                class="px-3 py-3 text-left font-medium"
+                                class="sticky left-0 z-10 bg-background px-2 py-1.5 text-left font-medium whitespace-nowrap"
                             >
                                 {{ result.name
                                 }}<span
                                     v-if="result.number"
-                                    class="block text-xs font-normal text-muted-foreground"
+                                    class="ml-1 text-xs font-normal text-muted-foreground"
                                     >{{ result.number }}</span
                                 >
                             </th>
                             <td
                                 v-for="component in result.components"
                                 :key="component.ulid"
-                                class="px-3 py-3"
+                                class="px-2 py-1.5"
                             >
                                 <template v-if="component.status === 'absent'"
                                     >Falta</template
@@ -3259,11 +3259,11 @@ function printPage(): void {
                                     ></template
                                 >
                             </td>
-                            <td class="px-3 py-3">
+                            <td class="px-2 py-1.5">
                                 {{ formatDecimal(result.average) }}
                             </td>
                             <td
-                                class="px-3 py-3"
+                                class="px-2 py-1.5"
                                 :data-test="`improvement-${result.enrollment}`"
                             >
                                 <span
@@ -3286,10 +3286,10 @@ function printPage(): void {
                                     (teto de 20)</span
                                 >
                             </td>
-                            <td class="px-3 py-3">
+                            <td class="px-2 py-1.5">
                                 {{ formatDecimal(result.adjusted) }}
                             </td>
-                            <td class="min-w-48 px-3 py-3">
+                            <td class="min-w-48 px-2 py-1.5">
                                 {{ periodicText(result) }}
                                 <span
                                     v-if="
@@ -3309,7 +3309,7 @@ function printPage(): void {
                                     }})
                                 </span>
                             </td>
-                            <td class="min-w-52 px-3 py-3">
+                            <td class="min-w-52 px-2 py-1.5">
                                 <ul
                                     v-if="result.exam_attempts.length > 0"
                                     class="text-xs"
@@ -3399,7 +3399,7 @@ function printPage(): void {
                                 </Button>
                             </td>
                             <td
-                                class="min-w-40 px-3 py-3"
+                                class="min-w-40 px-2 py-1.5"
                                 :data-test="`conclusion-${result.enrollment}`"
                             >
                                 <span class="block text-base font-semibold">{{
