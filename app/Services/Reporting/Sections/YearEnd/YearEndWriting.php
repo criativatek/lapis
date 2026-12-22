@@ -285,9 +285,15 @@ final class YearEndWriting
             return null;
         }
 
-        return 'Depois do encerramento, '
-            .Phrase::count(count($laterChanges), 'classificação foi alterada', 'classificações foram alteradas', 'nenhuma', feminine: true)
-            .' sem retificação do registo do encerramento (consulta de '.$consultedOn->format('d/m/Y').').';
+        $rectified = count(array_filter($laterChanges, fn (array $change): bool => ($change['kind'] ?? null) === 'rectified_after_closing'));
+        $confirmed = count($laterChanges) - $rectified;
+        $parts = array_values(array_filter([
+            $confirmed > 0 ? Phrase::count($confirmed, 'classificação foi confirmada', 'classificações foram confirmadas', 'nenhuma', feminine: true) : null,
+            $rectified > 0 ? Phrase::count($rectified, 'classificação foi retificada', 'classificações foram retificadas', 'nenhuma', feminine: true) : null,
+        ]));
+
+        return 'Depois do encerramento, '.implode(' e ', $parts)
+            .'; o registo do encerramento não foi retificado (consulta de '.$consultedOn->format('d/m/Y').').';
     }
 
     /**
@@ -299,11 +305,13 @@ final class YearEndWriting
     {
         $current = self::decisionValue((array) ($change['current'] ?? []), $scaleKind);
 
-        return 'Depois do encerramento, a classificação final deste aluno foi alterada sem retificação do registo do encerramento ('
-            .(($change['kind'] ?? null) === 'rectified_after_closing' ? 'retificação' : 'confirmação').' de '.W::date($change['date'] ?? null)
-            .'; consulta de '.$consultedOn->format('d/m/Y').'). '
-            .($current === null ? '' : 'A classificação atual é '.$current.'. ')
-            .'Os resultados apresentados mantêm-se os registados no encerramento.';
+        // CONFIRMAR NÃO É ALTERAR: uma decisão tomada depois do encerramento diz-se confirmada; só uma
+        // retificação é uma alteração.
+        $rectified = ($change['kind'] ?? null) === 'rectified_after_closing';
+
+        return 'Depois do encerramento, a classificação final deste aluno foi '.($rectified ? 'retificada' : 'confirmada pelo professor')
+            .' a '.W::date($change['date'] ?? null).($current === null ? '' : ': '.$current).'. '
+            .'O registo do encerramento não foi retificado, pelo que os resultados apresentados se mantêm os registados no encerramento (consulta de '.$consultedOn->format('d/m/Y').').';
     }
 
     /** Como se diz uma alteração posterior ao encerramento. */

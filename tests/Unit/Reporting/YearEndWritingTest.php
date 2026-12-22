@@ -149,13 +149,14 @@ class YearEndWritingTest extends TestCase
         $today = new DateTimeImmutable('2027-07-05');
 
         $this->assertNull(Writing::classLaterChanges([], $today));
+        // Confirmar não é alterar: as duas categorias contam-se em separado.
         $this->assertSame(
-            'Depois do encerramento, uma classificação foi alterada sem retificação do registo do encerramento (consulta de 05/07/2027).',
-            Writing::classLaterChanges([['name' => 'Alguém']], $today),
+            'Depois do encerramento, uma classificação foi confirmada; o registo do encerramento não foi retificado (consulta de 05/07/2027).',
+            Writing::classLaterChanges([['name' => 'Alguém', 'kind' => 'confirmed_after_closing']], $today),
         );
         $this->assertSame(
-            'Depois do encerramento, duas classificações foram alteradas sem retificação do registo do encerramento (consulta de 05/07/2027).',
-            Writing::classLaterChanges([['name' => 'A'], ['name' => 'B']], $today),
+            'Depois do encerramento, duas classificações foram confirmadas e uma classificação foi retificada; o registo do encerramento não foi retificado (consulta de 05/07/2027).',
+            Writing::classLaterChanges([['kind' => 'confirmed_after_closing'], ['kind' => 'confirmed_after_closing'], ['kind' => 'rectified_after_closing']], $today),
         );
     }
 

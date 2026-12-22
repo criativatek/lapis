@@ -153,8 +153,13 @@ class StudentYearEndComposer implements SectionComposer
         if (is_array($decision) && YearEndWriting::isConfirmed($decision)) {
             $final = YearEndWriting::decisionValue($decision, $scaleKind);
 
-            return [$final === null
-                ? 'A classificação final estava confirmada pelo professor, mas o seu valor não ficou registado.'
+            if ($final === null) {
+                return ['A classificação final estava confirmada pelo professor, mas o seu valor não ficou registado.'];
+            }
+
+            // UMA DECISÃO DIFERENTE DA PROPOSTA mostra as duas: a proposta do sistema e a decisão do professor.
+            return [$hasProposal && $proposal !== $final
+                ? 'A classificação proposta era '.$proposal.'; a classificação final atribuída pelo professor foi '.$final.'.'
                 : 'A classificação final atribuída pelo professor foi '.$final.'.'];
         }
 

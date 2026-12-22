@@ -238,7 +238,7 @@ class YearEndPrivacyTest extends TestCase
         // Aggregado: só a contagem, sem nomes.
         $classReport = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class');
         $body = (string) $this->section($classReport, SectionKey::YearEndContinuous)->body;
-        $this->assertStringContainsString('Depois do encerramento, uma classificação foi alterada sem retificação do registo do encerramento (consulta de 20/06/2027).', $body);
+        $this->assertStringContainsString('Depois do encerramento, uma classificação foi retificada; o registo do encerramento não foi retificado (consulta de 20/06/2027).', $body);
         $this->assertStringNotContainsString('foi retificado (versão', $body, 'O registo do encerramento NÃO foi retificado.');
         $this->assertStringNotContainsString($changed['name'], $this->everythingWritten($classReport));
 
@@ -255,8 +255,8 @@ class YearEndPrivacyTest extends TestCase
         // O aluno vê a sua; o outro não vê nada.
         $own = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $changed['enrollment_id']]);
         $ownBody = (string) $this->section($own, SectionKey::StudentYearEnd)->body;
-        $this->assertStringContainsString('Depois do encerramento, a classificação final deste aluno foi alterada sem retificação do registo do encerramento (retificação de 23/06/2027; consulta de 20/06/2027).', $ownBody);
-        $this->assertStringContainsString('Os resultados apresentados mantêm-se os registados no encerramento.', $ownBody);
+        $this->assertStringContainsString('Depois do encerramento, a classificação final deste aluno foi retificada a 23/06/2027', $ownBody);
+        $this->assertStringContainsString('O registo do encerramento não foi retificado, pelo que os resultados apresentados se mantêm os registados no encerramento', $ownBody);
 
         $other = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $untouched['enrollment_id']]);
         $otherBody = (string) $this->section($other, SectionKey::StudentYearEnd)->body;

@@ -326,4 +326,35 @@ class YearEndClarityTest extends TestCase
 
         $this->assertSame([['Insuficiente', '1'], ['Suficiente', '2'], ['Bom', '1'], ['Muito Bom', '1'], ['Por confirmar', '1']], $table['rows']);
     }
+
+    #[Test]
+    public function a_decision_different_from_the_proposal_shows_both_and_an_equal_one_only_the_decision(): void
+    {
+        $moment = $this->yearFinal();
+        $students = $this->synthesisStudents($moment);
+        [$different, $equal] = [$students[0], $students[1]];
+
+        $this->rewriteSynthesis($moment, function (array $synthesis) use ($different, $equal): array {
+            foreach ($synthesis['students'] as &$student) {
+                if ($student['enrollment_id'] === $different['enrollment_id']) {
+                    $student['level'] = ['code' => '3', 'label' => 'Suficiente'];
+                    $student['decision'] = ['status' => 'confirmed', 'level' => ['code' => '4', 'label' => 'Bom'], 'value' => '4'];
+                }
+                if ($student['enrollment_id'] === $equal['enrollment_id']) {
+                    $student['level'] = ['code' => '4', 'label' => 'Bom'];
+                    $student['decision'] = ['status' => 'confirmed', 'level' => ['code' => '4', 'label' => 'Bom'], 'value' => '4'];
+                }
+            }
+
+            return $synthesis;
+        });
+
+        $moment = $this->fresh($moment);
+        $differentBody = (string) $this->section($this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $different['enrollment_id']]), SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('A classificação proposta era Suficiente; a classificação final atribuída pelo professor foi Bom.', $differentBody);
+
+        $equalBody = (string) $this->section($this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $equal['enrollment_id']]), SectionKey::StudentYearEnd)->body;
+        $this->assertStringContainsString('A classificação final atribuída pelo professor foi Bom.', $equalBody);
+        $this->assertStringNotContainsString('proposta', $equalBody);
+    }
 }
