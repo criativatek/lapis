@@ -50,8 +50,8 @@ class BuildStudentStrengths
      * has no name at all, and is derived only from interventions that
      * `MeasureDisclosure` authorises: if the only favourable intervention is a
      * withheld one the point is left out ALTOGETHER — a generic sentence in its
-     * place would say that a measure exists. The other four points do not
-     * concern measures and are exactly the panel's.
+     * place would say that a measure exists. The «comportamento meritório» point
+     * is not sent either. The others do not concern measures and are the panel's.
      *
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string}>
@@ -60,7 +60,13 @@ class BuildStudentStrengths
     {
         $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
 
-        return $this->compose($class, $enrollment, $progress, $period, forAi: true);
+        // «Comportamento meritório» is conduct data like the disciplinary kind and
+        // is withheld with it: a count of one without the other would give the
+        // other back by subtraction.
+        return array_values(array_filter(
+            $this->compose($class, $enrollment, $progress, $period, forAi: true),
+            fn (array $point): bool => $point['key'] !== 'positive_behaviour',
+        ));
     }
 
     /**

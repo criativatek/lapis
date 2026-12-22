@@ -219,7 +219,9 @@ final class MeasureDisclosure
         // A count of disciplinary occurrences (and the gravest severity) is not
         // sent to any AI context while no specific, approved ground exists for it.
         EvidenceKind::Incident->value => null,
-        EvidenceKind::PositiveBehaviour->value => 'Comportamento meritório',
+        // Conduct in the other direction: kept out as well, or its count would give
+        // the disciplinary one back by subtraction from the total.
+        EvidenceKind::PositiveBehaviour->value => null,
         EvidenceKind::Participation->value => 'Participação',
         EvidenceKind::Progress->value => 'Progresso',
         EvidenceKind::Difficulty->value => 'Dificuldade',

@@ -75,13 +75,13 @@ class BuildStudentFactualAlerts
      * shows the teacher everything. The engine must not be able to tell, from
      * any of these sentences, that a measure that `MeasureDisclosure` withholds
      * exists, so here: the interventions are first reduced to the authorised
-     * ones (the «revisão pendente» sentence counts those and no others, and
-     * disappears when none of them is pending), and the records are first
+     * ones, and the records are first
      * reduced to the kinds that may be named (a domain whose only record is an
      * «Apoio» or a «Contacto» is not turned into «sem registo» or kept out of it
-     * by a record the engine may not know of). Everything else is untouched: the
-     * wording is the panel's and so are the counts of homework, difficulty and
-     * disciplinary records.
+     * by a record the engine may not know of). The disciplinary sentence and the
+     * pending-review sentence are not part of the engine's list at all. What
+     * remains is the panel's wording and the panel's counts (homework,
+     * difficulty, domains without records, self-assessment).
      *
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string, count: int}>
@@ -90,7 +90,14 @@ class BuildStudentFactualAlerts
     {
         $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
 
-        return $this->compose($class, $enrollment, $progress, $period, forAi: true);
+        // NOT SENT, ON PURPOSE: the disciplinary sentence (its count and its gravest
+        // severity are withheld from every AI context until a specific ground is
+        // approved), and the pending-review sentence, which only repeats the
+        // «Intervenções à espera de revisão» field of the same request.
+        return array_values(array_filter(
+            $this->compose($class, $enrollment, $progress, $period, forAi: true),
+            fn (array $alert): bool => ! in_array($alert['key'], ['disciplinary_incidents', 'interventions_needing_review'], strict: true),
+        ));
     }
 
     /**

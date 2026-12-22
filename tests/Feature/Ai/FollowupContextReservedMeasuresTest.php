@@ -121,4 +121,30 @@ class FollowupContextReservedMeasuresTest extends TestCase
         $this->assertStringContainsString('->forAi(', $source);
         $this->assertStringNotContainsString('->for(', $source);
     }
+
+    #[Test]
+    public function no_ai_context_reads_disciplinary_data_except_the_incident_rewrite_the_teacher_asks_for(): void
+    {
+        $allowed = [
+            'app/Services/Evidence/Ai/IncidentDescriptionAssistant.php',
+            'app/Services/Evidence/Ai/IncidentRewriteGuard.php',
+        ];
+        $offenders = [];
+
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path('Services'))) as $file) {
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen(base_path()) + 1));
+
+            if (! str_ends_with($relative, '.php') || ! str_contains($relative, '/Ai/') || in_array($relative, $allowed, true)) {
+                continue;
+            }
+
+            $code = (string) file_get_contents($file->getPathname());
+
+            if (str_contains($code, 'disciplinary_severity') || str_contains($code, 'EvidenceKind::Incident') || str_contains($code, 'DisciplinarySeverity')) {
+                $offenders[] = $relative;
+            }
+        }
+
+        $this->assertSame([], $offenders);
+    }
 }

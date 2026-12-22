@@ -35,7 +35,7 @@ class AiReservedMeasuresEquivalenceTest extends ReservedMeasuresScenarios
     /** Nada disto pode aparecer, em nenhum cenário, em nenhum dos dois pedidos. */
     private const MUST_NOT_APPEAR = [
         'psicopedag', 'dislexia', 'perturbação da linguagem', 'Rui', 'Zé Maria', 'Luz Costa', 'Pinto',
-        'Tempo suplementar', 'processo', 'disciplinar', 'Grade', 'Contacto', 'Apoio:', self::PROCESS_NUMBER,
+        'Tempo suplementar', 'processo', 'disciplinar', 'meritório', 'Grade', 'Contacto', 'Apoio:', self::PROCESS_NUMBER,
         'sem designação enviada', 'não designado', 'omitidas de propósito', 'só aparecem contadas', 'OBJETIVO-SECRETO',
         // Os títulos livres das reservadas e das autorizadas.
         'Apoio de leitura', 'Plano de estudo', 'Pequeno grupo',
@@ -91,7 +91,8 @@ class AiReservedMeasuresEquivalenceTest extends ReservedMeasuresScenarios
         $this->assertStringContainsString('tipo Apoio pedagógico, domínio', $withReserved['followup']);
         $this->assertStringContainsString('tipo Apoio ao estudo e à organização, domínio', $withReserved['followup']);
         $this->assertStringContainsString('eficácia registada Evolução parcial', $withReserved['followup']);
-        $this->assertStringContainsString('Existe 1 intervenção com revisão pendente.', $withReserved['followup']);
+        // A frase de revisão pendente não segue: repetiria o campo acima.
+        $this->assertStringNotContainsString('revisão pendente', $withReserved['followup']);
 
         // Sugestão: as famílias gerais das autorizadas.
         $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Apoio pedagógico | Apoio ao estudo e à organização', $withReserved['strategy']);
@@ -153,7 +154,7 @@ class AiReservedMeasuresEquivalenceTest extends ReservedMeasuresScenarios
             $this->assertStringContainsString('Existem 3 intervenções com revisão pendente.', $panel);
 
             $forAi = collect(app(BuildStudentFactualAlerts::class)->forAi($class, $enrollment, $progress, $period))->pluck('sentence')->implode(' | ');
-            $this->assertStringContainsString('Existe 1 intervenção com revisão pendente.', $forAi);
+            $this->assertStringNotContainsString('revisão pendente', $forAi);
         });
 
         $this->requestsFor($groups['sem-eficaz'], [EvidenceKind::Incident, EvidenceKind::Incident]);

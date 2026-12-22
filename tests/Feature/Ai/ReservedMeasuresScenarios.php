@@ -173,8 +173,8 @@ abstract class ReservedMeasuresScenarios extends TestCase
                 $this->spec('psychopedagogical_support', '2027-05-20', ['review_on' => '2027-06-01', 'effectiveness' => 'effective']),
                 $this->spec('attention_regulation', '2027-02-02', ['target' => 'class', 'title' => 'Turma de Rui Luz Costa']),
             ]],
-            'M. ocorrências disciplinares e registos de apoio e contacto' => ['group' => 'sem-eficaz', 'reserved' => [], 'records' => [
-                EvidenceKind::Incident, EvidenceKind::Incident, EvidenceKind::Support, EvidenceKind::Contact,
+            'M. conduta (ocorrências e mérito), apoio e contacto' => ['group' => 'sem-eficaz', 'reserved' => [], 'records' => [
+                EvidenceKind::Incident, EvidenceKind::Incident, EvidenceKind::PositiveBehaviour, EvidenceKind::Support, EvidenceKind::Contact,
             ]],
             'I. nenhuma autorizada, só reservadas' => ['group' => 'nenhuma', 'reserved' => [
                 $this->spec('psychopedagogical_support', '2027-05-20', ['review_on' => '2027-06-01', 'effectiveness' => 'effective']),
