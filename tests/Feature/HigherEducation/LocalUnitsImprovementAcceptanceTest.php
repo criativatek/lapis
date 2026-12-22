@@ -140,8 +140,8 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
         $this->higherUnit();
 
         // Valor sem justificação (incluindo 0): recusado, nada fica gravado.
-        $this->grade('8.00', '10.00', ['value' => '0', 'justification' => null])->assertSessionHasErrors('improvements');
-        $this->grade('8.00', '10.00', ['value' => '0.50', 'justification' => '  '])->assertSessionHasErrors('improvements');
+        $this->grade('8.00', '10.00', ['value' => '0', 'justification' => null])->assertSessionHasErrors("improvements.{$this->heEnrollments[0]->ulid}");
+        $this->grade('8.00', '10.00', ['value' => '0.50', 'justification' => '  '])->assertSessionHasErrors("improvements.{$this->heEnrollments[0]->ulid}");
         // Justificação sem valor: é «por decidir» (a linha não existe; a justificação não se guarda).
         $this->grade('8.00', '10.00', ['value' => null, 'justification' => 'Só texto, sem valor'])->assertSessionHasNoErrors();
 
@@ -155,7 +155,7 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
     public function an_improvement_above_the_maximum_is_refused(): void
     {
         $this->higherUnit();
-        $this->grade('8.00', '8.00', ['value' => '1.51', 'justification' => 'Acima do máximo (fictício)'])->assertSessionHasErrors('improvements');
+        $this->grade('8.00', '8.00', ['value' => '1.51', 'justification' => 'Acima do máximo (fictício)'])->assertSessionHasErrors("improvements.{$this->heEnrollments[0]->ulid}");
         $this->assertSame(0, $this->inTenant($this->heOrganization, fn () => HigherEducationImprovement::query()->count()));
     }
 

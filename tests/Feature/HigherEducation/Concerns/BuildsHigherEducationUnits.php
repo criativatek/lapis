@@ -12,6 +12,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -79,6 +80,7 @@ trait BuildsHigherEducationUnits
     protected function saveRegime(array $overrides): TestResponse
     {
         return $this->heAct()->put("/superior/unidades/{$this->heClass->ulid}/regime", [
+            'revision' => $this->heRegimeRevision(),
             'global_minimum' => '9.50', 'improvement_max' => '1.50', 'exam_minimum' => '9.50', 'exam_max_score' => '20.00',
             'portfolio_cap' => '5.00', 'criteria' => [], ...$overrides,
         ]);
@@ -94,10 +96,10 @@ trait BuildsHigherEducationUnits
         $enrollment = $this->heEnrollments[$student]->ulid;
         $payload = [
             'scores' => [
-                ['enrollment' => $enrollment, 'component' => $this->heComponents[0]->ulid, 'score' => $first, 'status' => 'recorded', 'portfolio_points' => null],
-                ['enrollment' => $enrollment, 'component' => $this->heComponents[1]->ulid, 'score' => $second, 'status' => $secondStatus, 'portfolio_points' => null],
+                ['enrollment' => $enrollment, 'component' => $this->heComponents[0]->ulid, 'score' => $first, 'status' => 'recorded', 'portfolio_points' => null, 'revision' => $this->heRevision($student, 'component_id', $this->heComponents[0]->id)],
+                ['enrollment' => $enrollment, 'component' => $this->heComponents[1]->ulid, 'score' => $second, 'status' => $secondStatus, 'portfolio_points' => null, 'revision' => $this->heRevision($student, 'component_id', $this->heComponents[1]->id)],
             ],
-            'improvements' => $improvement === null ? [] : [['enrollment' => $enrollment, ...$improvement]],
+            'improvements' => $improvement === null ? [] : [['enrollment' => $enrollment, 'revision' => $this->heRevision($student, 'subject', 'improvement'), ...$improvement]],
         ];
 
         return $this->heAct()->put("/superior/unidades/{$this->heClass->ulid}/classificacoes", $payload);
@@ -136,6 +138,26 @@ trait BuildsHigherEducationUnits
         }
 
         $this->fail('Sem resultado para o estudante.');
+    }
+
+    /**
+     * A revisão atual (E1): o pedido é feito sobre o que a docente vê agora, como faz a página.
+     */
+    protected function heRevision(int $student, string $column, int|string $value): ?int
+    {
+        $revision = DB::table('higher_education_score_events')
+            ->where('enrollment_id', $this->heEnrollments[$student]->id)
+            ->where($column, $value)
+            ->max('id');
+
+        return $revision === null ? null : (int) $revision;
+    }
+
+    protected function heRegimeRevision(): ?int
+    {
+        $revision = DB::table('higher_education_regimes')->where('class_id', $this->heClass->id)->value('revision');
+
+        return $revision === null ? null : (int) $revision;
     }
 
     protected function heAct(): static

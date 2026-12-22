@@ -20,8 +20,12 @@ use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
 /**
- * CARACTERIZAÇÃO da precisão das classificações do Ensino Superior — fixa o comportamento
- * ATUAL, não o valida. Percurso completo com dados fictícios:
+ * Precisão das classificações do Ensino Superior. Desde a E1, mais de duas casas decimais são
+ * RECUSADAS na entrada (422) e nada se grava: o valor que chega ao motor é sempre o que a docente
+ * escreveu. Os casos de três ou mais casas, que antes se perdiam em silêncio, passaram de
+ * caracterização a testes de recusa; o motor com o valor exato continua documentado.
+ *
+ * Comportamento ANTERIOR à E1, documentado pela investigação da coordenação: Percurso completo com dados fictícios:
  *
  *   cliente (Unit.vue / lib/higherEducation.ts: aceita qualquer número de casas, troca «,» por
  *   «.», não arredonda) → SaveClassificationsRequest (`numeric|min:0`, sem limite de casas) →
@@ -77,29 +81,33 @@ class HigherEducationPrecisionCharacterizationTest extends TestCase
     {
         $this->higherUnit(maxScores: [$maxScore, $maxScore]);
 
-        // Servidor: aceita (nenhum limite de casas decimais no Form Request nem na Action).
-        $this->grade($typed, $typed)->assertSessionHasNoErrors();
+        // O motor com o valor EXATO digitado: o que a docente tem de ver.
+        $exact = $this->engine([$typed, $typed], [$maxScore, $maxScore]);
+        $this->assertSame($exactState, $exact->periodicState, "valor exato — {$category}");
 
-        // BD: MySQL arredonda na coluna; SQLite guarda o valor como veio.
-        $raw = (string) DB::table('higher_education_component_scores')->orderBy('id')->value('score');
-        if (DB::connection()->getDriverName() === 'mysql') {
-            $this->assertSame($read, $raw, "MySQL DECIMAL(6,2) — {$category}");
-        } else {
-            $this->assertSame(0, bccomp($raw, $typed, 6), "SQLite guarda o valor digitado — {$category}");
+        if (preg_match('/\.\d{3,}$/', $typed) === 1) {
+            // Mais de duas casas: recusado na entrada, nada gravado, nada arredondado (E1).
+            $this->grade($typed, $typed)->assertSessionHasErrors(['scores.0.score', 'scores.1.score']);
+            $this->assertSame(0, DB::table('higher_education_component_scores')->count(), $category);
+
+            return;
         }
 
-        // Leitura (cast decimal:2) e o que a docente vê.
+        $this->grade($typed, $typed)->assertSessionHasNoErrors();
+
+        // BD: o valor guardado é o escrito, em MySQL e em SQLite.
+        $raw = (string) DB::table('higher_education_component_scores')->orderBy('id')->value('score');
+        $this->assertSame(0, bccomp($raw, $typed, 6), "a BD guarda o valor digitado — {$category}");
+
+        // Leitura (cast decimal:2) e o que a docente vê: o estado é o do valor exato.
         $result = $this->resultFor();
         $this->assertSame($read, $result['components'][0]['score'], $category);
         $this->assertSame($average, $result['average'], $category);
         $this->assertSame($state, $result['periodic_state'], $category);
+        $this->assertSame($exactState, $result['periodic_state'], "sem perda antes do motor — {$category}");
         $this->assertSame($final, $result['periodic_final'], $category);
 
-        // O motor com o valor EXATO digitado (o que diria sem perda anterior ao motor).
-        $exact = $this->engine([$typed, $typed], [$maxScore, $maxScore]);
-        $this->assertSame($exactState, $exact->periodicState, "valor exato — {$category}");
-
-        // Cópia de segurança: leva o valor já arredondado a 2 casas; o restauro aceita-o.
+        // Cópia de segurança: leva o valor tal como foi escrito; o restauro aceita-o.
         [$rows, $issues] = $this->backupRoundTrip();
         $this->assertSame($read, $rows['scores'][0]['score']);
         $this->assertSame([], $issues);
@@ -121,35 +129,26 @@ class HigherEducationPrecisionCharacterizationTest extends TestCase
     }
 
     #[Test]
-    public function a_score_just_below_the_component_minimum_is_rounded_up_to_it_and_the_minimum_is_met(): void
+    public function a_score_just_below_the_component_minimum_is_refused_and_never_rounded_up_to_it(): void
     {
-        // 7,995 em 20 com mínimo 8: guardado/lido 8,00 → cumpre o mínimo → aprovado com 10.
+        // 7,995 em 20 com mínimo 8: antes da E1 era lido 8,00 e cumpria o mínimo. Agora é recusado.
         $this->higherUnit();
-        $this->grade('7.995', '12.00')->assertSessionHasNoErrors();
-        $result = $this->resultFor();
+        $this->grade('7.995', '12.00')->assertSessionHasErrors('scores.0.score');
+        $this->assertSame(0, DB::table('higher_education_component_scores')->count());
 
-        $this->assertSame('8.00', $result['components'][0]['score']);
-        $this->assertTrue($result['components'][0]['meets_minimum']);
-        $this->assertSame('approved', $result['periodic_state']);
-        $this->assertSame(10, $result['periodic_final']);
-
-        // Com o valor exato o mínimo falha (7,995 < 8): a perda anterior ao motor MUDA UM MÍNIMO.
+        // Com o valor exato o mínimo falha (7,995 < 8): é por isso que nunca se arredonda.
         $exact = $this->engine(['7.995', '12.00']);
         $this->assertFalse($exact->components[0]['meets_minimum']);
         $this->assertSame('exam_required', $exact->periodicState);
     }
 
     #[Test]
-    public function an_improvement_with_three_decimals_is_rounded_and_can_reach_the_threshold(): void
+    public function an_improvement_with_three_decimals_is_refused_and_never_reaches_the_threshold_by_rounding(): void
     {
-        // 8 e 8 com +1,495: guardado 1,50 → 9,50 → aprovado. Exato: 9,495 → exame.
+        // 8 e 8 com +1,495: antes da E1 era guardado 1,50 e aprovava. Agora é recusado.
         $this->higherUnit();
-        $this->grade('8.00', '8.00', ['value' => '1.495', 'justification' => 'Justificação fictícia'])->assertSessionHasNoErrors();
-        $result = $this->resultFor();
-
-        $this->assertSame('1.50', $result['improvement']);
-        $this->assertSame('9.50', $result['adjusted']);
-        $this->assertSame('approved', $result['periodic_state']);
+        $this->grade('8.00', '8.00', ['value' => '1.495', 'justification' => 'Justificação fictícia'])->assertSessionHasErrors('improvements.0.value');
+        $this->assertSame(0, DB::table('higher_education_improvements')->count());
 
         $exact = $this->engine(['8.00', '8.00'], improvement: '1.495');
         $this->assertSame('9.495', $exact->adjusted);
@@ -157,57 +156,37 @@ class HigherEducationPrecisionCharacterizationTest extends TestCase
     }
 
     #[Test]
-    public function an_improvement_above_the_maximum_by_a_third_decimal_passes_and_is_stored_above_it(): void
+    public function an_improvement_above_the_maximum_by_a_third_decimal_is_refused(): void
     {
-        // 1,505 > 1,50, mas bccomp(…, 2) trunca para 1,50 = máximo → aceite; a BD/cast guarda 1,51.
+        // 1,505 > 1,50: antes da E1 passava (bccomp truncava) e era guardado 1,51, acima do máximo.
         $this->higherUnit();
-        $this->grade('8.00', '8.00', ['value' => '1.505', 'justification' => 'Justificação fictícia'])->assertSessionHasNoErrors();
-        $result = $this->resultFor();
+        $this->grade('8.00', '8.00', ['value' => '1.505', 'justification' => 'Justificação fictícia'])->assertSessionHasErrors('improvements.0.value');
+        $this->assertSame(0, DB::table('higher_education_improvements')->count());
 
-        $this->assertSame('1.51', $result['improvement'], 'acima do máximo do regime (1,50)');
-        $this->assertSame('9.51', $result['adjusted']);
-        $this->assertSame('approved', $result['periodic_state']);
-
-        // E essa linha, produzida pela própria aplicação, é RECUSADA no restauro (valor > máximo).
-        [$rows, $issues] = $this->backupRoundTrip();
-        $this->assertSame('1.51', $rows['improvements'][0]['value']);
-        $this->assertCount(1, $issues);
-        $this->assertSame('higher_education_improvements', $issues[0]['domain']);
+        // E com duas casas, acima do máximo, também (comparação exata na ação).
+        $this->grade('8.00', '8.00', ['value' => '1.51', 'justification' => 'Justificação fictícia'])->assertSessionHasErrors("improvements.{$this->heEnrollments[0]->ulid}");
     }
 
     #[Test]
-    public function a_score_above_the_maximum_by_a_third_decimal_passes_and_is_stored_above_it(): void
+    public function a_score_above_the_maximum_by_a_third_decimal_is_refused(): void
     {
-        // 20,005 em 20: aceite (truncagem na comparação), guardado 20,01 > cotação.
+        // 20,005 em 20: antes da E1 era aceite e guardado 20,01, acima da cotação, e o restauro recusava-o.
         $this->higherUnit();
-        $this->grade('20.005', '20.00')->assertSessionHasNoErrors();
-        $result = $this->resultFor();
+        $this->grade('20.005', '20.00')->assertSessionHasErrors('scores.0.score');
+        $this->assertSame(0, DB::table('higher_education_component_scores')->count());
 
-        $this->assertSame('20.01', $result['components'][0]['score']);
-        $this->assertSame('20.01', $result['components'][0]['normalized'], 'nota normalizada acima de 20');
-        $this->assertSame(20, $result['periodic_final']);
-
-        [, $issues] = $this->backupRoundTrip();
-        $this->assertCount(1, $issues, 'o restauro recusa a classificação acima da cotação');
-        $this->assertSame('higher_education_component_scores', $issues[0]['domain']);
-
-        // 20,01 (duas casas) já é recusado na entrada.
-        $this->grade('20.01', '20.00')->assertSessionHasErrors('scores');
+        // 20,01 (duas casas) já era recusado na entrada, agora com a prova e o estudante identificados.
+        $this->grade('20.01', '20.00')->assertSessionHasErrors("scores.{$this->heEnrollments[0]->ulid}.{$this->heComponents[0]->ulid}");
     }
 
     #[Test]
-    public function an_exam_score_with_three_decimals_is_rounded_up_to_the_exam_minimum(): void
+    public function an_exam_score_with_three_decimals_is_refused_and_never_rounded_up_to_the_exam_minimum(): void
     {
-        // Exame 9,495 em 20 (mínimo 9,50): guardado 9,50 → cumpre → aprovado por exame com 10.
+        // Exame 9,495 em 20 (mínimo 9,50): antes da E1 era guardado 9,50 e aprovava. Agora é recusado.
         $this->higherUnit();
         $this->grade('7.00', '11.00')->assertSessionHasNoErrors();
-        $this->examAttempt('9.495')->assertSessionHasNoErrors();
-        $result = $this->resultFor();
-
-        $this->assertSame('9.50', $result['exam_attempts'][0]['score']);
-        $this->assertTrue($result['exam_attempts'][0]['meets']);
-        $this->assertSame('approved', $result['exam_state']);
-        $this->assertSame(10, $result['simulated_final']);
+        $this->examAttempt('9.495')->assertSessionHasErrors('score');
+        $this->assertSame(0, DB::table('higher_education_exam_attempts')->count());
 
         $exact = $this->engine(['7.00', '11.00'], exams: [new ExamAttemptInput('e', 'normal', '9.495', 'recorded')]);
         $this->assertFalse($exact->examAttempts[0]['meets']);
@@ -215,14 +194,14 @@ class HigherEducationPrecisionCharacterizationTest extends TestCase
     }
 
     #[Test]
-    public function a_regime_threshold_with_three_decimals_is_rounded_too(): void
+    public function a_regime_threshold_with_three_decimals_is_refused_too(): void
     {
-        // O limiar 9,495 (aceite por `numeric|between:0,20`) passa a 9,50.
+        // O limiar 9,495: antes da E1 passava a 9,50. Agora é recusado e o regime fica como estava.
         $this->higherUnit();
         $this->saveRegime(['global_minimum' => '9.495', 'components' => array_map(fn ($component, $index) => [
             'ulid' => $component->ulid, 'label' => 'PE'.($index + 1), 'weight' => '50.00', 'minimum_value' => '8.00',
             'minimum_base' => '20.00', 'max_score' => '20.00', 'allows_portfolio' => true,
-        ], $this->heComponents, array_keys($this->heComponents))])->assertSessionHasNoErrors();
+        ], $this->heComponents, array_keys($this->heComponents))])->assertSessionHasErrors('global_minimum');
 
         $this->assertSame('9.50', $this->unitProps()['regime']['global_minimum']);
     }
