@@ -143,10 +143,15 @@ use App\Http\Controllers\TimetableActivityController;
 use App\Http\Controllers\TimetableImportController;
 use App\Http\Controllers\VoucherValidationController;
 use App\Http\Middleware\KeepOutOfCaches;
+use App\Models\AcademicYear;
 use Illuminate\Support\Facades\Route;
 
 // The public landing page. A GET (not Route::inertia) because the plan cards
 // are read from the entitlement tables — see HomeController.
+// As rotas ESCOLARES de anos letivos (`{academic_year}`) só veem anos da escola: um ano do Ensino Superior responde 404
+// (a sua área é `/superior`, com a sua própria edição). Sem isto, editar um ano do superior por aqui falhava no índice único.
+Route::bind('academic_year', fn (string $value) => AcademicYear::query()->forSchool()->where('ulid', $value)->firstOrFail());
+
 Route::get('/', HomeController::class)->name('home');
 
 // The rest of the marketing site — one page per search intent. Public, no

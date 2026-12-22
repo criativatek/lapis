@@ -39,6 +39,13 @@ final class ValidateHigherEducationRows
     private const EVENTS = 'higher_education_score_events';
 
     /**
+     * O mais que a aplicação aceita num texto livre destas tabelas (SaveClassificationsRequest, o motivo da decisão): 2000
+     * caracteres. A coluna é TEXT (65 535 bytes) e o valor fica cifrado (~1,4×, e até 4 bytes por carácter): um limite
+     * maior aceitava na pré-visualização o que a base de dados recusaria ao confirmar («Data too long»).
+     */
+    private const MAX_TEXT = 2000;
+
+    /**
      * Schema v56 — the actions the history knows, by subject (SaveHigherEducationClassifications,
      * ConcludeImprovementRecords, SaveHigherEducationExamAttempt, RecordConsideredExamAttempt) and
      * `imported`, the line a restore of a backup ≤55 writes for a cell that had no history.
@@ -375,7 +382,7 @@ final class ValidateHigherEducationRows
             $justification = $row['justification'] ?? null;
 
             if ($regime === null || $value === null || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid
-                || ! is_string($justification) || trim($justification) === '' || mb_strlen($justification) > 65000
+                || ! is_string($justification) || trim($justification) === '' || mb_strlen($justification) > self::MAX_TEXT
                 || isset($seen[$enrollmentUlid])) {
                 $rowIssues[] = ['domain' => self::IMPROVEMENTS, 'ulid' => null, 'reason' => (string) __('Melhoria de nota com campos em falta, inválidos, sem justificação, repetida ou de um aluno que não é desta unidade curricular.')];
 
@@ -497,7 +504,7 @@ final class ValidateHigherEducationRows
             $textOk = true;
 
             foreach (['justification', 'reason'] as $field) {
-                $textOk = $textOk && (($row[$field] ?? null) === null || (is_string($row[$field]) && mb_strlen($row[$field]) <= 65000));
+                $textOk = $textOk && (($row[$field] ?? null) === null || (is_string($row[$field]) && mb_strlen($row[$field]) <= self::MAX_TEXT));
             }
 
             $parentOk = match ($subject) {

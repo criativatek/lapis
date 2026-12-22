@@ -595,17 +595,28 @@ class ValidateBackupPayload
             $labelsByUlid[$year['ulid']] = $year['label'];
         }
 
+        $stable = (int) ($canonical['schema_version'] ?? 0) >= 56;
+
         foreach (['classes', 'academic_periods', 'assessment_profiles', 'reports'] as $domain) {
-            $canonical[$domain] = array_values(array_filter($canonical[$domain] ?? [], function (array $row) use ($domain, $labelsByUlid, &$rowIssues): bool {
+            $canonical[$domain] = array_values(array_filter($canonical[$domain] ?? [], function (array $row) use ($domain, $labelsByUlid, $stable, &$rowIssues): bool {
                 $reference = $row['academic_year_ulid'] ?? null;
 
-                if ($reference === null || ! isset($labelsByUlid[$reference]) || $labelsByUlid[$reference] === ($row['academic_year'] ?? null)) {
+                // Num ficheiro ≤55 a referência estável não existe: resolve-se só pela designação, dentro do nível.
+                if (! $stable) {
                     return true;
                 }
 
-                $rowIssues[] = ['domain' => $domain, 'ulid' => $row['ulid'] ?? null, 'reason' => $this->t('O ano letivo referido não corresponde ao ano do ficheiro.')];
+                // Esquema ≥56: quem aponta para um ano traz o ulid, e o ulid tem de ser de um ano que o ficheiro tem
+                // (um ano recusado deixa as suas linhas sem ano) com a mesma designação. Nunca se procura pela designação.
+                $points = ($row['academic_year'] ?? null) !== null;
 
-                return false;
+                if (($points && $reference === null) || ($reference !== null && ! isset($labelsByUlid[$reference])) || ($reference !== null && $labelsByUlid[$reference] !== ($row['academic_year'] ?? null))) {
+                    $rowIssues[] = ['domain' => $domain, 'ulid' => $row['ulid'] ?? null, 'reason' => $this->t('O ano letivo referido não existe, ou não corresponde ao ano do ficheiro.')];
+
+                    return false;
+                }
+
+                return true;
             }));
         }
 

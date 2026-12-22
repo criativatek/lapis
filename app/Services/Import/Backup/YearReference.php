@@ -44,7 +44,9 @@ final class YearReference
             return null;
         }
 
-        return $years->get($key) ?? (($row['academic_year'] ?? null) === null ? null : $years->get((string) $row['academic_year']));
+        // Com referência estável a designação NUNCA é procurada: um ulid que o ficheiro não tem é uma linha
+        // sem ano (inválida), e não a linha de «um ano com a mesma designação» — que podia ser de outro nível.
+        return $years->get($key);
     }
 
     /**

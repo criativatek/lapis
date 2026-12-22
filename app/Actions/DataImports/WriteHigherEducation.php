@@ -3,6 +3,7 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Models\AcademicYear;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
@@ -10,7 +11,9 @@ use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
 use App\Models\Organization;
+use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Import\Backup\UnresolvedRestoreReferenceException;
 use Illuminate\Support\Carbon;
 
 /**
@@ -61,6 +64,8 @@ class WriteHigherEducation
             if ($row['classification'] !== 'new') {
                 continue;
             }
+
+            $this->assertHigherEducationClass($row['class_ulid'], $classesByUlid);
 
             $regime = new HigherEducationRegime;
             $regime->timestamps = false;
@@ -187,6 +192,21 @@ class WriteHigherEducation
         }
 
         return $counts;
+    }
+
+    /**
+     * Um regime do superior só entra numa unidade de um ano do Ensino Superior: nunca num ano da escola.
+     *
+     * @param  array<string, int>  $classesByUlid
+     */
+    private function assertHigherEducationClass(string $classUlid, array $classesByUlid): void
+    {
+        $classId = $this->resolveRequiredId($classUlid, $classesByUlid, 'turma do regime de avaliação');
+        $level = AcademicYear::query()->whereKey(SchoolClass::query()->whereKey($classId)->value('academic_year_id'))->value('education_level');
+
+        if (($level instanceof \BackedEnum ? $level->value : $level) !== 'higher') {
+            throw UnresolvedRestoreReferenceException::for('ano do Ensino Superior da turma do regime de avaliação');
+        }
     }
 
     /**

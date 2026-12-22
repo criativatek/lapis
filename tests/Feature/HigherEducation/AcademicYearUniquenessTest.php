@@ -162,6 +162,7 @@ class AcademicYearUniquenessTest extends TestCase
     public function the_migration_keeps_existing_rows_valid_and_reverses_exactly(): void
     {
         $migration = require base_path('database/migrations/2027_03_11_000600_add_institution_key_to_academic_years.php');
+        $finalIndexes = $this->indexSignature();
 
         // Estado «antes»: volta-se atrás com dados que o índice antigo aceitaria.
         $this->inTenant($this->organization, fn () => AcademicYear::factory()->recycle($this->organization)->create(['label' => 'Escola 2025/2026']));
@@ -173,6 +174,8 @@ class AcademicYearUniquenessTest extends TestCase
         $this->assertFalse(Schema::hasColumn('academic_years', 'institution_key'));
         $this->assertSame(3, DB::table('academic_years')->count());
         $this->assertTrue($this->hasUnique(['organization_id', 'label']));
+        // Depois do down() só restam os índices de antes da 000600 (nada do índice novo) — em SQLite e em MySQL.
+        $this->assertNotContains(['organization_id', 'education_level', 'institution_key', 'label'], array_column($this->indexSignature(), 'columns'));
 
         // Repor e voltar a aplicar: o backfill recalcula as chaves do superior e deixa a escola vazia.
         $migration->up();
@@ -182,6 +185,21 @@ class AcademicYearUniquenessTest extends TestCase
         foreach (Schema::getIndexes('academic_years') as $index) {
             $this->assertLessThanOrEqual(64, strlen($index['name']));
         }
+        // Ida, volta e ida: exatamente o mesmo conjunto de índices do estado final (e correr o up() outra vez não rebenta).
+        $this->assertSame($finalIndexes, $this->indexSignature());
+        $migration->up();
+        $this->assertSame($finalIndexes, $this->indexSignature());
+    }
+
+    /**  list<array{name: string, columns: list<string>, unique: bool}> */
+    private function indexSignature(): array
+    {
+        $indexes = collect(Schema::getIndexes('academic_years'))->map(fn (array $index): array => [
+            'name' => $index['name'], 'columns' => $index['columns'], 'unique' => $index['unique'],
+        ])->sortBy('name')->values()->all();
+
+        /**  list<array{name: string, columns: list<string>, unique: bool}> $indexes */
+        return $indexes;
     }
 
     #[Test]

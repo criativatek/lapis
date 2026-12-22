@@ -30,9 +30,12 @@ return new class extends Migration
 
     public function up(): void
     {
-        Schema::table('academic_years', function (Blueprint $table): void {
-            $table->string('institution_key', InstitutionKey::MAX_LENGTH)->default('')->after('institution_name');
-        });
+        // Idempotente: em MySQL o DDL não é transacional, e um `up()` que falhou a meio volta a correr-se.
+        if (! Schema::hasColumn('academic_years', 'institution_key')) {
+            Schema::table('academic_years', function (Blueprint $table): void {
+                $table->string('institution_key', InstitutionKey::MAX_LENGTH)->default('')->after('institution_name');
+            });
+        }
 
         DB::table('academic_years')->where('education_level', 'higher')->orderBy('id')
             ->each(function (object $year): void {
@@ -40,13 +43,22 @@ return new class extends Migration
                     ->update(['institution_key' => InstitutionKey::from($year->institution_name)]);
             });
 
-        Schema::table('academic_years', function (Blueprint $table): void {
-            $table->unique(['organization_id', 'education_level', 'institution_key', 'label'], self::NEW_UNIQUE);
-        });
+        if (! $this->hasIndex(self::NEW_UNIQUE)) {
+            Schema::table('academic_years', function (Blueprint $table): void {
+                $table->unique(['organization_id', 'education_level', 'institution_key', 'label'], self::NEW_UNIQUE);
+            });
+        }
 
-        Schema::table('academic_years', function (Blueprint $table): void {
-            $table->dropUnique(['organization_id', 'label']);
-        });
+        if ($this->hasIndex('academic_years_organization_id_label_unique')) {
+            Schema::table('academic_years', function (Blueprint $table): void {
+                $table->dropUnique(['organization_id', 'label']);
+            });
+        }
+    }
+
+    private function hasIndex(string $name): bool
+    {
+        return collect(Schema::getIndexes('academic_years'))->contains(fn (array $index): bool => $index['name'] === $name);
     }
 
     public function down(): void
