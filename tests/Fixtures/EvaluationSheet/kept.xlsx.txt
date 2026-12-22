@@ -77,7 +77,7 @@ F14|n|70|0.0|plain|solid|FAFAFB
 G14|s|"S"|General|plain|solid|FAFAFB
 H14|s|"S"|General|plain|solid|FAFAFB
 I14|n|78.4|0.0|plain|none|FFFFFF
-J14|s|"4"|General|plain|none|FFFFFF
+J14|n|4|0.000|plain|none|FFFFFF
 K14|s|"B"|General|plain|none|FFFFFF
 L14|s|"B"|General|plain|none|FFFFFF
 M14|s|"MB"|General|bold|none|FFFFFF
@@ -107,7 +107,7 @@ F16|n|55|0.0|plain|solid|FAFAFB
 G16|s|"Bom"|General|plain|solid|FAFAFB
 H16|s|"Suficiente"|General|plain|solid|FAFAFB
 I16|n|55|0.0|plain|none|FFFFFF
-J16|s|"3"|General|plain|none|FFFFFF
+J16|n|3|0.000|plain|none|FFFFFF
 K16|s|"Suficiente"|General|plain|none|FFFFFF
 L16|s|"3"|General|plain|none|FFFFFF
 M16|null|null|General|plain|none|FFFFFF

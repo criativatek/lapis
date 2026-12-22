@@ -88,7 +88,7 @@ H14|s|"S"|General|plain|solid|FAFAFB
 I14|s|"S"|General|plain|solid|FAFAFB
 J14|s|"anterior: S (critérios: Perfil A · versão 2)"|General|plain|solid|FAFAFB
 K14|n|78.4|0.0|plain|none|FFFFFF
-L14|s|"4"|General|plain|none|FFFFFF
+L14|n|4|0.000|plain|none|FFFFFF
 M14|s|"B"|General|plain|none|FFFFFF
 N14|s|"B"|General|plain|none|FFFFFF
 O14|s|"B"|General|plain|none|FFFFFF
@@ -124,7 +124,7 @@ H16|s|"Bom"|General|plain|solid|FAFAFB
 I16|s|"Suficiente"|General|plain|solid|FAFAFB
 J16|null|null|General|plain|solid|FAFAFB
 K16|n|55|0.0|plain|none|FFFFFF
-L16|s|"3"|General|plain|none|FFFFFF
+L16|n|3|0.000|plain|none|FFFFFF
 M16|s|"Suficiente"|General|plain|none|FFFFFF
 N16|null|null|General|plain|none|FFFFFF
 O16|s|"3"|General|plain|none|FFFFFF

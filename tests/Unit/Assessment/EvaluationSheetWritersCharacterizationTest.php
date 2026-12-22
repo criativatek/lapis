@@ -10,7 +10,10 @@ use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\Export\EvaluationSheetXlsxWriter;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Reader\Xlsx as XlsxReader;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\EvaluationSheetSample;
 use Tests\TestCase;
@@ -34,6 +37,8 @@ use Tests\TestCase;
 class EvaluationSheetWritersCharacterizationTest extends TestCase
 {
     private const FIXTURES = __DIR__.'/../../Fixtures/EvaluationSheet/';
+
+    private ?Spreadsheet $scaleValueBook = null;
 
     // ------------------------------------------------------------ CSV
 
@@ -174,18 +179,113 @@ class EvaluationSheetWritersCharacterizationTest extends TestCase
     }
 
     #[Test]
-    public function the_xlsx_writes_the_scale_value_as_portuguese_text(): void
+    public function the_xlsx_writes_the_scale_value_as_a_real_number_with_three_decimals(): void
     {
-        // A escala guarda três casas decimais: é assim que o valor chega da base de dados.
+        // A escala guarda três casas decimais: é assim que o valor chega da base
+        // de dados. Inteiro, decimal, zero e ausência — cada um com a sua leitura.
+        [$sheet, $coordinates] = $this->scaleValueColumn(['4.000', '13.457', '0.000', null]);
+        [$integer, $decimal, $zero, $missing] = $coordinates;
+
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell($integer)->getDataType());
+        $this->assertSame(4.0, (float) $sheet->getCell($integer)->getValue());
+
+        // Três casas decimais na forma; o separador é o das definições regionais.
+        foreach ([$integer, $decimal, $zero] as $coordinate) {
+            $this->assertSame('0.000', $sheet->getStyle($coordinate)->getNumberFormat()->getFormatCode());
+        }
+
+        // Os dígitos guardados, sem arredondamento nenhum.
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell($decimal)->getDataType());
+        $this->assertSame(13.457, (float) $sheet->getCell($decimal)->getValue());
+
+        // Um zero guardado é um zero — e continua a ser um número.
+        $this->assertSame(DataType::TYPE_NUMERIC, $sheet->getCell($zero)->getDataType());
+        $this->assertSame(0.0, (float) $sheet->getCell($zero)->getValue());
+
+        // Sem valor, a célula fica VAZIA: nunca se transforma em zero (§13.3).
+        $this->assertSame(DataType::TYPE_NULL, $sheet->getCell($missing)->getDataType());
+        $this->assertNull($sheet->getCell($missing)->getValue());
+    }
+
+    #[Test]
+    public function the_scale_value_cells_can_be_used_in_excel_formulas(): void
+    {
+        [$sheet, $coordinates] = $this->scaleValueColumn(['4.000', '13.457', '0.000', null]);
+        $range = $coordinates[0].':'.$coordinates[3];
+
+        // Soma, média e máximo, calculados pelo motor de fórmulas da folha. A
+        // média só conta as três células com valor: a vazia não entra como zero.
+        $sheet->setCellValue('Z1', "=SUM({$range})");
+        $sheet->setCellValue('Z2', "=AVERAGE({$range})");
+        $sheet->setCellValue('Z3', "=MAX({$range})");
+
+        $this->assertEqualsWithDelta(17.457, $sheet->getCell('Z1')->getCalculatedValue(), 1e-9);
+        $this->assertEqualsWithDelta(17.457 / 3, $sheet->getCell('Z2')->getCalculatedValue(), 1e-9);
+        $this->assertEqualsWithDelta(13.457, $sheet->getCell('Z3')->getCalculatedValue(), 1e-9);
+    }
+
+    #[Test]
+    public function a_scale_value_that_is_not_a_number_stays_text_as_it_came(): void
+    {
+        [$sheet, $coordinates] = $this->scaleValueColumn(['Bom', null, null, null]);
+
+        $this->assertSame(DataType::TYPE_STRING, $sheet->getCell($coordinates[0])->getDataType());
+        $this->assertSame('Bom', $sheet->getCell($coordinates[0])->getValue());
+    }
+
+    /**
+     * A folha de um Excel escrito com estes valores na coluna «Valor na escala»,
+     * e as coordenadas dessas células, pela ordem dos alunos da amostra.
+     *
+     * Coordenadas, não objetos `Cell`: a folha só mantém válido o último `Cell`
+     * pedido, e guardar vários leria células já desligadas.
+     *
+     * @param  array{0: ?string, 1: ?string, 2: ?string, 3: ?string}  $values
+     * @return array{0: Worksheet, 1: list<string>}
+     */
+    private function scaleValueColumn(array $values): array
+    {
         $sheet = EvaluationSheetSample::sheet(withSelfAssessment: false);
-        $sheet['students'][0]['overall']['scale_value'] = '4.000';
+
+        foreach ($values as $index => $value) {
+            $sheet['students'][$index]['overall']['scale_value'] = $value;
+        }
+
         $document = EvaluationSheetDocument::fromLiveSheet(EvaluationSheetSample::schoolClass(), EvaluationSheetSample::period(), $sheet, ClassificationScope::Period);
+        $bytes = (new EvaluationSheetXlsxWriter)->write($document);
 
-        $fingerprint = $this->fingerprint((new EvaluationSheetXlsxWriter)->write($document));
+        $path = tempnam(sys_get_temp_dir(), 'lapis_scale_value_');
+        $this->assertIsString($path);
+        file_put_contents($path, $bytes);
 
-        // Continua TEXTO (um nível não se soma), agora com a vírgula portuguesa.
-        $this->assertStringContainsString('|s|"4,000"|', $fingerprint);
-        $this->assertStringNotContainsString('"4.000"', $fingerprint);
+        try {
+            // O livro fica vivo enquanto o teste usa a folha.
+            $this->scaleValueBook = (new XlsxReader)->load($path);
+        } finally {
+            @unlink($path);
+        }
+
+        $worksheet = $this->scaleValueBook->getActiveSheet();
+        $header = null;
+
+        foreach ($worksheet->getCoordinates() as $coordinate) {
+            if ($worksheet->getCell($coordinate)->getValue() === 'Valor na escala') {
+                $header = $coordinate;
+
+                break;
+            }
+        }
+
+        $this->assertNotNull($header, 'O Excel tem de ter a coluna «Valor na escala».');
+        [$column, $row] = Coordinate::coordinateFromString($header);
+
+        $coordinates = [];
+
+        foreach (array_keys($values) as $index) {
+            $coordinates[] = $column.((int) $row + 1 + $index);
+        }
+
+        return [$worksheet, $coordinates];
     }
 
     // ------------------------------------------------------------ fromLiveSheet e o momento
