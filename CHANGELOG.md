@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.329.0] — 2026-12-22
+
+> **Os contextos enviados à IA deixam de depender de medidas educativas reservadas.**
+
+### Alterado
+- **Síntese de acompanhamento e sugestão de estratégias:** as intervenções de categoria reservada, incluindo as medidas
+  de turma, deixam de influenciar o que é enviado. Já não há linhas «não designado», frase de contagem, totais nem
+  revisões pendentes que as contem. Os totais e a revisão pendente passam a ser calculados só sobre o que pode ser
+  enviado, antes de limitar o número de linhas. Um aluno só com intervenções reservadas gera o mesmo pedido que um aluno
+  sem intervenções.
+- **Pontos positivos e alertas enviados à IA:** passam a ter uma versão própria, sem o título da intervenção e sem a
+  contagem e a severidade das ocorrências disciplinares nem o comportamento meritório. O painel e os documentos do
+  professor mostram o mesmo que antes.
+- **Reescrita de relatórios:** deixa de estar disponível nas secções «Resumo de intervenções» e «Registos do aluno»,
+  porque o texto que compõem conta e nomeia medidas. A edição manual mantém-se integral e nas restantes secções nada muda.
+- **Instruções à IA:** retiram a referência a omissões intencionais; as versões dos dois prompts sobem.
+- **Auditoria local da sugestão de estratégias:** deixa de gravar a contagem de estratégias retidas. Os registos já
+  gravados não se alteram.
+
 ## [0.328.0] — 2026-12-22
 
 > **Ficheiros da Pauta mais fáceis de ler e de trabalhar: datas em português e o «Valor na escala» como número do Excel.**

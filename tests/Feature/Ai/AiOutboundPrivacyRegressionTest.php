@@ -246,12 +246,16 @@ class AiOutboundPrivacyRegressionTest extends TestCase
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» is free text and reached the engine.");
         }
 
-        // THE DESIGNATION OF A MEASURE DID NOT ARRIVE: «Apoio psicopedagógico»
-        // says that the child has a need. The intervention travels as a state,
-        // with a type that is «não designado».
+        // THE DESIGNATION OF A MEASURE DID NOT ARRIVE, AND NEITHER DID ITS
+        // EXISTENCE: «Apoio psicopedagógico» says that the child has a need, and
+        // so does a line saying that a measure «sem designação» exists. Both
+        // interventions of the fixture are withheld, so the synthesis reads as if
+        // the student had none (the full equivalence is in
+        // `AiReservedMeasuresEquivalenceTest`).
         $this->assertStringNotContainsString('Apoio psicopedagógico', $sent);
         $this->assertStringNotContainsString('psicopedag', mb_strtolower($sent));
-        $this->assertStringContainsString('tipo não designado', $sent);
+        $this->assertStringNotContainsString('não designado', $sent);
+        $this->assertStringContainsString('Intervenções registadas: 0', $sent);
     }
 
     // ------------------------------------------- 5. pedagogical_strategy_suggestion
@@ -284,9 +288,11 @@ class AiOutboundPrivacyRegressionTest extends TestCase
         }
 
         // The designations of the catalogue do not travel, and neither do titles
-        // and objectives: a withheld type and an untyped strategy are only counted.
+        // and objectives; a withheld type and an untyped strategy leave nothing at
+        // all, not even a count — the domain reads as one with no strategies.
         $this->assertStringNotContainsString('Apoio psicopedagógico', $sent);
-        $this->assertStringContainsString('2 estratégias registadas sem designação enviada', $sent);
+        $this->assertStringNotContainsString('sem designação enviada', $sent);
+        $this->assertStringContainsString('Nenhuma estratégia anterior registada neste domínio.', $sent);
         $this->assertStringContainsString('[nome removido]', $sent);
         $this->assertStringContainsString('Apoiar o [nome removido] e o [nome removido] na leitura', $sent);
         // A bare part is removed, never turned into a pseudonym that would come back as a full name.
