@@ -718,8 +718,8 @@ class ReportController extends Controller
                 'can_restore' => false,
                 'has_content' => true,
                 'sources' => $section['sources'] ?? [],
-                // Relatórios gravados antes de `data.tables`: a mesma tabela, derivada das rows.
-                'data' => StudentAttendanceAbsences::withTables((string) ($section['key'] ?? ''), $section['data'] ?? null),
+                // Finalizado: o gravado tal como está; só sem `data.tables` (até à 0.322.0) se deriva a tabela antiga.
+                'data' => StudentAttendanceAbsences::storedTables((string) ($section['key'] ?? ''), $section['data'] ?? null),
             ], (array) data_get($report->document, 'sections', [])));
         }
 
@@ -729,10 +729,10 @@ class ReportController extends Controller
             'heading' => $section->heading,
             'position' => $section->position,
             'included' => $section->included,
-            'body' => $section->body,
+            'body' => $body = StudentAttendanceAbsences::body($section->key, $section->data, $section->body, $section->edited),
             // Structure for the preview; `body` stays the text the teacher
             // edits, and the textarea keeps showing exactly that.
-            'blocks' => $this->documents->blocks($section->body),
+            'blocks' => $this->documents->blocks($body),
             'edited' => $section->edited,
             'can_restore' => $section->canRestore(),
             'has_content' => $section->hasContent(),
