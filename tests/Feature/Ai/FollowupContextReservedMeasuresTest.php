@@ -6,6 +6,7 @@ use App\Models\InterventionPurpose;
 use App\Services\Interventions\Ai\InterventionSuggestionPrompt;
 use App\Services\Progress\Ai\FollowupContext;
 use App\Services\Progress\Ai\FollowupSynthesisPrompt;
+use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Support\Privacy\AiPayloadSanitizer;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -146,5 +147,43 @@ class FollowupContextReservedMeasuresTest extends TestCase
         }
 
         $this->assertSame([], $offenders);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     * @param  list<array{value: string, count: int}>  $kinds
+     * @return array<string, mixed>
+     */
+    private function evidence(array $rows, array $kinds = [], ?float $headline = null): array
+    {
+        return [
+            'headline' => ['value' => $headline],
+            'records' => ['total' => array_sum(array_column($kinds, 'count')), 'kinds' => $kinds],
+            'interventions' => ['total' => count($rows), 'individual' => count($rows), 'needing_review' => 0, 'rows' => $rows],
+        ];
+    }
+
+    #[Test]
+    public function the_evidence_gate_does_not_tell_a_student_with_only_withheld_data_from_one_with_nothing(): void
+    {
+        $synthesist = app(StudentFollowupSynthesist::class);
+
+        $nothing = $this->evidence([]);
+        $onlyReservedMeasure = $this->evidence([$this->row('psychopedagogical_support', '2027-01-05')]);
+        $onlyWithheldRecords = $this->evidence([], [
+            ['value' => 'incident', 'count' => 3],
+            ['value' => 'support', 'count' => 1],
+            ['value' => 'contact', 'count' => 2],
+            ['value' => 'positive_behaviour', 'count' => 1],
+        ]);
+
+        $this->assertFalse($synthesist->hasEnoughEvidence($nothing));
+        $this->assertFalse($synthesist->hasEnoughEvidence($onlyReservedMeasure));
+        $this->assertFalse($synthesist->hasEnoughEvidence($onlyWithheldRecords));
+
+        // O que pode ser dito continua a bastar.
+        $this->assertTrue($synthesist->hasEnoughEvidence($this->evidence([$this->row('individual_support', '2027-01-05')])));
+        $this->assertTrue($synthesist->hasEnoughEvidence($this->evidence([], [['value' => 'homework', 'count' => 1]])));
+        $this->assertTrue($synthesist->hasEnoughEvidence($this->evidence([], [], 12.0)));
     }
 }

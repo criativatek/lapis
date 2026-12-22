@@ -236,8 +236,11 @@ que algo foi omitido: uma instrução do género seria, ela própria, informaç�
 **Medidas de turma e ocorrências disciplinares.** Uma medida de turma alcança todos
 os alunos, mas a que é excluída continua excluída em todos os contextos individuais:
 a classificação é pelos códigos, não pelo alvo. A contagem de ocorrências
-disciplinares e a gravidade máxima **não** são enviadas a nenhum contexto de IA
-enquanto não houver fundamento específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`);
+disciplinares e a gravidade máxima **não** são enviadas aos contextos de IA
+genéricos (síntese, alertas e pontos positivos) enquanto não houver fundamento
+específico aprovado (`MeasureDisclosure::EVIDENCE_KINDS`). A única exceção é o
+`EvidenceDescriptionRewrite`, que recebe o rascunho de uma ocorrência escrito
+pelo professor, a pedido, passado por `FreeTextGuard`;
 o painel e o que o professor consulta não mudam. A auditoria da sugestão de
 estratégias já não regista nenhuma contagem de estratégias excluídas.
 
@@ -514,7 +517,7 @@ tabela é a referência do que cada uma envia **desde a 0.293.0**.
 | `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
 | `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção **autorizada** (as excluídas não existem para o pedido, nem nos totais), a **família genérica** do tipo, domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais construídas para o motor (`forAi()`), sem título de intervenção | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
 | `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas (nada sobre as excluídas, nem que existem), e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
-| `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis |
+| `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis, nem `interventions_summary` e `student_records` (`SectionCatalogue::NOT_REWRITABLE`) |
 | `EvidenceDescriptionRewrite` | a descrição de uma ocorrência, com nomes em marcadores e passada a `FreeTextGuard` | o resto do registo |
 | `AdminConnectionTest`, `AdminCapabilityProbe` | texto fixo da aplicação e um registo sintético | dados reais |
 

@@ -17,6 +17,7 @@ use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
 use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\MeasureDisclosure;
 
 /**
  * «Síntese de acompanhamento (IA)» — a reading of one student's Evolução.
@@ -94,10 +95,22 @@ class StudentFollowupSynthesist
             return true;
         }
 
+        // ONLY WHAT AN AI CONTEXT MAY BE TOLD COUNTS. The gate must not tell a student
+        // with withheld measures or conduct records from one with nothing: if it
+        // counted them, the first would produce a (near-empty) request and the second
+        // none, and that difference would be the information that was left out.
         $records = is_array($progress['records'] ?? null) ? $progress['records'] : [];
-        $interventions = is_array($progress['interventions'] ?? null) ? $progress['interventions'] : [];
+        $namedRecords = 0;
 
-        return (int) ($records['total'] ?? 0) > 0 || (int) ($interventions['total'] ?? 0) > 0;
+        foreach (is_array($records['kinds'] ?? null) ? $records['kinds'] : [] as $count) {
+            if (is_array($count) && MeasureDisclosure::evidenceKind($count['value'] ?? null) !== null) {
+                $namedRecords += (int) ($count['count'] ?? 0);
+            }
+        }
+
+        $interventions = MeasureDisclosure::authorisedInterventions(is_array($progress['interventions'] ?? null) ? $progress['interventions'] : []);
+
+        return $namedRecords > 0 || $interventions['total'] > 0;
     }
 
     /**
