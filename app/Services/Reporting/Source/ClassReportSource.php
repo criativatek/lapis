@@ -66,6 +66,8 @@ class ClassReportSource implements ReportSource
             default => $this->fromLive($report, $class),
         };
 
+        $facts = $this->domainCoverageOnPrimaryScope($facts);
+
         return [
             ...$facts,
             'class' => $this->classFacts($class),
@@ -75,6 +77,58 @@ class ClassReportSource implements ReportSource
             'attendance' => $this->attendanceFacts($report, $class),
             'lessons' => $this->lessonFacts($report, $class),
         ];
+    }
+
+    /**
+     * AS CONTAGENS DE CADA DOMÍNIO NO MESMO ÂMBITO DA MÉDIA QUE SE CITA.
+     *
+     * A leitura estatística conta `students_with_result` e `students_without_result` pela média do
+     * PRÓPRIO período (`weighted_average`), mas a média, as menções e as positivas de um relatório
+     * cuja leitura principal é a acumulada são as do ANO ATÉ AO MOMENTO. Num fim de ano em que o último
+     * semestre não tem registos num domínio, a tabela dizia «Positivas 3 / 3» e «Sem resultado 6» na
+     * mesma linha: duas leituras diferentes sob um só nome. Aqui conta-se, quando a leitura principal é
+     * a acumulada, quantos alunos têm média acumulada no domínio (só contagem, nada se calcula); as
+     * contagens do período ficam guardadas em `period_students_*`. Com a leitura do período, nada muda.
+     *
+     * @param  array<string, mixed>  $facts
+     * @return array<string, mixed>
+     */
+    protected function domainCoverageOnPrimaryScope(array $facts): array
+    {
+        if (($facts['primary']['kind'] ?? null) !== 'accumulated' || ! is_array($facts['domains'] ?? null) || ! is_array($facts['students'] ?? null)) {
+            return $facts;
+        }
+
+        $facts['domains'] = array_values(array_map(function (mixed $domain) use ($facts): mixed {
+            if (! is_array($domain) || ! isset($domain['domain_id'], $domain['students_with_result'], $domain['students_without_result'])) {
+                return $domain;
+            }
+
+            $covered = (int) $domain['students_with_result'] + (int) $domain['students_without_result'];
+            $with = 0;
+
+            foreach ($facts['students'] as $student) {
+                foreach ((array) ($student['domains'] ?? []) as $cell) {
+                    if (is_array($cell) && (int) ($cell['domain_id'] ?? 0) === (int) $domain['domain_id'] && ($cell['accumulated_average'] ?? null) !== null) {
+                        $with++;
+
+                        break;
+                    }
+                }
+            }
+
+            $with = min($with, $covered);
+
+            return [
+                ...$domain,
+                'period_students_with_result' => (int) $domain['students_with_result'],
+                'period_students_without_result' => (int) $domain['students_without_result'],
+                'students_with_result' => $with,
+                'students_without_result' => $covered - $with,
+            ];
+        }, $facts['domains']));
+
+        return $facts;
     }
 
     /**

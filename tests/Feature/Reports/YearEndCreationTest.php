@@ -27,11 +27,11 @@ class YearEndCreationTest extends TestCase
 
     /** As secções que só dizem a estatística do último período. */
     private const LAST_PERIOD_STATISTICS = [
-        'overall_assessment', 'class_distribution', 'domain_results', 'class_evolution', 'final_synthesis',
+        'overall_assessment', 'class_distribution', 'domain_results', 'class_evolution',
     ];
 
     private const STUDENT_LAST_PERIOD_STATISTICS = [
-        'student_synthesis', 'student_domain_performance', 'student_evolution', 'student_classification', 'final_synthesis',
+        'student_synthesis', 'student_domain_performance', 'student_evolution', 'student_classification',
     ];
 
     protected function setUp(): void
@@ -76,12 +76,15 @@ class YearEndCreationTest extends TestCase
             $this->assertFalse($rows[$key]->included, "«{$key}» devia vir desligada num relatório do ano.");
         }
 
+        // A síntese final já não repete uma estatística de período: recapitula o que o fecho do ano guardou.
+        $this->assertTrue($rows['final_synthesis']->included);
+        $this->assertSame('Síntese final e perspetivas', $rows['final_synthesis']->heading);
+
         // Os títulos identificam o período sem ambiguidade.
-        $this->assertSame('Síntese da avaliação global — estatística do 2.º Semestre (último período)', $rows['overall_assessment']->heading);
-        $this->assertSame('Distribuição das classificações atribuídas — estatística do 2.º Semestre (último período)', $rows['class_distribution']->heading);
-        $this->assertSame('Análise dos resultados por domínio — estatística do 2.º Semestre (último período)', $rows['domain_results']->heading);
-        $this->assertSame('Evolução da turma — estatística do 2.º Semestre (último período)', $rows['class_evolution']->heading);
-        $this->assertStringContainsString('estatística do 2.º Semestre (último período)', $rows['final_synthesis']->heading);
+        $this->assertSame('Síntese da avaliação global — leitura estatística no fecho do 2.º Semestre', $rows['overall_assessment']->heading);
+        $this->assertSame('Distribuição das classificações atribuídas — leitura estatística no fecho do 2.º Semestre', $rows['class_distribution']->heading);
+        $this->assertSame('Análise dos resultados por domínio — leitura estatística no fecho do 2.º Semestre', $rows['domain_results']->heading);
+        $this->assertSame('Evolução da turma — leitura estatística no fecho do 2.º Semestre', $rows['class_evolution']->heading);
         $this->assertSame('Registos do ano letivo', $rows['class_records']->heading);
 
         // O que não é só do último período mantém a sua omissão e o seu título.
@@ -101,8 +104,11 @@ class YearEndCreationTest extends TestCase
 
         foreach (self::STUDENT_LAST_PERIOD_STATISTICS as $key) {
             $this->assertFalse($rows[$key]->included, "«{$key}» devia vir desligada num relatório do ano.");
-            $this->assertStringContainsString('estatística do 2.º Semestre (último período)', $rows[$key]->heading);
+            $this->assertStringContainsString('leitura estatística no fecho do 2.º Semestre', $rows[$key]->heading);
         }
+
+        $this->assertTrue($rows['final_synthesis']->included);
+        $this->assertSame('Síntese final', $rows['final_synthesis']->heading);
     }
 
     #[Test]
@@ -113,7 +119,7 @@ class YearEndCreationTest extends TestCase
         $rows = $this->rows($this->reportOn($moment, ['overall_assessment', 'year_end_continuous']));
 
         $this->assertTrue($rows['overall_assessment']->included);
-        $this->assertSame('Síntese da avaliação global — estatística do 2.º Semestre (último período)', $rows['overall_assessment']->heading);
+        $this->assertSame('Síntese da avaliação global — leitura estatística no fecho do 2.º Semestre', $rows['overall_assessment']->heading);
         $this->assertFalse($rows['class_distribution']->included);
     }
 

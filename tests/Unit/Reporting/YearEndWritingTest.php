@@ -96,7 +96,10 @@ class YearEndWritingTest extends TestCase
 
         $this->assertSame('Por confirmar', Writing::decision($unconfirmed, 'level'));
         $this->assertSame('Por confirmar', Writing::decision($unconfirmed, 'numeric'));
-        $this->assertSame('Sem decisão', Writing::decision(['decision' => null], 'level'));
+        // Uma só palavra para o que não está confirmado: com proposta, «Por confirmar»; sem proposta nem decisão, nada a confirmar.
+        $this->assertSame('Por confirmar', Writing::decision(['decision' => null, 'proposal' => '4'], 'numeric'));
+        $this->assertSame('—', Writing::decision(['decision' => null], 'level'));
+        $this->assertSame('Por confirmar', Writing::decision(['decision' => null], 'level', alwaysToConfirm: true));
     }
 
     // ------------------------------------------------------------------ frases

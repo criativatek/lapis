@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting\YearEnd;
 
+use App\Models\AcademicPeriodKind;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentKind;
 use App\Models\Classification;
@@ -64,6 +65,7 @@ class YearEndReading
                 'reference_date' => $moment->reference_date->toDateString(),
                 'confirmed_on' => $moment->confirmed_at->toDateString(),
                 'period_label' => $this->periodLabel($moment),
+                'period_noun' => $this->periodNoun($moment),
                 'scale_kind' => $this->scaleKind($moment),
                 'hash_prefix' => substr((string) $moment->synthesis_hash, 0, 12),
                 'weights_declared' => (bool) ($synthesis['weights_declared'] ?? false),
@@ -88,6 +90,22 @@ class YearEndReading
         $label = $moment->academicPeriod?->label;
 
         return $label === null ? null : (string) $label;
+    }
+
+    /**
+     * Como se chama, neste ano, cada unidade temporal — pelo tipo do período que está configurado
+     * (semestre, período, trimestre), e «unidade» só quando o tipo é outro ou não se conhece.
+     *
+     * @return array{singular: string, plural: string, article: string}
+     */
+    protected function periodNoun(AssessmentMoment $moment): array
+    {
+        return match ($moment->academicPeriod?->kind) {
+            AcademicPeriodKind::Semester => ['singular' => 'semestre', 'plural' => 'semestres', 'article' => 'Os'],
+            AcademicPeriodKind::Term => ['singular' => 'período', 'plural' => 'períodos', 'article' => 'Os'],
+            AcademicPeriodKind::Trimester => ['singular' => 'trimestre', 'plural' => 'trimestres', 'article' => 'Os'],
+            default => ['singular' => 'unidade', 'plural' => 'unidades', 'article' => 'As'],
+        };
     }
 
     /** `level`, `numeric` ou `percentage`: o que a escala do perfil diz, sem inferir nada; null se não se conhece. */

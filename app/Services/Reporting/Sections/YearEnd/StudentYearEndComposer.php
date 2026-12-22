@@ -91,16 +91,24 @@ class StudentYearEndComposer implements SectionComposer
             }
         }
 
+        // SÓ AS COLUNAS QUE DIZEM ALGO: sem pesos declarados a coluna do peso seria «Não definido» em todas
+        // as linhas, e se todas as unidades contaram a coluna «Contou» seria «sim» em todas.
+        $weightsDeclared = (bool) $provenance['weights_declared'];
+        $allCounted = collect((array) ($student['units'] ?? []))->every(fn (array $unit): bool => (bool) ($unit['counted'] ?? false));
+
+        $unitHeaders = [YearEndWriting::unitNoun($provenance, capital: true), ...($weightsDeclared ? ['Peso'] : []), 'Resultado', ...($allCounted ? [] : ['Contou'])];
+        $unitRows = array_map(
+            fn (array $unit): array => [
+                W::cell((string) $unit['label']),
+                ...($weightsDeclared ? [YearEndWriting::weight($unit['weight_percent'] ?? null, true, (bool) ($unit['counted'] ?? false))] : []),
+                YearEndWriting::percentage($unit['value'] ?? null),
+                ...($allCounted ? [] : [($unit['counted'] ?? false) ? 'sim' : 'não']),
+            ],
+            (array) ($student['units'] ?? []),
+        );
+
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
-            W::table('Contribuição de cada unidade', ['Unidade', 'Peso', 'Resultado', 'Contou'], array_map(
-                fn (array $unit): array => [
-                    W::cell((string) $unit['label']),
-                    YearEndWriting::weight($unit['weight_percent'] ?? null, (bool) $provenance['weights_declared'], (bool) ($unit['counted'] ?? false)),
-                    YearEndWriting::percentage($unit['value'] ?? null),
-                    ($unit['counted'] ?? false) ? 'sim' : 'não',
-                ],
-                (array) ($student['units'] ?? []),
-            )),
+            W::table('Contribuição de cada '.YearEndWriting::unitNoun($provenance), $unitHeaders, $unitRows),
             W::table('Por domínio', ['Domínio', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor'], array_map(
                 fn (array $domain): array => [
                     W::cell((string) $domain['name']),

@@ -46,7 +46,16 @@ class YearEndContinuousComposer implements SectionComposer
         $confirmed = count($students) - $unconfirmed;
 
         $scaleKind = $provenance['scale_kind'] ?? null;
-        $paragraphs = [YearEndWriting::provenance($provenance)];
+        $classSize = $context->fact('summary.students_total');
+        $classSize = is_numeric($classSize) ? (int) $classSize : null;
+
+        // ABRE COM A TURMA E A COBERTURA: quantos alunos tem, e quantos têm avaliação contínua anual.
+        $paragraphs = [
+            $classSize === null
+                ? 'Há avaliação contínua anual registada para '.W::students(count($students)).'.'
+                : 'A turma tem '.W::students($classSize).'; '.count($students).' com avaliação contínua anual registada.',
+            YearEndWriting::provenance($provenance),
+        ];
 
         // A versão e a data, e QUANTOS alunos foram afetados: nunca quais, nem o motivo.
         if (is_array($yearEnd['original'] ?? null)) {
@@ -58,10 +67,10 @@ class YearEndContinuousComposer implements SectionComposer
             $paragraphs[] = $laterChanges;
         }
 
-        $paragraphs[] = 'Há avaliação contínua registada para '.W::students(count($students)).'.'
-            .($gaps['statistics_available'] && $without > 0
-                ? ' '.W::count($without, 'aluno não tem', 'alunos não têm').' avaliação contínua registada no encerramento.'
-                : '');
+        // Com a dimensão da turma conhecida, a abertura já diz quantos faltam; sem ela, diz-se aqui.
+        if ($classSize === null && $gaps['statistics_available'] && $without > 0) {
+            $paragraphs[] = W::count($without, 'aluno não tem', 'alunos não têm').' avaliação contínua registada no encerramento.';
+        }
 
         // Por extenso e no feminino («nenhuma decisão…», «seis estavam…»): um zero aqui é um facto, não um resultado.
         $paragraphs[] = 'No encerramento, '.Phrase::count($confirmed, 'decisão do professor estava confirmada', 'decisões do professor estavam confirmadas', 'nenhuma', feminine: true)
@@ -69,7 +78,7 @@ class YearEndContinuousComposer implements SectionComposer
             .($unconfirmed === 1 ? ' estava por confirmar.' : ' estavam por confirmar.');
 
         if (! $provenance['weights_declared']) {
-            $paragraphs[] = 'As unidades não tinham pesos definidos.';
+            $paragraphs[] = ($provenance['period_noun']['article'] ?? 'As').' '.YearEndWriting::unitNoun($provenance, plural: true).' não tinham pesos definidos.';
         } elseif ((array) $gaps['units_without_weight'] !== []) {
             $paragraphs[] = 'Sem peso definido: '.implode('; ', array_map(W::quote(...), (array) $gaps['units_without_weight'])).'.';
         }
@@ -92,18 +101,40 @@ class YearEndContinuousComposer implements SectionComposer
             $decisionRows[] = ['Por confirmar', (string) $unconfirmed];
         }
 
+        // Uma única linha «Por confirmar» repetiria o que o texto já diz: não se faz tabela.
+        if ($decisions === []) {
+            $decisionRows = [];
+        }
+
+        // A COBERTURA POR DOMÍNIO, só contagens: quantos alunos têm resultado em cada domínio e quantos não.
+        $coverageRows = [];
+        foreach ((array) $provenance['domains'] as $domain) {
+            $with = 0;
+
+            foreach ($students as $student) {
+                $reading = collect((array) ($student['domains'] ?? []))->firstWhere('name', $domain['name']);
+
+                if (is_array($reading) && ($reading['value'] ?? null) !== null) {
+                    $with++;
+                }
+            }
+
+            $coverageRows[] = [W::cell((string) $domain['name']), (string) $with, (string) (count($students) - $with)];
+        }
+
+        $unitHeader = YearEndWriting::unitNoun($provenance, capital: true);
+
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
-            W::table('Unidades e pesos', ['Unidade', 'Peso'], array_map(
+            // Sem pesos declarados, a frase acima basta: uma coluna de «Não definido» não diz mais nada.
+            W::table('Pesos dos '.YearEndWriting::unitNoun($provenance, plural: true), [$unitHeader, 'Peso'], $provenance['weights_declared'] ? array_map(
                 fn (array $unit): array => [
                     W::cell((string) $unit['label']),
-                    YearEndWriting::weight($unit['weight_percent'] ?? null, (bool) $provenance['weights_declared']),
+                    YearEndWriting::weight($unit['weight_percent'] ?? null, true),
                 ],
                 (array) $provenance['units'],
-            )),
+            ) : []),
             W::table('Decisões do professor', ['Classificação final', 'Alunos'], $decisionRows),
-            W::table('Sem avaliação contínua registada', ['Situação', 'Alunos'], $gaps['statistics_available'] && $without > 0
-                ? [['Sem avaliação contínua registada no encerramento', (string) $without]]
-                : []),
+            W::table('Cobertura por domínio', ['Domínio', 'Alunos com resultado', 'Sem resultado'], $coverageRows),
         ]));
     }
 }

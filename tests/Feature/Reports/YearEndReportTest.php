@@ -241,8 +241,11 @@ class YearEndReportTest extends TestCase
 
         $overview = $this->section($report, SectionKey::YearEndContinuous);
         $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a 16/06/2027.', (string) $overview->body);
-        $this->assertSame(['Unidades e pesos', 'Decisões do professor'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
-        $this->assertSame(['1.º Semestre', '2.º Semestre'], array_column($this->table($report, SectionKey::YearEndContinuous, 'Unidades e pesos')['rows'], 0));
+        $this->assertStringContainsString('A turma tem 6 alunos; 6 com avaliação contínua anual registada.', (string) $overview->body);
+        $this->assertStringContainsString('Os semestres não tinham pesos definidos.', (string) $overview->body);
+        // Sem pesos declarados e sem decisões confirmadas, só a cobertura por domínio é tabela.
+        $this->assertSame(['Cobertura por domínio'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
+        $this->assertSame(['Domínio', 'Alunos com resultado', 'Sem resultado'], $this->table($report, SectionKey::YearEndContinuous, 'Cobertura por domínio')['headers']);
 
         $perStudent = $this->table($report, SectionKey::YearEndStudents, 'Por aluno');
         $this->assertSame(['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor', 'Notas'], $perStudent['headers']);
@@ -428,8 +431,9 @@ class YearEndReportTest extends TestCase
 
         $this->assertStringContainsString('No encerramento, a avaliação contínua deste aluno era de ', (string) $section->body);
 
-        $units = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada unidade');
-        $this->assertSame(['Unidade', 'Peso', 'Resultado', 'Contou'], $units['headers']);
+        $units = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre');
+        // Sem pesos declarados e com todas as unidades contadas, só ficam o semestre e o resultado.
+        $this->assertSame(['Semestre', 'Resultado'], $units['headers']);
         $this->assertSame(array_column($row['units'], 'label'), array_column($units['rows'], 0));
         $this->assertSame(array_column($moment->synthesis['domains'], 'name'), array_column($this->table($report, SectionKey::StudentYearEnd, 'Por domínio')['rows'], 0));
     }
@@ -456,7 +460,7 @@ class YearEndReportTest extends TestCase
 
         // E, no relatório da turma, é contado e listado (com nomes só quando se escolheu nomeá-los).
         $classReport = $this->classReport($moment);
-        $this->assertStringContainsString('não tem avaliação contínua registada no encerramento', (string) $this->section($classReport, SectionKey::YearEndContinuous)->body);
+        $this->assertStringContainsString('A turma tem 6 alunos; 5 com avaliação contínua anual registada.', (string) $this->section($classReport, SectionKey::YearEndContinuous)->body);
         $this->assertContains('Carolina Nunes', array_column($this->table($classReport, SectionKey::YearEndStudents, 'Sem avaliação contínua registada')['rows'], 1));
         $this->assertNotContains('Carolina Nunes', $this->cells($classReport, SectionKey::YearEndContinuous));
     }
@@ -486,7 +490,7 @@ class YearEndReportTest extends TestCase
         $classReport = $this->classReport($moment);
         $row = collect($this->table($classReport, SectionKey::YearEndStudents, 'Por aluno')['rows'])->firstWhere(1, 'Carolina Nunes');
         $this->assertSame('Por confirmar', $row[4]);
-        $this->assertStringContainsString('por confirmar', $row[5]);
+        $this->assertSame('—', $row[5], '«Por confirmar» já está na coluna da decisão, não nas notas.');
     }
 
     #[Test]
@@ -508,15 +512,16 @@ class YearEndReportTest extends TestCase
         $moment = $this->fresh($moment);
         $report = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $enrollmentId]);
 
-        $firstUnit = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada unidade')['rows'][0];
-        $this->assertSame('Sem resultado', $firstUnit[2]);
-        $this->assertSame('não', $firstUnit[3]);
+        $firstUnit = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre')['rows'][0];
+        $this->assertSame(['Semestre', 'Resultado', 'Contou'], $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre')['headers']);
+        $this->assertSame('Sem resultado', $firstUnit[1]);
+        $this->assertSame('não', $firstUnit[2]);
         $this->assertNotContains('0', $firstUnit);
         $this->assertNotContains('0%', $firstUnit);
 
         $classReport = $this->classReport($moment);
         $row = collect($this->table($classReport, SectionKey::YearEndStudents, 'Por aluno')['rows'])->firstWhere(1, 'Carolina Nunes');
-        $this->assertStringContainsString('unidade sem resultado', $row[5]);
+        $this->assertStringContainsString('sem resultado no 1.º Semestre', $row[5]);
     }
 
     // ---------------------------------------------------------- o catálogo

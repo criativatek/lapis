@@ -59,12 +59,13 @@ class YearEndStudentsComposer implements SectionComposer
             $unitGaps[(int) $gap['enrollment_id']] = $gap;
         }
 
-        $unconfirmed = [];
-        foreach ((array) $gaps['decisions_unconfirmed'] as $gap) {
-            $unconfirmed[(int) $gap['enrollment_id']] = true;
+        $laterByStudent = [];
+        foreach ((array) ($yearEnd['later_changes'] ?? []) as $change) {
+            $laterByStudent[(int) $change['enrollment_id']] = true;
         }
 
         $byStudent = [];
+        $anyNote = false;
         $byDomain = [];
 
         foreach ($students as $student) {
@@ -72,20 +73,24 @@ class YearEndStudentsComposer implements SectionComposer
             $number = W::cell($student['class_number'] === null ? null : (string) $student['class_number']);
             $name = W::cell((string) $student['name']);
 
+            // «Por confirmar» já está na coluna da decisão: as notas só dizem o que mais há a saber.
+            $without = (array) ($unitGaps[$enrollmentId]['without_result'] ?? []);
+            $notCounted = (array) ($unitGaps[$enrollmentId]['not_counted'] ?? []);
             $notes = array_values(array_filter([
-                isset($unconfirmed[$enrollmentId]) ? 'por confirmar' : null,
                 isset($rectified[$enrollmentId]) ? 'retificado' : null,
-                ($unitGaps[$enrollmentId]['without_result'] ?? []) !== [] ? 'unidade sem resultado' : null,
-                ($unitGaps[$enrollmentId]['not_counted'] ?? []) !== [] ? 'unidade não contou' : null,
+                $without === [] ? null : 'sem resultado no '.implode(', ', $without),
+                $notCounted === [] ? null : 'não contou: '.implode(', ', $notCounted),
+                isset($laterByStudent[$enrollmentId]) ? 'alterada depois do encerramento' : null,
             ]));
+            $anyNote = $anyNote || $notes !== [];
 
             $byStudent[] = [
                 $number,
                 $name,
                 YearEndWriting::percentage($student['value'] ?? null),
                 YearEndWriting::proposal($student, $scaleKind),
-                YearEndWriting::decision($student, $scaleKind),
-                $notes === [] ? '—' : implode('; ', $notes),
+                YearEndWriting::decision($student, $scaleKind, alwaysToConfirm: true),
+                $notes === [] ? '' : implode('; ', $notes),
             ];
 
             $cells = [];
@@ -95,6 +100,15 @@ class YearEndStudentsComposer implements SectionComposer
             }
 
             $byDomain[] = [$number, $name, ...$cells];
+        }
+
+        // Sem nenhuma nota, a coluna das notas seria uma coluna de travessões: não se imprime.
+        $studentHeaders = ['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor'];
+        if ($anyNote) {
+            $studentHeaders[] = 'Notas';
+            $byStudent = array_map(fn (array $row): array => [...array_slice($row, 0, 5), $row[5] === '' ? '—' : $row[5]], $byStudent);
+        } else {
+            $byStudent = array_map(fn (array $row): array => array_slice($row, 0, 5), $byStudent);
         }
 
         $withoutReading = array_map(fn (array $row): array => [
@@ -140,7 +154,7 @@ class YearEndStudentsComposer implements SectionComposer
         ], $laterChanges);
 
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
-            W::table('Por aluno', ['N.º', 'Nome', 'Avaliação contínua (%)', 'Proposta', 'Decisão do professor', 'Notas'], $byStudent),
+            W::table('Por aluno', $studentHeaders, $byStudent),
             W::table('Por domínio', ['N.º', 'Nome', ...array_values(array_map(W::cell(...), $domains))], $domains === [] ? [] : $byDomain),
             W::table('Alterações face à versão original', ['N.º', 'Nome', 'Campo', 'Versão original', 'Esta versão'], $changes),
             W::table('Alterações posteriores ao encerramento', ['N.º', 'Nome', 'Alteração', 'Data', 'Classificação atual'], $later),

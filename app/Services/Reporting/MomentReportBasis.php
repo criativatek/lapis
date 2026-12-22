@@ -152,7 +152,7 @@ class MomentReportBasis
     public function window(AssessmentMoment $moment): array
     {
         $startsOn = $moment->kind === AssessmentMomentKind::YearFinal
-            ? $moment->academicPeriod?->academicYear?->starts_on ?? $moment->interval_starts_on
+            ? $moment->academicPeriod?->academicYear->starts_on ?? $moment->interval_starts_on
             : $moment->interval_starts_on;
 
         return [$startsOn->toDateString(), $moment->reference_date->toDateString()];

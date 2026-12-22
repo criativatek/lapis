@@ -97,19 +97,31 @@ final class YearEndWriting
      *
      * @param  array<string, mixed>  $reading
      */
-    public static function decision(array $reading, ?string $scaleKind = null): string
+    public static function decision(array $reading, ?string $scaleKind = null, bool $alwaysToConfirm = false): string
     {
         $decision = $reading['decision'] ?? null;
 
-        if (! is_array($decision)) {
-            return 'Sem decisão';
+        if (is_array($decision) && self::isConfirmed($decision)) {
+            return self::decisionValue($decision, $scaleKind) ?? self::UNAVAILABLE;
         }
 
-        if (! self::isConfirmed($decision)) {
-            return 'Por confirmar';
-        }
+        // UMA SÓ PALAVRA para o que não está confirmado: «Por confirmar» (nunca também «Sem decisão»).
+        // Sem proposta nem decisão não há nada a confirmar — e diz-se com um travessão, a menos que a
+        // linha seja a de um aluno (`$alwaysToConfirm`), onde a coluna só tem «classificação» ou «por confirmar».
+        return $alwaysToConfirm || is_array($decision) || self::proposal($reading, $scaleKind) !== self::UNAVAILABLE ? 'Por confirmar' : '—';
+    }
 
-        return self::decisionValue($decision, $scaleKind) ?? self::UNAVAILABLE;
+    /**
+     * O nome da unidade temporal tal como o ano a configurou: «semestre», «período», «trimestre»
+     * (ou «unidade» quando o tipo é outro). Maiúscula inicial para cabeçalhos de tabela.
+     *
+     * @param  array<string, mixed>  $provenance
+     */
+    public static function unitNoun(array $provenance, bool $plural = false, bool $capital = false): string
+    {
+        $noun = $provenance['period_noun'][$plural ? 'plural' : 'singular'] ?? ($plural ? 'unidades' : 'unidade');
+
+        return $capital ? mb_strtoupper(mb_substr($noun, 0, 1)).mb_substr($noun, 1) : $noun;
     }
 
     /**
@@ -128,6 +140,29 @@ final class YearEndWriting
         }
 
         return self::scaleValue($decision['value'] ?? null, $scaleKind);
+    }
+
+    /**
+     * As classificações finais CONFIRMADAS, contadas pela designação da escala: só contagens, pela
+     * ordem em que aparecem. Uma decisão por confirmar não entra.
+     *
+     * @param  list<array<string, mixed>>  $students
+     * @return array<string, int>
+     */
+    public static function confirmedDistribution(array $students, ?string $scaleKind): array
+    {
+        $counts = [];
+
+        foreach ($students as $student) {
+            $decision = $student['decision'] ?? null;
+
+            if (is_array($decision) && self::isConfirmed($decision)) {
+                $label = self::decision($student, $scaleKind);
+                $counts[$label] = ($counts[$label] ?? 0) + 1;
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -161,7 +196,7 @@ final class YearEndWriting
         return match ($status) {
             'confirmed', 'published' => 'confirmada',
             'proposed' => 'por confirmar',
-            null => 'sem decisão',
+            null => 'por confirmar',
             default => 'por confirmar',
         };
     }

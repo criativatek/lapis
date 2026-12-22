@@ -10,11 +10,16 @@ use App\Models\ClassificationStatus;
 use App\Models\RectificationReason;
 use App\Models\Report;
 use App\Models\ReportType;
+use App\Services\Reporting\Export\ReportDocumentBuilder;
+use App\Services\Reporting\FinalizeReport;
 use App\Services\Reporting\Source\ClassReportSource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Tests\Feature\Reports\Concerns\BuildsYearEndReports;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * O relatório do fim do ano não expõe ninguém a ninguém.
@@ -283,5 +288,120 @@ class YearEndPrivacyTest extends TestCase
 
         $this->assertStringNotContainsString('Depois do encerramento', (string) $this->section($report, SectionKey::YearEndContinuous)->body);
         $this->assertNotContains('Alterações posteriores ao encerramento', $this->captions($report, SectionKey::YearEndStudents));
+    }
+    // ------------------------------- a retificação que não é deste aluno, por todas as vias
+
+    private const FOREIGN_REASON = 'Corrigido por pedido do encarregado de educação; o caso do Gonçalo Fictício explica a diferença.';
+
+    /**
+     * O que um relatório mostra, por cada via: o que ficou escrito (criação), as propriedades do
+     * ecrã, o texto regenerado secção a secção, o documento finalizado, o HTML que o PDF imprime
+     * (e o pedido do PDF) e o `word/document.xml` do Word. @return array<string, string>
+     */
+    private function everySurface(Report $report): array
+    {
+        $surfaces = ['criação' => $this->everythingWritten($report)];
+
+        $props = null;
+        $this->as()->get("/reports/{$report->ulid}")->assertOk()
+            ->assertInertia(function ($page) use (&$props): void {
+                $props = $page->toArray()['props'];
+            });
+        $surfaces['ecrã'] = (string) json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        foreach ($this->asTenant(fn () => $report->sections()->get()) as $section) {
+            $this->as()->post("/reports/{$report->ulid}/seccoes/{$section->ulid}/gerar")->assertSessionHasNoErrors();
+        }
+        $surfaces['regeneração'] = $this->everythingWritten($report);
+
+        $this->as()->get("/reports/{$report->ulid}/pdf")->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $surfaces['PDF'] = html_entity_decode($this->asTenant(fn (): string => View::make('reports.document', ['document' => app(ReportDocumentBuilder::class)->build($report->fresh())])->render()), ENT_QUOTES | ENT_HTML5);
+
+        $word = $this->as()->get("/reports/{$report->ulid}/word");
+        $word->assertOk();
+        $path = tempnam(sys_get_temp_dir(), 'lapis-privacy-');
+        file_put_contents($path, $word->baseResponse instanceof StreamedResponse ? $word->streamedContent() : (string) $word->getContent());
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $surfaces['Word'] = html_entity_decode((string) $zip->getFromName('word/document.xml'), ENT_QUOTES | ENT_XML1);
+        $zip->close();
+        @unlink($path);
+
+        $final = $this->asTenant(fn (): Report => app(FinalizeReport::class)->finalize($report->fresh(), $this->teacher));
+        $surfaces['documento finalizado'] = (string) json_encode($final->document, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return $surfaces;
+    }
+
+    #[Test]
+    public function a_rectification_of_another_student_never_reaches_this_students_report_by_any_path(): void
+    {
+        $first = $this->yearFinal();
+        $everyone = $this->classNames();
+        $moment = $this->rectifyWith($first, self::FOREIGN_REASON.' '.implode(', ', $everyone), 0);
+
+        // A retificação mudou UM aluno (como o Filipe da demonstração); outro é o dono do relatório.
+        $differences = $this->facts($this->reportOn($moment, ['year_end_continuous'], 'class'))['year_end']['original']['differences'];
+        $this->assertCount(1, $differences);
+        $affected = $differences[0];
+        $owner = collect($this->synthesisStudents($moment))->first(fn (array $student): bool => $student['enrollment_id'] !== $affected['enrollment_id']);
+
+        $report = $this->reportOn($moment, $this->everySection(ReportType::Student), 'student', ['enrollment_id' => $owner['enrollment_id']]);
+
+        $forbidden = [
+            'Gonçalo Fictício', 'por pedido do encarregado', 'explica a diferença',
+            'foram retificados', 'Alterações face à versão original', 'Os resultados deste aluno foram',
+            ...array_values(array_diff($everyone, [$owner['name']])),
+        ];
+
+        foreach ($this->everySurface($report) as $via => $written) {
+            foreach ($forbidden as $fragment) {
+                $this->assertStringNotContainsString($fragment, $written, "«{$fragment}» apareceu no relatório individual por «{$via}».");
+            }
+            $this->assertStringContainsString($owner['name'], $written, "O próprio aluno devia aparecer por «{$via}».");
+        }
+    }
+
+    #[Test]
+    public function the_class_report_without_names_never_shows_the_reason_or_any_name_by_any_path(): void
+    {
+        $first = $this->yearFinal();
+        $everyone = $this->classNames();
+        $moment = $this->rectifyWith($first, self::FOREIGN_REASON.' '.implode(', ', $everyone), 0);
+
+        $report = $this->reportOn($moment, $this->everySection(ReportType::SchoolClass), 'class');
+
+        foreach ($this->everySurface($report) as $via => $written) {
+            foreach (['Gonçalo Fictício', 'por pedido do encarregado', 'explica a diferença', ...$everyone] as $fragment) {
+                $this->assertStringNotContainsString($fragment, $written, "«{$fragment}» apareceu no relatório da turma por «{$via}».");
+            }
+        }
+    }
+
+    #[Test]
+    public function the_nominal_class_report_names_the_rectified_student_by_every_path_but_never_the_reason(): void
+    {
+        $first = $this->yearFinal();
+        $moment = $this->rectifyWith($first, self::FOREIGN_REASON, 0);
+
+        $report = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+        $name = $this->facts($report)['year_end']['original']['differences'][0]['name'];
+
+        foreach ($this->everySurface($report) as $via => $written) {
+            $this->assertStringContainsString($name, $written, "O aluno retificado devia estar na tabela nominal por «{$via}».");
+            foreach (['Gonçalo Fictício', 'por pedido do encarregado', 'explica a diferença'] as $fragment) {
+                $this->assertStringNotContainsString($fragment, $written, "«{$fragment}» apareceu por «{$via}».");
+            }
+        }
+
+        // E a nota «retificado» diz-se ao lado do nome, sem motivo.
+        $row = collect($this->table($report, 'Por aluno'))->firstWhere(1, $name);
+        $this->assertSame('retificado', $row[5]);
+    }
+
+    /** @return list<list<string>> */
+    private function table(Report $report, string $caption): array
+    {
+        return collect($this->tables($report, SectionKey::YearEndStudents))->firstWhere('caption', $caption)['rows'];
     }
 }

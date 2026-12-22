@@ -6,8 +6,11 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Models\ReportType;
 use App\Services\Reporting\ComposedSection;
+use App\Services\Reporting\Narrative\DomainCoverage;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
+use App\Services\Reporting\Sections\Handover\HandoverWriting as W;
+use App\Services\Reporting\Sections\YearEnd\YearEndWriting;
 
 /**
  * «Síntese final».
@@ -41,7 +44,7 @@ class FinalSynthesisComposer implements SectionComposer
             return ComposedSection::empty();
         }
 
-        $sources = [ContentSource::Statistics];
+        $sources = [$context->isYearEnd() ? ContentSource::Classification : ContentSource::Statistics];
 
         if ($note !== null) {
             $sources[] = ContentSource::TeacherInput;
@@ -55,9 +58,103 @@ class FinalSynthesisComposer implements SectionComposer
 
     protected function recap(ReportContext $context): ?string
     {
+        // NUM RELATÓRIO DO FIM DO ANO, o resultado anual é a avaliação contínua que o encerramento
+        // guardou — nunca uma média estatística de um período. Sem ela, a síntese não tem resultados.
+        if ($context->isYearEnd()) {
+            return $context->report->type === ReportType::Student
+                ? $this->studentYearEndRecap($context)
+                : $this->classYearEndRecap($context);
+        }
+
         return $context->report->type === ReportType::Student
             ? $this->studentRecap($context)
             : $this->classRecap($context);
+    }
+
+    /**
+     * A turma, no fim do ano: só contagens do que o encerramento guardou — quantos alunos têm
+     * avaliação contínua anual, quantas classificações finais estão confirmadas e como se
+     * distribuem pela designação da escala. Nenhuma média da turma, nenhuma fórmula nova.
+     */
+    protected function classYearEndRecap(ReportContext $context): ?string
+    {
+        $yearEnd = $context->fact('year_end');
+
+        if (! is_array($yearEnd) || ! ($yearEnd['available'] ?? false)) {
+            return null;
+        }
+
+        $students = array_values((array) ($yearEnd['students'] ?? []));
+
+        if ($students === []) {
+            return null;
+        }
+
+        $scaleKind = $yearEnd['provenance']['scale_kind'] ?? null;
+        $distribution = YearEndWriting::confirmedDistribution($students, $scaleKind);
+        $confirmed = array_sum($distribution);
+
+        $parts = [];
+        foreach ($distribution as $label => $count) {
+            $parts[] = $label.' ('.W::count($count, 'aluno', 'alunos').')';
+        }
+
+        return Phrase::paragraph([
+            Phrase::sentence(
+                'Em síntese, no encerramento do ano letivo,',
+                W::count(count($students), 'aluno tem', 'alunos têm'),
+                'avaliação contínua anual registada',
+            ),
+            $confirmed === 0
+                ? 'Nenhuma classificação final estava confirmada pelo professor.'
+                : Phrase::sentence(
+                    Phrase::count($confirmed, 'classificação final estava confirmada', 'classificações finais estavam confirmadas', 'nenhuma', feminine: true),
+                    'pelo professor:',
+                    Phrase::items($parts),
+                ),
+        ]);
+    }
+
+    /**
+     * O aluno, no fim do ano: a avaliação contínua anual e a classificação final confirmada — ou,
+     * se não o estava, a proposta, dita como proposta.
+     */
+    protected function studentYearEndRecap(ReportContext $context): ?string
+    {
+        $yearEnd = $context->fact('year_end');
+
+        if (! is_array($yearEnd) || ! ($yearEnd['available'] ?? false)) {
+            return null;
+        }
+
+        $enrollmentId = (int) $context->report->enrollment_id;
+        $student = collect((array) ($yearEnd['students'] ?? []))->first(fn (array $row): bool => (int) $row['enrollment_id'] === $enrollmentId);
+
+        if (! is_array($student)) {
+            return null;
+        }
+
+        $scaleKind = $yearEnd['provenance']['scale_kind'] ?? null;
+        $value = $student['value'] ?? null;
+        $decision = $student['decision'] ?? null;
+        $final = is_array($decision) && YearEndWriting::isConfirmed($decision) ? YearEndWriting::decisionValue($decision, $scaleKind) : null;
+        $proposal = YearEndWriting::proposal($student, $scaleKind);
+
+        if ($value === null && $final === null) {
+            return null;
+        }
+
+        return Phrase::paragraph([
+            $value === null
+                ? null
+                : Phrase::sentence('Em síntese, a avaliação contínua anual do aluno, registada no encerramento do ano letivo, foi de', YearEndWriting::percentage($value)),
+            $final !== null
+                ? Phrase::sentence('A classificação final atribuída pelo professor foi', $final)
+                : Phrase::sentence(
+                    'A classificação final ainda não estava confirmada pelo professor',
+                    $proposal === YearEndWriting::UNAVAILABLE ? null : '; a classificação proposta era '.$proposal,
+                ),
+        ]);
     }
 
     /**
@@ -168,8 +265,12 @@ class FinalSynthesisComposer implements SectionComposer
                 continue;
             }
 
-            $rows[] = ['label' => $label, 'value' => (float) $value];
+            $rows[] = ['label' => $label, 'value' => (float) $value, ...DomainCoverage::counts($domain)];
         }
+
+        // SÓ OS DE IGUAL COBERTURA se comparam (DomainCoverage): um domínio com resultados de
+        // menos alunos não é «o mais baixo» de ninguém.
+        $rows = DomainCoverage::split($rows)['comparable'];
 
         if (count($rows) < 2) {
             return null;

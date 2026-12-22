@@ -59,6 +59,17 @@ readonly class ReportContext
     }
 
     /**
+     * Whether this is a report on the «final do ano» moment: read from the facts the source
+     * gathered (a moment of another kind answers `not_year_final`), never from a query.
+     */
+    public function isYearEnd(): bool
+    {
+        $yearEnd = $this->fact('year_end');
+
+        return is_array($yearEnd) && ($yearEnd['reason'] ?? null) !== 'not_year_final';
+    }
+
+    /**
      * One of the teacher's own statements (§8). Absent means unanswered, which
      * is never the same as a neutral answer.
      */

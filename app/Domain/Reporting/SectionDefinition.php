@@ -21,6 +21,7 @@ readonly class SectionDefinition
      * @param  bool  $yearEndOnly  Whether it only exists in a report based on a «final do ano» moment: in any other report no row is created for it.
      * @param  bool|null  $yearEndIncluded  Whether it is ticked in a year-end report, when that differs from `$defaultIncluded` (null: the same).
      * @param  string|null  $yearEndHeading  The heading in a year-end report, with `{period}` for the label of the last period (null: the same heading).
+     * @param  bool  $periodStatistics  Whether it presents the statistical reading of a period: in a year-end report its text says so, and that it is not the annual continuous assessment.
      */
     public function __construct(
         public SectionKey $key,
@@ -32,6 +33,7 @@ readonly class SectionDefinition
         public bool $yearEndOnly = false,
         public ?bool $yearEndIncluded = null,
         public ?string $yearEndHeading = null,
+        public bool $periodStatistics = false,
     ) {}
 
     /** Whether it is ticked before the teacher chooses, in a report that is (or is not) a year-end one. */
@@ -65,6 +67,7 @@ readonly class SectionDefinition
             'year_end_only' => $this->yearEndOnly,
             'year_end_included' => $this->yearEndIncluded,
             'year_end_heading' => $this->yearEndHeading,
+            'period_statistics' => $this->periodStatistics,
         ];
     }
 }
