@@ -130,6 +130,7 @@ class AccompaniedStudentPayload
         $service = app(StudentEnrollmentService::class);
 
         $rows = SchoolClass::query()
+            ->inSchool()
             ->writtenBy($viewer)
             ->whereNull('archived_at')
             ->whereDoesntHave('activeEnrollments', fn ($enrollments) => $enrollments->where('student_id', $student->getKey()))
