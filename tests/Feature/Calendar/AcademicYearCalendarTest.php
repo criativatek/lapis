@@ -741,7 +741,7 @@ class AcademicYearCalendarTest extends TestCase
     /**
      * UM PROFESSOR SEM SER O DONO DA ORGANIZAÇÃO NÃO PODE — vê o mesmo
      * calendário, mas `can_manage_academic_year` vem a false, e a página não
-     * lhe oferece caminho nenhum para «Estrutura do Ano Letivo». O controlo de
+     * lhe oferece caminho nenhum para «Ano letivo e disciplinas». O controlo de
      * acesso real continua a viver em AcademicCalendarExceptionController, que
      * volta a recusar por si se este professor tentar de qualquer forma.
      */

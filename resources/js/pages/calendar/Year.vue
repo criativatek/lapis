@@ -219,12 +219,12 @@ const description = computed(() => {
         <EmptyState
             v-if="!academicYear"
             title="Ainda não há um ano letivo para mostrar"
-            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Estrutura do Ano Letivo» e ele aparece aqui."
+            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Ano letivo e disciplinas» e ele aparece aqui."
             :icon="CalendarDays"
         >
             <template #action>
                 <Button as-child variant="outline">
-                    <Link href="/academic-years">Estrutura do Ano Letivo</Link>
+                    <Link href="/academic-years">Ano letivo e disciplinas</Link>
                 </Button>
             </template>
         </EmptyState>
@@ -274,7 +274,7 @@ const description = computed(() => {
             <p v-else class="text-sm text-muted-foreground">
                 Este ano letivo ainda não tem períodos definidos. Os meses
                 aparecem na mesma — as faixas dos períodos aparecem assim que
-                estiverem criados em «Estrutura do Ano Letivo».
+                estiverem criados em «Ano letivo e disciplinas».
             </p>
 
             <section

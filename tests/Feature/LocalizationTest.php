@@ -30,7 +30,7 @@ class LocalizationTest extends TestCase
 
         // "código", not "code" — the teacher reads the field name they saw.
         $this->actingAs($user)
-            ->post('/subjects', ['name' => 'Português', 'code' => ''])
+            ->post('/subjects', ['name' => 'Português', 'code' => str_repeat('X', 40)])
             ->assertInvalid(['code' => 'código']);
     }
 

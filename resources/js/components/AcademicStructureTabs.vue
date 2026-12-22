@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 /**
- * The shared header for "Estrutura do Ano Letivo" (Fatia 5, §43-§53):
+ * The shared header for "Ano letivo e disciplinas" (Fatia 5, §43-§53):
  * academic years and subjects are configuration, reached from Configuração
  * in the sidebar, not built from the header's context selectors. This is
  * deliberately a thin tab strip over the two EXISTING pages
@@ -26,7 +26,7 @@ const tabs = [
 
 <template>
     <div class="space-y-1">
-        <p class="text-xs text-muted-foreground">Estrutura do Ano Letivo — anos letivos, disciplinas e, dentro de cada ano, os seus períodos.</p>
+        <p class="text-xs text-muted-foreground">Anos letivos, disciplinas e, dentro de cada ano, os seus períodos.</p>
         <nav class="flex gap-4 border-b border-border">
             <Link
                 v-for="tab in tabs"

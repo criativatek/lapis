@@ -484,7 +484,7 @@ class AcademicYearCalendarController extends Controller implements HasMiddleware
             // Se quem vê o calendário também pode gerir a estrutura do ano
             // letivo — a mesma Gate que autoriza PUT/DELETE em
             // AcademicCalendarExceptionController. É só apresentação: dá à
-            // página um caminho para «Estrutura do Ano Letivo» quando uma
+            // página um caminho para «Ano letivo e disciplinas» quando uma
             // exceção (ex.: um falso «Feriado» vindo de uma importação antiga)
             // precisa de correção; o controlo de acesso real continua a viver
             // no controller das exceções, que volta a autorizar por si.
