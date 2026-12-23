@@ -186,20 +186,33 @@ function leaveFor(url: string): void {
     const saved = props.preservesInput && props.stash ? props.stash() : false;
     draftNotSaved.value = props.preservesInput && !saved;
 
-    rememberPendingTask(
-        {
-            class_ulid: requirement.class.ulid,
-            class_label: requirement.class.label,
-            return_label: props.returnLabel,
-            return_url: requirement.return_url ?? currentPath(),
-            has_draft: saved,
-        },
-        owner.value,
-    );
+    const task = {
+        class_ulid: requirement.class.ulid,
+        class_label: requirement.class.label,
+        return_label: props.returnLabel,
+        return_url: requirement.return_url ?? currentPath(),
+        has_draft: saved,
+    };
+    // A tarefa só fica em espera se o professor sair MESMO daqui: grava-se
+    // quando a visita arranca (depois de o «sair sem guardar?» a deixar
+    // passar) e esquece-se se a visita acabar sem chegar ao destino (403,
+    // erro de rede, cancelada).
+    let arrived = false;
+
     router.visit(url, {
-        // Ficou-se aqui (o professor preferiu não sair): a tarefa não está em espera.
-        onCancel: () => forgetPendingTask(),
-        onFinish: () => emit('leave-ended'),
+        onStart: () => {
+            rememberPendingTask(task, owner.value);
+        },
+        onSuccess: () => {
+            arrived = true;
+        },
+        onFinish: () => {
+            if (!arrived) {
+                forgetPendingTask();
+            }
+
+            emit('leave-ended');
+        },
     });
 }
 

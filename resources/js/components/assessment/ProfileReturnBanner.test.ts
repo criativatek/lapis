@@ -17,17 +17,20 @@ const OWNER = storageOwner({
 const inertia = vi.hoisted(() => ({
     put: vi.fn(),
     visit: vi.fn(),
-    handlers: {} as Record<string, Array<() => void>>,
+    handlers: {} as Record<string, Array<(event: unknown) => void>>,
+    stops: [] as Array<ReturnType<typeof vi.fn>>,
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
         put: inertia.put,
         visit: inertia.visit,
-        on: (event: string, handler: () => void) => {
+        on: (event: string, handler: (event: unknown) => void) => {
             (inertia.handlers[event] ??= []).push(handler);
+            const stop = vi.fn();
+            inertia.stops.push(stop);
 
-            return () => undefined;
+            return stop;
         },
     },
     usePage: () => ({
@@ -89,14 +92,17 @@ function serverSays(...bodies: Record<string, unknown>[]) {
     return fetchMock;
 }
 
-function fire(event: string): void {
-    (inertia.handlers[event] ?? []).forEach((handler) => handler());
+function fire(event: string, page: unknown = {}): void {
+    (inertia.handlers[event] ?? []).forEach((handler) =>
+        handler({ detail: { page } }),
+    );
 }
 
 beforeEach(() => {
     inertia.put.mockReset();
     inertia.visit.mockReset();
     inertia.handlers = {};
+    inertia.stops = [];
     window.sessionStorage.clear();
     window.history.replaceState({}, '', '/assessment-profiles');
 });
@@ -270,5 +276,33 @@ describe('ProfileReturnBanner', () => {
             wrapper.find('[data-test="profile-return-banner"]').exists(),
         ).toBe(false);
         expect(pendingTask(OWNER)).toBeNull();
+    });
+    it('pergunta uma vez por página, mesmo com navigate e success na mesma visita', async () => {
+        rememberPendingTask(TASK, OWNER);
+        const fetchMock = serverSays({ ...BASE, state: 'none' });
+
+        mountBanner();
+        await flushPromises();
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+
+        const page = { url: '/assessment-profiles' };
+        fire('navigate', page);
+        fire('success', page);
+        await flushPromises();
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+
+        // Um POST que volta ao mesmo URL traz uma página nova: pergunta outra vez.
+        fire('success', { url: '/assessment-profiles' });
+        await flushPromises();
+        expect(fetchMock).toHaveBeenCalledTimes(3);
+    });
+
+    it('deixa de ouvir o router ao desmontar', async () => {
+        const wrapper = mountBanner();
+        await flushPromises();
+
+        expect(inertia.stops).toHaveLength(2);
+        wrapper.unmount();
+        inertia.stops.forEach((stop) => expect(stop).toHaveBeenCalledOnce());
     });
 });

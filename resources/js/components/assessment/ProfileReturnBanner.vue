@@ -94,13 +94,22 @@ const stopListening: Array<() => void> = [];
 
 onMounted(() => {
     void refresh();
+    // `navigate` e `success` chegam os dois na mesma visita, com a mesma
+    // página: pergunta-se uma vez por página (um POST que volta ao mesmo URL
+    // traz uma página nova, e por isso volta a perguntar).
+    let lastPage: unknown = null;
+    const onVisit = (event: { detail: { page: unknown } }): void => {
+        if (event.detail.page === lastPage) {
+            return;
+        }
+
+        lastPage = event.detail.page;
+        void refresh();
+    };
+
     stopListening.push(
-        router.on('navigate', () => {
-            void refresh();
-        }),
-        router.on('success', () => {
-            void refresh();
-        }),
+        router.on('navigate', onVisit),
+        router.on('success', onVisit),
     );
 });
 

@@ -13,7 +13,6 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
-use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -300,7 +299,9 @@ class InstrumentProfileRequirementTest extends TestCase
     #[Test]
     public function without_the_profiles_module_creating_a_profile_is_not_offered(): void
     {
-        $this->seed(EntitlementsSeeder::class);
+        // Controlo positivo: com o módulo, criar o perfil é oferecido.
+        $this->describe($this->teacher)->assertOk()->assertJsonPath('can_manage_profiles', true);
+
         OrganizationModuleOverride::withoutGlobalScope('organization')->create([
             'organization_id' => $this->organization->id,
             'module_id' => Module::where('key', 'assessment_profiles')->firstOrFail()->id,

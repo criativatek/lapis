@@ -60,6 +60,8 @@ function mountResolver(props: Record<string, unknown>) {
 beforeEach(() => {
     inertia.put.mockReset();
     inertia.visit.mockReset();
+    // Por omissão, a visita arranca (o guarda «before» deixou-a passar).
+    inertia.visit.mockImplementation((_url, options) => options?.onStart?.());
     window.sessionStorage.clear();
 });
 
@@ -211,7 +213,32 @@ describe('ProfileRequirementResolver', () => {
         expect(pendingTask(OWNER)?.has_draft).toBe(false);
     });
 
-    it('uma visita cancelada esquece a tarefa; o fim da visita avisa o formulário', async () => {
+    it('se o guarda recusar a saída, nada fica em espera', async () => {
+        // «Sair sem guardar?» → não: a visita nem arranca.
+        inertia.visit.mockImplementation((_url, options) => {
+            options.onCancel?.();
+            options.onFinish?.();
+        });
+        const wrapper = mountResolver({
+            requirement: requirement(NONE),
+            preservesInput: true,
+            stash: () => false,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(pendingTask(OWNER)).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+        expect(wrapper.emitted('leave-ended')).toHaveLength(1);
+    });
+
+    it('se a visita falhar (403, rede) e se ficar aqui, a tarefa é esquecida', async () => {
+        inertia.visit.mockImplementation((_url, options) => {
+            options.onStart();
+            options.onFinish();
+        });
         const wrapper = mountResolver({
             requirement: requirement(NONE),
             preservesInput: true,
@@ -222,12 +249,27 @@ describe('ProfileRequirementResolver', () => {
             .get('[data-test="profile-requirement-create"]')
             .trigger('click');
 
-        const options = inertia.visit.mock.calls[0][1];
-        options.onCancel();
-        options.onFinish();
-
         expect(pendingTask(OWNER)).toBeNull();
         expect(wrapper.emitted('leave-ended')).toHaveLength(1);
+    });
+
+    it('se a visita chegar ao destino, a tarefa fica em espera', async () => {
+        inertia.visit.mockImplementation((_url, options) => {
+            options.onStart();
+            options.onSuccess();
+            options.onFinish();
+        });
+        const wrapper = mountResolver({
+            requirement: requirement(NONE),
+            preservesInput: true,
+            stash: () => true,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(pendingTask(OWNER)?.class_ulid).toBe('class-b');
     });
 
     it('com um perfil em preparação, leva a torná-lo disponível', async () => {
@@ -255,12 +297,10 @@ describe('ProfileRequirementResolver', () => {
     });
 
     it('nas faixas, pede a descrição ao servidor pela turma', async () => {
-        const fetchMock = vi
-            .fn()
-            .mockResolvedValue({
-                ok: true,
-                json: async () => requirement({ return_url: null }),
-            });
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () => requirement({ return_url: null }),
+        });
         vi.stubGlobal('fetch', fetchMock);
 
         const wrapper = mountResolver({
