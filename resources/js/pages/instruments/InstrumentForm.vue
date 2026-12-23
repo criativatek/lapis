@@ -92,6 +92,14 @@ type InstrumentData = Omit<WireInstrumentData, 'items' | 'groups'> & {
     groups: GroupRow[];
 };
 
+// A question of an importable instrument. Its note is not in the page (it can be 10 000 characters,
+// times every question of every source): only whether it has one. The text is read on import, and
+// tied back to the question by its ulid — never by position.
+type ImportableItemRow = Omit<WireItemRow, 'ulid' | 'criterion_note'> & {
+    ulid: string;
+    has_criterion_note: boolean;
+};
+
 type ImportableInstrument = {
     ulid: string;
     title: string;
@@ -99,7 +107,7 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
-    items: WireItemRow[];
+    items: ImportableItemRow[];
 };
 
 const props = defineProps<{
@@ -487,6 +495,61 @@ const canSubmit = computed(
 const selectedImportUlid = ref<string | null>(null);
 // Why the import left the short form (or null) — shown next to the import box.
 const importNote = ref<string | null>(null);
+// The questions' notes arrive after the rest of the import (importImportedNotes).
+const importNotesStatus = ref<'loading' | 'failed' | null>(null);
+const importBoxNote = computed<string | null>(() => {
+    const notes =
+        importNotesStatus.value === 'loading'
+            ? 'A copiar os comentários das questões…'
+            : importNotesStatus.value === 'failed'
+              ? 'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.'
+              : null;
+
+    return [importNote.value, notes].filter((text): text is string => text !== null).join(' ') || null;
+});
+let importNotesController: AbortController | null = null;
+
+onBeforeUnmount(() => importNotesController?.abort());
+
+/**
+ * Reads the notes of the imported questions and puts each one in its own question, matched by the
+ * source question's ulid. A question the teacher has already written in, or removed, since the
+ * import is left alone; a newer import abandons this one.
+ */
+async function importImportedNotes(sourceUlid: string, targets: Array<[string, ItemRow]>): Promise<void> {
+    importNotesController?.abort();
+    const request = new AbortController();
+    importNotesController = request;
+    importNotesStatus.value = 'loading';
+
+    try {
+        const reply = await fetch(`/classes/${props.schoolClass.ulid}/instruments/create/sources/${sourceUlid}/notes`, {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            signal: request.signal,
+        });
+
+        if (!reply.ok) {
+            throw new Error(String(reply.status));
+        }
+
+        const { notes } = (await reply.json()) as { notes: Record<string, string> };
+
+        for (const [questionUlid, item] of targets) {
+            const note = notes[questionUlid];
+
+            if (note !== undefined && form.items.includes(item) && (item.criterion_note ?? '') === '') {
+                item.criterion_note = note;
+            }
+        }
+
+        importNotesStatus.value = null;
+    } catch {
+        if (importNotesController === request && !request.signal.aborted) {
+            importNotesStatus.value = 'failed';
+        }
+    }
+}
 
 function applyImportedTemplate(): void {
     const source = props.importableInstruments?.find(
@@ -504,10 +567,21 @@ function applyImportedTemplate(): void {
     // keep exactly one unnamed group rather than leaving orphans behind.
     form.groups = [{ label: '' }];
     form.items = source.items.map((item) => {
-        const uiItem = wireToUiItem(item);
+        const uiItem = wireToUiItem({ ...item, criterion_note: '' });
 
         return { ...uiItem, ulid: undefined, has_scores: undefined, group_index: 0 };
     });
+
+    // A previous import's notes must never land in this one.
+    importNotesController?.abort();
+    importNotesStatus.value = null;
+    const noteTargets = source.items
+        .map((item, index): [string, ItemRow] | null => (item.has_criterion_note ? [item.ulid, form.items[index]] : null))
+        .filter((target): target is [string, ItemRow] => target !== null);
+
+    if (noteTargets.length > 0) {
+        void importImportedNotes(source.ulid, noteTargets);
+    }
 
     // The domains ticked must be the domains the imported questions use (in
     // order of first appearance). `previousSelectedDomainIds` moves first so
@@ -1546,7 +1620,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 v-if="importableInstruments && importableInstruments.length"
                 v-model="selectedImportUlid"
                 :instruments="importableInstruments"
-                :note="importNote"
+                :note="importBoxNote"
                 @import="applyImportedTemplate"
             />
 
@@ -1766,7 +1840,7 @@ function submit(intent: 'save' | 'prepare'): void {
             v-if="creationMode === 'detailed' && importableInstruments && importableInstruments.length"
             v-model="selectedImportUlid"
             :instruments="importableInstruments"
-            :note="importNote"
+            :note="importBoxNote"
             @import="applyImportedTemplate"
         />
 

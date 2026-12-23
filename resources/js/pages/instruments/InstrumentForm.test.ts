@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import InstrumentForm from './InstrumentForm.vue';
@@ -293,6 +293,8 @@ describe('InstrumentForm import in simple mode', () => {
 
     function source() {
         const item = (n: number, label: string, domainId: number | null = 7) => ({
+            ulid: `src-q${n}`,
+            has_criterion_note: false,
             group_index: 0,
             code: `Q${n}`,
             label,
@@ -383,11 +385,104 @@ describe('InstrumentForm import in simple mode', () => {
         expect(formState(wrapper).items.map((item) => item.label)).toEqual(['Gestualidade', 'Postura', 'Voz']);
     });
 
-    it('fills the question comment field on import, in both modes, and sends it on create', async () => {
+    // The page only says which source questions have a note; the text is read on import.
+    function withNoteOn(...positions: number[]) {
         const commented = source();
-        commented.items[1] = { ...commented.items[1], criterion_note: 'Audibilidade 5 + dicção 10' } as (typeof commented.items)[number];
-        const wrapper = mountWith(commented);
+        positions.forEach((position) => {
+            commented.items[position] = { ...commented.items[position], has_criterion_note: true };
+        });
+
+        return commented;
+    }
+
+    function replyWith(notes: Record<string, string>) {
+        return vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(async () => new Response(JSON.stringify({ notes }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('reads the notes on import from the source, and puts each in its question by ulid', async () => {
+        const fetchMock = replyWith({ 'src-q2': 'Audibilidade 5 + dicção 10' });
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountWith(withNoteOn(1));
         await importIt(wrapper);
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe('/classes/class-a/instruments/create/sources/src-1/notes');
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="import-note"]').exists()).toBe(false);
+        const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5 + dicção 10', '']);
+    });
+
+    it('asks for nothing when no imported question has a note', async () => {
+        const fetchMock = replyWith({});
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountWith(source());
+        await importIt(wrapper);
+        await flushPromises();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(wrapper.find('[data-testid="import-note"]').exists()).toBe(false);
+    });
+
+    it('keeps what the teacher wrote in a question before the notes arrived', async () => {
+        vi.stubGlobal('fetch', replyWith({ 'src-q1': 'Da fonte', 'src-q2': 'Também da fonte' }));
+        const wrapper = mountWith(withNoteOn(0, 1));
+        await importIt(wrapper);
+        await wrapper.findAll('[data-testid="item-criterion-note"]')[0].setValue('Escrito agora');
+        await flushPromises();
+
+        const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['Escrito agora', 'Também da fonte', '']);
+    });
+
+    it('says the notes were not copied when they cannot be read, and keeps the rest of the import', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+        const wrapper = mountWith(withNoteOn(1));
+        await importIt(wrapper);
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe(
+            'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+        );
+        expect(formState(wrapper).items.map((item) => item.label)).toEqual(['Gestualidade', 'Postura', 'Voz']);
+    });
+
+    it('never lets a previous import write its notes into a newer one', async () => {
+        let releaseFirst: (reply: Response) => void = () => undefined;
+        const fetchMock = vi
+            .fn()
+            .mockImplementationOnce(
+                (_url: string, init: RequestInit) =>
+                    new Promise<Response>((resolve, reject) => {
+                        releaseFirst = resolve;
+                        init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+                    }),
+            )
+            .mockImplementationOnce(async () => new Response(JSON.stringify({ notes: { 'src-q3': 'Da segunda' } }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountWith(withNoteOn(1, 2));
+        await importIt(wrapper);
+        await importIt(wrapper);
+        releaseFirst(new Response(JSON.stringify({ notes: { 'src-q2': 'Da primeira' } }), { status: 200 }));
+        await flushPromises();
+
+        const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['', '', 'Da segunda']);
+        expect(wrapper.find('[data-testid="import-note"]').exists()).toBe(false);
+    });
+
+    it('fills the question comment field on import, in both modes, and sends it on create', async () => {
+        vi.stubGlobal('fetch', replyWith({ 'src-q2': 'Audibilidade 5 + dicção 10' }));
+        const wrapper = mountWith(withNoteOn(1));
+        await importIt(wrapper);
+        await flushPromises();
 
         const fields = wrapper.findAll('[data-testid="item-criterion-note"]');
         expect(fields).toHaveLength(3);
