@@ -72,7 +72,7 @@ class ClassController extends Controller
         // omissão só as turmas desse ano; `?ano=todos` mostra-as todas. Sem
         // ano resolvido (organização nova) não há nada a filtrar.
         $selectedYear = $resolveYear->for(
-            AcademicYear::query()->orderByDesc('starts_on')->get(),
+            AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(),
             is_int($sessionYearId = $request->session()->get('academic_year_id')) ? $sessionYearId : null,
         );
         $showAllYears = $selectedYear === null || $request->query('ano') === 'todos';
@@ -129,7 +129,7 @@ class ClassController extends Controller
     /** @return list<int> as turmas onde o utilizador altera dados (nunca as que só observa) */
     private function writableClassIds(): array
     {
-        return array_values(array_map('intval', SchoolClass::query()->writtenBy($this->user())->pluck('id')->all()));
+        return array_values(array_map('intval', SchoolClass::query()->inSchool()->writtenBy($this->user())->pluck('id')->all()));
     }
 
     public function archived(): Response
@@ -865,9 +865,9 @@ class ClassController extends Controller
     protected function formOptions(): array
     {
         return [
-            'academicYears' => AcademicYear::orderByDesc('starts_on')->get(['id', 'label'])
+            'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
-            'subjects' => Subject::orderBy('name')->get(['id', 'name'])
+            'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
             // Any member can create a class, but only the owner can create the
             // year and the subject it needs — the form says which of the two
@@ -981,7 +981,7 @@ class ClassController extends Controller
      */
     protected function teacherClasses(): Builder
     {
-        return SchoolClass::query()->taughtBy($this->user());
+        return SchoolClass::query()->inSchool()->taughtBy($this->user());
     }
 
     protected function user(): User

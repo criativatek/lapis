@@ -88,7 +88,7 @@ class InterventionController extends Controller
 
     public function index(): Response
     {
-        $classes = SchoolClass::query()
+        $classes = SchoolClass::query()->inSchool()
             ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->with(['subject', 'academicYear'])
             ->withCount('interventions')

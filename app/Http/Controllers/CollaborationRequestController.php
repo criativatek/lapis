@@ -160,6 +160,7 @@ class CollaborationRequestController extends Controller
         $user = $this->user($request);
 
         $classes = SchoolClass::query()
+            ->inSchool()
             ->whereNull('archived_at')
             ->whereHas('teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->with(['subject:id,name', 'enrollments' => fn ($query) => $query->where('status', EnrollmentStatus::Active)->inClassOrder()->with('student.identity')])

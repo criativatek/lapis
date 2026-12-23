@@ -179,6 +179,7 @@ class PossibleStudents
 
         return Enrollment::query()
             ->active()
+            ->inSchool()
             ->whereHas('schoolClass', fn (Builder $classes) => $classes
                 ->whereNull('archived_at')
                 ->when(! $all, fn (Builder $query) => $query->whereHas('teachers', fn (Builder $teachers) => $teachers

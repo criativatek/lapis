@@ -25,7 +25,7 @@ final class GenerateConfigurationPackage
     public function handle(array $selection): array
     {
         $profiles = AssessmentProfile::query()->with(['academicYear.periods', 'subject', 'gradeLevels', 'currentVersion.scale.levels', 'currentVersion.domains.domain'])->whereIn('ulid', $selection['assessment_profiles'] ?? [])->get();
-        $years = AcademicYear::query()->with('periods')->whereIn('ulid', $selection['academic_years'] ?? [])->get();
+        $years = AcademicYear::query()->forSchool()->with('periods')->whereIn('ulid', $selection['academic_years'] ?? [])->get();
         $subjects = Subject::query()->whereIn('ulid', $selection['subjects'] ?? [])->get();
         $scales = Scale::query()->with('levels')->whereNotNull('organization_id')->whereIn('ulid', $selection['scales'] ?? [])->get();
 
