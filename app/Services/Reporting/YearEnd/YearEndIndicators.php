@@ -72,7 +72,8 @@ final class YearEndIndicators
         // O fecho guarda cada domínio pelo NOME (é tudo o que o registo congelado tem): um nome repetido
         // não identifica um só domínio, e então a média desse nome não se apresenta nem se compara.
         $names = array_map(fn (array $domain): string => (string) ($domain['name'] ?? ''), $domains);
-        $repeated = array_keys(array_filter(array_count_values($names), fn (int $count): bool => $count > 1));
+        // `array_count_values` transforma «1» ou «2024» em chaves inteiras: volta-se a texto antes de comparar.
+        $repeated = array_map('strval', array_keys(array_filter(array_count_values($names), fn (int $count): bool => $count > 1)));
 
         foreach ($domains as $domain) {
             $name = (string) ($domain['name'] ?? '');

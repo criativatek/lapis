@@ -282,7 +282,8 @@ class SectionTables
                 (string) ($row['label'] ?? '—'),
                 Phrase::percentage($row['value'] ?? null) ?? '—',
                 $placed > 0 ? ($row['succeeded'] ?? 0).' / '.$placed : '—',
-                $without > 0 ? (string) $without : '—',
+                // «n/d»: a contagem não se pode determinar com rigor (ver a nota da secção); «—» é zero.
+                ($row['coverage_unknown'] ?? false) === true ? 'n/d' : ($without > 0 ? (string) $without : '—'),
             ];
         }
 

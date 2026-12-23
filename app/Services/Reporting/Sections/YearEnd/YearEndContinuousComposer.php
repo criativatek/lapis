@@ -49,9 +49,11 @@ class YearEndContinuousComposer implements SectionComposer
         $classSize = $context->fact('summary.students_total');
         $classSize = is_numeric($classSize) ? (int) $classSize : null;
 
-        // «A turma tem N alunos; K têm…» só quando K cabe em N. A dimensão da turma é a de quem frequenta;
-        // o fecho pode ter guardado a avaliação de quem já saiu — então diz-se só quantos têm avaliação.
-        if ($classSize !== null && count($students) > $classSize) {
+        // «A turma tem N alunos; K têm…» só quando os K são alunos dos N — o mesmo universo, comparado pelos
+        // identificadores das inscrições, nunca só pelas contagens. A dimensão da turma é a dos alunos da
+        // leitura (quem frequenta); o fecho pode ter guardado a avaliação de quem já saiu. Se não se pode
+        // verificar, ou se os conjuntos não coincidem, diz-se só quantos têm avaliação.
+        if ($classSize !== null && ! $this->sameUniverse($students, $context->fact('students'))) {
             $classSize = null;
         }
 
@@ -171,5 +173,32 @@ class YearEndContinuousComposer implements SectionComposer
                 $domainRows,
             ),
         ]));
+    }
+
+    /**
+     * Se todos os alunos do fecho são alunos da leitura da turma (pela inscrição).
+     *
+     * @param  array<mixed>  $students  `year_end.students`
+     */
+    protected function sameUniverse(array $students, mixed $reading): bool
+    {
+        if (! is_array($reading) || $reading === []) {
+            return false;
+        }
+
+        $readingIds = [];
+        foreach ($reading as $row) {
+            if (is_array($row) && isset($row['enrollment_id'])) {
+                $readingIds[(int) $row['enrollment_id']] = true;
+            }
+        }
+
+        foreach ($students as $student) {
+            if (! is_array($student) || ! isset($readingIds[(int) ($student['enrollment_id'] ?? 0)])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 }

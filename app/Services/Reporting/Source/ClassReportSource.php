@@ -94,7 +94,7 @@ class ClassReportSource implements ReportSource
      *  - um momento congelado antes disso não a tem, e não se reescreve. Conta-se então nos alunos da
      *    leitura (`students`, só quem frequenta) — exato SÓ quando esses alunos são toda a população da
      *    média. Se não forem (um aluno que saiu tem evidência no domínio), a contagem não se pode
-     *    determinar com rigor: fica null, mostra-se «—» e uma nota diz porquê (`coverage_unknown`).
+     *    determinar com rigor: fica null, mostra-se «n/d» (nunca o «—», que é zero) e uma nota diz porquê (`coverage_unknown`).
      * Com a leitura do período, nada muda.
      *
      * @param  array<string, mixed>  $facts

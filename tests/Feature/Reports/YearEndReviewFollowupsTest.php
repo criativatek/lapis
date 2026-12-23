@@ -78,6 +78,12 @@ class YearEndReviewFollowupsTest extends TestCase
         $repeated = YearEndIndicators::for($students, [['name' => 'Escrita'], ['name' => 'Escrita']]);
         $this->assertNull($repeated['domains'][0]['mean']);
         $this->assertFalse($repeated['domains_same_students']);
+
+        // Um nome numérico repetido («1», «2024») também se reconhece como repetido.
+        $numeric = [['enrollment_id' => 1, 'value' => '70.0', 'units' => [], 'domains' => [['name' => '2024', 'value' => '60.0']]]];
+        $numericRepeated = YearEndIndicators::for($numeric, [['name' => '2024'], ['name' => '2024']]);
+        $this->assertNull($numericRepeated['domains'][0]['mean']);
+        $this->assertNotNull(YearEndIndicators::for($numeric, [['name' => '2024']])['domains'][0]['mean']);
     }
 
     #[Test]
@@ -115,5 +121,28 @@ class YearEndReviewFollowupsTest extends TestCase
 
         $this->assertStringNotContainsString('A turma tem 6 alunos; no encerramento do ano letivo (16/06/2027), 7', $body);
         $this->assertStringStartsWith('No encerramento do ano letivo (16/06/2027), havia avaliação contínua anual registada para 7 alunos.', $body);
+    }
+
+    #[Test]
+    public function p1_the_same_count_from_a_different_population_is_not_presented_as_the_class(): void
+    {
+        $moment = $this->yearFinal();
+
+        // O caso normal (os mesmos alunos) diz a dimensão da turma.
+        $normal = (string) $this->section($this->reportOn($moment, ['year_end_continuous']), SectionKey::YearEndContinuous)->body;
+        $this->assertStringStartsWith('A turma tem 6 alunos;', $normal);
+
+        // 6 = 6, mas um dos seis do fecho não é aluno da leitura da turma (5 que frequentam + 1 que saiu).
+        $this->rewriteSynthesis($moment, function (array $synthesis): array {
+            $synthesis['students'][0]['enrollment_id'] = 999999;
+
+            return $synthesis;
+        });
+
+        $body = (string) $this->section($this->reportOn($this->fresh($moment), ['year_end_continuous']), SectionKey::YearEndContinuous)->body;
+
+        $this->assertStringNotContainsString('A turma tem', $body);
+        $this->assertStringStartsWith('No encerramento do ano letivo (16/06/2027), havia avaliação contínua anual registada para 6 alunos.', $body);
+
     }
 }

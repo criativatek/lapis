@@ -23,7 +23,7 @@ use Tests\TestCase;
  * A média acumulada de um domínio conta toda a progressão (H1: quem já não frequenta mas tem evidência
  * conta). As contagens têm de ser das mesmas linhas. A intervenção no motor (autorizada a título
  * excecional pelo responsável) só acrescenta a contagem `accumulated_students_with_result`; um momento
- * congelado antes dela não se reescreve — quando a contagem não se pode determinar com rigor, «—» e
+ * congelado antes dela não se reescreve — quando a contagem não se pode determinar com rigor, «n/d» e
  * uma nota.
  *
  * Sobre os dados do cenário de demonstração (7.º A): um ingresso tardio, domínios com populações
@@ -174,16 +174,16 @@ class DomainCoverageAccumulatedTest extends TestCase
         }
 
         $body = (string) $this->section($report, SectionKey::DomainResults)->body;
-        $this->assertStringContainsString('o número de alunos sem resultado não se pode indicar com rigor (—)', $body);
+        $this->assertStringContainsString('o número de alunos sem resultado não se pode indicar com rigor (n/d)', $body);
 
-        // O ecrã, o PDF e o Word mostram «—» nessa coluna, nunca um número.
+        // O PDF e o Word mostram «n/d» nessa coluna: nunca um número, nem o «—» que quer dizer zero.
         $table = collect(SectionTables::for(SectionKey::DomainResults->value, $this->section($report, SectionKey::DomainResults)->data))
             ->firstWhere('caption', 'Resultados por domínio');
         $this->assertIsArray($table);
         $dashed = 0;
         foreach ($table['rows'] as $line) {
             if (in_array($line[0], array_column($unknown, 'label'), true)) {
-                $this->assertSame('—', $line[3]);
+                $this->assertSame('n/d', $line[3]);
                 $dashed++;
             }
         }

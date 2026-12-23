@@ -104,7 +104,7 @@ class DomainResultsComposer implements SectionComposer
                 'period_average' => $domain['period_average'] ?? null,
                 'accumulated_average' => $domain['accumulated_average'] ?? null,
                 // null quando a contagem não se pode determinar com rigor (um momento antigo, ver
-                // ClassReportSource::domainCoverageOnPrimaryScope): «—», nunca um zero inventado.
+                // ClassReportSource::domainCoverageOnPrimaryScope): «n/d», nunca um zero inventado.
                 'students_with_result' => ($domain['coverage_unknown'] ?? false) === true ? null : (int) ($domain['students_with_result'] ?? 0),
                 'students_without_result' => ($domain['coverage_unknown'] ?? false) === true ? null : (int) ($domain['students_without_result'] ?? 0),
                 'coverage_unknown' => ($domain['coverage_unknown'] ?? false) === true,
@@ -241,7 +241,7 @@ class DomainResultsComposer implements SectionComposer
         }
 
         return 'Em '.Phrase::items(array_map(fn (array $row): string => '«'.$row['label'].'»', $unknown))
-            .', o número de alunos sem resultado não se pode indicar com rigor (—): a média inclui alunos que já não frequentam a turma, '
+            .', o número de alunos sem resultado não se pode indicar com rigor (n/d): a média inclui alunos que já não frequentam a turma, '
             .'e o registo deste momento não guarda quantos entraram nela.';
     }
 

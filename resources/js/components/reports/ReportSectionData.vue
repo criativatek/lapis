@@ -264,7 +264,7 @@ const composedTables = computed<ComposedTable[]>(() => {
                         <template v-else>—</template>
                     </td>
                     <td class="py-1.5 text-right tabular-nums text-muted-foreground">
-                        {{ Number(row.students_without_result) > 0 ? row.students_without_result : '—' }}
+                        {{ row.coverage_unknown === true ? 'n/d' : Number(row.students_without_result) > 0 ? row.students_without_result : '—' }}
                     </td>
                 </tr>
             </tbody>
