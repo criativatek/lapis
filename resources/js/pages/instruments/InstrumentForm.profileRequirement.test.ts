@@ -2,9 +2,13 @@ import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import {
+    forgetProfileTasks,
     instrumentDraft,
+    pendingTask,
+    PROFILE_TASK_TTL_MS,
     saveInstrumentDraft,
     storageOwner,
+    storedInstrumentDraft,
 } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentForm from './InstrumentForm.vue';
@@ -25,6 +29,14 @@ const inertia = vi.hoisted(() => ({
     put: vi.fn(),
     visit: vi.fn(),
     beforeHandlers: [] as unknown[],
+    page: null as unknown as {
+        props: {
+            auth: {
+                user: { id: number };
+                organization: { ulid: string };
+            };
+        };
+    },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -56,10 +68,58 @@ vi.mock('@inertiajs/vue3', () => ({
         put: inertia.put,
         visit: inertia.visit,
     },
-    usePage: () => ({
-        props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
-    }),
+    usePage: () => inertia.page,
 }));
+
+function samplePage() {
+    return reactive({
+        props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
+    });
+}
+
+inertia.page = samplePage();
+
+const DRAFT = {
+    version: 1,
+    creation_mode: 'quick',
+    form: {
+        groups: [{ label: '' }],
+        title: 'Teste 1',
+        academic_period_id: 3,
+        instrument_type_id: 5,
+        custom_instrument_type_name: '',
+        applied_on: '2026-10-12',
+        purpose: 'summative',
+        counts_toward_classification: true,
+        total_points: 100,
+        allow_bonus: false,
+        items: [
+            {
+                group_index: 0,
+                code: 'Q1',
+                label: '',
+                points_possible: 100,
+                is_bonus: false,
+                domains: [],
+            },
+        ],
+    },
+};
+
+function title(wrapper: { get: (selector: string) => { element: Element } }) {
+    return (wrapper.get('#quick-title').element as HTMLInputElement).value;
+}
+
+type VisitOptions = {
+    onStart?: () => void;
+    onSuccess?: () => void;
+    onCancel?: () => void;
+    onFinish?: () => void;
+};
+
+function lastVisitOptions(): VisitOptions {
+    return inertia.visit.mock.calls.at(-1)![1] as VisitOptions;
+}
 
 function requirement(
     overrides: Partial<ProfileRequirement> = {},
@@ -112,8 +172,11 @@ beforeEach(() => {
     inertia.put.mockReset();
     inertia.visit.mockReset();
     inertia.beforeHandlers.length = 0;
+    inertia.page = samplePage();
     window.sessionStorage.clear();
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe('InstrumentForm sem perfil de avaliação', () => {
     it('mostra a resolução no formulário e nomeia o perfil no motivo de «Preparar grelha»', () => {
@@ -200,50 +263,22 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('ao regressar recupera o rascunho, que continua por guardar, e pode descartá-lo', async () => {
-        saveInstrumentDraft(
-            'class-b',
-            {
-                version: 1,
-                creation_mode: 'quick',
-                form: {
-                    groups: [{ label: '' }],
-                    title: 'Teste 1',
-                    academic_period_id: 3,
-                    instrument_type_id: 5,
-                    custom_instrument_type_name: '',
-                    applied_on: '2026-10-12',
-                    purpose: 'summative',
-                    counts_toward_classification: true,
-                    total_points: 100,
-                    allow_bonus: false,
-                    items: [
-                        {
-                            group_index: 0,
-                            code: 'Q1',
-                            label: '',
-                            points_possible: 100,
-                            is_bonus: false,
-                            domains: [],
-                        },
-                    ],
-                },
-            },
-            OWNER,
-        );
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
 
         const wrapper = mountForm({
             profileRequirement: null,
             domains: [{ id: 7, label: 'Conhecimento' }],
         });
 
-        expect(
-            (wrapper.get('#quick-title').element as HTMLInputElement).value,
-        ).toBe('Teste 1');
+        expect(title(wrapper)).toBe('Teste 1');
         expect(
             wrapper.find('[data-test="restored-draft-notice"]').exists(),
         ).toBe(true);
-        // Consumido ao recuperar: não volta noutra abertura.
-        expect(instrumentDraft('class-b', OWNER)).toBeNull();
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+        // H: não é consumido — fica até ser guardado, descartado ou expirar.
+        expect(instrumentDraft('class-b', OWNER)).not.toBeNull();
 
         // Recuperado não é guardado: sair continua a perguntar.
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -255,10 +290,299 @@ describe('InstrumentForm sem perfil de avaliação', () => {
             .get('[data-test="restored-draft-notice"] button')
             .trigger('click');
 
-        expect(
-            (wrapper.get('#quick-title').element as HTMLInputElement).value,
-        ).toBe('');
+        expect(title(wrapper)).toBe('');
         expect(instrumentDraft('class-b', OWNER)).toBeNull();
+    });
+
+    it('recarregar a página com o rascunho recuperado não o perde, nem o que se escreveu depois (H)', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+
+        const first = mountForm({ profileRequirement: null });
+        await first.get('#quick-title').setValue('Teste 1 revisto');
+        await nextTick();
+
+        // Um recarregamento não desmonta o componente: monta-se outro de raiz.
+        const reloaded = mountForm({ profileRequirement: null });
+
+        expect(title(reloaded)).toBe('Teste 1 revisto');
+        expect(
+            reloaded.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(true);
+        first.unmount();
+    });
+
+    it('guardar o elemento apaga o rascunho', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        inertia.submit.mockImplementation((_method, _url, options) => {
+            options.onSuccess?.({ props: {} });
+            options.onFinish?.();
+        });
+
+        const wrapper = mountForm({ profileRequirement: null });
+        const save = wrapper
+            .findAll('button')
+            .find((button) =>
+                button.text().includes('Guardar e continuar depois'),
+            )!;
+        await save.trigger('click');
+
+        expect(inertia.submit).toHaveBeenCalled();
+        expect(instrumentDraft('class-b', OWNER)).toBeNull();
+    });
+
+    it('falha de ligação ao sair para o perfil: nenhuma tarefa em espera, e ao reabrir só se oferece o texto (I, N1)', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 23, 14, 32));
+        const wrapper = mountForm();
+
+        await wrapper.get('#quick-title').setValue('Rascunho órfão');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        // A visita arranca e falha na rede: nunca chega ao destino.
+        lastVisitOptions().onStart?.();
+        lastVisitOptions().onFinish?.();
+        await nextTick();
+
+        expect(pendingTask(OWNER)).toBeNull();
+        // O trabalho fica — no ecrã e no separador —, mas não para recuperar sozinho.
+        expect(title(wrapper)).toBe('Rascunho órfão');
+        expect(storedInstrumentDraft('class-b', OWNER)?.resume).toBe(false);
+
+        // Mais tarde, o professor sai sem guardar e volta a «Novo elemento».
+        wrapper.unmount();
+        const reopened = mountForm();
+
+        expect(title(reopened)).toBe('');
+        expect(
+            reopened.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(
+            reopened.get('[data-test="offered-draft-notice"]').text(),
+        ).toContain('Há um texto por guardar de 14:32.');
+
+        await reopened
+            .get('[data-test="offered-draft-recover"]')
+            .trigger('click');
+
+        expect(title(reopened)).toBe('Rascunho órfão');
+        expect(
+            reopened.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(
+            reopened.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(true);
+        // Recuperado a pedido, passa a estar protegido contra recarregamentos.
+        expect(storedInstrumentDraft('class-b', OWNER)?.resume).toBe(true);
+    });
+
+    it('o texto oferecido pode ser descartado sem tocar no formulário', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm({ profileRequirement: null });
+        await wrapper.get('#quick-title').setValue('Outro');
+        await wrapper
+            .get('[data-test="offered-draft-discard"]')
+            .trigger('click');
+
+        expect(title(wrapper)).toBe('Outro');
+        expect(instrumentDraft('class-b', OWNER)).toBeNull();
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+    });
+
+    it('um texto oferecido de ontem diz «de ontem»; com mais de 24 h já não aparece', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 22, 18, 5));
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        vi.setSystemTime(new Date(2026, 11, 23, 8, 0));
+        const yesterday = mountForm({ profileRequirement: null });
+        expect(
+            yesterday.get('[data-test="offered-draft-notice"]').text(),
+        ).toContain('Há um texto por guardar de ontem, 18:05.');
+        yesterday.unmount();
+
+        vi.setSystemTime(
+            new Date(2026, 11, 22, 18, 5).getTime() + PROFILE_TASK_TTL_MS + 1,
+        );
+        const expired = mountForm({ profileRequirement: null });
+        expect(
+            expired.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('visita cancelada a caminho do perfil: sem tarefa, e o rascunho só se oferece', async () => {
+        const wrapper = mountForm();
+
+        await wrapper.get('#quick-title').setValue('Teste 1');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        lastVisitOptions().onStart?.();
+        lastVisitOptions().onCancel?.();
+        lastVisitOptions().onFinish?.();
+
+        expect(pendingTask(OWNER)).toBeNull();
+        expect(storedInstrumentDraft('class-b', OWNER)?.resume).toBe(false);
+    });
+
+    it('a saída que chega ao perfil deixa o rascunho pronto a recuperar sozinho no regresso', async () => {
+        const wrapper = mountForm();
+
+        await wrapper.get('#quick-title').setValue('Teste 1');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        lastVisitOptions().onStart?.();
+        lastVisitOptions().onSuccess?.();
+        // A página muda antes de a visita acabar (ou depois): não muda nada.
+        wrapper.unmount();
+        lastVisitOptions().onFinish?.();
+
+        expect(pendingTask(OWNER)?.has_draft).toBe(true);
+        expect(storedInstrumentDraft('class-b', OWNER)?.resume).toBe(true);
+
+        const back = mountForm({ profileRequirement: null });
+        expect(title(back)).toBe('Teste 1');
+    });
+
+    it('sair do formulário recuperado sem guardar: ao reabrir, só se oferece', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+
+        const wrapper = mountForm({ profileRequirement: null });
+        expect(title(wrapper)).toBe('Teste 1');
+        wrapper.unmount();
+
+        const reopened = mountForm({ profileRequirement: null });
+        expect(title(reopened)).toBe('');
+        expect(
+            reopened.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(true);
+    });
+
+    it('dois formulários da mesma turma: a saída falhada de um não cria tarefa nem preenche o outro', async () => {
+        const first = mountForm();
+        await first.get('#quick-title').setValue('Do primeiro');
+        await first
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        lastVisitOptions().onStart?.();
+        lastVisitOptions().onFinish?.();
+
+        const second = mountForm();
+
+        expect(pendingTask(OWNER)).toBeNull();
+        expect(title(second)).toBe('');
+        expect(
+            second.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(title(first)).toBe('Do primeiro');
+    });
+
+    it('o rascunho de uma turma não aparece no formulário de outra', () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+
+        const wrapper = mountForm({
+            schoolClass: { ulid: 'class-c', label: '8.º C' },
+            submitUrl: '/classes/class-c/instruments',
+            profileRequirement: null,
+        });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(instrumentDraft('class-b', OWNER)).not.toBeNull();
+    });
+
+    it('noutra organização, o rascunho não aparece e é apagado (G)', () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        inertia.page.props.auth.organization.ulid = 'org-b';
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('se a organização mudar com o formulário aberto, o rascunho não passa para a outra (G)', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        const wrapper = mountForm({ profileRequirement: null });
+
+        inertia.page.props.auth.organization.ulid = 'org-b';
+        await wrapper.get('#quick-title').setValue('Já noutra organização');
+        await nextTick();
+
+        const otherOrganization = storageOwner({
+            user: { id: 7 },
+            organization: { ulid: 'org-b' },
+        });
+        expect(instrumentDraft('class-b', otherOrganization)).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('depois de terminar a sessão, o formulário não tem nada a recuperar nem a oferecer', () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        forgetProfileTasks();
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+    });
+
+    it('O4: sem mexer nos domínios, o que falta é uma indicação neutra; depois de mexer, é erro', async () => {
+        const wrapper = mountForm({
+            profileRequirement: null,
+            domains: [{ id: 7, label: 'Conhecimento' }],
+        });
+
+        expect(
+            wrapper.get('[data-test="quick-structure-hint"]').text(),
+        ).toContain(
+            'Para preparar a grelha de correção, escolha pelo menos um domínio',
+        );
+        expect(
+            wrapper.find('[data-test="quick-structure-error"]').exists(),
+        ).toBe(false);
+
+        const checkbox = wrapper.get('input[type="checkbox"][value="7"]');
+        await checkbox.setValue(true);
+        await checkbox.setValue(false);
+
+        expect(
+            wrapper.find('[data-test="quick-structure-hint"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.get('[data-test="quick-structure-error"]').classes(),
+        ).toContain('text-red-900');
+    });
+
+    it('O4: o rascunho recuperado não chega como erro', () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+
+        const wrapper = mountForm({
+            profileRequirement: null,
+            domains: [{ id: 7, label: 'Conhecimento' }],
+        });
+
+        expect(
+            wrapper.find('[data-test="quick-structure-error"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="quick-structure-hint"]').exists(),
+        ).toBe(true);
     });
 
     it('não recupera o rascunho de outra conta no mesmo separador', () => {

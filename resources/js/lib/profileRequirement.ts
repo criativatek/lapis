@@ -11,10 +11,32 @@
  * - só guarda a ESTRUTURA do elemento (título, data, cotações, questões) e a
  *   indicação de regresso. Nada de alunos: as adaptações por aluno (o slot
  *   `adaptations`) ficam de fora de propósito.
- * Limpa-se ao concluir (o elemento é guardado), ao cancelar (na faixa de
- * regresso), ao recuperar o rascunho (é consumido) e ao terminar a sessão.
+ * Limpa-se ao concluir (o elemento é guardado), ao descartar, ao cancelar (na
+ * faixa de regresso), ao terminar a sessão e quando expira.
  * Cada valor guarda o DONO (utilizador e organização): outra conta ou outra
  * organização no mesmo separador nunca o vê — é descartado à leitura.
+ *
+ * O rascunho NÃO é consumido ao ser recuperado: fica no separador até ser
+ * guardado, descartado ou expirar, para que um recarregamento acidental não o
+ * perca. Enquanto o formulário está aberto, mantém-se atualizado.
+ *
+ * Recuperar sozinho ou só oferecer? O rascunho leva `resume`:
+ * - `true` enquanto o professor está mesmo a meio do regresso (a visita para o
+ *   perfil arrancou) ou com o formulário recuperado aberto (um recarregamento
+ *   volta a ele) → o formulário recupera-o sozinho, com «Voltámos…»;
+ * - `false` depois de uma saída falhada ou cancelada, ou quando o professor
+ *   saiu do formulário sem guardar → ao reabrir o formulário DESSA turma,
+ *   só se oferece, com discrição: «Há um texto por guardar de 14:32.
+ *   [Recuperar] [Descartar]». Nunca se preenche um formulário sem o professor
+ *   pedir.
+ *
+ * VALIDADE: 24 horas desde a última gravação (PROFILE_TASK_TTL_MS), além do
+ * fim do separador que o sessionStorage já impõe. Porquê 24 h: cobre um dia de
+ * aulas com o separador aberto (sair para o perfil, voltar à noite) e o
+ * recarregamento do dia seguinte de manhã cedo; mais do que isso, um texto
+ * esquecido num separador que ficou aberto num computador partilhado deixaria
+ * de ser trabalho em curso para passar a ser resto. A tarefa em espera segue
+ * a mesma validade.
  */
 
 export type ProfileRequirementState =
@@ -52,7 +74,19 @@ export type PendingTask = {
 const TASK_KEY = 'lapispro:perfil-em-falta:tarefa';
 const DRAFT_PREFIX = 'lapispro:perfil-em-falta:elemento:';
 
-type Owned<T> = { owner: string; value: T };
+/** 24 horas: ver a nota «VALIDADE» acima. */
+export const PROFILE_TASK_TTL_MS = 24 * 60 * 60 * 1000;
+
+type Owned<T> = {
+    owner: string;
+    value: T;
+    // Quando foi gravado (ms). Ausente nos valores gravados antes da validade.
+    saved_at?: number;
+    // Só nos rascunhos: recuperar sozinho (true) ou apenas oferecer (false).
+    resume?: boolean;
+};
+
+type OwnedRecord<T> = { value: T; savedAt: number | null; resume: boolean };
 
 /** Quem é dono do que se guarda: utilizador e organização atuais. */
 export function storageOwner(
@@ -76,7 +110,7 @@ function storage(): Storage | null {
     }
 }
 
-function readOwned<T>(key: string, owner: string): T | null {
+function readRecord<T>(key: string, owner: string): OwnedRecord<T> | null {
     const raw = storage()?.getItem(key) ?? null;
 
     if (raw === null) {
@@ -85,30 +119,54 @@ function readOwned<T>(key: string, owner: string): T | null {
 
     try {
         const stored = JSON.parse(raw) as Owned<T>;
+        const savedAt =
+            typeof stored?.saved_at === 'number' ? stored.saved_at : null;
+        const expired =
+            savedAt !== null && Date.now() - savedAt > PROFILE_TASK_TTL_MS;
 
-        if (stored?.owner === owner && stored.value !== undefined) {
-            return stored.value;
+        if (stored?.owner === owner && stored.value !== undefined && !expired) {
+            return {
+                value: stored.value,
+                savedAt,
+                resume: stored.resume === true,
+            };
         }
     } catch {
         // Ilegível: descarta-se abaixo.
     }
 
-    // De outra conta ou organização, ou corrompido: não se mostra a ninguém.
+    // De outra conta ou organização, expirado ou corrompido: não se mostra a
+    // ninguém.
     storage()?.removeItem(key);
 
     return null;
 }
 
+function readOwned<T>(key: string, owner: string): T | null {
+    return readRecord<T>(key, owner)?.value ?? null;
+}
+
 /** true só se ficou mesmo guardado (quota cheia ou armazenamento bloqueado: false). */
-function writeOwned(key: string, value: unknown, owner: string): boolean {
+function writeOwned(
+    key: string,
+    value: unknown,
+    owner: string,
+    resume?: boolean,
+): boolean {
     const target = storage();
 
     if (target === null) {
         return false;
     }
 
+    const record: Owned<unknown> = { owner, value, saved_at: Date.now() };
+
+    if (resume !== undefined) {
+        record.resume = resume;
+    }
+
     try {
-        target.setItem(key, JSON.stringify({ owner, value }));
+        target.setItem(key, JSON.stringify(record));
 
         return target.getItem(key) !== null;
     } catch {
@@ -168,12 +226,22 @@ export function forgetPendingTask(): void {
     storage()?.removeItem(TASK_KEY);
 }
 
+/**
+ * Grava (ou atualiza) o rascunho do elemento desta turma. `resume` diz se, ao
+ * reabrir o formulário, se recupera sozinho (true) ou só se oferece (false).
+ */
 export function saveInstrumentDraft(
     classUlid: string,
     draft: unknown,
     owner: string,
+    options: { resume?: boolean } = {},
 ): boolean {
-    return writeOwned(DRAFT_PREFIX + classUlid, draft, owner);
+    return writeOwned(
+        DRAFT_PREFIX + classUlid,
+        draft,
+        owner,
+        options.resume ?? false,
+    );
 }
 
 /** Lê sem consumir. */
@@ -181,15 +249,20 @@ export function instrumentDraft<T>(classUlid: string, owner: string): T | null {
     return readOwned<T>(DRAFT_PREFIX + classUlid, owner);
 }
 
-/** Lê e apaga: um rascunho recuperado não volta a aparecer. */
-export function takeInstrumentDraft<T>(
+/** O rascunho com a hora em que foi gravado e se é para recuperar sozinho. */
+export function storedInstrumentDraft<T>(
     classUlid: string,
     owner: string,
-): T | null {
-    const draft = instrumentDraft<T>(classUlid, owner);
-    forgetInstrumentDraft(classUlid);
+): { draft: T; savedAt: number | null; resume: boolean } | null {
+    const record = readRecord<T>(DRAFT_PREFIX + classUlid, owner);
 
-    return draft;
+    return record === null
+        ? null
+        : {
+              draft: record.value,
+              savedAt: record.savedAt,
+              resume: record.resume,
+          };
 }
 
 export function forgetInstrumentDraft(classUlid: string): void {
