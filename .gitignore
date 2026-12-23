@@ -63,3 +63,53 @@ yarn-error.log
 # Local AI-workflow state (never committed)
 /.gstack/
 /tmp/
+
+# --- Segredos, chaves e cópias de dados: rede de segurança (auditoria M3) ---
+# Qualquer variante de .env, exceto os dois modelos versionados, que não têm segredos.
+.env.*
+!.env.example
+!.env.testing.example
+# Chaves e certificados privados, chaves SSH e cofres de palavras-passe.
+*.pem
+*.key
+*.p12
+*.pfx
+*.ppk
+*.jks
+*.keystore
+*.kdbx
+id_rsa*
+id_dsa*
+id_ecdsa*
+id_ed25519*
+# Ficheiros de credenciais.
+.my.cnf
+.pgpass
+auth.json
+credentials*.json
+service-account*.json
+# Dumps e cópias de bases de dados.
+*.sql
+*.sql.gz
+*.sql.bz2
+*.sql.zst
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
+# Pacotes e arquivos na raiz (o update.tgz do deploy, cópias soltas).
+/*.zip
+/*.tgz
+/*.tar
+/*.tar.gz
+# Folhas, documentos e CSV com dados reais. Os de teste, fictícios, vivem em tests/Fixtures/ e continuam versionados.
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.doc
+*.docx
+*.odt
+*.csv
+!/tests/Fixtures/**

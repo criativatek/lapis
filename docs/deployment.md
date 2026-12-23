@@ -1,8 +1,18 @@
-# Deployment — lapis.criativatek.com
+# Deployment — produção
 
-Alvo de produção identificado: **VPS Contabo (`161.97.80.63`) com CloudPanel**,
+Alvo de produção: **VPS Contabo com CloudPanel**,
 site `lapis.criativatek.com` atrás de **Cloudflare**. Serve neste momento a página
-default do CloudPanel («Hello World :-)»). SSH aberto (porta 22), painel na 8443.
+default do CloudPanel («Hello World :-)»). Serviços de administração e respetivas portas: ver o runbook operacional privado.
+
+> **Valores operacionais fora do repositório.** Endereços de rede, portas de
+> administração, utilizadores de serviço, aliases SSH, caminhos no servidor e a
+> conta de correio de produção estão no **runbook operacional privado**, mantido
+> fora deste repositório. Aqui aparecem como marcadores — `<SERVER_IP>`,
+> `<DEPLOY_HOST>`, `<ADMIN_HOST>`, `<DEPLOY_USER>`, `<SITE_USER>`, `<DB_USER>`,
+> `<DB_NAME>`, `<APP_DIR>`, `<SITE_HOME>`, `<DEPLOY_HOME>`, `<BACKUP_DIR>`,
+> `<LOG_DIR>`, `<NODE_BIN>`, `<AUTHORIZED_KEYS>`, `<MYSQL_DEFAULTS>`,
+> `<SERVER_HOSTKEY>`, `<SMTP_HOST>`, `<SMTP_ACCOUNT>` — e o processo descrito
+> continua o mesmo.
 
 > **Segredos nunca no repositório.** As credenciais do painel/SSH ficam num gestor
 > de palavras-passe; a configuração de produção vive no `.env` **no servidor**, não
@@ -10,16 +20,16 @@ default do CloudPanel («Hello World :-)»). SSH aberto (porta 22), painel na 84
 
 > **O domínio público é `lapispro.com`.** `lapis.criativatek.com` responde **301**
 > para lá e continua a ser o nome do site no CloudPanel — e portanto o caminho em
-> disco, `/home/lapis/htdocs/lapis.criativatek.com`. Os dois aparecem neste
+> disco, `<APP_DIR>`. Os dois aparecem neste
 > documento e não são intercambiáveis: **verificar sempre em `lapispro.com`**, ou
 > lê-se o 301 e conclui-se que a página está partida. A rota de preços é
 > `/planos`; `/precos` não existe e devolve 404.
 
-> **O alias `lapis-prod`, usado nos exemplos abaixo, é uma entrada de
-> `~/.ssh/config` de quem escreveu isto — não existe em todas as máquinas.** No
-> Windows do Pedro o que existe é **`xapp-root`** (root por chave `id_ed25519`,
-> mesmo VPS). Com ele, o código mexe-se com `sudo -u lapis-deploy`, o artisan
-> corre com `sudo -u lapis` e o `systemctl` corre como root. O deploy da 0.105.1
+> **O alias `<DEPLOY_HOST>`, usado nos exemplos abaixo, é uma entrada de
+> `~/.ssh/config` de quem escreveu isto — não existe em todas as máquinas.** Noutra
+> máquina de administração existe **`<ADMIN_HOST>`** (acesso de administração por chave,
+> mesmo VPS). Com ele, o código mexe-se com `sudo -u <DEPLOY_USER>`, o artisan
+> corre com `sudo -u <SITE_USER>` e o `systemctl` corre como root. O deploy da 0.105.1
 > foi feito assim, passo a passo por este documento.
 
 ## Estado
@@ -28,24 +38,24 @@ default do CloudPanel («Hello World :-)»). SSH aberto (porta 22), painel na 84
 migrações + os três seeders de referência (`ReferenceDataSeeder` — ver «Passos»
 abaixo) corridos, Cloudflare + HTTPS ativos. Backoffice `/admin` no ar.
 
-O acesso SSH faz-se pelo **SSH User `lapis-deploy`** — um utilizador dedicado a
+O acesso SSH faz-se pelo **SSH User `<DEPLOY_USER>`** — um utilizador dedicado a
 este site, criado em CloudPanel → Sites → SSH/FTP com home própria
-(`/home/lapis-deploy`). **Não** usar o Site User `lapis` (recusa password/chave
-pelo painel) nem o antigo `deploy`, que é um nome genérico partilhado com outros
+(`<DEPLOY_HOME>`). **Não** usar o Site User `<SITE_USER>` (recusa password/chave
+pelo painel) nem o antigo utilizador genérico, que é um nome partilhado com outros
 sites deste VPS e cuja `authorized_keys` pertence a outra equipa (armadilha 6).
 Entrada em `~/.ssh/config`:
 
 ```
-Host lapis-prod
-    HostName 161.97.80.63
-    User lapis-deploy
-    IdentityFile ~/.ssh/lapis_deploy
+Host <DEPLOY_HOST>
+    HostName <SERVER_IP>
+    User <DEPLOY_USER>
+    IdentityFile <chave privada de deploy>
     IdentitiesOnly yes
 ```
 
 Duas condições têm de estar satisfeitas para um deploy correr, e **as duas já
-falharam em produção**: a chave tem de estar em `authorized_keys2` (armadilha 6)
-e o `lapis-deploy` tem de ser **dono** dos ficheiros da aplicação (armadilha 8).
+falharam em produção**: a chave tem de estar em `<AUTHORIZED_KEYS>` (armadilha 6)
+e o `<DEPLOY_USER>` tem de ser **dono** dos ficheiros da aplicação (armadilha 8).
 
 **Este documento não regista a versão em produção — deixou de conseguir.**
 Registou-a até à 0.45.9 (2026-08-22) e envelheceu 70 releases sem ninguém o
@@ -92,21 +102,21 @@ tar -tzf update.tgz | grep migrations/ | tail -3
 # 3. Testar propriedade e escrita ANTES de entrar em manutenção (armadilha 8).
 #    Um tar que não consegue escrever falha ficheiro a ficheiro e o script
 #    segue em frente: mais vale descobrir isto com o site no ar.
-ssh lapis-prod 'cd /home/lapis/htdocs/lapis.criativatek.com &&
+ssh <DEPLOY_HOST> 'cd <APP_DIR> &&
   stat -c "%U:%G %a %n" app config database public resources routes &&
   for d in . app config database public resources routes storage bootstrap/cache; do
     touch "$d/.wtest" 2>/dev/null && rm -f "$d/.wtest" && echo "OK $d" || echo "FALHA $d"
   done'
-#    Todos têm de dar OK e pertencer a lapis-deploy:lapis. Se não, ver armadilha 8.
+#    Todos têm de dar OK e pertencer a <DEPLOY_USER>:<SITE_USER>. Se não, ver armadilha 8.
 
 # 4. Enviar o pacote (ainda sem manutenção — encurta a indisponibilidade):
-scp update.tgz lapis-prod:/home/lapis-deploy/update.tgz
+scp update.tgz <DEPLOY_HOST>:<DEPLOY_HOME>/update.tgz
 
 # 5. Manutenção, extração e reconstrução:
-ssh lapis-prod 'bash -s' <<'EOF'
-cd /home/lapis/htdocs/lapis.criativatek.com || exit 1
+ssh <DEPLOY_HOST> 'bash -s' <<'EOF'
+cd <APP_DIR> || exit 1
 php artisan down --retry=60 || exit 1
-tar xzf /home/lapis-deploy/update.tgz --no-overwrite-dir --no-same-permissions --no-same-owner || true
+tar xzf <DEPLOY_HOME>/update.tgz --no-overwrite-dir --no-same-permissions --no-same-owner || true
 test -f artisan || { echo "artisan ausente"; exit 1; }
 grep "'version'" config/app.php          # TEM de mostrar já a versão nova
 rm -f bootstrap/cache/{config,packages,services,routes-v7}.php   # armadilha 1
@@ -134,12 +144,12 @@ EOF
 
 # 5b. Reiniciar o render no servidor — tem o bundle em memória e continuaria a
 #     servir o da release anterior.
-ssh lapis-prod 'sudo systemctl restart lapis-ssr'
+ssh <DEPLOY_HOST> 'sudo systemctl restart lapis-ssr'
 
 # 6. O deploy SÓ está concluído depois disto. Substituir pela versão e commit
 #    que se pretendia enviar (`git rev-parse --short HEAD` local). Sai != 0 e
 #    diz o que difere se a aplicação estiver a correr outra coisa.
-ssh lapis-prod 'cd /home/lapis/htdocs/lapis.criativatek.com &&
+ssh <DEPLOY_HOST> 'cd <APP_DIR> &&
   php artisan lapis:release-check --expect-version=0.31.0 --expect-commit=f39c084'
 ```
 
@@ -162,21 +172,21 @@ checksums entre local e servidor:
 
 ```bash
 md5sum config/app.php composer.lock public/build/manifest.json
-ssh lapis-prod 'cd /home/lapis/htdocs/lapis.criativatek.com &&
+ssh <DEPLOY_HOST> 'cd <APP_DIR> &&
   md5sum config/app.php composer.lock public/build/manifest.json'
 ```
 
 ### Três coisas que mordem neste fluxo (medidas na 0.146.3)
 
-**`sudo -u lapis php artisan` não funciona com o alias `lapis-prod`, e falha em
-silêncio.** O alias entra como `lapis-deploy`, que não tem sudo sem password: o
+**`sudo -u <SITE_USER> php artisan` não funciona com o alias `<DEPLOY_HOST>`, e falha em
+silêncio.** O alias entra como `<DEPLOY_USER>`, que não tem sudo sem password: o
 comando morre com «a terminal is required to read the password» **e o `artisan`
 nunca chega a correr**. O perigo não é o comando que rebenta — é o
-`sudo -u lapis php artisan migrate:status | grep -i pending`, que devolve
+`sudo -u <SITE_USER> php artisan migrate:status | grep -i pending`, que devolve
 **saída vazia** e se lê exatamente como «não há migrations pendentes». É um
 falso negativo que manda um deploy em frente sem migrar. Os comandos deste
-documento correm `php artisan` **direto**; o `sudo -u lapis` pertence ao caminho
-alternativo com `xapp-root` (ver cabeçalho). A exceção real é o
+documento correm `php artisan` **direto**; o `sudo -u <SITE_USER>` pertence ao caminho
+alternativo com `<ADMIN_HOST>` (ver cabeçalho). A exceção real é o
 `systemctl restart lapis-ssr`, que precisa mesmo de `sudo -n`.
 
 **O `tar` da extração sai com erro global por causa de ficheiros que a aplicação
@@ -191,17 +201,17 @@ no pacote** pela allowlist, sem serem precisos em produção.
 A causa exata, vista a 2026-10-03: `/.superpowers` está no `.gitignore`, mas
 UM ficheiro (`.superpowers/sdd/2026-09-09-schedule-initial-setup-history/task-1-report.md`)
 entrou à força no commit `fb7ef479`, e o pacote é feito de `git ls-files`. No
-servidor, `.superpowers/` e `.superpowers/sdd/` pertencem a `lapis:lapis` com
-modo `750`, restos de uma ferramenta que correu como `lapis`; o `tar` corre
-como `lapis-deploy`, que só tem leitura pelo grupo, e não consegue criar a
+servidor, `.superpowers/` e `.superpowers/sdd/` pertencem a `<SITE_USER>:<SITE_USER>` com
+modo `750`, restos de uma ferramenta que correu como `<SITE_USER>`; o `tar` corre
+como `<DEPLOY_USER>`, que só tem leitura pelo grupo, e não consegue criar a
 subpasta. A 0.157.0 tira esse ficheiro do índice: a partir do primeiro pacote
 construído depois dela, o `tar` deve sair com 0, e um estado de erro volta a
 ser sinal de um problema real. A pasta antiga no servidor é inerte (não é
-servida nem lida pela aplicação); apagá-la exige uma sessão como `lapis`.
+servida nem lida pela aplicação); apagá-la exige uma sessão como `<SITE_USER>`.
 
 **Duas ações deste runbook são recusadas pelo classificador do auto mode**, e
 têm alternativas equivalentes que passam: o `scp update.tgz` (usar
-`ssh lapis-prod 'cat > /home/lapis-deploy/update.tgz' < update.tgz`, e confirmar
+`ssh <DEPLOY_HOST> 'cat > <DEPLOY_HOME>/update.tgz' < update.tgz`, e confirmar
 com `sha256sum` dos dois lados) e o `git push <sha>:main` (usar
 `gh pr merge <n> --merge`, que é o caminho revisto de qualquer maneira).
 
@@ -251,13 +261,13 @@ lição sobre `composer install` (armadilha 2) continua a valer.
    coisa mais antiga do que o próprio deploy é suspeita.
 4. **Qualquer pasta dentro de `storage/app/private/` tem de ter permissão de
    escrita para o grupo (`g+w`), não só para o dono.** O site corre como user
-   `lapis`, mas o `deploy` (usado para gerir ficheiros por SSH) só partilha o
-   GRUPO `lapis` com ele — não é dono de nada. Uma pasta criada ou alterada
-   por `deploy` (ex.: ao limpar ficheiros da armadilha 3) fica `750`
-   (`rwxr-x---`): o grupo só lê, não escreve. A app corre como `lapis` e falha
+   `<SITE_USER>`, mas o utilizador genérico partilhado (usado para gerir ficheiros por SSH) só partilha o
+   GRUPO `<SITE_USER>` com ele — não é dono de nada. Uma pasta criada ou alterada
+   pelo utilizador genérico partilhado (ex.: ao limpar ficheiros da armadilha 3) fica `750`
+   (`rwxr-x---`): o grupo só lê, não escreve. A app corre como `<SITE_USER>` e falha
    com `UnableToCreateDirectory` ao tentar criar uma subpasta lá dentro — foi
    o que aconteceu em 2026-07-31 logo a seguir à limpeza da armadilha 3.
-   Sempre que se mexer nestas pastas via `deploy`, terminar com
+   Sempre que se mexer nestas pastas via o utilizador genérico partilhado, terminar com
    `chmod -R g+rwX storage/app/private/roster-imports storage/app/private/student-photos`
    (ou confirmar que já são `770`) antes de dar como resolvido.
 5. **Correr só o `EntitlementsSeeder` no primeiro deploy deixou os outros dois
@@ -267,42 +277,42 @@ lição sobre `composer install` (armadilha 2) continua a valer.
    podia não ter sido. Corrigido a correr `InstrumentTypesSeeder` diretamente
    (idempotente); os «Passos» abaixo já apontam para `ReferenceDataSeeder`
    (os três juntos) em vez de só o `EntitlementsSeeder`.
-6. **O SSH user `deploy` não é exclusivo do LAPIS — a sua `authorized_keys` é
+6. **O SSH user genérico partilhado não é exclusivo do LAPIS — a sua `authorized_keys` é
    reescrita e a nossa chave desaparece.** Este VPS aloja mais sites (há crons
-   de `criativatek-track2lab` e `xapp`), e `deploy` é um nome genérico
-   partilhado: `/home/deploy/.ssh/authorized_keys` acabou a conter três chaves
-   de outra equipa (`vladyslavkotyk`, `micael`, `fabio`) que **nunca** foram
+   de outros projetos), e esse é um nome genérico
+   partilhado: o ficheiro de chaves autorizadas desse utilizador acabou a conter três chaves
+   de outra equipa que **nunca** foram
    as que o painel do LAPIS mostrava para este mesmo utilizador. Ou seja, o
    painel de um site e o ficheiro em disco estavam a descrever conjuntos
    disjuntos de chaves.
    Consequências observadas em 2026-08-13, ao longo de horas: a chave colada
-   no CloudPanel (`lapis.criativatek.com` → SSH/FTP → `deploy` → SSH Keys)
+   no CloudPanel (site → SSH/FTP → utilizador → SSH Keys)
    aparecia guardada na interface, sobrevivia a recarregamentos da página, mas
    **nunca chegava ao disco**; adicionada à mão como `root` funcionava, e era
    apagada minutos depois. Diagnosticar isto pela permissão do ficheiro é
-   perder tempo — `namei -l` e `sshd -T` mostravam tudo correto (dono `deploy`,
-   grupo `lapis`, `700`/`600`, `pubkeyauthentication yes`). O sinal fiável é
+   perder tempo — `namei -l` e `sshd -T` mostravam tudo correto (dono e
+   grupo corretos, `700`/`600`, `pubkeyauthentication yes`). O sinal fiável é
    o **tamanho** de `authorized_keys`: ~90 bytes por chave ed25519, portanto
    271 bytes = 3 chaves = a nossa já lá não está.
    **Criar um SSH user dedicado não chega.** Foi o que se fez primeiro
-   (`lapis-deploy`, com home própria) e a 2026-08-14 o painel reescreveu-lhe a
+   (`<DEPLOY_USER>`, com home própria) e a 2026-08-14 o painel reescreveu-lhe a
    `authorized_keys` **na mesma**, com as mesmas três chaves de terceiros — 24
    segundos depois de a nossa chave ter funcionado. O nome partilhado não era a
    causa; o painel gere aquele ficheiro em qualquer utilizador SSH que conheça.
-   **Solução que resulta: `~/.ssh/authorized_keys2`.** O `sshd` lê os dois
-   ficheiros (`AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2`),
+   **Solução que resulta: um segundo ficheiro de chaves autorizadas (`<AUTHORIZED_KEYS>`, nome e caminho no runbook privado).** O `sshd` lê os dois
+   ficheiros (`AuthorizedKeysFile` com duas entradas),
    e o CloudPanel só gere o primeiro. Pôr lá a chave de deploy, com `600` e dono
    correto, e o acesso deixa de desaparecer:
    ```bash
    # como root, uma vez:
-   install -o lapis-deploy -g lapis -m 700 -d /home/lapis-deploy/.ssh
-   printf '%s\n' 'ssh-ed25519 AAAA... deploy@lapis' > /home/lapis-deploy/.ssh/authorized_keys2
-   chown lapis-deploy:lapis /home/lapis-deploy/.ssh/authorized_keys2
-   chmod 600 /home/lapis-deploy/.ssh/authorized_keys2
+   install -o <DEPLOY_USER> -g <SITE_USER> -m 700 -d <DEPLOY_HOME>/.ssh
+   printf '%s\n' 'ssh-ed25519 AAAA... <comentário>' > <AUTHORIZED_KEYS>
+   chown <DEPLOY_USER>:<SITE_USER> <AUTHORIZED_KEYS>
+   chmod 600 <AUTHORIZED_KEYS>
    ```
    Continua por esclarecer, e é uma questão de proteção de dados e não de
-   comodidade, **porque é que as chaves de `vladyslavkotyk`, `micael` e `fabio`
-   são injetadas num utilizador deste site**: pertencem ao grupo `lapis`, logo
+   comodidade, **porque é que as chaves de terceiros
+   são injetadas num utilizador deste site**: pertencem ao grupo do site, logo
    leem o `.env` — credenciais da base de dados e `APP_KEY` — e por aí os dados
    dos alunos.
 7. **Tentativas repetidas de SSH fazem o `fail2ban` banir o IP de origem.**
@@ -319,26 +329,26 @@ lição sobre `composer install` (armadilha 2) continua a valer.
 8. **O utilizador de deploy tem de ser DONO do código, senão o `tar` extrai
    zero ficheiros e o deploy segue em frente a mentir.** A 2026-08-14, no deploy
    da 0.29.0, os diretórios (`app`, `config`, `database`, `public`, …) ainda
-   pertenciam ao antigo user `deploy` com modo `750`: o grupo `lapis` lê e
-   atravessa, **não escreve**. O `lapis-deploy` está no grupo mas não é dono de
+   pertenciam ao antigo utilizador genérico partilhado com modo `750`: o grupo `<SITE_USER>` lê e
+   atravessa, **não escreve**. O `<DEPLOY_USER>` está no grupo mas não é dono de
    nada, portanto não pode substituir nem criar ficheiros lá dentro. Resultado:
    845 ficheiros recusados com `Cannot open: File exists` e `Permission denied`,
    `tests/Unit/Interventions/` nem chegou a ser criada, e `config/app.php`
    continuou na versão anterior — com o site em manutenção e o script a dar a
-   extração por concluída. Não há `sudo` para o `lapis-deploy`; **corrigir como
+   extração por concluída. Não há `sudo` para o `<DEPLOY_USER>`; **corrigir como
    `root`, uma vez**:
    ```bash
-   cd /home/lapis/htdocs/lapis.criativatek.com
-   chown -R lapis-deploy:lapis .                    # código: dono é quem faz deploy
-   chown -R lapis:lapis storage bootstrap/cache     # devolver ao user do site
+   cd <APP_DIR>
+   chown -R <DEPLOY_USER>:<SITE_USER> .                    # código: dono é quem faz deploy
+   chown -R <SITE_USER>:<SITE_USER> storage bootstrap/cache     # devolver ao user do site
    chmod -R g+rwX storage bootstrap/cache           # app E deploy escrevem aqui
    ```
-   O código fica do `lapis-deploy` (que o substitui a cada deploy) com grupo
-   `lapis` (que o web lê); `storage` e `bootstrap/cache` ficam do `lapis` — o
+   O código fica do `<DEPLOY_USER>` (que o substitui a cada deploy) com grupo
+   `<SITE_USER>` (que o web lê); `storage` e `bootstrap/cache` ficam do `<SITE_USER>` — o
    utilizador do processo web — com escrita para o grupo, porque **ambos** lá
    escrevem: a aplicação em runtime e o deploy no `config:cache`/`view:cache`.
-   O `umask` do `lapis-deploy` é `0007`, logo os ficheiros novos saem `640`/`660`
-   com grupo `lapis` — o web lê sem se mexer em mais nada.
+   O `umask` do `<DEPLOY_USER>` é `0007`, logo os ficheiros novos saem `640`/`660`
+   com grupo `<SITE_USER>` — o web lê sem se mexer em mais nada.
    **Um guião que mude o `umask` não pode fazê-lo à volta de um `config:cache`.**
    A 2026-12-07, um guião de operação pôs `umask 077` para salvaguardar o `.env`
    e refez a cache a seguir: `bootstrap/cache/config.php` saiu `600`, o processo
@@ -351,7 +361,7 @@ lição sobre `composer install` (armadilha 2) continua a valer.
    outras equipas. O problema aqui nunca é o modo ser restritivo de mais, é a
    *propriedade* estar errada; `777` mascara isso e deixa o código da aplicação
    gravável por terceiros. A permissão mais aberta legítima neste servidor é
-   `770` (`storage`, `bootstrap/cache`), sempre com grupo `lapis`.
+   `770` (`storage`, `bootstrap/cache`), sempre com grupo `<SITE_USER>`.
 9. **Os seeders de referência têm de correr em TODOS os deploys, não só no
    primeiro.** Um módulo novo (`modules` + `module_plan`) é **dados de
    referência**, não schema: alterar o `EntitlementsSeeder` sem o executar deixa
@@ -376,9 +386,9 @@ lição sobre `composer install` (armadilha 2) continua a valer.
     `PortableVisibilityConverter` traduz isso em **`0700` para diretórios**
     (`0600` para ficheiros). O `LocalFilesystemAdapter` faz
     `mkdir($dirname, 0700, true)` e **não faz `chmod` a seguir** — o `umask` só
-    pode tirar bits, nunca acrescentar. Resultado: `drwx------ lapis:lapis`,
-    criada pelo php-fpm no primeiro upload. O grupo `lapis` não tem `r` nem
-    `x`, e o `lapis-deploy` — que corre o cron — só partilha o grupo.
+    pode tirar bits, nunca acrescentar. Resultado: `drwx------ <SITE_USER>:<SITE_USER>`,
+    criada pelo php-fpm no primeiro upload. O grupo `<SITE_USER>` não tem `r` nem
+    `x`, e o `<DEPLOY_USER>` — que corre o cron — só partilha o grupo.
     Aconteceu com `storage/app/private/data-imports`, criada a **2026-08-30
     01:47:29** (Lisboa) no primeiro restauro de backup em produção, portanto
     depois do `chmod -R g+rwX storage` de 2026-08-14 que tinha regularizado as
@@ -394,7 +404,7 @@ lição sobre `composer install` (armadilha 2) continua a valer.
     ganhou.
     **Diagnosticar com o comando dedicado, que não altera nada:**
     ```bash
-    sudo -u lapis-deploy php artisan storage:private-status
+    sudo -u <DEPLOY_USER> php artisan storage:private-status
     ```
     Responde, para cada pasta privada e **com o utilizador que interessa**, se
     existe, se é listável, se é gravável, com que modo e que dono. Sai com
@@ -415,7 +425,7 @@ por checksum acima.
   credenciais para o `.env`.
 - **Node**: o servidor tem **v12.22.9**, demasiado antigo para o Vite. Os assets
   são **sempre** compilados localmente e enviados em `public/build` — ver nota no fim.
-- **Document root** do site = `.../htdocs/lapis.criativatek.com/public` (Laravel serve
+- **Document root** do site = `<APP_DIR>/public` (Laravel serve
   a partir de `public/`, não da raiz).
 
 ## O MySQL é partilhado com outros 74 sites — e já encheu uma vez
@@ -453,8 +463,8 @@ site, por isso o registo nomeia o culpado) e as cinco ligações mais antigas �
 que é onde uma ligação presa se denuncia. Em repouso não escreve nada.
 
 ```bash
-ssh xapp-root 'cat /var/log/mysql-conn-watch.log'   # vazio = ainda não houve pico
-ssh xapp-root 'mysql -u root -e "SHOW STATUS LIKE \"Max_used_connections\";"'
+ssh <ADMIN_HOST> 'cat /var/log/mysql-conn-watch.log'   # vazio = ainda não houve pico
+ssh <ADMIN_HOST> 'mysql -u root -e "SHOW STATUS LIKE \"Max_used_connections\";"'
 ```
 
 **Ao próximo `Too many connections`, ler esse ficheiro ANTES de teorizar.**
@@ -525,21 +535,21 @@ entrada, e é o Laravel que decide o que está devido.
 > aqui deixaria de encontrar os blocos instalados: a limpeza não apagaria nada,
 > a instalação acrescentaria um segundo par, e passaria a haver duas entradas de
 > scheduler a correr de minuto a minuto. O mesmo vale para `LAPIS_KEEP_*` em
-> `scripts/backup-database.sh` e para `/home/lapis`.
+> `scripts/backup-database.sh` e para `<SITE_HOME>`.
 
-Instalada no **crontab do `lapis`** desde 2026-09-04 — o utilizador do
+Instalada no **crontab do `<SITE_USER>`** desde 2026-09-04 — o utilizador do
 php-fpm, dono do que a aplicação escreve em `storage/app/private/*`. Foi a
 «saída 1» da secção «Que utilizador deve correr o scheduler» abaixo: as pastas
-privadas nascem `0700` do `lapis` (armadilha 10) e o cron no `lapis-deploy`
+privadas nascem `0700` do `<SITE_USER>` (armadilha 10) e o cron no `<DEPLOY_USER>`
 falhou `data-imports:prune` de hora a hora entre 2026-08-30 e 2026-09-04 por
 não as conseguir listar. As pré-condições foram confirmadas antes de mudar:
-`sudo -u lapis php artisan` corre, o `scheduler.log` é gravável por ele, e o
+`sudo -u <SITE_USER> php artisan` corre, o `scheduler.log` é gravável por ele, e o
 `storage:private-status` responde «utilizáveis» para todas as pastas. O bloco
-do **backup fica no `lapis-deploy`** — o `~/.my.cnf` com as credenciais é
+do **backup fica no `<DEPLOY_USER>`** — o `~/.my.cnf` com as credenciais é
 dele.
 
 > **A parte a seguir estava errada e custou 22 horas de falhas silenciosas.**
-> Esta frase dizia que o `lapis-deploy` «consegue apagar o que o php-fpm
+> Esta frase dizia que o `<DEPLOY_USER>` «consegue apagar o que o php-fpm
 > escreveu em `storage/app/private/*`, a `770`». As pastas que lá estavam
 > **eram** `770`, mas só porque um `chmod -R g+rwX storage` de raiz as tinha
 > tocado a 2026-08-14 (armadilha 8). Não é o que a aplicação cria — ver a
@@ -547,33 +557,33 @@ dele.
 
 ```cron
 # >>> LAPIS scheduler >>> (gerido por docs/deployment.md; nao editar a mao)
-* * * * * umask 002; cd /home/lapis/htdocs/lapis.criativatek.com && /usr/bin/php artisan schedule:run >> storage/logs/scheduler.log 2>&1
+* * * * * umask 002; cd <APP_DIR> && /usr/bin/php artisan schedule:run >> storage/logs/scheduler.log 2>&1
 # <<< LAPIS scheduler <<<
 ```
 
 - **`/usr/bin/php`** (→ `php8.4`), caminho absoluto: o cron não tem o `PATH` de
   uma shell de login.
 - **`umask 002`**: sem ele, um ficheiro criado pelo cron sai `644` e o php-fpm
-  (utilizador `lapis`) deixa de lhe conseguir escrever. Com ele sai `664` e
-  ambos os utilizadores partilham os ficheiros pelo grupo `lapis`.
+  (utilizador `<SITE_USER>`) deixa de lhe conseguir escrever. Com ele sai `664` e
+  ambos os utilizadores partilham os ficheiros pelo grupo `<SITE_USER>`.
 - **Persistente por natureza** — um crontab de utilizador é lido do
   `/var/spool/cron/crontabs` pelo `cron`, que arranca no boot. Não precisa de
   nada em `systemd` nem em `supervisor`.
 
 ### Reinstalar sem duplicar — os dois blocos de uma vez
 
-O crontab do `lapis-deploy` tem **dois** blocos do Lapispro, ambos delimitados por
+O crontab do `<DEPLOY_USER>` tem **dois** blocos do Lapispro, ambos delimitados por
 marcadores. Correr isto três vezes deixa **seis linhas**, não dezoito:
 
 ```bash
-APP=/home/lapis/htdocs/lapis.criativatek.com
+APP=<APP_DIR>
 KEPT="$(crontab -l 2>/dev/null | sed '/^# >>> LAPIS/,/^# <<< LAPIS/d' || true)"
 { printf '%s\n' "$KEPT" | sed '/^$/d'
   echo "# >>> LAPIS scheduler >>> (gerido por docs/deployment.md; nao editar a mao)"
   echo "* * * * * umask 002; cd $APP && /usr/bin/php artisan schedule:run >> storage/logs/scheduler.log 2>&1"
   echo "# <<< LAPIS scheduler <<<"
   echo "# >>> LAPIS backup >>> (gerido por docs/deployment.md; nao editar a mao)"
-  echo "17 4 * * * bash $APP/scripts/backup-database.sh >> /home/lapis/backups/backup.log 2>&1"
+  echo "17 4 * * * bash $APP/scripts/backup-database.sh >> <BACKUP_DIR>/backup.log 2>&1"
   echo "# <<< LAPIS backup <<<"
 } | crontab -
 crontab -l | grep -c 'artisan schedule:run'   # 1
@@ -635,7 +645,7 @@ específico imprime, correr esse comando à mão.
 > grep 'scheduler.task_failed' storage/logs/laravel.log | tail -20
 >
 > # e a pergunta a montante, antes de haver falhas para contar:
-> sudo -u lapis-deploy php artisan storage:private-status
+> sudo -u <DEPLOY_USER> php artisan storage:private-status
 > ```
 >
 > Cada tarefa em [`routes/console.php`](../routes/console.php) leva um
@@ -645,24 +655,24 @@ específico imprime, correr esse comando à mão.
 
 ### Que utilizador deve correr o scheduler
 
-O cron está no `lapis-deploy`; o php-fpm corre como `lapis`. Enquanto as pastas
+O cron está no `<DEPLOY_USER>`; o php-fpm corre como `<SITE_USER>`. Enquanto as pastas
 privadas nascerem `0700` (armadilha 10), **são utilizadores diferentes a criar e
 a limpar os mesmos ficheiros** — e é isso, não o modo, que está errado.
 
 Duas saídas, e a ordem de preferência importa:
 
-1. **Correr as tarefas de manutenção como `lapis`** — o dono, o utilizador do
+1. **Correr as tarefas de manutenção como `<SITE_USER>`** — o dono, o utilizador do
    processo web. O `0700` mantém-se, e mais ninguém no VPS passa a ler backups
    de alunos. É a opção alinhada com a minimização de acesso.
-   **Confirmar antes de mudar o cron:** que o `lapis` consegue correr o
+   **Confirmar antes de mudar o cron:** que o `<SITE_USER>` consegue correr o
    `artisan` (o painel recusa-lhe password/chave por SSH — ver «Estado»), que
    consegue escrever `storage/logs/scheduler.log`, que os caches em
    `bootstrap/cache` continuam graváveis, e que nada no fluxo de deploy depende
-   de o scheduler ser o `lapis-deploy`.
+   de o scheduler ser o `<DEPLOY_USER>`.
 2. **Declarar `permissions` no disk `local`** (`dir.private => 0770`) e/ou pôr
-   as pastas a `2770`. Funciona, mas **abre leitura ao grupo `lapis`** — e a
+   as pastas a `2770`. Funciona, mas **abre leitura ao grupo `<SITE_USER>`** — e a
    armadilha 6 regista chaves SSH de terceiros injetadas neste site por não se
-   sabe que via. `getent group lapis` não lista membros secundários hoje, o que
+   sabe que via. `getent group <SITE_USER>` não lista membros secundários hoje, o que
    é tranquilizador mas não é uma resposta a *porquê* aquelas chaves aparecem.
    **Não abrir ao grupo enquanto essa questão estiver por esclarecer.**
 
@@ -695,22 +705,22 @@ acontecer.
 |---|---|
 | Script | [`scripts/backup-database.sh`](../scripts/backup-database.sh) — versionado, corre da própria pasta da aplicação, atualizado por cada deploy |
 | Frequência | Diária, **04:17 do relógio do servidor** (03:17 em Lisboa) |
-| Destino | `/home/lapis/backups/` — **fora da aplicação e fora do web root** |
+| Destino | `<BACKUP_DIR>/` — **fora da aplicação e fora do web root** |
 | Formato | `lapis-{daily,monthly}-YYYYMMDD-HHMMSS.sql.gz` (gzip -9) |
-| Permissões | ficheiros `640 lapis-deploy:lapis`; pasta `770 lapis:lapis` |
+| Permissões | ficheiros `640 <DEPLOY_USER>:<SITE_USER>`; pasta `770 <SITE_USER>:<SITE_USER>` |
 | Retenção | diários **30 dias**; mensais (o **primeiro** backup do dia 1) os **12 mais recentes** — uma execução manual num dia 1 sai diária |
-| Credenciais | `~/.my.cnf` do `lapis-deploy`, modo `600` |
-| Log | `/home/lapis/backups/backup.log` |
+| Credenciais | `~/.my.cnf` do `<DEPLOY_USER>`, modo `600` |
+| Log | `<BACKUP_DIR>/backup.log` |
 
 ### Credenciais — nunca na linha de comando
 
-A password vive em `/home/lapis-deploy/.my.cnf` (`0600`), com secções
+A password vive em `<MYSQL_DEFAULTS>` (`0600`), com secções
 `[client]` e `[mysqldump]`. **Não a passar em argumento**: uma password num
 argumento aparece no `ps` de qualquer utilizador da máquina. Para recriar o
 ficheiro a partir do `.env` da aplicação, sem nunca a imprimir:
 
 ```bash
-APP=/home/lapis/htdocs/lapis.criativatek.com
+APP=<APP_DIR>
 get() { sed -n "s/^$1=//p" "$APP/.env" | head -1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"; }
 umask 077
 printf '[client]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n\n[mysqldump]\nuser=%s\npassword=%s\nhost=%s\nport=%s\n' \
@@ -739,16 +749,16 @@ Gerido em blocos delimitados, junto com o do scheduler:
 
 ```cron
 # >>> LAPIS backup >>> (gerido por docs/deployment.md; nao editar a mao)
-17 4 * * * bash /home/lapis/htdocs/lapis.criativatek.com/scripts/backup-database.sh >> /home/lapis/backups/backup.log 2>&1
+17 4 * * * bash <APP_DIR>/scripts/backup-database.sh >> <BACKUP_DIR>/backup.log 2>&1
 # <<< LAPIS backup <<<
 ```
 
 ### Verificar o último backup
 
 ```bash
-tail -5 /home/lapis/backups/backup.log      # OK/FALHOU, tamanho, duração, sha256
-ls -lt /home/lapis/backups/lapis-*.sql.gz | head -3
-F=$(ls -1t /home/lapis/backups/lapis-*.sql.gz | head -1)
+tail -5 <BACKUP_DIR>/backup.log      # OK/FALHOU, tamanho, duração, sha256
+ls -lt <BACKUP_DIR>/lapis-*.sql.gz | head -3
+F=$(ls -1t <BACKUP_DIR>/lapis-*.sql.gz | head -1)
 gzip -t "$F" && echo "gzip válido"
 gzip -dc "$F" | tail -2 | grep '^-- Dump completed' && echo "dump completo"
 gzip -dc "$F" | grep -c '^CREATE TABLE'     # tem de bater com o nº de tabelas
@@ -764,7 +774,7 @@ backup anterior está intacto** — resolver a causa e correr o script à mão.
 para ela.** Não alterar `DB_DATABASE` em produção; não correr a aplicação
 contra a base de teste. A validação faz-se com as ferramentas de base de dados.
 
-O utilizador `lapis` tem `ALL PRIVILEGES ON lapis.*` e **não pode criar bases**,
+O utilizador da base de dados (`<DB_USER>`) tem `ALL PRIVILEGES ON <DB_NAME>.*` e **não pode criar bases**,
 pelo que o ensaio de restauro não se faz no próprio servidor com essas
 credenciais. Duas vias:
 
@@ -778,7 +788,7 @@ credenciais. Duas vias:
 
 ```bash
 # 1. trazer e confirmar que não se corrompeu em trânsito
-scp lapis-prod:/home/lapis/backups/lapis-daily-XXXX.sql.gz .
+scp <DEPLOY_HOST>:<BACKUP_DIR>/lapis-daily-XXXX.sql.gz .
 sha256sum lapis-daily-XXXX.sql.gz     # comparar com o do servidor
 
 # 2. base temporária, nome que não se confunde com produção
@@ -913,8 +923,8 @@ O `backup-database.sh` não os copia. Até haver backup diário deles, o plano �
   grupo, com checksum — não depende de nenhum serviço novo:
 
   ```bash
-  APP=/home/lapis/htdocs/lapis.criativatek.com; STAMP=$(date +%Y%m%d-%H%M%S)
-  OUT=/home/lapis/backups/private-files-$STAMP.tgz
+  APP=<APP_DIR>; STAMP=$(date +%Y%m%d-%H%M%S)
+  OUT=<BACKUP_DIR>/private-files-$STAMP.tgz
   ( umask 027; tar -C "$APP/storage/app" -czf "$OUT" private ) &&
     tar -tzf "$OUT" >/dev/null && sha256sum "$OUT" && tar -tzf "$OUT" | grep -vc '/$'
   ```
@@ -925,7 +935,7 @@ O `backup-database.sh` não os copia. Até haver backup diário deles, o plano �
 - **Diariamente e fora do servidor**, junto com os dumps, quando o destino
   offsite estiver decidido (ver «Risco residual»). O volume é pequeno (4,3 MB
   a 2026-10-03).
-- Restaurar é extrair para `storage/app/` com o dono `lapis-deploy:lapis` e
+- Restaurar é extrair para `storage/app/` com o dono `<DEPLOY_USER>:<SITE_USER>` e
   modos 640/750, nunca para `public/`.
 
 ### `APP_KEY` — a chave sem a qual o backup não se lê
@@ -941,7 +951,7 @@ do servidor. Um dump perfeito sem ela restaura alunos ilegíveis. Regras:
 - **Confirmar a cópia sem mostrar a chave**, comparando impressões digitais:
 
   ```bash
-  ssh lapis-prod "sed -n 's/^APP_KEY=//p' /home/lapis/htdocs/lapis.criativatek.com/.env | tr -d '
+  ssh <DEPLOY_HOST> "sed -n 's/^APP_KEY=//p' <APP_DIR>/.env | tr -d '
 ' | sha256sum | cut -c1-16"
   # e o mesmo sobre a cópia guardada; os 16 caracteres têm de ser iguais
   ```
@@ -968,9 +978,9 @@ migration má e corrupção lógica — **não** contra perda do servidor. Uma c
 offsite é a próxima melhoria operacional (P1); não foi criada aqui para não
 introduzir um serviço externo sem decisão.
 
-Visto a 2026-10-03, a partir da conta `lapis-deploy`: o CloudPanel faz o seu
+Visto a 2026-10-03, a partir da conta `<DEPLOY_USER>`: o CloudPanel faz o seu
 próprio dump diário (`clpctl db:backup`, 03:15, 7 dias, em
-`/home/lapis/backups/databases/`) e corre `/home/clp/scripts/create_backup.sh`
+`<BACKUP_DIR>/databases/`) e corre `/home/clp/scripts/create_backup.sh`
 às 04:15 — o backup remoto do painel, que só copia alguma coisa se tiver um
 destino configurado em *Admin Area → Backups*. Essa configuração não é legível
 sem root, por isso **não está provado** que exista cópia fora do servidor. O
@@ -978,10 +988,10 @@ sem root, por isso **não está provado** que exista cópia fora do servidor. O
 
 `backup.log` cresce ~1 linha por dia e não precisa de rotação tão cedo.
 
-## Passos (SSH como Site User `lapis`)
+## Passos (SSH como Site User `<SITE_USER>`)
 
 ```bash
-cd ~/htdocs/lapis.criativatek.com
+cd <APP_DIR>
 
 # 1. Código (usar um deploy key adicionado ao repo GitHub, ou HTTPS + token)
 git clone git@github.com:criativatek/lapis.git .
@@ -1071,15 +1081,15 @@ serviço parado, `/planos` responde 200 com 13,8 KB.
 
 | Peça | Onde |
 |---|---|
-| Node 22 (nvm, conta `lapis`) | `/home/lapis/.nvm/versions/node/v22.23.2/bin/node` |
+| Node 22 (nvm, conta `<SITE_USER>`) | `<NODE_BIN>` |
 | Bundle | `bootstrap/ssr/ssr.js` (viaja no pacote; `ssr.noExternal` no `vite.config.ts` mete as dependências lá dentro, por isso **não** é preciso `node_modules` no servidor) |
 | Serviço | `/etc/systemd/system/lapis-ssr.service`, `Restart=always`, `enabled` |
-| Registo | `/home/lapis/logs/ssr.log` |
+| Registo | `<LOG_DIR>/ssr.log` |
 | Porta | 13714, em `127.0.0.1` — o próprio processo só liga ao loopback (desde 0.154.1) |
 | Interruptor | `INERTIA_SSR_ENABLED` no `.env` |
 
 O Node do sistema continua a ser o 12 e não foi tocado; o 22 vive na conta
-`lapis` e é usado só por este serviço.
+`<SITE_USER>` e é usado só por este serviço.
 
 ### Endereço de escuta — loopback, e porquê isso é do código (desde 0.154.1)
 
@@ -1115,7 +1125,7 @@ memória).
 decide, não `systemctl is-active`:
 
 ```bash
-ssh lapis-prod 'ss -ltnp | grep 13714'
+ssh <DEPLOY_HOST> 'ss -ltnp | grep 13714'
 # Esperado: LISTEN ... 127.0.0.1:13714 ...
 # Mau:      LISTEN ... 0.0.0.0:13714 ... (bundle antigo — o serviço não foi reiniciado)
 ```
@@ -1123,7 +1133,7 @@ ssh lapis-prod 'ss -ltnp | grep 13714'
 E que o Laravel continua a falar com ele:
 
 ```bash
-ssh lapis-prod 'curl -s -o /dev/null -w "%{http_code}
+ssh <DEPLOY_HOST> 'curl -s -o /dev/null -w "%{http_code}
 " http://127.0.0.1:13714/health'   # 200
 curl -s https://lapispro.com/ | grep -c "<h1"                                              # >= 1
 ```
@@ -1196,7 +1206,7 @@ continua a mandar em tudo: a regra por página só se aplica com ele ligado.
 Dos dois lados, e sempre só *onde* falhou, nunca *o que* estava a ser
 renderizado — sem props, sem nomes, sem observações, sem query string.
 
-`/home/lapis/logs/ssr.log` (Node, `resources/js/ssr/server.ts`): uma linha
+`<LOG_DIR>/ssr.log` (Node, `resources/js/ssr/server.ts`): uma linha
 JSON por falha —
 
 ```json
@@ -1222,7 +1232,7 @@ quando se desliga de propósito (abaixo). O contexto leva `component`, `route`,
 `error`, `type`, `source_location` e `release`, e mais nada.
 
 ```bash
-ssh lapis-prod 'grep -c render-error /home/lapis/logs/ssr.log; grep inertia.ssr storage/logs/laravel.log | tail -3'
+ssh <DEPLOY_HOST> 'grep -c render-error <LOG_DIR>/ssr.log; grep inertia.ssr storage/logs/laravel.log | tail -3'
 ```
 
 ### Em cada deploy, reiniciar o serviço
@@ -1231,7 +1241,7 @@ O Node tem o bundle **em memória**. Sem reinício, continua a servir o da
 release anterior — e nada se queixa. A seguir ao `php artisan up`:
 
 ```bash
-ssh lapis-prod 'sudo systemctl restart lapis-ssr'
+ssh <DEPLOY_HOST> 'sudo systemctl restart lapis-ssr'
 ```
 
 ### Confirmar
@@ -1240,15 +1250,15 @@ ssh lapis-prod 'sudo systemctl restart lapis-ssr'
 # 1 = está a renderizar; 0 = está em baixo (a página continua a abrir)
 curl -s https://lapispro.com/ | grep -c "<h1"
 
-ssh lapis-prod 'systemctl is-active lapis-ssr; tail -3 /home/lapis/logs/ssr.log'
+ssh <DEPLOY_HOST> 'systemctl is-active lapis-ssr; tail -3 <LOG_DIR>/ssr.log'
 ```
 
 ### Desligar (se alguma vez for preciso)
 
 ```bash
-ssh lapis-prod 'cd /home/lapis/htdocs/lapis.criativatek.com &&
-  sudo -u lapis-deploy sed -i "s/^INERTIA_SSR_ENABLED=true/INERTIA_SSR_ENABLED=false/" .env &&
-  sudo -u lapis-deploy php artisan config:cache &&
+ssh <DEPLOY_HOST> 'cd <APP_DIR> &&
+  sudo -u <DEPLOY_USER> sed -i "s/^INERTIA_SSR_ENABLED=true/INERTIA_SSR_ENABLED=false/" .env &&
+  sudo -u <DEPLOY_USER> php artisan config:cache &&
   sudo systemctl stop lapis-ssr'
 ```
 
@@ -1327,12 +1337,12 @@ do git, não falta ficheiro nenhum.
       tamanho bate certo com o do `npm run build`. Se o nginx servir o bundle
       antigo, a página carrega mas o comportamento é o da versão anterior.
 - [ ] **Permissões**: `storage`, `bootstrap/cache` e `storage/app/private/*` a
-      `770` com grupo `lapis`; código a `750`/`640` do `lapis-deploy`. Nenhum `777`.
+      `770` com grupo `<SITE_USER>`; código a `750`/`640` do `<DEPLOY_USER>`. Nenhum `777`.
 - [ ] Nada sensível servido pela web: `/.env`, `/composer.json`,
       `/storage/logs/laravel.log` e `/.git/config` devolvem 403/404.
 - [ ] `storage/logs/laravel.log` sem entradas novas de `ERROR`, `SQLSTATE`,
       `Permission denied` ou `Vite manifest` depois do deploy.
-- [ ] **Backup diário da BD a correr**: `tail -3 /home/lapis/backups/backup.log`
+- [ ] **Backup diário da BD a correr**: `tail -3 <BACKUP_DIR>/backup.log`
       mostra um `OK` do próprio dia, e `crontab -l` mostra o bloco
       `>>> LAPIS backup >>>` **uma só vez** — ver «Backups da base de dados».
 - [ ] **Cron do scheduler instalado e a correr**: `crontab -l` mostra a entrada
