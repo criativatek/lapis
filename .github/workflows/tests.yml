@@ -116,6 +116,13 @@ jobs:
       - name: Setup Application
         run: composer setup
 
+      - name: Demo snapshot matches the engine
+        # A turma de demonstração mostra um snapshot gerado pelo motor real. O
+        # comando volta a gerá-lo numa SQLite em memória criada por ele (nunca
+        # nesta base MySQL: a guarda recusa-a) e falha se diferir do versionado
+        # em resources/demo/. Quem mudar o motor regenera e revê o diff.
+        run: php artisan lapis:demo:build --check
+
       - name: Run Tests
         # PHPUnit em 4 processos (paratest; cada processo tem a sua base
         # lapis_testing_test_N), seguido do grupo «serial» — as classes que
