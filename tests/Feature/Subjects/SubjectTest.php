@@ -116,10 +116,11 @@ class SubjectTest extends TestCase
         // Se uma nova FK para `subjects` aparecer sem entrar em SubjectUsage, o
         // 500 volta — e isto falha primeiro.
         $schema = DB::getSchemaBuilder();
-        // Em MySQL, `getTables()` pode devolver a mesma tabela mais do que uma
-        // vez (uma por schema visível) — normaliza-se o nome e deduplica-se
-        // antes de comparar.
-        $tables = collect($schema->getTables())->pluck('name')
+        // Em MySQL, `getTables()` sem schema devolve as tabelas de todas as
+        // bases visíveis — pede-se só a desta ligação, e mantém-se a
+        // normalização e a deduplicação por segurança.
+        $databaseSchema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
+        $tables = collect($schema->getTables($databaseSchema))->pluck('name')
             ->map(fn (string $table): string => strtolower((string) last(explode('.', $table))))
             ->filter(fn (string $table): bool => collect($schema->getForeignKeys($table))
                 ->contains(fn (array $key): bool => strtolower((string) last(explode('.', $key['foreign_table']))) === 'subjects'))

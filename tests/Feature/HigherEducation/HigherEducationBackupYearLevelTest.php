@@ -122,6 +122,31 @@ class HigherEducationBackupYearLevelTest extends TestCase
     }
 
     #[Test]
+    public function an_institution_name_differing_only_in_case_or_spaces_is_the_same_institution_not_a_conflict(): void
+    {
+        $this->higherUnit(1);
+        $year = $this->heClass->academicYear;
+        $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
+
+        // Restaurar na própria conta, com a instituição escrita com outras maiúsculas e espaços (mesma chave).
+        $import = $this->uploadBackup($file, $this->heTeacher, $this->heOrganization, function (array $json) use ($year): array {
+            foreach ($json['academic_years'] as $index => $row) {
+                if ($row['ulid'] === $year->ulid) {
+                    $json['academic_years'][$index]['institution_name'] = '  '.mb_strtoupper((string) $year->institution_name).'   ';
+                    $json['academic_years'][$index]['institution_name'] = (string) preg_replace('/ /', '   ', $json['academic_years'][$index]['institution_name']);
+                }
+            }
+
+            return $json;
+        });
+        $this->assertNotContains('academic_years', collect($import->canonical_snapshot['validation_issues'] ?? [])->pluck('domain')->all());
+
+        $row = collect($this->planOf($import, $this->heTeacher, $this->heOrganization)['rows']['academic_years'])->firstWhere('ulid', $year->ulid);
+        $this->assertIsArray($row);
+        $this->assertSame('existing', $row['classification'], 'Uma instituição que só difere em maiúsculas ou espaços não é um conflito.');
+    }
+
+    #[Test]
     public function a_55_file_with_a_repeated_designation_is_ambiguous_and_nothing_resolves_by_it(): void
     {
         $school = $this->higherAndSchoolWithTheSameLabel();

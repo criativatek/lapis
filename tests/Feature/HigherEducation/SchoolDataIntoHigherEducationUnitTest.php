@@ -39,12 +39,14 @@ use App\Models\StudentNotebookContext;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Import\Backup\UnresolvedRestoreReferenceException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\Feature\HigherEducation\Concerns\RestoresHigherEducationBackups;
@@ -246,6 +248,67 @@ class SchoolDataIntoHigherEducationUnitTest extends TestCase
                 }
             }
         });
+    }
+
+    #[Test]
+    public function the_writer_refuses_a_school_strategy_whose_participant_is_a_unit_enrolment(): void
+    {
+        [, $destination] = $this->cleanDestination('Docente Fictício Destino Participantes');
+
+        // O plano já retira os participantes das unidades (com aviso); a escrita não confia nele.
+        $this->inTenant($destination, function () use ($destination): void {
+            $higher = AcademicYear::factory()->recycle($destination)->create(['label' => 'Ano Fictício Superior', 'education_level' => EducationLevel::Higher]);
+            $school = AcademicYear::factory()->recycle($destination)->create(['label' => 'Ano Fictício Escola', 'education_level' => EducationLevel::School]);
+            $unit = SchoolClass::factory()->recycle($destination)->create(['academic_year_id' => $higher->id, 'label' => 'Unidade Fictícia Participantes']);
+            $class = SchoolClass::factory()->recycle($destination)->create(['academic_year_id' => $school->id, 'label' => 'Turma Fictícia Participantes']);
+            $unitEnrollment = Enrollment::factory()->recycle($destination)->create(['class_id' => $unit->id]);
+            $schoolEnrollment = Enrollment::factory()->recycle($destination)->create(['class_id' => $class->id]);
+            $guard = app(AssertNoSchoolDataInHigherEducation::class);
+            $classes = [$unit->ulid => $unit->id, $class->ulid => $class->id];
+            $enrollments = [$unitEnrollment->ulid => $unitEnrollment->id, $schoolEnrollment->ulid => $schoolEnrollment->id];
+            $strategy = fn (array $participants): array => ['interventions' => [[
+                'ulid' => (string) Str::ulid(), 'classification' => 'new', 'class_ulid' => $class->ulid, 'enrollment_ulid' => null,
+                'participant_enrollment_ulids' => $participants,
+            ]]];
+
+            // Uma estratégia da turma escolar com participantes da escola passa.
+            $guard->assert($strategy([$schoolEnrollment->ulid]), $classes, $enrollments, []);
+
+            try {
+                $guard->assert($strategy([$schoolEnrollment->ulid, $unitEnrollment->ulid]), $classes, $enrollments, []);
+                $this->fail('A escrita devia recusar um participante inscrito numa unidade do superior.');
+            } catch (UnresolvedRestoreReferenceException $exception) {
+                $this->assertStringContainsString('participante de interventions', $exception->getMessage());
+            }
+        });
+    }
+
+    #[Test]
+    public function a_plan_that_let_a_unit_participant_through_restores_nothing(): void
+    {
+        $file = $this->sourceWithBothRegimes();
+        $unitEnrollmentUlid = $this->inTenant($this->heOrganization, fn (): string => Enrollment::query()->where('class_id', $this->heClass->id)->firstOrFail()->ulid);
+        [$actor, $destination] = $this->ownDestination('Docente Fictício Destino Plano Forjado');
+        $import = $this->uploadBackup($file, $actor, $destination);
+
+        // Um plano com um defeito futuro: a estratégia escolar leva um participante da unidade do superior.
+        $real = app(BuildImportPlan::class);
+        $this->mock(BuildImportPlan::class, function (MockInterface $mock) use ($real, $unitEnrollmentUlid): void {
+            $mock->shouldReceive('build')->andReturnUsing(function (...$arguments) use ($real, $unitEnrollmentUlid): array {
+                $plan = $real->build(...$arguments);
+                foreach ($plan['rows']['interventions'] as $index => $row) {
+                    $plan['rows']['interventions'][$index]['participant_enrollment_ulids'] = [$unitEnrollmentUlid];
+                }
+
+                return $plan;
+            });
+        });
+
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm");
+
+        $this->assertSame(0, DB::table('intervention_enrollment')->count());
+        $this->assertSame(0, DB::table('interventions')->where('organization_id', $destination->id)->count());
+        $this->assertSame(0, DB::table('classes')->where('organization_id', $destination->id)->count(), 'O restauro reverte por inteiro.');
     }
 
     #[Test]

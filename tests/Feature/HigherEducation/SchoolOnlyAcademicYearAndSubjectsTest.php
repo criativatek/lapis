@@ -3,21 +3,28 @@
 namespace Tests\Feature\HigherEducation;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Models\AcademicCalendarException;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
 use App\Models\EducationLevel;
+use App\Models\Enrollment;
 use App\Models\InterimAssessment;
 use App\Models\Organization;
 use App\Models\Report;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -135,7 +142,11 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
     {
         $year = $this->higherYear->ulid;
         $exception = ['starts_on' => '2026-12-24', 'ends_on' => '2026-12-26', 'kind' => 'holiday', 'label' => 'Natal fictício'];
+        // Uma interrupção já existente num ano do superior (forjada ou importada): nem se edita nem se apaga pela escola.
+        $existing = $this->inTenant($this->organization, fn () => AcademicCalendarException::factory()->recycle($this->organization)->create(['academic_year_id' => $this->higherYear->id]));
         $routes = [
+            ['put', "/academic-years/{$year}/exceptions/{$existing->ulid}", $exception],
+            ['delete', "/academic-years/{$year}/exceptions/{$existing->ulid}", []],
             ['get', "/academic-years/{$year}/prepare", []],
             ['post', "/academic-years/{$year}/prepare", ['classes' => [['source' => $this->schoolClass->ulid, 'label' => 'Modelo']]]],
             ['get', "/academic-years/{$year}/edit", []],
@@ -158,6 +169,28 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
 
         // E a escola continua a abrir as suas.
         $this->actAs($this->head, $this->organization)->get("/academic-years/{$this->targetYear->ulid}/edit")->assertOk();
+        $this->inTenant($this->organization, fn () => $this->assertSame($existing->title, AcademicCalendarException::query()->findOrFail($existing->id)->title));
+    }
+
+    #[Test]
+    public function selecting_a_higher_education_year_never_becomes_the_school_year_of_the_session(): void
+    {
+        $session = fn (): array => ['academic_year_id' => $this->schoolYear->id];
+
+        // Sem a capacidade: volta ao Painel e nada muda na sessão.
+        $this->actAs($this->head, $this->organization)->withSession($session())
+            ->post("/academic-years/{$this->higherYear->ulid}/select")
+            ->assertRedirect(route('dashboard'))
+            ->assertSessionHas('academic_year_id', $this->schoolYear->id)
+            ->assertSessionMissing(HigherEducationContext::SESSION_KEY);
+
+        // Com a capacidade: entra no contexto do superior, e o ano da escola da sessão fica o mesmo.
+        $this->grantHigher();
+        $this->actAs($this->head, $this->organization)->withSession($session())
+            ->post("/academic-years/{$this->higherYear->ulid}/select")
+            ->assertRedirect(route('higher-education.index'))
+            ->assertSessionHas('academic_year_id', $this->schoolYear->id)
+            ->assertSessionHas(HigherEducationContext::SESSION_KEY, $this->higherYear->id);
     }
 
     #[Test]
@@ -175,6 +208,13 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
         $lessonClasses = array_column($this->props('/retificacoes')['lessonClasses'], 'label');
         $this->assertContains('8.º Anos', $lessonClasses);
         $this->assertNotContains('UC Anos', $lessonClasses);
+
+        // Substituições: só as turmas da escola, e o «por atribuir» conta só a turma escolar órfã.
+        $substitutions = $this->props('/classes/substitutions');
+        $substitutionLabels = array_column(array_column($substitutions['classes'], null), 'label');
+        $this->assertContains('8.º Anos', $substitutionLabels);
+        $this->assertNotContains('UC Anos', $substitutionLabels);
+        $this->assertSame(1, $substitutions['unassigned']);
     }
 
     #[Test]
@@ -249,6 +289,49 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
 
         $this->actAs($this->head, $this->organization)->delete("/reports/{$foreign->ulid}")->assertNotFound();
         $this->inTenant($other, fn () => $this->assertTrue(Report::query()->whereKey($foreign->id)->exists()));
+    }
+
+    #[Test]
+    public function the_school_catalogue_never_renames_or_deletes_a_subject_used_only_by_higher_education(): void
+    {
+        $unitSubject = $this->inTenant($this->organization, fn () => $this->unit->subject);
+        $schoolSubject = $this->inTenant($this->organization, fn () => $this->schoolClass->subject);
+        $before = $this->snapshot();
+
+        $this->actAs($this->head, $this->organization)->put("/subjects/{$unitSubject->ulid}", ['name' => 'Renomeada pela escola', 'code' => 'RENX'])->assertNotFound();
+        $this->actAs($this->head, $this->organization)->delete("/subjects/{$unitSubject->ulid}")->assertNotFound();
+        $this->assertSame($before, $this->snapshot());
+        $this->inTenant($this->organization, fn () => $this->assertSame($unitSubject->name, $unitSubject->fresh()?->name));
+
+        // A da escola continua a editar-se.
+        $this->actAs($this->head, $this->organization)->put("/subjects/{$schoolSubject->ulid}", ['name' => 'Matemática Renomeada Fictícia', 'code' => 'MATR'])->assertRedirect(route('subjects.index'));
+        $this->inTenant($this->organization, fn () => $this->assertSame('Matemática Renomeada Fictícia', $schoolSubject->fresh()?->name));
+    }
+
+    #[Test]
+    public function an_array_where_an_id_is_expected_is_a_validation_error_never_a_500(): void
+    {
+        $unitEnrollment = $this->enrolled($this->organization, $this->unit, 'Estudante Fictício Array', number: 1);
+        $this->assertNotNull($unitEnrollment);
+        $unitEnrollmentId = $this->inTenant($this->organization, fn (): int => (int) Enrollment::query()->where('class_id', $this->unit->id)->value('id'));
+
+        // Pela regra, diretamente: um array nunca passa, nem com um id válido lá dentro.
+        $this->inTenant($this->organization, function () use ($unitEnrollmentId): void {
+            foreach ([
+                ['class_id', [$this->schoolClass->id], new BelongsToCurrentOrganizationSchoolClass],
+                ['class_id', [$this->unit->id], new BelongsToCurrentOrganizationSchoolClass],
+                ['enrollment_id', [$unitEnrollmentId], new BelongsToCurrentOrganizationSchoolEnrollment],
+                ['class_id', ['id' => $this->schoolClass->id], new BelongsToCurrentOrganization(SchoolClass::class)],
+            ] as [$field, $value, $rule]) {
+                $this->assertTrue(Validator::make([$field => $value], [$field => [$rule]])->fails(), "{$field} com um array passou na regra.");
+            }
+        });
+
+        // Por HTTP: 422 (erro de sessão), nada gravado.
+        $before = $this->snapshot();
+        $this->actAs($this->head, $this->organization)->post('/reports', ['type' => 'student', 'class_id' => [$this->unit->id], 'enrollment_id' => [$unitEnrollmentId]])
+            ->assertInvalid(['class_id', 'enrollment_id']);
+        $this->assertSame($before, $this->snapshot());
     }
 
     private function grantHigher(): void

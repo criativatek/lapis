@@ -3,12 +3,14 @@
 namespace Tests\Feature\Database;
 
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\AssertsMysqlRejection;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\TestCase;
 use Throwable;
 
@@ -37,7 +39,7 @@ use Throwable;
  */
 class VouchersMysqlGuaranteesTest extends TestCase
 {
-    use AssertsMysqlRejection;
+    use AssertsMysqlRejection, KeepsScratchSchemaCurrent;
 
     private const DATABASE = 'lapis_founder_scratch';
 
@@ -299,6 +301,13 @@ class VouchersMysqlGuaranteesTest extends TestCase
 
         // Corre SEMPRE: numa base já migrada só entra o que estiver pendente —
         // as tabelas de vouchers, na primeira corrida depois desta fatia.
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
+        if ($this->scratch()->getSchemaBuilder()->hasTable('migrations') && ! $this->scratchSchemaIsCurrent($this->scratch())) {
+            $this->freshenScratchSchema('founder_scratch', 'VOUCHER_MYSQL_SCRATCH');
+
+            return;
+        }
+
         $this->artisan('migrate', ['--database' => 'founder_scratch', '--force' => true])->run();
     }
 

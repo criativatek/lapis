@@ -77,7 +77,7 @@ final class StudentListImport
         }
 
         return DB::transaction(function () use ($class, $teacher, $parsed, $columnRoles, $decisions, $operation, $fingerprint): array {
-            HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->first();
+            HigherEducationRegime::lockForClassIfPresent($class);
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             $marker = self::NOTE_PREFIX.$operation;

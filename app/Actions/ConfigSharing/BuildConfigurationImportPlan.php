@@ -32,7 +32,13 @@ final class BuildConfigurationImportPlan
         }
         foreach ($package['payload']['subjects'] as $data) {
             $existing = Subject::query()->where('code', $data['code'])->first();
-            $rows[] = $this->row('subject', $data['code'].' — '.$data['name'], $data, $existing, false, ['code']);
+            $row = $this->row('subject', $data['code'].' — '.$data['name'], $data, $existing, false, ['code']);
+            // O código é único na organização: se pertence a uma disciplina usada só por unidades do Ensino
+            // Superior, a escola não a reutiliza nem cria outra com o mesmo código — é um conflito (revisão #382).
+            if ($existing !== null && ! Subject::query()->forSchool()->whereKey($existing->getKey())->exists()) {
+                $row['status'] = 'conflict';
+            }
+            $rows[] = $row;
         }
         foreach ($package['payload']['scales'] as $data) {
             $existing = Scale::query()->whereNotNull('organization_id')->where('name', $data['name'])->first();
@@ -40,7 +46,7 @@ final class BuildConfigurationImportPlan
         }
         foreach ($package['payload']['assessment_profiles'] as $data) {
             $year = AcademicYear::query()->forSchool()->where('label', $data['academic_year_label'])->first();
-            $subject = Subject::query()->where('code', $data['subject_code'])->first();
+            $subject = Subject::query()->forSchool()->where('code', $data['subject_code'])->first();
             $candidates = $year && $subject ? AssessmentProfile::query()->with(['versions.scale', 'versions.domains.domain', 'gradeLevels'])->where('academic_year_id', $year->id)->where('subject_id', $subject->id)->where('name', $data['name'])->get() : collect();
             /** @var list<string> $wantedGradeLevels */
             $wantedGradeLevels = $data['grade_levels'];

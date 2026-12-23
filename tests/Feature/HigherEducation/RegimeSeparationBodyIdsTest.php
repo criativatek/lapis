@@ -100,7 +100,7 @@ class RegimeSeparationBodyIdsTest extends TestCase
      * @param  array<string, mixed>  $unitBody
      * @param  array<string, mixed>  $schoolBody
      */
-    private function bothWays(string $method, string $uri, string $key, array $unitBody, array $schoolBody): void
+    private function bothWays(string $method, string $uri, string $key, array $unitBody, array $schoolBody, ?int $refusalStatus = null): void
     {
         $before = $this->snapshot();
         DB::flushQueryLog();
@@ -108,7 +108,11 @@ class RegimeSeparationBodyIdsTest extends TestCase
         $refused = $this->actAs($this->teacher, $this->organization)->{$method}($uri, $unitBody);
         $writes = $this->writesSince();
         DB::disableQueryLog();
-        in_array($refused->getStatusCode(), [403, 404], true) ? $this->addToAssertionCount(1) : $refused->assertInvalid([$key]);
+        if ($refusalStatus !== null) {
+            $refused->assertStatus($refusalStatus);
+        } else {
+            in_array($refused->getStatusCode(), [403, 404], true) ? $this->addToAssertionCount(1) : $refused->assertInvalid([$key]);
+        }
         $this->assertSame($before, $this->snapshot(), "Nada pode ser gravado quando {$uri} recusa a UC.");
         $this->assertSame([], $writes, "{$uri} executou escritas ao recusar a UC (um UPDATE não muda contagens).");
 
@@ -142,7 +146,8 @@ class RegimeSeparationBodyIdsTest extends TestCase
     {
         $slot = fn (int $classId): array => ['class_id' => $classId, 'day_of_week' => 2, 'starts_at' => '10:00', 'ends_at' => '10:50'];
 
-        $this->bothWays('post', '/lesson-slots', 'class_id', $slot($this->unit->id), $slot($this->schoolClass->id));
+        // A autorização do pedido não encontra a UC entre as turmas da escola: 403, sempre (nunca um 404 ou um 422).
+        $this->bothWays('post', '/lesson-slots', 'class_id', $slot($this->unit->id), $slot($this->schoolClass->id), 403);
 
         $row = fn (int $classId): array => ['rows' => [['class_id' => $classId, 'day_of_week' => 2, 'starts_at' => '10:00', 'ends_at' => '10:50', 'include' => true]]];
         $this->bothWays('post', '/timetable-imports/confirm', 'rows.0.class_id', $row($this->unit->id), $row($this->schoolClass->id));

@@ -7,6 +7,8 @@ use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Models\EducationLevel;
 use App\Models\Enrollment;
+use App\Models\EvidenceKind;
+use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\Lesson;
 use App\Models\LessonStatus;
@@ -160,14 +162,24 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
                     continue;
                 }
 
-                foreach (array_intersect($route->methods(), $expectRefusal ? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] : ['GET']) as $method) {
+                foreach (array_intersect($route->methods(), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) as $method) {
                     Inertia::flushShared();
                     $uri = '/'.str_replace(['{class}', '{'.$parameter.'}'], [$class->ulid, (string) $model->getRouteKey()], $route->uri());
                     $before = $this->snapshot();
+                    // Na escola, cada pedido corre num savepoint desfeito a seguir: uma escrita (ou um DELETE) não
+                    // muda o modelo que as rotas seguintes usam.
+                    if (! $expectRefusal) {
+                        DB::beginTransaction();
+                    }
                     $status = $this->actAs($this->teacher, $this->organization)->call($method, $uri)->getStatusCode();
+                    if (! $expectRefusal) {
+                        DB::rollBack();
+                    }
                     $covered++;
 
-                    if ($expectRefusal && (! in_array($status, [403, 404], true) || $before !== $this->snapshot())) {
+                    // A recusa por regime é a da guarda `school-class`: 404, nunca um 403 por política ou por falta
+                    // de módulo, que passaria sem provar nada.
+                    if ($expectRefusal && ($status !== 404 || $before !== $this->snapshot())) {
                         $failures[] = "{$method} {$uri} → {$status}".($before !== $this->snapshot() ? ' (gravou)' : '');
                     }
 
@@ -178,7 +190,7 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
             }
         }
 
-        $this->assertGreaterThan($expectRefusal ? 30 : 15, $covered, 'A matriz de modelos ligados a turmas devia cobrir dezenas de operações.');
+        $this->assertGreaterThan(30, $covered, 'A matriz de modelos ligados a turmas devia cobrir dezenas de operações.');
 
         return $failures;
     }
@@ -193,6 +205,32 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     public function the_same_models_on_a_school_class_are_not_refused_by_the_regime(): void
     {
         $this->assertSame([], $this->sweepForged($this->schoolClass, false));
+    }
+
+    #[Test]
+    public function a_forged_pair_of_a_school_class_and_a_unit_enrolment_is_refused_too(): void
+    {
+        $record = fn (string $enrollmentClass): EvidenceRecord => $this->inTenant($this->organization, function () use ($enrollmentClass): EvidenceRecord {
+            $enrollmentId = Enrollment::query()->where('class_id', $enrollmentClass === 'unit' ? $this->unit->id : $this->schoolClass->id)->value('id');
+            $record = new EvidenceRecord;
+            $record->forceFill([
+                'class_id' => $this->schoolClass->id, 'enrollment_id' => $enrollmentId, 'occurred_at' => '2026-10-21 09:00:00',
+                'kind' => EvidenceKind::Note, 'description' => 'Registo fictício.', 'created_by' => $this->teacher->id,
+            ])->save();
+
+            return $record;
+        });
+
+        // Turma da escola, inscrição de uma UC: 404, e o registo fica.
+        $forged = $record('unit');
+        $before = $this->snapshot();
+        $this->actAs($this->teacher, $this->organization)->delete("/records/{$forged->ulid}")->assertNotFound();
+        $this->assertSame($before, $this->snapshot());
+
+        // O par coerente da escola continua a apagar-se.
+        $coherent = $record('school');
+        $this->actAs($this->teacher, $this->organization)->delete("/records/{$coherent->ulid}")->assertRedirect();
+        $this->inTenant($this->organization, fn () => $this->assertFalse(EvidenceRecord::query()->whereKey($coherent->id)->exists()));
     }
 
     #[Test]

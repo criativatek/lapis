@@ -57,6 +57,21 @@ class HigherEducationRegime extends Model
         ];
     }
 
+    /**
+     * Bloqueia (FOR UPDATE) o regime da unidade, se existir, pela chave primária: o id lê-se primeiro sem
+     * bloqueio, para que uma unidade ainda sem regime não deixe um bloqueio de intervalo (gap lock) no
+     * índice de `class_id`, que prenderia um `saveRegime` concorrente. Corre dentro da transação de quem
+     * chama, antes do bloqueio da turma (a ordem é sempre regime → turma).
+     */
+    public static function lockForClassIfPresent(SchoolClass $class): void
+    {
+        $regimeId = self::query()->where('class_id', $class->getKey())->value('id');
+
+        if ($regimeId !== null) {
+            self::query()->whereKey($regimeId)->lockForUpdate()->first();
+        }
+    }
+
     /** @return BelongsTo<SchoolClass, $this> */
     public function schoolClass(): BelongsTo
     {

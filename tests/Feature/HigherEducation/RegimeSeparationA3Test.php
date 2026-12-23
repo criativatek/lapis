@@ -61,6 +61,47 @@ class RegimeSeparationA3Test extends TestCase
     }
 
     #[Test]
+    public function a_package_subject_whose_code_belongs_to_a_higher_education_only_subject_is_a_conflict_and_never_linked(): void
+    {
+        [, $organization] = $this->personalAccount('Docente Teste A3 Disciplina');
+        $higher = $this->year($organization, '2026/2027 · Instituto Fictício', EducationLevel::Higher);
+
+        $this->inTenant($organization, function () use ($organization, $higher): void {
+            $higherSubject = Subject::factory()->recycle($organization)->create(['name' => 'Matemática', 'code' => 'MAT']);
+            SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $higher->id, 'subject_id' => $higherSubject->id, 'label' => 'UC Fictícia', 'grade_level' => null]);
+
+            $byType = collect(app(BuildConfigurationImportPlan::class)->handle($this->package())['rows'])->keyBy('type');
+            $this->assertSame('conflict', $byType['subject']['status']);
+            $this->assertSame('conflict', $byType['assessment_profile']['status']);
+
+            app(WriteConfigurationImport::class)->handle($this->package(), ['academic_year', 'subject', 'assessment_profile']);
+
+            // O ano da escola cria-se; o perfil não se liga à disciplina do superior, nem se cria outra «MAT».
+            $this->assertSame(0, AssessmentProfile::query()->where('subject_id', $higherSubject->id)->count());
+            $this->assertSame(0, AssessmentProfile::query()->count());
+            $this->assertSame(1, Subject::query()->where('code', 'MAT')->count());
+        });
+    }
+
+    #[Test]
+    public function a_package_subject_shared_with_the_school_is_still_reused(): void
+    {
+        [, $organization] = $this->personalAccount('Docente Teste A3 Disciplina Partilhada');
+        $school = $this->year($organization, '2025/2026', EducationLevel::School, '2025-09-01', '2026-07-31');
+
+        $this->inTenant($organization, function () use ($organization, $school): void {
+            $subject = Subject::factory()->recycle($organization)->create(['name' => 'Matemática', 'code' => 'MAT']);
+            SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $school->id, 'subject_id' => $subject->id, 'label' => 'Turma Fictícia']);
+
+            $byType = collect(app(BuildConfigurationImportPlan::class)->handle($this->package())['rows'])->keyBy('type');
+            $this->assertSame('existing', $byType['subject']['status']);
+
+            app(WriteConfigurationImport::class)->handle($this->package(), ['academic_year', 'subject', 'assessment_profile']);
+            $this->assertSame(1, AssessmentProfile::query()->where('subject_id', $subject->id)->count());
+        });
+    }
+
+    #[Test]
     public function a_package_year_matches_only_school_years(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Teste A3 Pré-visualização');
