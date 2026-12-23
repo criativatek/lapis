@@ -170,7 +170,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
 
     beforeEach(() => {
         inertia.put.mockReset();
-        window.localStorage.clear();
+        window.sessionStorage.clear();
     });
 
     afterEach(() => {
@@ -206,6 +206,22 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         wrapper.unmount();
     });
 
+    it('Alt+A não abre o editor sobre uma célula com texto inválido: o foco fica na célula', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        cell.focus();
+        cell.value = 'abc';
+        cell.dispatchEvent(new Event('input', { bubbles: true }));
+        await flushPromises();
+        cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inputOf()).toBeNull();
+        expect(document.activeElement).toBe(cell);
+        wrapper.unmount();
+    });
+
     it('Alt+A não interfere com as outras teclas: Enter continua a descer de linha', async () => {
         build();
         const first = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
@@ -227,13 +243,13 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await flushPromises();
         await typeInto('Chegou atrasado');
 
-        expect(JSON.parse(window.localStorage.getItem(draftKey)!).text).toBe('Chegou atrasado');
+        expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).text).toBe('Chegou atrasado');
         expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent).toContain('15 / 2000');
 
         document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flushPromises();
 
-        expect(window.localStorage.getItem(draftKey)).not.toBeNull();
+        expect(window.sessionStorage.getItem(draftKey)).not.toBeNull();
         expect(triggers(wrapper)[1].classes()).toContain('text-[#646C7E]');
         expect(triggers(wrapper)[1].attributes('aria-label')).toBe('Aluno 2 — rascunho de comentário por guardar');
 
@@ -247,7 +263,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await flushPromises();
 
         expect(inputOf().value).toBe('');
-        expect(window.localStorage.getItem(draftKey)).toBeNull();
+        expect(window.sessionStorage.getItem(draftKey)).toBeNull();
         wrapper.unmount();
     });
 
@@ -261,12 +277,12 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await triggers(wrapper)[1].trigger('click');
         await flushPromises();
         await typeInto('Nota nova');
-        expect(window.localStorage.getItem(draftKey)).not.toBeNull();
+        expect(window.sessionStorage.getItem(draftKey)).not.toBeNull();
 
         document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
         await flushPromises();
 
-        expect(window.localStorage.getItem(draftKey)).toBeNull();
+        expect(window.sessionStorage.getItem(draftKey)).toBeNull();
         wrapper.unmount();
     });
 

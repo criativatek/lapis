@@ -725,7 +725,8 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     if (event.altKey && event.code === 'KeyA' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
         const commentButton = commentButtons.get(student.enrollment_id);
 
-        if (commentButton) {
+        // Texto inválido prende o foco na célula (regra da grelha): o editor não abre por cima.
+        if (commentButton && !(key in invalidRaw)) {
             event.preventDefault();
             commentButton.openEditor(input);
         }

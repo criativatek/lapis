@@ -6,7 +6,7 @@ const url = '/instruments/i/students/e/comment';
 
 describe('useCommentDraft', () => {
     beforeEach(() => {
-        window.localStorage.clear();
+        window.sessionStorage.clear();
     });
 
     it('escreve e lê o rascunho sob a chave derivada do URL', () => {
@@ -15,14 +15,14 @@ describe('useCommentDraft', () => {
         draft.write('Texto novo', 'Texto gravado');
 
         expect(draft.read()).toBe('Texto novo');
-        expect(window.localStorage.getItem(`lapis:comment-draft:${url}`)).not.toBeNull();
+        expect(window.sessionStorage.getItem(`lapis:comment-draft:${url}`)).not.toBeNull();
         expect(commentDraftKey(url)).toBe(`lapis:comment-draft:${url}`);
     });
 
     it('guarda só o texto e uma data', () => {
         useCommentDraft(() => url).write('abc', null);
 
-        const stored = JSON.parse(window.localStorage.getItem(commentDraftKey(url))!);
+        const stored = JSON.parse(window.sessionStorage.getItem(commentDraftKey(url))!);
 
         expect(Object.keys(stored).sort()).toEqual(['savedAt', 'text']);
     });
@@ -55,7 +55,7 @@ describe('useCommentDraft', () => {
     });
 
     it('ignora valores corrompidos', () => {
-        window.localStorage.setItem(commentDraftKey(url), '{não é json');
+        window.sessionStorage.setItem(commentDraftKey(url), '{não é json');
 
         expect(useCommentDraft(() => url).read()).toBeNull();
     });

@@ -1,8 +1,11 @@
 /**
  * Rascunho local do comentário do professor sobre um aluno num elemento de
- * avaliação. Vive em localStorage, por URL do comentário (instrumento ×
+ * avaliação. Vive em sessionStorage, por URL do comentário (instrumento ×
  * inscrição), para que Esc, ×, clicar fora ou uma falha de rede não percam o
- * texto. Guarda apenas o texto e a data — nunca o nome do aluno.
+ * texto, incluindo ao recarregar. Não é localStorage de propósito: no servidor
+ * o comentário é cifrado, e num computador partilhado da escola o texto não
+ * deve sobreviver ao fecho do navegador. Guarda apenas o texto e a data —
+ * nunca o nome do aluno.
  */
 const KEY_PREFIX = 'lapis:comment-draft:';
 
@@ -18,7 +21,7 @@ export function commentDraftKey(url: string): string {
 export function useCommentDraft(getUrl: () => string) {
     function read(): string | null {
         try {
-            const raw = window.localStorage.getItem(commentDraftKey(getUrl()));
+            const raw = window.sessionStorage.getItem(commentDraftKey(getUrl()));
 
             if (raw === null) {
                 return null;
@@ -34,7 +37,7 @@ export function useCommentDraft(getUrl: () => string) {
 
     function clear(): void {
         try {
-            window.localStorage.removeItem(commentDraftKey(getUrl()));
+            window.sessionStorage.removeItem(commentDraftKey(getUrl()));
         } catch {
             // Armazenamento indisponível: o rascunho é uma rede de segurança, não um requisito.
         }
@@ -51,7 +54,7 @@ export function useCommentDraft(getUrl: () => string) {
         try {
             const stored: StoredCommentDraft = { text, savedAt: new Date().toISOString() };
 
-            window.localStorage.setItem(commentDraftKey(getUrl()), JSON.stringify(stored));
+            window.sessionStorage.setItem(commentDraftKey(getUrl()), JSON.stringify(stored));
         } catch {
             // Ver `clear`.
         }
