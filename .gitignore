@@ -90,6 +90,8 @@ credentials*.json
 service-account*.json
 # Dumps e cópias de bases de dados.
 *.sql
+# ...exceto o destino de `php artisan schema:dump`, que é versionável.
+!/database/schema/*.sql
 *.sql.gz
 *.sql.bz2
 *.sql.zst

@@ -54,7 +54,7 @@ Host <DEPLOY_HOST>
 ```
 
 Duas condições têm de estar satisfeitas para um deploy correr, e **as duas já
-falharam em produção**: a chave tem de estar em `<AUTHORIZED_KEYS>` (armadilha 6)
+falharam em produção**: a chave tem de estar em `~/.ssh/authorized_keys2` (armadilha 6)
 e o `<DEPLOY_USER>` tem de ser **dono** dos ficheiros da aplicação (armadilha 8).
 
 **Este documento não regista a versão em produção — deixou de conseguir.**
@@ -299,8 +299,8 @@ lição sobre `composer install` (armadilha 2) continua a valer.
    `authorized_keys` **na mesma**, com as mesmas três chaves de terceiros — 24
    segundos depois de a nossa chave ter funcionado. O nome partilhado não era a
    causa; o painel gere aquele ficheiro em qualquer utilizador SSH que conheça.
-   **Solução que resulta: um segundo ficheiro de chaves autorizadas (`<AUTHORIZED_KEYS>`, nome e caminho no runbook privado).** O `sshd` lê os dois
-   ficheiros (`AuthorizedKeysFile` com duas entradas),
+   **Solução que resulta: `~/.ssh/authorized_keys2`** (caminho completo no runbook privado, `<AUTHORIZED_KEYS>`). O `sshd` lê os dois
+   ficheiros (`AuthorizedKeysFile .ssh/authorized_keys .ssh/authorized_keys2`, o predefinido do OpenSSH),
    e o CloudPanel só gere o primeiro. Pôr lá a chave de deploy, com `600` e dono
    correto, e o acesso deixa de desaparecer:
    ```bash
