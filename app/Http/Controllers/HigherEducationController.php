@@ -45,7 +45,7 @@ class HigherEducationController extends Controller
 
         // «Unidades curriculares» é a vista do ano SELECIONADO: só esse ano, e não todos.
         if ($request->query('vista') === 'unidades') {
-            $selected = $context->resolve($request, $context->years())['year'];
+            $selected = $context->resolve($request, $context->years($request))['year'];
 
             if ($selected !== null) {
                 $years = array_values(array_filter($years, fn (array $year): bool => $year['ulid'] === $selected->ulid));

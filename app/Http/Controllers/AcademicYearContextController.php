@@ -22,12 +22,15 @@ class AcademicYearContextController extends Controller
             }
 
             $request->session()->put(HigherEducationContext::SESSION_KEY, $academic_year->getKey());
+            $request->session()->put(HigherEducationContext::LAST_CONTEXT_SESSION_KEY, HigherEducationContext::HIGHER);
 
             return to_route('higher-education.index');
         }
 
-        $request->session()->forget(HigherEducationContext::SESSION_KEY);
+        // Decisão de 23/12: escolher o ano da escola NÃO esquece o do superior — cada nível
+        // preserva o seu ano. O contexto mostrado passa a ser o da escola.
         $request->session()->put('academic_year_id', $academic_year->getKey());
+        $request->session()->put(HigherEducationContext::LAST_CONTEXT_SESSION_KEY, HigherEducationContext::SCHOOL);
 
         $routeName = $this->returnRouteName($request);
 
@@ -36,11 +39,12 @@ class AcademicYearContextController extends Controller
 
     /**
      * Sair do contexto do ensino superior: volta à escola, com o ano da escola que já estava
-     * selecionado. Não apaga nada — só esquece qual era o ano do superior em vista.
+     * selecionado. Não apaga nada — e, desde a decisão de 23/12, também não esquece o ano do
+     * superior: só regista que o último contexto mostrado é o da escola.
      */
     public function leaveHigherEducation(Request $request): RedirectResponse
     {
-        $request->session()->forget(HigherEducationContext::SESSION_KEY);
+        $request->session()->put(HigherEducationContext::LAST_CONTEXT_SESSION_KEY, HigherEducationContext::SCHOOL);
 
         return to_route('dashboard');
     }

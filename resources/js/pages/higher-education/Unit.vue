@@ -3103,10 +3103,8 @@ function printPage(): void {
                 <p class="font-semibold">
                     Documento de trabalho do docente — Ensino Superior
                 </p>
-                <p>
-                    Resultados calculados segundo as regras de avaliação
-                    configuradas. Sujeitos a validação pelo docente. Não
-                    substitui a pauta oficial da instituição.
+                <p data-test="pauta-notice">
+                    Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
                 </p>
             </div>
 

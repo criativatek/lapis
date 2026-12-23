@@ -132,8 +132,9 @@ describe('higher-education/Unit', () => {
     it('com regime abre nos resultados e mostra a faixa de simulação e decimais com vírgula', () => {
         const wrapper = mount(Unit, { props: base });
 
-        expect(wrapper.get('[data-test="simulation-banner"]').text()).toContain(
-            'Não substitui a pauta oficial da instituição',
+        // Decisão de 23/12: o aviso uniforme, texto exato.
+        expect(wrapper.get('[data-test="pauta-notice"]').text()).toBe(
+            'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.',
         );
         expect(wrapper.text()).toContain('9,50');
         expect(wrapper.text()).toContain('Aprovado — 10');

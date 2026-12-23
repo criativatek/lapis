@@ -58,18 +58,32 @@ class HandleInertiaRequests extends Middleware
         $hasOrganization = $currentOrganization->isResolved();
         $user = $request->user();
         $closureStatus = app(ClosureStatusPresenter::class);
-        $academicYears = $hasOrganization
-            ? AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get()
-            : collect();
-        $selectedAcademicYear = app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request);
-
-        // O contexto do ensino superior deriva do ano selecionado (não há «regime ativo»
-        // guardado). Sem a capacidade `higher_education` nada disto corre: as props partilhadas
-        // de uma conta só da escola ficam byte a byte como eram.
+        // O contexto (escola ou superior) e os anos, lidos SÓ quando uma prop os pede e uma vez
+        // por pedido (M8): `share()` corre em todos os pedidos — também nos POST e nos JSON, que
+        // não desenham nada —, e os anos letivos vêm de uma só consulta, partida por nível.
+        // O contexto é o da página (decisão de 23/12, ver HigherEducationContext). Sem a
+        // capacidade `higher_education` nada do superior corre: as props partilhadas de uma conta
+        // só da escola ficam byte a byte como eram.
         $higherEducation = app(HigherEducationContext::class);
-        $higherEducationYears = $user !== null && $hasOrganization && $higherEducation->isAvailable() ? $higherEducation->years() : null;
-        $higherEducationContext = $higherEducationYears === null ? null : $higherEducation->resolve($request, $higherEducationYears);
-        $inHigherEducation = $higherEducationContext !== null && $higherEducationContext['active'];
+        $higherEducationAvailable = $user !== null && $hasOrganization && $higherEducation->isAvailable();
+        $yearContext = null;
+        $context = function () use (&$yearContext, $request, $hasOrganization, $higherEducation, $higherEducationAvailable): array {
+            if ($yearContext !== null) {
+                return $yearContext;
+            }
+
+            $academicYears = $hasOrganization ? $higherEducation->schoolYears($request) : collect();
+            $higherEducationYears = $higherEducationAvailable ? $higherEducation->years($request) : null;
+            $resolved = $higherEducationYears === null ? null : $higherEducation->resolve($request, $higherEducationYears);
+
+            return $yearContext = [
+                'schoolYears' => $academicYears,
+                'selectedSchoolYear' => app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request),
+                'higherYears' => $higherEducationYears,
+                'higherYear' => $resolved['year'] ?? null,
+                'inHigher' => $resolved !== null && $resolved['active'],
+            ];
+        };
 
         // The class genuinely in view, when the matched route already bound
         // one — never re-resolved from a raw id, and never shown before the
@@ -207,7 +221,7 @@ class HandleInertiaRequests extends Middleware
             // Menu already filtered by entitlements, and the module keys the org
             // holds, so the client can gate presentation without re-deriving it.
             'nav' => fn () => $hasOrganization
-                ? app(NavigationBuilder::class)->forCurrentOrganization($inHigherEducation)
+                ? app(NavigationBuilder::class)->forCurrentOrganization($context()['inHigher'])
                 : ['sections' => [], 'footer' => []],
             // The two lists say different things and must stay apart: `modules`
             // is ALLOWED — full use, writes included — and every component
@@ -234,24 +248,27 @@ class HandleInertiaRequests extends Middleware
             // already sends its own `scope` (the period/accumulated toggle).
             // Under the old name the header silently lost its context on
             // exactly the page where switching class matters most.
-            'selectableAcademicYears' => fn () => $inHigherEducation
+            'selectableAcademicYears' => fn () => $context()['inHigher'] && $context()['higherYears'] !== null
                 // No contexto do superior o seletor lista os anos do superior — e só esses —, com a
                 // instituição ao lado (o nome do ano pode repetir-se entre instituições).
-                ? $higherEducation->selectorOptions($higherEducationYears, $higherEducationContext['year'])
+                ? $higherEducation->selectorOptions($context()['higherYears'], $context()['higherYear'])
                 : ($hasOrganization
-                ? $academicYears
+                ? $context()['schoolYears']
                     ->take(4)
                     ->map(fn (AcademicYear $academicYear): array => [
                         'ulid' => $academicYear->ulid,
                         'label' => $academicYear->label,
-                        'is_current' => $selectedAcademicYear !== null && $academicYear->is($selectedAcademicYear),
+                        'is_current' => $context()['selectedSchoolYear'] !== null && $academicYear->is($context()['selectedSchoolYear']),
                     ])
                     ->values()
                 : []),
             // O contexto do superior, só para quem tem a capacidade: sem ela a chave não existe.
-            ...($higherEducationContext === null ? [] : [
-                'higherEducation' => [
-                    'active' => $inHigherEducation,
+            // `common` diz ao cliente se a página é comum aos dois níveis (preserva a origem do
+            // separador, `resources/js/lib/workContext.ts`).
+            ...(! $higherEducationAvailable ? [] : [
+                'higherEducation' => fn (): array => [
+                    'active' => $context()['inHigher'],
+                    'common' => $higherEducation->isCommonPage($request),
                     'href' => route('higher-education.index'),
                 ],
             ]),
@@ -262,7 +279,7 @@ class HandleInertiaRequests extends Middleware
                 ? []
                 : ['classAccess' => fn (): ?array => ClassAccess::for($user, $viewedClass)]),
             'workContext' => fn () => [
-                'academicYear' => $inHigherEducation ? $higherEducationContext['year']?->label : $selectedAcademicYear?->label,
+                'academicYear' => $context()['inHigher'] ? $context()['higherYear']?->label : $context()['selectedSchoolYear']?->label,
                 'class' => $scopedClass === null ? null : [
                     'ulid' => $scopedClass->ulid,
                     'label' => $scopedClass->label,
