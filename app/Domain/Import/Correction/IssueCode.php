@@ -48,6 +48,9 @@ enum IssueCode: string
     /** This exact file has been used in an import before. */
     case DuplicateFile = 'duplicate_file';
 
+    /** The grid records a state («ausente»…) where the file carries a mark; the state is kept. */
+    case StateKept = 'state_kept';
+
     public function defaultSeverity(): IssueSeverity
     {
         return match ($this) {
@@ -61,6 +64,7 @@ enum IssueCode: string
             self::SourceTotalMismatch,
             self::NotApplicableStudent,
             self::ScoreConflict,
+            self::StateKept,
             self::DuplicateFile => IssueSeverity::Warning,
 
             self::StudentMissingFromSource,

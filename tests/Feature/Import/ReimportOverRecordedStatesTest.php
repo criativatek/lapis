@@ -160,14 +160,14 @@ class ReimportOverRecordedStatesTest extends CorrectionImportHttpTest
         $props = $response->viewData('page')['props'];
 
         $this->assertTrue($props['preview']['can_confirm']);
-        $kept = collect($props['preview']['issues'])->firstWhere('context.kind', 'kept_state');
+        $kept = collect($props['preview']['issues'])->firstWhere('code', IssueCode::StateKept->value);
         $this->assertNotNull($kept, 'A pré-visualização tem de dizer que os estados se mantêm.');
-        $this->assertSame(IssueCode::ScoreConflict->value, $kept['code']);
         $this->assertSame('warning', $kept['severity']);
         $this->assertSame(4, $kept['context']['cells']);
         $this->assertStringContainsString('4 células', $kept['message']);
         $this->assertStringContainsString('ausente', $kept['message']);
-        $this->assertStringContainsString('Mantém-se o estado registado', $kept['message']);
+        $this->assertStringContainsString('Mantêm-se os estados registados', $kept['message']);
+        $this->assertStringContainsString('limpe primeiro os estados na grelha', $kept['message']);
 
         // Mark conflicts are a different thing and are not inflated by states.
         $this->assertSame([], $props['conflicts']);
@@ -205,7 +205,7 @@ class ReimportOverRecordedStatesTest extends CorrectionImportHttpTest
         $this->associateByQuestion($import, $instrument, $items);
 
         $preview = $this->actingAs($this->teacher)->get("/imports/correction/{$import->ulid}")->viewData('page')['props']['preview'];
-        $this->assertNull(collect($preview['issues'])->firstWhere('context.kind', 'kept_state'));
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::StateKept->value));
 
         $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
 
@@ -264,14 +264,91 @@ class ReimportOverRecordedStatesTest extends CorrectionImportHttpTest
         $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
 
         $preview = $this->actingAs($this->teacher)->get("/imports/correction/{$import->ulid}")->assertOk()->viewData('page')['props']['preview'];
-        $kept = collect($preview['issues'])->firstWhere('context.kind', 'kept_state');
+        $kept = collect($preview['issues'])->firstWhere('code', IssueCode::StateKept->value);
         $this->assertNotNull($kept);
-        $this->assertStringContainsString('1 célula', $kept['message']);
+        $this->assertStringContainsString('1 célula tem um estado registado na grelha (ausente)', $kept['message']);
+        $this->assertStringContainsString('Mantém-se o estado registado', $kept['message']);
 
         $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
 
         $cells = $this->cells($target);
         $this->assertSame(['absent', null], $cells[$ana.':'.$itemId]);
         $this->assertSame(['assessed', '6.6000'], $cells[$bruno.':'.$itemId]);
+    }
+
+    #[Test]
+    public function annulled_and_under_review_cells_are_kept_and_a_mark_conflict_stays_separate(): void
+    {
+        [$instrument, $items] = $this->importedOnce();
+        [$ana, $bruno] = $this->enrollments;
+
+        // Ana: two decisions that are not marks. Bruno: a real mark conflict —
+        // 1 where the file says 2.
+        $this->record($instrument, [
+            [$ana, $items[0], 'annulled'],
+            [$ana, $items[1], 'under_review'],
+        ]);
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($instrument, $items, $bruno): void {
+            $current = StudentItemScore::where('instrument_item_id', $items[0])->where('enrollment_id', $bruno)->firstOrFail();
+            app(RecordScores::class)->save($instrument, [[
+                'enrollment_id' => $bruno, 'instrument_item_id' => $items[0], 'result_state' => 'assessed',
+                'points_earned' => 1, 'lock_version' => $current->lock_version,
+            ]], $this->teacher);
+        });
+        $before = $this->cells($instrument);
+        $versions = app(CurrentOrganization::class)->runFor($this->organization, fn (): array => StudentItemScore::where('instrument_id', $instrument->id)->pluck('lock_version', 'id')->all());
+
+        $import = $this->uploadAgain();
+        $this->associateByQuestion($import, $instrument, $items);
+
+        $props = $this->actingAs($this->teacher)->get("/imports/correction/{$import->ulid}")->assertOk()->viewData('page')['props'];
+        $kept = collect($props['preview']['issues'])->firstWhere('code', IssueCode::StateKept->value);
+        $this->assertSame(2, $kept['context']['cells']);
+        $this->assertStringContainsString('anulado', $kept['message']);
+        $this->assertStringContainsString('em revisão', $kept['message']);
+        $this->assertCount(1, $props['conflicts'], 'O conflito de nota conta-se à parte.');
+        $this->assertSame($bruno, $props['conflicts'][0]['enrollment_id']);
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        $this->assertSame($before, $this->cells($instrument));
+        $this->assertSame($versions, app(CurrentOrganization::class)->runFor($this->organization, fn (): array => StudentItemScore::where('instrument_id', $instrument->id)->pluck('lock_version', 'id')->all()), 'Células mantidas não são reescritas.');
+    }
+
+    #[Test]
+    public function a_mark_given_as_a_level_is_not_called_a_state(): void
+    {
+        [$instrument, $items] = $this->importedOnce();
+        [$ana] = $this->enrollments;
+
+        // «Avaliado» by a level of the scale: points_earned NULL, scale_level_id
+        // set — a mark, not a state. Written directly; the CHECK allows it.
+        $levelId = (int) DB::table('scale_levels')->value('id');
+        app(CurrentOrganization::class)->runFor($this->organization, fn () => StudentItemScore::where('instrument_item_id', $items[0])->where('enrollment_id', $ana)->delete());
+        DB::table('student_item_scores')->insert([
+            'organization_id' => $this->organization->id,
+            'instrument_id' => $instrument->id,
+            'instrument_item_id' => $items[0],
+            'enrollment_id' => $ana,
+            'result_state' => 'assessed',
+            'points_earned' => null,
+            'scale_level_id' => $levelId,
+            'lock_version' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $import = $this->uploadAgain();
+        $this->associateByQuestion($import, $instrument, $items);
+
+        $preview = $this->actingAs($this->teacher)->get("/imports/correction/{$import->ulid}")->assertOk()->viewData('page')['props']['preview'];
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::StateKept->value));
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        $row = DB::table('student_item_scores')->where('instrument_item_id', $items[0])->where('enrollment_id', $ana)->first();
+        $this->assertSame('assessed', $row->result_state);
+        $this->assertNull($row->points_earned);
+        $this->assertSame($levelId, (int) $row->scale_level_id, 'O nível não pode ser apagado em silêncio.');
     }
 }

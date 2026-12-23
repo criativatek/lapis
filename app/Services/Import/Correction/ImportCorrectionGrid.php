@@ -222,8 +222,10 @@ class ImportCorrectionGrid
     {
         $mapping = ImportMapping::fromArray($import->mapping_snapshot);
 
-        if ($mapping->createsInstrument() || $mapping->instrumentId === null) {
-            return []; // A new instrument holds no state to keep.
+        // A new instrument holds no state to keep; results per section can only
+        // create one (guardGroups refuses the rest).
+        if ($mapping->createsInstrument() || $mapping->instrumentId === null || $mapping->importsGroupResults()) {
+            return [];
         }
 
         $instrument = Instrument::find($mapping->instrumentId);
@@ -233,9 +235,17 @@ class ImportCorrectionGrid
             return [];
         }
 
-        $this->cells(CanonicalCorrectionGridSnapshot::rehydrate($snapshot), $mapping, $instrument);
+        $grid = CanonicalCorrectionGridSnapshot::rehydrate($snapshot);
+        $this->cells($grid, $mapping, $instrument);
 
-        return $this->keptStates;
+        // Rows of students who no longer attend are left out for a reason of
+        // their own (E09) — the same filter confirm() applies.
+        $blocked = array_column($this->blockedStudents->for($this->matchedEnrollments($grid, $mapping), $instrument->applied_on), 'enrollment_id');
+
+        return array_values(array_filter(
+            $this->keptStates,
+            fn (array $cell): bool => ! in_array($cell['enrollment_id'], $blocked, true),
+        ));
     }
 
     /**
@@ -1025,7 +1035,9 @@ class ImportCorrectionGrid
             return false;
         }
 
-        if ($current['points_earned'] === null) {
+        // A STATE, not a mark. «Avaliado» with no points is a mark too — one
+        // given as a level of the scale — and is kept as a mark conflict is.
+        if ($current['points_earned'] === null && $current['result_state'] !== ResultState::Assessed->value) {
             $this->keptStates[] = [
                 'enrollment_id' => $enrollmentId,
                 'instrument_item_id' => $itemId,

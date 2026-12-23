@@ -907,14 +907,14 @@ class BuildImportPreview
         }
 
         return [ImportIssue::make(
-            IssueCode::ScoreConflict,
+            IssueCode::StateKept,
             trans_choice(
-                '{1}1 célula tem um estado registado na grelha (:states) e o ficheiro traz uma classificação. Mantém-se o estado registado.'
-                    .'|[2,*]:count células têm um estado registado na grelha (:states) e o ficheiro traz uma classificação. Mantém-se o estado registado.',
+                '{1}1 célula tem um estado registado na grelha (:states) e o ficheiro traz uma nota. Mantém-se o estado registado. Para importar a nota, limpe primeiro o estado na grelha e volte a importar.'
+                    .'|[2,*]:count células têm um estado registado na grelha (:states) e o ficheiro traz uma nota. Mantêm-se os estados registados. Para importar as notas, limpe primeiro os estados na grelha e volte a importar.',
                 count($kept),
                 ['count' => count($kept), 'states' => implode(', ', $states)],
             ),
-            ['cells' => count($kept), 'kind' => 'kept_state'],
+            ['cells' => count($kept)],
         )->toArray()];
     }
 
