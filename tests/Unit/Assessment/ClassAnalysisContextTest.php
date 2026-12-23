@@ -269,4 +269,37 @@ class ClassAnalysisContextTest extends TestCase
         $this->assertArrayNotHasKey('Ano de escolaridade', $context->fields());
         $this->assertArrayHasKey('Disciplina', $context->fields());
     }
+
+    /**
+     * EQUIVALENCE, BYTE FOR BYTE. Two classes that differ only in what a free
+     * domain name or a free subject name says produce the same payload: nothing
+     * in the request tells an unusual name from a sensitive one.
+     */
+    #[Test]
+    public function free_domain_and_subject_names_leave_no_trace_and_give_the_same_payload(): void
+    {
+        $render = function (string $domain, string $subject): string {
+            $statistics = $this->statistics();
+            $statistics['domain_statistics'][0]['label'] = $domain;
+
+            return ClassAnalysisContext::build($statistics, $subject, '7.º')->toPayload(new AiPayloadSanitizer)->text;
+        };
+
+        $sensitive = $render('Apoio psicopedagógico', 'Apoio tutorial específico');
+        $ordinary = $render('Escrita criativa', 'Oficina de escrita');
+
+        $this->assertSame($ordinary, $sensitive);
+        $this->assertStringNotContainsString('Apoio', $sensitive);
+        $this->assertStringNotContainsString('Disciplina', $sensitive);
+        $this->assertStringContainsString('Domínio 1', $sensitive);
+    }
+
+    #[Test]
+    public function a_standard_subject_travels_with_its_standard_spelling(): void
+    {
+        $payload = ClassAnalysisContext::build($this->statistics(), '  fisica e quimica a ', '10.º')
+            ->toPayload(new AiPayloadSanitizer)->text;
+
+        $this->assertStringContainsString('Disciplina: Física e Química A', $payload);
+    }
 }

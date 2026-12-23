@@ -4,8 +4,10 @@ namespace App\Services\Reporting\Writing;
 
 use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
+use App\Models\Domain;
 use App\Models\Report;
 use App\Models\ReportSection;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
@@ -17,8 +19,10 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Services\Reporting\ReportCapabilities;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\FreeTextGuard;
 use App\Support\Privacy\SensitiveFreeTextRefused;
+use App\Support\Privacy\SubjectLabels;
 
 /**
  * «Aperfeiçoar redação» (§1, §4).
@@ -150,7 +154,7 @@ class ReportWritingAssistant
 
         $key = SectionKey::tryFrom($section->key);
 
-        if ($key === null || ! SectionCatalogue::isRewritable($key)) {
+        if ($key === null || ! SectionCatalogue::isRewritableIn($report->type, $key)) {
             return false;
         }
 
@@ -196,6 +200,14 @@ class ReportWritingAssistant
         // figure, and must come back intact for the answer to be accepted.
         $properNouns = $this->freeText->forRewrite($pseudonymised, $names->partsIn($pseudonymised));
 
+        // THE SAME RULE AS EVERY STRUCTURED CONTEXT: a domain or subject name the
+        // organization typed, and that is not a standard designation
+        // (`DomainLabels`, `SubjectLabels`), does not travel. Here it leaves as a
+        // marker — like a figure, and like a name this application does not know —
+        // and comes back exactly as written. «Plano de acompanhamento» and
+        // «Escrita criativa» produce the same request.
+        $properNouns = $this->byLength([...$this->freeLabelsIn($pseudonymised), ...$properNouns]);
+
         $facts = ProtectedFacts::extract($pseudonymised, $properNouns);
 
         // Asserted rather than assumed, on what actually leaves: the text with
@@ -225,10 +237,6 @@ class ReportWritingAssistant
             instruction: WritingPrompt::for($mode),
             content: $payload,
             promptVersion: WritingPrompt::VERSION,
-            // Which section of which report this was, as a hash — so repeated
-            // attempts at the same paragraph are recognisable in
-            // `ai_usage_events` without the events carrying the paragraph.
-            subjectHash: hash('sha256', $report->ulid.'|'.$section->ulid.'|'.$mode->value),
         ), $author);
 
         $normalised = $this->guard->normalise($answer->text, $payload->text);
@@ -341,5 +349,53 @@ class ReportWritingAssistant
                 'output_hash' => hash('sha256', $saved),
             ],
         );
+    }
+
+    /**
+     * The organization's domain and subject names that are NOT standard
+     * designations and appear in this text — in each spelling a composer may
+     * have used (as typed, and in lower case mid-sentence).
+     *
+     * @return list<string>
+     */
+    protected function freeLabelsIn(string $text): array
+    {
+        $names = [
+            ...Domain::query()->pluck('name')->filter(fn (mixed $name): bool => is_string($name) && ! DomainLabels::isStandard($name))->all(),
+            ...Subject::query()->pluck('name')->filter(fn (mixed $name): bool => is_string($name) && ! SubjectLabels::isStandard($name))->all(),
+        ];
+
+        $found = [];
+
+        foreach ($names as $name) {
+            $name = trim((string) $name);
+
+            if ($name === '') {
+                continue;
+            }
+
+            foreach ([$name, mb_strtolower($name)] as $spelling) {
+                if (str_contains($text, $spelling)) {
+                    $found[] = $spelling;
+                }
+            }
+        }
+
+        return array_values(array_unique($found));
+    }
+
+    /**
+     * Longest first, so a name that contains another is taken whole.
+     *
+     * @param  list<string>  $words
+     * @return list<string>
+     */
+    protected function byLength(array $words): array
+    {
+        $words = array_values(array_unique($words));
+
+        usort($words, fn (string $left, string $right): int => mb_strlen($right) <=> mb_strlen($left));
+
+        return $words;
     }
 }
