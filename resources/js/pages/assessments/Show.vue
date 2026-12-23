@@ -161,7 +161,18 @@ const stateBadgeClass: Record<string, string> = {
             </div>
         </div>
 
-        <EmptyState v-if="students.length === 0" title="Nenhum aluno aplicável a esta avaliação." />
+        <!-- A ação que resolve já está no topo («Abrir grelha de correção»):
+             o vazio explica a causa e aponta para ela, sem segunda cor forte. -->
+        <EmptyState
+            v-if="students.length === 0"
+            title="Nenhum aluno aplicável a esta avaliação."
+            :description="
+                nonApplicableStudents.length
+                    ? 'Os alunos da turma estão marcados como não aplicáveis (lista abaixo). Para corrigir algum deles, use «Abrir grelha de correção», acima.'
+                    : 'A turma não tem alunos inscritos para este elemento. Quando houver alunos inscritos na turma, aparecem aqui para corrigir.'
+            "
+            data-test="students-empty"
+        />
 
         <TableShell v-else>
             <template #head>
@@ -169,7 +180,7 @@ const stateBadgeClass: Record<string, string> = {
                     <th class="px-4 py-2.5 font-medium">Aluno</th>
                     <th class="px-4 py-2.5 font-medium">Estado</th>
                     <th class="px-4 py-2.5 font-medium">Resultado</th>
-                    <th class="px-4 py-2.5 font-medium"></th>
+                    <th class="px-4 py-2.5 font-medium"><span class="sr-only">Ação</span></th>
                 </tr>
             </template>
             <template #body>

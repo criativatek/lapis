@@ -57,6 +57,9 @@ watch([type, status, classId], () => {
 
 const hasFilters = computed(() => type.value !== '' || status.value !== '' || classId.value !== '');
 
+// Nenhum relatório e nenhum filtro: não há lista a filtrar, só o primeiro passo.
+const isEmptyAtAll = computed(() => props.reports.length === 0 && !hasFilters.value);
+
 function clearFilters() {
     type.value = '';
     status.value = '';
@@ -80,13 +83,30 @@ function formatDate(value: string): string {
                 description="Documentos que descrevem o que os dados dizem — escritos pelo Lapispro, decididos por si."
             />
 
-            <Button v-if="availableTypes.length > 0" as-child>
+            <!-- Sem nenhum relatório, a ação principal vive no vazio, logo abaixo. -->
+            <Button v-if="availableTypes.length > 0 && !isEmptyAtAll" as-child>
                 <Link href="/reports/novo">
                     <Plus class="size-4" />
                     Novo relatório
                 </Link>
             </Button>
         </div>
+
+        <!-- O vazio primeiro (antes dos cartões e dos filtros): diz o que é um
+             relatório e dá o passo seguinte, sem obrigar a descer a página. -->
+        <EmptyState
+            v-if="isEmptyAtAll"
+            title="Ainda não criou nenhum relatório."
+            description="Um relatório parte dos dados que já existem (resultados, classificações atribuídas, registos) e escreve-os em frases para rever e editar antes de exportar."
+            :icon="FileText"
+            data-test="reports-empty"
+        >
+            <template v-if="availableTypes.length > 0" #action>
+                <Button as-child class="min-h-11 md:min-h-9">
+                    <Link href="/reports/novo"><Plus class="size-4" /> Novo relatório</Link>
+                </Button>
+            </template>
+        </EmptyState>
 
         <Link
             href="/reports/modelos"
@@ -161,7 +181,8 @@ function formatDate(value: string): string {
              Um segundo cartão daqui para lá seria uma segunda porta para o
              mesmo sítio — e a navegação canónica só tem uma. -->
 
-        <div class="flex flex-wrap items-end gap-3">
+        <!-- Filtrar uma lista vazia não leva a lado nenhum. -->
+        <div v-if="!isEmptyAtAll" class="flex flex-wrap items-end gap-3">
             <label class="grid gap-1 text-sm">
                 <span class="text-xs font-medium text-muted-foreground">Tipo</span>
                 <NativeSelect v-model="type">
@@ -192,21 +213,22 @@ function formatDate(value: string): string {
                 </NativeSelect>
             </label>
 
-            <Button v-if="hasFilters" variant="ghost" size="sm" @click="clearFilters">Limpar</Button>
+            <Button v-if="hasFilters" variant="ghost" size="sm" class="min-h-11 md:min-h-8" @click="clearFilters">Limpar</Button>
         </div>
 
         <EmptyState
-            v-if="reports.length === 0"
-            :title="hasFilters ? 'Nenhum relatório corresponde a estes filtros.' : 'Ainda não criou nenhum relatório.'"
-            :description="
-                !hasFilters
-                    ? 'Um relatório parte dos dados que já tem — resultados, classificações atribuídas, registos — e escreve-os em frases que pode rever e editar antes de exportar.'
-                    : undefined
-            "
+            v-if="reports.length === 0 && hasFilters"
+            title="Nenhum relatório corresponde a estes filtros."
+            description="Altere ou limpe os filtros para voltar a ver todos os relatórios."
             :icon="FileText"
-        />
+            data-test="reports-filtered-empty"
+        >
+            <template #action>
+                <Button variant="outline" class="min-h-11 md:min-h-9" @click="clearFilters">Limpar filtros</Button>
+            </template>
+        </EmptyState>
 
-        <ul v-else class="divide-y divide-border overflow-hidden rounded-lg border border-border">
+        <ul v-else-if="reports.length > 0" class="divide-y divide-border overflow-hidden rounded-lg border border-border">
             <li v-for="report in reports" :key="report.ulid">
                 <Link
                     :href="`/reports/${report.ulid}`"
@@ -216,7 +238,7 @@ function formatDate(value: string): string {
                         <span class="flex flex-wrap items-center gap-2">
                             <span class="font-medium">{{ report.title }}</span>
                             <span
-                                class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                                class="rounded-full px-2 py-0.5 text-xs font-medium"
                                 :class="
                                     report.status === 'finalized'
                                         ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'

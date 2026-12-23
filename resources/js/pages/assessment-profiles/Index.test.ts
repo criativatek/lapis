@@ -232,3 +232,47 @@ describe('Perfis de avaliação — lista', () => {
         );
     });
 });
+
+describe('Perfis de avaliação — vazio e erros com solução', () => {
+    it('sem perfis, diz o que são e oferece «Criar perfil» como única ação principal', () => {
+        const wrapper = mountIndex(true, []);
+
+        const empty = wrapper.get('[data-test="profiles-empty"]');
+        expect(empty.text()).toContain('Ainda não criou nenhum perfil de avaliação.');
+        expect(empty.text()).toContain('domínios e as ponderações usados nas turmas');
+        expect(empty.get('a[href="/assessment-profiles/create"]').text()).toContain('Criar perfil');
+        expect(wrapper.findAll('a[href="/assessment-profiles/create"]')).toHaveLength(1);
+    });
+
+    it('sem perfis e só a consultar, explica quem os cria e não oferece a ação', () => {
+        const wrapper = mountIndex(false, []);
+
+        const empty = wrapper.get('[data-test="profiles-empty"]');
+        expect(empty.text()).toContain('São criados por quem gere a organização.');
+        expect(wrapper.find('a[href="/assessment-profiles/create"]').exists()).toBe(false);
+    });
+
+    it('mostra o erro de «Tornar disponível» com o passo que o resolve', () => {
+        mocks.errors.activation = 'A soma das ponderações dos domínios tem de ser 100%. Total atual: 90%.';
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="activation-error"]');
+        expect(error.text()).toContain('Total atual: 90%.');
+        expect(error.text()).toContain('Abra o perfil em «Editar»');
+
+        delete mocks.errors.activation;
+    });
+
+    it('mostra o erro de arquivar com o passo seguinte', () => {
+        mocks.errors.archive = 'Este perfil já está arquivado.';
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="archive-error"]');
+        expect(error.text()).toContain('Este perfil já está arquivado.');
+        expect(error.text()).toContain('Recarregue a página');
+
+        delete mocks.errors.archive;
+    });
+});

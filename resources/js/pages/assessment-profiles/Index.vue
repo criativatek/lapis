@@ -5,6 +5,7 @@ import {
     ArchiveRestore,
     CalendarCheck,
     CheckCircle2,
+    ClipboardCheck,
     Copy,
     Eye,
     History,
@@ -133,7 +134,8 @@ function destroy(profile: Profile): void {
                 title="Perfis de Avaliação"
                 description="Como cada disciplina e ano são avaliados."
             />
-            <Button v-if="canManage" as-child>
+            <!-- Sem perfis, a ação principal vive no vazio: uma só cor forte. -->
+            <Button v-if="canManage && profiles.length > 0" as-child>
                 <Link href="/assessment-profiles/create"
                     ><Plus class="size-4" /> Novo perfil</Link
                 >
@@ -142,12 +144,19 @@ function destroy(profile: Profile): void {
 
         <EmptyState
             v-if="profiles.length === 0"
-            title="Ainda não tem perfis de avaliação. Crie o primeiro para definir domínios e ponderações."
+            title="Ainda não criou nenhum perfil de avaliação."
+            :description="
+                canManage
+                    ? 'Os perfis definem os domínios e as ponderações usados nas turmas.'
+                    : 'Os perfis definem os domínios e as ponderações usados nas turmas. São criados por quem gere a organização.'
+            "
+            :icon="ClipboardCheck"
+            data-test="profiles-empty"
         >
             <template v-if="canManage" #action>
-                <Button as-child>
+                <Button as-child class="min-h-11 md:min-h-9">
                     <Link href="/assessment-profiles/create"
-                        ><Plus class="size-4" /> Criar o primeiro perfil</Link
+                        ><Plus class="size-4" /> Criar perfil</Link
                     >
                 </Button>
             </template>
@@ -169,7 +178,30 @@ function destroy(profile: Profile): void {
             </Button>
         </div>
 
-        <InputError :message="errors.archive" />
+        <!-- O erro diz o que falhou (servidor) e o passo que o resolve (aqui).
+             «activation» vinha do servidor mas não aparecia em lado nenhum. -->
+        <div
+            v-if="errors.activation"
+            class="space-y-1"
+            data-test="activation-error"
+        >
+            <InputError :message="errors.activation" />
+            <p class="text-sm text-muted-foreground">
+                Abra o perfil em «Editar», corrija os domínios ou as ponderações
+                e volte a tentar «Tornar disponível».
+            </p>
+        </div>
+        <div
+            v-if="errors.archive"
+            class="space-y-1"
+            data-test="archive-error"
+        >
+            <InputError :message="errors.archive" />
+            <p class="text-sm text-muted-foreground">
+                Nada foi alterado. Recarregue a página para ver o estado atual
+                do perfil e tente novamente.
+            </p>
+        </div>
 
         <ul
             v-if="activeProfiles.length > 0"

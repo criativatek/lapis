@@ -25,7 +25,9 @@ type StudentRow = {
     action_label: string;
 };
 
-function mountPage(status = 'in_correction', students: StudentRow[] = []) {
+type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
+
+function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApplicableStudents: NonApplicableRow[] = []) {
     const wrapper = mount(Show, {
         props: {
             instrument: {
@@ -41,7 +43,7 @@ function mountPage(status = 'in_correction', students: StudentRow[] = []) {
             },
             summary: { applicable: students.length, completed: 0, pending: students.length, absent: 0, under_review: 0 },
             students,
-            nonApplicableStudents: [],
+            nonApplicableStudents,
             items: [],
             scores: [],
             scaleBands: [],
@@ -90,5 +92,21 @@ describe('assessments/Show — ações do cabeçalho', () => {
         expect(wrapper.find('a[href="/instruments/01INSTRUMENT/edit"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Editar elemento de avaliação');
         expect(wrapper.find('a[href="/instruments/01INSTRUMENT?from=assessments"]').exists()).toBe(true);
+    });
+});
+
+describe('assessments/Show — o vazio explica a causa', () => {
+    it('sem alunos inscritos, diz que aparecem quando houver inscrições', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.get('[data-test="students-empty"]').text()).toContain('A turma não tem alunos inscritos para este elemento.');
+    });
+
+    it('com todos não aplicáveis, aponta para a grelha de correção', () => {
+        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 9, name: 'Aluno Fictício', photo_url: null, class_number: 3 }]);
+
+        const empty = wrapper.get('[data-test="students-empty"]');
+        expect(empty.text()).toContain('marcados como não aplicáveis');
+        expect(empty.text()).toContain('«Abrir grelha de correção»');
     });
 });
