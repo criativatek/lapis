@@ -45,14 +45,18 @@ class EnsureSchoolClass
 
     private function belongsToHigherEducationClass(Model $model): bool
     {
-        $classId = $model->getAttribute('class_id');
+        // A turma própria e a da inscrição contam as duas: um par incoerente (turma da escola com a inscrição
+        // de uma UC, só possível com dados forjados ou importados) também é recusado.
+        $classIds = array_filter([$model->getAttribute('class_id')], fn (mixed $id): bool => $id !== null);
 
-        if ($classId === null && $model->getAttribute('enrollment_id') !== null) {
-            $classId = Enrollment::query()->whereKey($model->getAttribute('enrollment_id'))->value('class_id');
+        if ($model->getAttribute('enrollment_id') !== null) {
+            $classIds[] = Enrollment::query()->whereKey($model->getAttribute('enrollment_id'))->value('class_id');
         }
 
-        return $classId !== null && SchoolClass::query()
-            ->whereKey($classId)
+        $classIds = array_values(array_filter($classIds, fn (mixed $id): bool => $id !== null));
+
+        return $classIds !== [] && SchoolClass::query()
+            ->whereKey($classIds)
             ->whereNotIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'))
             ->exists();
     }
