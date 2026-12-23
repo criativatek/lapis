@@ -103,6 +103,6 @@ class InsertLessonRequest extends FormRequest
             return null;
         }
 
-        return $this->resolvedClass = SchoolClass::query()->where('ulid', $ulid)->first();
+        return $this->resolvedClass = SchoolClass::query()->inSchool()->where('ulid', $ulid)->first();
     }
 }

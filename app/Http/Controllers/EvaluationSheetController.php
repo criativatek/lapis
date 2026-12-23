@@ -53,6 +53,7 @@ class EvaluationSheetController extends Controller
     {
         $classes = ClassPickerList::ordered(
             SchoolClass::query()
+                ->inSchool()
                 ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
                 ->with(['subject', 'academicYear'])
                 ->get(),

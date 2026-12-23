@@ -1,0 +1,801 @@
+<script setup lang="ts">
+/**
+ * Importar estudantes por colar uma lista (Ensino Superior).
+ *
+ * O percurso: colar → reconhecer as colunas → pré-visualizar → ver conflitos e
+ * duplicados → confirmar. TUDO O QUE É DECISÃO VEM DO SERVIDOR: o ecrã não
+ * classifica nada, só mostra a pré-visualização e envia as escolhas do docente.
+ * A confirmação é reclassificada pelo servidor; se o estado mudou entretanto,
+ * recusa (409) e devolve a pré-visualização atual, que passa a ser a mostrada.
+ *
+ * O TEXTO COLADO vive só neste componente e é reenviado em cada pedido: o
+ * servidor não o guarda em lado nenhum.
+ */
+import { computed, nextTick, ref } from 'vue';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { Textarea } from '@/components/ui/textarea';
+
+type ColumnRole = 'name' | 'number' | 'ignore';
+type Decision = '' | 'associate' | 'other' | 'same';
+
+type PreviewRow = {
+    line_number: number;
+    name: string;
+    number: string | null;
+    category: string;
+    reason: string;
+    action:
+        'create_student' | 'associate_existing' | 'none' | 'pending_decision';
+    needs_decision: boolean;
+    related_lines: number[];
+    match: {
+        source: 'enrolled' | 'record';
+        reference: string | null;
+        name: string;
+        number: string | null;
+    } | null;
+    warnings: string[];
+};
+
+type Preview = {
+    columns: {
+        delimiter: string;
+        has_header: boolean;
+        header_cells: string[] | null;
+        count: number;
+        roles: ColumnRole[];
+        requires_confirmation: boolean;
+        sample_rows: string[][];
+    };
+    rows: PreviewRow[];
+    counts_by_category: Record<string, number>;
+    to_enroll_count: number;
+    pending_decision_count: number;
+    can_confirm: boolean;
+    fingerprint: string;
+};
+
+export type StudentListImportResult = {
+    enrolled: number;
+    created: number;
+    associated: number;
+    already_applied: boolean;
+};
+
+const props = defineProps<{
+    /** O ulid da unidade curricular (turma do Ensino Superior) onde se inscreve. */
+    classUlid: string;
+}>();
+
+const emit = defineEmits<{
+    /** A inscrição foi confirmada (também quando é repetida e nada se duplica). */
+    (event: 'imported', result: StudentListImportResult): void;
+    /** O docente desistiu. */
+    (event: 'cancel'): void;
+}>();
+
+const MAX_ROWS = 500;
+
+const categoryLabels: Record<string, string> = {
+    new: 'Nova inscrição',
+    homonym_new: 'Nova (homónimo)',
+    association_pending: 'Ficha existente',
+    conflict: 'Conflito',
+    possible_duplicate: 'Possível duplicado',
+    already_enrolled: 'Já inscrito',
+    repetition: 'Repetida na lista',
+    invalid: 'Linha inválida',
+};
+
+const categoryClasses: Record<string, string> = {
+    new: 'bg-emerald-100 text-emerald-900',
+    homonym_new: 'bg-emerald-100 text-emerald-900',
+    association_pending: 'bg-amber-100 text-amber-900',
+    possible_duplicate: 'bg-amber-100 text-amber-900',
+    conflict: 'bg-red-100 text-red-900',
+    invalid: 'bg-red-100 text-red-900',
+    already_enrolled: 'bg-slate-100 text-slate-800',
+    repetition: 'bg-slate-100 text-slate-800',
+};
+
+const roleLabels: Record<ColumnRole, string> = {
+    name: 'Nome',
+    number: 'Número',
+    ignore: 'Ignorar',
+};
+
+const text = ref('');
+const preview = ref<Preview | null>(null);
+const loading = ref(false);
+const confirming = ref(false);
+const failure = ref<string | null>(null);
+const notice = ref<string | null>(null);
+const success = ref<StudentListImportResult | null>(null);
+
+/** Só vai no pedido depois de o docente mexer nas colunas. */
+const confirmedRoles = ref<ColumnRole[] | null>(null);
+const roles = ref<ColumnRole[]>([]);
+const firstRowIsHeader = ref<boolean | null>(null);
+const decisions = ref<Record<number, Decision>>({});
+const operation = ref(newOperationId());
+const statusRegion = ref<HTMLElement | null>(null);
+const failureRegion = ref<HTMLElement | null>(null);
+
+const idPrefix = `student-list-${Math.random().toString(36).slice(2, 8)}`;
+
+const toEnroll = computed(() => preview.value?.to_enroll_count ?? 0);
+const canConfirm = computed(
+    () =>
+        preview.value !== null &&
+        preview.value.can_confirm &&
+        !loading.value &&
+        !confirming.value &&
+        toEnroll.value > 0,
+);
+const needsColumnConfirmation = computed(
+    () => preview.value?.columns.requires_confirmation === true,
+);
+
+const summary = computed(() => {
+    if (preview.value === null) {
+        return '';
+    }
+
+    const parts = [
+        `${preview.value.rows.length} linhas lidas`,
+        `${toEnroll.value} a inscrever`,
+    ];
+
+    if (preview.value.pending_decision_count > 0) {
+        parts.push(
+            `${preview.value.pending_decision_count} a aguardar a sua decisão (ficam de fora enquanto não decidir)`,
+        );
+    }
+
+    const blocked =
+        (preview.value.counts_by_category.conflict ?? 0) +
+        (preview.value.counts_by_category.invalid ?? 0);
+
+    if (blocked > 0) {
+        parts.push(`${blocked} com conflito ou inválidas (não são inscritas)`);
+    }
+
+    return `${parts.join('; ')}.`;
+});
+
+/** Identificador da operação (ULID): o servidor usa-o para não duplicar um pedido repetido. */
+function newOperationId(): string {
+    const alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+    let time = Date.now();
+    let timePart = '';
+
+    for (let index = 0; index < 10; index++) {
+        timePart = alphabet[time % 32] + timePart;
+        time = Math.floor(time / 32);
+    }
+
+    const random = new Uint8Array(16);
+    crypto.getRandomValues(random);
+
+    return (
+        timePart + Array.from(random, (value) => alphabet[value % 32]).join('')
+    );
+}
+
+function headers(): Record<string, string> {
+    return {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'X-XSRF-TOKEN': decodeURIComponent(
+            document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '',
+        ),
+    };
+}
+
+function payload(): Record<string, unknown> {
+    const chosen: Record<string, Record<string, boolean>> = {};
+
+    for (const [line, decision] of Object.entries(decisions.value)) {
+        if (decision === 'associate') {
+            chosen[line] = { confirm_association: true };
+        } else if (decision === 'other') {
+            chosen[line] = { is_other_person: true };
+        } else if (decision === 'same') {
+            chosen[line] = { is_same_enrolled: true };
+        }
+    }
+
+    return {
+        text: text.value,
+        column_roles: confirmedRoles.value,
+        first_row_is_header: firstRowIsHeader.value,
+        decisions: chosen,
+    };
+}
+
+function baseUrl(): string {
+    return `/superior/unidades/${props.classUlid}/estudantes/lista`;
+}
+
+function firstError(
+    body: { message?: string; errors?: Record<string, string[]> } | null,
+): string {
+    const errors = body?.errors ? Object.values(body.errors).flat() : [];
+
+    return (
+        errors[0] ??
+        body?.message ??
+        'Não foi possível ler a lista. Tente outra vez.'
+    );
+}
+
+/** Demasiados pedidos seguidos (429): a mensagem do servidor viria em inglês. */
+const TOO_MANY_REQUESTS_MESSAGE =
+    'Demasiados pedidos seguidos. Aguarde um momento e tente outra vez: a pré-visualização e as suas decisões mantêm-se.';
+
+function failureMessage(
+    status: number,
+    body: { message?: string; errors?: Record<string, string[]> } | null,
+): string {
+    return status === 429 ? TOO_MANY_REQUESTS_MESSAGE : firstError(body);
+}
+
+async function announceFailure(message: string): Promise<void> {
+    failure.value = message;
+    await nextTick();
+    failureRegion.value?.focus();
+}
+
+function applyPreview(next: Preview): void {
+    preview.value = next;
+    roles.value = [...next.columns.roles];
+    operation.value = newOperationId();
+}
+
+/**
+ * Pede a pré-visualização ao servidor. Devolve falso se falhar: aí a pré-visualização que já
+ * estava (a do mesmo texto — um texto novo anula-a em `onTextChanged`) e as decisões ficam,
+ * e quem chamou desfaz a alteração que a pediu.
+ */
+async function loadPreview(): Promise<boolean> {
+    failure.value = null;
+    notice.value = null;
+    success.value = null;
+
+    if (text.value.trim() === '') {
+        preview.value = null;
+        await announceFailure('Cole primeiro a lista de estudantes.');
+
+        return false;
+    }
+
+    loading.value = true;
+
+    try {
+        const response = await fetch(`${baseUrl()}/pre-visualizar`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: headers(),
+            body: JSON.stringify(payload()),
+        });
+        const body = await response.json().catch(() => null);
+
+        if (!response.ok) {
+            await announceFailure(failureMessage(response.status, body));
+
+            return false;
+        }
+
+        applyPreview(body as Preview);
+
+        return true;
+    } catch {
+        await announceFailure(
+            'Não foi possível ler a lista. Verifique a ligação e tente outra vez.',
+        );
+
+        return false;
+    } finally {
+        loading.value = false;
+    }
+}
+
+/** Aplica uma alteração e pede a pré-visualização; se o pedido falhar, a alteração é desfeita. */
+async function changeAndPreview(change: () => void): Promise<boolean> {
+    const before = {
+        roles: [...roles.value],
+        confirmedRoles:
+            confirmedRoles.value === null ? null : [...confirmedRoles.value],
+        firstRowIsHeader: firstRowIsHeader.value,
+        decisions: { ...decisions.value },
+    };
+
+    change();
+
+    if (!(await loadPreview())) {
+        roles.value = before.roles;
+        confirmedRoles.value = before.confirmedRoles;
+        firstRowIsHeader.value = before.firstRowIsHeader;
+        decisions.value = before.decisions;
+
+        return false;
+    }
+
+    return true;
+}
+
+function onTextChanged(): void {
+    // Texto novo = lista nova: as colunas e as decisões antigas já não valem.
+    confirmedRoles.value = null;
+    firstRowIsHeader.value = null;
+    decisions.value = {};
+    preview.value = null;
+    success.value = null;
+}
+
+async function onPaste(): Promise<void> {
+    // O texto colado só chega ao modelo depois do evento.
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    if (text.value.trim() !== '') {
+        onTextChanged();
+        await loadPreview();
+    }
+}
+
+async function changeRole(index: number, role: string): Promise<void> {
+    await changeAndPreview(() => {
+        const next = [...roles.value];
+        next[index] = role as ColumnRole;
+        roles.value = next;
+        confirmedRoles.value = next;
+    });
+}
+
+async function confirmColumns(): Promise<void> {
+    await changeAndPreview(() => {
+        confirmedRoles.value = [...roles.value];
+    });
+}
+
+async function changeHeader(event: Event): Promise<void> {
+    const box = event.target as HTMLInputElement;
+    const checked = box.checked;
+    const applied = await changeAndPreview(() => {
+        firstRowIsHeader.value = checked;
+        // Mudar o cabeçalho muda as colunas: as propostas voltam a ser as do servidor.
+        confirmedRoles.value = null;
+    });
+
+    // A caixa nativa já mudou: desfeita a alteração, o ecrã tem de voltar ao valor anterior.
+    if (!applied) {
+        box.checked = !checked;
+    }
+}
+
+async function decide(
+    line: number,
+    decision: Decision,
+    event?: Event,
+): Promise<void> {
+    const applied = await changeAndPreview(() => {
+        decisions.value = { ...decisions.value, [line]: decision };
+    });
+
+    // O rádio nativo já ficou marcado: desfeita a decisão, o ecrã tem de o mostrar.
+    if (!applied && event?.target instanceof HTMLInputElement) {
+        event.target.checked = false;
+    }
+}
+
+async function confirm(): Promise<void> {
+    if (!canConfirm.value || preview.value === null) {
+        return;
+    }
+
+    failure.value = null;
+    confirming.value = true;
+
+    try {
+        const response = await fetch(baseUrl(), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: headers(),
+            body: JSON.stringify({
+                ...payload(),
+                operation: operation.value,
+                fingerprint: preview.value.fingerprint,
+            }),
+        });
+        const body = await response.json().catch(() => null);
+
+        if (response.status === 409 && body?.preview) {
+            applyPreview(body.preview as Preview);
+            notice.value =
+                body.message ??
+                'A situação mudou. Reveja a pré-visualização atualizada.';
+            await nextTick();
+            statusRegion.value?.focus();
+
+            return;
+        }
+
+        if (!response.ok) {
+            await announceFailure(failureMessage(response.status, body));
+
+            return;
+        }
+
+        const result = body as StudentListImportResult;
+        success.value = result;
+        preview.value = null;
+        text.value = '';
+        decisions.value = {};
+        confirmedRoles.value = null;
+        firstRowIsHeader.value = null;
+        emit('imported', result);
+    } catch {
+        // O mesmo identificador de operação é reenviado: se o pedido chegou, não duplica.
+        await announceFailure(
+            'Não foi possível confirmar. Verifique a ligação e tente outra vez; nada fica duplicado.',
+        );
+    } finally {
+        confirming.value = false;
+    }
+}
+
+function decisionOptions(
+    row: PreviewRow,
+): { value: Decision; label: string }[] {
+    if (row.category === 'association_pending') {
+        return [
+            {
+                value: 'associate',
+                label: 'É a mesma pessoa: usar a ficha existente',
+            },
+        ];
+    }
+
+    if (row.category !== 'possible_duplicate') {
+        return [];
+    }
+
+    return row.match?.source === 'record'
+        ? [
+              {
+                  value: 'associate',
+                  label: 'É a mesma pessoa: usar a ficha existente',
+              },
+              { value: 'other', label: 'É outra pessoa: criar ficha nova' },
+          ]
+        : [
+              { value: 'same', label: 'É o mesmo estudante já inscrito' },
+              { value: 'other', label: 'É outra pessoa: inscrever' },
+          ];
+}
+
+function actionLabel(row: PreviewRow): string {
+    switch (row.action) {
+        case 'create_student':
+            return 'Criar ficha e inscrever';
+        case 'associate_existing':
+            return 'Inscrever a ficha existente';
+        case 'pending_decision':
+            return 'Aguarda a sua decisão';
+        default:
+            return 'Não inscrever';
+    }
+}
+
+function columnExample(index: number): string {
+    const sample = preview.value?.columns.sample_rows[0]?.[index] ?? '';
+    const header = preview.value?.columns.has_header
+        ? preview.value.columns.header_cells?.[index]
+        : null;
+
+    return header ? `«${header}»` : sample !== '' ? `ex.: «${sample}»` : '';
+}
+</script>
+
+<template>
+    <section
+        class="space-y-4"
+        aria-labelledby="student-list-title"
+        data-test="student-list-import"
+    >
+        <div>
+            <h3 id="student-list-title" class="text-base font-semibold">
+                Inscrever estudantes por lista
+            </h3>
+            <p :id="`${idPrefix}-help`" class="text-sm text-muted-foreground">
+                Copie a lista do Excel (ou de outra tabela), com o nome e, se
+                tiver, o número de cada estudante, e cole-a abaixo. Até
+                {{ MAX_ROWS }} linhas. Nada é inscrito antes de confirmar.
+            </p>
+        </div>
+
+        <div class="space-y-2">
+            <Label :for="`${idPrefix}-text`">Lista colada</Label>
+            <Textarea
+                :id="`${idPrefix}-text`"
+                v-model="text"
+                rows="6"
+                class="font-mono"
+                :aria-describedby="`${idPrefix}-help`"
+                :aria-invalid="
+                    failure !== null && preview === null ? 'true' : undefined
+                "
+                data-test="student-list-text"
+                @input="onTextChanged"
+                @paste="onPaste"
+            />
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    type="button"
+                    :disabled="loading || text.trim() === ''"
+                    data-test="student-list-preview"
+                    @click="loadPreview"
+                >
+                    {{ loading ? 'A ler…' : 'Pré-visualizar' }}
+                </Button>
+                <Button type="button" variant="ghost" @click="emit('cancel')"
+                    >Cancelar</Button
+                >
+            </div>
+        </div>
+
+        <p
+            v-if="failure"
+            ref="failureRegion"
+            role="alert"
+            tabindex="-1"
+            class="rounded-md border border-red-300 bg-red-50 p-3 text-sm text-red-900"
+            data-test="student-list-failure"
+        >
+            {{ failure }}
+        </p>
+
+        <p
+            v-if="success"
+            role="status"
+            class="rounded-md border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900"
+            data-test="student-list-success"
+        >
+            <template v-if="success.already_applied"
+                >Esta operação já tinha sido feita:
+                {{ success.enrolled }} inscritos, nada foi duplicado.</template
+            >
+            <template v-else-if="success.enrolled === 0"
+                >Nenhum estudante novo para inscrever.</template
+            >
+            <template v-else>
+                {{ success.enrolled }}
+                {{
+                    success.enrolled === 1
+                        ? 'estudante inscrito'
+                        : 'estudantes inscritos'
+                }}
+                ({{ success.created }}
+                {{ success.created === 1 ? 'ficha nova' : 'fichas novas' }},
+                {{ success.associated }}
+                {{
+                    success.associated === 1
+                        ? 'ficha existente'
+                        : 'fichas existentes'
+                }}).
+            </template>
+        </p>
+
+        <template v-if="preview">
+            <div
+                ref="statusRegion"
+                tabindex="-1"
+                role="status"
+                aria-live="polite"
+                class="space-y-2"
+                data-test="student-list-summary"
+            >
+                <p
+                    v-if="notice"
+                    class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                    data-test="student-list-notice"
+                >
+                    {{ notice }}
+                </p>
+                <p class="text-sm font-medium">{{ summary }}</p>
+            </div>
+
+            <fieldset
+                class="space-y-3 rounded-md border p-3"
+                data-test="student-list-columns"
+            >
+                <legend class="px-1 text-sm font-medium">Colunas</legend>
+                <p
+                    v-if="needsColumnConfirmation"
+                    class="text-sm text-amber-900"
+                    data-test="student-list-columns-required"
+                >
+                    Não foi possível reconhecer as colunas com segurança.
+                    Indique qual é o nome e qual é o número (se existir) e
+                    confirme.
+                </p>
+                <div class="flex items-center gap-2">
+                    <input
+                        :id="`${idPrefix}-header`"
+                        type="checkbox"
+                        class="size-4"
+                        :checked="preview.columns.has_header"
+                        :disabled="loading"
+                        data-test="student-list-header"
+                        @change="changeHeader"
+                    />
+                    <Label :for="`${idPrefix}-header`"
+                        >A primeira linha é o cabeçalho</Label
+                    >
+                </div>
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div
+                        v-for="(role, index) in roles"
+                        :key="index"
+                        class="space-y-1"
+                    >
+                        <Label :for="`${idPrefix}-col-${index}`">
+                            Coluna {{ index + 1 }}
+                            <span class="font-normal text-muted-foreground">{{
+                                columnExample(index)
+                            }}</span>
+                        </Label>
+                        <NativeSelect
+                            :id="`${idPrefix}-col-${index}`"
+                            :model-value="role"
+                            :disabled="loading"
+                            :data-test="`student-list-col-${index}`"
+                            @update:model-value="
+                                (value) => changeRole(index, String(value))
+                            "
+                        >
+                            <option
+                                v-for="(label, value) in roleLabels"
+                                :key="value"
+                                :value="value"
+                            >
+                                {{ label }}
+                            </option>
+                        </NativeSelect>
+                    </div>
+                </div>
+                <Button
+                    v-if="needsColumnConfirmation"
+                    type="button"
+                    variant="secondary"
+                    :disabled="loading"
+                    data-test="student-list-confirm-columns"
+                    @click="confirmColumns"
+                >
+                    Confirmar colunas
+                </Button>
+            </fieldset>
+
+            <div v-if="!needsColumnConfirmation" class="overflow-x-auto">
+                <table class="w-full text-sm" data-test="student-list-rows">
+                    <caption class="sr-only">
+                        Pré-visualização da lista: cada linha com a sua situação
+                        e o motivo.
+                    </caption>
+                    <thead>
+                        <tr class="border-b text-left">
+                            <th scope="col" class="px-2 py-1">Linha</th>
+                            <th scope="col" class="px-2 py-1">Nome</th>
+                            <th scope="col" class="px-2 py-1">Número</th>
+                            <th scope="col" class="px-2 py-1">Situação</th>
+                            <th scope="col" class="px-2 py-1">Decisão</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr
+                            v-for="row in preview.rows"
+                            :key="row.line_number"
+                            class="border-b align-top"
+                            :data-line="row.line_number"
+                        >
+                            <td class="px-2 py-1 tabular-nums">
+                                {{ row.line_number }}
+                            </td>
+                            <td class="px-2 py-1">{{ row.name || '—' }}</td>
+                            <td class="px-2 py-1">{{ row.number ?? '—' }}</td>
+                            <td class="px-2 py-1">
+                                <span
+                                    class="inline-block rounded px-1.5 py-0.5 text-xs font-medium"
+                                    :class="categoryClasses[row.category]"
+                                >
+                                    {{
+                                        categoryLabels[row.category] ??
+                                        row.category
+                                    }}
+                                </span>
+                                <p class="mt-1 text-muted-foreground">
+                                    {{ row.reason }}
+                                </p>
+                                <p
+                                    v-for="warning in row.warnings"
+                                    :key="warning"
+                                    class="mt-1 text-amber-900"
+                                >
+                                    {{ warning }}
+                                </p>
+                            </td>
+                            <td class="px-2 py-1">
+                                <fieldset
+                                    v-if="decisionOptions(row).length > 0"
+                                    class="space-y-1"
+                                >
+                                    <legend class="sr-only">
+                                        Decisão para a linha
+                                        {{ row.line_number }} ({{ row.name }})
+                                    </legend>
+                                    <label
+                                        v-for="option in decisionOptions(row)"
+                                        :key="option.value"
+                                        class="flex items-start gap-2"
+                                    >
+                                        <input
+                                            type="radio"
+                                            class="mt-1"
+                                            :name="`${idPrefix}-decision-${row.line_number}`"
+                                            :checked="
+                                                (decisions[row.line_number] ??
+                                                    '') === option.value
+                                            "
+                                            :disabled="loading"
+                                            @change="
+                                                decide(
+                                                    row.line_number,
+                                                    option.value,
+                                                    $event,
+                                                )
+                                            "
+                                        />
+                                        <span>{{ option.label }}</span>
+                                    </label>
+                                    <button
+                                        v-if="
+                                            (decisions[row.line_number] ??
+                                                '') !== ''
+                                        "
+                                        type="button"
+                                        class="text-xs underline"
+                                        @click="decide(row.line_number, '')"
+                                    >
+                                        Limpar decisão
+                                    </button>
+                                </fieldset>
+                                <span v-else>{{ actionLabel(row) }}</span>
+                                <p
+                                    v-if="decisionOptions(row).length > 0"
+                                    class="mt-1 text-xs text-muted-foreground"
+                                >
+                                    {{ actionLabel(row) }}
+                                </p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    :disabled="!canConfirm"
+                    data-test="student-list-confirm"
+                    @click="confirm"
+                >
+                    {{ confirming ? 'A inscrever…' : `Inscrever ${toEnroll}` }}
+                </Button>
+            </div>
+        </template>
+    </section>
+</template>
