@@ -252,6 +252,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2027-01-12');
         $moved = $this->record($ana, EvidenceKind::Lateness, '2026-10-05');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2027-01-20 10:00:00', 'Europe/Lisbon'));
         $this->putRecord($moved, ['occurred_at' => '2027-01-13', 'description' => 'Chegou depois do toque.'])->assertRedirect();
 
         $this->assertNull($this->caseFor($ana, 'lateness'));
@@ -265,6 +267,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2026-12-10');
         $this->record($ana, EvidenceKind::Lateness, '2026-12-11');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2027-01-20 10:00:00', 'Europe/Lisbon'));
         $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2027-01-05'])->assertRedirect();
 
         $this->assertSame(0, $this->alertCount());
@@ -277,6 +281,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2026-12-21');
         $this->record($ana, EvidenceKind::Lateness, '2026-12-22');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2026-12-23 18:00:00', 'Europe/Lisbon'));
         $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-12-23'])->assertRedirect();
 
         $this->assertSame(0, $this->alertCount());

@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -703,6 +704,8 @@ class EvidenceRecordTest extends TestCase
         $this->postRecord($classUlid, [
             'kind' => 'note', 'description' => 'Nota de turma.', 'occurred_at' => '2026-11-01',
         ])->assertRedirect();
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do 2.º semestre começar.
+        $this->travelTo(Carbon::parse('2027-03-15 12:00:00'));
         $this->postRecord($classUlid, [
             'kind' => 'note', 'description' => 'Nota do 2.º semestre.', 'occurred_at' => '2027-03-01',
         ])->assertRedirect();
