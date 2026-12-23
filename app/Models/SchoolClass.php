@@ -90,7 +90,16 @@ class SchoolClass extends Model
      */
     public function scopeCountingTowardsLimit(Builder $query): Builder
     {
-        return $query->whereIn('status', [ClassStatus::Preparation, ClassStatus::Active]);
+        // Decisão específica do piloto do Ensino Superior (23/12), não comercial: as unidades
+        // curriculares não consomem o limite de turmas da escola. Não altera planos nem preços.
+        // Sem o âmbito da organização na subconsulta: `Limits::usageFor()` conta fora do tenant,
+        // e um id de ano é único entre organizações — só se pergunta o nível.
+        return $query
+            ->whereIn('status', [ClassStatus::Preparation, ClassStatus::Active])
+            ->whereNotIn(
+                $query->qualifyColumn('academic_year_id'),
+                AcademicYear::query()->withoutGlobalScopes()->where('education_level', EducationLevel::Higher)->select('id'),
+            );
     }
 
     /**
@@ -125,6 +134,18 @@ class SchoolClass extends Model
         return $query->whereHas('teachers', fn ($teachers) => $teachers
             ->whereKey($teacher->getKey())
             ->where('class_teachers.role', '!=', 'observer'));
+    }
+
+    /**
+     * Só as turmas do básico e secundário: uma unidade curricular do ensino superior
+     * (turma de um ano letivo `higher`) nunca entra numa lista ou seletor da escola.
+     *
+     * @param  Builder<SchoolClass>  $query
+     * @return Builder<SchoolClass>
+     */
+    public function scopeInSchool(Builder $query): Builder
+    {
+        return $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'));
     }
 
     /**

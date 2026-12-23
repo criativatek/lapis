@@ -99,11 +99,12 @@ class AccompanimentController extends Controller
         // Uma consulta para as turmas de todos, e outra para saber em que alunos
         // o utilizador leciona: nada por linha.
         $enrollments = $studentIds === [] ? collect() : Enrollment::query()
+            ->inSchool()
             ->whereIn('student_id', $studentIds)
             ->with('schoolClass.academicYear')
             ->get()
             ->groupBy('student_id');
-        $taught = SchoolClass::query()->taughtBy($user)->pluck('id')->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($user)->pluck('id')->all();
 
         // O próximo apoio de cada aluno, com discrição (incremento D): duas consultas para todos.
         $nextSupports = $this->supportSlice->plannedMany(
@@ -189,6 +190,7 @@ class AccompanimentController extends Controller
         $this->authorizeCreation($user, $organization);
 
         $classes = SchoolClass::query()
+            ->inSchool()
             ->when(! $institutional, fn (Builder $query) => $query->taughtBy($user))
             ->with(['subject', 'academicYear'])
             ->get()
@@ -236,7 +238,7 @@ class AccompanimentController extends Controller
             'canCreateStudent' => ! $institutional,
             'responsibilities' => AccompanimentResponsibility::options(),
             'today' => $organization->today()->toDateString(),
-            'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->orderByDesc('starts_on')->get(), $request)),
+            'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(), $request)),
             'area' => $this->areaFor($user, $organization),
         ]);
     }

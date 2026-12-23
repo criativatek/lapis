@@ -34,7 +34,7 @@ class AssessmentController extends Controller
 
         // O ano letivo escolhido no chip é o contexto da lista, como em «Turmas»: por omissão só
         // os elementos desse ano; `?ano=todos` mostra todos. Sem ano resolvido não há nada a filtrar.
-        $selectedYear = $resolveYear->forRequest(AcademicYear::query()->get(), $request);
+        $selectedYear = $resolveYear->forRequest(AcademicYear::query()->forSchool()->get(), $request);
         $yearId = $selectedYear !== null && $request->query('ano') !== 'todos' ? (int) $selectedYear->getKey() : null;
         $showAllYears = $yearId === null;
 
@@ -44,7 +44,7 @@ class AssessmentController extends Controller
         $requestedClass = $request->query('turma');
 
         if (is_string($requestedClass) && preg_match('/^[0-9a-z]{26}$/i', $requestedClass) === 1) {
-            $label = SchoolClass::query()->taughtBy($this->user())->where('ulid', $requestedClass)->value('label');
+            $label = SchoolClass::query()->taughtBy($this->user())->inSchool()->where('ulid', $requestedClass)->value('label');
             $classFilter = $label === null ? null : ['ulid' => $requestedClass, 'label' => (string) $label];
         }
 
@@ -123,7 +123,7 @@ class AssessmentController extends Controller
         // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas,
         // e, com um ano em vista, só as desse ano.
         return SchoolClass::query()
-            ->writtenBy($teacher)
+            ->writtenBy($teacher)->inSchool()
             ->notArchived()
             ->when($academicYearId !== null, fn ($query) => $query->where('academic_year_id', $academicYearId))
             ->orderBy('label')

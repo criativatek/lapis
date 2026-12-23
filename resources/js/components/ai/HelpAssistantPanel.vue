@@ -76,6 +76,11 @@ watch(() => props.error, (value) => {
  * state the Core adds later.
  */
 const unavailableMessage = computed(() => {
+    // Decisão de 23/12: sem assistente no contexto do Ensino Superior.
+    if (props.ai.reason === 'higher_education') {
+        return 'O Assistente Lapispro não está disponível na área do Ensino Superior. Os artigos do Centro de Ajuda continuam disponíveis.';
+    }
+
     if (props.ai.reason === 'plan') {
         return 'O Assistente Lapispro não está incluído no plano desta organização. Os artigos do Centro de Ajuda continuam disponíveis.';
     }

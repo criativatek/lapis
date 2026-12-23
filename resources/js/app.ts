@@ -6,6 +6,7 @@ import { initializeFlashToast } from '@/lib/flashToast';
 import { startHistoryRestorationTracking } from '@/lib/historyRestoration';
 import { initializeHttpErrorDialog } from '@/lib/httpErrorDialog';
 import { installPopstateGate } from '@/lib/popstateGate';
+import { installWorkContextHeader } from '@/lib/workContext';
 
 // ANTES do Inertia: quem trava o «voltar» do browser (a guarda de alterações por guardar) tem
 // de ouvir o `popstate` primeiro, e no `window` a ordem é a do registo.
@@ -38,3 +39,7 @@ startDiagnostics();
 // Regista as reposições do histórico («Atrás», bfcache) desde o arranque, mesmo que o
 // chunk da página só chegue depois: o painel usa-o para revalidar as pendências.
 startHistoryRestorationTracking();
+
+// O contexto de origem deste separador (escola ou superior) segue em todas as visitas, para
+// que uma página comum (Configurações, Ajuda, Suporte) o preserve — ver lib/workContext.ts.
+installWorkContextHeader();
