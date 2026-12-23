@@ -43,7 +43,7 @@ class SupportMysqlGuaranteesTest extends TestCase
 {
     use AssertsMysqlRejection;
 
-    private const DATABASE = 'lapis_founder_scratch';
+    private const DATABASE = 'lapis_support_scratch';
 
     protected function setUp(): void
     {

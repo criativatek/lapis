@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.3] — 2026-12-23
+
+> **Só infraestrutura de CI (#388).** Sem alterações à aplicação, sem migrações e sem publicação necessária.
+
+### Infraestrutura (CI)
+- **PHPUnit em 4 processos (paratest).** Os três testes que escrevem com nome fixo na árvore do repositório
+  (BuildPackage, ReleaseCheck, SsrBundleFreshness) correm à parte, em série. Os dois grupos são complementares e correm
+  os mesmos 12 355 testes, com o mesmo estado um a um, comparado por JUnit.
+- **Job `static` sem base de dados:** ESLint, vue-tsc, Pint, Larastan e, pela primeira vez, o **Vitest**. O job `ci`
+  mantém o MySQL 9.7, as suites scratch, o `migrate:fresh` e o rollback.
+- **`concurrency`:** fora da main, uma execução nova da mesma PR cancela a anterior. Na main, nada é cancelado.
+- **Testes:** `TestCase::currentSchema()` limita o `Schema::getTables()` à base da própria ligação. No MySQL, sem
+  schema, percorria todas as bases do servidor e bloqueava no DDL dos outros processos. Nenhuma asserção mudou.
+  Os testes MySQL de Support e Vouchers passam a ter bases scratch próprias.
+- **Duração medida:** cerca de 35 a 44 min, contra uma mediana de 81 min. Custo: 0 €.
+
 ## [0.330.2] — 2026-12-23
 
 > **Follow-up da 0.330.1, privacidade da IA (#392).** Sete achados baixos da revisão independente. A IA continua

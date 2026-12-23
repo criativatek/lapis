@@ -24,6 +24,7 @@
         "smalot/pdfparser": "^2.12"
     },
     "require-dev": {
+        "brianium/paratest": "^7.20",
         "fakerphp/faker": "^1.24",
         "larastan/larastan": "^3.9",
         "laravel/pail": "^1.2.5",
@@ -70,6 +71,26 @@
             "npm run lint:check",
             "npm run types:check",
             "@test"
+        ],
+        "ci:parallel": [
+            "Composer\\Config::disableProcessTimeout",
+            "@ci:static",
+            "@test:parallel"
+        ],
+        "ci:static": [
+            "Composer\\Config::disableProcessTimeout",
+            "npm run lint:check",
+            "npm run types:check",
+            "npm run test:unit",
+            "@php artisan config:clear --ansi",
+            "@lint:check",
+            "@types:check"
+        ],
+        "test:parallel": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan config:clear --ansi",
+            "@php artisan test --parallel --processes=4 --exclude-group=serial",
+            "@php artisan test --group=serial"
         ],
         "types:check": [
             "phpstan analyse --memory-limit=1G"
