@@ -109,6 +109,10 @@ class LessonController extends Controller implements HasMiddleware
             'calendar_conflict' => $this->calendarConflict($lesson, $this->user($request)),
             'lesson' => [
                 'ulid' => $lesson->ulid,
+                // Q6: a entrada para os registos a partir da aula — só com o módulo e quando quem
+                // vê pode escrever registos nesta turma. O destino volta a perguntar tudo.
+                'can_register_records' => $this->entitlements->allows('records')
+                    && Gate::forUser($this->user($request))->allows('writeRecords', $lesson->schoolClass),
                 'starts_at' => $lesson->starts_at->toIso8601String(),
                 'ends_at' => $lesson->ends_at?->toIso8601String(),
                 'status' => $lesson->status->value,

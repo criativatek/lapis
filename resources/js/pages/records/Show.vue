@@ -40,7 +40,8 @@ type EvidenceRecordRow = {
     occurred_at: string;
 };
 
-type Kind = { value: string; label: string; group: string; group_label: string };
+/** `description_optional`: o tipo já diz o que aconteceu (Q2) — escrever é só para acrescentar. */
+type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean };
 
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
@@ -58,6 +59,8 @@ const props = defineProps<{
     editingRecordMissing?: boolean;
     /** Where «Voltar à consulta» goes — filters, page and open case intact. */
     backUrl?: string | null;
+    /** Q6: a aula de onde o professor veio (só a data e um rótulo). */
+    lessonContext?: { ulid: string; date: string; label: string } | null;
     /** O que o servidor diz que `backUrl` é: «Voltar à consulta» ou «Voltar ao aluno». */
     backLabel?: string | null;
     consultation: { year: string; class: string };
@@ -166,7 +169,8 @@ const form = useForm<FormData>({
     activity_evaluation: null,
     activity_include_in_report: null,
     description: '',
-    occurred_at: today,
+    // Q6: vindo de uma aula já dada, a data é a da aula; nunca uma data futura.
+    occurred_at: props.lessonContext && props.lessonContext.date <= today ? props.lessonContext.date : today,
     enrollment_id: null,
     enrollment_ids: [],
     domain_id: null,
@@ -204,6 +208,9 @@ function clearSelectedEnrollments(): void {
 // Blocks the confusing case of "Alunos" mode with nothing checked silently
 // being saved as a whole-class record (the backend treats an empty list
 // exactly as "turma inteira" — correct for the toggle default, wrong here).
+/** Q2: o servidor diz, por tipo, quando a descrição é facultativa — a regra vive num só sítio. */
+const descriptionOptional = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.description_optional === true);
+
 const canSubmitCreate = computed(() => createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0);
 
 // "Incluir no relatório" defaults to Sim the moment the teacher picks
@@ -493,6 +500,7 @@ watch(
         </p>
 
         <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+            <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. A data do registo é a da aula.</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
             confirmar — que era exactamente o que falhava (SUP-B7K823). -->
@@ -629,18 +637,26 @@ watch(
                     <p class="mt-1 text-xs text-muted-foreground">Faça uma apreciação global do interesse e da participação dos alunos.</p>
                     <p v-if="form.errors.activity_evaluation" class="mt-1 text-xs text-red-600">{{ form.errors.activity_evaluation }}</p>
                 </label>
-                <label class="block text-sm">
-                    <span class="mb-1 block text-xs text-muted-foreground">Incluir no relatório</span>
-                    <select v-model="form.activity_include_in_report" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
-                        <option :value="true">Sim</option>
-                        <option :value="false">Não</option>
-                    </select>
-                    <p class="mt-1 text-xs text-muted-foreground">Permite recuperar esta atividade na preparação do relatório.</p>
-                </label>
+                <div class="text-sm">
+                    <!-- Q9: incluída por omissão; o professor só age para a excluir. -->
+                    <label class="flex min-h-11 items-center gap-2">
+                        <input
+                            type="checkbox"
+                            class="size-4"
+                            :checked="form.activity_include_in_report === false"
+                            data-test="activity-exclude-from-reports"
+                            @change="form.activity_include_in_report = ($event.target as HTMLInputElement).checked ? false : true"
+                        />
+                        <span>Excluir dos relatórios</span>
+                    </label>
+                    <p class="mt-1 text-xs text-muted-foreground">Desmarcada, a atividade é considerada nos relatórios em que for pertinente.</p>
+                </div>
             </div>
 
             <label v-if="!isHomeworkGrid" class="block text-sm">
-                <span class="mb-1 block text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionLabel }}</span>
+                <span class="mb-1 block text-xs text-muted-foreground"
+                    >{{ metaFor(form.kind).descriptionLabel }}<template v-if="descriptionOptional"> — facultativa</template></span
+                >
                 <textarea
                     v-model="form.description"
                     rows="2"
@@ -648,7 +664,9 @@ watch(
                     class="w-full rounded-md border border-border bg-background px-3 py-2"
                     :placeholder="metaFor(form.kind).descriptionPlaceholder"
                 ></textarea>
-                <p class="mt-1 text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionHint }}</p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ descriptionOptional ? 'O tipo de registo já indica a situação. Escreva só se quiser acrescentar alguma coisa.' : metaFor(form.kind).descriptionHint }}
+                </p>
             </label>
             <p v-if="!isHomeworkGrid && form.errors.description" class="text-xs text-red-600">{{ form.errors.description }}</p>
             <p v-if="form.errors.submission_key" class="text-xs text-amber-700" role="status" data-test="submission-pending">{{ form.errors.submission_key }}</p>

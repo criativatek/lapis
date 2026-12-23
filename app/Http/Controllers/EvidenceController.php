@@ -9,6 +9,7 @@ use App\Models\Enrollment;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\HomeworkStatus;
+use App\Models\Lesson;
 use App\Models\ParticipationLevel;
 use App\Models\RecordFollowupCategory;
 use App\Models\SchoolClass;
@@ -95,8 +96,17 @@ class EvidenceController extends Controller
         $backUrl = $request->query('voltar');
         $backLabel = null;
 
+        // Q6: partindo de uma aula desta turma, a página aproveita o que a aula já sabe (a data);
+        // nunca obriga a ter aulas. Uma aula de outra turma, ou que não existe, é ignorada.
+        $lessonUlid = $request->query('aula');
+        $lesson = is_string($lessonUlid)
+            ? Lesson::query()->where('class_id', $class->id)->where('ulid', $lessonUlid)->first()
+            : null;
+
         if (is_string($backUrl) && preg_match('#^/records(?:[/?]|$)#', $backUrl) === 1) {
             $backLabel = 'Voltar à consulta';
+        } elseif ($lesson !== null && $backUrl === '/lessons/'.$lesson->ulid) {
+            $backLabel = 'Voltar à aula';
         } elseif (is_string($backUrl) && preg_match('#^/classes/'.preg_quote($class->ulid, '#').'/evolucao/[0-9A-Za-z]+$#', $backUrl) === 1) {
             $backLabel = 'Voltar ao aluno';
         } else {
@@ -124,6 +134,7 @@ class EvidenceController extends Controller
                 'label' => $kind->label(),
                 'group' => $kind->group()->value,
                 'group_label' => $kind->group()->label(),
+                'description_optional' => $kind->descriptionOptionalOnEntry(),
             ]),
             'severities' => collect(DisciplinarySeverity::cases())->map(fn (DisciplinarySeverity $severity) => ['value' => $severity->value, 'label' => $severity->label()]),
             'records' => $records,
@@ -131,6 +142,7 @@ class EvidenceController extends Controller
             'editingRecordMissing' => is_string($editingUlid) && $editing === null,
             'backUrl' => $backUrl,
             'backLabel' => $backLabel,
+            'lessonContext' => $lesson === null ? null : $this->lessonContext($lesson),
             'consultation' => ['year' => $class->academicYear->ulid, 'class' => $class->ulid],
             'periodsNotice' => AssessmentPeriodTimeline::forYear($class->academic_year_id)->isEmpty() ? RecordFollowupNotices::periodsMissing() : null,
             // What «today» means for the form's default date: the application's
@@ -249,7 +261,7 @@ class EvidenceController extends Controller
                         'homework_status' => $validated['homework_status'] ?? null,
                         'participation_level' => $validated['participation_level'] ?? null,
                         'activity_evaluation' => $validated['activity_evaluation'] ?? null,
-                        'activity_include_in_report' => $validated['activity_include_in_report'] ?? null,
+                        'activity_include_in_report' => $this->includeInReports($validated),
                         // The DB column is NOT NULL — an omitted, optional description (§4.4)
                         // is stored as empty, never as a null that would fail the insert.
                         'description' => $validated['description'] ?? '',
@@ -425,6 +437,41 @@ class EvidenceController extends Controller
         } catch (\Throwable) {
             return false;
         }
+    }
+
+    /**
+     * O contexto de uma aula para o formulário: só a data (no fuso da aplicação) e um rótulo
+     * curto. A associação guardada ao registo chega com a migração da Fase 1.
+     *
+     * @return array{ulid: string, date: string, label: string}
+     */
+    protected function lessonContext(Lesson $lesson): array
+    {
+        $start = $lesson->starts_at->copy()->timezone((string) config('app.timezone'));
+        $number = $lesson->lesson_number === null ? '' : __('Aula n.º :number, ', ['number' => $lesson->lesson_number]);
+
+        return [
+            'ulid' => $lesson->ulid,
+            'date' => $start->format('Y-m-d'),
+            'label' => $number.$start->format('d/m').', '.$start->format('H:i'),
+        ];
+    }
+
+    /**
+     * Q9 — «Excluir dos relatórios» desmarcado por omissão: uma atividade sem escolha explícita
+     * fica incluída. Os outros tipos não têm este campo.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function includeInReports(array $validated): ?bool
+    {
+        if (($validated['kind'] ?? null) !== EvidenceKind::Activity->value) {
+            return null;
+        }
+
+        return array_key_exists('activity_include_in_report', $validated) && $validated['activity_include_in_report'] !== null
+            ? (bool) $validated['activity_include_in_report']
+            : true;
     }
 
     /**
@@ -777,7 +824,7 @@ class EvidenceController extends Controller
         // antigo que já tinha data futura continua a poder ser corrigido (a descrição, por exemplo).
         $dateUnchanged = is_string($request->input('occurred_at'))
             && $this->sameDay($request->input('occurred_at'), $record->occurred_at);
-        $validated = $request->validate($this->rulesFor($request->input('kind'), checkFuture: ! $dateUnchanged), $this->dateMessages());
+        $validated = $request->validate($this->rulesFor($request->input('kind'), $record, checkFuture: ! $dateUnchanged), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);
 
@@ -803,7 +850,7 @@ class EvidenceController extends Controller
                 'homework_status' => $validated['homework_status'] ?? null,
                 'participation_level' => $validated['participation_level'] ?? null,
                 'activity_evaluation' => $validated['activity_evaluation'] ?? null,
-                'activity_include_in_report' => $validated['activity_include_in_report'] ?? null,
+                'activity_include_in_report' => $this->includeInReports($validated),
                 // The DB column is NOT NULL — an omitted, optional description (§4.4)
                 // is stored as empty, never as a null that would fail the insert.
                 'description' => $validated['description'] ?? '',
@@ -858,11 +905,15 @@ class EvidenceController extends Controller
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function rulesFor(?string $kind, bool $checkFuture = true): array
+    protected function rulesFor(?string $kind, ?EvidenceRecord $editing = null, bool $checkFuture = true): array
     {
-        // EvidenceKind::allowsEmptyDescription() — the same rule a backup
-        // restore applies.
-        $descriptionOptional = EvidenceKind::tryFrom((string) $kind)?->allowsEmptyDescription() ?? false;
+        // Q2: o formulário pede texto só quando o tipo não diz o que aconteceu
+        // (EvidenceKind::descriptionOptionalOnEntry). Um registo antigo que já estava sem
+        // descrição pode ser corrigido sem ter de a inventar agora — o restauro de uma cópia
+        // usa a regra larga, EvidenceKind::allowsEmptyDescription().
+        $resolved = EvidenceKind::tryFrom((string) $kind);
+        $descriptionOptional = ($resolved?->descriptionOptionalOnEntry() ?? false)
+            || ($editing !== null && $resolved !== null && $editing->kind === $resolved && $editing->description === '' && $resolved->allowsEmptyDescription());
 
         return [
             'kind' => ['required', Rule::enum(EvidenceKind::class)],
@@ -901,8 +952,9 @@ class EvidenceController extends Controller
                 'nullable',
                 Rule::enum(ActivityEvaluation::class),
             ],
+            // Q9: uma atividade entra nos relatórios por omissão; o professor só age para a
+            // excluir. Sem o campo, é «incluir» — um false explícito (de antes ou de agora) fica.
             'activity_include_in_report' => [
-                Rule::requiredIf($kind === EvidenceKind::Activity->value),
                 Rule::prohibitedIf($kind !== EvidenceKind::Activity->value),
                 'nullable', 'boolean',
             ],
