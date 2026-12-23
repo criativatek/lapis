@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
 import { computed } from 'vue';
 import { compareSheets, demoHref } from '@/lib/demo';
-import type { DemoReading, DemoSheet, DemoVariation, DemoVariationSummary } from '@/lib/demo';
+import type { DemoPage, DemoReading, DemoSheet, DemoVariation, DemoVariationSummary } from '@/lib/demo';
 import { pct } from '@/lib/results';
 
 /**
@@ -18,7 +18,7 @@ import { pct } from '@/lib/results';
  * guardado para repor.
  */
 const props = defineProps<{
-    page: 'pauta' | 'dominios';
+    page: DemoPage;
     variations: DemoVariationSummary[];
     variation: DemoVariation | null;
     canonical: DemoSheet;

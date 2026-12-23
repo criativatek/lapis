@@ -10,7 +10,7 @@ pessoa: são nomes inventados com apelidos de fantasia, todos marcados
 | Ficheiro | O que é | Quem o escreve |
 |---|---|---|
 | `portugues-7.v1.json` | O **cenário**: só factos — 24 alunos, 5 domínios e ponderações de exemplo, 8 elementos, cotações, células (pontos, falta, «não aplicável», por registar), datas, as variações e o exemplo de decisão do professor. Nenhum resultado. | À mão, numa revisão. |
-| `portugues-7.v1.snapshot.json` | O **snapshot**: o que o motor real calculou sobre o cenário — a pauta (`BuildEvaluationSheet`), por domínio, o estado de cada elemento, e a pauta de cada variação. | Só o gerador, `php artisan lapis:demo:build`. |
+| `portugues-7.v1.snapshot.json` | O **snapshot**: o que o motor real calculou sobre o cenário — a pauta (`BuildEvaluationSheet`), por domínio, o estado de cada elemento, a pauta de cada variação e as três experiências (ver abaixo). | Só o gerador, `php artisan lapis:demo:build`. |
 
 **Um só motor (arquitetura C).** O gerador semeia o cenário pelos serviços
 reais de escrita (`ProfileBuilder`, `ActivateProfileVersion`,
@@ -81,6 +81,54 @@ calculada só com a observação; n.º 15 com 15,050888 % · nível 1.
 
 Distribuição dos níveis propostos no exemplo original: 1 — 1 aluno · 2 — 2 ·
 3 — 8 · 4 — 12 · 5 — 1.
+
+## As três experiências (demo-B)
+
+O snapshot traz também, em `experiences`, três leituras dos **serviços reais**,
+feitas pelo `DemoExperiencesReader` dentro do mesmo gerador (e da mesma SQLite
+em memória). O cenário só **escolhe** o que mostrar (`experiences.analysis` e
+`experiences.progress`); nenhum número é escrito à mão.
+
+| Experiência | Página | Serviço real | O que se mostra |
+|---|---|---|---|
+| A. Corrigir uma avaliação e descobrir dificuldades | `/demonstracao/avaliacao` | `BuildResultsAnalysis::forInstrument` (sem dados individuais) | O «Teste do 1.º período» global e por domínio (N, média, mediana, abaixo do limiar) e as «principais diferenças» do relatório descritivo do motor. O «Texto de opinião» em correção **não tem estatística oficial**; na variação «Concluir a correção» passa a ter (a análise também é calculada para cada variação). |
+| B. Conhecer a evolução de um aluno | `/demonstracao/evolucao?aluno=…` | `BuildStudentProgress::for` | N.º 9 (sobe e desce de elemento para elemento), n.º 7 (falta ao teste: sem resultado, cobertura parcial) e n.º 24 (ingresso tardio: os elementos anteriores ficam sem resultado). |
+| C. Preparar uma reunião de avaliação | `/demonstracao/reuniao` | `EvaluationSheetReadiness::for` (momento final, sem INOVAR), `BuildClassSynopsis::for`, `CreateReport::forClass` → `ReportDocumentBuilder::build` | A preparação do fecho, o Quadro Síntese e o relatório de turma em pré-visualização: o mesmo array que o `PdfRenderer` e o `DocxRenderer` imprimem. |
+
+**O que o leitor tira, e só isto:** ULID, `links` e o logótipo (não levariam a
+lado nenhum na demonstração), as observações do professor da análise (não
+existem) e a ação de cada ponto da preparação (fica nula: o painel não mostra
+«Ver» nem «Resolver»).
+
+**Registos (evidências): ficam fora.** A escrita de um `EvidenceRecord` vive no
+`EvidenceController` (com dono noutra frente), sem um serviço de escrita que o
+gerador possa chamar. A evolução do aluno diz que a demonstração não tem
+registos, em vez de os simular (`records.total = 0`, afirmado no teste).
+
+**Secções do relatório que pedem o texto do professor** («Cumprimento da
+planificação», «Comportamento e atitude», «Principais dificuldades»,
+«Propostas de superação»): lidas do `SectionCatalogue` e listadas como
+existentes, sem conteúdo inventado.
+
+**Planos.** `experiences.plans` diz, para cada funcionalidade mostrada, o
+primeiro plano que a inclui, lido das entitlements semeadas pelo
+`EntitlementsSeeder` (`module_plan_version` da versão em vigor de cada plano,
+pela ordem de venda). A página só põe etiqueta («Pro») fora do primeiro plano.
+Nada é bloqueado: na turma fictícia experimenta-se tudo, e nenhum direito,
+plano ou preço foi alterado. Se a composição dos planos mudar, o `--check` da
+CI falha e o snapshot é regenerado.
+
+**Tamanho e tempo.** O snapshot passou de 742 KB para cerca de 1,7 MB (o Quadro
+Síntese, com os 24 alunos e os elementos de cada um, é mais de metade). Abaixo
+dos 2 MB; se crescer além disso, a proposta é dividir por experiência
+(`portugues-7.v1.<experiência>.snapshot.json`).
+
+As asserções que garantem que as experiências continuam a mostrar o que existem
+para mostrar estão em `tests/Feature/Demo/DemoExperiencesSnapshotTest.php`: a
+análise tem dificuldades por domínio vindas do motor; cada aluno da evolução tem
+pelo menos uma subida e uma descida; o relatório tem secções não vazias e os
+mesmos números da pauta (média da turma, média e positivas por domínio); o
+Quadro Síntese tem o mesmo resultado global da pauta, aluno a aluno.
 
 ## Observação para a frente das grelhas
 

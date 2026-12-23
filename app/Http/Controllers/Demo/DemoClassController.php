@@ -36,6 +36,82 @@ class DemoClassController extends Controller
     }
 
     /**
+     * Experiência A — corrigir uma avaliação e descobrir dificuldades: a análise
+     * global e por domínio que BuildResultsAnalysis deu no gerador. Com a variação
+     * «concluir a correção», a análise dos mesmos elementos com o exemplo aplicado.
+     */
+    public function assessment(ShowDemoClassRequest $request): Response
+    {
+        $props = $this->props($request->variationKey());
+        $snapshot = DemoSnapshot::load();
+
+        return Inertia::render('demo/Assessment', $props + [
+            'analyses' => $snapshot['experiences']['analyses'],
+            'variationAnalyses' => $props['variation']['analyses'] ?? null,
+            'plans' => $snapshot['experiences']['plans'],
+        ]);
+    }
+
+    /**
+     * Experiência B — a evolução de um aluno, como BuildStudentProgress a deu no
+     * gerador, para um dos alunos que o cenário escolhe.
+     */
+    public function progress(ShowDemoClassRequest $request): Response
+    {
+        $snapshot = DemoSnapshot::load();
+        $students = (array) $snapshot['experiences']['progress'];
+        $selectedKey = $request->studentKey() ?? (string) $students[0]['key'];
+        $selected = null;
+
+        foreach ($students as $student) {
+            if ($student['key'] === $selectedKey) {
+                $selected = $student;
+            }
+        }
+
+        return Inertia::render('demo/StudentProgress', $this->frame() + [
+            'progressStudents' => array_map(fn (array $student): array => [
+                'key' => $student['key'],
+                'name' => $student['student']['name'],
+                'class_number' => $student['student']['class_number'],
+                'note' => $student['note'],
+            ], $students),
+            'progress' => $selected,
+            'plans' => $snapshot['experiences']['plans'],
+        ]);
+    }
+
+    /**
+     * Experiência C — preparar uma reunião de avaliação: a preparação do fecho, o
+     * Quadro Síntese e o relatório de turma, todos do gerador.
+     */
+    public function meeting(): Response
+    {
+        $snapshot = DemoSnapshot::load();
+
+        return Inertia::render('demo/Meeting', $this->frame() + [
+            'scale' => $snapshot['scale'],
+            'meeting' => $snapshot['experiences']['meeting'],
+            'plans' => $snapshot['experiences']['plans'],
+        ]);
+    }
+
+    /**
+     * O que todas as páginas da demonstração mostram à volta do conteúdo.
+     *
+     * @return array<string, mixed>
+     */
+    private function frame(): array
+    {
+        $snapshot = DemoSnapshot::load();
+
+        return [
+            'notice' => $snapshot['notice'],
+            'demoClass' => $snapshot['class'],
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function props(?string $variationKey): array
@@ -50,9 +126,7 @@ class DemoClassController extends Controller
             }
         }
 
-        return [
-            'notice' => $snapshot['notice'],
-            'demoClass' => $snapshot['class'],
+        return $this->frame() + [
             'rules' => $snapshot['rules'],
             'scale' => $snapshot['scale'],
             'domains' => $snapshot['domains'],

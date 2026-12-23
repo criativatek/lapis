@@ -1327,6 +1327,15 @@
       }
     }
   ],
+  "experiences": {
+    "analysis": ["final", "opin"],
+    "progress": ["s9", "s7", "s24"],
+    "progress_notes": {
+      "s9": "Resultados que sobem e descem de um elemento para o seguinte, com um domínio claramente mais alto e outro mais baixo.",
+      "s7": "Faltou ao Teste do 1.º período: esse elemento fica sem resultado, não conta como zero, e o resultado do período fica com cobertura parcial.",
+      "s24": "Ingresso tardio na turma."
+    }
+  },
   "teacher_decision_example": {
     "student": "s18",
     "decided_level_code": "4",

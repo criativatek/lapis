@@ -63,7 +63,16 @@ class DemoSnapshotBuilder
     /** O «hoje» da demonstração: o fim do 1.º período fictício. */
     public const FROZEN_NOW = '2026-12-18 17:00:00';
 
-    public const SCHEMA = 1;
+    public const SCHEMA = 2;
+
+    /** Uma execução sem experiências (só a pauta). */
+    public const EXPERIENCES_NONE = 'none';
+
+    /** Só a análise dos elementos (experiência A), para as variações. */
+    public const EXPERIENCES_ANALYSIS = 'analysis';
+
+    /** As três experiências, para o exemplo original. */
+    public const EXPERIENCES_ALL = 'all';
 
     private int $ulidSequence = 0;
 
@@ -100,13 +109,13 @@ class DemoSnapshotBuilder
      */
     private function assemble(DemoScenario $scenario): array
     {
-        $canonical = $this->run($scenario->data, withElements: true);
+        $canonical = $this->run($scenario->data, withElements: true, experiences: self::EXPERIENCES_ALL);
         $variations = [];
 
         foreach ((array) ($scenario->data['variations'] ?? []) as $variation) {
             // As variações sem a lista de elementos por domínio: a pauta original já a
             // mostra, e o snapshot não precisa de a repetir três vezes.
-            $result = $this->run($scenario->withVariation($variation), withElements: false);
+            $result = $this->run($scenario->withVariation($variation), withElements: false, experiences: self::EXPERIENCES_ANALYSIS);
             $variations[] = [
                 'key' => $variation['key'],
                 'title' => $variation['title'],
@@ -115,6 +124,9 @@ class DemoSnapshotBuilder
                 'domains' => $result['domains'],
                 'instruments' => $result['instruments'],
                 'sheet' => $result['sheet'],
+                // A análise dos mesmos elementos com o exemplo aplicado: é aqui que
+                // se vê a estatística oficial aparecer quando a correção é concluída.
+                'analyses' => $result['experiences']['analyses'],
             ];
         }
 
@@ -149,6 +161,7 @@ class DemoSnapshotBuilder
             'instruments' => $canonical['instruments'],
             'sheet' => $canonical['sheet'],
             'teacher_decision_example' => $example,
+            'experiences' => $canonical['experiences'],
             'variations' => $variations,
         ];
     }
@@ -164,7 +177,7 @@ class DemoSnapshotBuilder
      * @param  array<string, mixed>  $scenario
      * @return array<string, mixed>
      */
-    private function run(array $scenario, bool $withElements): array
+    private function run(array $scenario, bool $withElements, string $experiences = self::EXPERIENCES_NONE): array
     {
         DemoGeneratorConnection::assertIsolated(DB::getDefaultConnection());
         $this->ulidSequence = 0;
@@ -179,7 +192,7 @@ class DemoSnapshotBuilder
             ]);
             $organization = app(CreatePersonalOrganization::class)->create($teacher);
 
-            return app(CurrentOrganization::class)->runFor($organization, fn (): array => $this->seedAndRead($scenario, $teacher, $withElements));
+            return app(CurrentOrganization::class)->runFor($organization, fn (): array => $this->seedAndRead($scenario, $teacher, $withElements, $experiences));
         } finally {
             DB::rollBack();
         }
@@ -258,7 +271,7 @@ class DemoSnapshotBuilder
      * @param  array<string, mixed>  $scenario
      * @return array<string, mixed>
      */
-    private function seedAndRead(array $scenario, User $teacher, bool $withElements): array
+    private function seedAndRead(array $scenario, User $teacher, bool $withElements, string $experiences): array
     {
         $year = AcademicYear::query()->create([
             'label' => $scenario['academic_year']['label'],
@@ -363,6 +376,8 @@ class DemoSnapshotBuilder
             $keyByEnrollment[(string) $enrollment->id] = $studentKey;
         }
 
+        $read = $this->experiences($experiences, (array) ($scenario['experiences'] ?? []), $class, $period, $sheet, $teacher, $instruments, $enrollments);
+
         return [
             'rules' => [
                 'absence_mode' => $version->absence_mode,
@@ -394,6 +409,45 @@ class DemoSnapshotBuilder
                 'students' => $sheet['students'],
                 'scale' => $sheet['scale'],
             ],
+            'experiences' => $read,
+        ];
+    }
+
+    /**
+     * As experiências pedidas para esta execução, pelos serviços reais
+     * (DemoExperiencesReader). A pauta usada pela preparação do fecho é a MESMA
+     * que acabou de ser lida, antes de qualquer decoração — como no ecrã real.
+     *
+     * @param  array<string, mixed>  $configuration
+     * @param  array{class_id: int, academic_period_id: int, scope: string, domains: list<array<string, mixed>>, students: list<array<string, mixed>>}  $sheet
+     * @param  array<string, Instrument>  $instruments
+     * @param  array<string, Enrollment>  $enrollments
+     * @return array<string, mixed>|null
+     */
+    private function experiences(string $mode, array $configuration, SchoolClass $class, AcademicPeriod $period, array $sheet, User $teacher, array $instruments, array $enrollments): ?array
+    {
+        if ($mode === self::EXPERIENCES_NONE) {
+            return null;
+        }
+
+        $reader = app(DemoExperiencesReader::class);
+        $analyses = $reader->analyses(array_values(array_map('strval', (array) ($configuration['analysis'] ?? []))), $instruments);
+
+        if ($mode === self::EXPERIENCES_ANALYSIS) {
+            return ['analyses' => $analyses];
+        }
+
+        $studentKeys = array_values(array_map('strval', (array) ($configuration['progress'] ?? [])));
+        $notes = (array) ($configuration['progress_notes'] ?? []);
+
+        return [
+            'analyses' => $analyses,
+            'progress' => array_map(
+                fn (array $row): array => ['note' => $notes[$row['key']] ?? null] + $row,
+                $reader->progress($class, $studentKeys, $enrollments),
+            ),
+            'meeting' => $reader->meeting($class, $period, $sheet, $teacher),
+            'plans' => $reader->plans(),
         ];
     }
 
