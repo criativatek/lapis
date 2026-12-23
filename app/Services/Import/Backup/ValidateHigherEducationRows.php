@@ -514,13 +514,30 @@ final class ValidateHigherEducationRows
                 default => false,
             };
 
-            if ($ulid === null || isset($seen[$ulid]) || ! is_string($classUlid) || ! isset($regimeOfClass[$classUlid])
-                || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid
-                || ! is_string($subject) || ! isset(self::EVENT_ACTIONS[$subject]) || ! is_string($action) || ! in_array($action, self::EVENT_ACTIONS[$subject], true)
-                || ! $parentOk || ! $decimalsOk || ! $statusOk || ! $textOk
-                || (($row['operation_ulid'] ?? null) !== null && ! $this->isUlid($row['operation_ulid']))
-                || $this->moment($row['created_at'] ?? null) === null) {
-                $rowIssues[] = ['domain' => self::EVENTS, 'ulid' => $ulid, 'reason' => (string) __('Linha do histórico das classificações com campos em falta, inválidos, repetida ou que não pertence a esta unidade curricular.')];
+            if ($ulid === null) {
+                $rowIssues[] = ['domain' => self::EVENTS, 'ulid' => null, 'reason' => (string) __('A linha do histórico não tem identificador válido.')];
+
+                continue;
+            }
+
+            // Cada recusa diz QUAL é a linha (o ulid) e PORQUÊ, sem repetir valores de estudantes: o histórico nunca se perde em silêncio.
+            $cause = match (true) {
+                isset($seen[$ulid]) => 'A linha do histórico não tem identificador ou está repetida neste ficheiro.',
+                ! is_string($classUlid) || ! isset($regimeOfClass[$classUlid]) => 'A unidade desta linha do histórico não tem regime de avaliação neste ficheiro.',
+                ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid => 'O estudante desta linha do histórico não está inscrito na unidade a que ela pertence.',
+                ! is_string($subject) || ! isset(self::EVENT_ACTIONS[$subject]) => 'O assunto desta linha do histórico («'.(is_string($subject) ? $subject : '?').'») não existe.',
+                ! is_string($action) || ! in_array($action, self::EVENT_ACTIONS[$subject], true) => 'A ação «'.(is_string($action) ? $action : '?').'» não existe para o assunto «'.$subject.'».',
+                ! $parentOk => 'A prova ou a tentativa de exame a que esta linha do histórico se refere não existe neste ficheiro, ou não é desta unidade.',
+                ! $decimalsOk => 'Um valor desta linha do histórico não é um decimal exato com duas casas dentro dos limites.',
+                ! $statusOk => 'Um estado desta linha do histórico não existe.',
+                ! $textOk => 'Um texto desta linha do histórico excede o limite de '.self::MAX_TEXT.' caracteres.',
+                ($row['operation_ulid'] ?? null) !== null && ! $this->isUlid($row['operation_ulid']) => 'O identificador da operação desta linha do histórico é inválido.',
+                $this->moment($row['created_at'] ?? null) === null => 'A data desta linha do histórico é inválida.',
+                default => null,
+            };
+
+            if ($cause !== null) {
+                $rowIssues[] = ['domain' => self::EVENTS, 'ulid' => $ulid, 'reason' => (string) __($cause)];
 
                 continue;
             }
