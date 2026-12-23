@@ -6,6 +6,8 @@ import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import RecordCommunicationDialog from '@/components/records/RecordCommunicationDialog.vue';
+import { warningFactUrl } from '@/components/records/warningFacts';
+import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -47,7 +49,15 @@ type EvidenceRecordRow = {
     student: string | null;
     domain: string | null;
     occurred_at: string;
+    /** Advertência (G2): um facto que a pode motivar (atraso, falta de material, TPC não/parcialmente realizado, observação comportamental). */
+    warning_eligible?: boolean;
+    /** Num facto, a advertência que motivou; numa advertência, os factos que a motivaram (vazio: autónoma). */
+    consequence?: RecordConsequence | null;
 };
+
+type RecordConsequence =
+    | { role: 'fact'; warning_ulid: string }
+    | { role: 'warning'; facts: { ulid: string; kind: string; kind_label: string; occurred_at: string }[] };
 
 /** Fase 1 — um material da situação (catálogo do sistema ou acrescentado pelo professor). */
 type RecordMaterial = { key: string; label: string };
@@ -56,7 +66,7 @@ type CatalogueMaterial = RecordMaterial & { custom: boolean };
 type QuickPhraseGroup = { key: string; label: string | null; phrases: { key: string; text: string }[] };
 
 /** `description_optional`: o tipo já diz o que aconteceu (Q2) — escrever é só para acrescentar. */
-type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean };
+type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean; warning_eligible?: boolean };
 
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
@@ -65,6 +75,8 @@ const props = defineProps<{
     activeEnrollmentIds: number[];
     domains: { id: number; name: string }[];
     kinds: Kind[];
+    /** No TPC, só estas situações podem motivar uma advertência (não realizado, parcialmente realizado). */
+    warningHomeworkStatuses?: string[];
     severities: { value: string; label: string }[];
     /** Fase 1 — o catálogo efetivo do professor, as frases rápidas por tipo e os motivos do equipamento indisponível. */
     materials?: CatalogueMaterial[];
@@ -190,6 +202,8 @@ type FormData = {
     unavailability_reason: string | null;
     /** Fase 1 — a aula de onde o registo parte (lessonContext); numa edição, a que o registo já tinha. */
     lesson_id: number | null;
+    /** «Aplicar advertência (G2)» — desmarcada por omissão; nunca aplicada automaticamente. */
+    apply_warning: boolean;
     submission_key: string;
     conflict_resolution: ConflictChoice | null;
     submission_expected: string | null;
@@ -215,6 +229,7 @@ const form = useForm<FormData>({
     materials: [],
     unavailability_reason: null,
     lesson_id: props.lessonContext?.id ?? null,
+    apply_warning: false,
     submission_key: newSubmissionKey(),
     conflict_resolution: null,
     submission_expected: null,
@@ -389,6 +404,46 @@ const equipmentComplete = computed(() => !isEquipmentUnavailable.value || (form.
 
 const canSubmitCreate = computed(() => (createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0) && equipmentComplete.value);
 
+// ------------------------------------------------------- Advertência (G2)
+//
+// A advertência é a CONSEQUÊNCIA que o professor decide, nunca o facto: a caixa
+// aparece nos factos que a podem motivar (o servidor diz quais, `warning_eligible`;
+// no TPC, só nas situações de `warningHomeworkStatuses`), desmarcada, e volta a
+// desmarcar-se sempre que muda o tipo, os alunos ou depois de guardar. O
+// equipamento indisponível mostra-a desativada, com o motivo. Só ao criar.
+
+const warningKindEligible = computed(() => {
+    if (props.kinds.find((kind) => kind.value === form.kind)?.warning_eligible !== true) {
+        return false;
+    }
+
+    return form.kind !== 'homework' || (form.homework_status !== null && (props.warningHomeworkStatuses ?? []).includes(form.homework_status));
+});
+
+const warningOffered = computed(() => editingUlid.value === null && !isHomeworkGrid.value && (warningKindEligible.value || isEquipmentUnavailable.value));
+
+const warningDisabledReason = computed<string | null>(() => {
+    if (isEquipmentUnavailable.value) {
+        return 'Não imputável ao aluno.';
+    }
+
+    if (createTargetMode.value === 'whole_class') {
+        return 'Aplica-se a um aluno: escolha «Alunos» e selecione pelo menos um.';
+    }
+
+    if (form.enrollment_ids.length === 0) {
+        return 'Selecione pelo menos um aluno.';
+    }
+
+    return null;
+});
+
+const canApplyWarning = computed(() => warningOffered.value && warningKindEligible.value && warningDisabledReason.value === null);
+
+watch([() => form.kind, () => [...form.enrollment_ids], createTargetMode, () => form.homework_status], () => {
+    form.apply_warning = false;
+});
+
 // Mudar de tipo nunca leva as frases, os materiais ou o motivo do tipo anterior.
 // Um registo aberto para editar já chega coerente com o seu tipo, por isso nada se perde.
 watch(
@@ -469,6 +524,8 @@ function edit(record: EvidenceRecordRow): void {
     form.unavailability_reason = record.unavailability_reason ?? null;
     // A aula do registo, tal como está: editar nunca muda a associação.
     form.lesson_id = record.lesson_id ?? null;
+    // Ao corrigir um registo não se aplica advertência nenhuma.
+    form.apply_warning = false;
 }
 
 function cancelEdit(): void {
@@ -542,6 +599,8 @@ function submit(): void {
     form.lesson_id = props.lessonContext?.id ?? null;
 
     form.enrollment_ids = createTargetMode.value === 'whole_class' ? [] : form.enrollment_ids;
+    // Só vai marcada quando a caixa está à vista e ativa — nunca por herança de outro tipo.
+    form.apply_warning = canApplyWarning.value && form.apply_warning;
 
     form.post(`/classes/${props.schoolClass.ulid}/records`, {
         preserveScroll: true,
@@ -564,7 +623,9 @@ function submit(): void {
                 'quick_phrases',
                 'materials',
                 'unavailability_reason',
+                'apply_warning',
             );
+            form.apply_warning = false;
             // Guardou: a próxima composição é outra submissão.
             form.submission_key = newSubmissionKey();
             createTargetMode.value = 'whole_class';
@@ -612,6 +673,61 @@ function remove(record: EvidenceRecordRow): void {
 
 function refreshRecords(): void {
     router.reload({ only: ['records'] });
+}
+
+// ------------------------------------------------------- advertência ↔ factos (lista)
+
+const warningLinking = ref<{ ulid: string; student: string | null; trigger: HTMLElement | null } | null>(null);
+
+function openWarningLinking(record: EvidenceRecordRow, event: Event): void {
+    warningLinking.value = { ulid: record.ulid, student: record.student, trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null };
+}
+
+function warningFactsOf(record: EvidenceRecordRow): { ulid: string; kind: string; kind_label: string; occurred_at: string }[] {
+    return record.consequence?.role === 'warning' ? record.consequence.facts : [];
+}
+
+function warningOf(record: EvidenceRecordRow): string | null {
+    return record.consequence?.role === 'fact' ? record.consequence.warning_ulid : null;
+}
+
+function shortDate(iso: string): string {
+    return new Date(iso).toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' });
+}
+
+/** «Motivada por: 3 registos — Falta de material (9/12, 14/12, 18/12)», por tipo, pela ordem das datas. */
+function motivatedBy(record: EvidenceRecordRow): string {
+    const facts = warningFactsOf(record);
+    const groups: { label: string; dates: string[] }[] = [];
+
+    for (const fact of facts) {
+        let group = groups.find((candidate) => candidate.label === fact.kind_label);
+
+        if (!group) {
+            group = { label: fact.kind_label, dates: [] };
+            groups.push(group);
+        }
+
+        group.dates.push(shortDate(fact.occurred_at));
+    }
+
+    return `${facts.length} ${facts.length === 1 ? 'registo' : 'registos'} — ${groups.map((group) => `${group.label} (${group.dates.join(', ')})`).join('; ')}`;
+}
+
+function isListed(ulid: string): boolean {
+    return props.records.some((record) => record.ulid === ulid);
+}
+
+function showRecord(ulid: string): void {
+    const element = document.getElementById(`record-${ulid}`);
+    element?.scrollIntoView?.({ block: 'center' });
+    element?.focus();
+}
+
+function unlinkWarningFact(warningUlid: string, factUlid: string): void {
+    if (confirm('Retirar este registo da advertência? Os dois registos mantêm-se.')) {
+        router.delete(warningFactUrl(warningUlid, factUlid), { preserveScroll: true, preserveState: true });
+    }
 }
 
 const formElement = ref<HTMLFormElement | null>(null);
@@ -1044,11 +1160,30 @@ watch(
                 <p v-if="form.errors.unavailability_reason" class="text-xs text-red-600">{{ form.errors.unavailability_reason }}</p>
             </fieldset>
 
-            <!-- SLOT G2 — «Aplicar advertência»: a caixa opcional para atraso
-            (lateness), falta de material (missing_material), TPC (homework) e
-            observação comportamental (behaviour_observation) entra AQUI. A regra
-            é do servidor (outro trabalho em curso) — não implementar neste ecrã
-            antes de existir. -->
+            <!-- «Aplicar advertência (G2)» — atraso, falta de material, TPC não ou
+            parcialmente realizado e observação comportamental (a regra é do
+            servidor: `warning_eligible`, `warningHomeworkStatuses`). Desmarcada
+            por omissão; o equipamento indisponível mostra-a desativada, com o motivo. -->
+            <div v-if="warningOffered" class="rounded-md border border-border p-3 text-sm" data-test="apply-warning">
+                <label class="flex min-h-11 items-center gap-3" :class="canApplyWarning ? 'cursor-pointer' : 'text-muted-foreground'">
+                    <input
+                        v-model="form.apply_warning"
+                        type="checkbox"
+                        class="size-5 shrink-0 rounded border-border"
+                        :disabled="!canApplyWarning"
+                        aria-describedby="apply-warning-hint"
+                        data-test="apply-warning-checkbox"
+                    />
+                    <span class="font-medium">Aplicar advertência (G2)<template v-if="isEquipmentUnavailable"> — indisponível</template></span>
+                </label>
+                <p id="apply-warning-hint" class="text-xs text-muted-foreground" data-test="apply-warning-hint">
+                    <template v-if="warningDisabledReason">{{ warningDisabledReason }}</template>
+                    <template v-else>
+                        Nunca é aplicada automaticamente.<template v-if="form.apply_warning && form.enrollment_ids.length > 1"> Será aplicada uma advertência a cada aluno selecionado ({{ form.enrollment_ids.length }}), associada ao respetivo registo.</template>
+                    </template>
+                </p>
+                <p v-if="form.errors.apply_warning" class="mt-1 text-xs text-red-600">{{ form.errors.apply_warning }}</p>
+            </div>
 
             <div v-if="!isHomeworkGrid" class="text-sm">
                 <!-- A linha do rótulo tem sempre a mesma altura: «Repor frases»
@@ -1289,7 +1424,7 @@ watch(
         <EmptyState v-if="!hasRecords" title="Ainda não há registos nesta turma." />
 
         <ul v-else class="space-y-2">
-            <li v-for="record in records" :key="record.ulid" class="flex items-start gap-3 rounded-lg border border-border p-3">
+            <li v-for="record in records" :id="`record-${record.ulid}`" :key="record.ulid" tabindex="-1" class="flex scroll-mt-4 items-start gap-3 rounded-lg border border-border p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <div class="min-w-0 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">{{ record.kind_label }}</span>
@@ -1303,6 +1438,67 @@ watch(
                     </p>
                     <p v-else-if="record.unavailability_reason_label" class="mt-1 text-sm text-muted-foreground" data-test="record-materials">{{ record.unavailability_reason_label }}</p>
                     <p v-if="record.description" class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
+                    <!-- Advertência (G2) ↔ factos: o facto diz que motivou uma; a advertência diz por quê. -->
+                    <p v-if="warningOf(record)" class="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground" data-test="record-linked-warning">
+                        <button
+                            v-if="isListed(warningOf(record)!)"
+                            type="button"
+                            class="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
+                            @click="showRecord(warningOf(record)!)"
+                        >
+                            Associado a uma advertência
+                        </button>
+                        <span v-else class="inline-flex min-h-11 items-center">Associado a uma advertência</span>
+                        <button
+                            v-if="canWriteRecords"
+                            type="button"
+                            class="inline-flex min-h-11 items-center px-1 font-medium text-primary hover:underline"
+                            aria-label="Retirar este registo da advertência"
+                            data-test="record-unlink"
+                            @click="unlinkWarningFact(warningOf(record)!, record.ulid)"
+                        >
+                            Retirar
+                        </button>
+                    </p>
+                    <div v-if="record.consequence?.role === 'warning'" class="mt-1 text-xs text-muted-foreground" data-test="record-warning-facts">
+                        <template v-if="warningFactsOf(record).length > 0">
+                            <p class="text-sm" data-test="record-motivated-by"><span class="font-medium text-foreground">Motivada por:</span> {{ motivatedBy(record) }}</p>
+                            <ul class="mt-0.5">
+                                <li v-for="fact in warningFactsOf(record)" :key="fact.ulid" class="flex flex-wrap items-center gap-x-2">
+                                    <button
+                                        v-if="isListed(fact.ulid)"
+                                        type="button"
+                                        class="inline-flex min-h-11 items-center underline-offset-2 hover:underline"
+                                        @click="showRecord(fact.ulid)"
+                                    >
+                                        {{ fact.kind_label }} · {{ shortDate(fact.occurred_at) }}
+                                    </button>
+                                    <span v-else class="inline-flex min-h-11 items-center">{{ fact.kind_label }} · {{ shortDate(fact.occurred_at) }}</span>
+                                    <button
+                                        v-if="canWriteRecords"
+                                        type="button"
+                                        class="inline-flex min-h-11 items-center px-1 font-medium text-primary hover:underline"
+                                        :aria-label="`Retirar da advertência o registo ${fact.kind_label} de ${shortDate(fact.occurred_at)}`"
+                                        :data-unlink="fact.ulid"
+                                        @click="unlinkWarningFact(record.ulid, fact.ulid)"
+                                    >
+                                        Retirar
+                                    </button>
+                                </li>
+                            </ul>
+                        </template>
+                        <p v-else class="text-sm" data-test="record-warning-standalone">Advertência sem registos associados</p>
+                        <button
+                            v-if="canWriteRecords && record.enrollment_id !== null"
+                            type="button"
+                            class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
+                            :aria-label="`Associar a advertência de ${record.student ?? 'aluno'} a registos anteriores`"
+                            data-test="record-link-facts"
+                            @click="openWarningLinking(record, $event)"
+                        >
+                            Associar a registos anteriores
+                        </button>
+                    </div>
                     <button
                         v-if="record.enrollment_id !== null"
                         type="button"
@@ -1350,6 +1546,15 @@ watch(
             :student-name="communication.student"
             :return-focus="communication.trigger"
             @close="communication = null"
+        />
+
+        <WarningFactsDialog
+            v-if="warningLinking"
+            :key="warningLinking.ulid"
+            :warning-ulid="warningLinking.ulid"
+            :student-name="warningLinking.student"
+            :return-focus="warningLinking.trigger"
+            @close="warningLinking = null"
         />
     </div>
 </template>
