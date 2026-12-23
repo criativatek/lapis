@@ -41,9 +41,11 @@ export type Props = {
     years: HigherEducationYearRow[];
     subjects: { ulid: string; name: string; code: string }[];
     canCreate: boolean;
+    /** O painel, ou uma das vistas do menu (`?vista=unidades|anos`). */
+    view?: 'painel' | 'unidades' | 'anos';
 };
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { view: 'painel' });
 
 function date(value: string): string {
     const [year, month, day] = value.split('-');
@@ -70,6 +72,22 @@ const yearLabelTooLong = computed(
 const unitForm = useForm({ academic_year: '', name: '', code: '', label: '' });
 
 const hasYears = computed(() => props.years.length > 0);
+const pageTitle = computed(
+    () =>
+        ({
+            painel: 'Ensino Superior',
+            unidades: 'Unidades curriculares',
+            anos: 'Anos letivos',
+        })[props.view],
+);
+const pageDescription = computed(
+    () =>
+        ({
+            painel: 'Unidades curriculares, regime de avaliação e resultados.',
+            unidades: 'A avaliação faz-se dentro de cada unidade curricular.',
+            anos: 'Os anos letivos do ensino superior e a instituição de cada um.',
+        })[props.view],
+);
 
 function openYear(): void {
     yearForm.reset();
@@ -115,13 +133,10 @@ function onUnitNameInput(): void {
 </script>
 
 <template>
-    <Head title="Ensino Superior" />
+    <Head :title="pageTitle" />
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
-        <PageHeader
-            title="Ensino Superior"
-            description="Unidades curriculares, regime de avaliação e resultados."
-        >
+        <PageHeader :title="pageTitle" :description="pageDescription">
             <template v-if="canCreate" #actions>
                 <Button
                     variant="outline"
@@ -143,8 +158,9 @@ function onUnitNameInput(): void {
         </PageHeader>
 
         <p class="text-sm text-muted-foreground">
-            Os resultados são simulações de apoio ao docente, nunca
-            classificações oficiais.
+            Resultados calculados segundo as regras de avaliação configuradas.
+            Sujeitos a validação pelo docente. Não substituem a pauta oficial da
+            instituição.
         </p>
 
         <EmptyState
@@ -190,8 +206,17 @@ function onUnitNameInput(): void {
                 </p>
             </div>
 
+            <p v-if="view === 'anos'" class="text-sm text-muted-foreground">
+                {{ year.units.length }}
+                {{
+                    year.units.length === 1
+                        ? 'unidade curricular'
+                        : 'unidades curriculares'
+                }}
+            </p>
+
             <p
-                v-if="year.units.length === 0"
+                v-else-if="year.units.length === 0"
                 class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
             >
                 Este ano ainda não tem unidades curriculares.
