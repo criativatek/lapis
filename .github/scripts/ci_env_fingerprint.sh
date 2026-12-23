@@ -23,6 +23,8 @@ value() { local out; out="$("$@" 2>/dev/null)" && [ -n "$out" ] && printf '%s' "
 # saída válida (um pipe esconderia a falha e daria o hash de uma saída vazia).
 digest() { local out; out="$(value "$@")"; [ "$out" = "$unique" ] && printf '%s' "$unique" || printf '%s' "$out" | sha256sum | cut -c1-16; }
 php_modules() { php -m | LC_ALL=C sort; }
+php_extension_versions() { php -r 'foreach (get_loaded_extensions() as $e) { echo $e, "=", phpversion($e), "\n"; }' | LC_ALL=C sort; }
+mem_gib() { awk '/^MemTotal:/ { printf "%d", ($2 / 1048576) + 0.5 }' /proc/meminfo; }
 
 details="$(
   echo "job=${job}"
@@ -31,6 +33,7 @@ details="$(
   echo "os-release=$(digest cat /etc/os-release)"
   echo "php=$(value php -r 'echo PHP_VERSION;')"
   echo "php-modules=$(digest php_modules)"
+  echo "php-extension-versions=$(digest php_extension_versions)"
   echo "php-ini=$(digest php -r 'echo json_encode(ini_get_all(null, false));')"
   echo "composer=$(value composer --version --no-ansi)"
   echo "node=$(value node --version)"
@@ -42,7 +45,12 @@ details="$(
       echo "mysql-image=${unique}"
     fi
   fi
+  echo "cpus=$(value nproc)"
+  echo "memoria-gib=$(value mem_gib)"
+  echo "git=$(value git --version)"
+  echo "clone=$(value git rev-parse --is-shallow-repository)/$(value git rev-list --count HEAD)"
   echo "data-lisboa=$(TZ=Europe/Lisbon date +%F)"
+  echo "data-utc=$(TZ=UTC date +%F)"
 )"
 
 hash="$(printf '%s\n' "$details" | sha256sum | cut -c1-32)"

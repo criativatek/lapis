@@ -34,9 +34,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
   testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
   obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
-- **PRs só de documentação:** são os que só *modificam* ficheiros `docs/**/*.md` já existentes, com uma guarda que
-  confirma que nenhum código lê `docs/`. Dispensam a suíte. Qualquer outro ficheiro, e qualquer ficheiro novo,
-  apagado ou renomeado, leva à bateria completa.
+- **PRs só de documentação:** são os PRs contra a main que só *modificam o conteúdo* de ficheiros `docs/**/*.md` já
+  existentes. Uma guarda confirma que nenhum código lê `docs/`: as ocorrências estão aprovadas pelo hash da linha.
+  Dispensam a suíte. Qualquer outro ficheiro, qualquer ficheiro novo, apagado ou renomeado, ou uma base que não seja
+  a main, leva à bateria completa.
 - **Main:** um push dispensa a bateria só com equivalência comprovada. São precisos o mesmo código, as mesmas
   condições de execução (imagem do runner, PHP, Composer, Node, MySQL e a data em Lisboa) e uma execução anterior de
   confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.

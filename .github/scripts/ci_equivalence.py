@@ -123,20 +123,22 @@ def decide(job: str, code_hash: str, env_hash: str, main_parent: str) -> tuple[b
 
 
 def main() -> int:
-    job, code_hash, env_hash, main_parent = sys.argv[1:5]
+    job = sys.argv[1] if len(sys.argv) > 1 else "?"
     try:
+        _job, code_hash, env_hash, main_parent = sys.argv[1:5]
         equivalent, evidence = decide(job, code_hash, env_hash, main_parent)
     except Exception as error:  # em dúvida, corre tudo
         equivalent, evidence = False, f"verificação falhou ({type(error).__name__}: {error})"
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         output.write(f"equivalent={'true' if equivalent else 'false'}\n")
-        output.write(f"evidence={evidence.replace(chr(10), ' ')}\n")
+        evidence = " ".join(evidence.split())  # sem quebras de linha (nem comandos ::)
+        output.write(f"evidence={evidence}\n")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         with open(summary, "a", encoding="utf-8") as handle:
             verdict = "**dispensada** — já validada em" if equivalent else "**corre por completo** —"
             handle.write(f"### Equivalência ({job})\n\nBateria {verdict} {evidence}\n")
-    print(f"equivalent={equivalent}: {evidence}")
+    print(f"equivalent={equivalent}: {evidence.replace('::', ': :')}")
     return 0
 
 

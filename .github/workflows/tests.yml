@@ -51,6 +51,8 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 .github/scripts/ci_classify.py
 
   # ESLint, vue-tsc, Vitest, Pint e Larastan. Não precisam de MySQL; o build
@@ -68,8 +70,9 @@ jobs:
       DB_CONNECTION: sqlite
       CACHE_STORE: array
       SESSION_DRIVER: array
-      MODE: ${{ needs.classify.outputs.mode || 'full' }}
-      CODE_HASH: ${{ needs.classify.outputs.code_hash }}
+      # Só se confia nas saídas de um classify que terminou com sucesso.
+      MODE: ${{ needs.classify.result == 'success' && needs.classify.outputs.mode || 'full' }}
+      CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
 
     steps:
       - name: Validar o modo
@@ -186,8 +189,9 @@ jobs:
       VOUCHER_MYSQL_SCRATCH: '1'
       RECTIFICATION_MYSQL_SCRATCH: '1'
       CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
-      MODE: ${{ needs.classify.outputs.mode || 'full' }}
-      CODE_HASH: ${{ needs.classify.outputs.code_hash }}
+      # Só se confia nas saídas de um classify que terminou com sucesso.
+      MODE: ${{ needs.classify.result == 'success' && needs.classify.outputs.mode || 'full' }}
+      CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
 
     steps:
       - name: Validar o modo
@@ -342,4 +346,7 @@ jobs:
         run: |
           php artisan config:clear --ansi
           php artisan test --parallel --processes=4 --configuration=phpunit.rapida.xml --exclude-group=serial
-          php artisan test --configuration=phpunit.rapida.xml --group=serial
+          # O grupo «serial» só corre se a seleção tiver testes dele.
+          if vendor/bin/phpunit --configuration=phpunit.rapida.xml --group=serial --list-tests | grep -q '::'; then
+            php artisan test --configuration=phpunit.rapida.xml --group=serial
+          fi

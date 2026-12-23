@@ -36,22 +36,36 @@ Não se retirou, filtrou nem reordenou nenhum teste.
    - Os jobs `ci` e `static` correm mesmo que o `classify` falhe (`!cancelled()`). Nesse caso correm em modo completo.
    - Um modo desconhecido, ou «docs» fora de um PR, faz o job **falhar**.
 3. **Critério de «só documentação», conservador e verificável** (`.github/scripts/ci_classify.py`):
-   - **todas** as alterações do PR face à base são *modificações* (estado `M`, sem deteção de renomeações) de ficheiros `docs/**/*.md` que já existiam. Um ficheiro novo, apagado ou renomeado, ou qualquer ficheiro fora de `docs/`, leva à bateria completa;
-   - **e** a guarda de documentação está ligada. A guarda procura em todo o código versionado leituras de `docs/`: literais `'docs/…'`, `'../docs'`, e enumerações da raiz do repositório (`ls-files`, iteradores sobre `base_path()`). Só são aceites as ocorrências revistas, que estão contadas por ficheiro em `GUARD_ALLOWED`. Uma ocorrência nova desliga a guarda, e tudo volta a correr por completo.
+   - o PR tem como base a **main**. Um PR empilhado pode mudar de base sem voltar a correr a CI;
+   - o checkout é um commit de merge com **dois pais**, e o primeiro é a base indicada pelo GitHub. Se não for, não há diff fiável;
+   - **todas** as alterações face à base são *modificações de conteúdo* (estado `M`, mesmo modo de ficheiro, sem deteção de renomeações) de ficheiros `docs/**/*.md` que já existiam. Um ficheiro novo, apagado ou renomeado, uma mudança de modo, ou qualquer ficheiro fora de `docs/`, leva à bateria completa;
+   - **e** a guarda de documentação está ligada. A guarda procura, em todo o código versionado e fora de linhas que sejam só comentário, qualquer menção a um caminho `docs/`. Isto inclui literais, interpolações e `../docs`, e também enumerações da raiz (`ls-files`, `base_path()`, `getcwd()`, `dirname(__DIR__…)`, `allFiles(`).
+     - As 54 ocorrências de hoje foram revistas uma a uma e estão aprovadas pelo **hash do texto da linha** (`GUARD_ALLOWED`; a lista gera-se com `python3 .github/scripts/ci_classify.py --guard-report`).
+     - Uma linha nova ou alterada desliga a guarda, e tudo volta a correr por completo.
    - Os `.md` da raiz (README, CLAUDE, CHANGELOG e outros) **não** contam como documentação: há testes e código que os leem.
+   - **Na prática, isto raramente dispara.** Cada PR do projeto também altera `config/app.php` e o `CHANGELOG.md`, e com isso deixa de ser só documentação. A poupança vem sobretudo da equivalência na main e dos rascunhos.
 4. **A main só dispensa a bateria com equivalência comprovada** (`.github/scripts/ci_equivalence.py`). São precisas três condições ao mesmo tempo:
    - **Mesmo código.** É uma identidade da árvore Git inteira, em que o conteúdo de `docs/**/*.md` é mascarado só quando a guarda está ligada; os caminhos contam sempre.
    - **Mesmas condições.** Uma impressão digital do ambiente (`.github/scripts/ci_env_fingerprint.sh`) que cobre:
      - a imagem do runner;
      - a versão, as extensões e o `ini` do PHP;
      - o Composer, o Node e o npm;
+     - as versões de cada extensão do PHP;
      - a imagem do MySQL;
-     - a **data em Lisboa**, porque há testes que dependem do dia.
+     - o número de CPUs e a memória (GiB);
+     - a versão do Git e a profundidade do clone;
+     - a **data em Lisboa e em UTC**, porque há testes que dependem do dia.
 
      Um componente ilegível torna a impressão única e impede a equivalência.
    - **Execução de confiança.** Uma execução anterior do `tests.yml` deste repositório, não de um fork, em que o **mesmo job** terminou com sucesso e publicou o registo `validado-<job>-<código>-<condições>`. Se essa execução foi um PR, o PR não pode ter alterado nada em `.github/` face à main anterior à integração. Isto é verificado pela API do GitHub com o `head_sha` que o próprio GitHub regista. Assim, quem escreveu o registo foi o workflow da main.
    - Qualquer erro ou resposta inesperada da API leva à bateria completa. O resumo do job indica sempre em que execução se apoiou a dispensa.
 5. **Comportamento da aplicação:** nada muda. Só se alteram ficheiros de `.github/`, este documento, a versão e o CHANGELOG.
+
+## Riscos residuais (revisão independente, 23/12)
+
+- **Registo forjado por código do próprio PR.** O registo `validado-*` é publicado pelo job, e o job corre código do PR (scripts do Composer, testes). Código malicioso que extraísse o token de execução do runner poderia publicar o nome de outra árvore sem tocar em `.github/`. Isso exige alguém com escrita no repositório. O PR continua obrigado a passar a bateria; o que se dispensaria era só a repetição na main. Mitiga-se com a proteção da main (arquitetura D) e com CODEOWNERS em `.github/`.
+- **Várias verificações `ci` no mesmo commit.** Um rascunho fica vermelho e, depois de «Ready», o mesmo commit fica verde. O GitHub usa o resultado mais recente. Isto confirma-se no ramo-canário antes de ativar a proteção (ensaios do plano operacional).
+- **Mudança de base de um PR.** Não volta a correr o workflow. Isto já era assim antes desta alteração. O modo «docs» deixou de agravar o problema, porque exige a base `main`.
 
 ## Compatibilidade
 
