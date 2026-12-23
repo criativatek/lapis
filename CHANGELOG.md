@@ -56,10 +56,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   comercial; os planos e os preços não mudam.
 
 ### Migrações
-- Sete, todas aditivas e com `down()` que recusa a reversão quando já existem dados: campos do ano letivo, tabelas do
-  Ensino Superior, o módulo no catálogo, o histórico de notas, a revisão do regime, a chave da instituição e a cifra das
-  justificações. Repor só o código anterior é seguro enquanto não houver dados do Ensino Superior; depois disso, ver
-  `docs/backup-schema.md`.
+- Sete, todas aditivas: campos do ano letivo, tabelas do Ensino Superior, o módulo no catálogo, o histórico de notas, a
+  revisão do regime, a chave da instituição e a cifra das justificações. Seis delas recusam a reversão quando já
+  existem dados; a da revisão do regime só remove o contador de concorrência. Repor só o código anterior é seguro
+  enquanto não houver dados do Ensino Superior; depois disso, ver `docs/backup-schema.md`.
+
+### Corrigido
+- **Importação de classificações do Intuitivo no modo «resultado global»:** o total da ficha, em pontos, era tratado
+  como percentagem (40/50 gravava 40 em vez de 80). Agora converte com o máximo declarado no «Total»; se o máximo
+  falta ou contradiz as cotações, a importação recusa-se com uma explicação, em vez de gravar em silêncio. Os modos por
+  pergunta e por grupos não mudam. Em produção não havia nenhuma importação neste modo.
 
 ## [0.331.0] — 2026-12-23
 
