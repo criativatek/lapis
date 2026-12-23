@@ -112,7 +112,10 @@ class UpdateAiSettingsRequest extends FormRequest
     public function after(AiModelCatalog $catalog): array
     {
         return [function (Validator $validator) use ($catalog): void {
-            if ($validator->errors()->hasAny(['ai_provider', 'ai_model', 'ai_enabled'])) {
+            // Any error at all, not only on these three fields: the confirmation below is a
+            // consultation of the vendor, and a request that is going to be refused anyway
+            // (a timeout out of range, a malformed quota) has no reason to make it.
+            if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 

@@ -92,7 +92,7 @@ class AiModelCatalog
         $key = $this->credential();
 
         // THE GLOBAL SWITCH, BEFORE ANYTHING LEAVES THE SERVER. While it is off
-        // the vendor is not asked — refreshed or not — and what was already
+        // the vendor is not asked â€” refreshed or not â€” and what was already
         // cached stays readable, with the reason it cannot be refreshed.
         if ($this->enablingScopes === 0 && ! $this->external()->allowed()) {
             $cached = $key === null ? null : Cache::get($this->cacheKey($provider, $key));
