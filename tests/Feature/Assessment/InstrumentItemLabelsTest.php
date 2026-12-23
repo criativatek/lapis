@@ -6,6 +6,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AuditEvent;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
 use App\Models\InstrumentType;
 use App\Models\Organization;
 use App\Models\SchoolClass;
@@ -14,6 +15,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -39,9 +41,9 @@ class InstrumentItemLabelsTest extends TestCase
         return app(CurrentOrganization::class)->runFor($this->organization, $callback);
     }
 
-    protected function scenario(): Instrument
+    protected function scenario(?Organization $organization = null, ?User $teacher = null): Instrument
     {
-        $org = $this->organization;
+        $org = $organization ?? $this->organization;
         $year = AcademicYear::factory()->recycle($org)->create();
         $period = AcademicPeriod::factory()->recycle($org)->for($year)->create();
         $subject = Subject::factory()->recycle($org)->create();
@@ -49,7 +51,7 @@ class InstrumentItemLabelsTest extends TestCase
             'academic_year_id' => $year->id,
             'subject_id' => $subject->id,
         ]);
-        $class->teachers()->attach($this->user, ['role' => 'owner']);
+        $class->teachers()->attach($teacher ?? $this->user, ['role' => 'owner']);
 
         return app(InstrumentBuilder::class)->create($class, [
             'academic_period_id' => $period->id,
@@ -195,6 +197,114 @@ class InstrumentItemLabelsTest extends TestCase
                 ->assertInertia(fn (AssertableInertia $page) => $page
                     ->where('items.0.label', 'Inferências')
                     ->where('items.1.label', null));
+        });
+    }
+
+    /**
+     * Segundo elemento na MESMA turma do primeiro.
+     *
+     * @param  list<array{code: string, points_possible: int}>  $items
+     */
+    protected function secondInstrumentInSameClass(Instrument $instrument, array $items = [['code' => 'A1', 'points_possible' => 100]], int $totalPoints = 100): Instrument
+    {
+        return app(InstrumentBuilder::class)->create($instrument->schoolClass, [
+            'academic_period_id' => $instrument->academic_period_id,
+            'instrument_type_id' => $instrument->instrument_type_id,
+            'title' => 'Outro teste',
+            'applied_on' => '2026-10-22',
+            'status' => 'prepared',
+            'counts_toward_classification' => true,
+            'purpose' => 'summative',
+            'total_points' => $totalPoints,
+        ], $items);
+    }
+
+    protected function labelAt(InstrumentItem $item, string $label, CarbonInterface $at): void
+    {
+        $item->label = $label;
+        $item->updated_at = $at;
+        $item->saveQuietly();
+        $item->newQuery()->whereKey($item->getKey())->toBase()->update(['updated_at' => $at]);
+    }
+
+    #[Test]
+    public function the_grid_suggests_contents_already_used_in_the_class_deduplicated_and_most_recent_first(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $other = $this->secondInstrumentInSameClass($instrument, [
+                ['code' => 'A1', 'points_possible' => 50],
+                ['code' => 'A2', 'points_possible' => 50],
+            ]);
+            [$q1, $q2] = $instrument->items()->orderBy('id')->get()->all();
+            [$a1, $a2] = $other->items()->orderBy('id')->get()->all();
+
+            $this->labelAt($q1, 'Texto narrativo', now()->subDays(3));
+            $this->labelAt($q2, 'Inferências', now()->subDays(2));
+            $this->labelAt($a1, 'texto NARRATIVO', now()->subDay());
+            $this->labelAt($a2, 'A2', now()); // igual ao código: não é conteúdo
+
+            $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('contentSuggestions', ['texto NARRATIVO', 'Inferências']));
+        });
+    }
+
+    #[Test]
+    public function suggestions_never_include_contents_of_another_class_or_organization(): void
+    {
+        $foreignUser = User::factory()->create();
+        $foreignOrganization = $foreignUser->personalOrganization();
+
+        app(CurrentOrganization::class)->runFor($foreignOrganization, function () use ($foreignUser, $foreignOrganization): void {
+            $foreign = $this->scenario($foreignOrganization, $foreignUser);
+            $foreign->items()->orderBy('id')->firstOrFail()->update(['label' => 'Conteúdo de outra organização']);
+        });
+
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            // Outra turma da MESMA organização: fora do âmbito (as sugestões são da turma).
+            $this->scenario()->items()->orderBy('id')->firstOrFail()->update(['label' => 'Conteúdo de outra turma']);
+            $instrument->items()->orderBy('id')->firstOrFail()->update(['label' => 'Da própria turma']);
+
+            $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('contentSuggestions', ['Da própria turma']));
+        });
+    }
+
+    #[Test]
+    public function suggestions_are_capped_at_fifty(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $items = array_map(fn (int $index) => ['code' => "B{$index}", 'points_possible' => 1], range(1, 60));
+            $other = $this->secondInstrumentInSameClass($instrument, $items, 60);
+
+            foreach ($other->items()->orderBy('id')->get() as $index => $item) {
+                $item->update(['label' => "Conteúdo {$index}"]);
+            }
+
+            $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
+                ->assertInertia(fn (AssertableInertia $page) => $page->has('contentSuggestions', 50));
+        });
+    }
+
+    #[Test]
+    public function one_put_applies_the_same_content_to_several_questions_and_is_audited_once_with_the_count(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            [$q1, $q2] = $instrument->items()->orderBy('id')->get()->all();
+
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}/items/labels", ['labels' => [$q1->id => 'Gramática', $q2->id => 'Gramática']])
+                ->assertRedirect();
+
+            $this->assertSame('Gramática', $q1->fresh()->label);
+            $this->assertSame('Gramática', $q2->fresh()->label);
+            $event = AuditEvent::where('event', 'instrument.item_labels_updated')->sole();
+            $this->assertSame(2, $event->properties['changed'] ?? null);
         });
     }
 }

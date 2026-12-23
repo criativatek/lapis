@@ -6,6 +6,8 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import AdaptationMarker from '@/components/instruments/AdaptationMarker.vue';
+import ContentBulkDialog from '@/components/instruments/ContentBulkDialog.vue';
+import type { BulkQuestion } from '@/components/instruments/ContentBulkDialog.vue';
 import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
@@ -143,6 +145,8 @@ const props = withDefaults(defineProps<{
     assessmentAdaptations?: AssessmentAdaptations;
     /** As secções do teste; só se desenham quando há mais do que uma (um teste simples não mostra estrutura). */
     groups?: { ulid: string; label: string | null }[];
+    /** Conteúdos já usados nesta turma (máx. 50, recentes primeiro): só texto, para sugerir ao professor. */
+    contentSuggestions?: string[];
     items: Item[];
     students: Student[];
     scores: Score[];
@@ -155,7 +159,7 @@ const props = withDefaults(defineProps<{
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
         students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
     };
-}>(), { can_edit: undefined });
+}>(), { can_edit: undefined, contentSuggestions: () => [] });
 
 /**
  * A data da avaliação como se escreve em Portugal — «13/09/2026», e não o
@@ -1708,6 +1712,42 @@ const contentSaved = reactive<Record<number, string>>({ ...contentLabels });
 const contentBusy = reactive<Record<number, boolean>>({});
 const contentError = ref<string | null>(null);
 
+/** Um só PUT com várias perguntas; ao falhar, cada uma volta ao que estava gravado. */
+function putContents(entries: Record<number, string>, onDone?: () => void): void {
+    const ids = Object.keys(entries).map(Number);
+
+    for (const id of ids) {
+        contentBusy[id] = true;
+    }
+
+    contentError.value = null;
+
+    router.put(`/instruments/${props.instrument.ulid}/items/labels`, { labels: entries }, {
+        preserveScroll: true,
+        preserveState: true,
+        only: [],
+        onSuccess: () => {
+            for (const id of ids) {
+                contentSaved[id] = entries[id];
+            }
+
+            onDone?.();
+        },
+        onError: (errors) => {
+            for (const id of ids) {
+                contentLabels[id] = contentSaved[id] ?? '';
+            }
+
+            contentError.value = Object.values(errors)[0] ?? 'Não foi possível guardar o conteúdo.';
+        },
+        onFinish: () => {
+            for (const id of ids) {
+                contentBusy[id] = false;
+            }
+        },
+    });
+}
+
 function saveContent(item: Item): void {
     const value = (contentLabels[item.id] ?? '').trim();
 
@@ -1717,24 +1757,61 @@ function saveContent(item: Item): void {
         return;
     }
 
-    contentBusy[item.id] = true;
-    contentError.value = null;
+    putContents({ [item.id]: value });
+}
 
-    router.put(`/instruments/${props.instrument.ulid}/items/labels`, { labels: { [item.id]: value } }, {
-        preserveScroll: true,
-        preserveState: true,
-        only: [],
-        onSuccess: () => {
-            contentSaved[item.id] = value;
-        },
-        onError: (errors) => {
-            contentLabels[item.id] = contentSaved[item.id] ?? '';
-            contentError.value = Object.values(errors)[0] ?? 'Não foi possível guardar o conteúdo.';
-        },
-        onFinish: () => {
-            contentBusy[item.id] = false;
-        },
+// As perguntas por ordem de coluna (as de um grupo seguem-se às do anterior), só as que têm input.
+const contentItems = computed<Item[]>(() => columns.value.flatMap((column) => (column.item ? [column.item] : [])));
+
+const contentBulkQuestions = computed<BulkQuestion[]>(() =>
+    contentItems.value.map((item) => ({
+        id: item.id,
+        code: item.code,
+        groupIndex: item.group_index ?? 0,
+        content: (contentLabels[item.id] ?? '').trim(),
+    })),
+);
+const contentBulkGroups = computed(() => sections.value.map((section) => ({ index: section.index, label: section.label })));
+const contentBulkOpen = ref(false);
+
+function applyContentToMany(payload: { ids: number[]; content: string }): void {
+    const entries: Record<number, string> = {};
+
+    for (const id of payload.ids) {
+        contentLabels[id] = payload.content;
+        entries[id] = payload.content;
+    }
+
+    putContents(entries, () => {
+        contentBulkOpen.value = false;
     });
+}
+
+/**
+ * Ctrl+Shift+↓ numa célula de conteúdo copia-o para a pergunta seguinte, se esta estiver vazia (nunca
+ * substitui o que lá está), grava as duas num só PUT e passa o foco à seguinte. Fora da grelha de notas:
+ * os inputs de conteúdo não têm data-cell, e o atalho exige as três teclas, que a navegação ignora.
+ */
+function copyContentToNext(event: KeyboardEvent, item: Item): void {
+    const position = contentItems.value.findIndex((candidate) => candidate.id === item.id);
+    const next = contentItems.value[position + 1];
+    const value = (contentLabels[item.id] ?? '').trim();
+
+    event.preventDefault();
+
+    if (!next) {
+        return;
+    }
+
+    const nextInput = (event.target as HTMLElement).closest('tr')?.querySelector<HTMLInputElement>(`[data-content-item="${next.id}"]`);
+
+    if (value !== '' && (contentLabels[next.id] ?? '').trim() === '' && !contentBusy[item.id] && !contentBusy[next.id]) {
+        contentLabels[item.id] = value;
+        contentLabels[next.id] = value;
+        putContents({ [item.id]: value, [next.id]: value });
+    }
+
+    nextInput?.focus();
 }
 
 function leaveContentInput(event: Event): void {
@@ -2272,7 +2349,18 @@ function revertCancellation(): void {
                     </tr>
                     <!-- «Conteúdo»: o que cada pergunta avalia; fora das células de classificação (sem data-cell). -->
                     <tr class="bg-muted" data-testid="content-row">
-                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium">Conteúdo</th>
+                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium">
+                            Conteúdo
+                            <button
+                                v-if="!isCancelled && canEditGrid"
+                                type="button"
+                                class="mt-0.5 block text-left text-[11px] font-normal text-primary underline-offset-2 hover:underline"
+                                data-testid="content-bulk-open"
+                                @click="contentBulkOpen = true"
+                            >
+                                Aplicar a várias questões…
+                            </button>
+                        </th>
                         <template v-for="column in columns" :key="column.key">
                             <td v-if="column.item" class="px-1.5 py-1">
                                 <input
@@ -2286,8 +2374,12 @@ function revertCancellation(): void {
                                     :data-content-item="column.item.id"
                                     class="h-7 w-full min-w-28 rounded border border-input bg-transparent px-1.5 text-xs"
                                     data-testid="content-input"
+                                    :list="contentSuggestions.length > 0 ? 'content-suggestions' : undefined"
+                                    title="Ctrl+Shift+↓ copia este conteúdo para a pergunta seguinte, se estiver vazia"
+                                    aria-keyshortcuts="Control+Shift+ArrowDown"
                                     @blur="saveContent(column.item)"
                                     @keydown.enter.prevent="leaveContentInput"
+                                    @keydown.ctrl.shift.down="copyContentToNext($event, column.item)"
                                 >
                                 <span v-else class="block min-w-28 px-1.5 text-center text-xs text-muted-foreground" data-testid="content-text">
                                     {{ contentLabels[column.item.id] || '—' }}
@@ -2629,6 +2721,19 @@ function revertCancellation(): void {
             dispensa, use o seletor de estado ao lado da caixa. Um zero só é guardado se o
             introduzir como classificação.
         </p>
+
+        <datalist v-if="contentSuggestions.length > 0" id="content-suggestions" data-testid="content-suggestions">
+            <option v-for="suggestion in contentSuggestions" :key="suggestion" :value="suggestion" />
+        </datalist>
+
+        <ContentBulkDialog
+            v-model:open="contentBulkOpen"
+            :questions="contentBulkQuestions"
+            :groups="contentBulkGroups"
+            :suggestions="contentSuggestions"
+            :busy="Object.values(contentBusy).some(Boolean)"
+            @apply="applyContentToMany"
+        />
 
         <Dialog v-model:open="completeDialogOpen">
             <DialogContent>

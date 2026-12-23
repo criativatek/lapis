@@ -674,6 +674,7 @@ class InstrumentController extends Controller
                 'ulid' => $group->ulid,
                 'label' => $group->label,
             ])->all(),
+            'contentSuggestions' => $this->contentSuggestions($instrument),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
                 'group_index' => $groupIndexById[$item->instrument_group_id] ?? 0,
@@ -1213,5 +1214,47 @@ class InstrumentController extends Controller
         $user = request()->user();
 
         return $user;
+    }
+
+    /**
+     * Conteúdos já usados nesta turma (neste elemento e nos outros da MESMA turma), para sugerir ao professor.
+     *
+     * Âmbito: a turma do elemento — a mesma que a autorização da página já exige ver — e, pelo escopo global
+     * de organização, nunca outra organização. Outras turmas do mesmo professor ficam de fora de propósito:
+     * o conteúdo é pedagógico e específico da disciplina/ano. Só texto de conteúdo; nenhum dado de alunos.
+     * Deduplicado sem distinguir maiúsculas, do mais recente para o mais antigo, no máximo 50. Um rótulo igual
+     * ao código («Item 1», de uma importação) não é conteúdo.
+     *
+     * @return list<string>
+     */
+    private function contentSuggestions(Instrument $instrument): array
+    {
+        $labels = InstrumentItem::query()
+            ->whereHas('instrument', fn ($query) => $query->where('class_id', $instrument->class_id))
+            ->whereNotNull('label')
+            ->whereColumn('label', '!=', 'code')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(500)
+            ->pluck('label');
+
+        $suggestions = [];
+
+        foreach ($labels as $label) {
+            $label = trim((string) $label);
+            $key = mb_strtolower($label);
+
+            if ($label === '' || isset($suggestions[$key])) {
+                continue;
+            }
+
+            $suggestions[$key] = $label;
+
+            if (count($suggestions) >= 50) {
+                break;
+            }
+        }
+
+        return array_values($suggestions);
     }
 }
