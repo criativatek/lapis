@@ -544,7 +544,7 @@ class ClassificationRectificationMysqlGuaranteesTest extends TestCase
 
         // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
         if (! $this->scratchSchemaIsCurrent($this->scratch())) {
-            $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => 'rectification_scratch', '--force' => true]), Artisan::output());
+            $this->freshenScratchSchema('rectification_scratch', 'RECTIFICATION_MYSQL_SCRATCH');
 
             return;
         }

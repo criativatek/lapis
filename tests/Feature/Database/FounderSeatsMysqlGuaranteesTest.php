@@ -202,7 +202,7 @@ class FounderSeatsMysqlGuaranteesTest extends TestCase
 
         // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
         if ($this->scratch()->getSchemaBuilder()->hasTable('migrations')) {
-            $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => 'founder_scratch', '--force' => true]), Artisan::output());
+            $this->freshenScratchSchema('founder_scratch', 'FOUNDER_MYSQL_SCRATCH');
 
             return;
         }

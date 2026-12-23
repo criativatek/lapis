@@ -303,7 +303,7 @@ class VouchersMysqlGuaranteesTest extends TestCase
         // as tabelas de vouchers, na primeira corrida depois desta fatia.
         // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
         if ($this->scratch()->getSchemaBuilder()->hasTable('migrations') && ! $this->scratchSchemaIsCurrent($this->scratch())) {
-            $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => 'founder_scratch', '--force' => true]), Artisan::output());
+            $this->freshenScratchSchema('founder_scratch', 'VOUCHER_MYSQL_SCRATCH');
 
             return;
         }

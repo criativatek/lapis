@@ -263,7 +263,7 @@ class SupportMysqlGuaranteesTest extends TestCase
         // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz; num esquema deste ramo
         // corre sempre o `migrate`, que só aplica o que estiver pendente.
         if ($this->scratch()->getSchemaBuilder()->hasTable('migrations') && ! $this->scratchSchemaIsCurrent($this->scratch())) {
-            $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => 'support_scratch', '--force' => true]), Artisan::output());
+            $this->freshenScratchSchema('support_scratch', 'SUPPORT_MYSQL_SCRATCH');
 
             return;
         }

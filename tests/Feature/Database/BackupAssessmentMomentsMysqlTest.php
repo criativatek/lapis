@@ -519,7 +519,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
             return;
         }
 
-        $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => self::CONNECTION, '--force' => true]), Artisan::output());
+        $this->freshenScratchSchema(self::CONNECTION, 'RECTIFICATION_MYSQL_SCRATCH');
         $this->seed(ReferenceDataSeeder::class);
     }
 }

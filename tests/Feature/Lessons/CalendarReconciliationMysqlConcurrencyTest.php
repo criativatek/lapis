@@ -958,7 +958,7 @@ PHP);
             return;
         }
 
-        $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => self::CONNECTION, '--force' => true]), Artisan::output());
+        $this->freshenScratchSchema(self::CONNECTION, 'CALENDAR_RECONCILE_MYSQL_SCRATCH');
         $this->seed(ReferenceDataSeeder::class);
     }
 }
