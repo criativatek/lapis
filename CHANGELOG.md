@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.331.0] — 2026-12-23
+
+> **Relatório de fim de ano: a avaliação contínua do ano, congelada no encerramento (#379).** Sem migrações.
+
+### Acrescentado
+- **Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo:
+  - a avaliação contínua anual tal como ficou congelada;
+  - um indicador anual da turma;
+  - a comparação entre domínios só com o mesmo conjunto de alunos;
+  - as decisões posteriores ao encerramento, separadas do fecho original.
+- **As alterações posteriores distinguem a natureza da alteração:** confirmação, confirmação com alteração da proposta, alteração e retificação. Uma versão retificada é dita no presente e com a data.
+- **Quadro nominal:** «Classificação no encerramento», com * nas decisões posteriores. Está desligado por omissão.
+
+### Corrigido
+- **«Sem resultado» por domínio** passa a usar a mesma população da média acumulada, incluindo um aluno que saiu
+  com avaliações, que antes aparecia como «Sem resultado».
+  - Para isso, o motor de avaliação expõe só uma contagem nova, `accumulated_students_with_result`. A alteração
+    foi autorizada a título excecional pelo responsável. Não muda fórmulas, classificações, ponderações,
+    arredondamentos nem resultados; um teste compara o payload completo com o de antes.
+  - Nos momentos congelados antes desta versão, quando a contagem não se pode determinar com rigor, o quadro mostra
+    «n/d» com uma nota. O «—» continua a querer dizer zero.
+- A média, as positivas e os alunos sem resultado usam o mesmo âmbito temporal. Isto aplica-se também aos
+  relatórios de turma não anuais que mostram o acumulado.
+
+### Não muda
+- **Os relatórios finalizados ficam como foram emitidos:** o mesmo texto, o mesmo hash e isIntact.
+- As secções do fim de ano não podem ser reescritas pela IA, que continua suspensa.
+
 ## [0.330.5] — 2026-12-23
 
 > **Criar um elemento de avaliação quando falta o perfil (#390, F1 da experiência inicial).** Sem migrações.

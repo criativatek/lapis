@@ -49,7 +49,7 @@ class StudentClassificationComposer implements SectionComposer
         $value = is_array($classification) ? ($classification['final_value'] ?? null) : null;
 
         if (! is_array($assigned) && $value === null) {
-            return ComposedSection::of(Absence::noClassifications(), [ContentSource::Classification]);
+            return ComposedSection::of(Absence::noClassifications($context->periodWindow()), [ContentSource::Classification]);
         }
 
         return ComposedSection::of(
