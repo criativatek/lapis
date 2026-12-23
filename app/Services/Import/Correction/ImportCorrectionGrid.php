@@ -1016,8 +1016,8 @@ class ImportCorrectionGrid
      * A different mark: kept unless the teacher chose to import it. A STATE
      * with no mark — «ausente», «dispensado», «não aplicável» and the rest — is
      * the teacher's record of why there is no mark; the file has no opinion
-     * about that, so it is kept by the same rule, and counted, so the preview
-     * can say so (§12.5).
+     * about that, so it is always kept, and counted, so the preview can say so
+     * (§12.5).
      *
      * @param  array{points_earned: string|null, result_state: string, lock_version: int}  $current
      */
@@ -1031,7 +1031,13 @@ class ImportCorrectionGrid
             return true;
         }
 
-        if ($mapping->conflictChoice($enrollmentId, $itemId) === ImportMapping::CONFLICT_IMPORT) {
+        // «Importar» answers a MARK conflict — the only one the preview lists —
+        // and only that. A state («ausente», «em revisão», «anulado»…) or a
+        // level is never replaced by a choice the teacher was not offered for
+        // it: a stale or forged `conflicts` entry must not overwrite it. To
+        // import there, the teacher clears the state first.
+        if ($current['points_earned'] !== null
+            && $mapping->conflictChoice($enrollmentId, $itemId) === ImportMapping::CONFLICT_IMPORT) {
             return false;
         }
 

@@ -213,24 +213,59 @@ class ReimportOverRecordedStatesTest extends CorrectionImportHttpTest
     }
 
     #[Test]
-    public function only_an_explicit_choice_replaces_a_recorded_state(): void
+    public function an_explicit_choice_replaces_a_mark_but_never_a_recorded_state(): void
     {
         [$instrument, $items] = $this->importedOnce();
-        [$ana] = $this->enrollments;
+        [$ana, $bruno] = $this->enrollments;
 
-        $this->record($instrument, [
-            [$ana, $items[0], 'absent'],
-            [$ana, $items[1], 'absent'],
-        ]);
+        // Ana: absent. Bruno: 1 where the file says 2 — a mark conflict.
+        $this->record($instrument, [[$ana, $items[0], 'absent']]);
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($instrument, $items, $bruno): void {
+            $current = StudentItemScore::where('instrument_item_id', $items[0])->where('enrollment_id', $bruno)->firstOrFail();
+            app(RecordScores::class)->save($instrument, [[
+                'enrollment_id' => $bruno, 'instrument_item_id' => $items[0], 'result_state' => 'assessed',
+                'points_earned' => 1, 'lock_version' => $current->lock_version,
+            ]], $this->teacher);
+        });
 
+        // «Importar» for both: the mark conflict the preview offers, and a
+        // stale or forged choice for the state, which it never offers.
         $import = $this->uploadAgain();
-        $this->associateByQuestion($import, $instrument, $items, [$ana.':'.$items[0] => ImportMapping::CONFLICT_IMPORT]);
+        $this->associateByQuestion($import, $instrument, $items, [
+            $ana.':'.$items[0] => ImportMapping::CONFLICT_IMPORT,
+            $bruno.':'.$items[0] => ImportMapping::CONFLICT_IMPORT,
+        ]);
 
         $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
 
         $cells = $this->cells($instrument);
-        $this->assertSame(['assessed', '2.0000'], $cells[$ana.':'.$items[0]], 'Escolhido: substitui.');
-        $this->assertSame(['absent', null], $cells[$ana.':'.$items[1]], 'Não escolhido: mantém.');
+        $this->assertSame(['assessed', '2.0000'], $cells[$bruno.':'.$items[0]], 'Conflito de nota escolhido: substitui.');
+        $this->assertSame(['absent', null], $cells[$ana.':'.$items[0]], 'Um estado nunca é substituído por uma escolha.');
+    }
+
+    #[Test]
+    public function a_stale_choice_cannot_replace_a_state_recorded_after_the_preview(): void
+    {
+        [$instrument, $items] = $this->importedOnce();
+        [, $bruno] = $this->enrollments;
+
+        // The preview showed a mark conflict on Bruno's cell and the teacher
+        // chose «importar»; before confirming, someone put the cell under review.
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($instrument, $items, $bruno): void {
+            $current = StudentItemScore::where('instrument_item_id', $items[0])->where('enrollment_id', $bruno)->firstOrFail();
+            app(RecordScores::class)->save($instrument, [[
+                'enrollment_id' => $bruno, 'instrument_item_id' => $items[0], 'result_state' => 'assessed',
+                'points_earned' => 1, 'lock_version' => $current->lock_version,
+            ]], $this->teacher);
+        });
+        $import = $this->uploadAgain();
+        $this->associateByQuestion($import, $instrument, $items, [$bruno.':'.$items[0] => ImportMapping::CONFLICT_IMPORT]);
+
+        $this->record($instrument, [[$bruno, $items[0], 'under_review']]);
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        $this->assertSame(['under_review', null], $this->cells($instrument)[$bruno.':'.$items[0]]);
     }
 
     #[Test]
