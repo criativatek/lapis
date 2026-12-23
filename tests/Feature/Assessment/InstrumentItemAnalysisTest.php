@@ -12,6 +12,7 @@ use App\Models\InstrumentType;
 use App\Models\Organization;
 use App\Models\ResultState;
 use App\Models\Scale;
+use App\Models\ScaleLevel;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\SubjectParticipationReason;
@@ -512,7 +513,7 @@ class InstrumentItemAnalysisTest extends TestCase
     }
 
     #[Test]
-    public function justified_absence_counts_as_absent_and_review_annulled_and_pointless_cells_count_as_other_never_in_the_mean(): void
+    public function justified_absence_counts_as_absent_and_review_annulled_and_level_marked_cells_count_as_other_never_in_the_mean(): void
     {
         [$class, $instrument] = $this->profilelessInstrument(6);
 
@@ -524,11 +525,17 @@ class InstrumentItemAnalysisTest extends TestCase
             5 => [ResultState::Annulled, null],
             6 => [ResultState::Assessed, 10.0],
         ]);
-        // A cell marked assessed that carries no points to measure.
+        // A cell assessed by a LEVEL of the scale, with no points: the only
+        // pointless «assessed» the database accepts (sis_assessed_has_value_check:
+        // assessed needs points_earned OR scale_level_id). It has no points to
+        // measure against the quota, so it counts as «other», never in the mean.
+        $levelId = ScaleLevel::query()
+            ->whereHas('scale', fn ($query) => $query->where('name', 'Escala 1 a 5'))
+            ->value('id');
         $this->asTenant(fn () => DB::table('student_item_scores')
             ->where('instrument_id', $instrument->id)
             ->where('enrollment_id', $class->enrollments()->where('class_number', 6)->value('id'))
-            ->update(['points_earned' => null]));
+            ->update(['points_earned' => null, 'scale_level_id' => $levelId]));
 
         $q1 = $this->question($this->analysis($instrument), 'Q1');
 
