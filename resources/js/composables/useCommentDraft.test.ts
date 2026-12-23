@@ -1,6 +1,6 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { commentDraftKey, commentDraftOwner, forgetCommentDrafts, useCommentDraft } from './useCommentDraft';
+import { COMMENT_DRAFT_TTL_MS, commentDraftKey, commentDraftOwner, forgetCommentDrafts, resetCommentDraftSweep, sweepCommentDrafts, useCommentDraft } from './useCommentDraft';
 
 const owner = () => '17:organization-a';
 
@@ -21,12 +21,12 @@ describe('useCommentDraft', () => {
         expect(commentDraftKey(url)).toBe(`lapis:comment-draft:${url}`);
     });
 
-    it('guarda só o texto e uma data', () => {
+    it('guarda só o dono, o texto, a data e a versão base', () => {
         useCommentDraft(() => url, owner).write('abc', null);
 
         const stored = JSON.parse(window.sessionStorage.getItem(commentDraftKey(url))!);
 
-        expect(Object.keys(stored).sort()).toEqual(['owner', 'savedAt', 'text']);
+        expect(Object.keys(stored).sort()).toEqual(['baseLockVersion', 'owner', 'savedAt', 'text']);
         expect(stored.owner).toBe('17:organization-a');
     });
 
@@ -99,5 +99,76 @@ describe('useCommentDraft', () => {
         expect(window.sessionStorage.getItem(commentDraftKey(url))).toBeNull();
         expect(window.sessionStorage.getItem(commentDraftKey('/instruments/i/students/f/comment'))).toBeNull();
         expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+    });
+
+    it('guarda a versão base e devolve-a em readRecord', () => {
+        const draft = useCommentDraft(() => url, owner);
+
+        draft.write('Texto', 'Gravado', 3);
+
+        expect(draft.readRecord()).toEqual({ text: 'Texto', baseLockVersion: 3 });
+    });
+
+    it('compara com trim dos dois lados: só espaços de diferença não é rascunho', () => {
+        const draft = useCommentDraft(() => url, owner);
+
+        draft.write('  Gravado  ', 'Gravado');
+
+        expect(draft.read()).toBeNull();
+        expect(draft.hasUnsaved('Gravado')).toBe(false);
+    });
+});
+
+describe('useCommentDraft — caducidade e varrimento', () => {
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        resetCommentDraftSweep();
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-23T10:00:00Z'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('um rascunho com mais de 8 h é tratado como inexistente e apagado', () => {
+        const draft = useCommentDraft(() => url, owner);
+
+        draft.write('Antigo', null);
+        vi.setSystemTime(Date.now() + COMMENT_DRAFT_TTL_MS - 1000);
+        expect(draft.read()).toBe('Antigo');
+
+        vi.setSystemTime(Date.now() + 2000);
+        expect(draft.read()).toBeNull();
+        expect(window.sessionStorage.getItem(commentDraftKey(url))).toBeNull();
+    });
+
+    it('sweepCommentDrafts apaga os de outro dono, caducados e ilegíveis, e mantém os do dono', () => {
+        const other = '/instruments/i/students/outro/comment';
+        const old = '/instruments/i/students/velho/comment';
+        const broken = '/instruments/i/students/partido/comment';
+
+        useCommentDraft(() => url, owner).write('Meu', null);
+        useCommentDraft(() => other, () => '99:organization-a').write('Alheio', null);
+        window.sessionStorage.setItem(commentDraftKey(old), JSON.stringify({ owner: owner(), text: 'x', savedAt: '2026-12-22T00:00:00Z', baseLockVersion: 0 }));
+        window.sessionStorage.setItem(commentDraftKey(broken), '{partido');
+        window.sessionStorage.setItem('outra-coisa', 'fica');
+
+        sweepCommentDrafts(owner());
+
+        expect(window.sessionStorage.getItem(commentDraftKey(url))).not.toBeNull();
+        expect(window.sessionStorage.getItem(commentDraftKey(other))).toBeNull();
+        expect(window.sessionStorage.getItem(commentDraftKey(old))).toBeNull();
+        expect(window.sessionStorage.getItem(commentDraftKey(broken))).toBeNull();
+        expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+    });
+
+    it('o varrimento corre uma só vez por carregamento de página', () => {
+        sweepCommentDrafts(owner());
+        useCommentDraft(() => url, () => '99:organization-a').write('Alheio', null);
+
+        sweepCommentDrafts(owner());
+
+        expect(window.sessionStorage.getItem(commentDraftKey(url))).not.toBeNull();
     });
 });

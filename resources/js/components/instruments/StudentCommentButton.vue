@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { MessageSquare } from '@lucide/vue';
-import { nextTick, onMounted, ref, watch } from 'vue';
+import { MessageSquare, MessageSquareDashed } from '@lucide/vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { commentDraftOwner, useCommentDraft } from '@/composables/useCommentDraft';
+import { commentDraftOwner, sweepCommentDrafts, useCommentDraft } from '@/composables/useCommentDraft';
 import StudentCommentDialog from './StudentCommentDialog.vue';
 
 /**
@@ -12,6 +12,8 @@ import StudentCommentDialog from './StudentCommentDialog.vue';
  *    rato e ao receber foco (tooltip);
  *  - sem comentário e com edição: só aparece ao passar o rato na linha ou ao
  *    ter foco lá dentro (o `group` está na linha), para não atulhar a grelha;
+ *    invisível, não recebe toques nem cliques (`pointer-events-none`);
+ *  - com rascunho por guardar: outro ícone (tracejado), não só outra cor;
  *  - sem comentário e sem edição: nada.
  */
 const props = defineProps<{
@@ -33,6 +35,8 @@ const storedDraft = useCommentDraft(
 );
 
 onMounted(() => {
+    // Uma vez por carregamento de página: fora os rascunhos de outro dono, caducados ou ilegíveis.
+    sweepCommentDrafts(commentDraftOwner(page.props.auth as Parameters<typeof commentDraftOwner>[0]));
     hasDraft.value = props.editable && storedDraft.hasUnsaved(props.comment?.body ?? null);
 });
 
@@ -40,13 +44,15 @@ onMounted(() => {
  * Abre o editor (Alt+A numa célula da grelha). O foco volta a `returnFocus`
  * ao fechar; sem ele, ao ícone — como quando se abre com o rato.
  */
-function openEditor(returnFocus?: HTMLElement): void {
+function openEditor(returnFocus?: HTMLElement): boolean {
     if (!props.editable) {
-        return;
+        return false;
     }
 
     returnFocusTo.value = returnFocus ?? null;
     open.value = true;
+
+    return true;
 }
 
 function openFromIcon(): void {
@@ -62,6 +68,16 @@ watch(open, (value) => {
             hasDraft.value = storedDraft.hasUnsaved(current.value?.body ?? null);
         });
     }
+});
+
+const label = computed(() => {
+    if (hasDraft.value) {
+        return current.value
+            ? `${props.studentName} — com comentário e rascunho por guardar`
+            : `${props.studentName} — rascunho de comentário por guardar`;
+    }
+
+    return current.value ? `${props.studentName} — com comentário` : `${props.studentName} — adicionar comentário`;
 });
 
 defineExpose({ openEditor });
@@ -85,25 +101,25 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
                     type="button"
                     class="inline-flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     :class="[
-                        'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-[15px]',
+                        'relative z-0 pointer-coarse:after:absolute pointer-coarse:after:-inset-y-[15px] pointer-coarse:after:-left-1 pointer-coarse:after:-right-[15px]',
                         hasDraft
                             ? 'text-[#646C7E]'
                             : current
                                 ? 'text-primary'
-                                : 'text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100',
+                                : 'pointer-events-none text-muted-foreground opacity-0 group-focus-within/row:pointer-events-auto group-focus-within/row:opacity-100 group-hover/row:pointer-events-auto group-hover/row:opacity-100 focus-visible:opacity-100',
                     ]"
-                    :aria-label="hasDraft
-                        ? `${studentName} — rascunho de comentário por guardar`
-                        : current ? `${studentName} — com comentário` : `${studentName} — adicionar comentário`"
-                    :aria-keyshortcuts="editable ? 'Alt+A' : undefined"
-                    :title="editable ? 'Comentário sobre o aluno (Alt+A)' : undefined"
+                    :aria-label="label"
                     data-testid="student-comment-trigger"
                     @click="openFromIcon"
                 >
-                    <MessageSquare class="size-3.5" :class="current ? 'fill-current' : ''" aria-hidden="true" />
+                    <MessageSquareDashed v-if="hasDraft" class="size-3.5" :class="current ? 'fill-current' : ''" aria-hidden="true" />
+                    <MessageSquare v-else class="size-3.5" :class="current ? 'fill-current' : ''" aria-hidden="true" />
                 </button>
             </TooltipTrigger>
-            <TooltipContent v-if="current && !open" class="max-w-xs text-left whitespace-pre-line" data-testid="student-comment-tooltip">
+            <TooltipContent v-if="!current && !open && !hasDraft && editable" class="max-w-xs text-left" data-testid="student-comment-hint">
+                Adicionar comentário (Alt+A numa célula da linha)
+            </TooltipContent>
+            <TooltipContent v-else-if="current && !open" class="max-w-xs text-left whitespace-pre-line" data-testid="student-comment-tooltip">
                 {{ current.body }}
             </TooltipContent>
         </Tooltip>

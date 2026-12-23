@@ -34,7 +34,7 @@ vi.mock('@inertiajs/vue3', () => ({
 // which entries exist and where they point, not about menu mechanics.
 vi.mock('@/components/ui/dropdown-menu', () => {
     const passthrough = (tag: string) =>
-        defineComponent({ inheritAttrs: false, setup: (_, { slots }) => () => h(tag, slots.default?.()) });
+        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, { onClick: attrs.onClick as undefined }, slots.default?.()) });
 
     return {
         DropdownMenuGroup: passthrough('div'),
@@ -196,6 +196,20 @@ describe('UserMenuContent — saída de sessão', () => {
 
         expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
         expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+        window.sessionStorage.clear();
+    });
+});
+
+describe('UserMenuContent — troca de organização', () => {
+    it('apaga os rascunhos dos comentários antes de trocar de organização', async () => {
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"1:ORG1","text":"x","savedAt":""}');
+
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+        const target = wrapper.findAll('div').filter((candidate) => candidate.text().includes('Escola Secundária X')).at(-1)!;
+
+        await target.trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
         window.sessionStorage.clear();
     });
 });

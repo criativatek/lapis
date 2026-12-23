@@ -14,6 +14,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { KindOption } from '@/lib/collaborationRequests';
 import { kindDisplayLabel, momentSentence } from '@/lib/collaborationRequests';
@@ -119,6 +120,7 @@ function submit(): void {
 
 /** Muda para a instituição e abre o pedido interno (a preferência institucional). */
 function institutional(ulid: string): void {
+    forgetCommentDrafts();
     router.post(
         '/organizations/switch',
         { organization: ulid },

@@ -43,6 +43,8 @@ function switchTo(ulid: string): void {
         return;
     }
 
+    // Os rascunhos de comentários são de quem os escreveu, nesta organização.
+    forgetCommentDrafts();
     router.post('/organizations/switch', { organization: ulid });
 }
 

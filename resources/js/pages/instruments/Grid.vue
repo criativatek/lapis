@@ -726,9 +726,9 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         const commentButton = commentButtons.get(student.enrollment_id);
 
         // Texto inválido prende o foco na célula (regra da grelha): o editor não abre por cima.
-        if (commentButton && !(key in invalidRaw)) {
+        // Só se previne o evento quando o editor abre de facto (comentário não editável: nada muda).
+        if (commentButton && !(key in invalidRaw) && commentButton.openEditor(input)) {
             event.preventDefault();
-            commentButton.openEditor(input);
         }
 
         return;
@@ -797,7 +797,12 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
 }
 
-type CommentButtonHandle = { openEditor: (returnFocusTo?: HTMLElement) => void };
+type CommentButtonHandle = { openEditor: (returnFocusTo?: HTMLElement) => boolean };
+
+/** O comentário sobre o aluno é editável nas mesmas condições em que o botão o é. */
+function commentEditable(student: { enrollment_ulid?: string }): boolean {
+    return Boolean(student.enrollment_ulid) && props.can_edit === true && !isCancelled.value;
+}
 
 const commentButtons = new Map<number, CommentButtonHandle>();
 
@@ -2431,6 +2436,7 @@ function revertCancellation(): void {
                                 -->
                                 <input
                                     :data-cell="`${rowIndex}-${columnIndex}`"
+                                    :aria-keyshortcuts="commentEditable(student) ? 'Alt+A' : undefined"
                                     type="text"
                                     inputmode="decimal"
                                     autocomplete="off"
