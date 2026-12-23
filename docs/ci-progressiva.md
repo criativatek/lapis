@@ -76,3 +76,5 @@ Não se retirou, filtrou nem reordenou nenhum teste.
 
 - **Por execução:** o resumo de cada job mostra o modo, a identidade do código, a impressão digital e, na main, a decisão de equivalência com a ligação para a execução usada como prova.
 - **Comparação antes e depois:** usar a API `actions/runs` e os `jobs`, como no estudo, separando por evento e por modo.
+
+<!-- ensaio do modo «docs» (PR empilhado, nunca se integra) -->
