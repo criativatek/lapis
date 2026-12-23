@@ -175,6 +175,8 @@ class LessonController extends Controller implements HasMiddleware
                 // «8.º F» ou «8.º F · T1» — composto no servidor para que o
                 // título, o cabeçalho e o `<Head>` digam todos a mesma coisa.
                 'context_label' => $lesson->contextLabel(),
+                // A Sala de Aula desta aula (Fase 1, experimental): só com a flag ligada.
+                'classroom_url' => config('lapis.classroom.enabled') ? route('classroom.index', ['aula' => $lesson->ulid]) : null,
                 'class_group_label' => $lesson->classGroup?->label,
                 'school_class' => [
                     'ulid' => $lesson->schoolClass->ulid,

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Check, Copy, Eraser, Info, Save, Trash2 } from '@lucide/vue';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ArrowLeft, Check, Copy, Eraser, Info, Presentation, Save, Trash2 } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import AlertError from '@/components/AlertError.vue';
 import Heading from '@/components/Heading.vue';
@@ -100,6 +100,8 @@ type Lesson = {
     can_clear_summary: boolean;
     /** «8.º F», ou «8.º F · T1» numa aula de um grupo. Composto no servidor. */
     context_label: string;
+    // A Sala de Aula desta aula (Fase 1, experimental) — null com a flag desligada.
+    classroom_url: string | null;
     class_group_label: string | null;
     school_class: {
         ulid: string;
@@ -785,6 +787,11 @@ function goBack(event: MouseEvent): void {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <Heading :title="lesson.context_label" :description="lesson.school_class.subject" />
                 <div class="flex items-center gap-2">
+                    <!-- Sala de Aula: o ecrã projetado desta aula (temporizador, leitura,
+                         sumário). Só existe com a flag ligada; não leva dados de alunos. -->
+                    <Button v-if="lesson.classroom_url" as-child size="sm" variant="outline" data-test="lesson-classroom">
+                        <Link :href="lesson.classroom_url"><Presentation class="size-4" aria-hidden="true" />Sala de Aula</Link>
+                    </Button>
                     <!-- O mesmo número que a lista e o horário mostram: é o
                          mesmo campo da mesma aula, e não um contador de ecrã. -->
                     <Badge v-if="lessonNumberLabel(lesson.lesson_number, lesson.lesson_number_end) !== null" variant="outline" class="tabular-nums"
