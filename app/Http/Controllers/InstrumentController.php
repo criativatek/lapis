@@ -151,7 +151,7 @@ class InstrumentController extends Controller
 
         // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas.
         $classes = SchoolClass::query()
-            ->writtenBy($this->user())
+            ->writtenBy($this->user())->inSchool()
             ->notArchived()
             ->orderBy('label')
             ->get(['ulid', 'label'])

@@ -338,7 +338,7 @@ final class StudentNotebookReader
             $query->where('context', StudentNotebookContext::Accompaniment->value);
         } elseif ($context !== '') {
             $query->where('context', StudentNotebookContext::SchoolClass->value)
-                ->whereIn('class_id', SchoolClass::query()->where('ulid', $context)->select('id'));
+                ->whereIn('class_id', SchoolClass::query()->inSchool()->where('ulid', $context)->select('id'));
         }
 
         return $query;

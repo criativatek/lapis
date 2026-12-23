@@ -25,6 +25,86 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.0] — 2026-12-23
+
+> **Ensino Superior: piloto privado, só por atribuição direta (#365).** Sete migrações aditivas. A IA continua suspensa
+> e o Ensino Superior não depende dela.
+
+### Acrescentado
+- **Módulo «Ensino Superior»**, fora de todos os planos: só fica disponível a uma conta por atribuição direta no
+  Backoffice. Sem a atribuição, nada muda para ninguém.
+- **Ano letivo por designação** («2026/2027»), por instituição, e **unidades curriculares** com o seu regime de
+  avaliação (componentes, critérios e regras), estudantes por lista (colar ou adicionar), associação às fichas já
+  existentes na instituição, notas e faltas, **melhorias** e o seu fecho, exames, e **histórico** de cada alteração de nota.
+- **Pauta** em PDF e em Excel («Pauta de avaliação — Ensino Superior»), com o aviso «Documento de apoio à avaliação.
+  Não substitui a pauta oficial da instituição.».
+- **Cópia de segurança e restauro** do Ensino Superior (esquema 56): o restauro nunca associa anos de regimes diferentes.
+- **Navegação com o contexto de cada separador:** uma página da escola mostra o ambiente da escola e uma página do
+  Ensino Superior o do Ensino Superior; as páginas comuns preservam o contexto de origem. O último ano de cada nível é
+  lembrado. A pesquisa nos sumários não aparece no Ensino Superior.
+- **Confirmação das associações de estudantes** com taxa de pedidos própria: a pré-visualização aguenta uma lista
+  inteira sem perder as decisões.
+
+### Segurança e privacidade
+- **Separação total entre regimes, verificada no servidor:** a escola nunca vê nem altera unidades curriculares, e o
+  Ensino Superior nunca vê turmas da escola. As rotas, as regras de validação, as consultas e o restauro recusam o que
+  pertence ao outro regime, e testes de arquitetura impedem que uma consulta nova o esqueça.
+- **O assistente de ajuda não funciona no Ensino Superior** (bloqueio no servidor, antes de qualquer pedido a um
+  fornecedor). Nenhum dado do Ensino Superior chega à IA da escola.
+- Nome, número e justificações dos estudantes ficam cifrados; as justificações das melhorias convertem-se na migração.
+- **Durante o piloto, as unidades curriculares não consomem o limite de turmas.** É uma decisão só do piloto, não
+  comercial; os planos e os preços não mudam.
+
+### Migrações
+- Sete, todas aditivas: campos do ano letivo, tabelas do Ensino Superior, o módulo no catálogo, o histórico de notas, a
+  revisão do regime, a chave da instituição e a cifra das justificações. Seis delas recusam a reversão quando já
+  existem dados; a da revisão do regime só remove o contador de concorrência. Repor só o código anterior é seguro
+  enquanto não houver dados do Ensino Superior; depois disso, ver `docs/backup-schema.md`.
+
+### Corrigido
+- **Importação de classificações do Intuitivo no modo «resultado global»:** o total da ficha, em pontos, era tratado
+  como percentagem (40/50 gravava 40 em vez de 80). Agora converte com o máximo declarado no «Total»; se o máximo
+  falta ou contradiz as cotações, a importação recusa-se com uma explicação, em vez de gravar em silêncio. Os modos por
+  pergunta e por grupos não mudam. Em produção não havia nenhuma importação neste modo.
+
+## [0.331.0] — 2026-12-23
+
+> **Relatório de fim de ano: a avaliação contínua do ano, congelada no encerramento (#379).** Sem migrações.
+
+### Acrescentado
+- **Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo:
+  - a avaliação contínua anual tal como ficou congelada;
+  - um indicador anual da turma;
+  - a comparação entre domínios só com o mesmo conjunto de alunos;
+  - as decisões posteriores ao encerramento, separadas do fecho original.
+- **As alterações posteriores distinguem a natureza da alteração:** confirmação, confirmação com alteração da proposta, alteração e retificação. Uma versão retificada é dita no presente e com a data.
+- **Quadro nominal:** «Classificação no encerramento», com * nas decisões posteriores. Está desligado por omissão.
+
+### Corrigido
+- **«Sem resultado» por domínio** passa a usar a mesma população da média acumulada, incluindo um aluno que saiu
+  com avaliações, que antes aparecia como «Sem resultado».
+  - Para isso, o motor de avaliação expõe só uma contagem nova, `accumulated_students_with_result`. A alteração
+    foi autorizada a título excecional pelo responsável. Não muda fórmulas, classificações, ponderações,
+    arredondamentos nem resultados; um teste compara o payload completo com o de antes.
+  - Nos momentos congelados antes desta versão, quando a contagem não se pode determinar com rigor, o quadro mostra
+    «n/d» com uma nota. O «—» continua a querer dizer zero.
+- A média, as positivas e os alunos sem resultado usam o mesmo âmbito temporal. Isto aplica-se também aos
+  relatórios de turma não anuais que mostram o acumulado.
+
+### Alterado
+- **Os relatórios sobre o encerramento do ano (`year_final`) leem o ano letivo inteiro** — registos, medidas,
+  assiduidade e aulas —, desde o início até à data de referência, em vez de só o último período. Os rascunhos desse
+  tipo que já existiam (desde a 0.274.0) passam a ler o ano inteiro **quando forem regenerados**; abrir um rascunho
+  não o altera, e «Regenerar tudo» não toca nas secções que o professor reescreveu. As secções anuais dizem «no ano
+  letivo», e um relatório derivado ganha os títulos automáticos do novo âmbito, mantendo os que o professor escreveu.
+- **Textos dos comentários e do caderno da turma (#402):** o aviso passa a dizer que o comentário é de natureza
+  pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. O caderno da turma orienta para
+  os Registos ou o Caderno do aluno nas observações individuais. Sem alterações de permissões.
+
+### Não muda
+- **Os relatórios finalizados ficam como foram emitidos:** o mesmo texto, o mesmo hash e isIntact.
+- As secções do fim de ano não podem ser reescritas pela IA, que continua suspensa.
+
 ## [0.330.5] — 2026-12-23
 
 > **Criar um elemento de avaliação quando falta o perfil (#390, F1 da experiência inicial).** Sem migrações.

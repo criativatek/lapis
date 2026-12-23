@@ -138,7 +138,7 @@ class LessonWeekController extends Controller implements HasMiddleware
                 'start' => $academicYear->starts_on->toDateString(),
                 'end' => $academicYear->ends_on->toDateString(),
             ],
-            'configuredClassesCount' => $academicYear === null ? 0 : SchoolClass::query()
+            'configuredClassesCount' => $academicYear === null ? 0 : SchoolClass::query()->inSchool()
                 ->where('academic_year_id', $academicYear->getKey())
                 ->whereHas('teachers', fn ($query) => $query->whereKey($this->user($request)->getKey()))
                 ->whereHas('recurringLessonSlots')
@@ -193,7 +193,7 @@ class LessonWeekController extends Controller implements HasMiddleware
         // turmas» (NextLessonDay devolve `null` sem turmas).
         $classes = $classUlids === [] ? [] : array_values(SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
-            ->taughtBy($this->user($request))
+            ->taughtBy($this->user($request))->inSchool()
             ->whereIn('ulid', array_slice($classUlids, 0, 100))
             ->pluck('ulid')
             ->map(fn (mixed $ulid): string => (string) $ulid)
@@ -300,7 +300,7 @@ class LessonWeekController extends Controller implements HasMiddleware
         return array_values(SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
             // Inserir é escrever na turma: as que o utilizador só observa ficam de fora.
-            ->writtenBy($this->user($request))
+            ->writtenBy($this->user($request))->inSchool()
             // Uma turma arquivada está só para consulta: não se oferece para uma aula nova.
             ->notArchived()
             // Só turmas COM horário configurado: inserir uma aula é ocupar a
@@ -338,7 +338,7 @@ class LessonWeekController extends Controller implements HasMiddleware
 
     private function selectedAcademicYear(Request $request): ?AcademicYear
     {
-        $years = AcademicYear::query()->orderByDesc('starts_on')->get();
+        $years = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get();
         $selectedId = $request->session()->get('academic_year_id');
 
         return $this->resolveAcademicYear->for($years, is_int($selectedId) ? $selectedId : null);

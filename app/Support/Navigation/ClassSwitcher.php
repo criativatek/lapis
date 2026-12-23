@@ -41,7 +41,7 @@ class ClassSwitcher
         $table = $current->getTable();
 
         $classes = SchoolClass::query()
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->where('academic_year_id', $current->academic_year_id)
             ->where(fn ($query) => $query->whereNull('archived_at')->orWhere($current->getKeyName(), $current->getKey()))
             ->addSelect([

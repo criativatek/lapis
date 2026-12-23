@@ -624,7 +624,7 @@ class AcademicCalendarImportController extends Controller implements HasMiddlewa
      */
     private function selectedAcademicYear(Request $request): ?AcademicYear
     {
-        $years = AcademicYear::query()->orderByDesc('starts_on')->get();
+        $years = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get();
         $selectedId = $request->session()->get('academic_year_id');
 
         return $this->resolveAcademicYear->for($years, is_int($selectedId) ? $selectedId : null);
