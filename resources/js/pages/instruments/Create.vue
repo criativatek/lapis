@@ -8,6 +8,7 @@ import Heading from '@/components/Heading.vue';
 import ElementAdaptationsField from '@/components/instruments/ElementAdaptationsField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentForm from './InstrumentForm.vue';
 
 type Option = { id: number; label: string; default_purpose?: string };
@@ -53,6 +54,8 @@ const props = defineProps<{
     defaultAcademicPeriodId?: number | null;
     defaultCreationMode?: 'quick';
     helpArticles?: HelpArticle[];
+    // A turma não tem perfil: o que falta e como se resolve no formulário (F1).
+    profileRequirement?: ProfileRequirement | null;
 }>();
 
 const selectedClassUlid = ref<string | null>(props.classes?.[0]?.ulid ?? null);
@@ -83,6 +86,7 @@ function continueToClass(): void {
             :default-academic-period-id="defaultAcademicPeriodId"
             :default-creation-mode="defaultCreationMode"
             :school-class="schoolClass"
+            :profile-requirement="profileRequirement ?? null"
             :submit-url="`/classes/${schoolClass.ulid}/instruments`"
             method="post"
         >
