@@ -1718,7 +1718,7 @@ const PURPOSE_LABEL: Record<string, string> = {
             <!-- ------------------------------ comentários nos elementos de avaliação -->
             <section v-if="instrumentComments && instrumentComments.length > 0" :class="CARD" aria-labelledby="comentarios-elementos">
                 <h2 id="comentarios-elementos" class="text-sm font-semibold">Comentários nos elementos de avaliação</h2>
-                <p class="mt-1 text-xs text-muted-foreground">Comentários de natureza pedagógica, que podem ser consultados pelos profissionais com acesso autorizado à turma. Só entram num documento quando o professor o escolhe, ao imprimir a grelha com os comentários.</p>
+                <p class="mt-1 text-xs text-muted-foreground">Comentários de natureza pedagógica, que podem ser consultados pelos profissionais com acesso autorizado à turma.</p>
                 <ul class="mt-3 space-y-3">
                     <li v-for="comment in instrumentComments" :key="comment.url" class="border-b border-border/60 pb-3 text-sm last:border-0">
                         <div class="flex flex-wrap items-baseline justify-between gap-x-3">
