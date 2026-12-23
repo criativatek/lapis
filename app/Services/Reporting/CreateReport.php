@@ -506,7 +506,7 @@ class CreateReport
     }
 
     /** O nome do último período, tal como o momento o guardou; é o que identifica a estatística do relatório do ano. */
-    protected function periodLabelOf(AssessmentMoment $moment): ?string
+    public static function periodLabelOf(AssessmentMoment $moment): ?string
     {
         $snapshot = data_get($moment->statistics, 'period.label_snapshot');
 
@@ -527,7 +527,7 @@ class CreateReport
             $definitions[$definition->key->value] = $definition;
         }
 
-        $periodLabel = $yearEndMoment === null ? null : $this->periodLabelOf($yearEndMoment);
+        $periodLabel = $yearEndMoment === null ? null : self::periodLabelOf($yearEndMoment);
         $position = 0;
 
         foreach ($plan->entries as $entry) {

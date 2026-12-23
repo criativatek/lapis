@@ -80,15 +80,22 @@ class ClassReportSource implements ReportSource
     }
 
     /**
-     * AS CONTAGENS DE CADA DOMÍNIO NO MESMO ÂMBITO DA MÉDIA QUE SE CITA.
+     * AS CONTAGENS DE CADA DOMÍNIO NO MESMO ÂMBITO E NA MESMA POPULAÇÃO DA MÉDIA QUE SE CITA.
      *
      * A leitura estatística conta `students_with_result` e `students_without_result` pela média do
      * PRÓPRIO período (`weighted_average`), mas a média, as menções e as positivas de um relatório
-     * cuja leitura principal é a acumulada são as do ANO ATÉ AO MOMENTO. Num fim de ano em que o último
-     * semestre não tem registos num domínio, a tabela dizia «Positivas 3 / 3» e «Sem resultado 6» na
-     * mesma linha: duas leituras diferentes sob um só nome. Aqui conta-se, quando a leitura principal é
-     * a acumulada, quantos alunos têm média acumulada no domínio (só contagem, nada se calcula); as
-     * contagens do período ficam guardadas em `period_students_*`. Com a leitura do período, nada muda.
+     * cuja leitura principal é a acumulada são as do ANO ATÉ AO MOMENTO. Quando a leitura principal é
+     * a acumulada, «com resultado» passa a ser quantos alunos entram na média acumulada do domínio e
+     * «sem resultado» o resto da MESMA população da média (`$covered`, a progressão completa — quem já
+     * não frequenta mas tem evidência conta, H1). As contagens do período ficam em `period_students_*`.
+     *
+     * DE ONDE VEM A CONTAGEM (M1 da revisão da #379):
+     *  - o motor guarda-a, desde esta versão, em `accumulated_students_with_result` — exata;
+     *  - um momento congelado antes disso não a tem, e não se reescreve. Conta-se então nos alunos da
+     *    leitura (`students`, só quem frequenta) — exato SÓ quando esses alunos são toda a população da
+     *    média. Se não forem (um aluno que saiu tem evidência no domínio), a contagem não se pode
+     *    determinar com rigor: fica null, mostra-se «—» e uma nota diz porquê (`coverage_unknown`).
+     * Com a leitura do período, nada muda.
      *
      * @param  array<string, mixed>  $facts
      * @return array<string, mixed>
@@ -105,27 +112,41 @@ class ClassReportSource implements ReportSource
             }
 
             $covered = (int) $domain['students_with_result'] + (int) $domain['students_without_result'];
+            $period = [
+                ...$domain,
+                'period_students_with_result' => (int) $domain['students_with_result'],
+                'period_students_without_result' => (int) $domain['students_without_result'],
+            ];
+
+            if (isset($domain['accumulated_students_with_result']) && is_numeric($domain['accumulated_students_with_result'])) {
+                $with = (int) $domain['accumulated_students_with_result'];
+
+                return [...$period, 'students_with_result' => $with, 'students_without_result' => $covered - $with];
+            }
+
+            // Momento antigo: contar nos alunos da leitura, e só aceitar se forem toda a população da média.
             $with = 0;
+            $readingCovered = 0;
 
             foreach ($facts['students'] as $student) {
                 foreach ((array) ($student['domains'] ?? []) as $cell) {
-                    if (is_array($cell) && (int) ($cell['domain_id'] ?? 0) === (int) $domain['domain_id'] && ($cell['accumulated_average'] ?? null) !== null) {
-                        $with++;
+                    if (is_array($cell) && (int) ($cell['domain_id'] ?? 0) === (int) $domain['domain_id']) {
+                        $readingCovered++;
+
+                        if (($cell['accumulated_average'] ?? null) !== null) {
+                            $with++;
+                        }
 
                         break;
                     }
                 }
             }
 
-            $with = min($with, $covered);
+            if ($readingCovered !== $covered) {
+                return [...$period, 'students_with_result' => null, 'students_without_result' => null, 'coverage_unknown' => true];
+            }
 
-            return [
-                ...$domain,
-                'period_students_with_result' => (int) $domain['students_with_result'],
-                'period_students_without_result' => (int) $domain['students_without_result'],
-                'students_with_result' => $with,
-                'students_without_result' => $covered - $with,
-            ];
+            return [...$period, 'students_with_result' => $with, 'students_without_result' => $covered - $with];
         }, $facts['domains']));
 
         return $facts;

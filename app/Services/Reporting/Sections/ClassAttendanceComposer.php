@@ -53,7 +53,7 @@ class ClassAttendanceComposer implements SectionComposer
             Phrase::count($totalAbsent, 'falta', 'faltas'),
             'e',
             $totalNotRecorded === 0 ? 'nenhuma aula por registar' : Phrase::count($totalNotRecorded, 'aula por registar', 'aulas por registar'),
-            $context->whenClause(),
+            $context->annualWhenClause(),
         );
 
         return ComposedSection::of(

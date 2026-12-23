@@ -132,6 +132,16 @@ readonly class ReportContext
     }
 
     /**
+     * O mesmo advérbio, para uma SECÇÃO ANUAL (registos, medidas, aulas, assiduidade): num relatório do fim
+     * do ano a janela é o ano letivo inteiro, por isso «no ano letivo» — nunca «à data deste momento
+     * consolidado», que não diz que período de dados se leu. Nos outros relatórios, como antes.
+     */
+    public function annualWhenClause(): string
+    {
+        return $this->isYearEnd() ? 'no '.Scope::ACADEMIC_YEAR : $this->whenClause();
+    }
+
+    /**
      * O NOME DO PERÍODO DE DADOS DE UMA SECÇÃO ANUAL (registos, medidas, aulas, assiduidade), sem preposição:
      * «ano letivo» num relatório do fim do ano, cuja janela é o ano inteiro (MomentReportBasis::window),
      * e «período analisado» em todos os outros, que ficam como estavam.

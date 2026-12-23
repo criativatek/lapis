@@ -42,7 +42,7 @@ class ClassLessonsComposer implements SectionComposer
         // lado com a tabela.
         $sentence = Phrase::sentence(
             'Resumo das aulas',
-            $context->whenClause().':',
+            $context->annualWhenClause().':',
             'previstas, '.(int) $totals['planned'].';',
             'contabilizadas como lecionadas, '.(int) ($totals['counted_as_taught'] ?? 0).';',
             'com desenvolvimento efetivo da disciplina, '.(int) ($totals['subject_development'] ?? 0).';',

@@ -49,13 +49,19 @@ class YearEndContinuousComposer implements SectionComposer
         $classSize = $context->fact('summary.students_total');
         $classSize = is_numeric($classSize) ? (int) $classSize : null;
 
+        // «A turma tem N alunos; K têm…» só quando K cabe em N. A dimensão da turma é a de quem frequenta;
+        // o fecho pode ter guardado a avaliação de quem já saiu — então diz-se só quantos têm avaliação.
+        if ($classSize !== null && count($students) > $classSize) {
+            $classSize = null;
+        }
+
         // ABRE COM A TURMA, A VERSÃO (com a data) E A COBERTURA; logo a seguir, o indicador da turma. A informação
         // pedagógica vem primeiro; o método do indicador fica numa nota curta, no fim.
         $stage = YearEndWriting::stage($provenance);
         $have = YearEndWriting::tense($provenance, 'tinham', 'têm');
         $paragraphs = [
             $classSize === null
-                ? $stage.', há avaliação contínua anual registada para '.W::students(count($students)).'.'
+                ? $stage.', '.YearEndWriting::tense($provenance, 'havia', 'há').' avaliação contínua anual registada para '.W::students(count($students)).'.'
                 : 'A turma tem '.W::students($classSize).'; '.lcfirst($stage).', '.count($students).' '.(count($students) === 1 ? YearEndWriting::tense($provenance, 'tinha', 'tem') : $have).' avaliação contínua anual registada.',
         ];
 

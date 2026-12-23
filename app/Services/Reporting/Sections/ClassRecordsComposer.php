@@ -82,7 +82,7 @@ class ClassRecordsComposer implements SectionComposer
         // «efetuados», not «registados … registos»: the echo is small and it is
         // the kind of thing a person would not write.
         return Phrase::sentence(
-            Phrase::capitalise($context->whenClause()),
+            Phrase::capitalise($context->annualWhenClause()),
             'foram efetuados',
             Phrase::records($total),
             $students === 0

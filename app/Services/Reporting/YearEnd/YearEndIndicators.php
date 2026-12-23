@@ -68,11 +68,19 @@ final class YearEndIndicators
 
         $domainRows = [];
         $sets = [];
+        $allDomainsComparable = true;
+        // O fecho guarda cada domínio pelo NOME (é tudo o que o registo congelado tem): um nome repetido
+        // não identifica um só domínio, e então a média desse nome não se apresenta nem se compara.
+        $names = array_map(fn (array $domain): string => (string) ($domain['name'] ?? ''), $domains);
+        $repeated = array_keys(array_filter(array_count_values($names), fn (int $count): bool => $count > 1));
 
         foreach ($domains as $domain) {
             $name = (string) ($domain['name'] ?? '');
             $domainValues = [];
             $ids = [];
+            // CADA DOMÍNIO DECIDE POR SI: um valor fora da escala num domínio não apaga a média de outro,
+            // e o resultado não depende da ordem em que os domínios aparecem.
+            $domainComparable = ! in_array($name, $repeated, true);
 
             foreach ($students as $student) {
                 $reading = collect((array) ($student['domains'] ?? []))->firstWhere('name', $name);
@@ -85,7 +93,7 @@ final class YearEndIndicators
                 $percentage = self::percentage($value);
 
                 if ($percentage === null) {
-                    $comparable = false;
+                    $domainComparable = false;
 
                     continue;
                 }
@@ -94,18 +102,19 @@ final class YearEndIndicators
                 $ids[] = (int) $student['enrollment_id'];
             }
 
+            $allDomainsComparable = $allDomainsComparable && $domainComparable;
             sort($ids);
             $sets[] = $ids;
             $domainRows[] = [
                 'name' => $name,
-                'mean' => $comparable ? self::mean($domainValues) : null,
+                'mean' => $domainComparable ? self::mean($domainValues) : null,
                 'with' => count($domainValues),
                 'without' => count($students) - count($domainValues),
             ];
         }
 
-        // OS MESMOS ALUNOS, não apenas o mesmo número deles.
-        $sameStudents = count($sets) >= 2 && $sets[0] !== [] && count(array_unique(array_map(fn (array $ids): string => implode(',', $ids), $sets))) === 1;
+        // OS MESMOS ALUNOS, não apenas o mesmo número deles — e só entre domínios que se podem ler.
+        $sameStudents = $allDomainsComparable && count($sets) >= 2 && $sets[0] !== [] && count(array_unique(array_map(fn (array $ids): string => implode(',', $ids), $sets))) === 1;
 
         return [
             'comparable' => $comparable,
