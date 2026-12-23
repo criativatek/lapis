@@ -487,6 +487,24 @@ describe('InstrumentForm import in simple mode', () => {
         expect(sent.items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5', '']);
     });
 
+    it('does not keep a draft for the profile detour while the notes are still being copied', async () => {
+        let release: (reply: Response) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve) => (release = resolve))),
+        );
+        const wrapper = mountWith(withNoteOn(1));
+        const stashDraft = () => (wrapper.vm as unknown as { $: { setupState: { stashDraft: () => boolean } } }).$.setupState.stashDraft();
+        await importIt(wrapper);
+
+        expect(stashDraft()).toBe(false);
+
+        release(new Response(JSON.stringify({ notes: { 'src-q2': 'Audibilidade 5' } }), { status: 200 }));
+        await flushPromises();
+
+        expect(stashDraft()).toBe(true);
+    });
+
     it('gives up on notes that never arrive, says so, and lets the teacher save', async () => {
         vi.useFakeTimers();
 
