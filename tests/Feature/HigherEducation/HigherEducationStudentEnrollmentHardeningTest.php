@@ -6,10 +6,12 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Services\HigherEducation\StudentList\StudentListClassifier;
 use App\Services\StudentEnrollmentService;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -112,6 +114,31 @@ class HigherEducationStudentEnrollmentHardeningTest extends TestCase
         $this->preview("Número\tNome\nA0042\tAna Espaços Fictícia")->assertOk()
             ->assertJsonPath('counts_by_category.already_enrolled', 1)
             ->assertJsonPath('to_enroll_count', 0);
+    }
+
+    #[Test]
+    public function the_individual_enrolment_validates_the_name_and_number_after_trimming_nbsp_and_bom(): void
+    {
+        $this->higherUnit(0);
+        // O TrimStrings global já apara NBSP e BOM nos pedidos HTTP; o pedido não depende dele (a regra é a
+        // da lista, e a lista não passa pelo middleware), por isso prova-se sem ele.
+        $this->withoutMiddleware(TrimStrings::class);
+        $nbsp = "\u{00A0}";
+        $bom = "\u{FEFF}";
+        $name = str_repeat('n', StudentListClassifier::MAX_NAME_LENGTH);
+        $number = str_repeat('7', StudentListClassifier::MAX_NUMBER_LENGTH);
+
+        // No limite depois de aparado: aceite, e gravado sem as pontas.
+        $this->storeStudent("{$bom}{$nbsp} {$name} {$nbsp}{$bom}", "{$nbsp}{$number}{$bom}")->assertSessionHasNoErrors();
+        $identity = $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->sole());
+        $this->assertSame($name, $identity->display_name);
+        $this->assertSame($number, $identity->school_number);
+
+        // Um nome só com NBSP e BOM falta, como na lista; um número só com eles é «sem número».
+        $this->storeStudent("{$nbsp}{$bom} {$nbsp}", 'E0001')->assertSessionHasErrors('name');
+        $this->assertSame(1, $this->enrollmentCount());
+        $this->storeStudent('Sem Número Fictícia', "{$nbsp}{$bom}")->assertSessionHasNoErrors();
+        $this->assertNull($this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->where('id', '!=', $identity->id)->sole()->school_number));
     }
 
     #[Test]
