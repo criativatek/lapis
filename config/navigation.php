@@ -260,6 +260,39 @@ return [
 
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Ensino Superior — o menu do contexto do superior
+    |--------------------------------------------------------------------------
+    |
+    | O menu de CINCO entradas (D15, desenho v2.2 e protótipo v2.2: Painel, Unidades
+    | curriculares, Estudantes, Anos letivos, Configurações). A avaliação vive DENTRO da
+    | unidade curricular e por isso não tem entrada própria.
+    |
+    | Quem escolhe este menu é o NavigationBuilder, e só quando o ano selecionado é do
+    | superior (D2/D3): não há «regime ativo» guardado. Nada daqui existe para uma conta sem
+    | a capacidade `higher_education`, e nada daqui é escolar — sem Turmas, Grelhas, Pautas,
+    | Medidas, Inovar, e sem IA.
+    |
+    | `query` acrescenta parâmetros ao endereço da rota: «Unidades curriculares» e «Anos
+    | letivos» são vistas do mesmo painel (`/superior?vista=…`). Uma entrada sem `route`
+    | ainda não tem destino e mostra-se como «em breve» (Estudantes: hoje os estudantes
+    | vivem dentro de cada unidade curricular).
+    |
+    */
+    'higher_education' => [
+        [
+            'label' => null,
+            'items' => [
+                ['key' => 'he-dashboard', 'label' => 'Painel', 'icon' => 'LayoutGrid', 'module' => 'higher_education', 'phase' => 1, 'route' => 'higher-education.index', 'built' => true, 'description' => 'O seu ponto de partida no ensino superior.'],
+                ['key' => 'he-units', 'label' => 'Unidades curriculares', 'icon' => 'BookOpen', 'module' => 'higher_education', 'phase' => 1, 'route' => 'higher-education.index', 'query' => ['vista' => 'unidades'], 'built' => true, 'description' => 'As unidades curriculares do ano selecionado, com a avaliação dentro de cada uma.', 'match' => ['/superior/unidades']],
+                ['key' => 'he-students', 'label' => 'Estudantes', 'icon' => 'GraduationCap', 'module' => 'higher_education', 'phase' => 1, 'description' => 'Os estudantes de todas as suas unidades curriculares.'],
+                ['key' => 'he-years', 'label' => 'Anos letivos', 'icon' => 'CalendarRange', 'module' => 'higher_education', 'phase' => 1, 'route' => 'higher-education.index', 'query' => ['vista' => 'anos'], 'built' => true, 'description' => 'Os anos letivos do ensino superior e a instituição de cada um.'],
+                ['key' => 'he-settings', 'label' => 'Configurações', 'icon' => 'Settings', 'module' => null, 'phase' => 0, 'route' => 'profile.edit', 'built' => true, 'description' => 'A conta e os níveis de ensino.', 'match' => ['/settings']],
+            ],
+        ],
+    ],
+
     // Empty on purpose: «Configurações» moved up into its own group, beside the
     // assessment profile it sits next to conceptually. The sidebar's footer
     // still carries the user menu, and renders no navigation block when there is

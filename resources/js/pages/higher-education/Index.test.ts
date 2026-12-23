@@ -51,7 +51,9 @@ describe('higher-education/Index', () => {
         expect(wrapper.get('[data-test="first-year"]').text()).toContain(
             'Criar o ano letivo',
         );
-        expect(wrapper.text()).toContain('nunca classificações oficiais');
+        expect(wrapper.text()).toContain(
+            'Não substituem a pauta oficial da instituição',
+        );
     });
 
     it('mostra as unidades com «Regime por definir» e a ligação à UC', () => {

@@ -312,6 +312,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::post('organizations/switch', [OrganizationController::class, 'switch'])->name('organizations.switch');
     Route::post('academic-years/{academic_year}/select', [AcademicYearContextController::class, 'select'])
         ->name('academic-years.select');
+    Route::post('academic-years/contexto/escola', [AcademicYearContextController::class, 'leaveHigherEducation'])
+        ->name('academic-years.leave-higher-education');
 
     // Audit trail (§22.4), two readings of the same immutable audit_events.
     // «Minha atividade» — only what the user themself did; every plan, no

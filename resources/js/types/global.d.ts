@@ -3,6 +3,7 @@ import type { ClosureStatus, OrganizationClosureStatus } from '@/types/closure';
 import type {
     ClassAccess,
     SelectableAcademicYear,
+    SharedHigherEducation,
     SharedNav,
     WorkScope,
 } from '@/types/navigation';
@@ -52,6 +53,8 @@ declare module '@inertiajs/core' {
             classAccess?: ClassAccess | null;
             workContext: WorkScope;
             selectableAcademicYears: SelectableAcademicYear[];
+            /** Só com a capacidade do ensino superior; sem ela, a chave não existe. */
+            higherEducation?: SharedHigherEducation;
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
             supportAwaitingReply: number;
             /**
