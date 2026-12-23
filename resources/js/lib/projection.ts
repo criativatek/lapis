@@ -1,5 +1,6 @@
 import type { Ref } from 'vue';
 import { onBeforeUnmount, onMounted, readonly, ref } from 'vue';
+import { toast } from 'vue-sonner';
 
 /**
  * O modo de projeção: enquanto está ligado, o ecrã pode estar a ser visto pela
@@ -12,12 +13,18 @@ import { onBeforeUnmount, onMounted, readonly, ref } from 'vue';
  * a proteção A do D14) depende da aprovação do responsável — até lá, mais ninguém
  * chama `useProjectionScope`.
  *
- * A fila adiada é interna: quem adia usa `deferWhileProjecting`, e só este módulo
- * a esvazia, ao sair.
+ * A fila adiada é interna: quem adia usa `deferWhileProjecting`. Ao sair, o
+ * projetor muitas vezes continua ligado — por isso sair NÃO mostra o que esperou:
+ * fica um só aviso neutro («Há N avisos da Sala de Aula. Ver»), e só o clique em
+ * «Ver» (um gesto explícito) os mostra. Um erro nunca se perde por a fila encher:
+ * descartam-se primeiro os toasts.
  */
 
 const active = ref(false);
-const deferred: Array<() => void> = [];
+type Deferred = { kind: 'toast' | 'error'; show: () => void };
+
+const deferred: Deferred[] = [];
+let dropped = 0;
 const notice = ref<string | null>(null);
 
 /** Quantos avisos guardar no máximo: uma aula longa não acumula uma pilha deles. */
@@ -31,15 +38,21 @@ export function useProjectionMode(): { active: Readonly<Ref<boolean>> } {
  * Se o modo está ligado, guarda `show` para depois e devolve `true`; senão não
  * faz nada e devolve `false` (quem chamou mostra já).
  */
-export function deferWhileProjecting(show: () => void): boolean {
+export function deferWhileProjecting(
+    show: () => void,
+    kind: Deferred['kind'] = 'toast',
+): boolean {
     if (!active.value) {
         return false;
     }
 
-    deferred.push(show);
+    deferred.push({ kind, show });
 
     if (deferred.length > MAX_DEFERRED) {
-        deferred.shift();
+        const firstToast = deferred.findIndex((item) => item.kind === 'toast');
+
+        deferred.splice(firstToast === -1 ? 0 : firstToast, 1);
+        dropped++;
     }
 
     return true;
@@ -71,9 +84,31 @@ function leave(): void {
     notice.value = null;
 
     const pending = deferred.splice(0);
+    const extra = dropped;
 
-    // Depois de a página seguinte montar o seu layout (e o seu Toaster).
-    setTimeout(() => pending.forEach((show) => show()), 0);
+    dropped = 0;
+
+    if (pending.length === 0) {
+        return;
+    }
+
+    // Depois de a página seguinte montar o seu layout (e o seu Toaster): um só
+    // aviso, sem conteúdo; o que esperou só aparece com «Ver».
+    setTimeout(() => {
+        const count = pending.length + extra;
+        const more = extra > 0 ? ` (${extra} já não se podem ver)` : '';
+
+        toast.info(
+            `${count === 1 ? 'Há 1 aviso' : `Há ${count} avisos`} da Sala de Aula${more}.`,
+            {
+                duration: Infinity,
+                action: {
+                    label: 'Ver',
+                    onClick: () => pending.forEach((item) => item.show()),
+                },
+            },
+        );
+    }, 0);
 }
 
 /**
@@ -90,6 +125,7 @@ export function resetProjectionForTests(): void {
     active.value = false;
     notice.value = null;
     deferred.splice(0);
+    dropped = 0;
 }
 
 /** Só para os testes: o mesmo que montar e desmontar o layout. */

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'vue-sonner';
 import { initializeHttpErrorDialog } from './httpErrorDialog';
 import { projectionForTests, resetProjectionForTests, useProjectionNotice } from './projection';
 
 type Listener = (event: CustomEvent) => void;
 
 const listeners = vi.hoisted(() => ({ httpException: undefined as Listener | undefined }));
+
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
@@ -88,6 +91,10 @@ describe('httpErrorDialog', () => {
 
         projectionForTests.leave();
         vi.runAllTimers();
+        // Sair não abre o diálogo à turma: só o gesto «Ver» o mostra.
+        expect(dialog()).toBeNull();
+        const options = vi.mocked(toast.info).mock.calls[0][1] as { action: { onClick: () => void } };
+        options.action.onClick();
         expect(dialog()).not.toBeNull();
         expect(dialog()!.textContent).toContain('Acesso não permitido');
         resetProjectionForTests();
