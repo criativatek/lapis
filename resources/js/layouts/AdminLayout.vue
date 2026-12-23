@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { Activity, ArrowLeft, Banknote, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { dashboard } from '@/routes';
 
 const page = usePage();
@@ -32,6 +33,7 @@ const nav = computed(() => {
 const currentPath = computed(() => page.url.split('?')[0]);
 
 function logout(): void {
+    forgetCommentDrafts();
     router.post('/logout');
 }
 </script>

@@ -10,6 +10,7 @@ vi.mock('@inertiajs/vue3', () => ({
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
     router: { put: mocks.put },
     useForm: (data: Record<string, unknown>) => reactive({ ...data, errors: {}, processing: false, put: vi.fn() }),
+    usePage: () => ({ props: { auth: { user: { id: 17 }, organization: { ulid: 'organization-a' } } } }),
 }));
 
 function baseProps(overrides: Record<string, unknown> = {}) {

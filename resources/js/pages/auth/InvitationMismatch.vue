@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { UserX } from '@lucide/vue';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { logout } from '@/routes';
 
 defineProps<{
@@ -18,6 +19,7 @@ defineOptions({
 
 function handleLogout(): void {
     router.flushAll();
+    forgetCommentDrafts();
 }
 </script>
 

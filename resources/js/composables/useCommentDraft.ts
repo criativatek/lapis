@@ -2,26 +2,87 @@
  * Rascunho local do comentário do professor sobre um aluno num elemento de
  * avaliação. Vive em sessionStorage, por URL do comentário (instrumento ×
  * inscrição), para que Esc, ×, clicar fora ou uma falha de rede não percam o
- * texto, incluindo ao recarregar. Não é localStorage de propósito: no servidor
- * o comentário é cifrado, e num computador partilhado da escola o texto não
- * deve sobreviver ao fecho do navegador. Guarda apenas o texto e a data —
- * nunca o nome do aluno.
+ * texto, incluindo ao recarregar.
+ *
+ * PORQUÊ ESTAS SALVAGUARDAS: no servidor o comentário é cifrado; aqui fica em
+ * claro. Por isso:
+ *  - sessionStorage e não localStorage: não sobrevive ao fecho do navegador;
+ *  - cada rascunho tem DONO (utilizador × organização): o de outra pessoa ou de
+ *    outra organização, no mesmo separador, é descartado e nunca mostrado;
+ *  - `forgetCommentDrafts()` corre em todas as saídas de sessão;
+ *  - gravar com sucesso apaga-o.
+ * Guarda apenas o dono, o texto e a data — nunca o nome do aluno.
  */
 const KEY_PREFIX = 'lapis:comment-draft:';
 
 type StoredCommentDraft = {
+    owner: string;
     text: string;
     savedAt: string;
 };
+
+type AuthLike =
+    | {
+          user?: { id?: number | string } | null;
+          organization?: { ulid?: string } | null;
+      }
+    | null
+    | undefined;
 
 export function commentDraftKey(url: string): string {
     return `${KEY_PREFIX}${url}`;
 }
 
-export function useCommentDraft(getUrl: () => string) {
+/** O dono de um rascunho: o utilizador na organização em que está. */
+export function commentDraftOwner(auth: AuthLike): string {
+    return `${auth?.user?.id ?? 'anónimo'}:${auth?.organization?.ulid ?? 'sem-organização'}`;
+}
+
+function storage(): Storage | null {
+    try {
+        return typeof window === 'undefined' ? null : window.sessionStorage;
+    } catch {
+        return null;
+    }
+}
+
+/** Apaga todos os rascunhos de comentários deste separador. Chamado em todas as saídas de sessão. */
+export function forgetCommentDrafts(): void {
+    const target = storage();
+
+    if (target === null) {
+        return;
+    }
+
+    try {
+        const keys: string[] = [];
+
+        for (let index = 0; index < target.length; index++) {
+            const key = target.key(index);
+
+            if (key !== null && key.startsWith(KEY_PREFIX)) {
+                keys.push(key);
+            }
+        }
+
+        keys.forEach((key) => target.removeItem(key));
+    } catch {
+        // Sem armazenamento não havia nada guardado.
+    }
+}
+
+export function useCommentDraft(getUrl: () => string, getOwner: () => string) {
+    function clear(): void {
+        try {
+            storage()?.removeItem(commentDraftKey(getUrl()));
+        } catch {
+            // Armazenamento indisponível: o rascunho é uma rede de segurança, não um requisito.
+        }
+    }
+
     function read(): string | null {
         try {
-            const raw = window.sessionStorage.getItem(commentDraftKey(getUrl()));
+            const raw = storage()?.getItem(commentDraftKey(getUrl())) ?? null;
 
             if (raw === null) {
                 return null;
@@ -29,17 +90,18 @@ export function useCommentDraft(getUrl: () => string) {
 
             const parsed = JSON.parse(raw) as Partial<StoredCommentDraft> | null;
 
-            return typeof parsed?.text === 'string' ? parsed.text : null;
-        } catch {
-            return null;
-        }
-    }
+            if (parsed?.owner !== getOwner() || typeof parsed.text !== 'string') {
+                // De outra pessoa, de outra organização ou ilegível: nunca se mostra.
+                clear();
 
-    function clear(): void {
-        try {
-            window.sessionStorage.removeItem(commentDraftKey(getUrl()));
+                return null;
+            }
+
+            return parsed.text;
         } catch {
-            // Armazenamento indisponível: o rascunho é uma rede de segurança, não um requisito.
+            clear();
+
+            return null;
         }
     }
 
@@ -52,15 +114,15 @@ export function useCommentDraft(getUrl: () => string) {
         }
 
         try {
-            const stored: StoredCommentDraft = { text, savedAt: new Date().toISOString() };
+            const stored: StoredCommentDraft = { owner: getOwner(), text, savedAt: new Date().toISOString() };
 
-            window.sessionStorage.setItem(commentDraftKey(getUrl()), JSON.stringify(stored));
+            storage()?.setItem(commentDraftKey(getUrl()), JSON.stringify(stored));
         } catch {
             // Ver `clear`.
         }
     }
 
-    /** Há rascunho diferente do texto gravado? */
+    /** Há rascunho deste dono diferente do texto gravado? */
     function hasUnsaved(savedBody: string | null): boolean {
         const stored = read();
 

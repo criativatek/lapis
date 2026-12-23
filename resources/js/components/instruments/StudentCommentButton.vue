@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { MessageSquare } from '@lucide/vue';
 import { nextTick, onMounted, ref, watch } from 'vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { useCommentDraft } from '@/composables/useCommentDraft';
+import { commentDraftOwner, useCommentDraft } from '@/composables/useCommentDraft';
 import StudentCommentDialog from './StudentCommentDialog.vue';
 
 /**
@@ -25,7 +26,11 @@ const lockVersion = ref(props.comment?.lock_version ?? 0);
 const open = ref(false);
 const returnFocusTo = ref<HTMLElement | null>(null);
 const hasDraft = ref(false);
-const storedDraft = useCommentDraft(() => props.url);
+const page = usePage();
+const storedDraft = useCommentDraft(
+    () => props.url,
+    () => commentDraftOwner(page.props.auth as Parameters<typeof commentDraftOwner>[0]),
+);
 
 onMounted(() => {
     hasDraft.value = props.editable && storedDraft.hasUnsaved(props.comment?.body ?? null);

@@ -184,3 +184,18 @@ describe('UserMenuContent — Central de Ajuda entry', () => {
         expect(adminIndex).toBeGreaterThan(helpEntryIndex);
     });
 });
+
+describe('UserMenuContent — saída de sessão', () => {
+    it('apaga os rascunhos dos comentários sobre alunos, que estão em claro neste separador', async () => {
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"1:ORG1","text":"x","savedAt":""}');
+        window.sessionStorage.setItem('outra-coisa', 'fica');
+
+        const wrapper = mountMenu();
+
+        await wrapper.find('[data-test="logout-button"]').trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+        expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+        window.sessionStorage.clear();
+    });
+});

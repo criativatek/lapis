@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
-import { useCommentDraft } from '@/composables/useCommentDraft';
+import { commentDraftOwner, useCommentDraft } from '@/composables/useCommentDraft';
 
 // Espelha InstrumentStudentComment::BODY_MAX_LENGTH (PHP).
 const BODY_MAX_LENGTH = 2000;
@@ -37,7 +37,11 @@ const draft = ref(props.body ?? '');
 const busy = ref(false);
 const error = ref<string | null>(null);
 const recovered = ref(false);
-const storedDraft = useCommentDraft(() => props.url);
+const page = usePage();
+const storedDraft = useCommentDraft(
+    () => props.url,
+    () => commentDraftOwner(page.props.auth as Parameters<typeof commentDraftOwner>[0]),
+);
 
 const remaining = computed(() => draft.value.length);
 const nearLimit = computed(() => remaining.value > BODY_MAX_LENGTH * 0.9);

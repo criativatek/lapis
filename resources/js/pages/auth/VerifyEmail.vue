@@ -3,6 +3,7 @@ import { Form, Head } from '@inertiajs/vue3';
 import TextLink from '@/components/TextLink.vue';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
@@ -48,7 +49,7 @@ defineProps<{
             Enviar novamente
         </Button>
 
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm">
+        <TextLink :href="logout()" as="button" class="mx-auto block text-sm" data-test="verify-email-logout" @click="forgetCommentDrafts">
             Terminar sessão
         </TextLink>
     </Form>

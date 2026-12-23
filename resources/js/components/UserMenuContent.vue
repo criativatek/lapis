@@ -9,6 +9,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
@@ -50,6 +51,8 @@ const handleLogout = () => {
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();
+    // E os rascunhos dos comentários sobre alunos, em claro neste separador.
+    forgetCommentDrafts();
 };
 </script>
 
