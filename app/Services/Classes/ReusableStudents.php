@@ -219,7 +219,7 @@ class ReusableStudents
     public function previousClassesQuery(SchoolClass $target, User $teacher): Builder
     {
         return SchoolClass::query()
-            ->writtenBy($teacher)
+            ->writtenBy($teacher)->inSchool()
             ->where('is_support_class', false)
             ->whereKeyNot($target->getKey())
             ->whereHas('academicYear', fn (Builder $years) => $years

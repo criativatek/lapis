@@ -163,7 +163,7 @@ class RecordConsultationController extends Controller
             'occurrences.*.date' => ['required', 'date_format:Y-m-d'],
         ]);
 
-        $class = SchoolClass::where('ulid', $validated['class'])->firstOrFail();
+        $class = SchoolClass::query()->inSchool()->where('ulid', $validated['class'])->firstOrFail();
         Gate::authorize('writeRecords', $class);
 
         $enrollment = $class->enrollments()->where('ulid', $validated['student'])->firstOrFail();

@@ -32,7 +32,7 @@ final class DefaultValidity
      */
     public function forRequest(Request $request): ?array
     {
-        return $this->forYear($this->resolveYear->forRequest(AcademicYear::query()->orderByDesc('starts_on')->get(), $request));
+        return $this->forYear($this->resolveYear->forRequest(AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(), $request));
     }
 
     /**

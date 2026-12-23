@@ -25,7 +25,7 @@ final class MaterializeLessonsForWeek
         SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
             // Quem observa a turma não gera as suas aulas: é dado partilhado (§9.1).
-            ->writtenBy($teacher)
+            ->writtenBy($teacher)->inSchool()
             ->whereHas('recurringLessonSlots')
             ->orderBy('id')
             ->each(fn (SchoolClass $class) => $this->materializeLessonsForRange->execute(

@@ -88,6 +88,13 @@ class SchoolClassHistory
         // Pedidos de colaboração (E14) com esta turma como contexto: história da
         // articulação, com autoria — nunca se apagam com a turma.
         'collaboration_requests' => 'pedidos de colaboração',
+        // Ensino Superior: o regime da unidade curricular, as melhorias e as
+        // tentativas de exame são avaliação registada — prendem a turma como os elementos.
+        'higher_education_regimes' => 'regime de avaliação da unidade curricular',
+        'higher_education_improvements' => 'melhorias registadas',
+        'higher_education_exam_attempts' => 'tentativas de exame',
+        // O histórico das classificações: a prova do que foi registado, mesmo depois de apagado.
+        'higher_education_score_events' => 'histórico das classificações',
     ];
 
     /**

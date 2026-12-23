@@ -73,6 +73,20 @@ export type SelectableAcademicYear = {
     ulid: string;
     label: string;
     is_current: boolean;
+    /** Só no contexto do ensino superior: a instituição do ano (o nome do ano pode repetir-se). */
+    institution?: string | null;
+};
+
+/**
+ * O contexto do ensino superior (D2/D3), partilhado SÓ com contas que têm a capacidade
+ * `higher_education`: sem ela a chave não existe. `active` é verdadeiro quando o ano
+ * selecionado é do superior — não há «regime» guardado.
+ */
+export type SharedHigherEducation = {
+    active: boolean;
+    /** A página é comum aos dois níveis e preserva o contexto de origem do separador. */
+    common?: boolean;
+    href: string;
 };
 
 /**

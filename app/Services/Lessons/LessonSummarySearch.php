@@ -70,7 +70,7 @@ final class LessonSummarySearch
         /** @var array<string, int> $teacherClasses */
         $teacherClasses = SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->pluck('id', 'ulid')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
