@@ -559,7 +559,7 @@ class BuildImportPreview
         }
 
         $fromSource = [];
-        $scale = OverallSourceScale::of($grid);
+        $scale = OverallSourceScale::of($grid, $mapping);
 
         foreach ($grid->students as $student) {
             $fromSource[$student->sourceKey] = [$scale->percentOf($student), $student->answeredNothing()];
@@ -686,7 +686,7 @@ class BuildImportPreview
         // Points out of a maximum the file does not state (or states twice,
         // differently): said here, at once, and it blocks — the confirmation
         // refuses the same file with the same sentence (§5).
-        $scale = $overall ? OverallSourceScale::of($grid) : null;
+        $scale = $overall ? OverallSourceScale::of($grid, $mapping) : null;
         $refusal = $scale?->refusal();
 
         if ($refusal !== null) {
@@ -723,7 +723,7 @@ class BuildImportPreview
         // YET, which is not the same as carrying none — telling the teacher
         // their file has no classifications when it plainly does would send them
         // looking for the wrong problem.
-        if ($overall && ! $this->carriesOverallResults($grid) && $grid->errors() === []) {
+        if ($overall && ! $this->carriesOverallResults($grid, $mapping) && $grid->errors() === []) {
             $issues[] = ImportIssue::make(
                 IssueCode::UnsupportedStructure,
                 'Este ficheiro não traz uma classificação por aluno. Ative «Importar também o detalhe das perguntas» para importar a correção pergunta a pergunta.',
@@ -923,9 +923,9 @@ class BuildImportPreview
      * enough — a class where only two students sat the test is an ordinary
      * class, not a broken file.
      */
-    protected function carriesOverallResults(CanonicalCorrectionGrid $grid): bool
+    protected function carriesOverallResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): bool
     {
-        $scale = OverallSourceScale::of($grid);
+        $scale = OverallSourceScale::of($grid, $mapping);
 
         foreach ($grid->students as $student) {
             if ($scale->percentOf($student) !== null && ! $student->answeredNothing()) {

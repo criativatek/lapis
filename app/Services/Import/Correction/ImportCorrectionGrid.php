@@ -313,7 +313,7 @@ class ImportCorrectionGrid
         // contradictory ways: there is no safe percentage to write, and writing
         // the points as if they were one records a classification the student
         // did not have. Refused, with the reason — never guessed (§5).
-        $scale = OverallSourceScale::of($grid);
+        $scale = OverallSourceScale::of($grid, $mapping);
         $refusal = $scale->refusal();
 
         if ($refusal !== null) {
@@ -774,7 +774,7 @@ class ImportCorrectionGrid
         [$itemId, $pointsPossible] = $target;
 
         $existing = $this->existingScores($instrument);
-        $scale = OverallSourceScale::of($grid);
+        $scale = OverallSourceScale::of($grid, $mapping);
         $cells = [];
 
         foreach ($grid->students as $student) {
@@ -1056,7 +1056,7 @@ class ImportCorrectionGrid
             // In the simple mode, what the source's total was out of — so a
             // mark of 80 can be traced back to «40 of 50» and not mistaken for
             // «40 %». Absent in the other modes, which never read it.
-            'overall_scale' => $mapping->importsOverallResult() ? $this->overallScale($grid) : null,
+            'overall_scale' => $mapping->importsOverallResult() ? $this->overallScale($grid, $mapping) : null,
             'source_metadata' => $grid->sourceMetadata,
             // Names removed on purpose; the mapping already says who is who.
             'students_minimised' => true,
@@ -1086,9 +1086,9 @@ class ImportCorrectionGrid
     /**
      * @return array{kind: string, maximum: string|null}
      */
-    protected function overallScale(CanonicalCorrectionGrid $grid): array
+    protected function overallScale(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
     {
-        $scale = OverallSourceScale::of($grid);
+        $scale = OverallSourceScale::of($grid, $mapping);
 
         return ['kind' => $scale->kind, 'maximum' => $scale->maximum];
     }
@@ -1099,7 +1099,7 @@ class ImportCorrectionGrid
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
     {
         $rows = [];
-        $scale = $mapping->importsOverallResult() ? OverallSourceScale::of($grid) : null;
+        $scale = $mapping->importsOverallResult() ? OverallSourceScale::of($grid, $mapping) : null;
 
         foreach ($grid->students as $student) {
             $enrollmentId = $mapping->enrollmentFor($student->sourceKey);

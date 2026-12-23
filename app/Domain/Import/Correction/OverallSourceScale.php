@@ -24,7 +24,9 @@ use App\Domain\Assessment\Bc;
  * header («Total (Máximo: 50)»). The cotações the file declares question by
  * question are used only to check it: they could be told apart from the
  * maximum by a bonus or an optional question nobody has shown this reader, so
- * they never stand in for it. The scale is not known with confidence — and no
+ * they never stand in for it — with one exception that needs no inference: a
+ * header with no maximum over cotações that add up to exactly 100, where
+ * points already ARE the percentage and nothing is converted. The scale is not known with confidence — and no
  * percentage is produced — when the header declares no maximum, when the
  * cotações add up to something else (beyond the one-cent tolerance the
  * reconciliation already uses), or when a student's total exceeds the maximum.
@@ -72,7 +74,12 @@ final readonly class OverallSourceScale
         public int $studentsAboveMaximum = 0,
     ) {}
 
-    public static function of(CanonicalCorrectionGrid $grid): self
+    /**
+     * With the teacher's mapping, only rows that will actually be written are
+     * held against the maximum: a test row, or a row left out, above it does
+     * not block the class. Without it (no mapping yet), every row counts.
+     */
+    public static function of(CanonicalCorrectionGrid $grid, ?ImportMapping $mapping = null): self
     {
         if (! $grid->source->statesOverallScoreInPoints()) {
             return new self(self::PERCENT);
@@ -89,7 +96,13 @@ final readonly class OverallSourceScale
         $declared = self::positive($grid->instrument->sourceTotal);
         $sum = self::sumOfQuestions($grid);
 
-        if ($declared === null) {
+        // No maximum declared, and the cotações add up to exactly 100: points
+        // and percentage are the same number, so there is nothing to convert
+        // and nothing to guess. These files imported correctly before and keep
+        // doing so. Any other sum is refused.
+        if ($declared === null && $sum !== null && Bc::compare($sum, '100') === 0) {
+            $declared = $sum;
+        } elseif ($declared === null) {
             return new self(self::UNKNOWN, null, null, $sum);
         }
 
@@ -100,6 +113,10 @@ final readonly class OverallSourceScale
         $above = 0;
 
         foreach ($grid->students as $student) {
+            if ($mapping !== null && $mapping->enrollmentFor($student->sourceKey) === null) {
+                continue; // Left out or not yet matched: never written, never blocks.
+            }
+
             $points = $student->scorePercent();
 
             if ($points !== null && Bc::compare(Bc::of($points), $declared) > 0) {

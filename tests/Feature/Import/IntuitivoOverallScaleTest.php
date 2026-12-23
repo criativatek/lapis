@@ -454,6 +454,113 @@ class IntuitivoOverallScaleTest extends CorrectionImportHttpTest
     }
 
     #[Test]
+    public function a_row_left_out_does_not_block_the_class_even_above_the_maximum(): void
+    {
+        // A fourth row — a test entry, say — with 60 out of 50. The teacher
+        // leaves it out; the three students are imported.
+        $import = $this->uploadBuilt($this->workbook(50)->student('Linha de teste', [20, 20, 10, 10]));
+        $mapping = $this->overallMapping();
+        $mapping['students']['student:6'] = null;
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
+
+        $preview = $this->preview($import);
+        $this->assertTrue($preview['can_confirm']);
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value));
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+        $this->assertSame(['Ana Exemplo' => '80.0000', 'Bruno Teste' => '100.0000', 'Carla Fictícia' => '50.0000'], $this->recorded());
+    }
+
+    #[Test]
+    public function a_total_without_a_maximum_over_cotacoes_of_exactly_100_imports_unconverted(): void
+    {
+        // These files imported correctly before the fix and still do: points
+        // out of 100 are the percentage.
+        $import = $this->uploadBuilt($this->workbook(100)->totalWithoutDeclaredMaximum());
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+
+        $preview = $this->preview($import);
+        $this->assertTrue($preview['can_confirm']);
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::ConvertedSourceScale->value));
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+        $this->assertSame(['Ana Exemplo' => '80.0000', 'Bruno Teste' => '100.0000', 'Carla Fictícia' => '50.0000'], $this->recorded());
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function totalHeaders(): array
+    {
+        return [
+            'minúsculas' => ['Total (máximo: 50)'],
+            'sem acento' => ['Total (Maximo: 50)'],
+            'maiúsculas' => ['TOTAL (MÁXIMO: 50)'],
+            'espaços' => ['Total ( Máximo :  50 )'],
+            'vírgula decimal' => ['Total (Máximo: 50,00)'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('totalHeaders')]
+    public function the_declared_maximum_is_read_however_the_header_is_spelt(string $header): void
+    {
+        $import = $this->uploadBuilt($this->workbook(50)->totalHeaderReading($header));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        $this->assertSame('80.0000', $this->recorded()['Ana Exemplo']);
+    }
+
+    #[Test]
+    public function the_one_cent_tolerance_is_exact_at_its_edge(): void
+    {
+        // Declared 50; cotações 25 + 25,01 = 50,01: within one cent, accepted.
+        $edge = IntuitivoWorkbookBuilder::make()
+            ->group('GRUPO I', [25, 25.01])
+            ->declaringMaximum(50)
+            ->student('Ana Exemplo', [20, 20])
+            ->student('Bruno Teste', [25, 15])
+            ->student('Carla Fictícia', [10, 15]);
+
+        $import = $this->uploadBuilt($edge);
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+        $this->assertTrue($this->preview($import)['can_confirm']);
+
+        // 25 + 25,02 = 50,02: beyond it, refused.
+        $beyond = IntuitivoWorkbookBuilder::make()
+            ->group('GRUPO I', [25, 25.02])
+            ->declaringMaximum(50)
+            ->student('Ana Exemplo', [20, 20])
+            ->student('Bruno Teste', [25, 15])
+            ->student('Carla Fictícia', [10, 15]);
+
+        $import = $this->uploadBuilt($beyond);
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+        $refusal = collect($this->preview($import)['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value);
+        $this->assertNotNull($refusal);
+        $this->assertStringContainsString('somam 50,02', $refusal['message']);
+    }
+
+    #[Test]
+    public function a_student_without_a_total_in_the_middle_of_the_file_gets_no_result_and_the_others_do(): void
+    {
+        // Bruno has a blank, so the Total column is empty for him alone.
+        $builder = IntuitivoWorkbookBuilder::make()
+            ->group('GRUPO I', [12.5, 12.5])
+            ->group('GRUPO II', [12.5, 12.5])
+            ->student('Ana Exemplo', [12.5, 12.5, 7.5, 7.5])
+            ->student('Bruno Teste', [12.5, null, 12.5, 12.5])
+            ->student('Carla Fictícia', [6.25, 6.25, 6.25, 6.25]);
+
+        $import = $this->uploadBuilt($builder);
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        $this->assertSame(['Ana Exemplo' => '80.0000', 'Bruno Teste' => null, 'Carla Fictícia' => '50.0000'], $this->recorded());
+    }
+
+    #[Test]
     public function a_percentage_source_is_read_exactly_as_before(): void
     {
         $plickers = new CanonicalCorrectionGrid(
