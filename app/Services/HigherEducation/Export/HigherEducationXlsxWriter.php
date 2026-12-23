@@ -29,7 +29,8 @@ class HigherEducationXlsxWriter
 {
     public const TITLE = 'Documento de trabalho do docente — Ensino Superior';
 
-    public const DISCLAIMER = 'Resultados calculados segundo as regras de avaliação configuradas. Sujeitos a validação pelo docente. Não substitui a pauta oficial da instituição.';
+    /** O aviso uniforme da pauta e do Excel (decisão de 23/12): texto exato, igual em todas as superfícies. */
+    public const DISCLAIMER = 'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.';
 
     private const HEADER_FILL = 'E5E7EB';
 

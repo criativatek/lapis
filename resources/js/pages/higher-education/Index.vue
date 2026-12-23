@@ -157,10 +157,8 @@ function onUnitNameInput(): void {
             </template>
         </PageHeader>
 
-        <p class="text-sm text-muted-foreground">
-            Resultados calculados segundo as regras de avaliação configuradas.
-            Sujeitos a validação pelo docente. Não substituem a pauta oficial da
-            instituição.
+        <p class="text-sm text-muted-foreground" data-test="pauta-notice">
+            Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
         </p>
 
         <EmptyState

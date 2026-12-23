@@ -51,8 +51,9 @@ describe('higher-education/Index', () => {
         expect(wrapper.get('[data-test="first-year"]').text()).toContain(
             'Criar o ano letivo',
         );
-        expect(wrapper.text()).toContain(
-            'Não substituem a pauta oficial da instituição',
+        // Decisão de 23/12: o aviso uniforme, texto exato.
+        expect(wrapper.get('[data-test="pauta-notice"]').text()).toBe(
+            'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.',
         );
     });
 
