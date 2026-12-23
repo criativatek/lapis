@@ -25,6 +25,18 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.1] — 2026-12-23
+
+> **Ensino Superior: o encerramento da conta apaga os textos livres (B-1, #424).** Sem migrações. A IA continua suspensa.
+
+### Corrigido
+- **Encerramento de uma conta pessoal com Ensino Superior:** a anonimização passa a tratar também os textos livres
+  do Ensino Superior, como já fazia com os da escola. As justificações das melhorias ficam com um marcador cifrado
+  fixo, e as justificações e os motivos do histórico de notas ficam vazios. Notas, faltas, exames, valores e estados
+  mantêm-se. A contagem fica na auditoria da execução.
+- Os dados do Ensino Superior de uma **instituição** onde o titular é membro não são tocados pelo encerramento da
+  sua conta pessoal.
+
 ## [0.332.0] — 2026-12-23
 
 > **Ensino Superior: piloto privado, só por atribuição direta (#365).** Sete migrações aditivas. A IA continua suspensa
