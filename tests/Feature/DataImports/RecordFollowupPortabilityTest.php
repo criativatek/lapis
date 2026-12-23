@@ -450,7 +450,7 @@ class RecordFollowupPortabilityTest extends TestCase
             $evaTpc->each(fn (EvidenceRecord $record) => $record->forceFill(['description' => ''])->save());
             $case = $this->makeCase($this->eva, 'homework_not_done', null, null);
             $this->makeConfirmation($case, $this->teacher, '2025-10-16 09:00:00', $evaTpc->all());
-            // A lateness record keeps needing a description, as in the form.
+            // Desde a Fase 1 (Q2) o atraso também se grava sem descrição — e por isso restaura.
             $this->anaLateness[3]->forceFill(['description' => ''])->save();
         });
         $file = $this->backupUpload();
@@ -459,7 +459,7 @@ class RecordFollowupPortabilityTest extends TestCase
 
         $import = $this->uploadInto($file, $other, $destination);
         $plan = $this->planFor($import, $other, $destination);
-        $this->assertSame('invalid', $this->planRow($plan, 'evidence_records', $this->anaLateness[3]->ulid)['classification']);
+        $this->assertSame('new', $this->planRow($plan, 'evidence_records', $this->anaLateness[3]->ulid)['classification']);
 
         $import = $this->confirm($import, $other, $destination);
         $this->assertSame(DataImportStatus::Imported, $import->status);
@@ -470,8 +470,8 @@ class RecordFollowupPortabilityTest extends TestCase
             $tpc = RecordFollowupConfirmation::query()->whereHas('followupCase', fn ($query) => $query->where('category', 'homework_not_done'))->sole();
             $this->assertNotContains(null, array_column($tpc->occurrences, 'ulid'));
         });
-        // Only Ana's in-force declaration lacks one occurrence: the lateness without a description.
-        $this->assertSame(1, $import->summary['record_followup_confirmations_incomplete']);
+        // Nenhuma declaração fica incompleta: o atraso sem descrição também viajou.
+        $this->assertSame(0, $import->summary['record_followup_confirmations_incomplete']);
     }
 
     #[Test]

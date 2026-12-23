@@ -354,8 +354,10 @@ class EvidenceRecordTest extends TestCase
     }
 
     #[Test]
-    public function a_disciplinary_occurrence_description_is_optional(): void
+    public function a_formal_disciplinary_occurrence_needs_a_description_since_phase_one(): void
     {
+        // Q2 (decisão do responsável, 23/12/2026): a ocorrência disciplinar formal continua a
+        // exigir texto. Antes da Fase 1 a descrição era facultativa neste tipo.
         [$classUlid, $enrollmentId] = $this->seedClass();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
         $this->actingAs($teacher);
@@ -365,11 +367,15 @@ class EvidenceRecordTest extends TestCase
             'disciplinary_severity' => 'g2',
             'occurred_at' => '2026-10-20',
             'enrollment_ids' => [(int) $enrollmentId],
-        ])->assertRedirect();
+        ])->assertJsonValidationErrors(['description']);
 
-        app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function (): void {
-            $this->assertSame('', EvidenceRecord::firstOrFail()->description);
-        });
+        $this->postRecord($classUlid, [
+            'kind' => 'incident',
+            'disciplinary_severity' => 'g2',
+            'description' => 'Usou o telemóvel depois de avisado.',
+            'occurred_at' => '2026-10-20',
+            'enrollment_ids' => [(int) $enrollmentId],
+        ])->assertRedirect();
     }
 
     #[Test]
@@ -382,7 +388,9 @@ class EvidenceRecordTest extends TestCase
         $this->postRecord($classUlid, [
             'kind' => 'activity',
             'occurred_at' => '2026-11-05',
-        ])->assertJsonValidationErrors(['description', 'activity_evaluation', 'activity_include_in_report']);
+        ])->assertJsonValidationErrors(['description', 'activity_evaluation'])
+            // Q9: sem escolha explícita, a atividade é incluída — o campo deixou de ser obrigatório.
+            ->assertJsonMissingValidationErrors(['activity_include_in_report']);
 
         $this->postRecord($classUlid, [
             'kind' => 'activity',
