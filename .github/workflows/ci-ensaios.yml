@@ -1,11 +1,13 @@
 name: ci-ensaios
 
 # EXPERIMENTAL — só corre por push no ramo ci/otimizacao-ensaios. Não integrar.
-# Ensaio 3 (após o ensaio 2 apanhar uma corrida nos testes de release): ambiente igual ao tests.yml da main (incluindo os cinco opt-ins das
-# garantias MySQL, que o ensaio 1 não ligou).
-#  - pareado: sequencial (linha de base) vs paralelo-4 na MESMA máquina, com o
-#    JUnit de cada um para provar que os testcases e os resultados coincidem.
-#  - proposta: exatamente os passos do tests.yml proposto, para a duração ponta a ponta.
+# Ensaio 5 (validação antes de recomendar a integração da PR #388). Três jobs
+# ENCADEADOS (needs), para ocupar um único runner de cada vez:
+#  a) pareado: sequencial vs paralelo-4 na mesma máquina, com JUnit; as bases
+#     scratch e de teste são apagadas (só dentro deste runner) antes de cada lado,
+#     para que os dois partam do mesmo estado; amostragem de CPU/memória.
+#  b) canarios: falhas injetadas, pelos scripts reais, têm de fazer falhar a CI.
+#  c) repeticoes: o paralelo mais duas vezes, à procura de intermitências.
 
 on:
   push:
@@ -31,6 +33,12 @@ env:
   VOUCHER_MYSQL_SCRATCH: '1'
   RECTIFICATION_MYSQL_SCRATCH: '1'
   CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
+  # Apaga, NESTE runner, as bases scratch e as dos processos paralelos.
+  LIMPAR_BASES: >-
+    $p = new PDO('mysql:host=127.0.0.1;port=3306', 'root', '');
+    foreach ($p->query('SHOW DATABASES')->fetchAll(PDO::FETCH_COLUMN) as $d) {
+      if (preg_match('/^lapis_(.*scratch|testing_test_\d+)$/', $d)) { $p->exec("DROP DATABASE `$d`"); echo "apagada $d\n"; }
+    }
 
 jobs:
   pareado:
@@ -61,43 +69,95 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
-      - name: Máquina
+      - name: Máquina e amostragem de recursos
         run: |
           mkdir -p out
-          { lscpu | grep -E 'Model name|^CPU\(s\)'; free -g | head -2; } | tee out/maquina.txt
+          { lscpu | grep -E 'Model name|^CPU\(s\)'; free -m | head -2; df -h / | tail -1; } | tee out/maquina.txt
+          nohup vmstat -t 15 > out/vmstat.txt 2>&1 &
+          nohup bash -c 'while true; do echo "$(date -u +%T) $(docker stats --no-stream --format "{{.Name}} {{.CPUPerc}} {{.MemUsage}}" | tr "\n" " ")"; sleep 30; done' > out/docker.txt 2>&1 &
       - name: Setup Application
         run: |
           S=$SECONDS; composer setup; echo "setup $((SECONDS-S))" >> out/tempos.txt
       - name: PHPUnit sequencial (linha de base, como o ci:check)
         continue-on-error: true
         run: |
+          php -r "$LIMPAR_BASES"
           php artisan config:clear
+          echo "$(date -u +%T) inicio-seq" >> out/fases.txt
           S=$SECONDS; php artisan test --log-junit out/junit-seq.xml; rc=$?
           echo "phpunit-seq $((SECONDS-S)) rc=$rc" >> out/tempos.txt
+          echo "$(date -u +%T) fim-seq" >> out/fases.txt
           exit $rc
-      - name: PHPUnit paralelo 4 processos
+      - name: PHPUnit paralelo 4 processos + grupo serial
         continue-on-error: true
         run: |
+          php -r "$LIMPAR_BASES"
           php artisan config:clear
+          echo "$(date -u +%T) inicio-par" >> out/fases.txt
           S=$SECONDS; php artisan test --parallel --processes=4 --exclude-group=serial --log-junit out/junit-par4.xml; rc=$?
           echo "phpunit-par4 $((SECONDS-S)) rc=$rc" >> out/tempos.txt
           S=$SECONDS; php artisan test --group=serial --log-junit out/junit-serial.xml; rc2=$?
           echo "phpunit-serial $((SECONDS-S)) rc=$rc2" >> out/tempos.txt
+          echo "$(date -u +%T) fim-par" >> out/fases.txt
           [ $rc -eq 0 ] && [ $rc2 -eq 0 ]
+      - name: Migrações e reversão (como no tests.yml)
+        run: |
+          S=$SECONDS; php artisan migrate:fresh --force && php artisan migrate:rollback --force; rc=$?
+          echo "rollback $((SECONDS-S)) rc=$rc" >> out/tempos.txt
+          php artisan migrate:status | tail -3
+          exit $rc
       - name: Resumo
         if: always()
-        run: cat out/maquina.txt out/tempos.txt | tee -a "$GITHUB_STEP_SUMMARY"
+        run: cat out/maquina.txt out/tempos.txt out/fases.txt | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pareado-2
+          name: ensaio5-pareado
           path: out/
           retention-days: 14
 
-  proposta-ci:
-    # = job «ci» do tests.yml proposto
+  canarios:
+    needs: pareado
+    if: always()
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 45
+    env:
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      - name: Setup
+        run: |
+          composer install
+          cp .env.example .env
+          php artisan key:generate
+          npm install
+      - name: Canários de falha
+        run: bash .github/ensaios/canarios.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ensaio5-canarios
+          path: out/
+          retention-days: 14
+
+  repeticoes:
+    needs: canarios
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
     services:
       mysql:
         image: mysql:9.7
@@ -112,63 +172,41 @@ jobs:
           --health-timeout=5s
           --health-retries=5
     steps:
-      - name: Máquina
-        run: lscpu | grep -E 'Model name|^CPU\(s\)' | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
           php-version: '8.4'
           tools: composer:v2
           coverage: none
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
       - name: Setup Application
-        run: composer setup
-      - name: Run Tests
-        run: composer test:parallel
-      - name: Assert migrations roll back cleanly
-        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
-
-  proposta-static:
-    # = job «static» do tests.yml proposto. Corre DEPOIS do proposta-ci só para
-    # não ocupar um terceiro runner; no tests.yml proposto os dois são simultâneos.
-    needs: proposta-ci
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      DB_CONNECTION: sqlite
-      CACHE_STORE: array
-      SESSION_DRIVER: array
-    steps:
-      - name: Máquina
-        run: lscpu | grep -E 'Model name|^CPU\(s\)' | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Setup PHP
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
-        with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
-      - name: Setup Node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '22'
-      - name: Setup Application (sem base de dados)
         run: |
-          composer install
-          cp .env.example .env
-          php artisan key:generate
-          npm install
-          npm run build
-      - name: Run Static Checks
-        run: composer ci:static
+          mkdir -p out
+          lscpu | grep -E 'Model name|^CPU\(s\)' | tee out/maquina.txt
+          composer setup
+      - name: Paralelo, repetição 1 e 2
+        continue-on-error: true
+        run: |
+          rcs=0
+          for i in 1 2; do
+            php -r "$LIMPAR_BASES"
+            php artisan config:clear
+            S=$SECONDS; php artisan test --parallel --processes=4 --exclude-group=serial --log-junit out/junit-rep$i-par4.xml; rc=$?
+            php artisan test --group=serial --log-junit out/junit-rep$i-serial.xml; rc2=$?
+            echo "repeticao-$i $((SECONDS-S)) rc=$rc rc_serial=$rc2" | tee -a out/tempos.txt
+            [ $rc -eq 0 ] && [ $rc2 -eq 0 ] || rcs=1
+          done
+          exit $rcs
+      - name: Resumo
+        if: always()
+        run: cat out/maquina.txt out/tempos.txt | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ensaio5-repeticoes
+          path: out/
+          retention-days: 14
