@@ -6,6 +6,7 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\Narrative\Absence;
+use App\Services\Reporting\Narrative\OutsidePeriods;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
 use Illuminate\Support\Carbon;
@@ -43,9 +44,11 @@ class StudentRecordsComposer implements SectionComposer
         $interventionTotal = is_array($interventions) ? (int) ($interventions['total'] ?? 0) : 0;
         $classWide = is_array($interventions) ? (int) ($interventions['class_wide'] ?? 0) : 0;
 
+        $outsidePeriods = OutsidePeriods::sentence(is_array($records) ? ($records['outside_periods'] ?? null) : null);
+
         if ($recordTotal === 0 && $interventionTotal === 0 && $classWide === 0) {
             return ComposedSection::of(
-                Phrase::body([Absence::noRecords(), Absence::noInterventions()]),
+                Phrase::body([Absence::noRecords(), Absence::noInterventions(), $outsidePeriods]),
                 [ContentSource::Records, ContentSource::Interventions],
             );
         }
@@ -65,6 +68,7 @@ class StudentRecordsComposer implements SectionComposer
                     $this->interventionSentence($interventionTotal, $classWide),
                     $this->highlightedLines($interventions),
                 ]),
+                $outsidePeriods,
             ]),
             [ContentSource::Records, ContentSource::Interventions],
             [

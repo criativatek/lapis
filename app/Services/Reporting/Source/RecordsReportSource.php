@@ -7,6 +7,7 @@ use App\Models\EvidenceInternalGroup;
 use App\Models\EvidenceRecord;
 use App\Models\Report;
 use App\Models\SchoolClass;
+use App\Services\Reporting\Source\Concerns\ReadsRecordsByPeriodDates;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -30,6 +31,8 @@ use Illuminate\Support\Collection;
  */
 class RecordsReportSource implements ReportSource
 {
+    use ReadsRecordsByPeriodDates;
+
     /** A detailed timeline is a long document; this is where it stops. */
     public const TIMELINE_LIMIT = 500;
 
@@ -85,7 +88,7 @@ class RecordsReportSource implements ReportSource
     /**
      * @return Builder<EvidenceRecord>
      */
-    protected function query(Report $report): Builder
+    protected function query(Report $report, bool $withPeriod = true): Builder
     {
         $query = EvidenceRecord::query();
 
@@ -116,8 +119,9 @@ class RecordsReportSource implements ReportSource
             $query->where('enrollment_id', $report->enrollment_id);
         }
 
-        if ($report->academic_period_id !== null) {
-            $query->where('academic_period_id', $report->academic_period_id);
+        if ($withPeriod && $report->academic_period_id !== null) {
+            // V1: pela data da ocorrência, não pela coluna que a interface nunca preencheu.
+            $this->limitRecordsToPeriod($query, $report);
         }
 
         $kinds = $report->option('kinds');
@@ -177,6 +181,10 @@ class RecordsReportSource implements ReportSource
             'names_students' => $report->namesStudents(),
             'starts_on' => $report->starts_on?->toDateString(),
             'ends_on' => $report->ends_on?->toDateString(),
+            ...($report->academic_period_id === null ? [] : [
+                // Os registos dos mesmos filtros que não caem em nenhum período do ano.
+                'outside_periods' => $this->recordsOutsidePeriods($this->query($report, withPeriod: false), $report),
+            ]),
         ];
     }
 

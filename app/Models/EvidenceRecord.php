@@ -121,12 +121,51 @@ class EvidenceRecord extends Model
     }
 
     /**
+     * OS REGISTOS QUE OCORRERAM NO PERÍODO, PELA DATA DA OCORRÊNCIA (V1).
+     *
+     * A data é a única fonte. `academic_period_id` nunca foi preenchido pela interface (nem pelo
+     * formulário, nem pela grelha de TPC), e um filtro por essa coluna deixava os relatórios de
+     * período sem registos. Um registo retroativo, importado ou feito noutro dispositivo entra pelo
+     * dia em que aconteceu, e uma mudança das datas do período é lida no momento da composição.
+     *
+     * OS DOIS LIMITES ENTRAM, DIA INTEIRO. `ends_on` é uma data (00:00): um `whereBetween` sobre ela
+     * deixava de fora tudo o que foi registado no último dia depois da meia-noite. Por isso o fim é
+     * o início do dia seguinte, exclusivo.
+     *
      * @param  Builder<EvidenceRecord>  $query
      * @return Builder<EvidenceRecord>
      */
     public function scopeInPeriod(Builder $query, AcademicPeriod $period): Builder
     {
-        return $query->whereBetween('occurred_at', [$period->starts_on, $period->ends_on]);
+        return $query
+            ->where('occurred_at', '>=', $period->starts_on->copy()->startOfDay())
+            ->where('occurred_at', '<', $period->ends_on->copy()->addDay()->startOfDay());
+    }
+
+    /**
+     * Os registos cuja data não cai em NENHUM dos períodos dados — tipicamente as interrupções
+     * letivas, ou os dias antes do início do primeiro período. Não pertencem a nenhum relatório de
+     * período; os relatórios do período dizem quantos são, para que ninguém os dê por perdidos.
+     *
+     * @param  Builder<EvidenceRecord>  $query
+     * @param  iterable<AcademicPeriod>  $periods
+     * @return Builder<EvidenceRecord>
+     */
+    public function scopeOutsidePeriods(Builder $query, iterable $periods): Builder
+    {
+        return $query->whereNot(function (Builder $inAny) use ($periods): void {
+            $any = false;
+
+            foreach ($periods as $period) {
+                $any = true;
+                $inAny->orWhere(fn (Builder $inThis) => $inThis->inPeriod($period));
+            }
+
+            if (! $any) {
+                // Sem períodos, nada está dentro de um: a negação de «falso» deixa passar tudo.
+                $inAny->whereRaw('1 = 0');
+            }
+        });
     }
 
     /**

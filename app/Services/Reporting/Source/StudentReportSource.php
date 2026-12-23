@@ -194,16 +194,22 @@ class StudentReportSource extends ClassReportSource
     protected function recordFacts(Report $report, SchoolClass $class): array
     {
         $window = $this->momentWindow($report);
+        $outsidePeriods = null;
 
-        $records = EvidenceRecord::query()
+        $query = EvidenceRecord::query()
             ->forClass($class->id)
-            ->where('enrollment_id', $report->enrollment_id)
-            ->when($window !== null,
-                // D3: lido no dia, limitado ao intervalo do momento.
-                fn ($query) => $query->whereDate('occurred_at', '>=', $window[0] ?? '')->whereDate('occurred_at', '<=', $window[1] ?? ''),
-                fn ($query) => $query->when($report->academic_period_id !== null,
-                    fn ($inner) => $inner->where('academic_period_id', $report->academic_period_id)))
-            ->get(['id', 'kind', 'enrollment_id', 'homework_status', 'occurred_at']);
+            ->where('enrollment_id', $report->enrollment_id);
+
+        if ($window !== null) {
+            // D3: lido no dia, limitado ao intervalo do momento.
+            $query->whereDate('occurred_at', '>=', $window[0])->whereDate('occurred_at', '<=', $window[1]);
+        } elseif ($report->academic_period_id !== null) {
+            // V1: pela data da ocorrência, não pela coluna que a interface nunca preencheu.
+            $outsidePeriods = $this->recordsOutsidePeriods($query, $report);
+            $this->limitRecordsToPeriod($query, $report);
+        }
+
+        $records = $query->get(['id', 'kind', 'enrollment_id', 'homework_status', 'occurred_at']);
 
         $byKind = [];
 
@@ -228,6 +234,7 @@ class StudentReportSource extends ClassReportSource
             'students_involved' => $records->isEmpty() ? 0 : 1,
             'kinds' => $byKind,
             'homework' => $this->homeworkFacts($records),
+            ...($outsidePeriods === null ? [] : ['outside_periods' => $outsidePeriods]),
         ];
     }
 

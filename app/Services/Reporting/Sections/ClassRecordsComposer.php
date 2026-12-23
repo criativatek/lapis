@@ -6,6 +6,7 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\Narrative\Absence;
+use App\Services\Reporting\Narrative\OutsidePeriods;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
 
@@ -46,8 +47,10 @@ class ClassRecordsComposer implements SectionComposer
 
         $total = (int) ($records['total'] ?? 0);
 
+        $outsidePeriods = OutsidePeriods::sentence($records['outside_periods'] ?? null);
+
         if ($total === 0) {
-            return ComposedSection::of(Absence::noRecords(), [ContentSource::Records]);
+            return ComposedSection::of(Phrase::body([Absence::noRecords(), $outsidePeriods]), [ContentSource::Records]);
         }
 
         $kinds = is_array($records['kinds'] ?? null)
@@ -61,6 +64,7 @@ class ClassRecordsComposer implements SectionComposer
                     $this->kindsSentence($kinds, $total),
                 ]),
                 Phrase::paragraph([$this->homeworkParagraph($records)]),
+                $outsidePeriods,
             ]),
             [ContentSource::Records],
             [
