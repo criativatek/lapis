@@ -128,6 +128,16 @@ class DataImportSnapshotLifecycleTest extends TestCase
         return $import;
     }
 
+    /**
+     * The stored form the cast writes for this snapshot.
+     *
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function sealed(array $snapshot): string
+    {
+        return (string) (new ProtectedImportSnapshot)->set(new DataImport, 'canonical_snapshot', $snapshot, []);
+    }
+
     #[Test]
     public function the_snapshot_is_encrypted_at_rest_and_reads_back_whole(): void
     {
@@ -265,11 +275,11 @@ class DataImportSnapshotLifecycleTest extends TestCase
         Storage::disk('local')->put('data-imports/abandoned.zip', 'bytes');
         $owner = User::factory()->create();
         $organization = $owner->personalOrganization();
-        $legacy = (string) json_encode(['students' => [['ulid' => (string) Str::ulid(), 'display_name' => 'Nome Antigo']]]);
+        $legacy = $this->sealed(['students' => [['ulid' => (string) Str::ulid(), 'display_name' => 'Nome Cifrado']]]);
         $past = now()->subDays(40)->toDateTimeString();
         $future = now()->addHours(5)->toDateTimeString();
 
-        // Terminal rows written before 0.332.1: plain snapshot, file already gone, any age.
+        // Terminal rows that kept a snapshot (a write that did not finish the job), file gone, any age.
         $imported = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Imported, $legacy, null, $past);
         $failed = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Failed, $legacy, null, $future);
         $cancelled = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Cancelled, $legacy, null, null);
@@ -305,7 +315,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $owner = User::factory()->create();
         $organization = $owner->personalOrganization();
 
-        $row = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Failed, (string) json_encode(['students' => []]), 'data-imports/stuck.zip', now()->subDay()->toDateTimeString());
+        $row = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Failed, $this->sealed(['students' => []]), 'data-imports/stuck.zip', now()->subDay()->toDateTimeString());
 
         $this->artisan('data-imports:prune')->assertFailed();
 
@@ -322,7 +332,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $owner = User::factory()->create();
         $organization = $owner->personalOrganization();
 
-        $row = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Validated, (string) json_encode(['students' => []]), 'data-imports/stuck-open.zip', now()->subDay()->toDateTimeString());
+        $row = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Validated, $this->sealed(['students' => []]), 'data-imports/stuck-open.zip', now()->subDay()->toDateTimeString());
 
         $this->artisan('data-imports:prune')->assertFailed();
 
@@ -330,5 +340,39 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $this->assertSame('validated', $fresh->status->value, 'Closed only once the file is proven gone.');
         $this->assertSame('data-imports/stuck-open.zip', $fresh->stored_path);
         $this->assertNull($this->rawSnapshot($row), 'A stuck file is no reason to keep the second copy.');
+    }
+
+    #[Test]
+    public function snapshots_written_before_the_upgrade_are_historical_data_and_only_go_with_retroactive(): void
+    {
+        Storage::fake('local');
+        Storage::disk('local')->put('data-imports/old-abandoned.zip', 'bytes');
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+        $plain = (string) json_encode(['students' => [['ulid' => (string) Str::ulid(), 'display_name' => 'Nome Antigo']]]);
+        $past = now()->subDays(40)->toDateTimeString();
+
+        $imported = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Imported, $plain, null, $past);
+        $interrupted = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Validated, $plain, null, $past);
+        $abandoned = $this->rowWithRawSnapshot($organization, $owner, DataImportStatus::Validated, $plain, 'data-imports/old-abandoned.zip', $past);
+
+        // The scheduled run: deleting historical data needs an express decision (CLAUDE.md §31).
+        $this->artisan('data-imports:prune')->assertSuccessful();
+
+        $this->assertSame($plain, $this->rawSnapshot($imported), 'A pre-0.332.1 snapshot is left exactly as it was.');
+        $this->assertSame($plain, $this->rawSnapshot($interrupted));
+        $this->assertSame('validated', $interrupted->fresh()->status->value, 'Nothing about the row changes.');
+        $this->assertSame($plain, $this->rawSnapshot($abandoned), 'Pass 1 removes the file, never the historical snapshot.');
+        $this->assertSame('cancelled', $abandoned->fresh()->status->value);
+        Storage::disk('local')->assertMissing('data-imports/old-abandoned.zip');
+
+        // By hand, once, with the authorisation.
+        $this->artisan('data-imports:prune', ['--retroactive' => true])->assertSuccessful();
+
+        $this->assertNull($this->rawSnapshot($imported));
+        $this->assertNull($this->rawSnapshot($interrupted));
+        $this->assertSame('cancelled', $interrupted->fresh()->status->value);
+        $this->assertNull($this->rawSnapshot($abandoned));
+        $this->assertSame('imported', $imported->fresh()->status->value, 'Terminal history is not rewritten.');
     }
 }

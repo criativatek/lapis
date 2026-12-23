@@ -392,7 +392,8 @@ emails de autores. Passou a ser:
 | `imported` | resumo (contagens e a indicação das pautas omitidas), auditoria, impressão digital | — | análise apagada **na mesma escrita** que fecha a sessão (`ExecuteDataImport`) |
 | `failed` | idem, sem resumo | — | análise apagada no `catch` do `confirm()`, sem depender do ficheiro |
 | `cancelled` | idem | — | análise apagada no `destroy()`, sem depender do ficheiro |
-| qualquer final com análise (linhas anteriores à 0.332.1) | — | — | passagem 3 do prune, em qualquer idade |
+| qualquer final que ainda tenha análise cifrada | — | — | passagem 3 do prune, em qualquer idade |
+| **análises anteriores à 0.332.1 (em claro)** | ficam como estavam | — | **só** com `php artisan data-imports:prune --retroactive`, corrido à mão, uma vez, com autorização expressa do responsável: é eliminar dados históricos (CLAUDE.md §31). O prune agendado reconhece-as pela forma e não lhes toca |
 
 A consequência assumida: o «registo do que o backup dizia» deixa de existir
 depois da sessão — incluindo os emails de autores que não foi possível mapear
