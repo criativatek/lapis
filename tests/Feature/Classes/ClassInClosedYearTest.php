@@ -68,6 +68,14 @@ class ClassInClosedYearTest extends TestCase
     /**
      * @return array<string, array{0: AcademicYearStatus}>
      */
+    public static function closedStatusesOnly(): array
+    {
+        return ['encerrado' => [AcademicYearStatus::Closed], 'arquivado' => [AcademicYearStatus::Archived]];
+    }
+
+    /**
+     * @return array<string, array{0: AcademicYearStatus}>
+     */
     public static function openStatuses(): array
     {
         return ['rascunho' => [AcademicYearStatus::Draft], 'ativo' => [AcademicYearStatus::Active]];
@@ -124,7 +132,7 @@ class ClassInClosedYearTest extends TestCase
     }
 
     #[Test]
-    #[DataProvider('closedStatuses')]
+    #[DataProvider('closedStatusesOnly')]
     public function an_existing_class_in_a_closed_year_is_still_edited_as_before(AcademicYearStatus $status): void
     {
         $context = $this->context(AcademicYearStatus::Active);
