@@ -811,7 +811,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
         Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
-        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:30,1')->name('students.import.preview');
+        // 120/min, não 30: cada decisão da docente numa linha («É a mesma pessoa…») pede de novo a
+        // pré-visualização. Uma lista de 60 estudantes que já têm ficha noutra UC são 60 pedidos
+        // seguidos, mais o colar e as colunas; com 30/min a 30.ª decisão dava 429. A pré-visualização
+        // não escreve nada e cada pedido continua limitado a 500 linhas. A confirmação, que escreve,
+        // mantém os 30/min.
+        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:120,1')->name('students.import.preview');
         Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1')->name('students.import.confirm');
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');

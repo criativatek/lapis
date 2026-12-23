@@ -250,4 +250,91 @@ describe('StudentListImport', () => {
         const alert = wrapper.find('[role="alert"]');
         expect(alert.text()).toContain('500 linhas');
     });
+
+    it('keeps the preview and the earlier decisions when a decision is throttled (429), in pt-PT', async () => {
+        const pending = (line: number) =>
+            row({
+                line_number: line,
+                name: `Estudante Fictício ${line}`,
+                category: 'association_pending',
+                needs_decision: true,
+                action: 'associate_record',
+            });
+        fetchMock
+            .mockResolvedValueOnce(
+                response(
+                    200,
+                    preview({
+                        rows: [pending(2), pending(3)],
+                        to_enroll_count: 0,
+                        pending_decision_count: 2,
+                        can_confirm: false,
+                    }),
+                ),
+            )
+            .mockResolvedValueOnce(
+                response(
+                    200,
+                    preview({
+                        rows: [pending(2), pending(3)],
+                        to_enroll_count: 1,
+                        pending_decision_count: 1,
+                        can_confirm: true,
+                    }),
+                ),
+            )
+            .mockResolvedValueOnce(
+                response(429, { message: 'Too Many Attempts.' }),
+            );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+            attachTo: document.body,
+        });
+
+        await paste(wrapper);
+        const radios = () => wrapper.findAll('input[type="radio"]');
+        await radios()[0].setValue(true);
+        await flushPromises();
+        await radios()[1].setValue(true);
+        await flushPromises();
+
+        const alert = wrapper.find('[data-test="student-list-failure"]');
+        expect(alert.text()).toContain('Demasiados pedidos seguidos');
+        expect(wrapper.text()).not.toContain('Too Many Attempts');
+        // A pré-visualização continua, com a decisão que o servidor aceitou; a recusada é desfeita.
+        expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
+            true,
+        );
+        expect((radios()[0].element as HTMLInputElement).checked).toBe(true);
+        expect((radios()[1].element as HTMLInputElement).checked).toBe(false);
+        expect(
+            wrapper.find('[data-test="student-list-confirm"]').text(),
+        ).toContain('1');
+        wrapper.unmount();
+    });
+
+    it('keeps the preview when the confirmation is throttled (429), in pt-PT', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, preview()))
+            .mockResolvedValueOnce(
+                response(429, { message: 'Too Many Attempts.' }),
+            );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+        await wrapper
+            .find('[data-test="student-list-confirm"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-test="student-list-failure"]').text(),
+        ).toContain('Demasiados pedidos seguidos');
+        expect(wrapper.text()).not.toContain('Too Many Attempts');
+        expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
+            true,
+        );
+    });
 });
