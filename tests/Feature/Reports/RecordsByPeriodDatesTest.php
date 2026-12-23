@@ -12,6 +12,8 @@ use App\Models\ReportScopeKind;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Reporting\CreateReport;
+use App\Services\Reporting\FinalizeReport;
 use App\Services\Reporting\MomentReportBasis;
 use App\Services\Reporting\Narrative\OutsidePeriods;
 use App\Services\Reporting\ReportCapabilities;
@@ -104,6 +106,17 @@ class RecordsByPeriodDatesTest extends TestCase
 
     private function periodReport(string $type, int $sequence, ?int $enrollmentId = null): Report
     {
+        if ($type === 'records') {
+            // Como a produção o cria: o CreateReport grava TAMBÉM as datas do período em
+            // starts_on/ends_on (revisão da #407) — o relatório tem de seguir o período, não essa cópia.
+            return $this->asTenant(fn (): Report => app(CreateReport::class)->forRecords(
+                year: $this->schoolClass()->academicYear,
+                author: $this->teacher,
+                class: $this->schoolClass(),
+                period: $this->period($sequence),
+            ));
+        }
+
         return $this->asTenant(function () use ($type, $sequence, $enrollmentId): Report {
             $class = $this->schoolClass();
             $period = $this->period($sequence);
@@ -293,6 +306,113 @@ class RecordsByPeriodDatesTest extends TestCase
         $this->assertSame(3, $facts['total']);
         $this->assertArrayNotHasKey('outside_periods', $facts['filters']);
         $this->assertArrayNotHasKey('outside_periods', $this->classRecords($report));
+    }
+
+    #[Test]
+    public function a_records_report_created_as_in_production_counts_what_falls_outside_every_period(): void
+    {
+        $this->baseline();
+        $this->recordOn('2026-12-10 10:00:00');
+        $this->recordOn('2027-01-30 10:00:00');
+        $this->recordOn('2027-06-20 10:00:00');
+
+        $report = $this->periodReport('records', 1);
+        $this->assertNotNull($report->starts_on, 'O CreateReport grava as datas do período no relatório.');
+
+        $facts = $this->recordsReport($report);
+
+        $this->assertSame(1, $facts['total']);
+        $this->assertSame(2, $facts['filters']['outside_periods'], 'O intervalo gravado no relatório não pode cortar esta contagem.');
+    }
+
+    #[Test]
+    public function a_records_report_follows_the_period_when_its_dates_are_corrected_later(): void
+    {
+        $this->baseline();
+        $this->recordOn('2027-01-30 10:00:00');
+        $report = $this->periodReport('records', 1);
+
+        $this->assertSame(0, $this->recordsReport($report)['total']);
+
+        $this->asTenant(fn () => $this->period(1)->update(['ends_on' => '2027-01-31']));
+
+        // Como os relatórios de turma e de aluno: decide o período, não a cópia congelada das datas.
+        $this->assertSame(1, $this->recordsReport($report)['total']);
+    }
+
+    #[Test]
+    public function records_of_another_class_and_deleted_records_neither_enter_nor_count_outside(): void
+    {
+        $this->baseline();
+        $this->recordOn('2026-12-10 10:00:00');
+        $this->recordOn('2027-01-30 10:00:00');
+        // Apagado (eliminação reversível): não entra nem conta.
+        $this->recordOn('2026-12-11 10:00:00')->delete();
+        $this->recordOn('2027-01-31 10:00:00')->delete();
+
+        $otherClass = $this->asTenant(fn (): SchoolClass => SchoolClass::factory()->recycle($this->teacher->personalOrganization())->create([
+            'academic_year_id' => $this->schoolClass()->academic_year_id,
+            'subject_id' => $this->schoolClass()->subject_id,
+            'label' => '7.º Z',
+        ]));
+        foreach (['2026-12-10 10:00:00', '2027-01-30 10:00:00'] as $date) {
+            $this->asTenant(fn () => EvidenceRecord::create([
+                'class_id' => $otherClass->id,
+                'enrollment_id' => null,
+                'occurred_at' => $date,
+                'kind' => EvidenceKind::Lateness,
+                'description' => '',
+                'created_by' => $this->teacher->id,
+            ]));
+        }
+
+        foreach ([$this->classRecords($this->periodReport('class', 1)), $this->recordsReport($this->periodReport('records', 1))] as $facts) {
+            $this->assertSame(1, $facts['total']);
+            $this->assertSame(1, $facts['outside_periods'] ?? $facts['filters']['outside_periods']);
+        }
+    }
+
+    #[Test]
+    public function a_report_whose_period_no_longer_exists_keeps_the_old_reading(): void
+    {
+        $this->baseline();
+        $this->recordOn('2026-12-10 10:00:00');
+        $this->recordOn('2026-12-11 10:00:00', ['academic_period_id' => $this->period(1)->id]);
+        // Um período que deixou de existir: o relatório aponta para um id que já não encontra
+        // (as chaves estrangeiras impedem-no na base de dados, por isso simula-se em memória).
+        $report = $this->periodReport('class', 1);
+        $report->academic_period_id = $this->period(1)->id;
+        $report->setRelation('academicPeriod', null);
+
+        // Sem fresh(): o relatório em memória é o que diz que o período desapareceu.
+        $records = $this->asTenant(fn (): array => app(ClassReportSource::class)->factsFor($report)['records']);
+
+        // Sem datas, nada se atribui ao período; só o que tiver a coluna preenchida.
+        $this->assertSame(1, $records['total']);
+        $this->assertArrayNotHasKey('outside_periods', $records);
+    }
+
+    #[Test]
+    public function a_finalized_period_report_never_changes_when_records_arrive_later(): void
+    {
+        $this->baseline();
+        $this->recordOn('2026-12-10 10:00:00');
+
+        $draft = $this->asTenant(fn (): Report => app(CreateReport::class)->forClass(
+            class: $this->schoolClass(),
+            author: $this->teacher,
+            period: $this->period(1),
+        ));
+        $finalized = $this->asTenant(fn (): Report => app(FinalizeReport::class)->finalize($draft, $this->teacher));
+        $hash = $finalized->document_hash;
+        $document = $finalized->document;
+
+        $this->recordOn('2026-12-12 10:00:00');
+        $this->recordOn('2027-01-30 10:00:00');
+
+        $again = $this->asTenant(fn (): Report => Report::query()->findOrFail($finalized->id));
+        $this->assertSame($hash, $again->document_hash);
+        $this->assertSame($document, $again->document);
     }
 
     // -------------------------------------------- the moment branch is untouched

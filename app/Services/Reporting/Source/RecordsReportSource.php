@@ -119,8 +119,13 @@ class RecordsReportSource implements ReportSource
             $query->where('enrollment_id', $report->enrollment_id);
         }
 
+        // V1: num relatório de período decide o PERÍODO, tal como está agora — pela data da
+        // ocorrência, não pela coluna que a interface nunca preencheu. O CreateReport também grava
+        // as datas do período em starts_on/ends_on, mas essa cópia fica congelada: se o professor
+        // corrigir as datas do período, o relatório segue o período, como os de turma e de aluno.
+        $period = $this->reportPeriod($report);
+
         if ($withPeriod && $report->academic_period_id !== null) {
-            // V1: pela data da ocorrência, não pela coluna que a interface nunca preencheu.
             $this->limitRecordsToPeriod($query, $report);
         }
 
@@ -131,13 +136,17 @@ class RecordsReportSource implements ReportSource
         }
 
         // §29: an explicit interval, applied as a whole-day range so that a
-        // record made in the evening of the last day is inside it.
-        if ($report->starts_on !== null) {
-            $query->where('occurred_at', '>=', $report->starts_on->copy()->startOfDay());
-        }
+        // record made in the evening of the last day is inside it. Not when a
+        // period that still exists decides the bounds (above) — and never for
+        // the «outside every period» count, which must see the whole year.
+        if ($period === null) {
+            if ($report->starts_on !== null) {
+                $query->where('occurred_at', '>=', $report->starts_on->copy()->startOfDay());
+            }
 
-        if ($report->ends_on !== null) {
-            $query->where('occurred_at', '<=', $report->ends_on->copy()->endOfDay());
+            if ($report->ends_on !== null) {
+                $query->where('occurred_at', '<=', $report->ends_on->copy()->endOfDay());
+            }
         }
 
         return $query;
