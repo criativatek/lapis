@@ -27,6 +27,6 @@ describe('classes/partials/NotebookEntryForm — orientação para observações
         const wrapper = form();
 
         expect(wrapper.get('textarea').attributes('aria-describedby')).toBe('novo-body-hint');
-        expect(wrapper.get('#novo-body-hint').exists()).toBe(true);
+        expect(wrapper.find('#novo-body-hint').exists()).toBe(true);
     });
 });
