@@ -734,6 +734,33 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         return;
     }
 
+    // Ctrl+↓ / Ctrl+↑ (⌘ no Mac): o aluno seguinte/anterior POR CORRIGIR nesta questão — salta as
+    // células com nota e as desativadas. Só Ctrl (ou ⌘) puro: com Shift é das células de conteúdo
+    // (Ctrl+Shift+↓) e com Alt é AltGr no Windows, que escreve caracteres.
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+
+        if (key in invalidRaw) {
+            return; // Texto inválido prende o foco (regra da grelha).
+        }
+
+        const nextToCorrect = findCellToCorrect(rowIndex, columnIndex, event.key === 'ArrowDown' ? 1 : -1);
+
+        if (nextToCorrect === null) {
+            // Sem nomes: o anúncio pode estar a ser projetado.
+            announceUndo('Não há mais alunos por corrigir nesta questão.');
+
+            return;
+        }
+
+        editing.value = null;
+        nextToCorrect.focus();
+        nextToCorrect.select();
+        nextToCorrect.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+
+        return;
+    }
+
     if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
         return;
     }
@@ -776,7 +803,7 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     }
 
     const next = rowStep !== 0
-        ? findEnabledCell(rowIndex + rowStep, columnIndex, 0)
+        ? findEnabledCellVertically(rowIndex, columnIndex, rowStep)
         : findEnabledCell(rowIndex, columnIndex, columnStep);
 
     if (event.key === 'Enter') {
@@ -812,6 +839,43 @@ function setCommentButton(enrollmentId: number, component: unknown): void {
     } else {
         commentButtons.delete(enrollmentId);
     }
+}
+
+/**
+ * A célula editável seguinte/anterior na MESMA pergunta, a saltar as desativadas — um aluno ausente,
+ * dispensado, «não aplicável» ou uma linha bloqueada já não interrompem o percurso por questão, como
+ * já acontecia na horizontal (antes, Enter parava no aluno anterior e obrigava a ir ao rato).
+ * Fora da tabela (nenhuma célula nessa linha) não há destino.
+ */
+function findEnabledCellVertically(row: number, column: number, rowStep: number): HTMLInputElement | null {
+    for (let candidate = row + rowStep; ; candidate += rowStep) {
+        const found = document.querySelector<HTMLInputElement>(`[data-cell="${candidate}-${column}"]`);
+
+        if (found === null) {
+            return null;
+        }
+
+        if (! found.disabled) {
+            return found;
+        }
+    }
+}
+
+/**
+ * A célula seguinte/anterior da mesma pergunta que ainda está por corrigir: editável e vazia. Uma
+ * célula com nota (mesmo zero) ou com estado já foi decidida e salta-se.
+ */
+function findCellToCorrect(row: number, column: number, rowStep: number): HTMLInputElement | null {
+    for (let candidate = findEnabledCellVertically(row, column, rowStep); candidate !== null; ) {
+        if (candidate.value.trim() === '') {
+            return candidate;
+        }
+
+        const [candidateRow] = (candidate.getAttribute('data-cell') ?? '').split('-');
+        candidate = findEnabledCellVertically(Number(candidateRow), column, rowStep);
+    }
+
+    return null;
 }
 
 /**
@@ -2687,7 +2751,8 @@ function revertCancellation(): void {
         </p>
 
         <p v-if="!isReadOnly" class="text-xs text-muted-foreground">
-            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Esc: repor ·
+            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Ctrl+↓ / Ctrl+↑: próximo
+            aluno por corrigir nesta questão · Esc: repor ·
             Ctrl+Z / Ctrl+Y: anular / refazer (fora de uma caixa em edição)
         </p>
 
