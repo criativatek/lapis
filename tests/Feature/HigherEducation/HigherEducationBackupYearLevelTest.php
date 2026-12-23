@@ -175,8 +175,10 @@ class HigherEducationBackupYearLevelTest extends TestCase
         $higher = $this->heClass->academicYear;
         $second = $this->inTenant($this->heOrganization, fn () => AcademicYear::factory()->recycle($this->heOrganization)->create());
 
-        // A recusa de anos do superior nas rotas escolares {academic_year} é do middleware `school-year` (#382), não
-        // desta PR: confirma-se com teste quando a #382 entrar no ramo (e o select da navegação continua a aceitá-los).
+        // A troca de ano da navegação (#384) aceita um ano do superior: sem o bind global, nunca um 404.
+        $this->heAct()->post("/academic-years/{$higher->ulid}/select")->assertRedirect('/superior');
+        // A recusa de anos do superior nas outras rotas escolares {academic_year} é do middleware `school-year` (#382):
+        // as asserções de 404 voltam a este teste quando a #382 entrar no ramo.
         $payload = fn (string $label): array => [
             'label' => $label, 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31', 'status' => 'draft', 'country_code' => 'PT',
             'periods' => [['label' => '1.º Semestre', 'kind' => 'semester', 'sequence' => 1, 'starts_on' => '2026-09-01', 'ends_on' => '2027-01-31']],
