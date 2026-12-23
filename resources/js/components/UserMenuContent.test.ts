@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { instrumentDraft, pendingTask, rememberPendingTask, saveInstrumentDraft, storageOwner } from '@/lib/profileRequirement';
 import type { Auth, Organization, User } from '@/types';
 import UserMenuContent from './UserMenuContent.vue';
 
@@ -182,5 +183,30 @@ describe('UserMenuContent — Central de Ajuda entry', () => {
         expect(settingsIndex).toBeGreaterThan(-1);
         expect(helpEntryIndex).toBeGreaterThan(settingsIndex);
         expect(adminIndex).toBeGreaterThan(helpEntryIndex);
+    });
+});
+
+describe('UserMenuContent — terminar sessão', () => {
+    it('apaga a tarefa em espera do perfil e os rascunhos do elemento (F1)', async () => {
+        const owner = storageOwner({ user: { id: 1 }, organization: { ulid: 'ORG1' } });
+        rememberPendingTask(
+            {
+                class_ulid: 'class-b',
+                class_label: '7.º B',
+                return_label: 'Voltar a criar o elemento de avaliação de 7.º B',
+                return_url: '/classes/class-b/instruments/create',
+                has_draft: true,
+            },
+            owner,
+        );
+        saveInstrumentDraft('class-b', { title: 'Teste 1' }, owner);
+        window.sessionStorage.setItem('outra-chave', '1');
+
+        await mountMenu().get('[data-test="logout-button"]').trigger('click');
+
+        expect(pendingTask(owner)).toBeNull();
+        expect(instrumentDraft('class-b', owner)).toBeNull();
+        expect(window.sessionStorage.getItem('outra-chave')).toBe('1');
+        window.sessionStorage.clear();
     });
 });

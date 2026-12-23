@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Classes\ArchiveSchoolClass;
 use App\Http\Requests\ClassRequest;
 use App\Models\AcademicYear;
+use App\Models\AcademicYearStatus;
 use App\Models\Accompaniment;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
@@ -194,8 +195,18 @@ class ClassController extends Controller
     {
         Gate::authorize('create', SchoolClass::class);
 
+        $options = $this->formOptions();
+        // Uma turma nova não nasce num ano encerrado ou arquivado (AcademicYearAcceptsNewClasses):
+        // o seletor da criação só oferece os anos abertos. Fica aqui, e não em formOptions().
+        $openStatuses = array_values(array_filter(AcademicYearStatus::cases(), fn (AcademicYearStatus $status) => $status->isEditable()));
+        $openYearIds = AcademicYear::query()->whereIn('status', $openStatuses)->pluck('id');
+        $allYears = $options['academicYears'];
+        $options['academicYears'] = $allYears->whereIn('id', $openYearIds)->values();
+
         return Inertia::render('classes/Create', [
-            ...$this->formOptions(),
+            ...$options,
+            // Há anos, mas todos fechados: a página diz isso, e não «ainda não existe nenhum ano».
+            'hasClosedYears' => $allYears->count() > $options['academicYears']->count(),
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.create'),
         ]);
     }
