@@ -2301,7 +2301,7 @@ function revertCancellation(): void {
                 </thead>
                 <tbody class="divide-y divide-border">
                     <tr v-for="(student, rowIndex) in students" :key="student.enrollment_id" class="group/row hover:bg-muted/20">
-                        <td class="sticky left-0 z-10 bg-background px-3 py-0.5 whitespace-nowrap">
+                        <td class="sticky left-0 z-10 bg-background px-2 py-0.5 whitespace-nowrap sm:px-3">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-muted-foreground">{{ student.class_number ?? '—' }}</span>
                                 <!-- Hidden on narrow viewports only here: this column is
@@ -2314,7 +2314,7 @@ function revertCancellation(): void {
                                     size="xs"
                                     class="hidden sm:inline-flex"
                                 />
-                                <span class="max-w-[8rem] truncate font-medium sm:max-w-none" :title="student.name">{{ student.name }}</span>
+                                <span class="max-w-[7rem] truncate font-medium sm:max-w-none" :title="student.name">{{ student.name }}</span>
                                 <AdaptationMarker
                                     v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
                                     :student-name="student.name"
@@ -2373,7 +2373,7 @@ function revertCancellation(): void {
                                 <select
                                     v-if="!isReadOnly && !isRowLocked(student) && items.length > 1"
                                     :value="rowStateOf(student)"
-                                    class="ml-1 h-6 cursor-pointer rounded border border-input bg-transparent text-[11px] text-muted-foreground"
+                                    class="ml-1 h-6 max-w-[4.5rem] cursor-pointer truncate rounded border border-input bg-transparent text-[11px] text-muted-foreground sm:max-w-none"
                                     :aria-label="`Estado de ${student.name} em toda a avaliação`"
                                     title="Aplica o mesmo estado a todas as perguntas deste aluno."
                                     @change="onRowStateChange(student, ($event.target as HTMLSelectElement).value)"
