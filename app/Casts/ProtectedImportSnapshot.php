@@ -2,6 +2,7 @@
 
 namespace App\Casts;
 
+use ErrorException;
 use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
@@ -56,7 +57,9 @@ final class ProtectedImportSnapshot implements CastsAttributes
 
         try {
             $inflated = gzinflate(Crypt::decryptString(substr((string) $decoded, strlen(self::PREFIX))));
-        } catch (DecryptException) {
+        } catch (DecryptException|ErrorException) {
+            // ErrorException: a payload that decrypts but does not inflate — Laravel
+            // turns gzinflate()'s warning into one. Unreadable either way.
             $inflated = false;
         }
 

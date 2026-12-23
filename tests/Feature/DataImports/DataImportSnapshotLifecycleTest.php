@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -111,6 +112,15 @@ class DataImportSnapshotLifecycleTest extends TestCase
         return $raw === null ? null : (string) $raw;
     }
 
+    /**
+     * The column holds what was written, compared as JSON: MySQL normalises a JSON
+     * column on the way in (key order, spacing), so the raw text is not comparable.
+     */
+    private function assertStoredSnapshot(string $expected, DataImport $import, string $message = ''): void
+    {
+        $this->assertEquals(json_decode($expected, true), json_decode((string) $this->rawSnapshot($import), true), $message);
+    }
+
     /** A bare import row, written as the given state, holding the given raw column value. */
     private function rowWithRawSnapshot(Organization $organization, User $requester, DataImportStatus $status, ?string $raw, ?string $storedPath, ?string $expiresAt): DataImport
     {
@@ -167,7 +177,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $this->artisan('data-imports:prune')->assertSuccessful();
 
         $this->assertSame('validated', $import->fresh()->status->value);
-        $this->assertSame($sealed, $this->rawSnapshot($import), 'Inside the window the prune leaves the snapshot alone.');
+        $this->assertStoredSnapshot($sealed, $import, 'Inside the window the prune leaves the snapshot alone.');
 
         $this->actingAs($owner)->withSession(['organization_id' => $organization->id])
             ->post("/data-imports/{$import->ulid}/confirm")
@@ -195,7 +205,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         // The pre-0.332.1 form: the same snapshot, as a plain JSON object.
         $plain = (string) json_encode($import->fresh()->canonical_snapshot);
         DB::table('data_imports')->where('id', $import->id)->update(['canonical_snapshot' => $plain]);
-        $this->assertSame($plain, $this->rawSnapshot($import));
+        $this->assertStoredSnapshot($plain, $import);
 
         $this->actingAs($owner)->withSession(['organization_id' => $organization->id])
             ->post("/data-imports/{$import->ulid}/confirm")
@@ -302,7 +312,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $this->assertSame('cancelled', $abandoned->fresh()->status->value);
         Storage::disk('local')->assertMissing('data-imports/abandoned.zip');
 
-        $this->assertSame($legacy, $this->rawSnapshot($live), 'Inside the window nothing is erased.');
+        $this->assertStoredSnapshot($legacy, $live, 'Inside the window nothing is erased.');
         $this->assertSame('validated', $live->fresh()->status->value);
     }
 
@@ -359,10 +369,10 @@ class DataImportSnapshotLifecycleTest extends TestCase
         // The scheduled run: deleting historical data needs an express decision (CLAUDE.md §31).
         $this->artisan('data-imports:prune')->assertSuccessful();
 
-        $this->assertSame($plain, $this->rawSnapshot($imported), 'A pre-0.332.1 snapshot is left exactly as it was.');
-        $this->assertSame($plain, $this->rawSnapshot($interrupted));
+        $this->assertStoredSnapshot($plain, $imported, 'A pre-0.332.1 snapshot is left exactly as it was.');
+        $this->assertStoredSnapshot($plain, $interrupted);
         $this->assertSame('validated', $interrupted->fresh()->status->value, 'Nothing about the row changes.');
-        $this->assertSame($plain, $this->rawSnapshot($abandoned), 'Pass 1 removes the file, never the historical snapshot.');
+        $this->assertStoredSnapshot($plain, $abandoned, 'Pass 1 removes the file, never the historical snapshot.');
         $this->assertSame('cancelled', $abandoned->fresh()->status->value);
         Storage::disk('local')->assertMissing('data-imports/old-abandoned.zip');
 
@@ -374,5 +384,15 @@ class DataImportSnapshotLifecycleTest extends TestCase
         $this->assertSame('cancelled', $interrupted->fresh()->status->value);
         $this->assertNull($this->rawSnapshot($abandoned));
         $this->assertSame('imported', $imported->fresh()->status->value, 'Terminal history is not rewritten.');
+    }
+
+    #[Test]
+    public function a_payload_that_decrypts_but_does_not_inflate_reads_as_nothing(): void
+    {
+        $owner = User::factory()->create();
+        $row = $this->rowWithRawSnapshot($owner->personalOrganization(), $owner, DataImportStatus::Validated,
+            (string) json_encode(ProtectedImportSnapshot::PREFIX.Crypt::encryptString('não é deflate')), null, now()->addHour()->toDateTimeString());
+
+        $this->assertNull($row->fresh()->canonical_snapshot, 'Unreadable, not an exception.');
     }
 }
