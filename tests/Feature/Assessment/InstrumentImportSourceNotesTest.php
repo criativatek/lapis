@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -233,6 +234,79 @@ class InstrumentImportSourceNotesTest extends TestCase
             $target = $this->makeClass($subject, $this->user);
 
             $this->actingAs($this->user)->getJson($this->notesUrl($target, $source))->assertNotFound();
+        });
+    }
+
+    /**
+     * O isolamento entre organizações, isolado dos outros filtros: o professor TAMBÉM leciona a
+     * turma da fonte noutra organização, e essa turma aponta para o mesmo id de disciplina do
+     * destino. Professor e disciplina deixam passar a fonte; só a organização a trava. Se o âmbito
+     * de organização deixar de se aplicar à consulta das fontes (Instrument e a turma no whereHas),
+     * este teste falha — mesmo que os outros filtros continuem iguais.
+     */
+    #[Test]
+    public function a_source_the_teacher_also_teaches_in_another_organization_with_the_same_subject_id_is_not_found(): void
+    {
+        $foreignOrganization = User::factory()->create()->personalOrganization();
+        [$target, $subject] = $this->inTenant(function (): array {
+            $subject = Subject::factory()->recycle($this->organization)->create();
+
+            return [$this->makeClass($subject, $this->user), $subject];
+        });
+
+        $source = $this->inTenant(function () use ($foreignOrganization, $subject): Instrument {
+            $year = AcademicYear::factory()->recycle($foreignOrganization)->create();
+            $foreignClass = SchoolClass::factory()->recycle($foreignOrganization)->create([
+                'academic_year_id' => $year->id,
+                'subject_id' => $subject->id,
+            ]);
+            $foreignClass->teachers()->attach($this->user, ['role' => 'owner']);
+
+            return $this->makeInstrument($foreignClass, [
+                ['code' => 'Q1', 'points_possible' => 100, 'criterion_note' => 'Nota de outra instituição'],
+            ], $foreignOrganization);
+        }, $foreignOrganization);
+
+        $this->inTenant(function () use ($target, $source): void {
+            $response = $this->actingAs($this->user)->getJson($this->notesUrl($target, $source));
+
+            $response->assertNotFound();
+            $this->assertStringNotContainsString('outra instituição', (string) $response->getContent());
+        });
+    }
+
+    /**
+     * A camada do próprio Instrument, sozinha: um instrumento de outra organização cuja turma é
+     * (por dados cruzados) a turma do professor nesta organização. A turma passa o whereHas com o
+     * âmbito dela, professor e disciplina batem — só o âmbito de organização do Instrument trava a
+     * fonte. Sem ele, a nota de outra instituição sairia.
+     */
+    #[Test]
+    public function an_instrument_of_another_organization_pointing_at_this_teachers_class_is_not_found(): void
+    {
+        $foreignOrganization = User::factory()->create()->personalOrganization();
+        [$target, $ownClass] = $this->inTenant(function (): array {
+            $subject = Subject::factory()->recycle($this->organization)->create();
+
+            return [$this->makeClass($subject, $this->user), $this->makeClass($subject, $this->user)];
+        });
+
+        $source = $this->inTenant(function () use ($foreignOrganization): Instrument {
+            $foreignSubject = Subject::factory()->recycle($foreignOrganization)->create();
+            $foreignClass = $this->makeClass($foreignSubject, null, $foreignOrganization);
+
+            return $this->makeInstrument($foreignClass, [
+                ['code' => 'Q1', 'points_possible' => 100, 'criterion_note' => 'Nota de outra instituição'],
+            ], $foreignOrganization);
+        }, $foreignOrganization);
+
+        DB::table('instruments')->where('id', $source->id)->update(['class_id' => $ownClass->id]);
+
+        $this->inTenant(function () use ($target, $source): void {
+            $response = $this->actingAs($this->user)->getJson($this->notesUrl($target, $source));
+
+            $response->assertNotFound();
+            $this->assertStringNotContainsString('outra instituição', (string) $response->getContent());
         });
     }
 
