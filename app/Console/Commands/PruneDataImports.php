@@ -34,13 +34,13 @@ use Illuminate\Support\Facades\Storage;
  *      the upload. Terminal history is not rewritten — only the file goes;
  *   3. a row still holding its parsed backup (`canonical_snapshot`) when it
  *      no longer may: any terminal row, of any age — and the rows written
- *      before 0.332.1 only with `--retroactive` (see below) — and any open row
+ *      before 0.332.2 only with `--retroactive` (see below) — and any open row
  *      past its window whose file was already gone (passes 1–2 only look at
  *      rows that still point at a file). An open one is cancelled with it;
  *   4. a file on disk with no row pointing at it at all, old enough that no
  *      wizard could still be using it.
  *
- * THE SNAPSHOT'S LIFETIME (0.332.1). It exists so the preview and the restore
+ * THE SNAPSHOT'S LIFETIME (0.332.2). It exists so the preview and the restore
  * can work without re-reading the upload, and for nothing else: an open
  * session keeps it, encrypted, until it ends or its window
  * (`retention.data_export_availability_hours`) passes; a session that ends
@@ -48,7 +48,7 @@ use Illuminate\Support\Facades\Storage;
  * passes 1 and 3 erase whatever is left. Unlike the file, erasing a column
  * cannot half-fail, so it never waits on the file's outcome.
  *
- * WHAT IS NOT ERASED BY DEFAULT: the snapshots written before 0.332.1, still
+ * WHAT IS NOT ERASED BY DEFAULT: the snapshots written before 0.332.2, still
  * in plain JSON. Erasing them is deleting historical data, which needs the
  * product owner's express decision (CLAUDE.md §31), so the scheduled run never
  * touches them: they are recognised by their form (a plain object, not the
@@ -69,11 +69,11 @@ class PruneDataImports extends Command
     use PrunesPrivateStorage;
 
     protected $signature = 'data-imports:prune
-        {--retroactive : Apaga também as análises anteriores à 0.332.1 (guardadas em claro). Só com autorização expressa — é eliminar dados históricos.}';
+        {--retroactive : Apaga também as análises anteriores à 0.332.2 (guardadas em claro). Só com autorização expressa — é eliminar dados históricos.}';
 
     protected $description = 'Delete abandoned backup uploads and close the imports that owned them';
 
-    /** Whether this run may erase the snapshots written before 0.332.1 (see the class docblock). */
+    /** Whether this run may erase the snapshots written before 0.332.2 (see the class docblock). */
     protected bool $retroactive = false;
 
     public function __construct(protected DataImportTempStorage $storage)
@@ -106,7 +106,7 @@ class PruneDataImports extends Command
     /**
      * Pass 1 — still open, past the window. The session is cancelled, and
      * both copies of the backup go: the upload and the parsed snapshot. Until
-     * 0.332.1 the snapshot stayed here as "the record of what the backup
+     * 0.332.2 the snapshot stayed here as "the record of what the backup
      * said"; that record is the summary, the fingerprint and the audit log —
      * never a second, indefinite copy of every student's name.
      */
@@ -216,7 +216,7 @@ class PruneDataImports extends Command
 
     /**
      * The rows whose snapshot this run may erase: every one when retroactive,
-     * otherwise only the sealed form — written since 0.332.1. The stored form of
+     * otherwise only the sealed form — written since 0.332.2. The stored form of
      * a sealed snapshot is the JSON string `"lapis-enc:gz1:…"`, so a prefix match
      * on the column tells the two apart without reading any content (MySQL
      * compares a JSON column through its text form, quotes included).
@@ -236,7 +236,7 @@ class PruneDataImports extends Command
 
     /**
      * The attribute that erases one loaded row's snapshot, or nothing when this
-     * run may not (a pre-0.332.1 plain snapshot, without `--retroactive`).
+     * run may not (a pre-0.332.2 plain snapshot, without `--retroactive`).
      *
      * @return array<string, null>
      */

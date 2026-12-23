@@ -368,9 +368,9 @@ ficheiro do disco; numa segunda passagem, remove também qualquer ficheiro
 órfão com mais de um dia sem nenhuma linha `data_imports` a apontar para
 ele.
 
-### A análise do ficheiro (`canonical_snapshot`) — cifrada e com prazo (0.332.1, B-3)
+### A análise do ficheiro (`canonical_snapshot`) — cifrada e com prazo (0.332.2, B-3)
 
-Até à 0.332.1 o `canonical_snapshot` nunca era apagado e ficava em JSON em
+Até à 0.332.2 o `canonical_snapshot` nunca era apagado e ficava em JSON em
 claro: uma segunda cópia, sem prazo, de tudo o que o backup trazia — nomes e
 números dos alunos e dos estudantes do superior, observações, justificações,
 emails de autores. Passou a ser:
@@ -393,7 +393,7 @@ emails de autores. Passou a ser:
 | `failed` | idem, sem resumo | — | análise apagada no `catch` do `confirm()`, sem depender do ficheiro |
 | `cancelled` | idem | — | análise apagada no `destroy()`, sem depender do ficheiro |
 | qualquer final que ainda tenha análise cifrada | — | — | passagem 3 do prune, em qualquer idade |
-| **análises anteriores à 0.332.1 (em claro)** | ficam como estavam | — | **só** com `php artisan data-imports:prune --retroactive`, corrido à mão, uma vez, com autorização expressa do responsável: é eliminar dados históricos (CLAUDE.md §31). O prune agendado reconhece-as pela forma e não lhes toca |
+| **análises anteriores à 0.332.2 (em claro)** | ficam como estavam | — | **só** com `php artisan data-imports:prune --retroactive`, corrido à mão, uma vez, com autorização expressa do responsável: é eliminar dados históricos (CLAUDE.md §31). O prune agendado reconhece-as pela forma e não lhes toca |
 
 A consequência assumida: o «registo do que o backup dizia» deixa de existir
 depois da sessão — incluindo os emails de autores que não foi possível mapear

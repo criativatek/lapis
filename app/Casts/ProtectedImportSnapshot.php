@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Log;
  * kept ENCRYPTED at rest.
  *
  * It holds everything the restore will write: student names and numbers, observations,
- * the higher-education justifications. Until 0.332.1 it was a plain JSON column with no
+ * the higher-education justifications. Until 0.332.2 it was a plain JSON column with no
  * limit on how long it stayed (`PruneDataImports` removed the upload, never this), which
  * made it a second, unencrypted copy of data the rest of the app only keeps encrypted.
  * Its lifetime is now bounded too: see PruneDataImports and DataImportStatus::isFinal().
@@ -51,7 +51,7 @@ final class ProtectedImportSnapshot implements CastsAttributes
         $decoded = json_decode((string) $value, true);
 
         if (! self::isSealed($decoded)) {
-            // The pre-0.332.1 form: plain JSON, read as the `array` cast always did.
+            // The pre-0.332.2 form: plain JSON, read as the `array` cast always did.
             return is_array($decoded) ? $decoded : null;
         }
 

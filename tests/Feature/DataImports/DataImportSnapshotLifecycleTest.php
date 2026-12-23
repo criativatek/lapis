@@ -28,10 +28,10 @@ use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
 /**
- * The parsed backup a restore works from (`data_imports.canonical_snapshot`) — B-3, 0.332.1.
+ * The parsed backup a restore works from (`data_imports.canonical_snapshot`) — B-3, 0.332.2.
  *
  * It carries every student's name and number and every free text the restore will write.
- * Until 0.332.1 it was plain JSON, and nothing ever erased it: the prune removed the upload
+ * Until 0.332.2 it was plain JSON, and nothing ever erased it: the prune removed the upload
  * and left this copy behind for good. These tests pin the two promises that replace that:
  *
  *  - ENCRYPTED AT REST, in every state, with the old plain form still readable so a session
@@ -202,7 +202,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         [$organization, $owner, $class] = $this->personalAccountWithAClass();
         $import = $this->upload($organization, $owner, $this->backupThenLoseTheClass($organization, $owner, $class));
 
-        // The pre-0.332.1 form: the same snapshot, as a plain JSON object.
+        // The pre-0.332.2 form: the same snapshot, as a plain JSON object.
         $plain = (string) json_encode($import->fresh()->canonical_snapshot);
         DB::table('data_imports')->where('id', $import->id)->update(['canonical_snapshot' => $plain]);
         $this->assertStoredSnapshot($plain, $import);
@@ -369,7 +369,7 @@ class DataImportSnapshotLifecycleTest extends TestCase
         // The scheduled run: deleting historical data needs an express decision (CLAUDE.md §31).
         $this->artisan('data-imports:prune')->assertSuccessful();
 
-        $this->assertStoredSnapshot($plain, $imported, 'A pre-0.332.1 snapshot is left exactly as it was.');
+        $this->assertStoredSnapshot($plain, $imported, 'A pre-0.332.2 snapshot is left exactly as it was.');
         $this->assertStoredSnapshot($plain, $interrupted);
         $this->assertSame('validated', $interrupted->fresh()->status->value, 'Nothing about the row changes.');
         $this->assertStoredSnapshot($plain, $abandoned, 'Pass 1 removes the file, never the historical snapshot.');

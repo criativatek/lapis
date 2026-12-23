@@ -215,7 +215,7 @@ e nas ações correspondentes, em `main`.
 | Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
 | Registos de consumo de IA (`ai_usage_events`): 13 meses de calendário, contando o corrente (`retention.ai_usage_months`) | Por antiguidade | `ai-usage:prune`, diariamente às 03:20 |
 | Métricas de utilização de quem se opõe ou pede o encerramento | No próprio momento | `ForgetUsageData` |
-| Ficheiros temporários: exportações pessoais, restauros por confirmar, importações de lista de turma e de grelha, exportações para o Inovar. A análise de um restauro (`data_imports.canonical_snapshot`, cifrada desde a 0.332.1) sai quando a sessão termina ou expira — ver [data-import.md](data-import.md#a-análise-do-ficheiro-canonical_snapshot--cifrada-e-com-prazo-0332-1-b-3) | Depois de expirarem | `data-exports:prune`, `data-imports:prune`, `roster-imports:prune`, `correction-imports:prune`, `inovar-exports:prune`, de hora a hora |
+| Ficheiros temporários: exportações pessoais, restauros por confirmar, importações de lista de turma e de grelha, exportações para o Inovar. A análise de um restauro (`data_imports.canonical_snapshot`, cifrada desde a 0.332.2) sai quando a sessão termina ou expira — ver [data-import.md](data-import.md#a-análise-do-ficheiro-canonical_snapshot--cifrada-e-com-prazo-0332-1-b-3) | Depois de expirarem | `data-exports:prune`, `data-imports:prune`, `roster-imports:prune`, `correction-imports:prune`, `inovar-exports:prune`, de hora a hora |
 | Uma turma, definitivamente | Por ação do titular, nas condições descritas acima | Ação manual |
 
 **O que continua sem eliminação automática:** os dados pedagógicos fora da
