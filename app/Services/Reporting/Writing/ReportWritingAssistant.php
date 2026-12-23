@@ -225,10 +225,6 @@ class ReportWritingAssistant
             instruction: WritingPrompt::for($mode),
             content: $payload,
             promptVersion: WritingPrompt::VERSION,
-            // Which section of which report this was, as a hash — so repeated
-            // attempts at the same paragraph are recognisable in
-            // `ai_usage_events` without the events carrying the paragraph.
-            subjectHash: hash('sha256', $report->ulid.'|'.$section->ulid.'|'.$mode->value),
         ), $author);
 
         $normalised = $this->guard->normalise($answer->text, $payload->text);

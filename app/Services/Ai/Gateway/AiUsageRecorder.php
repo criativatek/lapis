@@ -133,7 +133,9 @@ class AiUsageRecorder
             'duration_ms' => $durationMilliseconds,
             'status' => $status,
             'error_category' => $errorCategory,
-            'subject_hash' => $ask->subjectHash,
+            // No subject identifier on new events (decision of 2026-12-22): the
+            // column stays, nullable, only for the rows recorded before.
+            'subject_hash' => null,
             'created_at' => now(),
         ]);
     }

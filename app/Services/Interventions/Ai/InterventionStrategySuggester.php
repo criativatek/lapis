@@ -160,10 +160,6 @@ class InterventionStrategySuggester
             instruction: InterventionSuggestionPrompt::text($purpose),
             content: $context,
             promptVersion: InterventionSuggestionPrompt::VERSION,
-            // The domain and purpose this suggestion was FOR, as a hash — so two
-            // requests about the same thing are recognisable in
-            // `ai_usage_events` without the events carrying the domain's name.
-            subjectHash: hash('sha256', $domainName.'|'.$purpose->value),
         ), $author);
 
         $suggestions = InterventionSuggestionParser::parse($answer->text, $purpose);

@@ -39,7 +39,6 @@ new AiAsk(
     instruction: HelpAssistantPrompt::text(), // TEXTO DA APLICAÇÃO. Nunca texto do utilizador.
     content: $sanitizer->sanitise($question), // SanitisedPayload, não string
     promptVersion: HelpAssistantPrompt::VERSION,
-    subjectHash: hash('sha256', $articleId),  // opcional
     temperature: 0.2,                          // opcional
 );
 ```
@@ -674,7 +673,13 @@ para um job ou um comando, onde não há stack de middleware.
 
 `ai_usage_events`, uma linha por chamada: organização, utilizador, capability,
 use case, provider, modelo, tokens (entrada/saída/total), duração, estado
-(`succeeded`/`failed`/`blocked`), categoria de erro, `subject_hash`, timestamp.
+(`succeeded`/`failed`/`blocked`), categoria de erro, timestamp.
+
+**Sem identificador do assunto nos eventos novos** (decisão de 22/12/2026). O
+pedido (`AiAsk`) já não tem campo para ele e nenhum serviço o calcula: não se
+grava hash de aluno, turma, relatório, secção, artigo ou de outra coisa. A coluna
+`subject_hash` mantém-se, anulável, só para as linhas gravadas antes; o histórico
+não é alterado nem apagado, e segue a retenção normal de `ai_usage_events`.
 
 **Não existe coluna** para prompt, resposta, texto de secção, aluno, resultado ou
 classificação. Não é uma regra que alguém siga — é o esquema.
