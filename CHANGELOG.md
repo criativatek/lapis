@@ -25,6 +25,62 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.331.0] — 2026-12-23
+
+> **Relatório de fim de ano: a avaliação contínua do ano, congelada no encerramento (#379).** Sem migrações.
+
+### Acrescentado
+- **Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo:
+  - a avaliação contínua anual tal como ficou congelada;
+  - um indicador anual da turma;
+  - a comparação entre domínios só com o mesmo conjunto de alunos;
+  - as decisões posteriores ao encerramento, separadas do fecho original.
+- **As alterações posteriores distinguem a natureza da alteração:** confirmação, confirmação com alteração da proposta, alteração e retificação. Uma versão retificada é dita no presente e com a data.
+- **Quadro nominal:** «Classificação no encerramento», com * nas decisões posteriores. Está desligado por omissão.
+
+### Corrigido
+- **«Sem resultado» por domínio** passa a usar a mesma população da média acumulada, incluindo um aluno que saiu
+  com avaliações, que antes aparecia como «Sem resultado».
+  - Para isso, o motor de avaliação expõe só uma contagem nova, `accumulated_students_with_result`. A alteração
+    foi autorizada a título excecional pelo responsável. Não muda fórmulas, classificações, ponderações,
+    arredondamentos nem resultados; um teste compara o payload completo com o de antes.
+  - Nos momentos congelados antes desta versão, quando a contagem não se pode determinar com rigor, o quadro mostra
+    «n/d» com uma nota. O «—» continua a querer dizer zero.
+- A média, as positivas e os alunos sem resultado usam o mesmo âmbito temporal. Isto aplica-se também aos
+  relatórios de turma não anuais que mostram o acumulado.
+
+### Não muda
+- **Os relatórios finalizados ficam como foram emitidos:** o mesmo texto, o mesmo hash e isIntact.
+- As secções do fim de ano não podem ser reescritas pela IA, que continua suspensa.
+
+## [0.330.5] — 2026-12-23
+
+> **Criar um elemento de avaliação quando falta o perfil (#390, F1 da experiência inicial).** Sem migrações.
+
+### Alterado
+- **Perfil em falta resolvido no próprio contexto.** No formulário de um elemento novo, e nas faixas da Pauta, dos
+  Resultados e das Classificações, o professor vê o que falta e o que pode fazer: associar o perfil compatível com
+  um clique, tornar disponível um rascunho do mesmo ano e da mesma disciplina, ou criar um perfil. O coprofessor e o
+  observador veem quem pode associar e não recebem ações que não podem executar.
+- **Nada se perde.** O que já estava escrito no formulário fica guardado no separador e é retomado no regresso,
+  com uma faixa que nomeia o destino. Se não for possível guardá-lo, o aviso de saída mantém-se. O rascunho e a
+  tarefa ficam associados ao utilizador e à organização, e são apagados ao terminar sessão.
+- Uma turma arquivada tem mensagem própria, sem ações.
+- Não mudam as regras de avaliação, os perfis, os planos nem a IA. A rota nova é só de leitura e exige o acesso à
+  turma.
+
+## [0.330.4] — 2026-12-23
+
+> **Anos letivos: sem turmas novas em anos fechados (#391).** Sem migrações.
+
+### Alterado
+- **Criar um ano letivo:** só em rascunho ou ativo. Encerrar e arquivar continuam a fazer-se na edição do ano.
+- **Turmas novas em anos encerrados ou arquivados:** o servidor recusa-as em «Nova turma» e no bloco das turmas de
+  «Preparar o ano letivo», com a mesma mensagem. O seletor de «Nova turma» só oferece os anos abertos. Quando todos
+  os anos estão encerrados, diz «Todos os anos letivos estão encerrados; crie um novo ano letivo para abrir turmas.».
+- **Não muda:** editar uma turma que já existe num ano encerrado continua igual, e a importação e o restauro de
+  cópias continuam a repor turmas de anos encerrados.
+
 ## [0.330.3] — 2026-12-23
 
 > **Só infraestrutura de CI (#388).** Sem alterações à aplicação, sem migrações e sem publicação necessária.

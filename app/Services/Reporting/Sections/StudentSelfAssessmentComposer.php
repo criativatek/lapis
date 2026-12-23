@@ -40,7 +40,7 @@ class StudentSelfAssessmentComposer implements SectionComposer
         $self = $student['self_assessment'] ?? null;
 
         if (! is_array($self) || ($self['label'] ?? null) === null) {
-            return ComposedSection::of(Absence::noSelfAssessment(), [ContentSource::SelfAssessment]);
+            return ComposedSection::of(Absence::noSelfAssessment($context->periodWindow()), [ContentSource::SelfAssessment]);
         }
 
         // No methodological note (§3): that a self-assessment does not enter

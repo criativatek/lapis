@@ -181,4 +181,27 @@ describe('AssessmentMomentCard', () => {
         expect(wrapper.find('[data-testid="moment-legacy-badge"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="moment-legacy-note"]').exists()).toBe(false);
     });
+
+    it('o final do ano com avaliação contínua guardada leva à criação do relatório de fim de ano, sem segundo fluxo', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ kind: 'year_final', kind_label: 'Final do ano', has_synthesis: true, ulid: 'my1' }) },
+        });
+
+        const link = wrapper.get('[data-testid="moment-year-end-report-link"]');
+        expect(link.text()).toBe('Relatório de fim de ano');
+        expect(link.attributes('href')).toBe('/reports/novo?type=class&class=c1&momento=my1');
+        expect(link.classes()).toContain('min-h-11');
+    });
+
+    it('só o final do ano com avaliação contínua tem a ligação do relatório de fim de ano', () => {
+        const withoutSynthesis = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ kind: 'year_final', has_synthesis: false }) },
+        });
+        const periodFinal = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ kind: 'period_final', has_synthesis: true }) },
+        });
+
+        expect(withoutSynthesis.find('[data-testid="moment-year-end-report-link"]').exists()).toBe(false);
+        expect(periodFinal.find('[data-testid="moment-year-end-report-link"]').exists()).toBe(false);
+    });
 });
