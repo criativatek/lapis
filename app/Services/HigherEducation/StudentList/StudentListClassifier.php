@@ -17,6 +17,11 @@ use App\Services\HigherEducation\StudentList\Internal\ListEntry;
  */
 final class StudentListClassifier
 {
+    /** Os mesmos limites da inscrição individual (StoreStudentRequest): o lote nunca aceita o que a ficha recusaria. */
+    public const MAX_NAME_LENGTH = 120;
+
+    public const MAX_NUMBER_LENGTH = 30;
+
     public function __construct(
         private readonly StudentListNormalizer $normalizer = new StudentListNormalizer,
     ) {}
@@ -72,6 +77,8 @@ final class StudentListClassifier
                 $name === '' => $this->message('Linha inválida: falta o nome.'),
                 $this->normalizer->isEmail($name) => $this->message('Linha inválida: o nome parece um endereço de correio eletrónico.'),
                 $this->normalizer->isEmail($number) => $this->message('Linha inválida: o número parece um endereço de correio eletrónico.'),
+                mb_strlen($name) > self::MAX_NAME_LENGTH => $this->message('Linha inválida: o nome tem mais de :max caracteres.', ['max' => self::MAX_NAME_LENGTH]),
+                mb_strlen($number) > self::MAX_NUMBER_LENGTH => $this->message('Linha inválida: o número tem mais de :max caracteres.', ['max' => self::MAX_NUMBER_LENGTH]),
                 default => null,
             };
             $entries[] = new ListEntry(
@@ -312,9 +319,10 @@ final class StudentListClassifier
         return $decision !== null && ! $decision->isAmbiguous();
     }
 
-    private function message(string $text): string
+    /** @param  array<string, string|int>  $replace */
+    private function message(string $text, array $replace = []): string
     {
-        $translated = __($text);
+        $translated = __($text, $replace);
 
         return is_string($translated) ? $translated : $text;
     }
