@@ -39,6 +39,8 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'higher-education.exams.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.exams.consider' => 'ensino superior experimental — HigherEducationStatesAndImprovementTest',
         'higher-education.improvements.conclude' => 'ensino superior experimental — HigherEducationStatesAndImprovementTest',
+        'higher-education.students.import.preview' => 'pré-visualização da lista colada, só leitura por POST (manageAssessmentMoments) — HigherEducationStudentListImportTest',
+        'higher-education.students.import.confirm' => 'ensino superior experimental (manageAssessmentMoments) — HigherEducationStudentListImportTest',
         // Estritamente pessoal: do autor, observador ou não, turma arquivada ou não.
         'classes.notebook.store' => 'caderno da turma (autor) — ClassWriteAccessPersonalTest',
         'classes.notebook.update' => 'caderno da turma (autor)',

@@ -395,6 +395,14 @@ class HigherEducationClassificationIntegrityTest extends TestCase
             ->where("history.scores.{$this->first->ulid}.{$this->examOne->ulid}.1.action", 'recorded'));
     }
 
+    #[Test]
+    public function a_number_already_enrolled_in_the_unit_is_refused_on_manual_enrollment(): void
+    {
+        $this->actAs($this->teacher, $this->organization)->post($this->unit('estudantes'), ['name' => 'Outra Pessoa Fictícia', 'number' => 'f01'])
+            ->assertSessionHasErrors('number');
+        $this->assertSame(2, $this->inTenant($this->organization, fn () => $this->class->enrollments()->count()));
+    }
+
     /**
      * @param  list<array<string, mixed>>  $scores
      */

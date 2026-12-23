@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\HigherEducation;
 
+use App\Services\HigherEducation\StudentList\StudentListClassifier;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreStudentRequest extends FormRequest
@@ -16,6 +17,9 @@ class StoreStudentRequest extends FormRequest
      */
     public function rules(): array
     {
-        return ['name' => ['required', 'string', 'max:120'], 'number' => ['nullable', 'string', 'max:30']];
+        return [
+            'name' => ['required', 'string', 'max:'.StudentListClassifier::MAX_NAME_LENGTH],
+            'number' => ['nullable', 'string', 'max:'.StudentListClassifier::MAX_NUMBER_LENGTH],
+        ];
     }
 }

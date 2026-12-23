@@ -44,6 +44,7 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
     private const TAUGHT_BY_EXCEPTIONS = [
         'Models/SchoolClass.php' => 'a definição do scope `taughtBy`.',
         'Services/Accompaniment/StudentWeekSchedule.php' => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
+        'Services/HigherEducation/StudentList/StudentListImport.php' => 'procura de propósito as UC do docente: os anos vêm de `forHigherEducation()` da mesma instituição (#385, E3).',
     ];
 
     /** @return array<string, string> caminho relativo → conteúdo */
