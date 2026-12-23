@@ -177,12 +177,16 @@ class HigherEducationBackupYearLevelTest extends TestCase
 
         // A troca de ano da navegação (#384) aceita um ano do superior: sem o bind global, nunca um 404.
         $this->heAct()->post("/academic-years/{$higher->ulid}/select")->assertRedirect('/superior');
-        // A recusa de anos do superior nas outras rotas escolares {academic_year} é do middleware `school-year` (#382):
-        // as asserções de 404 voltam a este teste quando a #382 entrar no ramo.
         $payload = fn (string $label): array => [
             'label' => $label, 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31', 'status' => 'draft', 'country_code' => 'PT',
             'periods' => [['label' => '1.º Semestre', 'kind' => 'semester', 'sequence' => 1, 'starts_on' => '2026-09-01', 'ends_on' => '2027-01-31']],
         ];
+        // As outras rotas escolares {academic_year} recusam um ano do superior (middleware `school-year`, #382): 404, sem tocar no ano.
+        $this->heAct()->get("/academic-years/{$higher->ulid}/edit")->assertNotFound();
+        $this->heAct()->put("/academic-years/{$higher->ulid}", $payload('Outra designação'))->assertNotFound();
+        $this->heAct()->delete("/academic-years/{$higher->ulid}")->assertNotFound();
+        $this->assertSame('2026/2027 Fictício', $this->inTenant($this->heOrganization, fn () => $higher->fresh()->label));
+        $this->assertNotNull($this->inTenant($this->heOrganization, fn () => AcademicYear::query()->find($higher->id)));
         // Escola: repetir a designação de outro ano ESCOLAR é um erro de validação.
         $this->heAct()->put("/academic-years/{$second->ulid}", $payload($school->label))->assertSessionHasErrors('label');
         // Uma designação livre passa (e a designação do superior nunca bloqueia a escola, ver a unicidade por nível).
