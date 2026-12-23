@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfileVersion;
 use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Support\Tenancy\CurrentOrganization;
 use Closure;
@@ -44,7 +45,7 @@ class ClassRequest extends FormRequest
                     ->where('subject_id', $subjectId)
                     ->ignore($classId),
             ],
-            'academic_year_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(AcademicYear::class)],
+            'academic_year_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(AcademicYear::class), Rule::when($classId === null, [new AcademicYearAcceptsNewClasses])],
             'subject_id' => [$classId !== null ? 'sometimes' : 'required', new BelongsToCurrentOrganization(Subject::class)],
             'grade_level' => ['nullable', 'string', 'max:16'],
             // «Turma de apoio». Opcional e falso por omissão: sem ele a turma é

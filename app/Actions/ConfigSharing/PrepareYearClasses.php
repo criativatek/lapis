@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Services\Audit\AuditLog;
 use App\Services\ClassService;
 use App\Support\Usage\UsageEventType;
@@ -92,6 +93,11 @@ final class PrepareYearClasses
      */
     public function handle(AcademicYear $target, array $rows, User $actor): int
     {
+        // Defesa em profundidade: o controlador já recusa, mas nenhuma turma nova nasce num ano fechado.
+        if (($refusal = AcademicYearAcceptsNewClasses::refusalFor($target)) !== null) {
+            throw new PrepareYearConflictException('classes', $refusal);
+        }
+
         return DB::transaction(function () use ($target, $rows, $actor): int {
             $created = 0;
             $seen = [];
