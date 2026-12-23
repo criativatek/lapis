@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { forgetInstrumentDraft, instrumentDraft, saveInstrumentDraft } from '@/lib/profileRequirement';
+import { forgetInstrumentDraft, saveInstrumentDraft, storageOwner, takeInstrumentDraft } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
@@ -1166,8 +1166,16 @@ let leavingForProfile = false;
 const restoredDraft = ref(false);
 const profileJustResolved = ref(false);
 
-function stashDraft(): void {
-    leavingForProfile = true;
+// O rascunho é de quem o escreveu, nesta organização (lib/profileRequirement.ts).
+const page = usePage();
+const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth));
+
+/**
+ * Guarda o que foi escrito antes de sair para o perfil. Só se ficou MESMO
+ * guardado se dispensa o «sair sem guardar?»; se o sessionStorage falhar,
+ * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
+ */
+function stashDraft(): boolean {
 
     const draft: InstrumentDraft = {
         version: 1,
@@ -1187,7 +1195,16 @@ function stashDraft(): void {
         },
     };
 
-    saveInstrumentDraft(props.schoolClass.ulid, draft);
+    const saved = saveInstrumentDraft(props.schoolClass.ulid, draft, draftOwner.value);
+    leavingForProfile = saved;
+
+    return saved;
+}
+
+// A visita para o perfil acabou: se ainda se está aqui (403, rede, Voltar),
+// o formulário volta a perguntar antes de sair.
+function onLeaveEnded(): void {
+    leavingForProfile = false;
 }
 
 function restoreDraft(): void {
@@ -1196,7 +1213,8 @@ function restoreDraft(): void {
         return;
     }
 
-    const draft = instrumentDraft<InstrumentDraft>(props.schoolClass.ulid);
+    // Consumido: recuperado uma vez, não volta a aparecer noutra abertura.
+    const draft = takeInstrumentDraft<InstrumentDraft>(props.schoolClass.ulid, draftOwner.value);
 
     if (draft === null || draft.version !== 1 || !draft.form || !Array.isArray(draft.form.items)) {
         return;
@@ -1468,7 +1486,8 @@ function submit(intent: 'save' | 'prepare'): void {
             consequence="não há domínios para escolher nem grelha para preparar"
             :return-label="`Voltar a criar o elemento de avaliação de ${schoolClass.label}`"
             preserves-input
-            @leaving="stashDraft"
+            :stash="stashDraft"
+            @leave-ended="onLeaveEnded"
         />
 
         <p

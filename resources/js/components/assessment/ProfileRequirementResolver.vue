@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { Link, router } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import { currentPath, rememberPendingTask } from '@/lib/profileRequirement';
+import {
+    currentPath,
+    forgetPendingTask,
+    rememberPendingTask,
+    storageOwner,
+} from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import { SURFACE } from '@/lib/surfaces';
 
@@ -31,19 +36,30 @@ const props = withDefaults(
         returnLabel: string;
         // O formulário guarda o que já foi escrito antes de sair para o perfil.
         preservesInput?: boolean;
+        // Guarda o que foi escrito antes de sair; devolve se ficou mesmo guardado.
+        stash?: (() => boolean) | null;
     }>(),
     {
         requirement: undefined,
         classUlid: undefined,
         classLabel: undefined,
         preservesInput: false,
+        stash: null,
     },
 );
 
 const emit = defineEmits<{
-    // Vai sair-se da página para tratar do perfil: guarde agora o que houver.
-    (event: 'leaving'): void;
+    // A visita para o perfil acabou sem sair daqui (erro, 403, cancelada) ou
+    // terminou: quem guardou o rascunho volta a proteger o formulário.
+    (event: 'leave-ended'): void;
 }>();
+
+const page = usePage();
+const owner = computed(() =>
+    storageOwner(
+        (page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth,
+    ),
+);
 
 const fetched = ref<ProfileRequirement | null>(null);
 const loading = ref(false);
@@ -156,6 +172,10 @@ function associate(): void {
     );
 }
 
+// O rascunho não pôde ser guardado (sessionStorage cheio ou bloqueado): diz-se,
+// e o «sair sem guardar?» do formulário continua de guarda.
+const draftNotSaved = ref(false);
+
 function leaveFor(url: string): void {
     const requirement = current.value;
 
@@ -163,16 +183,38 @@ function leaveFor(url: string): void {
         return;
     }
 
-    emit('leaving');
-    rememberPendingTask({
-        class_ulid: requirement.class.ulid,
-        class_label: requirement.class.label,
-        return_label: props.returnLabel,
-        return_url: requirement.return_url ?? currentPath(),
-        has_draft: props.preservesInput,
+    const saved = props.preservesInput && props.stash ? props.stash() : false;
+    draftNotSaved.value = props.preservesInput && !saved;
+
+    rememberPendingTask(
+        {
+            class_ulid: requirement.class.ulid,
+            class_label: requirement.class.label,
+            return_label: props.returnLabel,
+            return_url: requirement.return_url ?? currentPath(),
+            has_draft: saved,
+        },
+        owner.value,
+    );
+    router.visit(url, {
+        // Ficou-se aqui (o professor preferiu não sair): a tarefa não está em espera.
+        onCancel: () => forgetPendingTask(),
+        onFinish: () => emit('leave-ended'),
     });
-    router.visit(url);
 }
+
+// Só se promete guardar o que foi escrito quando há uma ação que leva daqui.
+const hasAction = computed(() => {
+    const requirement = current.value;
+
+    if (!requirement || requirement.has_profile || requirement.archived) {
+        return false;
+    }
+
+    return requirement.state === 'compatible'
+        ? requirement.can_associate
+        : requirement.can_manage_profiles;
+});
 
 const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
 </script>
@@ -192,7 +234,7 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
             <p class="text-sm text-muted-foreground">
                 Os domínios vêm do perfil de avaliação: é ele que diz o que
                 conta e quanto pesa cada domínio. Sem perfil, {{ consequence }}.
-                <template v-if="preservesInput">
+                <template v-if="preservesInput && hasAction">
                     O que já escreveu aqui fica guardado.</template
                 >
             </p>
@@ -215,6 +257,14 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
             >
                 Abrir a turma para associar um perfil
             </Link>
+        </p>
+
+        <p
+            v-else-if="current?.archived"
+            data-test="profile-requirement-who"
+            class="text-sm"
+        >
+            {{ current.who_can_associate }}
         </p>
 
         <template v-else-if="current && !current.has_profile">
@@ -332,5 +382,14 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                 </p>
             </template>
         </template>
+        <p
+            v-if="draftNotSaved"
+            role="alert"
+            data-test="profile-requirement-draft-not-saved"
+            class="text-sm font-medium text-destructive"
+        >
+            Não foi possível guardar neste separador o que já escreveu. Se sair
+            agora, perde-o: use primeiro «Guardar e continuar depois».
+        </p>
     </section>
 </template>

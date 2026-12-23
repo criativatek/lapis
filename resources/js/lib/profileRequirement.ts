@@ -12,7 +12,9 @@
  *   indicação de regresso. Nada de alunos: as adaptações por aluno (o slot
  *   `adaptations`) ficam de fora de propósito.
  * Limpa-se ao concluir (o elemento é guardado), ao cancelar (na faixa de
- * regresso) ou ao descartar o rascunho recuperado.
+ * regresso), ao recuperar o rascunho (é consumido) e ao terminar a sessão.
+ * Cada valor guarda o DONO (utilizador e organização): outra conta ou outra
+ * organização no mesmo separador nunca o vê — é descartado à leitura.
  */
 
 export type ProfileRequirementState =
@@ -21,6 +23,7 @@ export type ProfileRequirementState =
 export type ProfileRequirement = {
     class: { ulid: string; label: string };
     has_profile: boolean;
+    archived: boolean;
     state: ProfileRequirementState;
     can_associate: boolean;
     can_manage_profiles: boolean;
@@ -49,6 +52,21 @@ export type PendingTask = {
 const TASK_KEY = 'lapispro:perfil-em-falta:tarefa';
 const DRAFT_PREFIX = 'lapispro:perfil-em-falta:elemento:';
 
+type Owned<T> = { owner: string; value: T };
+
+/** Quem é dono do que se guarda: utilizador e organização atuais. */
+export function storageOwner(
+    auth:
+        | {
+              user?: { id?: number | string } | null;
+              organization?: { ulid?: string } | null;
+          }
+        | null
+        | undefined,
+): string {
+    return `${auth?.user?.id ?? 'anónimo'}:${auth?.organization?.ulid ?? 'sem-organização'}`;
+}
+
 function storage(): Storage | null {
     try {
         return typeof window === 'undefined' ? null : window.sessionStorage;
@@ -58,7 +76,7 @@ function storage(): Storage | null {
     }
 }
 
-function readJson<T>(key: string): T | null {
+function readOwned<T>(key: string, owner: string): T | null {
     const raw = storage()?.getItem(key) ?? null;
 
     if (raw === null) {
@@ -66,34 +84,70 @@ function readJson<T>(key: string): T | null {
     }
 
     try {
-        return JSON.parse(raw) as T;
-    } catch {
-        storage()?.removeItem(key);
+        const stored = JSON.parse(raw) as Owned<T>;
 
-        return null;
+        if (stored?.owner === owner && stored.value !== undefined) {
+            return stored.value;
+        }
+    } catch {
+        // Ilegível: descarta-se abaixo.
     }
+
+    // De outra conta ou organização, ou corrompido: não se mostra a ninguém.
+    storage()?.removeItem(key);
+
+    return null;
 }
 
-function writeJson(key: string, value: unknown): void {
+/** true só se ficou mesmo guardado (quota cheia ou armazenamento bloqueado: false). */
+function writeOwned(key: string, value: unknown, owner: string): boolean {
+    const target = storage();
+
+    if (target === null) {
+        return false;
+    }
+
     try {
-        storage()?.setItem(key, JSON.stringify(value));
+        target.setItem(key, JSON.stringify({ owner, value }));
+
+        return target.getItem(key) !== null;
     } catch {
-        // Quota cheia ou armazenamento bloqueado: a navegação segue na mesma.
+        return false;
     }
 }
 
-/** Só caminhos internos: nunca «//outro-sítio» nem um URL absoluto. */
+/**
+ * Só caminhos internos desta origem: nunca «//outro-sítio», um URL absoluto,
+ * barras invertidas nem caracteres de controlo (que o browser ignora e que
+ * fariam «/\t/outro-sítio» valer como «//outro-sítio»).
+ */
 export function isInternalPath(url: string | null | undefined): url is string {
-    return (
-        typeof url === 'string' &&
-        url.startsWith('/') &&
-        !url.startsWith('//') &&
-        !url.includes('\\')
-    );
+    if (
+        typeof url !== 'string' ||
+        !url.startsWith('/') ||
+        url.startsWith('//') ||
+        url.includes('\\') ||
+        /[\t\n\r]/.test(url)
+    ) {
+        return false;
+    }
+
+    if (typeof window === 'undefined') {
+        return true;
+    }
+
+    try {
+        return (
+            new URL(url, window.location.origin).origin ===
+            window.location.origin
+        );
+    } catch {
+        return false;
+    }
 }
 
-export function pendingTask(): PendingTask | null {
-    const task = readJson<PendingTask>(TASK_KEY);
+export function pendingTask(owner: string): PendingTask | null {
+    const task = readOwned<PendingTask>(TASK_KEY, owner);
 
     return task !== null &&
         isInternalPath(task.return_url) &&
@@ -102,24 +156,40 @@ export function pendingTask(): PendingTask | null {
         : null;
 }
 
-export function rememberPendingTask(task: PendingTask): void {
+export function rememberPendingTask(task: PendingTask, owner: string): boolean {
     if (!isInternalPath(task.return_url)) {
-        return;
+        return false;
     }
 
-    writeJson(TASK_KEY, task);
+    return writeOwned(TASK_KEY, task, owner);
 }
 
 export function forgetPendingTask(): void {
     storage()?.removeItem(TASK_KEY);
 }
 
-export function saveInstrumentDraft(classUlid: string, draft: unknown): void {
-    writeJson(DRAFT_PREFIX + classUlid, draft);
+export function saveInstrumentDraft(
+    classUlid: string,
+    draft: unknown,
+    owner: string,
+): boolean {
+    return writeOwned(DRAFT_PREFIX + classUlid, draft, owner);
 }
 
-export function instrumentDraft<T>(classUlid: string): T | null {
-    return readJson<T>(DRAFT_PREFIX + classUlid);
+/** Lê sem consumir. */
+export function instrumentDraft<T>(classUlid: string, owner: string): T | null {
+    return readOwned<T>(DRAFT_PREFIX + classUlid, owner);
+}
+
+/** Lê e apaga: um rascunho recuperado não volta a aparecer. */
+export function takeInstrumentDraft<T>(
+    classUlid: string,
+    owner: string,
+): T | null {
+    const draft = instrumentDraft<T>(classUlid, owner);
+    forgetInstrumentDraft(classUlid);
+
+    return draft;
 }
 
 export function forgetInstrumentDraft(classUlid: string): void {
@@ -127,14 +197,43 @@ export function forgetInstrumentDraft(classUlid: string): void {
 }
 
 /** Cancelar a tarefa: esquece a indicação de regresso e o rascunho dela. */
-export function cancelPendingTask(): void {
-    const task = pendingTask();
+export function cancelPendingTask(owner: string): void {
+    const task = pendingTask(owner);
 
     if (task !== null) {
         forgetInstrumentDraft(task.class_ulid);
     }
 
     forgetPendingTask();
+}
+
+/** Ao terminar a sessão: nada disto fica no separador. */
+export function forgetProfileTasks(): void {
+    const target = storage();
+
+    if (target === null) {
+        return;
+    }
+
+    const keys: string[] = [];
+
+    for (let index = 0; index < target.length; index++) {
+        const key = target.key(index);
+
+        if (
+            key !== null &&
+            (key === TASK_KEY || key.startsWith(DRAFT_PREFIX))
+        ) {
+            keys.push(key);
+        }
+    }
+
+    keys.forEach((key) => target.removeItem(key));
+}
+
+/** «Voltar à pauta de 8.º A» → «à pauta de 8.º A», para «voltamos à pauta…». */
+export function destinationOf(returnLabel: string): string {
+    return returnLabel.replace(/^Voltar\s+/u, '');
 }
 
 /** O caminho atual (sem o domínio), para comparar com o de regresso. */

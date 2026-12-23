@@ -4,6 +4,7 @@ namespace App\Actions\AssessmentProfiles;
 
 use App\Models\AssessmentProfile;
 use App\Models\Organization;
+use App\Models\ProfileVersionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
@@ -21,8 +22,10 @@ use Illuminate\Support\Facades\Gate;
  *
  * «Compatível» é a regra do `soleProfileFor` de classes/Create.vue: um perfil
  * disponível (versão ativa, não arquivado) do MESMO ano letivo e da MESMA
- * disciplina da turma. Os perfis em preparação contam-se pelo ano OU pela
- * disciplina, como a mensagem «há perfis ainda em preparação» da turma.
+ * disciplina da turma. Os perfis em preparação seguem a MESMA regra (ano e
+ * disciplina): oferecer o rascunho de outra disciplina levava o professor a
+ * tornar disponível um perfil que não serve a turma. E só contam os que têm
+ * mesmo uma versão em preparação — não os que só têm versões arquivadas.
  *
  * Tudo corre dentro do tenant (global scope): perfis de outra organização nunca
  * entram. Nada de alunos: só nomes de perfis e de quem os pode gerir.
@@ -35,6 +38,7 @@ class DescribeProfileRequirement
      * @return array{
      *     class: array{ulid: string, label: string},
      *     has_profile: bool,
+     *     archived: bool,
      *     state: 'resolved'|'compatible'|'in_preparation'|'none',
      *     can_associate: bool,
      *     can_manage_profiles: bool,
@@ -68,9 +72,9 @@ class DescribeProfileRequirement
         $drafts = $hasProfile || $profiles !== [] ? [] : AssessmentProfile::query()
             ->whereNull('current_version_id')
             ->whereNull('archived_at')
-            ->where(fn ($query) => $query
-                ->where('academic_year_id', $class->academic_year_id)
-                ->orWhere('subject_id', $class->subject_id))
+            ->where('academic_year_id', $class->academic_year_id)
+            ->where('subject_id', $class->subject_id)
+            ->whereHas('versions', fn ($versions) => $versions->where('status', ProfileVersionStatus::Draft->value))
             ->orderBy('name')
             ->get(['id', 'ulid', 'name'])
             ->map(fn (AssessmentProfile $profile): array => [
@@ -96,6 +100,9 @@ class DescribeProfileRequirement
         return [
             'class' => ['ulid' => $class->ulid, 'label' => $class->label],
             'has_profile' => $hasProfile,
+            // Uma turma arquivada não recebe perfil novo (a policy recusa-o): a
+            // resolução diz porquê, sem ações.
+            'archived' => $class->isArchived(),
             'state' => $state,
             'can_associate' => $canAssociate,
             'can_manage_profiles' => $canManageProfiles,
@@ -122,6 +129,10 @@ class DescribeProfileRequirement
             ->orderBy('name')
             ->pluck('name')
             ->all();
+
+        if ($class->isArchived()) {
+            return 'Esta turma está arquivada: está disponível só para consulta e não recebe um perfil de avaliação novo. Reative-a primeiro para a avaliar.';
+        }
 
         if ($titulars !== []) {
             $names = implode(', ', $titulars);

@@ -5,11 +5,15 @@ namespace Tests\Feature\Assessment;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
+use App\Models\Module;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
+use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -82,13 +86,34 @@ class InstrumentProfileRequirementTest extends TestCase
         });
     }
 
-    private function draftProfile(string $name): AssessmentProfile
+    /**
+     * Um perfil em preparação a sério: sem versão disponível e com uma versão
+     * em rascunho (ou, com $status, uma versão noutro estado — arquivada).
+     */
+    private function draftProfile(string $name, ?Organization $organization = null, ?int $subjectId = null, string $status = 'draft'): AssessmentProfile
     {
-        return $this->inTenant(fn (): AssessmentProfile => AssessmentProfile::factory()->recycle($this->organization)->create([
-            'academic_year_id' => $this->year->id,
-            'subject_id' => $this->subject->id,
-            'name' => $name,
-        ]));
+        $organization ??= $this->organization;
+
+        return app(CurrentOrganization::class)->runFor($organization, function () use ($organization, $name, $subjectId, $status): AssessmentProfile {
+            $profile = AssessmentProfile::factory()->recycle($organization)->create([
+                'academic_year_id' => $this->year->id,
+                'subject_id' => $subjectId ?? $this->subject->id,
+                'name' => $name,
+            ]);
+            AssessmentProfileVersion::factory()->recycle($organization)->create([
+                'assessment_profile_id' => $profile->id,
+                'status' => $status,
+            ]);
+
+            return $profile;
+        });
+    }
+
+    private function describe(User $user, ?Organization $organization = null): TestResponse
+    {
+        return $this->actingAs($user)
+            ->withSession(['organization_id' => ($organization ?? $this->organization)->id])
+            ->getJson("/classes/{$this->class->ulid}/profile-requirement");
     }
 
     private function createPage(?User $user = null): TestResponse
@@ -180,11 +205,7 @@ class InstrumentProfileRequirementTest extends TestCase
         // Mesmo forçando o ano e a disciplina desta turma, um perfil de outra
         // organização fica do lado de fora do global scope.
         $this->activeProfile('Perfil alheio', $foreign, $this->year->id, $this->subject->id);
-        app(CurrentOrganization::class)->runFor($foreign, fn () => AssessmentProfile::factory()->recycle($foreign)->create([
-            'academic_year_id' => $this->year->id,
-            'subject_id' => $this->subject->id,
-            'name' => 'Rascunho alheio',
-        ]));
+        $this->draftProfile('Rascunho alheio', $foreign);
 
         $this->createPage()->assertInertia(fn (Assert $page) => $page
             ->where('profileRequirement.state', 'none')
@@ -204,11 +225,104 @@ class InstrumentProfileRequirementTest extends TestCase
     #[Test]
     public function another_organizations_class_cannot_be_described(): void
     {
+        // Controlo positivo: o titular lê-a.
+        $this->describe($this->teacher)->assertOk()->assertJsonPath('class.ulid', $this->class->ulid);
+
         $stranger = User::factory()->create();
 
         $this->actingAs($stranger)
             ->getJson("/classes/{$this->class->ulid}/profile-requirement")
             ->assertNotFound();
+    }
+
+    #[Test]
+    public function an_unauthenticated_visitor_is_refused(): void
+    {
+        $this->getJson("/classes/{$this->class->ulid}/profile-requirement")->assertUnauthorized();
+    }
+
+    #[Test]
+    public function a_member_of_the_same_organization_who_does_not_teach_the_class_is_forbidden(): void
+    {
+        $member = User::factory()->create();
+        $this->organization->members()->attach($member, ['joined_at' => now()]);
+
+        $this->describe($member)->assertForbidden();
+    }
+
+    #[Test]
+    public function an_observer_reads_it_without_any_action(): void
+    {
+        $this->activeProfile('Matemática 7.º');
+        $observer = User::factory()->create();
+        $this->organization->members()->attach($observer, ['joined_at' => now()]);
+        $this->inTenant(fn () => $this->class->teachers()->attach($observer, ['role' => 'observer']));
+
+        $this->describe($observer)->assertOk()
+            ->assertJsonPath('state', 'compatible')
+            ->assertJsonPath('can_associate', false)
+            ->assertJsonPath('can_manage_profiles', false);
+    }
+
+    #[Test]
+    public function the_json_tells_a_co_teacher_who_can_associate(): void
+    {
+        $this->activeProfile('Matemática 7.º');
+
+        $this->describe($this->coTeacher())->assertOk()
+            ->assertJsonPath('can_associate', false)
+            ->assertJsonPath('can_manage_profiles', false)
+            ->assertJsonPath('who_can_associate', fn (string $text) => str_contains($text, 'Ana Titular'));
+    }
+
+    #[Test]
+    public function an_archived_class_is_described_as_archived_and_offers_no_association(): void
+    {
+        $this->activeProfile('Matemática 7.º');
+        $this->inTenant(fn () => $this->class->forceFill(['archived_at' => now()])->save());
+
+        $this->describe($this->teacher)->assertOk()
+            ->assertJsonPath('archived', true)
+            ->assertJsonPath('can_associate', false)
+            ->assertJsonPath('who_can_associate', fn (string $text) => str_contains($text, 'arquivada'));
+    }
+
+    #[Test]
+    public function a_user_with_two_organizations_only_sees_the_class_from_its_own_organization(): void
+    {
+        $institution = Organization::factory()->create(['type' => 'institutional']);
+        $institution->members()->attach($this->teacher, ['joined_at' => now()]);
+
+        $this->describe($this->teacher, $institution)->assertNotFound();
+        $this->describe($this->teacher)->assertOk()->assertJsonPath('can_associate', true);
+    }
+
+    #[Test]
+    public function without_the_profiles_module_creating_a_profile_is_not_offered(): void
+    {
+        $this->seed(EntitlementsSeeder::class);
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $this->organization->id,
+            'module_id' => Module::where('key', 'assessment_profiles')->firstOrFail()->id,
+            'enabled' => false,
+        ]);
+        app(Entitlements::class)->flush();
+
+        $this->describe($this->teacher)->assertOk()
+            ->assertJsonPath('state', 'none')
+            ->assertJsonPath('can_manage_profiles', false);
+    }
+
+    #[Test]
+    public function drafts_of_another_subject_or_with_only_archived_versions_are_not_offered(): void
+    {
+        $otherSubject = $this->inTenant(fn () => Subject::factory()->recycle($this->organization)->create());
+        $this->draftProfile('Ciências Naturais – 8.º Ano', subjectId: $otherSubject->id);
+        $this->draftProfile('Só versões arquivadas', status: 'retired');
+
+        $this->describe($this->teacher)->assertOk()
+            ->assertJsonPath('state', 'none')
+            ->assertJsonCount(0, 'drafts');
     }
 
     #[Test]
@@ -259,9 +373,7 @@ class InstrumentProfileRequirementTest extends TestCase
     public function a_draft_profile_is_refused_by_the_existing_rule_even_from_the_context(): void
     {
         $draft = $this->draftProfile('Rascunho');
-        $version = $this->inTenant(fn () => AssessmentProfileVersion::factory()->recycle($this->organization)->create([
-            'assessment_profile_id' => $draft->id,
-        ]));
+        $version = $this->inTenant(fn () => $draft->draftVersion());
 
         $this->actingAs($this->teacher)
             ->withSession(['organization_id' => $this->organization->id])

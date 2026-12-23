@@ -1,12 +1,23 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     cancelPendingTask,
     currentPath,
+    destinationOf,
     forgetPendingTask,
     pendingTask,
     samePath,
+    storageOwner,
 } from '@/lib/profileRequirement';
 import type { PendingTask, ProfileRequirement } from '@/lib/profileRequirement';
 
@@ -21,8 +32,17 @@ import type { PendingTask, ProfileRequirement } from '@/lib/profileRequirement';
  * clique do professor.
  *
  * Vive na pilha de faixas do topo (AppBanners). Sem tarefa pendente no
- * separador, não pergunta nada ao servidor nem mostra nada.
+ * separador, não pergunta nada ao servidor nem mostra nada. Volta a perguntar
+ * a cada navegação E a cada visita bem-sucedida: «Tornar disponível» é um POST
+ * que redireciona para a mesma lista, e sem `success` a faixa ficava parada
+ * até ao F5.
  */
+const page = usePage();
+const owner = computed(() =>
+    storageOwner(
+        (page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth,
+    ),
+);
 const task = ref<PendingTask | null>(null);
 const requirement = ref<ProfileRequirement | null>(null);
 const working = ref(false);
@@ -30,7 +50,7 @@ const error = ref<string | null>(null);
 let controller: AbortController | null = null;
 
 async function refresh(): Promise<void> {
-    task.value = pendingTask();
+    task.value = pendingTask(owner.value);
     error.value = null;
 
     if (task.value === null) {
@@ -70,17 +90,23 @@ async function refresh(): Promise<void> {
     }
 }
 
-let stopListening: (() => void) | null = null;
+const stopListening: Array<() => void> = [];
 
 onMounted(() => {
     void refresh();
-    stopListening = router.on('navigate', () => {
-        void refresh();
-    });
+    stopListening.push(
+        router.on('navigate', () => {
+            void refresh();
+        }),
+        router.on('success', () => {
+            void refresh();
+        }),
+    );
 });
 
 onBeforeUnmount(() => {
-    stopListening?.();
+    stopListening.forEach((stop) => stop());
+    stopListening.length = 0;
     controller?.abort();
 });
 
@@ -155,17 +181,26 @@ function associateAndGoBack(): void {
     );
 }
 
+const destination = computed(() =>
+    task.value ? destinationOf(task.value.return_label) : '',
+);
+
+// Cancelar com um rascunho guardado pede confirmação no diálogo da aplicação.
+const confirmOpen = ref(false);
+
 function cancel(): void {
-    if (
-        task.value?.has_draft &&
-        !window.confirm(
-            'Cancelar esta tarefa descarta o que tinha escrito no elemento de avaliação. Continuar?',
-        )
-    ) {
+    if (task.value?.has_draft) {
+        confirmOpen.value = true;
+
         return;
     }
 
-    cancelPendingTask();
+    confirmCancel();
+}
+
+function confirmCancel(): void {
+    confirmOpen.value = false;
+    cancelPendingTask(owner.value);
     task.value = null;
     requirement.value = null;
 }
@@ -187,7 +222,7 @@ function cancel(): void {
             <button
                 type="button"
                 data-test="profile-return-associate"
-                class="rounded bg-blue-50/15 px-2 py-0.5 hover:bg-blue-50/25 disabled:opacity-60"
+                class="rounded bg-white px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600 focus-visible:outline-none disabled:opacity-80"
                 :disabled="working"
                 @click="associateAndGoBack"
             >
@@ -200,7 +235,7 @@ function cancel(): void {
             <button
                 type="button"
                 data-test="profile-return-back"
-                class="rounded bg-blue-50/15 px-2 py-0.5 hover:bg-blue-50/25"
+                class="rounded bg-white px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600 focus-visible:outline-none"
                 @click="goBack"
             >
                 {{ task.return_label }}{{ guarantee }}
@@ -208,15 +243,15 @@ function cancel(): void {
         </template>
         <template v-else>
             <span>
-                Depois de tornar o perfil disponível, voltamos a
-                {{ task.class_label }}.<template v-if="task.has_draft">
+                Depois de tornar o perfil disponível, voltamos
+                {{ destination }}.<template v-if="task.has_draft">
                     O que escreveu está guardado.</template
                 >
             </span>
             <button
                 type="button"
                 data-test="profile-return-back"
-                class="rounded bg-blue-50/15 px-2 py-0.5 hover:bg-blue-50/25"
+                class="rounded bg-white px-2 py-0.5 font-semibold text-blue-700 hover:bg-blue-50 focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-blue-600 focus-visible:outline-none"
                 @click="goBack"
             >
                 Voltar agora
@@ -232,4 +267,33 @@ function cancel(): void {
         </button>
         <span v-if="error" role="alert" class="w-full">{{ error }}</span>
     </div>
+
+    <Dialog v-model:open="confirmOpen">
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Cancelar esta tarefa?</DialogTitle>
+                <DialogDescription>
+                    O que tinha escrito no elemento de avaliação de
+                    {{ task?.class_label }} é descartado deste separador. O
+                    perfil de avaliação não muda.
+                </DialogDescription>
+            </DialogHeader>
+            <DialogFooter class="gap-2">
+                <Button
+                    type="button"
+                    class="min-h-11 sm:min-h-9"
+                    variant="outline"
+                    @click="confirmOpen = false"
+                    >Continuar a tarefa</Button
+                >
+                <Button
+                    type="button"
+                    class="min-h-11 sm:min-h-9"
+                    data-test="profile-return-confirm-cancel"
+                    @click="confirmCancel"
+                    >Cancelar e descartar</Button
+                >
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
 </template>

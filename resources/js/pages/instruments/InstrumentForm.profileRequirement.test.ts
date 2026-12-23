@@ -1,11 +1,20 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
-import { instrumentDraft, saveInstrumentDraft } from '@/lib/profileRequirement';
+import {
+    instrumentDraft,
+    saveInstrumentDraft,
+    storageOwner,
+} from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentForm from './InstrumentForm.vue';
 
 enableAutoUnmount(afterEach);
+
+const OWNER = storageOwner({
+    user: { id: 7 },
+    organization: { ulid: 'org-a' },
+});
 
 type BeforeHandler = (event: {
     detail: { visit: Record<string, unknown> };
@@ -47,6 +56,9 @@ vi.mock('@inertiajs/vue3', () => ({
         put: inertia.put,
         visit: inertia.visit,
     },
+    usePage: () => ({
+        props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
+    }),
 }));
 
 function requirement(
@@ -55,6 +67,7 @@ function requirement(
     return {
         class: { ulid: 'class-b', label: '7.º B' },
         has_profile: false,
+        archived: false,
         state: 'none',
         can_associate: true,
         can_manage_profiles: true,
@@ -128,10 +141,12 @@ describe('InstrumentForm sem perfil de avaliação', () => {
             .trigger('click');
 
         expect(
-            instrumentDraft<{ form: { title: string } }>('class-b')?.form.title,
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
         ).toBe('Teste 1');
         expect(inertia.visit).toHaveBeenCalledWith(
             '/assessment-profiles/create',
+            expect.any(Object),
         );
 
         const before = inertia.beforeHandlers.at(-1) as BeforeHandler;
@@ -142,33 +157,79 @@ describe('InstrumentForm sem perfil de avaliação', () => {
         confirm.mockRestore();
     });
 
+    it('se a visita acabar sem sair (403, rede, Voltar), volta a perguntar antes de sair', async () => {
+        const wrapper = mountForm();
+
+        await wrapper.get('#quick-title').setValue('Teste 1');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        inertia.visit.mock.calls[0][1].onFinish();
+
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const before = inertia.beforeHandlers.at(-1) as BeforeHandler;
+        expect(before({ detail: { visit: { method: 'get' } } })).toBe(false);
+        confirm.mockRestore();
+    });
+
+    it('se o sessionStorage falhar, não dispensa o aviso de saída e diz que o rascunho não ficou', async () => {
+        const wrapper = mountForm();
+        const setItem = vi
+            .spyOn(window.sessionStorage, 'setItem')
+            .mockImplementation(() => {
+                throw new Error('QuotaExceededError');
+            });
+
+        await wrapper.get('#quick-title').setValue('Teste 1');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        setItem.mockRestore();
+
+        expect(
+            wrapper
+                .get('[data-test="profile-requirement-draft-not-saved"]')
+                .text(),
+        ).toContain('Não foi possível guardar');
+
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const before = inertia.beforeHandlers.at(-1) as BeforeHandler;
+        expect(before({ detail: { visit: { method: 'get' } } })).toBe(false);
+        confirm.mockRestore();
+    });
+
     it('ao regressar recupera o rascunho, que continua por guardar, e pode descartá-lo', async () => {
-        saveInstrumentDraft('class-b', {
-            version: 1,
-            creation_mode: 'quick',
-            form: {
-                groups: [{ label: '' }],
-                title: 'Teste 1',
-                academic_period_id: 3,
-                instrument_type_id: 5,
-                custom_instrument_type_name: '',
-                applied_on: '2026-10-12',
-                purpose: 'summative',
-                counts_toward_classification: true,
-                total_points: 100,
-                allow_bonus: false,
-                items: [
-                    {
-                        group_index: 0,
-                        code: 'Q1',
-                        label: '',
-                        points_possible: 100,
-                        is_bonus: false,
-                        domains: [],
-                    },
-                ],
+        saveInstrumentDraft(
+            'class-b',
+            {
+                version: 1,
+                creation_mode: 'quick',
+                form: {
+                    groups: [{ label: '' }],
+                    title: 'Teste 1',
+                    academic_period_id: 3,
+                    instrument_type_id: 5,
+                    custom_instrument_type_name: '',
+                    applied_on: '2026-10-12',
+                    purpose: 'summative',
+                    counts_toward_classification: true,
+                    total_points: 100,
+                    allow_bonus: false,
+                    items: [
+                        {
+                            group_index: 0,
+                            code: 'Q1',
+                            label: '',
+                            points_possible: 100,
+                            is_bonus: false,
+                            domains: [],
+                        },
+                    ],
+                },
             },
-        });
+            OWNER,
+        );
 
         const wrapper = mountForm({
             profileRequirement: null,
@@ -181,6 +242,8 @@ describe('InstrumentForm sem perfil de avaliação', () => {
         expect(
             wrapper.find('[data-test="restored-draft-notice"]').exists(),
         ).toBe(true);
+        // Consumido ao recuperar: não volta noutra abertura.
+        expect(instrumentDraft('class-b', OWNER)).toBeNull();
 
         // Recuperado não é guardado: sair continua a perguntar.
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -195,7 +258,26 @@ describe('InstrumentForm sem perfil de avaliação', () => {
         expect(
             (wrapper.get('#quick-title').element as HTMLInputElement).value,
         ).toBe('');
-        expect(instrumentDraft('class-b')).toBeNull();
+        expect(instrumentDraft('class-b', OWNER)).toBeNull();
+    });
+
+    it('não recupera o rascunho de outra conta no mesmo separador', () => {
+        saveInstrumentDraft(
+            'class-b',
+            {
+                version: 1,
+                creation_mode: 'quick',
+                form: { title: 'Alheio', items: [] },
+            },
+            storageOwner({ user: { id: 99 }, organization: { ulid: 'org-a' } }),
+        );
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(
+            wrapper.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(window.sessionStorage.length).toBe(0);
     });
 
     it('associado no próprio formulário, mantém o que foi escrito e avisa', async () => {
@@ -235,11 +317,15 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('não recupera rascunhos ao editar um elemento que já existe', () => {
-        saveInstrumentDraft('class-b', {
-            version: 1,
-            creation_mode: 'quick',
-            form: { title: 'Rascunho', items: [] },
-        });
+        saveInstrumentDraft(
+            'class-b',
+            {
+                version: 1,
+                creation_mode: 'quick',
+                form: { title: 'Rascunho', items: [] },
+            },
+            OWNER,
+        );
 
         const wrapper = mountForm({ method: 'put', profileRequirement: null });
 

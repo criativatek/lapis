@@ -1,8 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { pendingTask } from '@/lib/profileRequirement';
+import { pendingTask, storageOwner } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import ProfileRequirementResolver from './ProfileRequirementResolver.vue';
+
+const OWNER = storageOwner({
+    user: { id: 7 },
+    organization: { ulid: 'org-a' },
+});
 
 const inertia = vi.hoisted(() => ({
     put: vi.fn(),
@@ -12,6 +17,9 @@ const inertia = vi.hoisted(() => ({
 vi.mock('@inertiajs/vue3', () => ({
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: { put: inertia.put, visit: inertia.visit },
+    usePage: () => ({
+        props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
+    }),
 }));
 
 function requirement(
@@ -20,6 +28,7 @@ function requirement(
     return {
         class: { ulid: 'class-b', label: '7.º B' },
         has_profile: false,
+        archived: false,
         state: 'compatible',
         can_associate: true,
         can_manage_profiles: true,
@@ -35,6 +44,8 @@ function requirement(
         ...overrides,
     };
 }
+
+const NONE = { state: 'none' as const, profiles: [], sole_profile: null };
 
 function mountResolver(props: Record<string, unknown>) {
     return mount(ProfileRequirementResolver, {
@@ -90,7 +101,6 @@ describe('ProfileRequirementResolver', () => {
                 preserveScroll: true,
             }),
         );
-        // Associar acontece aqui: nada de sair da página.
         expect(inertia.visit).not.toHaveBeenCalled();
     });
 
@@ -113,7 +123,7 @@ describe('ProfileRequirementResolver', () => {
         );
     });
 
-    it('a quem não pode associar diz quem pode, sem botões', () => {
+    it('a quem não pode associar diz quem pode, sem botões nem a promessa de guardar', () => {
         const wrapper = mountResolver({
             requirement: requirement({
                 can_associate: false,
@@ -121,39 +131,103 @@ describe('ProfileRequirementResolver', () => {
                 who_can_associate:
                     'Só o professor titular da turma, Ana Titular, pode associar o perfil de avaliação. Peça-lhe que o faça.',
             }),
+            preservesInput: true,
         });
 
         expect(wrapper.find('button').exists()).toBe(false);
         expect(
             wrapper.get('[data-test="profile-requirement-who"]').text(),
         ).toContain('Ana Titular');
+        expect(wrapper.text()).not.toContain('fica guardado');
     });
 
-    it('sem perfil, leva a criá-lo e guarda a tarefa a retomar', async () => {
+    it('numa turma arquivada diz porquê e não oferece nada', () => {
         const wrapper = mountResolver({
             requirement: requirement({
-                state: 'none',
-                profiles: [],
-                sole_profile: null,
+                archived: true,
+                can_associate: false,
+                who_can_associate:
+                    'Esta turma está arquivada: está disponível só para consulta e não recebe um perfil de avaliação novo. Reative-a primeiro para a avaliar.',
             }),
             preservesInput: true,
+        });
+
+        expect(wrapper.find('button').exists()).toBe(false);
+        expect(
+            wrapper.get('[data-test="profile-requirement-who"]').text(),
+        ).toContain('arquivada');
+        expect(wrapper.text()).not.toContain('fica guardado');
+    });
+
+    it('sem perfil, guarda o rascunho e a tarefa (do dono atual) e leva a criá-lo', async () => {
+        const stash = vi.fn(() => true);
+        const wrapper = mountResolver({
+            requirement: requirement(NONE),
+            preservesInput: true,
+            stash,
         });
 
         await wrapper
             .get('[data-test="profile-requirement-create"]')
             .trigger('click');
 
-        expect(wrapper.emitted('leaving')).toHaveLength(1);
+        expect(stash).toHaveBeenCalledOnce();
         expect(inertia.visit).toHaveBeenCalledWith(
             '/assessment-profiles/create',
+            expect.any(Object),
         );
-        expect(pendingTask()).toEqual({
+        expect(pendingTask(OWNER)).toEqual({
             class_ulid: 'class-b',
             class_label: '7.º B',
             return_label: 'Voltar a criar o elemento de avaliação de 7.º B',
             return_url: '/classes/class-b/instruments/create',
             has_draft: true,
         });
+        expect(
+            wrapper
+                .find('[data-test="profile-requirement-draft-not-saved"]')
+                .exists(),
+        ).toBe(false);
+        // Outra conta no mesmo separador não a vê (e a leitura descarta-a).
+        expect(pendingTask(storageOwner({ user: { id: 8 } }))).toBeNull();
+    });
+
+    it('se o rascunho não ficar guardado, avisa e não promete o regresso com ele', async () => {
+        const wrapper = mountResolver({
+            requirement: requirement(NONE),
+            preservesInput: true,
+            stash: () => false,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(
+            wrapper
+                .get('[data-test="profile-requirement-draft-not-saved"]')
+                .text(),
+        ).toContain('Não foi possível guardar');
+        expect(pendingTask(OWNER)?.has_draft).toBe(false);
+    });
+
+    it('uma visita cancelada esquece a tarefa; o fim da visita avisa o formulário', async () => {
+        const wrapper = mountResolver({
+            requirement: requirement(NONE),
+            preservesInput: true,
+            stash: () => true,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        const options = inertia.visit.mock.calls[0][1];
+        options.onCancel();
+        options.onFinish();
+
+        expect(pendingTask(OWNER)).toBeNull();
+        expect(wrapper.emitted('leave-ended')).toHaveLength(1);
     });
 
     it('com um perfil em preparação, leva a torná-lo disponível', async () => {
@@ -174,14 +248,19 @@ describe('ProfileRequirementResolver', () => {
             .get('[data-test="profile-requirement-drafts"]')
             .trigger('click');
 
-        expect(inertia.visit).toHaveBeenCalledWith('/assessment-profiles');
+        expect(inertia.visit).toHaveBeenCalledWith(
+            '/assessment-profiles',
+            expect.any(Object),
+        );
     });
 
     it('nas faixas, pede a descrição ao servidor pela turma', async () => {
-        const fetchMock = vi.fn().mockResolvedValue({
-            ok: true,
-            json: async () => requirement({ return_url: null }),
-        });
+        const fetchMock = vi
+            .fn()
+            .mockResolvedValue({
+                ok: true,
+                json: async () => requirement({ return_url: null }),
+            });
         vi.stubGlobal('fetch', fetchMock);
 
         const wrapper = mountResolver({
