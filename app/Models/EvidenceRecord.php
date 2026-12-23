@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -30,13 +32,18 @@ use Illuminate\Support\Carbon;
  * @property ActivityEvaluation|null $activity_evaluation
  * @property bool|null $activity_include_in_report
  * @property DisciplinarySeverity|null $disciplinary_severity
+ * @property UnavailabilityReason|null $unavailability_reason
+ * @property list<string>|null $quick_phrases
+ * @property int|null $lesson_id
  * @property string $description
  * @property int|null $created_by
+ * @property-read Collection<int, EvidenceRecordMaterial> $materials
  */
 #[Fillable([
     'class_id', 'enrollment_id', 'academic_period_id', 'domain_id',
     'quick_rating_scale_level_id', 'occurred_at', 'kind', 'disciplinary_severity',
     'homework_status', 'participation_level', 'activity_evaluation', 'activity_include_in_report',
+    'unavailability_reason', 'quick_phrases', 'lesson_id',
     'description', 'created_by', 'submission_key', 'submission_slot',
 ])]
 class EvidenceRecord extends Model
@@ -68,6 +75,8 @@ class EvidenceRecord extends Model
             'participation_level' => ParticipationLevel::class,
             'activity_evaluation' => ActivityEvaluation::class,
             'activity_include_in_report' => 'boolean',
+            'unavailability_reason' => UnavailabilityReason::class,
+            'quick_phrases' => 'array',
         ];
     }
 
@@ -93,6 +102,27 @@ class EvidenceRecord extends Model
     public function domain(): BelongsTo
     {
         return $this->belongsTo(Domain::class);
+    }
+
+    /**
+     * A aula de onde o registo partiu (Fase 1), se partiu de uma. Sempre da mesma turma.
+     *
+     * @return BelongsTo<Lesson, $this>
+     */
+    public function lesson(): BelongsTo
+    {
+        return $this->belongsTo(Lesson::class);
+    }
+
+    /**
+     * Os materiais da situação (falta de material, equipamento indisponível), pela ordem em que
+     * foram guardados.
+     *
+     * @return HasMany<EvidenceRecordMaterial, $this>
+     */
+    public function materials(): HasMany
+    {
+        return $this->hasMany(EvidenceRecordMaterial::class)->orderBy('id');
     }
 
     /**

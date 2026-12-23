@@ -230,6 +230,11 @@ class BuildPedagogicalRecordsPlan
                 'description' => $row['description'], 'activity_include_in_report' => $row['activity_include_in_report'],
                 'homework_status' => $row['homework_status'], 'participation_level' => $row['participation_level'],
                 'activity_evaluation' => $row['activity_evaluation'], 'disciplinary_severity' => $row['disciplinary_severity'],
+                // v57 (Fase 1 dos registos) — absent in a backup ≤56: null and no materials. The
+                // materials travel with (and only with) a record written as new: a record that is
+                // `existing`, `deleted` or `invalid` never gets materials from the file.
+                'unavailability_reason' => $row['unavailability_reason'] ?? null, 'quick_phrases' => $row['quick_phrases'] ?? null,
+                'lesson_ulid' => $row['lesson_ulid'] ?? null, 'materials' => $row['materials'] ?? [],
                 'created_by' => $authorId,
                 'author_unresolved' => $authorId === null,
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('deste registo') : null,

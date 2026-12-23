@@ -253,7 +253,9 @@ class BuildStudentInsights
     {
         $homework = array_values(array_filter(
             $this->recordsInSelectedPeriod($progress),
-            fn (array $row): bool => $row['kind'] === EvidenceKind::Homework->value,
+            // «Não aplicável» (Fase 1) não é uma verificação: fica fora da tendência.
+            fn (array $row): bool => $row['kind'] === EvidenceKind::Homework->value
+                && $row['homework_status'] !== HomeworkStatus::NotApplicable->label(),
         ));
 
         if ($homework === []) {

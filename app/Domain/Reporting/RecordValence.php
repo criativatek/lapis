@@ -87,6 +87,8 @@ enum RecordValence: string
                 HomeworkStatus::Done => self::Positive,
                 HomeworkStatus::NotDone => self::Negative,
                 HomeworkStatus::PartiallyDone => self::Neutral,
+                // Não se aplicava: não diz nada de bom nem de mau.
+                HomeworkStatus::NotApplicable => self::Undetermined,
             };
         }
 

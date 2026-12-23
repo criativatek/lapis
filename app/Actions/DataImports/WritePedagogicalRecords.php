@@ -4,9 +4,11 @@ namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordMaterial;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
 use App\Models\InterventionReview;
+use App\Models\Lesson;
 use App\Models\Organization;
 use App\Models\Report;
 
@@ -37,6 +39,15 @@ class WritePedagogicalRecords
      * @var array<string, string>
      */
     public array $evidenceRecordUlids = [];
+
+    /**
+     * Schema v57 — the records this restore wrote that were written from a lesson: record id →
+     * [class id, the FILE's lesson ulid]. The lessons are written after the records, so the link
+     * is made by `anchorLessons()` once they exist.
+     *
+     * @var array<int, array{class_id: int, lesson_ulid: string}>
+     */
+    public array $pendingLessonLinks = [];
 
     /**
      * Source ulid → id of every interim assessment the destination has after the last
@@ -115,6 +126,32 @@ class WritePedagogicalRecords
     }
 
     /**
+     * Schema v57 — links the records this restore wrote to the lesson they were written from,
+     * once the lessons exist (new ∪ existing, by the FILE's ulid). A lesson that did not travel,
+     * or that is not of the record's class, leaves the record without a lesson — never guessed.
+     *
+     * @param  array<string, int>  $lessonIdsByUlid
+     */
+    public function anchorLessons(array $lessonIdsByUlid): int
+    {
+        $linked = 0;
+
+        foreach ($this->pendingLessonLinks as $recordId => $link) {
+            $lessonId = $lessonIdsByUlid[$link['lesson_ulid']] ?? null;
+
+            if ($lessonId === null || ! Lesson::query()->whereKey($lessonId)->where('class_id', $link['class_id'])->exists()) {
+                continue;
+            }
+
+            $linked += EvidenceRecord::query()->whereKey($recordId)->update(['lesson_id' => $lessonId]);
+        }
+
+        $this->pendingLessonLinks = [];
+
+        return $linked;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $classesByUlid
      * @param  array<string, int>  $periodsByUlid
@@ -165,6 +202,7 @@ class WritePedagogicalRecords
     {
         $created = 0;
         $this->evidenceRecordUlids = [];
+        $this->pendingLessonLinks = [];
 
         foreach ($rows as $row) {
             if ($row['classification'] !== 'new') {
@@ -187,10 +225,28 @@ class WritePedagogicalRecords
                 'activity_include_in_report' => $row['activity_include_in_report'], 'homework_status' => $row['homework_status'],
                 'participation_level' => $row['participation_level'], 'activity_evaluation' => $row['activity_evaluation'],
                 'disciplinary_severity' => $row['disciplinary_severity'], 'created_by' => $row['created_by'],
+                // v57 — null in a backup ≤56.
+                'unavailability_reason' => $row['unavailability_reason'] ?? null,
+                'quick_phrases' => $row['quick_phrases'] ?? null,
             ]);
             $record->save();
             $this->evidenceRecordUlids[(string) $row['ulid']] = $record->ulid;
             $created++;
+
+            // v57 — the materials of the situation, with their record and only with it.
+            foreach ($row['materials'] ?? [] as $material) {
+                $line = new EvidenceRecordMaterial;
+                $line->forceFill([
+                    'organization_id' => $record->organization_id,
+                    'evidence_record_id' => $record->getKey(),
+                    'material_key' => $material['material_key'],
+                    'label' => $material['label'],
+                ])->save();
+            }
+
+            if (is_string($row['lesson_ulid'] ?? null)) {
+                $this->pendingLessonLinks[(int) $record->getKey()] = ['class_id' => $classId, 'lesson_ulid' => $row['lesson_ulid']];
+            }
         }
 
         return $created;

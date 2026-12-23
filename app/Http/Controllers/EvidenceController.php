@@ -2,18 +2,23 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Records\MaterialCatalogue;
+use App\Domain\Records\QuickPhraseLibrary;
 use App\Models\ActivityEvaluation;
 use App\Models\DisciplinarySeverity;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordMaterial;
 use App\Models\HomeworkStatus;
 use App\Models\Lesson;
 use App\Models\ParticipationLevel;
 use App\Models\RecordFollowupCategory;
 use App\Models\SchoolClass;
+use App\Models\UnavailabilityReason;
 use App\Models\User;
+use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Audit\AuditLog;
 use App\Services\Evidence\Ai\IncidentDescriptionAssistant;
@@ -67,7 +72,7 @@ class EvidenceController extends Controller
         // with filters, page and open case intact.
         $records = EvidenceRecord::query()
             ->forClass($class->id)
-            ->with(['enrollment.student.identity', 'domain'])
+            ->with(['enrollment.student.identity', 'domain', 'materials'])
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->limit(self::RECENT_RECORDS)
@@ -78,7 +83,7 @@ class EvidenceController extends Controller
         // page, a stale bookmark) is said so — never a 404 after a delete.
         $editingUlid = $request->query('registo');
         $editing = is_string($editingUlid)
-            ? EvidenceRecord::query()->forClass($class->id)->where('ulid', $editingUlid)->with(['enrollment.student.identity', 'domain'])->first()
+            ? EvidenceRecord::query()->forClass($class->id)->where('ulid', $editingUlid)->with(['enrollment.student.identity', 'domain', 'materials'])->first()
             : null;
 
         // Para onde «voltar» leva: à consulta de registos (com os filtros) ou à
@@ -134,6 +139,11 @@ class EvidenceController extends Controller
                 'description_optional' => $kind->descriptionOptionalOnEntry(),
             ]),
             'severities' => collect(DisciplinarySeverity::cases())->map(fn (DisciplinarySeverity $severity) => ['value' => $severity->value, 'label' => $severity->label()]),
+            // Fase 1: o catálogo de materiais efetivo deste professor (nesta organização), as frases
+            // rápidas por tipo e os motivos do equipamento indisponível.
+            'materials' => MaterialCatalogue::effectiveFor($this->user()),
+            'quickPhrases' => QuickPhraseLibrary::toProps(),
+            'unavailabilityReasons' => UnavailabilityReason::options(),
             'records' => $records,
             'editingRecord' => $editing === null ? null : $this->recordRow($editing),
             'editingRecordMissing' => is_string($editingUlid) && $editing === null,
@@ -178,6 +188,12 @@ class EvidenceController extends Controller
             'participation_level' => $record->participation_level?->value,
             'activity_evaluation' => $record->activity_evaluation?->value,
             'activity_include_in_report' => $record->activity_include_in_report,
+            'unavailability_reason' => $record->unavailability_reason?->value,
+            'unavailability_reason_label' => $record->unavailability_reason?->label(),
+            'quick_phrases' => $record->quick_phrases ?? [],
+            // O rótulo guardado no momento do registo, nunca o do catálogo de hoje.
+            'materials' => $record->materials->map(fn (EvidenceRecordMaterial $material): array => ['key' => $material->material_key, 'label' => $material->label])->values()->all(),
+            'lesson_id' => $record->lesson_id,
             'detail_label' => $this->detailLabel($record),
             'description' => $record->description,
             'student' => $record->enrollment === null ? null : (optional($record->enrollment->student->identity)->display_name ?? '(sem identidade)'),
@@ -209,7 +225,7 @@ class EvidenceController extends Controller
 
         $this->discardInclusionOutsideActivities($request);
 
-        $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
+        $validated = $request->validate(array_merge($this->rulesFor($request, $class), [
             'enrollment_ids' => ['present', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
             'enrollment_ids.*' => ['integer', 'distinct'],
             // Uma chave por composição do formulário (o browser gera-a e só a renova depois de
@@ -238,6 +254,9 @@ class EvidenceController extends Controller
         ], isNew: true);
 
         $attributes = $this->submissionAttributes($validated);
+        // Fase 1: os materiais da situação vivem noutra tabela, mas contam como um campo do registo.
+        $materials = $this->materialsOf($validated);
+        $materialKeys = array_column($materials, 'material_key');
         $resolution = $validated['conflict_resolution'] ?? null;
         $recreate = (bool) ($validated['recreate_removed'] ?? false);
         $expected = $validated['submission_expected'] ?? null;
@@ -251,7 +270,7 @@ class EvidenceController extends Controller
         $tally = ['removed' => 0, 'unchanged' => 0, 'superseded' => 0, 'left' => 0, 'outside' => 0, 'moved' => 0];
         $hadConflict = false;
 
-        $followup = DB::transaction(function () use ($class, $validated, $targets, $key, $resolution, $recreate, $expected, $attributes, &$created, &$corrected, &$recognised, &$tally, &$hadConflict): RecordFollowupOutcome {
+        $followup = DB::transaction(function () use ($class, $validated, $targets, $key, $resolution, $recreate, $expected, $attributes, $materials, $materialKeys, &$created, &$corrected, &$recognised, &$tally, &$hadConflict): RecordFollowupOutcome {
             // Serialises saves on this class: the follow-up's «before» count belongs with the
             // write it is compared against, AND two requests with the same key (double tap)
             // run one after the other, so the second one sees what the first one wrote.
@@ -288,7 +307,7 @@ class EvidenceController extends Controller
 
             foreach ($targets as $index => $enrollmentId) {
                 $equal = $matches[$index]->first(fn (EvidenceRecord $record): bool => ! $record->trashed()
-                    && $this->submissionDifferences($record, $enrollmentId, $attributes) === []);
+                    && $this->submissionDifferences($record, $enrollmentId, $attributes, $materialKeys) === []);
 
                 if ($equal !== null) {
                     $recognised[] = $equal;
@@ -331,7 +350,7 @@ class EvidenceController extends Controller
                     // não se sobrepõe a partir de um formulário antigo.
                     'correctable' => $record->submission_slot !== null && $record->updated_at?->gt($record->created_at) !== true,
                 ];
-                $fields = array_values(array_unique([...$fields, ...$this->submissionDifferences($record, $enrollmentId, $attributes)]));
+                $fields = array_values(array_unique([...$fields, ...$this->submissionDifferences($record, $enrollmentId, $attributes, $materialKeys)]));
             }
 
             // 3. O que cada escolha escreve. A mesma conta serve para perguntar e para aplicar.
@@ -363,7 +382,7 @@ class EvidenceController extends Controller
                     'new' => $differing !== [],
                     'missing' => $removed !== [] || $correctable < count($differing),
                 ]));
-                $version = $this->submissionVersion($saved, $targets, $attributes);
+                $version = $this->submissionVersion($saved, $targets, [...$attributes, 'materials' => $materialKeys]);
 
                 if (! in_array($resolution, $options, true) || $expected !== $version) {
                     throw $this->submissionConflict(
@@ -406,6 +425,7 @@ class EvidenceController extends Controller
                     'activity_include_in_report' => $this->includeInReports($validated, $item['record']),
                     'enrollment_id' => $item['enrollment_id'],
                 ]);
+                $this->syncMaterials($item['record'], $materials);
                 $corrected[] = $item['record'];
             }
 
@@ -420,7 +440,7 @@ class EvidenceController extends Controller
                     EvidenceRecord::withTrashed()->whereKey($holders)->toBase()->update(['submission_slot' => null]);
                 }
 
-                $created[] = EvidenceRecord::create([
+                $record = EvidenceRecord::create([
                     ...$attributes,
                     'class_id' => $class->id,
                     'enrollment_id' => $enrollmentId,
@@ -428,6 +448,8 @@ class EvidenceController extends Controller
                     'submission_key' => $key,
                     'submission_slot' => $slot,
                 ]);
+                $this->syncMaterials($record, $materials);
+                $created[] = $record;
             }
 
             // A auditoria vai na mesma transação: um registo nunca existe sem o seu evento.
@@ -593,11 +615,14 @@ class EvidenceController extends Controller
      */
     protected function submissionAttributes(array $validated): array
     {
+        $phrases = $this->quickPhrases($validated);
+
         return [
             'kind' => $validated['kind'],
             // The DB column is NOT NULL — an omitted, optional description (§4.4)
-            // is stored as empty, never as a null that would fail the insert.
-            'description' => $validated['description'] ?? '',
+            // is stored as empty, never as a null that would fail the insert. Fase 1: sem
+            // texto, a descrição é a das frases rápidas escolhidas.
+            'description' => $this->descriptionOf($validated, $phrases),
             'occurred_at' => $validated['occurred_at'],
             'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
             'homework_status' => $validated['homework_status'] ?? null,
@@ -606,6 +631,10 @@ class EvidenceController extends Controller
             // Q9: o mesmo valor que se grava — sem o campo, uma atividade fica incluída.
             'activity_include_in_report' => $this->includeInReports($validated),
             'domain_id' => $validated['domain_id'] ?? null,
+            // Fase 1 (esquema 57).
+            'unavailability_reason' => $validated['unavailability_reason'] ?? null,
+            'quick_phrases' => $phrases,
+            'lesson_id' => $validated['lesson_id'] ?? null,
         ];
     }
 
@@ -622,6 +651,9 @@ class EvidenceController extends Controller
             'activity_evaluation' => __('avaliação'),
             'activity_include_in_report' => __('inclusão no relatório'),
             'domain_id' => __('domínio'),
+            'unavailability_reason' => __('motivo'),
+            'quick_phrases' => __('frases rápidas'),
+            'lesson_id' => __('aula'),
         ];
     }
 
@@ -631,9 +663,10 @@ class EvidenceController extends Controller
      * «0» é o mesmo que false); da data conta só o dia.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $materialKeys  Fase 1: as chaves dos materiais que o formulário traz
      * @return list<string> nomes dos campos, para o professor — nunca valores nem alunos
      */
-    protected function submissionDifferences(EvidenceRecord $record, ?int $enrollmentId, array $attributes): array
+    protected function submissionDifferences(EvidenceRecord $record, ?int $enrollmentId, array $attributes, array $materialKeys = []): array
     {
         $sent = (new EvidenceRecord)->fill($attributes);
         $comparable = fn (mixed $value): ?string => match (true) {
@@ -641,6 +674,7 @@ class EvidenceController extends Controller
             $value instanceof \BackedEnum => (string) $value->value,
             $value instanceof \DateTimeInterface => Carbon::instance($value)->timezone((string) config('app.timezone'))->toDateString(),
             is_bool($value) => $value ? '1' : '0',
+            is_array($value) => (string) json_encode(array_values($value)),
             default => (string) $value,
         };
         $labels = $this->submissionFieldLabels();
@@ -650,6 +684,15 @@ class EvidenceController extends Controller
             if ($comparable($record->getAttribute($field)) !== $comparable($sent->getAttribute($field))) {
                 $differences[] = $labels[$field] ?? $field;
             }
+        }
+
+        // Fase 1: os materiais da situação, sem ordem.
+        $recorded = $record->materials->pluck('material_key')->map(fn (mixed $key): string => (string) $key)->sort()->values()->all();
+        $wanted = $materialKeys;
+        sort($wanted);
+
+        if ($recorded !== $wanted) {
+            $differences[] = __('materiais');
         }
 
         // O registo pode ter sido entretanto corrigido na lista para outro aluno.
@@ -671,6 +714,7 @@ class EvidenceController extends Controller
             ->forClass($class->id)
             ->where('created_by', $this->user()->getKey())
             ->where('submission_key', $key)
+            ->with('materials')
             ->orderBy('id')
             ->get();
     }
@@ -690,7 +734,10 @@ class EvidenceController extends Controller
         return sha1((string) json_encode([
             $targets,
             $attributes,
-            $saved->map(fn (EvidenceRecord $record): array => $record->getRawOriginal())->all(),
+            $saved->map(fn (EvidenceRecord $record): array => [
+                $record->getRawOriginal(),
+                $record->relationLoaded('materials') ? $record->materials->pluck('material_key')->sort()->values()->all() : [],
+            ])->all(),
         ]));
     }
 
@@ -789,10 +836,10 @@ class EvidenceController extends Controller
     }
 
     /**
-     * O contexto de uma aula para o formulário: só a data (no fuso da aplicação) e um rótulo
-     * curto. A associação guardada ao registo chega com a migração da Fase 1.
+     * O contexto de uma aula para o formulário: a data (no fuso da aplicação), um rótulo curto e
+     * o id que o formulário envia para guardar a associação (Fase 1).
      *
-     * @return array{ulid: string, date: string, label: string}
+     * @return array{id: int, ulid: string, date: string, label: string}
      */
     protected function lessonContext(Lesson $lesson): array
     {
@@ -800,6 +847,8 @@ class EvidenceController extends Controller
         $number = $lesson->lesson_number === null ? '' : __('Aula n.º :number, ', ['number' => $lesson->lesson_number]);
 
         return [
+            // Fase 1: o que o formulário envia como `lesson_id` para associar o registo à aula.
+            'id' => (int) $lesson->getKey(),
             'ulid' => $lesson->ulid,
             'date' => $start->format('Y-m-d'),
             'label' => $number.$start->format('d/m').', '.$start->format('H:i'),
@@ -1197,7 +1246,7 @@ class EvidenceController extends Controller
         $dateUnchanged = is_string($request->input('occurred_at'))
             && $this->sameDay($request->input('occurred_at'), $record->occurred_at);
         $this->discardInclusionOutsideActivities($request);
-        $validated = $request->validate($this->rulesFor($request->input('kind'), $record, checkFuture: ! $dateUnchanged), $this->dateMessages());
+        $validated = $request->validate($this->rulesFor($request, $class, $record, checkFuture: ! $dateUnchanged), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);
 
@@ -1214,8 +1263,19 @@ class EvidenceController extends Controller
                 'date' => Carbon::parse($validated['occurred_at']),
             ]]);
 
+            $kind = EvidenceKind::from($validated['kind']);
+            $sameKind = $record->kind === $kind;
+
+            // Fase 1 — o que um formulário anterior não envia mantém-se: as frases e os materiais
+            // de um registo cujo tipo não mudou, e a aula. Mudar de tipo nunca deixa para trás as
+            // frases ou os materiais do tipo anterior.
+            $phrases = array_key_exists('quick_phrases', $validated)
+                ? $this->quickPhrases($validated)
+                : ($sameKind ? $record->quick_phrases : null);
+
             $record->update([
                 'enrollment_id' => $validated['enrollment_id'] ?? null,
+                'lesson_id' => array_key_exists('lesson_id', $validated) ? $validated['lesson_id'] : $record->lesson_id,
                 'domain_id' => $validated['domain_id'] ?? null,
                 'occurred_at' => $validated['occurred_at'],
                 'kind' => $validated['kind'],
@@ -1224,10 +1284,16 @@ class EvidenceController extends Controller
                 'participation_level' => $validated['participation_level'] ?? null,
                 'activity_evaluation' => $validated['activity_evaluation'] ?? null,
                 'activity_include_in_report' => $this->includeInReports($validated, $record),
-                // The DB column is NOT NULL — an omitted, optional description (§4.4)
-                // is stored as empty, never as a null that would fail the insert.
-                'description' => $validated['description'] ?? '',
+                'unavailability_reason' => $validated['unavailability_reason'] ?? null,
+                'quick_phrases' => $phrases,
+                'description' => $this->descriptionOf($validated, $phrases ?? []),
             ]);
+
+            if (! $kind->carriesMaterials()) {
+                $record->materials()->delete();
+            } elseif (array_key_exists('materials', $validated)) {
+                $this->syncMaterials($record, $this->materialsOf($validated));
+            }
 
             return $this->followupAlerts->after($snapshot);
         });
@@ -1278,15 +1344,22 @@ class EvidenceController extends Controller
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function rulesFor(?string $kind, ?EvidenceRecord $editing = null, bool $checkFuture = true): array
+    protected function rulesFor(Request $request, SchoolClass $class, ?EvidenceRecord $editing = null, bool $checkFuture = true): array
     {
+        $kind = $request->input('kind');
+        $kind = is_string($kind) ? $kind : null;
+
         // Q2: o formulário pede texto só quando o tipo não diz o que aconteceu
         // (EvidenceKind::descriptionOptionalOnEntry). Um registo antigo que já estava sem
         // descrição pode ser corrigido sem ter de a inventar agora — o restauro de uma cópia
-        // usa a regra larga, EvidenceKind::allowsEmptyDescription().
+        // usa a regra larga, EvidenceKind::allowsEmptyDescription(). Fase 1: no progresso e na
+        // dificuldade, uma frase rápida escolhida já diz o quê.
         $resolved = EvidenceKind::tryFrom((string) $kind);
+        $phrasesChosen = is_array($request->input('quick_phrases')) && $request->input('quick_phrases') !== [];
         $descriptionOptional = ($resolved?->descriptionOptionalOnEntry() ?? false)
+            || ($phrasesChosen && in_array($resolved, [EvidenceKind::Progress, EvidenceKind::Difficulty], true))
             || ($editing !== null && $resolved !== null && $editing->kind === $resolved && $editing->description === '' && $resolved->allowsEmptyDescription());
+        $carriesMaterials = $resolved?->carriesMaterials() ?? false;
 
         return [
             'kind' => ['required', Rule::enum(EvidenceKind::class)],
@@ -1331,7 +1404,109 @@ class EvidenceController extends Controller
                 Rule::prohibitedIf($kind !== EvidenceKind::Activity->value),
                 'nullable', 'boolean',
             ],
+            // Fase 1 — as frases rápidas: só chaves da biblioteca DO TIPO escolhido (um tipo sem
+            // frases não aceita nenhuma).
+            // No máximo dez: o texto composto cabe sempre nos 1000 carateres da descrição.
+            'quick_phrases' => ['nullable', 'array', 'max:10'],
+            'quick_phrases.*' => ['string', 'distinct', Rule::in($resolved === null ? [] : QuickPhraseLibrary::keysFor($resolved))],
+            // Os materiais da situação: só na falta de material e no equipamento indisponível
+            // (aqui pelo menos um). Chaves do catálogo ou dos materiais deste professor nesta
+            // organização — também os que ocultou, para um registo antigo se poder corrigir.
+            'materials' => [
+                Rule::requiredIf($kind === EvidenceKind::EquipmentUnavailable->value),
+                Rule::prohibitedIf(! $carriesMaterials),
+                'nullable', 'array', 'max:20',
+            ],
+            'materials.*' => ['string', 'distinct', Rule::in($carriesMaterials ? array_keys(MaterialCatalogue::selectableFor($this->user())) : [])],
+            'unavailability_reason' => [
+                Rule::requiredIf($kind === EvidenceKind::EquipmentUnavailable->value),
+                Rule::prohibitedIf($kind !== EvidenceKind::EquipmentUnavailable->value),
+                'nullable', Rule::enum(UnavailabilityReason::class),
+            ],
+            // A aula de onde o registo partiu: da organização (pelo escopo, nunca um `exists:`) E
+            // desta turma.
+            'lesson_id' => [
+                'nullable', 'integer',
+                new BelongsToCurrentOrganization(Lesson::class),
+                function (string $attribute, mixed $value, \Closure $fail) use ($class): void {
+                    if (! Lesson::query()->whereKey($value)->where('class_id', $class->id)->exists()) {
+                        $fail(__('A aula indicada não é desta turma.'));
+                    }
+                },
+            ],
         ];
+    }
+
+    /**
+     * As chaves das frases escolhidas, ou null quando não há nenhuma.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return list<string>|null
+     */
+    protected function quickPhrases(array $validated): ?array
+    {
+        $phrases = array_values(array_map('strval', (array) ($validated['quick_phrases'] ?? [])));
+
+        return $phrases === [] ? null : $phrases;
+    }
+
+    /**
+     * A descrição a guardar: a que o professor escreveu (ou editou) ganha sempre; sem texto, a das
+     * frases escolhidas, pela ordem em que vieram. A coluna é NOT NULL — uma descrição facultativa
+     * omitida guarda-se vazia (§4.4).
+     *
+     * @param  array<string, mixed>  $validated
+     * @param  list<string>|null  $phrases
+     */
+    protected function descriptionOf(array $validated, ?array $phrases): string
+    {
+        $description = (string) ($validated['description'] ?? '');
+
+        if ($description === '' && $phrases !== null && $phrases !== []) {
+            return QuickPhraseLibrary::compose($phrases);
+        }
+
+        return $description;
+    }
+
+    /**
+     * Os materiais escolhidos, com o rótulo de hoje (que fica guardado com o registo).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return list<array{material_key: string, label: string}>
+     */
+    protected function materialsOf(array $validated): array
+    {
+        $kind = EvidenceKind::tryFrom((string) ($validated['kind'] ?? ''));
+
+        if ($kind === null || ! $kind->carriesMaterials()) {
+            return [];
+        }
+
+        $labels = MaterialCatalogue::selectableFor($this->user());
+        $materials = [];
+
+        foreach ((array) ($validated['materials'] ?? []) as $key) {
+            $key = (string) $key;
+
+            if (isset($labels[$key])) {
+                $materials[] = ['material_key' => $key, 'label' => mb_substr($labels[$key], 0, MaterialCatalogue::LABEL_MAX)];
+            }
+        }
+
+        return $materials;
+    }
+
+    /**
+     * @param  list<array{material_key: string, label: string}>  $materials
+     */
+    protected function syncMaterials(EvidenceRecord $record, array $materials): void
+    {
+        $record->materials()->delete();
+
+        foreach ($materials as $material) {
+            $record->materials()->create($material);
+        }
     }
 
     /**

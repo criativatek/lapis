@@ -241,6 +241,10 @@ class ExecuteDataImport
                 $enrollmentSummary['byUlid'],
             );
 
+            // Schema v57 — the restored records written from a lesson point at it again, now that
+            // the lessons exist. A lesson that did not travel leaves the record without one.
+            $this->recordsWriter->anchorLessons($this->lessonsWriter->lessonIdsByUlid);
+
             // Schema v21 — the history of the corrections of lesson outcomes: only adds
             // history, after the lessons it points at; never touches the lesson.
             $lessonOutcomeRectificationsCreated = $this->lessonOutcomeRectificationsWriter->write(
@@ -292,6 +296,12 @@ class ExecuteDataImport
                 $rows['diary_tags'] ?? [], $canonical['diary_tags'] ?? [], $canonical['diary_tag_preferences'] ?? [], $organization, $actor,
             );
             $this->timetableActivitySessionsWriter->diaryTagsByUlid = $this->diaryTagsWriter->idsByUlid;
+
+            // Schema v57 (Fase 1 dos registos) — the materials catalogue as the exporter arranged
+            // it, for the account that confirms. Only adds: a choice already made here stays.
+            app(WriteRecordMaterialPreferences::class)->write(
+                $canonical['record_material_preferences'] ?? [], $organization, $actor,
+            );
 
             // Schema v19 — the per-session records, AFTER the activities: each
             // points at its activity through the map that writer just built.

@@ -2,8 +2,11 @@
 
 namespace App\Services\Evidence\Communication;
 
+use App\Domain\Records\MaterialCatalogue;
+use App\Domain\Records\QuickPhraseLibrary;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordMaterial;
 use App\Models\HomeworkStatus;
 use App\Models\ParticipationLevel;
 use App\Services\Reporting\Narrative\Phrase;
@@ -40,7 +43,11 @@ final class RecordCommunicationDraft
         $individual = $record->enrollment_id !== null;
         $description = trim((string) $record->description);
         $hasDescription = $description !== '';
-        $included = $includeDescription && $hasDescription ? $description : null;
+        // Uma descrição que é só o texto das frases escolhidas já está na frase principal: não se
+        // repete como um parágrafo à parte.
+        $onlyPhrases = $record->quick_phrases !== null && $record->quick_phrases !== []
+            && $description === QuickPhraseLibrary::compose($record->quick_phrases);
+        $included = $includeDescription && $hasDescription && ! $onlyPhrases ? $description : null;
         $generic = self::isGeneric($record->kind);
 
         $name = null;
@@ -149,11 +156,25 @@ final class RecordCommunicationDraft
 
         return match ($record->kind) {
             EvidenceKind::Lateness => "o seu educando chegou atrasado à aula de {$subject}.",
-            EvidenceKind::MissingMaterial => "o seu educando não trouxe o material necessário para a aula de {$subject}.",
+            EvidenceKind::MissingMaterial => ($materials = self::materialsList($record)) === null
+                ? "o seu educando não trouxe o material necessário para a aula de {$subject}."
+                : "o seu educando não trouxe {$materials} para a aula de {$subject}.",
+            // Não imputável ao aluno: diz o que não estava disponível e porquê, nada mais.
+            EvidenceKind::EquipmentUnavailable => (($materials = self::materialsList($record)) === null
+                ? "o equipamento necessário não estava disponível para o seu educando {$inClass}"
+                : "não estava disponível para o seu educando, {$inClass}, o seguinte equipamento: {$materials}")
+                .self::reason($record).'.',
+            EvidenceKind::BehaviourObservation => ($phrases = self::phrasesList($record)) === null
+                ? self::recorded($own, 'a')." {$inClass} uma observação sobre o comportamento do seu educando."
+                : self::recorded($own, 'a')." {$inClass} a seguinte observação sobre o comportamento do seu educando: {$phrases}.",
+            EvidenceKind::Engagement => ($phrases = self::phrasesList($record)) === null
+                ? self::recorded($own, 'a')." {$inClass} uma observação sobre o empenho do seu educando."
+                : self::recorded($own, 'a')." {$inClass} a seguinte observação sobre o empenho do seu educando: {$phrases}.",
             EvidenceKind::Homework => match ($record->homework_status) {
                 HomeworkStatus::NotDone => "o seu educando não apresentou o trabalho de casa {$inClass}.",
                 HomeworkStatus::PartiallyDone => "o seu educando apresentou o trabalho de casa incompleto {$inClass}.",
                 HomeworkStatus::Done => "o seu educando apresentou o trabalho de casa {$inClass}.",
+                HomeworkStatus::NotApplicable => "o trabalho de casa do seu educando ficou registado como «não aplicável» {$inClass}.",
                 default => self::recorded($own, 'a')." uma observação sobre o trabalho de casa do seu educando {$inClass}.",
             },
             EvidenceKind::Participation => match ($record->participation_level) {
@@ -162,9 +183,9 @@ final class RecordCommunicationDraft
                 ParticipationLevel::Reduced => "o seu educando participou pouco {$inClass}.",
                 default => self::recorded($own, 'a')." uma observação sobre a participação do seu educando {$inClass}.",
             },
-            EvidenceKind::PositiveBehaviour => "o seu educando teve, {$inClass}, um comportamento que merece ser valorizado.",
-            EvidenceKind::Progress => "o seu educando revelou progressos {$inClass}{$domain}.",
-            EvidenceKind::Difficulty => "o seu educando revelou dificuldades {$inClass}{$domain}.",
+            EvidenceKind::PositiveBehaviour => "o seu educando teve, {$inClass}, um comportamento que merece ser valorizado".self::phrasesSuffix($record).'.',
+            EvidenceKind::Progress => "o seu educando revelou progressos {$inClass}{$domain}".self::phrasesSuffix($record).'.',
+            EvidenceKind::Difficulty => "o seu educando revelou dificuldades {$inClass}{$domain}".self::phrasesSuffix($record).'.',
             EvidenceKind::Incident => "foi registada {$inClass} uma ocorrência disciplinar que envolveu o seu educando"
                 .($record->disciplinary_severity === null ? '.' : ' («'.$record->disciplinary_severity->label().'»).'),
             EvidenceKind::Note => $descriptionFollows
@@ -188,11 +209,24 @@ final class RecordCommunicationDraft
 
         $sentence = match ($record->kind) {
             EvidenceKind::Lateness => "{$masculine} um atraso {$of} {$where}",
-            EvidenceKind::MissingMaterial => "{$feminine} uma falta de material {$of} {$where}",
+            EvidenceKind::MissingMaterial => ($materials = self::materialsList($record)) === null
+                ? "{$feminine} uma falta de material {$of} {$where}"
+                : self::recorded($own, 'o')." que {$who} não trouxe {$materials} para a aula de {$subject} de {$date}",
+            EvidenceKind::EquipmentUnavailable => (($materials = self::materialsList($record)) === null
+                ? self::recorded($own, 'o')." que o equipamento necessário não estava disponível para {$who} {$where}"
+                : self::recorded($own, 'o')." que não estava disponível para {$who}, {$where}, o seguinte equipamento: {$materials}")
+                .self::reason($record),
+            EvidenceKind::BehaviourObservation => ($phrases = self::phrasesList($record)) === null
+                ? "{$feminine} uma observação sobre o comportamento {$of} {$where}"
+                : "{$feminine} a seguinte observação sobre o comportamento {$of} {$where}: {$phrases}",
+            EvidenceKind::Engagement => ($phrases = self::phrasesList($record)) === null
+                ? "{$feminine} uma observação sobre o empenho {$of} {$where}"
+                : "{$feminine} a seguinte observação sobre o empenho {$of} {$where}: {$phrases}",
             EvidenceKind::Homework => match ($record->homework_status) {
                 HomeworkStatus::NotDone => "{$where}, {$who} não apresentou o trabalho de casa",
                 HomeworkStatus::PartiallyDone => "{$where}, {$who} apresentou o trabalho de casa incompleto",
                 HomeworkStatus::Done => "{$where}, {$who} apresentou o trabalho de casa",
+                HomeworkStatus::NotApplicable => "{$masculine} o trabalho de casa {$of} como «não aplicável» {$where}",
                 default => "{$feminine} uma observação sobre o trabalho de casa {$of} {$where}",
             },
             EvidenceKind::Participation => match ($record->participation_level) {
@@ -201,9 +235,9 @@ final class RecordCommunicationDraft
                 ParticipationLevel::Reduced => "{$feminine} uma participação reduzida {$of} {$where}",
                 default => "{$feminine} uma observação sobre a participação {$of} {$where}",
             },
-            EvidenceKind::PositiveBehaviour => "{$masculine} um comportamento meritório {$of} {$where}",
-            EvidenceKind::Progress => self::recorded($own, 'os')." progressos {$of} {$where}{$domain}",
-            EvidenceKind::Difficulty => self::recorded($own, 'as')." dificuldades {$of} {$where}{$domain}",
+            EvidenceKind::PositiveBehaviour => "{$masculine} um comportamento meritório {$of} {$where}".self::phrasesSuffix($record),
+            EvidenceKind::Progress => self::recorded($own, 'os')." progressos {$of} {$where}{$domain}".self::phrasesSuffix($record),
+            EvidenceKind::Difficulty => self::recorded($own, 'as')." dificuldades {$of} {$where}{$domain}".self::phrasesSuffix($record),
             EvidenceKind::Incident => "{$feminine} uma ocorrência disciplinar envolvendo {$who} {$where}"
                 .($record->disciplinary_severity === null ? '' : ' («'.$record->disciplinary_severity->label().'»)'),
             EvidenceKind::Note => $descriptionFollows
@@ -272,6 +306,50 @@ final class RecordCommunicationDraft
         }
 
         return 'Fico ao dispor para qualquer esclarecimento.';
+    }
+
+    /**
+     * «o manual escolar e o caderno diário» — os materiais efetivamente escolhidos, com o rótulo
+     * guardado no registo; null quando não há nenhum (um registo anterior à Fase 1).
+     */
+    private static function materialsList(EvidenceRecord $record): ?string
+    {
+        $items = array_values($record->materials
+            ->map(fn (EvidenceRecordMaterial $material): string => MaterialCatalogue::inSentence($material->material_key, $material->label))
+            ->all());
+
+        return $items === [] ? null : Phrase::items($items);
+    }
+
+    /**
+     * «conversou durante a explicação; interrompeu repetidamente a aula» — as frases escolhidas,
+     * sem o ponto final, numa só frase; null quando não há nenhuma.
+     */
+    private static function phrasesList(EvidenceRecord $record): ?string
+    {
+        $items = [];
+
+        foreach ($record->quick_phrases ?? [] as $key) {
+            $text = QuickPhraseLibrary::text((string) $key);
+
+            if ($text !== null) {
+                $items[] = mb_strtolower(mb_substr($text, 0, 1)).rtrim(mb_substr($text, 1), '.');
+            }
+        }
+
+        return $items === [] ? null : implode('; ', $items);
+    }
+
+    private static function phrasesSuffix(EvidenceRecord $record): string
+    {
+        $phrases = self::phrasesList($record);
+
+        return $phrases === null ? '' : ": {$phrases}";
+    }
+
+    private static function reason(EvidenceRecord $record): string
+    {
+        return $record->unavailability_reason === null ? '' : ' ('.$record->unavailability_reason->phrase().')';
     }
 
     private static function inDomain(EvidenceRecord $record): string

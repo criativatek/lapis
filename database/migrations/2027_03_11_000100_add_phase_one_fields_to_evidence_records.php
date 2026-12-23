@@ -1,0 +1,196 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\QueryException;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * FASE 1 DOS REGISTOS — os dados (desenho técnico da Fase 1, §1–§5).
+ *
+ * 1. Três tipos novos em `evidence_kind_check`: `behaviour_observation` (observação
+ *    comportamental, nunca disciplinar), `engagement` (empenho) e `equipment_unavailable`
+ *    (equipamento indisponível, não imputável ao aluno). Nenhum conta para os alertas.
+ * 2. `not_applicable` em `evidence_homework_status_check`: o TPC que não se aplicava àquele aluno
+ *    nesse dia. Fora do denominador; «Não verificado» continua a ser a ausência de registo.
+ * 3. `evidence_records.unavailability_reason` (o motivo do equipamento indisponível, com CHECK),
+ *    `quick_phrases` (as CHAVES das frases rápidas escolhidas — códigos do sistema, nunca texto
+ *    do professor) e `lesson_id` (a aula de onde o registo partiu; `nullOnDelete`: apagar uma
+ *    aula nunca apaga um registo).
+ * 4. `evidence_record_materials`: os materiais de UMA situação (um registo, N materiais), com o
+ *    rótulo do momento do registo, para o histórico não mudar quando o catálogo mudar.
+ * 5. `record_material_preferences`: a personalização do catálogo por professor, DENTRO de uma
+ *    organização (a chave única nunca atravessa organizações).
+ *
+ * ADITIVA: colunas nulas e tabelas novas, nenhuma linha existente é reescrita. Os CHECK só
+ * existem em MySQL/MariaDB (como os originais; o SQLite dos testes nunca os teve).
+ *
+ * A REVERSÃO RECUSA-SE quando há dados que só esta migração sabe guardar — um registo com um
+ * dos tipos novos, um TPC «não aplicável», um motivo, frases, uma aula associada, um material
+ * ou uma preferência. Sem isso, repõe exatamente o que havia.
+ */
+return new class extends Migration
+{
+    private const string TABLE = 'evidence_records';
+
+    private const string KIND_CHECK = 'evidence_kind_check';
+
+    private const string KIND_OLD = "kind IN ('homework','incident','positive_behaviour','participation','progress','difficulty','support','contact','activity','note','lateness','missing_material')";
+
+    private const string KIND_NEW = "kind IN ('homework','incident','positive_behaviour','participation','progress','difficulty','support','contact','activity','note','lateness','missing_material','behaviour_observation','engagement','equipment_unavailable')";
+
+    private const string HOMEWORK_CHECK = 'evidence_homework_status_check';
+
+    private const string HOMEWORK_OLD = "homework_status IN ('done','partially_done','not_done')";
+
+    private const string HOMEWORK_NEW = "homework_status IN ('done','partially_done','not_done','not_applicable')";
+
+    private const string REASON_CHECK = 'evidence_unavailability_reason_check';
+
+    private const string REASON_EXPRESSION = "unavailability_reason IN ('broken','not_assigned','technical','other')";
+
+    /** @var list<string> */
+    private const array NEW_KINDS = ['behaviour_observation', 'engagement', 'equipment_unavailable'];
+
+    public function up(): void
+    {
+        if (! Schema::hasColumn(self::TABLE, 'unavailability_reason')) {
+            Schema::table(self::TABLE, function (Blueprint $table): void {
+                $table->string('unavailability_reason', 30)->nullable()->after('disciplinary_severity');
+                $table->json('quick_phrases')->nullable()->after('unavailability_reason');
+                $table->foreignId('lesson_id')->nullable()->after('class_id');
+                // O índice antes da chave: o MySQL usa-o para a chave em vez de criar outro.
+                $table->index('lesson_id', 'evidence_records_lesson_idx');
+                // O nome por omissão (`evidence_records_lesson_id_foreign`): o SQLite só a larga pelas colunas.
+                $table->foreign('lesson_id')->references('id')->on('lessons')->nullOnDelete();
+            });
+        }
+
+        if (! Schema::hasTable('evidence_record_materials')) {
+            Schema::create('evidence_record_materials', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('organization_id')->constrained()->restrictOnDelete();
+                $table->foreignId('evidence_record_id')->constrained('evidence_records', 'id', 'evidence_record_materials_record_fk')->cascadeOnDelete();
+                // Uma chave do catálogo (MaterialCatalogue) ou `custom:<ulid>` de um material acrescentado.
+                $table->string('material_key', 40);
+                // O rótulo no momento do registo: o histórico não muda quando o catálogo mudar.
+                $table->string('label', 80);
+                $table->timestamps();
+
+                $table->unique(['evidence_record_id', 'material_key'], 'evidence_record_materials_unique');
+                $table->index(['organization_id', 'material_key'], 'evidence_record_materials_key_idx');
+            });
+        }
+
+        if (! Schema::hasTable('record_material_preferences')) {
+            Schema::create('record_material_preferences', function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('organization_id')->constrained()->restrictOnDelete();
+                $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
+                $table->string('material_key', 40);
+                // Só nos materiais acrescentados pelo professor; os do catálogo têm o rótulo no código.
+                $table->string('label', 80)->nullable();
+                $table->boolean('hidden')->default(false);
+                $table->unsignedSmallInteger('position')->default(0);
+                $table->timestamps();
+
+                // Nunca através de organizações: a mesma pessoa pode ter outra lista noutra organização.
+                $table->unique(['organization_id', 'user_id', 'material_key'], 'record_material_preferences_unique');
+            });
+        }
+
+        if ($this->checksApply()) {
+            $this->replaceCheck(self::KIND_CHECK, self::KIND_NEW);
+            $this->replaceCheck(self::HOMEWORK_CHECK, self::HOMEWORK_NEW);
+            $this->replaceCheck(self::REASON_CHECK, self::REASON_EXPRESSION);
+        }
+    }
+
+    public function down(): void
+    {
+        $this->refuseWhenDataWouldBeLost();
+
+        if ($this->checksApply()) {
+            $this->dropCheck(self::REASON_CHECK);
+            $this->replaceCheck(self::HOMEWORK_CHECK, self::HOMEWORK_OLD);
+            $this->replaceCheck(self::KIND_CHECK, self::KIND_OLD);
+        }
+
+        Schema::dropIfExists('record_material_preferences');
+        Schema::dropIfExists('evidence_record_materials');
+
+        if (Schema::hasColumn(self::TABLE, 'unavailability_reason')) {
+            Schema::table(self::TABLE, function (Blueprint $table): void {
+                // A chave antes do índice e da coluna (MySQL 1553: o índice serve a chave).
+                $table->dropForeign(['lesson_id']);
+            });
+
+            Schema::table(self::TABLE, function (Blueprint $table): void {
+                $table->dropIndex('evidence_records_lesson_idx');
+                $table->dropColumn(['lesson_id', 'quick_phrases', 'unavailability_reason']);
+            });
+        }
+    }
+
+    /**
+     * Também os registos eliminados (soft delete): são recuperáveis, e a versão anterior não os
+     * saberia ler.
+     */
+    private function refuseWhenDataWouldBeLost(): void
+    {
+        $reasons = [];
+
+        if (DB::table(self::TABLE)->whereIn('kind', self::NEW_KINDS)->exists()) {
+            $reasons[] = 'registos com os tipos novos (observação comportamental, empenho ou equipamento indisponível)';
+        }
+
+        if (DB::table(self::TABLE)->where('homework_status', 'not_applicable')->exists()) {
+            $reasons[] = 'TPC marcados como «Não aplicável»';
+        }
+
+        if (Schema::hasColumn(self::TABLE, 'unavailability_reason')
+            && DB::table(self::TABLE)->where(fn ($query) => $query->whereNotNull('unavailability_reason')->orWhereNotNull('quick_phrases')->orWhereNotNull('lesson_id'))->exists()) {
+            $reasons[] = 'registos com motivo, frases rápidas ou aula associada';
+        }
+
+        if (Schema::hasTable('evidence_record_materials') && DB::table('evidence_record_materials')->exists()) {
+            $reasons[] = 'materiais associados a registos';
+        }
+
+        if (Schema::hasTable('record_material_preferences') && DB::table('record_material_preferences')->exists()) {
+            $reasons[] = 'preferências de materiais dos professores';
+        }
+
+        if ($reasons !== []) {
+            throw new RuntimeException(
+                'Esta migração não é reversível com dados: há '.implode('; ', $reasons).'. O rollback é só de código.'
+            );
+        }
+    }
+
+    private function checksApply(): bool
+    {
+        return in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true);
+    }
+
+    private function replaceCheck(string $name, string $expression): void
+    {
+        $this->dropCheck($name);
+        DB::statement('ALTER TABLE '.self::TABLE.' ADD CONSTRAINT '.$name.' CHECK ('.$expression.')');
+    }
+
+    /** Tolera a ausência do CHECK (o do motivo só existe depois do `up()`). */
+    private function dropCheck(string $name): void
+    {
+        $clause = DB::connection()->getDriverName() === 'mariadb' ? 'DROP CONSTRAINT' : 'DROP CHECK';
+
+        try {
+            DB::statement('ALTER TABLE '.self::TABLE.' '.$clause.' '.$name);
+        } catch (QueryException $exception) {
+            if (! str_contains($exception->getMessage(), $name)) {
+                throw $exception;
+            }
+        }
+    }
+};

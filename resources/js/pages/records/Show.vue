@@ -36,12 +36,24 @@ type EvidenceRecordRow = {
     participation_level: string | null;
     activity_evaluation: string | null;
     activity_include_in_report: boolean | null;
+    /** Fase 1 — o motivo do equipamento indisponível, as chaves das frases rápidas, os materiais (com o rótulo guardado) e a aula. */
+    unavailability_reason?: string | null;
+    unavailability_reason_label?: string | null;
+    quick_phrases?: string[];
+    materials?: RecordMaterial[];
+    lesson_id?: number | null;
     detail_label: string | null;
     description: string;
     student: string | null;
     domain: string | null;
     occurred_at: string;
 };
+
+/** Fase 1 — um material da situação (catálogo do sistema ou acrescentado pelo professor). */
+type RecordMaterial = { key: string; label: string };
+type CatalogueMaterial = RecordMaterial & { custom: boolean };
+/** Fase 1 — as frases rápidas de um tipo, por grupo (um grupo sem título é a lista simples). */
+type QuickPhraseGroup = { key: string; label: string | null; phrases: { key: string; text: string }[] };
 
 /** `description_optional`: o tipo já diz o que aconteceu (Q2) — escrever é só para acrescentar. */
 type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean };
@@ -54,6 +66,10 @@ const props = defineProps<{
     domains: { id: number; name: string }[];
     kinds: Kind[];
     severities: { value: string; label: string }[];
+    /** Fase 1 — o catálogo efetivo do professor, as frases rápidas por tipo e os motivos do equipamento indisponível. */
+    materials?: CatalogueMaterial[];
+    quickPhrases?: Record<string, QuickPhraseGroup[]>;
+    unavailabilityReasons?: { value: string; label: string }[];
     /** The latest records of the class — the consultation (/records) searches the rest. */
     records: EvidenceRecordRow[];
     /** A record opened from the consultation («Abrir»), loaded into the form. */
@@ -63,7 +79,7 @@ const props = defineProps<{
     /** Where «Voltar à consulta» goes — filters, page and open case intact. */
     backUrl?: string | null;
     /** Q6: a aula de onde o professor veio (só a data e um rótulo). */
-    lessonContext?: { ulid: string; date: string; label: string } | null;
+    lessonContext?: { id?: number; ulid: string; date: string; label: string } | null;
     /** O que o servidor diz que `backUrl` é: «Voltar à consulta» ou «Voltar ao aluno». */
     backLabel?: string | null;
     consultation: { year: string; class: string };
