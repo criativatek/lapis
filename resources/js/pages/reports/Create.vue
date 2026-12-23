@@ -430,7 +430,7 @@ function submit() {
                         Para quem vai assumir a turma: a situação da turma, a matéria lecionada, a avaliação feita e
                         por fazer, as medidas em curso, os alunos a acompanhar e as pendências — só o que está
                         registado, sem inteligência artificial. Nunca entram lembretes pessoais, o caderno da turma,
-                        comentários privados, sequências de aulas, motivos de ausência nem o acompanhamento individual
+                        comentários dos elementos de avaliação, sequências de aulas, motivos de ausência nem o acompanhamento individual
                         dos alunos.
                     </p>
                 </div>
