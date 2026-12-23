@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionKey;
 use App\Models\Lesson;
 use App\Services\Reporting\Narrative\Absence;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Services\Reporting\Narrative\Scope;
 
 /**
  * Como se apresenta a assiduidade individual: uma frase e, havendo faltas, a tabela
@@ -75,7 +76,7 @@ class StudentAttendanceAbsences
         }
 
         // Gravado sem contagens porque não havia aulas lecionadas.
-        return $body === Absence::noAttendance() ? self::NO_RECORDS : $body;
+        return in_array($body, [Absence::noAttendance(), Absence::noAttendance(Scope::ACADEMIC_YEAR)], true) ? self::NO_RECORDS : $body;
     }
 
     /**

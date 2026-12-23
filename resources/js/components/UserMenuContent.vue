@@ -11,6 +11,7 @@ import {
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
 import { index as helpIndex } from '@/routes/help';
@@ -53,6 +54,8 @@ const handleLogout = () => {
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();
+    // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
+    forgetProfileTasks();
     // E os rascunhos dos comentários sobre alunos, em claro neste separador.
     forgetCommentDrafts();
 };

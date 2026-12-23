@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
 use App\Models\Report;
 use App\Models\ReportSection;
@@ -120,6 +121,7 @@ class ComposeReport
         }
 
         $composed = $composer->compose($context);
+        $composed = $this->saysWhichReadingItIs($composed, $key, $context);
 
         $attributes = [
             'generated_body' => $composed->body,
@@ -135,6 +137,32 @@ class ComposeReport
         $section->update($attributes);
 
         return $composed->hasContent();
+    }
+
+    /**
+     * Numa secção de estatística de período, dentro de um relatório do fim do ano, a primeira frase
+     * diz o que ela é — uma só vez, aqui, e não em cada compositor. As tabelas ficam intactas.
+     */
+    protected function saysWhichReadingItIs(ComposedSection $composed, SectionKey $key, ReportContext $context): ComposedSection
+    {
+        if (! $composed->hasContent() || ! $context->isYearEnd()) {
+            return $composed;
+        }
+
+        if (SectionCatalogue::find($context->report->type, $key)?->periodStatistics !== true) {
+            return $composed;
+        }
+
+        $period = $context->fact('period_label') ?? $context->fact('year_end.provenance.period_label');
+        $period = is_string($period) && $period !== '' ? $period : 'último período';
+
+        $sentence = 'Esta secção apresenta a leitura estatística registada no fecho do '.$period.'; não corresponde à avaliação contínua anual.';
+
+        return new ComposedSection(
+            $composed->body === null ? $sentence : $sentence."\n\n".$composed->body,
+            $composed->data,
+            $composed->sources,
+        );
     }
 
     protected function guardDraft(Report $report): void

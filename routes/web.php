@@ -40,6 +40,7 @@ use App\Http\Controllers\ClassNotebookController;
 use App\Http\Controllers\ClassOthersWorkController;
 use App\Http\Controllers\ClassPhotoImportController;
 use App\Http\Controllers\ClassProfileMigrationController;
+use App\Http\Controllers\ClassProfileRequirementController;
 use App\Http\Controllers\ClassReassignmentController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
@@ -547,6 +548,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/archive', [ClassController::class, 'archive'])->name('classes.archive');
         Route::delete('classes/{class}/archive', [ClassController::class, 'restore'])->name('classes.restore');
         Route::put('classes/{class}/profile', [ClassController::class, 'updateProfile'])->name('classes.profile.update');
+        // O que falta a uma turma sem perfil e como se resolve (F1): só leitura,
+        // para as faixas «sem perfil» e a faixa de regresso.
+        Route::get('classes/{class}/profile-requirement', [ClassProfileRequirementController::class, 'show'])->name('classes.profile-requirement');
         Route::delete('classes/{class}', [ClassController::class, 'destroy'])->name('classes.destroy');
 
         // Profile migration (§10.2, A4): required when a class with results changes
