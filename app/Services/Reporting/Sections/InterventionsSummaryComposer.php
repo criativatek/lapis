@@ -50,7 +50,7 @@ class InterventionsSummaryComposer implements SectionComposer
         $total = (int) ($interventions['total'] ?? 0);
 
         if ($total === 0) {
-            return ComposedSection::of(Absence::noInterventions(), [ContentSource::Interventions]);
+            return ComposedSection::of(Absence::noInterventions($context->annualWindow()), [ContentSource::Interventions]);
         }
 
         $types = is_array($interventions['types'] ?? null)
@@ -105,7 +105,7 @@ class InterventionsSummaryComposer implements SectionComposer
         $registered = $total === 1 ? 'foi registada' : 'foram registadas';
 
         $opening = Phrase::sentence(
-            Phrase::capitalise($context->whenClause()),
+            Phrase::capitalise($context->annualWhenClause()),
             $registered,
             Phrase::count($total, 'intervenção pedagógica', 'intervenções pedagógicas', feminine: true),
         );
@@ -133,7 +133,7 @@ class InterventionsSummaryComposer implements SectionComposer
 
         return $students > 0
             ? Phrase::sentence(
-                Phrase::capitalise($context->whenClause()),
+                Phrase::capitalise($context->annualWhenClause()),
                 $registered,
                 Phrase::count($total, 'intervenção pedagógica', 'intervenções pedagógicas', feminine: true),
                 ', que',

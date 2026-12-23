@@ -34,14 +34,15 @@ readonly class SectionPlan
 
     /**
      * The plan a report of this type starts with when nobody chose anything:
-     * catalogue order, catalogue defaults.
+     * catalogue order, catalogue defaults — the year-end ones when the report is
+     * based on a «final do ano» moment.
      */
-    public static function defaultFor(ReportType $type, ReportCapabilities $capabilities): self
+    public static function defaultFor(ReportType $type, ReportCapabilities $capabilities, bool $yearEnd = false): self
     {
         $entries = [];
 
         foreach ($capabilities->sectionsFor($type) as $definition) {
-            $entries[] = ['key' => $definition->key, 'included' => $definition->defaultIncluded];
+            $entries[] = ['key' => $definition->key, 'included' => $definition->includedFor($yearEnd)];
         }
 
         return new self($entries);

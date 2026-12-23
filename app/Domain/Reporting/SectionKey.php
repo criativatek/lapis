@@ -29,6 +29,8 @@ enum SectionKey: string
     case ClassAttendance = 'class_attendance';
     case ClassLessons = 'class_lessons';
     case StudentsRequiringAttention = 'students_requiring_attention';
+    case YearEndContinuous = 'year_end_continuous';
+    case YearEndStudents = 'year_end_students';
 
     // ------------------------------------------------------------- indivíduo
     case StudentIdentification = 'student_identification';
@@ -40,6 +42,7 @@ enum SectionKey: string
     case StudentRecords = 'student_records';
     case StudentAttendance = 'student_attendance';
     case StudentMeasures = 'student_measures';
+    case StudentYearEnd = 'student_year_end';
 
     // --------------------------------------------------------------- registos
     case RecordsScope = 'records_scope';
