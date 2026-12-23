@@ -6,7 +6,7 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 
 type RowType = 'school_identity' | 'academic_year' | 'subject' | 'scale' | 'assessment_profile';
-interface Row { type: RowType; label: string; status: 'new' | 'existing' | 'conflict' | 'invalid'; data: Record<string, unknown> }
+interface Row { type: RowType; label: string; status: 'new' | 'existing' | 'conflict' | 'invalid'; data: Record<string, unknown>; reason?: string }
 
 const props = defineProps<{
     plan: { summary: Record<string, number>; rows: Row[] };
@@ -105,6 +105,7 @@ function confirm(): void {
                     <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">{{ typeLabels[row.type] }}</p>
                     <p class="text-sm font-medium break-words">{{ rowName(row) }}</p>
                     <p v-if="rowContext(row)" class="text-xs text-muted-foreground">{{ rowContext(row) }}</p>
+                    <p v-if="row.reason" class="text-xs text-amber-700">{{ row.reason }}</p>
                 </div>
                 <span class="w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-medium" :class="statusBadgeClass[row.status]">{{ labels[row.status] }}</span>
             </div>

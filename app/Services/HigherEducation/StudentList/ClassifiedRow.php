@@ -1,0 +1,50 @@
+<?php
+
+namespace App\Services\HigherEducation\StudentList;
+
+final readonly class ClassifiedRow
+{
+    /**
+     * @param  string|null  $number  Exatamente como escrito (aparado); null se vazio.
+     * @param  list<int>  $relatedLines  Outras linhas da lista envolvidas (conflito, repetição, duplicado).
+     * @param  list<string>  $warnings  Avisos que não mudam a categoria (p. ex. «012» vs «12»).
+     */
+    public function __construct(
+        public int $lineNumber,
+        public string $name,
+        public ?string $number,
+        public RowCategory $category,
+        public string $reason,
+        public EnrollmentAction $action,
+        public array $relatedLines = [],
+        public ?RowMatch $match = null,
+        public array $warnings = [],
+    ) {}
+
+    public function needsDecision(): bool
+    {
+        return $this->action === EnrollmentAction::PendingDecision;
+    }
+
+    public function countsToEnroll(): bool
+    {
+        return $this->action === EnrollmentAction::CreateStudent || $this->action === EnrollmentAction::AssociateExisting;
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(): array
+    {
+        return [
+            'line_number' => $this->lineNumber,
+            'name' => $this->name,
+            'number' => $this->number,
+            'category' => $this->category->value,
+            'reason' => $this->reason,
+            'action' => $this->action->value,
+            'needs_decision' => $this->needsDecision(),
+            'related_lines' => $this->relatedLines,
+            'match' => $this->match?->toArray(),
+            'warnings' => $this->warnings,
+        ];
+    }
+}

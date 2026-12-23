@@ -75,7 +75,7 @@ final class NextLessonDay
         /** @var Collection<int, SchoolClass> $classes */
         $classes = SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->when($classUlids !== [], fn ($query) => $query->whereIn('ulid', $classUlids))
             ->get();
 

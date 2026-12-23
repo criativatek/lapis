@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\ClassTeachingStartReason;
 use App\Models\Organization;
 use App\Models\SchoolClass;
@@ -46,7 +47,11 @@ class ClassService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveClasses);
+            // Decisão específica do piloto do Ensino Superior (23/12), não comercial: as unidades
+            // curriculares não consomem o limite de turmas da escola. Não altera planos nem preços.
+            if (! $this->isHigherEducationUnit($attributes)) {
+                $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveClasses);
+            }
 
             $class = SchoolClass::create($attributes);
 
@@ -59,5 +64,17 @@ class ClassService
 
             return $class;
         });
+    }
+
+    /**
+     * Uma unidade curricular do ensino superior: uma turma num ano do superior.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function isHigherEducationUnit(array $attributes): bool
+    {
+        $yearId = $attributes['academic_year_id'] ?? null;
+
+        return $yearId !== null && AcademicYear::query()->whereKey($yearId)->forHigherEducation()->exists();
     }
 }

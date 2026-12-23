@@ -41,7 +41,8 @@ final class PrepareYearSequences
     {
         return ($query ?? LessonSequence::query())
             ->where('user_id', $user->getKey())
-            ->where('academic_year_id', '!=', $target->id);
+            ->where('academic_year_id', '!=', $target->id)
+            ->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'));
     }
 
     /**
