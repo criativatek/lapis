@@ -3,11 +3,17 @@
 namespace Tests\Feature\HigherEducation;
 
 use App\Actions\Accounts\AnonymiseClosedAccount;
+use App\Models\AcademicYear;
 use App\Models\AuditEvent;
+use App\Models\EducationLevel;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
+use App\Models\HigherEducationRegime;
 use App\Models\Organization;
+use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
+use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -107,6 +113,58 @@ class HigherEducationAccountClosureTest extends TestCase
     }
 
     #[Test]
+    public function the_same_person_teaching_in_an_institution_leaves_the_institutional_data_untouched(): void
+    {
+        // A conta pessoal com o superior, e a MESMA pessoa como membro de uma instituição onde
+        // também lança classificações, acréscimos e decisões de exame do superior.
+        $this->scenario();
+        $person = $this->heTeacher;
+        $personal = $this->heOrganization;
+
+        $head = User::factory()->create(['name' => 'Responsável Fictícia']);
+        $school = $this->institution($head, [$person]);
+        $this->overrideModule($school, 'higher_education', true);
+        app(Entitlements::class)->flush();
+        $this->unitIn($school, $head, $person);
+        $this->grade('12.00', '14.00', ['value' => '0.50', 'justification' => 'JUSTIFICACAO-INSTITUCIONAL'], 0)->assertSessionHasNoErrors();
+        $this->grade('13.00', '15.00', ['value' => '1.00', 'justification' => 'RETIRADA-INSTITUCIONAL'], 1)->assertSessionHasNoErrors();
+        $this->grade('13.00', '15.00', ['value' => null, 'justification' => null], 1)->assertSessionHasNoErrors();
+        // Reprovado nas provas, para o exame e a decisão sobre a tentativa que conta.
+        $this->grade('6.00', '7.00', null, 1)->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[1]->ulid, 'season' => 'normal', 'taken_on' => '2027-01-20', 'score' => '12.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames", ['enrollment' => $this->heEnrollments[1]->ulid, 'season' => 'appeal', 'taken_on' => '2027-02-05', 'score' => '15.00', 'status' => 'recorded'])->assertSessionHasNoErrors();
+        $attempt = $this->inTenant($school, fn () => HigherEducationExamAttempt::query()->where('score', '15.00')->sole());
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/exames/decisao", [
+            'enrollment' => $this->heEnrollments[1]->ulid, 'attempt' => $attempt->ulid, 'reason' => 'MOTIVO-INSTITUCIONAL',
+        ])->assertSessionHasNoErrors();
+
+        $institutional = $this->rawRows($school);
+        $this->assertNotEmpty($institutional['higher_education_improvements']);
+        $this->assertSame(
+            [(int) $person->id],
+            array_values(array_unique(array_map(fn (array $row): int => (int) $row['recorded_by'], $institutional['higher_education_score_events']))),
+            'Na instituição, o histórico é desta pessoa.',
+        );
+        $institutionalEnrollments = DB::table('enrollments')->where('organization_id', $school->id)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all();
+
+        $removed = app(AnonymiseClosedAccount::class)->execute($person);
+
+        // A conta pessoal perde os textos…
+        $this->assertGreaterThan(0, $removed['higher_education_improvement_texts']);
+        $this->assertStringNotContainsString('JUSTIFICACAO-PRIMEIRA', $this->everythingLeft($personal));
+        $this->assertStringNotContainsString('MOTIVO-DA-DECISAO', $this->everythingLeft($personal));
+
+        // …e a instituição fica byte a byte como estava, textos e autoria incluídos.
+        $this->assertSame($institutional, $this->rawRows($school), 'Os dados do superior da instituição não mudam.');
+        $this->assertSame($institutionalEnrollments, DB::table('enrollments')->where('organization_id', $school->id)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all());
+        $left = $this->everythingLeft($school);
+        foreach (['JUSTIFICACAO-INSTITUCIONAL', 'RETIRADA-INSTITUCIONAL', 'MOTIVO-INSTITUCIONAL'] as $marker) {
+            $this->assertStringContainsString($marker, $left, $marker);
+        }
+        $this->assertSame('JUSTIFICACAO-INSTITUCIONAL', $this->inTenant($school, fn () => HigherEducationImprovement::query()->where('enrollment_id', $this->heEnrollments[0]->id)->sole()->justification));
+    }
+
+    #[Test]
     public function the_closure_audit_carries_the_counts_and_no_text(): void
     {
         $this->scenario();
@@ -170,6 +228,33 @@ class HigherEducationAccountClosureTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('absent', DB::table('higher_education_component_scores')->where('enrollment_id', $this->heEnrollments[3]->id)->where('component_id', $this->heComponents[1]->id)->value('status'));
+    }
+
+    /**
+     * Uma unidade do superior numa organização dada (aqui, a instituição), pelo mesmo percurso
+     * HTTP da docente, com dois estudantes: o titular `$owner` abre o ano e `$teacher` faz o resto.
+     */
+    private function unitIn(Organization $organization, User $owner, User $teacher): void
+    {
+        $this->heTeacher = $teacher;
+        $this->heOrganization = $organization;
+
+        // Numa instituição, o ano letivo é do titular (AcademicYearPolicy::create); a unidade
+        // cria-a qualquer membro, que fica como seu titular — o modelo de acesso existente.
+        $this->actAs($owner, $organization)->post('/superior/anos', ['label' => '2026/2027 Institucional', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31', 'institution_name' => 'Instituição Fictícia'])->assertRedirect()->assertSessionHasNoErrors();
+        $year = $this->inTenant($organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
+        // A disciplina também é do titular (SubjectPolicy::create): existe já, como numa instituição
+        // a sério, e o membro abre a sua unidade sobre ela.
+        $this->inTenant($organization, fn () => Subject::create(['name' => 'Unidade Institucional', 'code' => 'UI01']));
+        $this->heAct()->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Institucional', 'code' => 'UI01', 'label' => 'Turma Institucional'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->heClass = $this->inTenant($organization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/regime/modelo", ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors();
+        foreach ([1, 2] as $index) {
+            $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => "Estudante Institucional {$index}", 'number' => "I0{$index}"])->assertSessionHasNoErrors();
+        }
+
+        $this->heComponents = $this->inTenant($organization, fn () => HigherEducationRegime::query()->where('class_id', $this->heClass->id)->sole()->components()->get()->all());
+        $this->heEnrollments = $this->inTenant($organization, fn () => $this->heClass->enrollments()->orderBy('id')->get()->all());
     }
 
     /**
