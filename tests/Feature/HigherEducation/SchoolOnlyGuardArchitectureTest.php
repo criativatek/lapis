@@ -28,23 +28,53 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
     ];
 
     /**
-     * @var array<string, string>
+     * Exceções presas à instrução, não ao ficheiro: caminho → [excerto obrigatório da instrução → motivo].
+     * Uma instrução nova, no mesmo ficheiro, sem o excerto, continua a ser apanhada. Os excertos
+     * comparam-se sem espaços nem quebras de linha.
+     *
+     * @var array<string, array<string, string>>
      */
     private const KEY_LOOKUP_EXCEPTIONS = [
-        'Actions/DataExports/GenerateDataExport.php' => 'exporta os dados do próprio utilizador (também os do superior, que lhe pertencem).',
-        'Actions/Lessons/ReconcileLessonsWithCalendarExceptions.php' => 'o âmbito já vem de aulas e turmas escolares selecionadas pelo calendário da escola.',
-        'Actions/Organizations/LeaveOrganization.php' => 'sai da organização inteira: tem de ver todas as turmas, de qualquer regime.',
-        'Actions/Organizations/RemoveOrganizationMember.php' => 'idem: remover um membro afeta as turmas de todos os regimes.',
-        'Services/Lessons/ShiftLessonPlanning.php' => 'a turma deriva de uma aula já fechada (registo existente, não de um id do pedido).',
+        'Actions/DataExports/GenerateDataExport.php' => [
+            "\$classes = SchoolClass::query()->whereHas('teachers', fn (\$query) => \$query->whereKey(\$user->getKey()))" => 'exporta os dados do próprio utilizador (também os do superior, que lhe pertencem).',
+        ],
+        'Actions/Lessons/ReconcileLessonsWithCalendarExceptions.php' => [
+            '$query->writtenBy($scope->teacher)' => 'o âmbito já vem de aulas e turmas escolares selecionadas pelo calendário da escola.',
+        ],
+        'Actions/Organizations/LeaveOrganization.php' => [
+            "SchoolClass::query()->whereHas('teachers', fn (\$query) => \$query->whereKey(\$user->getKey()))->get()->each(fn (SchoolClass \$class) => \$class->teachers()->detach(\$user))" => 'sai da organização inteira: tem de ver todas as turmas, de qualquer regime.',
+        ],
+        'Actions/Organizations/RemoveOrganizationMember.php' => [
+            "SchoolClass::query()->whereHas('teachers', fn (\$query) => \$query->whereKey(\$target->getKey()))->get()->each(fn (SchoolClass \$class) => \$class->teachers()->detach(\$target))" => 'idem: remover um membro afeta as turmas de todos os regimes.',
+        ],
+        'Services/Lessons/ShiftLessonPlanning.php' => [
+            '$class = SchoolClass::query()->findOrFail($closed->class_id)' => 'a turma deriva de uma aula já fechada (registo existente, não de um id do pedido).',
+        ],
     ];
 
     /**
-     * @var array<string, string>
+     * Idem, para `->taughtBy(`.
+     *
+     * @var array<string, array<string, string>>
      */
     private const TAUGHT_BY_EXCEPTIONS = [
-        'Models/SchoolClass.php' => 'a definição do scope `taughtBy`.',
-        'Services/Accompaniment/StudentWeekSchedule.php' => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
-        'Services/HigherEducation/StudentList/StudentListImport.php' => 'procura de propósito as UC do docente: os anos vêm de `forHigherEducation()` da mesma instituição (#385, E3).',
+        'Models/SchoolClass.php' => [
+            'function scopeTaughtBy(' => 'a definição do scope `taughtBy`.',
+        ],
+        'Services/Accompaniment/StudentWeekSchedule.php' => [
+            "\$taught = \$classIds === [] ? [] : SchoolClass::query()->taughtBy(\$viewer)->whereIn('id', \$classIds)" => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
+        ],
+        'Services/HigherEducation/StudentList/StudentListImport.php' => [
+            "\$classIds = SchoolClass::query()->taughtBy(\$teacher)->whereIn('academic_year_id', \$yearIds)" => 'procura de propósito as UC do docente: os anos vêm de `forHigherEducation()` da mesma instituição (#385, E3).',
+        ],
+    ];
+
+    private const TAUGHT_BY_PATTERNS = ['->taughtBy\\('];
+
+    private const KEY_LOOKUP_PATTERNS = [
+        "SchoolClass::(?:query\\(\\)->)?(?:where\\(\\s*'(?:ulid|id)'|find\\(|findOrFail\\()",
+        '->writtenBy\\(',
+        "SchoolClass::query\\(\\)(?:(?!;).)*whereHas\\(\\s*'teachers'",
     ];
 
     /** @return array<string, string> caminho relativo → conteúdo */
@@ -83,25 +113,7 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
     #[Test]
     public function the_classes_a_teacher_teaches_are_always_the_school_ones(): void
     {
-        $offenders = [];
-
-        foreach ($this->appFiles() as $path => $code) {
-            if (isset(self::TAUGHT_BY_EXCEPTIONS[$path]) || str_starts_with($path, 'Http/Controllers/HigherEducation')) {
-                continue;
-            }
-
-            preg_match_all('/->taughtBy\(/', $code, $matches, PREG_OFFSET_CAPTURE);
-
-            foreach ($matches[0] as [, $offset]) {
-                $start = max((int) strrpos(substr($code, 0, $offset), ';'), (int) strrpos(substr($code, 0, $offset), '{'), (int) strrpos(substr($code, 0, $offset), '}'));
-                $end = strpos($code, ';', $offset);
-                $statement = substr($code, $start, ($end === false ? strlen($code) : $end) - $start);
-
-                if (! str_contains($statement, 'inSchool(')) {
-                    $offenders[] = $path.' @'.substr_count(substr($code, 0, $offset), "\n") + 1;
-                }
-            }
-        }
+        $offenders = $this->unguardedStatements($this->appFiles(), self::TAUGHT_BY_PATTERNS, self::TAUGHT_BY_EXCEPTIONS, ['Http/Controllers/HigherEducation'], false);
 
         $this->assertSame([], $offenders, 'Acrescente ->inSchool() à cadeia de taughtBy().');
     }
@@ -115,19 +127,39 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
      */
     private function unguardedClassLookups(): array
     {
-        $patterns = [
-            "SchoolClass::(?:query\\(\\)->)?(?:where\\(\\s*'(?:ulid|id)'|find\\(|findOrFail\\()",
-            '->writtenBy\\(',
-            "SchoolClass::query\\(\\)(?:(?!;).)*whereHas\\(\\s*'teachers'",
-        ];
+        return $this->unguardedStatements(
+            $this->appFiles(),
+            self::KEY_LOOKUP_PATTERNS,
+            self::KEY_LOOKUP_EXCEPTIONS,
+            ['Http/Controllers/HigherEducation', 'Services/HigherEducation', 'Actions/HigherEducation'],
+            true,
+        );
+    }
+
+    /**
+     * O verificador, puro (ficheiros entram como texto): cada instrução que casa um dos padrões e não
+     * tem `inSchool(` é um infrator, salvo se o ficheiro tiver uma exceção cujo excerto esteja nessa
+     * mesma instrução.
+     *
+     * @param  array<string, string>  $files  caminho relativo → conteúdo
+     * @param  list<string>  $patterns
+     * @param  array<string, array<string, string>>  $exceptions
+     * @param  list<string>  $skippedPrefixes
+     * @return list<string>
+     */
+    private function unguardedStatements(array $files, array $patterns, array $exceptions, array $skippedPrefixes, bool $stripComments): array
+    {
         $offenders = [];
 
-        foreach ($this->appFiles() as $path => $rawCode) {
-            $code = $this->withoutComments($rawCode);
-
-            if (isset(self::KEY_LOOKUP_EXCEPTIONS[$path]) || str_starts_with($path, 'Http/Controllers/HigherEducation') || str_starts_with($path, 'Services/HigherEducation') || str_starts_with($path, 'Actions/HigherEducation')) {
-                continue;
+        foreach ($files as $path => $rawCode) {
+            foreach ($skippedPrefixes as $prefix) {
+                if (str_starts_with($path, $prefix)) {
+                    continue 2;
+                }
             }
+
+            $code = $stripComments ? $this->withoutComments($rawCode) : $rawCode;
+            $allowed = array_map(fn (string $excerpt): string => $this->compact($excerpt), array_keys($exceptions[$path] ?? []));
 
             foreach ($patterns as $pattern) {
                 preg_match_all('/'.$pattern.'/s', $code, $matches, PREG_OFFSET_CAPTURE);
@@ -138,14 +170,28 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
                     $end = strpos($code, ';', $offset);
                     $statement = substr($code, $start, ($end === false ? strlen($code) : $end) - $start);
 
-                    if (! str_contains($statement, 'inSchool(')) {
-                        $offenders[$path.' @'.(substr_count($before, "\n") + 1)] = true;
+                    if (str_contains($statement, 'inSchool(')) {
+                        continue;
                     }
+
+                    $compactStatement = $this->compact($statement);
+                    foreach ($allowed as $excerpt) {
+                        if (str_contains($compactStatement, $excerpt)) {
+                            continue 2;
+                        }
+                    }
+
+                    $offenders[$path.' @'.(substr_count($before, "\n") + 1)] = true;
                 }
             }
         }
 
         return array_keys($offenders);
+    }
+
+    private function compact(string $code): string
+    {
+        return (string) preg_replace('/\s+/', '', $code);
     }
 
     private function withoutComments(string $code): string
@@ -172,8 +218,42 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
     {
         $files = $this->appFiles();
 
-        foreach ([...array_keys(self::GENERIC_RULE_EXCEPTIONS), ...array_keys(self::TAUGHT_BY_EXCEPTIONS)] as $path) {
+        foreach (array_keys(self::GENERIC_RULE_EXCEPTIONS) as $path) {
             $this->assertArrayHasKey($path, $files, "A exceção {$path} já não existe: retire-a.");
         }
+
+        foreach ([self::TAUGHT_BY_EXCEPTIONS, self::KEY_LOOKUP_EXCEPTIONS] as $exceptions) {
+            foreach ($exceptions as $path => $excerpts) {
+                $this->assertArrayHasKey($path, $files, "A exceção {$path} já não existe: retire-a.");
+
+                foreach (array_keys($excerpts) as $excerpt) {
+                    $this->assertStringContainsString($this->compact($excerpt), $this->compact($files[$path]), "A instrução isenta em {$path} já não existe: retire-a ou atualize o excerto.");
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function an_exception_covers_only_its_own_statement_not_a_new_one_in_the_same_file(): void
+    {
+        $importPath = 'Services/HigherEducation/StudentList/StudentListImport.php';
+        $shiftPath = 'Services/Lessons/ShiftLessonPlanning.php';
+        $files = $this->appFiles();
+        $exempted = [$importPath => $files[$importPath], $shiftPath => $files[$shiftPath]];
+
+        // O código real dos ficheiros isentos passa.
+        $this->assertSame([], $this->unguardedStatements($exempted, self::TAUGHT_BY_PATTERNS, self::TAUGHT_BY_EXCEPTIONS, [], false));
+        $this->assertSame([], $this->unguardedStatements($exempted, self::KEY_LOOKUP_PATTERNS, self::KEY_LOOKUP_EXCEPTIONS, [], true));
+
+        // Uma segunda instrução no mesmo ficheiro isento, sem inSchool(), é apanhada.
+        $withNewTaughtBy = [$importPath => $files[$importPath]."\n\$others = SchoolClass::query()->taughtBy(\$someone)->get();\n"];
+        $this->assertCount(1, $this->unguardedStatements($withNewTaughtBy, self::TAUGHT_BY_PATTERNS, self::TAUGHT_BY_EXCEPTIONS, [], false));
+
+        $withNewLookup = [$shiftPath => $files[$shiftPath]."\n\$other = SchoolClass::query()->findOrFail(\$request->integer('class'));\n"];
+        $this->assertCount(1, $this->unguardedStatements($withNewLookup, self::KEY_LOOKUP_PATTERNS, self::KEY_LOOKUP_EXCEPTIONS, [], true));
+
+        // E com inSchool() deixa de o ser.
+        $guarded = [$shiftPath => $files[$shiftPath]."\n\$other = SchoolClass::query()->inSchool()->findOrFail(\$request->integer('class'));\n"];
+        $this->assertSame([], $this->unguardedStatements($guarded, self::KEY_LOOKUP_PATTERNS, self::KEY_LOOKUP_EXCEPTIONS, [], true));
     }
 }
