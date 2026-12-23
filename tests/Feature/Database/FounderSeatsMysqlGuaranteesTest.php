@@ -3,12 +3,14 @@
 namespace Tests\Feature\Database;
 
 use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\AssertsMysqlRejection;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\TestCase;
 use Throwable;
 
@@ -41,7 +43,7 @@ use Throwable;
  */
 class FounderSeatsMysqlGuaranteesTest extends TestCase
 {
-    use AssertsMysqlRejection;
+    use AssertsMysqlRejection, KeepsScratchSchemaCurrent;
 
     private const DATABASE = 'lapis_founder_scratch';
 
@@ -194,7 +196,14 @@ class FounderSeatsMysqlGuaranteesTest extends TestCase
 
         DB::purge('founder_scratch');
 
-        if ($this->scratch()->getSchemaBuilder()->hasTable('founder_seats')) {
+        if ($this->scratch()->getSchemaBuilder()->hasTable('founder_seats') && $this->scratchSchemaIsCurrent($this->scratch())) {
+            return;
+        }
+
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
+        if ($this->scratch()->getSchemaBuilder()->hasTable('migrations')) {
+            $this->freshenScratchSchema('founder_scratch', 'FOUNDER_MYSQL_SCRATCH');
+
             return;
         }
 

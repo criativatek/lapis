@@ -6,6 +6,7 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Help\Ai\HelpAssistant;
+use App\Support\Navigation\HigherEducationContext;
 use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,6 +40,9 @@ use Illuminate\Http\Request;
  */
 class HelpAssistantController extends Controller
 {
+    /** O motivo da indisponibilidade no contexto do Ensino Superior (decisão de 23/12). */
+    public const HIGHER_EDUCATION_REASON = 'higher_education';
+
     public function __construct(protected HelpAssistant $assistant) {}
 
     public function store(Request $request): RedirectResponse
@@ -57,6 +61,13 @@ class HelpAssistantController extends Controller
 
         if ($user === null) {
             return $this->failed('Precisa de ter sessão iniciada para usar o Assistente Lapispro.');
+        }
+
+        // Decisão de 23/12: no contexto do Ensino Superior o assistente não existe — recusado
+        // AQUI, no servidor, antes de qualquer chamada a um fornecedor, mesmo com a IA ligada.
+        // O contexto é o do separador (cabeçalho `X-Lapis-Context`, ou o último da sessão).
+        if (app(HigherEducationContext::class)->isHigherEducationRequest($request)) {
+            return $this->failed(self::unavailableMessage(self::HIGHER_EDUCATION_REASON));
         }
 
         // Asked before the call so nobody is shown a button that can only fail
@@ -115,6 +126,7 @@ class HelpAssistantController extends Controller
     public static function unavailableMessage(?string $reason): string
     {
         return match ($reason) {
+            self::HIGHER_EDUCATION_REASON => 'O Assistente Lapispro não está disponível na área do Ensino Superior. Os artigos do Centro de Ajuda continuam disponíveis.',
             'plan' => 'O Assistente Lapispro não está incluído no plano desta organização. Os artigos do Centro de Ajuda continuam disponíveis.',
             'off' => 'O Assistente Lapispro não está ativado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.',
             default => 'O Assistente Lapispro não está configurado nesta instalação. Os artigos do Centro de Ajuda continuam disponíveis.',

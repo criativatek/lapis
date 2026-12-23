@@ -235,7 +235,7 @@ class LessonController extends Controller implements HasMiddleware
             $classes = SchoolClass::query()
                 ->where('academic_year_id', $year->getKey())
                 ->notArchived()
-                ->taughtBy($viewer)
+                ->taughtBy($viewer)->inSchool()
                 ->orderBy('id')
                 ->get();
             $inScope = $classes->contains(fn (SchoolClass $candidate): bool => (int) $candidate->getKey() === (int) $class->getKey());

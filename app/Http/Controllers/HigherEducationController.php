@@ -1,0 +1,268 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\HigherEducation\ConcludeImprovementRecords;
+use App\Actions\HigherEducation\RecordConsideredExamAttempt;
+use App\Actions\HigherEducation\SaveHigherEducationClassifications;
+use App\Actions\HigherEducation\SaveHigherEducationExamAttempt;
+use App\Actions\HigherEducation\SaveHigherEducationRegime;
+use App\Domain\HigherEducation\RegimeTemplate;
+use App\Http\Requests\HigherEducation\SaveClassificationsRequest;
+use App\Http\Requests\HigherEducation\SaveExamRequest;
+use App\Http\Requests\HigherEducation\SaveRegimeRequest;
+use App\Http\Requests\HigherEducation\StoreStudentRequest;
+use App\Http\Requests\HigherEducation\StoreUnitRequest;
+use App\Http\Requests\HigherEducation\StoreYearRequest;
+use App\Models\AcademicYear;
+use App\Models\AcademicYearStatus;
+use App\Models\EducationLevel;
+use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationRegime;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Services\ClassService;
+use App\Services\HigherEducation\HigherEducationUnitView;
+use App\Services\HigherEducation\HigherEducationYearsOverview;
+use App\Services\HigherEducation\StudentList\StudentListNormalizer;
+use App\Services\StudentEnrollmentService;
+use App\Services\SubjectCodeGenerator;
+use App\Support\Navigation\HigherEducationContext;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class HigherEducationController extends Controller
+{
+    public function index(Request $request, HigherEducationYearsOverview $overview, HigherEducationContext $context): Response
+    {
+        $years = $overview->for($request->user());
+
+        // «Unidades curriculares» é a vista do ano SELECIONADO: só esse ano, e não todos.
+        if ($request->query('vista') === 'unidades') {
+            $selected = $context->resolve($request, $context->years($request))['year'];
+
+            if ($selected !== null) {
+                $years = array_values(array_filter($years, fn (array $year): bool => $year['ulid'] === $selected->ulid));
+            }
+        }
+
+        return Inertia::render('higher-education/Index', [
+            'years' => $years,
+            'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
+            'canCreate' => Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
+            // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
+            'view' => match ($request->query('vista')) {
+                'unidades' => 'unidades',
+                'anos' => 'anos',
+                default => 'painel',
+            },
+        ]);
+    }
+
+    public function storeYear(StoreYearRequest $request): RedirectResponse
+    {
+        Gate::authorize('create', AcademicYear::class);
+
+        AcademicYear::create([
+            ...$request->validated(),
+            'education_level' => EducationLevel::Higher,
+            'country_code' => 'PT',
+            'status' => AcademicYear::query()->forHigherEducation()->exists() ? AcademicYearStatus::Draft : AcademicYearStatus::Active,
+        ]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Ano letivo do ensino superior criado.')]);
+
+        return to_route('higher-education.index');
+    }
+
+    public function storeUnit(StoreUnitRequest $request, ClassService $classes, SubjectCodeGenerator $codes): RedirectResponse
+    {
+        Gate::authorize('create', SchoolClass::class);
+
+        $year = AcademicYear::query()
+            ->where('ulid', $request->validated('academic_year'))
+            ->where('education_level', EducationLevel::Higher)
+            ->firstOrFail();
+        $subject = $this->findOrCreateSubject($request, $codes);
+
+        $class = $classes->create([
+            'academic_year_id' => $year->id,
+            'subject_id' => $subject->id,
+            'grade_level' => null,
+            'assessment_profile_version_id' => null,
+            'label' => $request->validated('label'),
+            'status' => 'preparation',
+        ], $request->user());
+
+        return to_route('higher-education.units.show', $class);
+    }
+
+    public function show(SchoolClass $class, HigherEducationUnitView $view): Response
+    {
+        $this->authorizeHigherClass($class, 'view');
+
+        return Inertia::render('higher-education/Unit', $view->propsFor($class));
+    }
+
+    public function saveRegime(SaveRegimeRequest $request, SchoolClass $class, SaveHigherEducationRegime $saveRegime): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $saveRegime->execute($class, $request->validated());
+
+        return back();
+    }
+
+    public function applyTemplate(Request $request, SchoolClass $class, SaveHigherEducationRegime $saveRegime): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'template' => ['sometimes', Rule::in(RegimeTemplate::keys())],
+            'replace' => ['sometimes', 'boolean'],
+            'revision' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $saveRegime->applyTemplate(
+            $class,
+            RegimeTemplate::attributes($validated['template'] ?? RegimeTemplate::TWO_EXAMS),
+            (bool) ($validated['replace'] ?? false),
+            $validated['revision'] ?? null,
+        );
+
+        return back();
+    }
+
+    public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service, StudentListNormalizer $normalizer): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        // A mesma normalização da importação por lista (espaços, NBSP e BOM nas pontas; sem distinguir maiúsculas).
+        $number = $normalizer->trim((string) $request->validated('number'));
+        $numberKey = $normalizer->numberKey($number);
+
+        // A verificação e a inscrição correm sob o mesmo bloqueio da UC que a importação por lista usa (regime e
+        // depois turma, pela mesma ordem): duas inscrições simultâneas, ou uma durante um lote, nunca duplicam o número.
+        DB::transaction(function () use ($class, $service, $normalizer, $number, $numberKey, $request): void {
+            HigherEducationRegime::lockForClassIfPresent($class);
+            SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
+
+            // O mesmo número já inscrito nesta UC é o mesmo estudante ou um conflito: nunca uma ficha nova.
+            if ($number !== '') {
+                $taken = $class->enrollments()->with('student.identity')->get()
+                    ->contains(fn ($enrollment): bool => $normalizer->numberKey($enrollment->student?->identity?->school_number) === $numberKey);
+                if ($taken) {
+                    throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use a ficha do estudante.', ['number' => $number])]);
+                }
+            }
+
+            $service->enrollNew($class, ['name' => $normalizer->trim((string) $request->validated('name')), 'school_number' => $number === '' ? null : $number]);
+        });
+
+        return back();
+    }
+
+    public function saveClassifications(SaveClassificationsRequest $request, SchoolClass $class, SaveHigherEducationClassifications $saveClassifications): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $saveClassifications->execute(
+            $class,
+            $request->validated('scores', []),
+            $request->validated('improvements', []),
+            $request->user(),
+            $request->validated('operation'),
+        );
+
+        return back();
+    }
+
+    public function storeExam(SaveExamRequest $request, SchoolClass $class, SaveHigherEducationExamAttempt $saveExamAttempt): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $enrollment = $class->enrollments()->where('ulid', $request->validated('enrollment'))->firstOrFail();
+        $saveExamAttempt->create($class, $enrollment, $request->safe()->except('enrollment'), $request->user());
+
+        return back();
+    }
+
+    public function updateExam(SaveExamRequest $request, HigherEducationExamAttempt $attempt, SaveHigherEducationExamAttempt $saveExamAttempt): RedirectResponse
+    {
+        $class = SchoolClass::query()->findOrFail($attempt->class_id);
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $saveExamAttempt->update($class, $attempt, $request->safe()->except('enrollment'), $request->user());
+
+        return back();
+    }
+
+    public function considerExamAttempt(Request $request, SchoolClass $class, RecordConsideredExamAttempt $record): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'enrollment' => ['required', 'string'],
+            'attempt' => ['required', 'string'],
+            'reason' => ['required', 'string', 'min:3', 'max:2000'],
+            'revision' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $enrollment = $class->enrollments()->where('ulid', $validated['enrollment'])->firstOrFail();
+        $attempt = HigherEducationExamAttempt::query()->where('class_id', $class->id)->where('ulid', $validated['attempt'])->firstOrFail();
+
+        $record->execute($class, $enrollment, $attempt, trim($validated['reason']), isset($validated['revision']) ? (int) $validated['revision'] : null, $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tentativa considerada registada.')]);
+
+        return back();
+    }
+
+    public function concludeImprovements(Request $request, SchoolClass $class, ConcludeImprovementRecords $conclude): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'operation' => ['required', 'ulid'],
+            'pending' => ['present', 'array', 'max:2000'],
+            'pending.*' => ['string'],
+            'fingerprint' => ['required', 'string', 'size:64'],
+        ]);
+
+        $count = $conclude->execute($class, array_values($validated['pending']), $validated['fingerprint'], $validated['operation'], $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{0} Nenhuma decisão em falta.|{1} Registado «sem acréscimo» para 1 estudante.|[2,*] Registado «sem acréscimo» para :count estudantes.', $count, ['count' => $count])]);
+
+        return back();
+    }
+
+    /**
+     * A disciplina da unidade: a que já existe com esse código, ou uma nova
+     * (que exige permissão para criar disciplinas).
+     */
+    private function findOrCreateSubject(StoreUnitRequest $request, SubjectCodeGenerator $codes): Subject
+    {
+        $code = $request->validated('code');
+        $subject = filled($code) ? Subject::query()->where('code', $code)->first() : null;
+
+        // Uma UC nunca reutiliza uma disciplina que a ESCOLA usa: renomear ou eliminar uma alteraria a outra.
+        $usedBySchool = $subject !== null && SchoolClass::query()->inSchool()->where('subject_id', $subject->getKey())->exists();
+
+        if ($subject !== null && ! $usedBySchool) {
+            return $subject;
+        }
+
+        Gate::authorize('create', Subject::class);
+
+        $assigned = (filled($code) && ! $usedBySchool) ? $code : $codes->for($request->validated('name'), null);
+
+        if ($usedBySchool) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('O código :code já é usado por uma disciplina da escola; foi atribuído o código :assigned.', ['code' => $code, 'assigned' => $assigned])]);
+        }
+
+        return Subject::create([
+            'name' => $request->validated('name'),
+            'code' => $assigned,
+        ]);
+    }
+
+    private function authorizeHigherClass(SchoolClass $class, string $ability): void
+    {
+        abort_unless($class->academicYear()->where('education_level', EducationLevel::Higher)->exists(), 404);
+        Gate::authorize($ability, $class);
+    }
+}

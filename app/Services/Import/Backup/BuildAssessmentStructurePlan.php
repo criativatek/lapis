@@ -133,7 +133,7 @@ class BuildAssessmentStructurePlan
                 ];
             }
 
-            $academicYear = $academicYearsByLabel->get($row['academic_year']);
+            $academicYear = YearReference::find($academicYearsByLabel, $row);
             $academicYearResolvable = $academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true);
 
             if (! $academicYearResolvable) {
@@ -475,7 +475,7 @@ class BuildAssessmentStructurePlan
                 ];
             }
 
-            $academicYear = $row['academic_year'] !== null ? $academicYearsByLabel->get($row['academic_year']) : null;
+            $academicYear = $row['academic_year'] !== null ? YearReference::find($academicYearsByLabel, $row) : null;
             $subject = $row['subject'] !== null ? $subjectsByName->get($row['subject']) : null;
             $academicYearResolvable = $row['academic_year'] === null || ($academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true));
             $subjectResolvable = $row['subject'] === null || ($subject !== null && in_array($subject['classification'], ['new', 'existing'], true));
