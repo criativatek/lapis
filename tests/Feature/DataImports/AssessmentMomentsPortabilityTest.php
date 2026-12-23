@@ -583,7 +583,9 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $import = $this->restore($file, $this->other);
         $this->assertSame(0, $this->counts($this->other)['moments']);
         $this->assertSame(0, $this->counts($this->other)['sheets']);
-        $this->assertTrue($import->canonical_snapshot['evaluation_sheets_omitted']);
+        // B-3 (0.332.1): the snapshot is erased once the restore is done; the flag lives on in the summary.
+        $this->assertNull($import->canonical_snapshot);
+        $this->assertTrue($import->summary['evaluation_sheets_omitted']);
         $this->assertGreaterThan(0, $this->inTenant($this->org($this->other), fn (): int => SchoolClass::query()->count()));
 
         $page = $this->actingAs($this->other)->withSession(['organization_id' => $this->org($this->other)->id])

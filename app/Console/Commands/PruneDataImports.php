@@ -22,7 +22,7 @@ use Illuminate\Support\Facades\Storage;
  * because this runs from the scheduler, where no tenant is ever resolved
  * (§16 of the lifecycle brief already documents why that matters here).
  *
- * THREE passes, and the third one is a net under the other two:
+ * FOUR passes, and the last two are nets under the first two:
  *
  *   1. an import still open past its `expires_at` — cancelled, file removed;
  *   2. an import already in a terminal state that is STILL holding a file
@@ -30,8 +30,21 @@ use Illuminate\Support\Facades\Storage;
  *      wizard's own delete failed; `Failed` used to get here always, because
  *      DataImportController::confirm() marked the row and walked away from
  *      the upload. Terminal history is not rewritten — only the file goes;
- *   3. a file on disk with no row pointing at it at all, old enough that no
+ *   3. a row still holding its parsed backup (`canonical_snapshot`) when it
+ *      no longer may: any terminal row, of any age — including every row
+ *      written before 0.332.1, when nothing ever erased it — and any open row
+ *      past its window whose file was already gone (passes 1–2 only look at
+ *      rows that still point at a file). An open one is cancelled with it;
+ *   4. a file on disk with no row pointing at it at all, old enough that no
  *      wizard could still be using it.
+ *
+ * THE SNAPSHOT'S LIFETIME (0.332.1). It exists so the preview and the restore
+ * can work without re-reading the upload, and for nothing else: an open
+ * session keeps it, encrypted, until it ends or its window
+ * (`retention.data_export_availability_hours`) passes; a session that ends
+ * erases it in the same write (ExecuteDataImport, DataImportController); and
+ * passes 1 and 3 erase whatever is left. Unlike the file, erasing a column
+ * cannot half-fail, so it never waits on the file's outcome.
  *
  * THE RULE, learned the hard way in production on 2026-08-30: never clear
  * `stored_path` before the file is confirmed gone. The pointer is the only
@@ -61,9 +74,10 @@ class PruneDataImports extends Command
 
         $cancelled = $this->cancelAbandonedImports($now);
         $swept = $this->sweepTerminalLeftovers($now);
+        $snapshots = $this->eraseLeftoverSnapshots($now);
         $orphans = $this->pruneOrphanFiles($now->copy()->subDay()->getTimestamp());
 
-        $this->info("{$cancelled} importação(ões) abandonada(s) encerrada(s); {$swept} ficheiro(s) residual(is) de importações terminadas removido(s); {$orphans} ficheiro(s) órfão(s) removido(s).");
+        $this->info("{$cancelled} importação(ões) abandonada(s) encerrada(s); {$swept} ficheiro(s) residual(is) de importações terminadas removido(s); {$snapshots} análise(s) de restauro apagada(s); {$orphans} ficheiro(s) órfão(s) removido(s).");
 
         if ($this->pruneFailed()) {
             $this->error("{$this->pruneFailures} operação(ões) de limpeza falhou/falharam — nada foi dado como removido sem prova. Ver o registo para o motivo.");
@@ -75,9 +89,11 @@ class PruneDataImports extends Command
     }
 
     /**
-     * Pass 1 — still open, past the window. The canonical snapshot stays: it
-     * is the record of what the backup said, and it is what makes deleting
-     * the file safe. Only the route back to the raw upload is closed.
+     * Pass 1 — still open, past the window. The session is cancelled, and
+     * both copies of the backup go: the upload and the parsed snapshot. Until
+     * 0.332.1 the snapshot stayed here as "the record of what the backup
+     * said"; that record is the summary, the fingerprint and the audit log —
+     * never a second, indefinite copy of every student's name.
      */
     protected function cancelAbandonedImports(CarbonInterface $now): int
     {
@@ -90,6 +106,7 @@ class PruneDataImports extends Command
 
             $import->forceFill([
                 'stored_path' => null,
+                'canonical_snapshot' => null,
                 'status' => DataImportStatus::Cancelled,
                 'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
             ])->save();
@@ -122,12 +139,69 @@ class PruneDataImports extends Command
                 continue;
             }
 
-            $import->forceFill(['stored_path' => null])->save();
+            $import->forceFill(['stored_path' => null, 'canonical_snapshot' => null])->save();
 
             $swept++;
         }
 
         return $swept;
+    }
+
+    /**
+     * Pass 3 — the parsed backup outliving its session. A terminal row loses
+     * it whatever its age (the window governs the file, not this); an open row
+     * loses it only past its window, and is cancelled with it — it can no
+     * longer be confirmed without one — unless pass 1 could not remove its
+     * file: then only the snapshot goes, and pass 1 closes it once the file is
+     * proven gone. A terminal row loses its snapshot even when its file would
+     * not delete. This pass never touches `stored_path`, so the pointer the
+     * next run needs is kept either way.
+     *
+     * Updated in place, without loading the rows: the snapshot is the
+     * largest value in the table and nothing here needs to read it.
+     */
+    protected function eraseLeftoverSnapshots(CarbonInterface $now): int
+    {
+        $final = array_map(
+            fn (DataImportStatus $status): string => $status->value,
+            array_values(array_filter(DataImportStatus::cases(), fn (DataImportStatus $status): bool => $status->isFinal())),
+        );
+        $open = array_map(
+            fn (DataImportStatus $status): string => $status->value,
+            array_values(array_filter(DataImportStatus::cases(), fn (DataImportStatus $status): bool => $status->isOpen())),
+        );
+
+        $erased = DataImport::query()
+            ->withoutGlobalScope('organization')
+            ->whereNotNull('canonical_snapshot')
+            ->whereIn('status', $final)
+            ->update(['canonical_snapshot' => null, 'updated_at' => $now]);
+
+        $openPastWindow = fn () => DataImport::query()
+            ->withoutGlobalScope('organization')
+            ->whereNotNull('canonical_snapshot')
+            ->whereIn('status', $open)
+            ->where(function ($query) use ($now) {
+                $query->where('expires_at', '<', $now)->orWhereNull('expires_at');
+            });
+
+        // No file left: nothing else will ever close it, so it is closed here.
+        $erased += $openPastWindow()->whereNull('stored_path')->update([
+            'canonical_snapshot' => null,
+            'status' => DataImportStatus::Cancelled->value,
+            'failure_reason' => __('Importação abandonada; a análise do ficheiro foi apagada.'),
+            'updated_at' => $now,
+        ]);
+
+        // A file pass 1 could not remove: the snapshot still goes (a stuck file is
+        // no reason to keep a second copy), the state and the pointer stay for the
+        // retry. Confirming it now is refused by ExecuteDataImport.
+        $erased += $openPastWindow()->whereNotNull('stored_path')->update([
+            'canonical_snapshot' => null,
+            'updated_at' => $now,
+        ]);
+
+        return $erased;
     }
 
     /**
