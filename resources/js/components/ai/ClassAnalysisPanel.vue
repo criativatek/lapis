@@ -38,7 +38,7 @@ type Analysis = {
 
 const props = withDefaults(
     defineProps<{
-        ai: { available: boolean; reason: string | null };
+        ai: { available: boolean; reason: string | null; has_enough_evidence?: boolean };
         classUlid: string;
         /** The period the page is showing, so the reading is of what is on screen. */
         periodUlid?: string | null;
@@ -80,8 +80,15 @@ const unavailableMessage = computed(() => {
 
 const hasAnalysis = computed(() => analysis.value !== null);
 
+/**
+ * The floor the server applies before any call (`ClassAnalyst::hasEnoughEvidence`):
+ * without it the button is not offered. A page without the flag keeps the button —
+ * the server refuses on its own either way.
+ */
+const enoughEvidence = computed(() => props.ai.has_enough_evidence !== false);
+
 function run(): void {
-    if (!props.ai.available || analysing.value) {
+    if (!props.ai.available || !enoughEvidence.value || analysing.value) {
         return;
     }
 
@@ -122,7 +129,7 @@ function run(): void {
             </div>
 
             <button
-                v-if="ai.available"
+                v-if="ai.available && enoughEvidence"
                 type="button"
                 :disabled="analysing"
                 class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50"
@@ -138,6 +145,15 @@ function run(): void {
             class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"
         >
             {{ unavailableMessage }}
+        </p>
+
+        <p
+            v-else-if="!enoughEvidence && !analysis"
+            class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"
+            data-test="ai-too-little-evidence"
+        >
+            Ainda não há resultados suficientes neste período para uma análise — são necessários pelo menos 3 alunos
+            com resultado.
         </p>
 
         <div aria-live="polite" :aria-busy="analysing">

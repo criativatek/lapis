@@ -215,11 +215,7 @@ Ana;1
         $ignored = '/^(sessions|cache|cache_locks|jobs|job_batches|failed_jobs|migrations|usage_.*|audit_.*|password_reset_tokens)$/';
         $snapshot = [];
 
-        // Só as tabelas desta base de dados: num servidor MySQL com várias bases,
-        // `getTables()` sem schema também lista as das outras.
-        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
-
-        foreach (Schema::getTableListing($schema, false) as $table) {
+        foreach (Schema::getTableListing($this->currentSchema(), false) as $table) {
             $table = (string) preg_replace('/^.*\./', '', $table);
 
             if (preg_match($ignored, $table) === 1 || ! Schema::hasColumn($table, 'id')) {

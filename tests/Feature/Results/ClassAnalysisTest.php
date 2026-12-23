@@ -4,6 +4,8 @@ namespace Tests\Feature\Results;
 
 use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
+use App\Models\CohortUniverse;
+use App\Models\Domain;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -16,6 +18,8 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\Ai\ClassAnalyst;
+use App\Services\Assessment\Ai\ResultsAnalyst;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -170,7 +174,8 @@ class ClassAnalysisTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('results/Statistics')
                 ->where('ai.available', true)
-                ->where('ai.reason', null));
+                ->where('ai.reason', null)
+                ->where('ai.has_enough_evidence', true));
 
         // Opening the page must never spend money.
         $this->assertSame([], $engine->received);
@@ -607,5 +612,233 @@ class ClassAnalysisTest extends TestCase
         // «O Aluno A» não pode virar «O Marta Tomás»: o artigo sai com o
         // pseudónimo, e ninguém infere género nenhum a partir de um nome (§42).
         $this->assertDoesNotMatchRegularExpression('/\bO \p{Lu}/u', (string) $analysis['summary']);
+    }
+
+    /**
+     * THE SAME FLOOR AS THE RESULTS READING. With fewer than three students with
+     * a result, the class average is (nearly) one student's result: nothing is
+     * sent, the teacher is told why, and the button does not promise a retry.
+     */
+    #[Test]
+    public function fewer_than_three_students_with_a_result_send_nothing_to_the_engine(): void
+    {
+        $engine = $this->analysing();
+        $real = app(BuildClassStatistics::class);
+        $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real): void {
+            $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real): array {
+                $statistics = $real->for(...$arguments);
+                $statistics['summary']['students_with_result'] = 2;
+
+                return $statistics;
+            });
+        });
+
+        $this->actingAs($this->teacher)
+            ->from($this->statisticsUrl())
+            ->post($this->url())
+            ->assertRedirect($this->statisticsUrl())
+            ->assertSessionHas('aiAnalysisError', fn (array $error): bool => str_contains($error['message'], 'pelo menos 3 alunos com resultado')
+                && $error['retryable'] === false);
+
+        $this->assertNull($engine->lastRequest());
+        $this->assertSame(0, AiUsageEvent::query()->count());
+    }
+
+    /**
+     * The page asks the same floor the server applies, so the button is not offered
+     * for a reading that would only be refused (presentation; the server still asks).
+     */
+    #[Test]
+    public function below_the_floor_the_statistics_page_does_not_offer_the_analysis(): void
+    {
+        $engine = $this->analysing();
+        $real = app(BuildClassStatistics::class);
+        $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real): void {
+            $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real): array {
+                $statistics = $real->for(...$arguments);
+                $statistics['summary']['students_with_result'] = 2;
+
+                return $statistics;
+            });
+        });
+
+        $this->actingAs($this->teacher)
+            ->get($this->statisticsUrl())
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.available', true)->where('ai.has_enough_evidence', false));
+
+        $this->assertSame([], $engine->received);
+    }
+
+    /**
+     * Statistics as the real read model builds them, with what the floor reads
+     * overridden per universe, and every build counted.
+     *
+     * @param  array<string, int>  $studentsByUniverse  `CohortUniverse` value → students with a result
+     * @param  array<string, int>  $builds  filled with how many times each universe was built
+     */
+    private function statisticsWith(array $studentsByUniverse, array &$builds, bool $withoutPeriod = false): void
+    {
+        $real = app(BuildClassStatistics::class);
+        $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real, $studentsByUniverse, &$builds, $withoutPeriod): void {
+            $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real, $studentsByUniverse, &$builds, $withoutPeriod): array {
+                $universe = (collect($arguments)->first(fn (mixed $argument): bool => $argument instanceof CohortUniverse) ?? CohortUniverse::AttendingOnly)->value;
+                $builds[$universe] = ($builds[$universe] ?? 0) + 1;
+                $statistics = $real->for(...$arguments);
+                $statistics['summary']['students_with_result'] = $studentsByUniverse[$universe] ?? 0;
+
+                if ($withoutPeriod) {
+                    $statistics['selected_period'] = null;
+                }
+
+                return $statistics;
+            });
+        });
+    }
+
+    #[Test]
+    public function exactly_three_students_with_a_result_is_enough_for_the_page_to_offer_the_analysis(): void
+    {
+        $this->analysing();
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 3], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl())->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', true));
+
+        // The default universe is the one the analysis reads: built once, not twice.
+        $this->assertSame([CohortUniverse::AttendingOnly->value => 1], $builds);
+    }
+
+    #[Test]
+    public function without_a_selected_period_the_page_does_not_offer_the_analysis(): void
+    {
+        $this->analysing();
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 10], $builds, withoutPeriod: true);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl())->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', false));
+    }
+
+    #[Test]
+    public function in_another_universe_the_floor_is_asked_of_the_universe_the_analysis_reads(): void
+    {
+        $this->analysing();
+        $builds = [];
+        // On screen, all the class's students give 5; the analysis reads only those attending, who give 2.
+        $this->statisticsWith([CohortUniverse::AllClassStudents->value => 5, CohortUniverse::AttendingOnly->value => 2], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl().'?universo='.CohortUniverse::AllClassStudents->value)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', false));
+
+        $this->assertSame(1, $builds[CohortUniverse::AllClassStudents->value] ?? 0);
+        $this->assertSame(1, $builds[CohortUniverse::AttendingOnly->value] ?? 0);
+    }
+
+    #[Test]
+    public function with_the_analysis_unavailable_no_second_set_of_statistics_is_built(): void
+    {
+        config(['lapis.ai.driver' => null]);
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AllClassStudents->value => 5, CohortUniverse::AttendingOnly->value => 5], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl().'?universo='.CohortUniverse::AllClassStudents->value)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.available', false)->where('ai.has_enough_evidence', false));
+
+        $this->assertSame([CohortUniverse::AllClassStudents->value => 1], $builds);
+    }
+
+    #[Test]
+    public function the_service_refuses_below_the_floor_whatever_the_caller(): void
+    {
+        $engine = $this->analysing();
+        $statistics = $this->asTenant(fn (): array => app(BuildClassStatistics::class)->for($this->schoolClass()));
+        $statistics['summary']['students_with_result'] = 1;
+
+        $this->assertFalse(app(ClassAnalyst::class)->hasEnoughEvidence($statistics));
+
+        try {
+            $this->asTenant(fn () => app(ClassAnalyst::class)->analyse($this->schoolClass(), $statistics, $this->teacher));
+            $this->fail('A reading below the floor reached the engine.');
+        } catch (AiRequestFailed) {
+            $this->assertNull($engine->lastRequest());
+        }
+
+        $statistics['summary']['students_with_result'] = ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT;
+        $this->assertTrue(app(ClassAnalyst::class)->hasEnoughEvidence($statistics));
+    }
+
+    /**
+     * A subject name that is not a standard designation does not travel, and
+     * nothing says it was left out: «Apoio tutorial específico» and «Escrita
+     * criativa» produce the same request.
+     */
+    #[Test]
+    public function a_free_subject_name_never_reaches_the_engine_and_two_names_give_the_same_request(): void
+    {
+        $engine = $this->analysing();
+        $sent = [];
+
+        foreach (['Apoio tutorial específico', 'Escrita criativa'] as $name) {
+            $this->asTenant(fn () => $this->schoolClass()->subject->update(['name' => $name]));
+
+            $this->actingAs($this->teacher)->from($this->statisticsUrl())->post($this->url());
+
+            $content = (string) $engine->lastRequest()?->content;
+            $this->assertStringNotContainsString($name, $content);
+            $this->assertStringNotContainsString('Disciplina:', $content);
+            $sent[] = $content;
+            RateLimiter::clear(AiCapability::PedagogicalAnalysis->rateLimiterKey().':user:'.$this->teacher->getKey());
+            RateLimiter::clear(AiCapability::PedagogicalAnalysis->rateLimiterKey().':organization:'.$this->organization->getKey());
+        }
+
+        $this->assertSame($sent[0], $sent[1]);
+    }
+
+    #[Test]
+    public function a_standard_subject_name_still_travels(): void
+    {
+        $engine = $this->analysing();
+        $this->asTenant(fn () => $this->schoolClass()->subject->update(['name' => 'matematica']));
+
+        $this->actingAs($this->teacher)->from($this->statisticsUrl())->post($this->url());
+
+        $this->assertStringContainsString('Disciplina: Matemática', (string) $engine->lastRequest()?->content);
+    }
+
+    /**
+     * «Domínio N» na análise dos Resultados, ponta a ponta: um domínio da turma
+     * com nome livre não segue, e dois nomes livres diferentes dão o mesmo pedido.
+     */
+    #[Test]
+    public function the_results_reading_sends_the_same_request_whatever_a_free_domain_name_says(): void
+    {
+        $this->grant(AiCapability::Assessment);
+        $engine = $this->engine()->willReturn("SINTESE: Leitura.\nPADROES: - Um.\nATENCAO: - Dois.\nSUGESTOES: - Três.");
+        $resultsUrl = '/classes/'.$this->schoolClass()->ulid.'/results';
+        $analyse = fn () => $this->actingAs($this->teacher)->from($resultsUrl)->post($resultsUrl.'/analise-ia');
+
+        $analyse();
+        $first = (string) $engine->lastRequest()?->content;
+        $domain = $this->asTenant(fn (): ?Domain => Domain::query()->get()->first(fn (Domain $domain): bool => str_contains($first, $domain->name)));
+        $this->assertNotNull($domain, 'A standard domain name of the class travels as written.');
+
+        $sent = [];
+
+        foreach (['Apoio psicopedagógico', 'Escrita criativa'] as $name) {
+            $this->asTenant(fn () => $domain->update(['name' => $name]));
+            RateLimiter::clear(AiCapability::Assessment->rateLimiterKey().':user:'.$this->teacher->getKey());
+            RateLimiter::clear(AiCapability::Assessment->rateLimiterKey().':organization:'.$this->organization->getKey());
+
+            $analyse();
+
+            $content = (string) $engine->lastRequest()?->content;
+            $this->assertStringNotContainsString($name, $content);
+            $this->assertStringContainsString('Domínio 1', $content);
+            $sent[] = $content;
+        }
+
+        $this->assertSame($sent[0], $sent[1]);
     }
 }

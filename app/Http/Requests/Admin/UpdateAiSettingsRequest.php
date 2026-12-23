@@ -112,7 +112,10 @@ class UpdateAiSettingsRequest extends FormRequest
     public function after(AiModelCatalog $catalog): array
     {
         return [function (Validator $validator) use ($catalog): void {
-            if ($validator->errors()->hasAny(['ai_provider', 'ai_model', 'ai_enabled'])) {
+            // Any error at all, not only on these three fields: the confirmation below is a
+            // consultation of the vendor, and a request that is going to be refused anyway
+            // (a timeout out of range, a malformed quota) has no reason to make it.
+            if ($validator->errors()->isNotEmpty()) {
                 return;
             }
 
@@ -137,7 +140,7 @@ class UpdateAiSettingsRequest extends FormRequest
                 } elseif ($enabled && $settings?->ai_enabled !== true) {
                     $baseline = (string) ($storedModel ?? config('lapis.ai.environment_model', config('lapis.ai.model')));
 
-                    if (! $catalog->isAnthropicId($baseline) || ! $catalog->for('anthropic', refresh: true)->has($baseline)) {
+                    if (! $catalog->isAnthropicId($baseline) || ! $catalog->enabling(fn () => $catalog->for('anthropic', refresh: true))->has($baseline)) {
                         $validator->errors()->add('ai_model_mode', 'Confirme primeiro um modelo Anthropic no catálogo antes de ativar a IA em modo automático.');
                     }
                 }
@@ -164,7 +167,9 @@ class UpdateAiSettingsRequest extends FormRequest
                 return;
             }
 
-            $list = $catalog->for($provider, refresh: true);
+            // The request is turning the engine on: the stored switch is still
+            // off, and this is the consultation that confirms the model.
+            $list = $catalog->enabling(fn () => $catalog->for($provider, refresh: true));
             $wellFormed = $provider !== 'anthropic' || $catalog->isAnthropicId($model);
 
             if (! $list->isAvailable()) {

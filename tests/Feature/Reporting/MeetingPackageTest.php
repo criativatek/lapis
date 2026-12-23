@@ -21,6 +21,8 @@ use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -254,6 +256,59 @@ class MeetingPackageTest extends TestCase
         $baseGrid = $grid->baseResponse;
         $this->assertInstanceOf(BinaryFileResponse::class, $baseGrid);
         $this->assertSame($this->cells((string) file_get_contents($baseGrid->getFile()->getPathname())), $this->cells($this->entry($package['files'], '3-01')));
+    }
+
+    /**
+     * O «Valor na escala» da Pauta do pacote é um NÚMERO REAL DO EXCEL (0.328.0),
+     * com três casas decimais na forma — e uma célula sem valor fica vazia, nunca
+     * zero. O mesmo escritor da Pauta atual: o pacote não tem uma cópia sua.
+     */
+    #[Test]
+    public function the_scale_value_in_the_package_pauta_is_a_real_excel_number(): void
+    {
+        $this->subscribe('base');
+        $bytes = $this->entry($this->download()['files'], '1-01-pauta');
+
+        $path = (string) tempnam(sys_get_temp_dir(), 'lapis-test-');
+        file_put_contents($path, $bytes);
+
+        try {
+            $book = IOFactory::load($path);
+        } finally {
+            @unlink($path);
+        }
+
+        $sheet = $book->getActiveSheet();
+        $header = null;
+
+        foreach ($sheet->getCoordinates() as $coordinate) {
+            if ($sheet->getCell($coordinate)->getValue() === 'Valor na escala') {
+                $header = $coordinate;
+
+                break;
+            }
+        }
+
+        $this->assertNotNull($header, 'a Pauta do pacote tem a coluna «Valor na escala»');
+        [$column, $headerRow] = Coordinate::coordinateFromString($header);
+
+        $numbers = 0;
+
+        for ($row = (int) $headerRow + 1; $sheet->getCell("B{$row}")->getValue() !== null; $row++) {
+            $cell = $sheet->getCell("{$column}{$row}");
+
+            if ($cell->getValue() === null) {
+                continue;
+            }
+
+            $this->assertSame(DataType::TYPE_NUMERIC, $cell->getDataType(), "{$column}{$row}");
+            $this->assertSame('0.000', $sheet->getStyle("{$column}{$row}")->getNumberFormat()->getFormatCode(), "{$column}{$row}");
+            $numbers++;
+        }
+
+        $this->assertGreaterThan(0, $numbers, 'os dados de demonstração têm valores na escala');
+
+        $book->disconnectWorksheets();
     }
 
     #[Test]

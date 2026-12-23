@@ -149,4 +149,30 @@ describe('Seletor do modelo de IA', () => {
         expect(wrapper.find('[data-test="model-input"]').exists()).toBe(true);
         expect(wrapper.find('[data-test="model-refresh"]').exists()).toBe(false);
     });
+
+    it('com a IA desativada mostra o motivo e não deixa atualizar junto do fornecedor', async () => {
+        const reason = 'A atualização da lista de modelos junto do fornecedor está indisponível: a IA está desativada.';
+        const fetch = answering({ status: 'ok', models: claude, message: reason, suspended: true });
+        const wrapper = await picker();
+
+        expect(wrapper.find('[data-test="model-list-message"]').text()).toContain('a IA está desativada');
+        expect(wrapper.find('option[value="claude-sonnet-5-5"]').exists()).toBe(true);
+
+        const refresh = wrapper.find('[data-test="model-refresh"]');
+        expect(refresh.attributes('disabled')).toBeDefined();
+
+        await refresh.trigger('click');
+        await flushPromises();
+
+        expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('com a IA desativada e sem lista guardada, pede o nome à mão e explica porquê', async () => {
+        answering({ status: 'suspended', models: [], message: 'A IA está desativada.', suspended: true });
+        const wrapper = await picker();
+
+        expect(wrapper.find('[data-test="model-input"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="model-list-message"]').text()).toContain('desativada');
+        expect(wrapper.find('[data-test="model-refresh"]').attributes('disabled')).toBeDefined();
+    });
 });

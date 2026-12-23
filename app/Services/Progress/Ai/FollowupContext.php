@@ -3,9 +3,10 @@
 namespace App\Services\Progress\Ai;
 
 use App\Support\Privacy\AiContext;
-use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SubjectLabels;
 
 /**
  * The minimum a synthesis of one student's Evolução needs, expressed as an
@@ -45,10 +46,22 @@ use App\Support\Privacy\Pseudonyms;
  *                            health or special-education information. Each
  *                            catalogue item is classified once, explicitly, in
  *                            `MeasureDisclosure`: either reduced to one of five
- *                            generic families, or withheld and counted as «não
- *                            designado». Counts of «Apoio» and «Contacto»
- *                            records go the same way. Nothing here reads a
- *                            designation from the measure.
+ *                            generic families, or WITHHELD ENTIRELY — no line,
+ *                            no count, no date, no state, no effectiveness, and
+ *                            no total that includes it. Counts of «Apoio» and
+ *                            «Contacto» records go the same way. Nothing here
+ *                            reads a designation from the measure.
+ *
+ *   withheld measures        The student's interventions are filtered by
+ *                            `MeasureDisclosure::authorisedInterventions()`
+ *                            BEFORE anything else is done with them: before the
+ *                            totals, before the pending-review count, before
+ *                            the limit of `MAX_INTERVENTION_ROWS` and before
+ *                            serialisation. A withheld measure therefore cannot
+ *                            be seen, cannot be recovered by subtraction and
+ *                            cannot take the place of one that may be sent. A
+ *                            student with withheld measures produces the same
+ *                            request as one with only the authorised ones.
  *
  *   every identifier         Name, class number, enrolment ulid, student ulid,
  *                            process number, photo URL, dates of enrolment.
@@ -76,8 +89,8 @@ final class FollowupContext
 
     /**
      * @param  array<string, mixed>  $progress  exactly what `BuildStudentProgress::for()` returned.
-     * @param  list<array<string, mixed>>  $factualAlerts  the panel's own deterministic attention sentences.
-     * @param  list<array<string, mixed>>  $strengths  the panel's own deterministic progress sentences.
+     * @param  list<array<string, mixed>>  $factualAlerts  the attention sentences FOR THE ENGINE (`BuildStudentFactualAlerts::forAi()`), never the panel's own list.
+     * @param  list<array<string, mixed>>  $strengths  the progress sentences FOR THE ENGINE (`BuildStudentStrengths::forAi()`), never the panel's own list.
      * @param  string  $subject  read off the class model, never off a label in the payload.
      * @param  string|null  $gradeLevel  the year of schooling, when the class records one.
      */
@@ -87,7 +100,12 @@ final class FollowupContext
         array $strengths,
         string $subject,
         ?string $gradeLevel,
+        ?DomainLabels $domainLabels = null,
     ): AiContext {
+        // ONE INSTANCE PER REQUEST: the same domain gets the same reference in the
+        // domain lines, in the intervention lines and in the fact sentences. The
+        // caller that built those sentences passes the instance it used.
+        $domainLabels ??= self::domainLabelsFor($progress);
         $studentName = self::studentName($progress);
 
         // OS NOMES VOLTAM CURTOS — primeiro e último (§40). Uma análise que
@@ -105,7 +123,7 @@ final class FollowupContext
         $selectedPeriod = is_array($progress['selectedPeriod'] ?? null) ? $progress['selectedPeriod'] : null;
 
         $context
-            ->add('Disciplina', $subject)
+            ->add('Disciplina', SubjectLabels::forAi($subject))
             ->add('Ano de escolaridade', $gradeLevel)
             ->add('Período em análise', $selectedPeriod === null ? null : self::scalar($selectedPeriod['label'] ?? null))
             ->add('Leitura principal', self::scalar($reading['label'] ?? null))
@@ -119,9 +137,9 @@ final class FollowupContext
         self::addSinceLast($context, $progress['sinceLast'] ?? null);
         self::addClassComparison($context, $progress['classComparison'] ?? null);
         self::addSelfAssessment($context, $progress['selfAssessments'] ?? null);
-        self::addDomains($context, $progress['domains'] ?? null, $pseudonyms);
+        self::addDomains($context, $progress['domains'] ?? null, $domainLabels);
         self::addRecords($context, $progress['records'] ?? null);
-        self::addInterventions($context, $progress['interventions'] ?? null, $pseudonyms);
+        self::addInterventions($context, $progress['interventions'] ?? null, $domainLabels);
         self::addSentences($context, 'Facto assinalado pelo sistema', $factualAlerts);
         self::addSentences($context, 'Ponto positivo assinalado pelo sistema', $strengths);
 
@@ -129,20 +147,20 @@ final class FollowupContext
     }
 
     /**
-     * A name a teacher gave to a domain, as a label that may travel.
+     * The domain references of one request, numbered in the order the panel
+     * lists the domains. `DomainLabels` holds the single rule: a standard
+     * designation travels as it is, any other name as «Domínio N».
      *
-     * A DOMAIN'S NAME IS TEACHER-AUTHORED TEXT. It is almost always a curricular
-     * word («Leitura», «Cálculo»), and `add()` pseudonymises the student's own
-     * name in it, but nothing stops a teacher from titling a domain with a
-     * person or a situation. `FreeTextGuard::cleanLabel()` takes common names
-     * out and refuses a special category, and a refused label is replaced by a
-     * fixed sentence rather than sent.
+     * @param  array<string, mixed>  $progress
      */
-    private static function label(mixed $name, Pseudonyms $pseudonyms): string
+    public static function domainLabelsFor(array $progress): DomainLabels
     {
-        $text = self::scalar($name);
+        $rows = is_array($progress['domains']['rows'] ?? null) ? $progress['domains']['rows'] : [];
 
-        return (new FreeTextGuard)->cleanLabel($text, $pseudonyms) ?? 'domínio sem designação enviada';
+        return DomainLabels::forNames(array_map(
+            fn (mixed $row): mixed => is_array($row) ? ($row['name'] ?? null) : null,
+            DomainLabels::inStableOrder($rows),
+        ));
     }
 
     /**
@@ -252,7 +270,7 @@ final class FollowupContext
         }
     }
 
-    private static function addDomains(AiContext $context, mixed $domains, Pseudonyms $pseudonyms): void
+    private static function addDomains(AiContext $context, mixed $domains, DomainLabels $domainLabels): void
     {
         if (! is_array($domains) || ! is_array($domains['rows'] ?? null)) {
             return;
@@ -260,16 +278,15 @@ final class FollowupContext
 
         $lines = [];
 
-        foreach (array_slice($domains['rows'], 0, self::MAX_DOMAIN_ROWS) as $row) {
+        foreach (array_slice(DomainLabels::inStableOrder($domains['rows']), 0, self::MAX_DOMAIN_ROWS) as $row) {
             if (! is_array($row)) {
                 continue;
             }
 
-            // The domain's NAME, which a teacher wrote and which is what makes
-            // the reading legible — and which, being teacher-authored, is
-            // exactly the kind of field that could contain somebody's name. It
-            // goes through `add()` like everything else.
-            $line = self::label($row['name'] ?? null, $pseudonyms)
+            // The domain's NAME is teacher-authored and may carry anybody or
+            // anything: it travels only when it is a standard designation, and
+            // as a neutral reference otherwise (`DomainLabels`).
+            $line = $domainLabels->label(self::scalar($row['name'] ?? null))
                 .': '.(self::figure($row['weighted_average'] ?? null) ?? 'sem resultado');
 
             $mention = self::nullableScalar($row['mention'] ?? null);
@@ -359,56 +376,50 @@ final class FollowupContext
     /**
      * Interventions as STATES AND CATEGORIES, never as objectives.
      *
-     * AND THE CATEGORY IS GENERALISED OR WITHHELD. A measure's designation is
-     * information about the child — «Apoio psicopedagógico», «Adaptação
-     * curricular significativa» say that there is a need — so what travels as
-     * the type is one of five generic families, or «não designado»
-     * (`MeasureDisclosure`). The count of interventions, their state, domain,
-     * month of start, recorded effectiveness and number of reviews are the
-     * strictly necessary indicators and stay.
+     * ONLY THE INTERVENTIONS `MeasureDisclosure` AUTHORISES ARE EVER LOOKED AT.
+     * A measure's designation is information about the child — «Apoio
+     * psicopedagógico», «Adaptação curricular significativa» say that there is a
+     * need — and so is the fact that such a measure exists, when it began, how
+     * it went and whether it awaits review. The withheld ones are therefore
+     * removed FIRST, and the total, the pending-review count and the limit of
+     * rows are worked out from what is left: «Intervenções registadas» is the
+     * number of rows that may be sent, never the number the student has. What
+     * travels for each is one of five generic families, the domain, the state,
+     * the month of start, the recorded effectiveness and the number of reviews.
      *
-     * `objective`, `description` and `motive` are free text a teacher wrote
-     * about why a measure exists, and a measure exists for reasons that are
-     * frequently a needs or a health statement. What a reading needs is that a
-     * measure is in place, in which domain, since when, and what its recorded
-     * effectiveness is — all of which are structured fields.
+     * `title`, `objective`, `description` and `motive` are free text a teacher
+     * wrote about why a measure exists, and a measure exists for reasons that are
+     * frequently a needs or a health statement. They are not read here at all.
+     * The domain's name is the one teacher-authored label on a line, and it goes
+     * through `DomainLabels`.
      */
-    private static function addInterventions(AiContext $context, mixed $interventions, Pseudonyms $pseudonyms): void
+    private static function addInterventions(AiContext $context, mixed $interventions, DomainLabels $domainLabels): void
     {
         if (! is_array($interventions)) {
             return;
         }
 
-        $context
-            ->add('Intervenções registadas', self::nullableScalar($interventions['total'] ?? null))
-            ->add('Intervenções à espera de revisão', self::nullableScalar($interventions['needing_review'] ?? null));
+        $interventions = MeasureDisclosure::authorisedInterventions($interventions);
 
-        if (! is_array($interventions['rows'] ?? null)) {
-            return;
-        }
+        $context
+            ->add('Intervenções registadas', (string) $interventions['total'])
+            ->add('Intervenções à espera de revisão', (string) $interventions['needing_review']);
 
         $lines = [];
 
         foreach (array_slice($interventions['rows'], 0, self::MAX_INTERVENTION_ROWS) as $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-
             $parts = [];
 
-            // THE TYPE IS DECIDED FROM THE CODES, NEVER FROM THE LABEL. A generalised
-            // family («Apoio pedagógico») or nothing («não designado»):
-            // `MeasureDisclosure` is the one place that says which, and it
-            // withholds every selective or additional measure, every
-            // psychological one and every adaptation of the assessment process.
+            // THE TYPE IS DECIDED FROM THE CODES, NEVER FROM THE LABEL, and a row
+            // that has none to give has already been removed above.
             $type = MeasureDisclosure::forIntervention($row);
-            $domain = is_string($row['domain'] ?? null) ? self::label($row['domain'], $pseudonyms) : null;
+            $domain = is_string($row['domain'] ?? null) ? $domainLabels->label($row['domain']) : null;
             $status = self::nullableScalar($row['status'] ?? null);
             $effectiveness = self::nullableScalar($row['effectiveness'] ?? null);
             $startedOn = self::nullableScalar($row['started_on'] ?? null);
             $followups = self::nullableScalar($row['followup_count'] ?? null);
 
-            $parts[] = 'tipo '.($type ?? 'não designado');
+            $parts[] = 'tipo '.$type;
             $parts[] = 'domínio '.($domain ?? 'não específico');
             $parts[] = 'estado '.($status ?? 'não indicado');
 
@@ -437,13 +448,17 @@ final class FollowupContext
     /**
      * The panel's own deterministic sentences, forwarded as facts.
      *
-     * COMPOSED BY THIS APPLICATION, NOT BY A TEACHER. `BuildStudentFactualAlerts`
-     * and `BuildStudentStrengths` build every one of these from counts and
-     * states, using their own fixed wording — so forwarding them sends no free
-     * text, and sends exactly the facts the teacher is looking at above the
-     * panel this reading appears in. That is what makes «distinguir facto de
-     * interpretação» real: the model is handed the facts, and what it adds is
-     * labelled as the addition.
+     * COMPOSED BY THIS APPLICATION FROM FIXED WORDING, BUT NOT FROM THE PANEL'S
+     * OWN LIST. The caller passes the sentences built by `forAi()` on
+     * `BuildStudentFactualAlerts` and `BuildStudentStrengths`: the same counts
+     * and wording as the panel for everything that does not concern a measure,
+     * and, for what does, only what the authorised interventions say — no title,
+     * no designation, no count that includes a withheld measure. The panel's own
+     * `for()` carries the title of an intervention in a «ponto positivo» and is
+     * never to be passed here. What the sentences may still carry is a domain's
+     * name, a teacher-authored label, which is why the whole payload is
+     * pseudonymised and sanitised on the way out; «sem texto livre» is true of
+     * the intervention lines, not of every word of every sentence.
      *
      * @param  list<array<string, mixed>>  $sentences
      */

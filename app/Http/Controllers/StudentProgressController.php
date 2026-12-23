@@ -800,7 +800,8 @@ class StudentProgressController extends Controller
         // they are never sent; and the designation of its catalogue type is
         // information about the child («Apoio psicopedagógico»), so it is
         // generalised or withheld by `MeasureDisclosure` — which also decides
-        // from the codes, never the label. A withheld row is only counted.
+        // from the codes, never the label. A withheld row is left out of the
+        // request altogether, and is counted nowhere.
         $domainRows = array_values(array_filter(
             (array) ($progress['interventions']['rows'] ?? []),
             fn (array $row): bool => ($row['domain'] ?? null) === $domain['name'],
@@ -808,7 +809,6 @@ class StudentProgressController extends Controller
 
         $disclosure = MeasureDisclosure::summarise($domainRows);
         $existingStrategyTypes = $disclosure['labels'];
-        $withheldCount = $disclosure['withheld'];
 
         try {
             $suggestions = $this->suggester->suggest(
@@ -816,7 +816,6 @@ class StudentProgressController extends Controller
                 purpose: $purpose,
                 factualPattern: $this->factualPattern($domain, $purpose),
                 existingStrategyTypes: $existingStrategyTypes,
-                withheldCount: $withheldCount,
                 teacherObjective: $teacherObjective,
                 classNames: $this->classNames($class),
                 author: $this->user(),
@@ -941,19 +940,20 @@ class StudentProgressController extends Controller
     /**
      * «Síntese de acompanhamento (IA)» — one POST, one reading, nothing written.
      *
-     * IT REBUILDS THE SAME PAYLOAD THE PANEL IS SHOWING, through the same three
-     * collaborators `student()` uses and in the same order. That is what makes
-     * the synthesis a reading OF the screen rather than a second opinion about
-     * it: the facts handed to the engine are the facts printed above the place
-     * the answer appears.
+     * IT REBUILDS THE SAME PAYLOAD THE PANEL IS SHOWING, through the same
+     * builder `student()` uses. That is what makes the synthesis a reading OF the
+     * screen rather than a second opinion about it: the figures handed to the
+     * engine are the figures printed above the place the answer appears.
      *
-     * THE FACTS GO WITH IT, DELIBERATELY. `factualAlerts` and `strengths` are
-     * composed by this application from counts and states — no teacher's free
-     * text is in either — and sending them is what lets the model work from
-     * what the system actually established instead of inferring it from
-     * numbers. It is also what makes the panel's own «facto vs interpretação»
-     * split legible: the same sentences appear above, unlabelled as AI, because
-     * they are not.
+     * THE FACTS GO WITH IT, DELIBERATELY, BUILT FOR THE ENGINE. The synthesist
+     * composes the factual alerts and the strengths itself (`forAi()`), from
+     * counts and states and from the interventions an AI context may speak of;
+     * the panel's own sentences (`for()`) may carry the title of an intervention
+     * and are never what the engine receives. Sending the facts is what lets the
+     * model work from what the system actually established instead of inferring
+     * it from numbers. It is also what makes the panel's own «facto vs
+     * interpretação» split legible: the same facts appear above, unlabelled as
+     * AI, because they are not.
      *
      * IT WRITES NOTHING (§15). The answer is flashed to the session, exactly as
      * «Sugestões de estratégia» and «Aperfeiçoar redação» already do. There is
@@ -971,20 +971,11 @@ class StudentProgressController extends Controller
 
         $progress = $this->progress->for($class, $enrollment);
 
-        $period = ($progress['selectedPeriod']['id'] ?? null) === null
-            ? null
-            : AcademicPeriod::find((int) $progress['selectedPeriod']['id']);
-
-        $factualAlerts = $this->factualAlerts->for($class, $enrollment, $progress, $period);
-        $strengths = $this->strengths->for($class, $enrollment, $progress, $period);
-
         try {
             $synthesis = $this->synthesist->synthesise(
                 $class,
                 $enrollment,
                 $progress,
-                $factualAlerts,
-                $strengths,
                 $this->user(),
             );
         } catch (AiUnavailable $exception) {
@@ -1008,7 +999,9 @@ class StudentProgressController extends Controller
 
             return $this->synthesisFailed(
                 $tooLittleEvidence
-                    ? 'Ainda não há resultados, registos ou intervenções suficientes para uma síntese deste aluno.'
+                    // Never «there are no records»: records excluded from AI
+                    // contexts for privacy may exist and be on this very page.
+                    ? 'A informação disponível para esta análise é insuficiente.'
                     : $exception->publicMessage(),
                 $tooLittleEvidence || $exception->isRetryable(),
             );

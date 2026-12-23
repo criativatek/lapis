@@ -78,11 +78,11 @@ class EvaluationSheetCsvWriter
         ];
 
         if ($document->effectiveAt !== null) {
-            $lines[] = ['Data de referência', $document->effectiveAt];
+            $lines[] = ['Data de referência', EvaluationSheetCellText::date($document->effectiveAt)];
         }
 
         if ($document->isHistorical) {
-            $lines[] = ['Pauta guardada em', (string) $document->keptAt];
+            $lines[] = ['Pauta guardada em', EvaluationSheetCellText::dateTime($document->keptAt)];
 
             if ($document->authorName !== null) {
                 $lines[] = ['Guardada por', $document->authorName];
@@ -210,8 +210,7 @@ class EvaluationSheetCsvWriter
 
         $row[] = EvaluationSheetCellText::percentage($overall['normalized_value'], $dialect->decimalSeparator());
         // Só o separador decimal muda; os dígitos são os de sempre.
-        $scaleValue = (string) ($overall['scale_value'] ?? '');
-        $row[] = is_numeric($scaleValue) ? str_replace('.', $dialect->decimalSeparator(), $scaleValue) : $scaleValue;
+        $row[] = EvaluationSheetCellText::scaleValue($overall['scale_value'] ?? null, $dialect->decimalSeparator());
         $row[] = EvaluationSheetCellText::level($overall);
 
         if ($withSelfAssessment) {

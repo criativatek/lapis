@@ -197,8 +197,9 @@ class InterventionAiSuggestionTest extends TestCase
         $this->assertSame('improvement', $event->properties['purpose']);
         $this->assertTrue($event->properties['teacher_objective_supplied']);
         $this->assertSame(1, $event->properties['existing_strategy_type_count']);
-        $this->assertSame(0, $event->properties['withheld_strategy_count']);
-        $this->assertSame('lapis-intervention-suggestion/4', $event->properties['prompt_version']);
+        // Nothing about withheld strategies is recorded, not even a count.
+        $this->assertArrayNotHasKey('withheld_strategy_count', $event->properties);
+        $this->assertSame('lapis-intervention-suggestion/5', $event->properties['prompt_version']);
 
         $encoded = (string) json_encode($event->properties, JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('leitura orientada diária', $encoded);

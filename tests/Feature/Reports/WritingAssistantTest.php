@@ -2,15 +2,19 @@
 
 namespace Tests\Feature\Reports;
 
+use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
 use App\Models\AcademicPeriod;
 use App\Models\AuditEvent;
+use App\Models\Domain;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\Report;
 use App\Models\ReportSection;
+use App\Models\ReportType;
 use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
@@ -376,6 +380,60 @@ class WritingAssistantTest extends TestCase
         });
     }
 
+    /**
+     * As secções que compõem contagens ou repartições de medidas e de registos
+     * por tipo (incluindo ocorrências disciplinares, apoio e contacto) nunca são
+     * oferecidas à reescrita por IA: o texto composto não separa o que pode ser
+     * dito do que não pode. A edição e a consulta ficam intactas.
+     */
+    #[Test]
+    public function sections_that_compose_counts_of_records_and_measures_are_not_offered_and_never_reach_the_engine(): void
+    {
+        $report = $this->report();
+        $keys = [
+            SectionKey::ClassRecords, SectionKey::RecordsSummary, SectionKey::RecordsDistribution,
+            SectionKey::InterventionsSummary, SectionKey::StudentRecords,
+        ];
+        $present = 0;
+
+        foreach ($keys as $key) {
+            $this->assertFalse(SectionCatalogue::isRewritable($key), $key->value);
+
+            $section = $this->asTenant(fn (): ?ReportSection => $report->sections()->where('key', $key->value)->first());
+
+            if ($section === null) {
+                continue;
+            }
+
+            $present++;
+            $this->asTenant(fn () => $section->update(['body' => 'Foram registadas 18 ocorrências envolvendo 7 alunos.']));
+
+            $this->asTenant(function () use ($report, $section): void {
+                $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+            });
+
+            $this->rewrite($report, $section);
+
+            $this->assertNull($this->suggestion());
+        }
+
+        $this->assertGreaterThanOrEqual(1, $present);
+
+        $this->actingAs($this->teacher)->get("/reports/{$report->ulid}")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('sections', function ($sections) use ($keys): bool {
+                $blocked = array_map(fn (SectionKey $key): string => $key->value, $keys);
+
+                foreach ($sections as $section) {
+                    if (in_array($section['key'] ?? null, $blocked, true) && $section['can_rewrite'] !== false) {
+                        return false;
+                    }
+                }
+
+                return true;
+            }));
+    }
+
     // -------------------------------------------------- §43.11–§43.14, §13, §14
 
     #[Test]
@@ -481,7 +539,9 @@ class WritingAssistantTest extends TestCase
         $section = $this->sectionWith(
             $report,
             "{$name} revela dificuldades na planificação da escrita.",
-            SectionKey::StudentsRequiringAttention,
+            // A prose section a teacher can type a name into. «Alunos que requerem
+            // acompanhamento particular» is no longer rewritable at all.
+            SectionKey::OverallAssessment,
         );
 
         $this->engine->willReturnUsing(
@@ -816,5 +876,239 @@ class WritingAssistantTest extends TestCase
 
         $this->assertNull($suggestion['text']);
         $this->assertStringContainsString('mesmo texto', (string) $suggestion['message']);
+    }
+
+    /**
+     * «Alunos que requerem acompanhamento particular» compõe a nota livre do
+     * professor sobre um aluno concreto, ligada ao nome — a razão que já exclui a
+     * cronologia. Nunca é oferecida à reescrita nem chega ao motor; a composição,
+     * a edição e a consulta ficam intactas.
+     */
+    #[Test]
+    public function the_students_requiring_attention_section_is_never_rewritten(): void
+    {
+        $this->assertFalse(SectionCatalogue::isRewritable(SectionKey::StudentsRequiringAttention));
+        $this->assertFalse(SectionCatalogue::isRewritable(SectionKey::RecordsTimeline));
+
+        $report = $this->report();
+        $section = $this->asTenant(fn (): ReportSection => $report->sections()->firstOrCreate(
+            ['key' => SectionKey::StudentsRequiringAttention->value],
+            ['heading' => 'Alunos que requerem acompanhamento particular', 'position' => 99, 'body' => ''],
+        ));
+        $this->asTenant(fn () => $section->update(['body' => 'Requer acompanhamento particular o seguinte aluno:'."\n".'— Aluno A: precisa de mais tempo nas provas.']));
+
+        $this->asTenant(function () use ($report, $section): void {
+            $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+        });
+
+        $this->rewrite($report, $section);
+
+        $this->assertNull($this->suggestion());
+        $this->assertNull($this->engine->lastRequest());
+    }
+
+    /**
+     * Um nome de domínio ou de disciplina escrito pela organização, que não é uma
+     * designação normalizada, segue como marcador e volta intacto: «Plano de
+     * acompanhamento» e «Escrita criativa» produzem o mesmo pedido (a regra do
+     * «Domínio N», aplicada à reescrita).
+     */
+    #[Test]
+    public function a_free_domain_or_subject_name_leaves_as_a_marker_and_two_names_give_the_same_request(): void
+    {
+        $sent = [];
+
+        foreach (['Plano de acompanhamento', 'Escrita criativa'] as $name) {
+            $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => $name]));
+
+            $report = $this->report();
+            $section = $this->sectionWith($report, 'Os resultados em '.$name.' melhoraram face ao período anterior.');
+            $this->engine->willReturn('Os resultados em [[FA]] melhoraram em relação ao período anterior.');
+
+            $this->rewrite($report, $section);
+
+            $content = $this->engine->lastRequest()?->content;
+            $this->assertNotNull($content, 'The section was sent.');
+            $this->assertStringNotContainsString($name, $content);
+            $this->assertStringNotContainsString(mb_strtolower($name), $content);
+            $sent[] = $content;
+
+            // The name comes back exactly as written.
+            $suggestion = $this->suggestion();
+            $this->assertNotNull($suggestion);
+            $this->assertStringContainsString($name, (string) ($suggestion['text'] ?? ''));
+        }
+
+        $this->assertSame($sent[0], $sent[1]);
+    }
+
+    /**
+     * O nome livre é reconhecido em qualquer grafia de maiúsculas que o professor
+     * tenha usado, e volta exatamente como estava escrito.
+     */
+    #[Test]
+    public function a_free_name_in_another_case_also_leaves_as_a_marker_and_comes_back_as_written(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        foreach (['ESCRITA CRIATIVA', 'Escrita Criativa'] as $spelling) {
+            $report = $this->report();
+            $section = $this->sectionWith($report, 'Os resultados em '.$spelling.' melhoraram face ao período anterior.');
+            $this->engine->willReturn('Os resultados em [[FA]] melhoraram em relação ao período anterior.');
+
+            $this->rewrite($report, $section);
+
+            $content = (string) $this->engine->lastRequest()?->content;
+            $this->assertNotSame('', $content, 'The section was sent.');
+            $this->assertStringNotContainsStringIgnoringCase('escrita criativa', $content);
+
+            $suggestion = $this->suggestion();
+            $this->assertNotNull($suggestion);
+            $this->assertStringContainsString($spelling, (string) ($suggestion['text'] ?? ''));
+        }
+    }
+
+    /**
+     * Reescreve a secção com uma resposta que devolve o texto enviado (com os
+     * marcadores) ligeiramente alterado; devolve o que foi enviado e a sugestão.
+     *
+     * @return array{sent: string, back: string}
+     */
+    private function echoRewrite(string $body): array
+    {
+        $report = $this->report();
+        $section = $this->sectionWith($report, $body);
+        $this->engine->willReturnUsing(fn (AiTextRequest $request): string => str_replace('face ao', 'em relação ao', $request->content));
+
+        $this->rewrite($report, $section);
+
+        return [
+            'sent' => (string) $this->engine->lastRequest()?->content,
+            'back' => (string) ($this->suggestion()['text'] ?? ''),
+        ];
+    }
+
+    #[Test]
+    public function a_free_subject_name_also_leaves_as_a_marker(): void
+    {
+        $this->asTenant(fn () => Subject::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Oficina de Robótica']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em Oficina de Robótica os resultados melhoraram face ao período anterior.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsStringIgnoringCase('robótica', $sent);
+        $this->assertStringContainsString('Oficina de Robótica', $back);
+    }
+
+    #[Test]
+    public function a_free_name_split_by_several_spaces_or_a_line_break_leaves_as_a_marker(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite("Em Escrita   criativa e em Escrita\ncriativa os resultados melhoraram face ao período anterior.");
+
+        $this->assertNotSame('', $sent);
+        $this->assertDoesNotMatchRegularExpression('/escrita\s+criativa/iu', $sent);
+        $this->assertStringContainsString('Escrita   criativa', $back);
+        $this->assertStringContainsString("Escrita\ncriativa", $back);
+    }
+
+    #[Test]
+    public function a_free_name_with_regex_characters_is_matched_literally(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'TIC (Oficina)']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em TIC (Oficina) os resultados melhoraram face ao período anterior; noutras oficinas não.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsString('TIC (Oficina)', $sent);
+        // A plain word that only shares letters with the name is not touched.
+        $this->assertStringContainsString('oficinas', $sent);
+        $this->assertStringContainsString('TIC (Oficina)', $back);
+    }
+
+    #[Test]
+    public function a_short_free_name_inside_a_longer_word_is_not_touched(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Ateli']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('No atelier os resultados melhoraram face ao período anterior.');
+
+        $this->assertStringContainsString('atelier', $sent);
+        $this->assertStringNotContainsString('[[', $sent);
+        $this->assertStringContainsString('atelier', $back);
+    }
+
+    #[Test]
+    public function two_spellings_of_a_free_name_in_one_text_both_leave_as_markers_and_come_back_as_written(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em ESCRITA CRIATIVA e em escrita criativa os resultados melhoraram face ao período anterior.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsStringIgnoringCase('escrita criativa', $sent);
+        $this->assertStringContainsString('ESCRITA CRIATIVA', $back);
+        $this->assertStringContainsString('escrita criativa', $back);
+    }
+
+    /** A standard designation is plain prose and travels as written. */
+    #[Test]
+    public function a_standard_domain_name_is_not_hidden_from_the_rewrite(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Oralidade']));
+        $report = $this->report();
+        $section = $this->sectionWith($report, 'Os resultados de oralidade melhoraram face ao período anterior.');
+        $this->engine->willReturn('Os resultados de oralidade melhoraram em relação ao período anterior.');
+
+        $this->rewrite($report, $section);
+
+        $this->assertStringContainsString('oralidade', (string) $this->engine->lastRequest()?->content);
+    }
+
+    /**
+     * «Comportamento e atitude» no relatório INDIVIDUAL é um juízo sobre a conduta
+     * de um aluno concreto: nunca é oferecido à reescrita nem chega ao motor. A
+     * edição manual continua integral. No relatório de turma a mesma secção
+     * descreve a turma e continua reescrevível (decisão só para o individual).
+     */
+    #[Test]
+    public function the_behaviour_section_of_an_individual_report_is_never_rewritten_but_stays_editable(): void
+    {
+        $this->assertFalse(SectionCatalogue::isRewritableIn(ReportType::Student, SectionKey::BehaviourAttitude));
+        $this->assertTrue(SectionCatalogue::isRewritableIn(ReportType::SchoolClass, SectionKey::BehaviourAttitude));
+        $this->assertNotContains(SectionKey::BehaviourAttitude->value, SectionCatalogue::rewritableKeysFor(ReportType::Student));
+        $this->assertContains(SectionKey::BehaviourAttitude->value, SectionCatalogue::rewritableKeysFor(ReportType::SchoolClass));
+
+        $report = $this->asTenant(fn (): Report => app(CreateReport::class)->forStudent(
+            enrollment: $this->schoolClass()->activeEnrollments()->orderBy('class_number')->firstOrFail(),
+            author: $this->teacher,
+            period: $this->period(),
+            sectionKeys: [SectionKey::StudentIdentification->value, SectionKey::BehaviourAttitude->value],
+        ));
+        $section = $this->sectionWith($report, 'Revela empenho e participa com regularidade nas atividades.', SectionKey::BehaviourAttitude);
+
+        $this->asTenant(function () use ($report, $section): void {
+            $this->assertFalse(app(ReportWritingAssistant::class)->mayRewrite($report->fresh(), $section->fresh()));
+        });
+
+        $this->rewrite($report, $section);
+
+        $this->assertNull($this->suggestion());
+        $this->assertNull($this->engine->lastRequest());
+
+        // A edição manual não muda.
+        $this->actingAs($this->teacher)
+            ->put("/reports/{$report->ulid}/seccoes/{$section->ulid}", ['body' => 'Texto escrito à mão pelo professor.'])
+            ->assertRedirect();
+        $this->assertSame('Texto escrito à mão pelo professor.', $this->asTenant(fn () => $section->fresh()->body));
+
+        // O mesmo texto no relatório de turma continua a poder ser aperfeiçoado.
+        $classReport = $this->report();
+        $classSection = $this->sectionWith($classReport, 'A turma revela empenho e participa com regularidade.', SectionKey::BehaviourAttitude);
+
+        $this->asTenant(function () use ($classReport, $classSection): void {
+            $this->assertTrue(app(ReportWritingAssistant::class)->mayRewrite($classReport->fresh(), $classSection->fresh()));
+        });
     }
 }

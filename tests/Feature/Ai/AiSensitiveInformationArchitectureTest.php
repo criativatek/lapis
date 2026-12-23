@@ -188,7 +188,15 @@ class AiSensitiveInformationArchitectureTest extends TestCase
 
         foreach (SectionKey::cases() as $key) {
             $sensitive = preg_match('/^(Synthesis|Handover)/', $key->name) === 1
-                || str_contains($key->name, 'Measures');
+                || str_contains($key->name, 'Measures')
+                // Contam e nomeiam medidas, incluindo as que nenhum contexto de IA pode
+                // dizer que existem; o texto composto não permite separá-las.
+                || in_array($key, [
+                    SectionKey::InterventionsSummary, SectionKey::StudentRecords,
+                    SectionKey::ClassRecords, SectionKey::RecordsSummary, SectionKey::RecordsDistribution,
+                    // Texto livre do professor sobre um aluno concreto, ligado ao nome.
+                    SectionKey::RecordsTimeline, SectionKey::StudentsRequiringAttention,
+                ], strict: true);
 
             if ($sensitive && SectionCatalogue::isRewritable($key)) {
                 $offenders[] = $key->value;

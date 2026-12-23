@@ -10,6 +10,9 @@ use App\Models\HomeworkStatus;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentStatus;
+use App\Services\Progress\Ai\FollowupContext;
+use App\Support\Privacy\DomainLabels;
+use App\Support\Privacy\MeasureDisclosure;
 use Illuminate\Support\Collection;
 
 /**
@@ -64,10 +67,63 @@ class BuildStudentFactualAlerts
      */
     public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
     {
+        return $this->compose($class, $enrollment, $progress, $period, null);
+    }
+
+    /**
+     * The same sentences, built only from what an AI context may be told.
+     *
+     * THE PANEL'S LIST AND THE ENGINE'S LIST ARE NOT THE SAME LIST. The panel
+     * shows the teacher everything. The engine must not be able to tell, from
+     * any of these sentences, that a measure that `MeasureDisclosure` withholds
+     * exists, so here: the interventions are first reduced to the authorised
+     * ones, and the records are first
+     * reduced to the kinds that may be named (a domain whose only record is an
+     * «Apoio» or a «Contacto» is not turned into «sem registo» or kept out of it
+     * by a record the engine may not know of). The disciplinary sentence and the
+     * pending-review sentence are not part of the engine's list at all. What
+     * remains is the panel's wording and the panel's counts (homework,
+     * difficulty, domains without records, self-assessment).
+     *
+     * DOMAIN NAMES GO THROUGH `DomainLabels`, the same instance as the rest of the
+     * request: a standard designation as it is, any other name as «Domínio N».
+     *
+     * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
+     * @return list<array{key: string, sentence: string, count: int}>
+     */
+    public function forAi(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels = null): array
+    {
+        $domainLabels ??= FollowupContext::domainLabelsFor($progress);
+
+        $progress['interventions'] = MeasureDisclosure::authorisedInterventions((array) ($progress['interventions'] ?? []));
+
+        // NOT SENT, ON PURPOSE: the disciplinary sentence (its count and its gravest
+        // severity are withheld from every AI context until a specific ground is
+        // approved), and the pending-review sentence, which only repeats the
+        // «Intervenções à espera de revisão» field of the same request.
+        return array_values(array_filter(
+            $this->compose($class, $enrollment, $progress, $period, $domainLabels),
+            fn (array $alert): bool => ! in_array($alert['key'], ['disciplinary_incidents', 'interventions_needing_review'], strict: true),
+        ));
+    }
+
+    /**
+     * @param  array<string, mixed>  $progress
+     * @return list<array{key: string, sentence: string, count: int}>
+     */
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels): array
+    {
+        $forAi = $domainLabels !== null;
         $allRecords = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
             ->get();
+
+        if ($forAi) {
+            $allRecords = $allRecords
+                ->filter(fn (EvidenceRecord $record): bool => MeasureDisclosure::evidenceKind($record->kind) !== null)
+                ->values();
+        }
 
         $periodRecords = $period === null
             ? $allRecords
@@ -81,7 +137,7 @@ class BuildStudentFactualAlerts
             $this->disciplinaryIncidents($periodRecords, $periodPhrase),
             $this->difficultyRecords($periodRecords, $periodPhrase),
             $this->interventionsNeedingReview($progress),
-            $this->domainsWithNoEvidence($allRecords, $progress),
+            $this->domainsWithNoEvidence($allRecords, $progress, $domainLabels),
             $this->selfAssessmentAwaitingReview($enrollment, $period),
         ]));
     }
@@ -207,7 +263,7 @@ class BuildStudentFactualAlerts
      * @param  array<string, mixed>  $progress
      * @return array{key: string, sentence: string, count: int}|null
      */
-    protected function domainsWithNoEvidence(Collection $allRecords, array $progress): ?array
+    protected function domainsWithNoEvidence(Collection $allRecords, array $progress, ?DomainLabels $domainLabels = null): ?array
     {
         if ($allRecords->isEmpty()) {
             return null;
@@ -225,7 +281,16 @@ class BuildStudentFactualAlerts
             return null;
         }
 
-        $names = array_map(fn (array $row): string => (string) $row['name'], $missing);
+        // In domain-id order for the engine: the alphabetical order of the panel would
+        // let the position of a hidden name say something about it.
+        if ($domainLabels !== null) {
+            $missing = DomainLabels::inStableOrder($missing);
+        }
+
+        $names = array_map(
+            fn (array $row): string => $domainLabels === null ? (string) $row['name'] : $domainLabels->label((string) $row['name']),
+            $missing,
+        );
 
         return [
             'key' => 'domains_without_evidence',

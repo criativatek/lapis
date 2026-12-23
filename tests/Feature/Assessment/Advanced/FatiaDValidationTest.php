@@ -394,11 +394,7 @@ class FatiaDValidationTest extends TestCase
         $machinery = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'audit_events', 'migrations'];
         $fingerprint = [];
 
-        // Só as tabelas desta base de dados: num servidor MySQL com várias bases,
-        // `getTables()` sem schema também lista as das outras.
-        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
-
-        foreach (Schema::getTables($schema) as $table) {
+        foreach (Schema::getTables($this->currentSchema()) as $table) {
             $name = (string) $table['name'];
 
             if (in_array($name, $machinery, true) || str_starts_with($name, 'usage_')) {

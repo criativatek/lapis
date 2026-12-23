@@ -165,7 +165,10 @@ describe('records Show — aperfeiçoar redação', () => {
         await wrapper.find('select').setValue('incident');
 
         expect(wrapper.text()).toContain('Os nomes dos alunos da turma que a aplicação reconhece são substituídos');
-        expect(wrapper.text()).toContain('Informação de saúde ou de outra natureza sensível não é enviada');
+        expect(wrapper.text()).toContain('se contiver termos de saúde ou de outra natureza sensível que a aplicação reconheça');
+        // No absolute promise: the check does not recognise every wording.
+        expect(wrapper.text()).toContain('A verificação não reconhece todas as formulações');
+        expect(wrapper.text()).not.toContain('não é enviada');
         expect(wrapper.text()).toContain('o pedido é recusado');
     });
 
