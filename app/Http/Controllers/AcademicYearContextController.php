@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -11,11 +12,37 @@ class AcademicYearContextController extends Controller
 {
     public function select(Request $request, AcademicYear $academic_year): RedirectResponse
     {
+        // Um ano do ensino superior põe a interface no contexto do superior; um da escola
+        // (re)põe-na na escola. Cada nível guarda o seu ano (a seleção da escola não se perde).
+        if ($academic_year->isHigherEducation()) {
+            // Sem a capacidade, um ano do superior não é selecionável: nada se grava, nem em
+            // `academic_year_id` (o da escola), e quem pede volta ao Painel.
+            if (! app(HigherEducationContext::class)->isAvailable()) {
+                return to_route('dashboard');
+            }
+
+            $request->session()->put(HigherEducationContext::SESSION_KEY, $academic_year->getKey());
+
+            return to_route('higher-education.index');
+        }
+
+        $request->session()->forget(HigherEducationContext::SESSION_KEY);
         $request->session()->put('academic_year_id', $academic_year->getKey());
 
         $routeName = $this->returnRouteName($request);
 
         return to_route($routeName ?? 'dashboard');
+    }
+
+    /**
+     * Sair do contexto do ensino superior: volta à escola, com o ano da escola que já estava
+     * selecionado. Não apaga nada — só esquece qual era o ano do superior em vista.
+     */
+    public function leaveHigherEducation(Request $request): RedirectResponse
+    {
+        $request->session()->forget(HigherEducationContext::SESSION_KEY);
+
+        return to_route('dashboard');
     }
 
     /**
