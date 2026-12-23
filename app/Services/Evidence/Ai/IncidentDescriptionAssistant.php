@@ -127,10 +127,6 @@ class IncidentDescriptionAssistant
             instruction: IncidentRewritePrompt::text(),
             content: $payload,
             promptVersion: IncidentRewritePrompt::VERSION,
-            // No record id exists yet — the hash is of the class and the
-            // pseudonymised, redacted draft, so repeated attempts at the same
-            // paragraph are recognisable without the events carrying it.
-            subjectHash: hash('sha256', $class->ulid.'|'.$payload->text),
         ), $author);
 
         $normalised = $this->guard->normalise($answer->text, $payload->text);

@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.1] — 2026-12-23
+
+> **Versão corretiva de privacidade da IA: reúne as PRs #374, #377, #378 e #380 numa só versão.** A IA continua
+> suspensa em produção. Nada aqui a reativa, nem muda o modelo, as credenciais, os fornecedores ou a configuração
+> comercial. Sem migrações.
+
+### Segurança
+- **Interruptor global (#374).** Com a IA desligada, o catálogo de modelos deixa de consultar o fornecedor e mostra a
+  lista guardada, marcada como suspensa. «Atualizar lista» fica desativado no backoffice, com a explicação. O gateway
+  volta a perguntar ao `AiExternalCommunication` antes de cada envio. Esta segunda barreira fecha o caminho do
+  `askCandidate()`. A única exceção é o pedido que liga a IA, que precisa de confirmar o modelo.
+  `GlobalAiSwitchContainmentTest`: 20 testes, sem rede.
+- **Sem `subject_hash` nos novos eventos de utilização (#377).** `AiAsk` deixa de ter o campo e os sete percursos
+  deixam de o calcular. A coluna fica, com os valores históricos e a retenção intactos.
+
+### Alterado
+- **Quatro lacunas depois da 0.329.0 (#378):**
+  - «Alunos que requerem acompanhamento particular» deixa de ser reescrevível.
+  - Regra única `SubjectLabels`: só as designações da lista seguem para a IA; um nome livre não segue.
+  - Na reescrita de relatórios, os nomes livres de domínio e de disciplina seguem como marcadores e voltam intactos.
+  - Mínimo de três alunos com resultado nas duas análises de turma, verificado no serviço.
+- **Relatório individual e textos (#380):**
+  - «Comportamento e atitude» deixa de ser reescrevível só no relatório individual (`SectionCatalogue::NOT_REWRITABLE_IN`).
+  - Os avisos deixam de prometer que a informação sensível «não é enviada»: dizem que o texto é verificado e que a
+    verificação não reconhece todas as formulações.
+  - A síntese de acompanhamento diz «A informação disponível para esta análise é insuficiente.».
+  - A ajuda e o contrato técnico foram atualizados.
+- A composição, a edição manual, a consulta, a impressão e a exportação dos relatórios não mudam.
+
 ## [0.330.0] — 2026-12-22
 
 > **A assiduidade do relatório individual passa a dizer só as faltas.**
