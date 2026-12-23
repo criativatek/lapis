@@ -24,7 +24,7 @@ class SubjectController extends Controller
     {
         Gate::authorize('viewAny', Subject::class);
 
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::query()->forSchool()->orderBy('name')->get();
         $inUse = $usage->idsInUse(array_values(array_map(intval(...), $subjects->modelKeys())));
 
         return Inertia::render('subjects/Index', [

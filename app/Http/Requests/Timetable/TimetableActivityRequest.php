@@ -8,6 +8,7 @@ use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use App\Services\Timetable\ActivityClashes;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Http\FormRequest;
@@ -56,7 +57,7 @@ class TimetableActivityRequest extends FormRequest
             // A turma é só uma referência (a «DT 6.º D»): tem de ser desta
             // organização — `BelongsToCurrentOrganization` e nunca `exists:` —
             // e uma turma que o professor leciona, verificado em `after()`.
-            'class_ulid' => ['nullable', 'string', 'size:26', new BelongsToCurrentOrganization(SchoolClass::class, 'ulid')],
+            'class_ulid' => ['nullable', 'string', 'size:26', new BelongsToCurrentOrganizationSchoolClass('ulid')],
             'day_of_week' => ['required', 'integer', 'between:1,7'],
             'starts_at' => ['required', 'date_format:H:i'],
             'ends_at' => ['required', 'date_format:H:i', 'after:starts_at'],

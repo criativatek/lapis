@@ -11,7 +11,7 @@ use App\Models\Domain;
 use App\Models\InstrumentType;
 use App\Models\SchoolClass;
 use App\Models\User;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use App\Services\Import\Correction\BuildImportPreview;
 use App\Services\Import\Correction\CorrectionGridParserRegistry;
 use App\Services\Import\Correction\ImportCorrectionGrid;
@@ -79,7 +79,7 @@ class CorrectionImportController extends Controller
         $extensions = $this->registry->acceptedExtensions();
 
         $data = $request->validate([
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class, 'id', fn ($query) => $query->inSchool())],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolClass],
             'source' => ['required', 'string', 'in:'.implode(',', array_map(
                 fn (CorrectionGridSource $source): string => $source->value,
                 $this->registry->supportedSources(),
