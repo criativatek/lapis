@@ -94,11 +94,14 @@ class FinalSynthesisComposer implements SectionComposer
         $confirmed = array_sum($distribution);
 
         // O indicador anual da turma, com a cobertura: nunca a média das classificações finais.
+        $provenance = (array) ($yearEnd['provenance'] ?? []);
         $indicators = (array) ($yearEnd['indicators'] ?? []);
-        $mean = ($indicators['mean'] ?? null) === null ? null : 'A média da avaliação contínua anual (dos valores individuais registados no encerramento, e não das classificações finais) é de '
-            .YearEndWriting::percentage($indicators['mean']).', com '.W::count((int) $indicators['considered'], 'aluno considerado', 'alunos considerados')
-            .' e '.W::count((int) $indicators['without_value'] + (int) ($indicators['without_reading'] ?? 0), 'aluno sem resultado', 'alunos sem resultado')
-            .((int) $indicators['partial'] > 0 ? '; resultados parciais: '.W::count((int) $indicators['partial'], 'aluno', 'alunos') : '').'.';
+        $withoutResult = (int) ($indicators['without_value'] ?? 0) + (int) ($indicators['without_reading'] ?? 0);
+        $mean = ($indicators['mean'] ?? null) === null ? null : 'A média da avaliação contínua anual da turma, que não é a média das classificações finais, '
+            .YearEndWriting::tense($provenance, 'era', 'é').' de '.YearEndWriting::percentage($indicators['mean'])
+            .' ('.W::count((int) $indicators['considered'], 'aluno considerado', 'alunos considerados')
+            .($withoutResult > 0 ? '; '.W::count($withoutResult, 'aluno sem resultado', 'alunos sem resultado') : '')
+            .((int) ($indicators['partial'] ?? 0) > 0 ? '; resultados parciais: '.W::count((int) $indicators['partial'], 'aluno', 'alunos') : '').').';
 
         $parts = [];
         foreach ($distribution as $label => $count) {
@@ -107,14 +110,14 @@ class FinalSynthesisComposer implements SectionComposer
 
         return Phrase::paragraph([
             Phrase::sentence(
-                'Em síntese, no encerramento do ano letivo,',
-                W::count(count($students), 'aluno tem', 'alunos têm'),
+                'Em síntese, '.lcfirst(YearEndWriting::stage($provenance, withDate: false)).',',
+                W::count(count($students), 'aluno '.YearEndWriting::tense($provenance, 'tinha', 'tem'), 'alunos '.YearEndWriting::tense($provenance, 'tinham', 'têm')),
                 'avaliação contínua anual registada',
             ),
             $confirmed === 0
-                ? 'Nenhuma classificação final estava confirmada pelo professor.'
+                ? 'Nenhuma classificação final '.YearEndWriting::tense($provenance, 'estava', 'está').' confirmada pelo professor.'
                 : Phrase::sentence(
-                    Phrase::count($confirmed, 'classificação final estava confirmada', 'classificações finais estavam confirmadas', 'nenhuma', feminine: true),
+                    Phrase::count($confirmed, 'classificação final '.YearEndWriting::tense($provenance, 'estava', 'está').' confirmada', 'classificações finais '.YearEndWriting::tense($provenance, 'estavam', 'estão').' confirmadas', 'nenhuma', feminine: true),
                     'pelo professor:',
                     Phrase::items($parts),
                 ),
@@ -151,15 +154,18 @@ class FinalSynthesisComposer implements SectionComposer
             return null;
         }
 
-        // UMA SÓ FRASE: a secção anual já detalha; aqui fica o que o leitor leva consigo.
-        $continuous = $value === null ? null : 'a avaliação contínua anual foi de '.YearEndWriting::percentage($value);
+        // UMA SÓ FRASE: a secção anual já detalha; aqui fica o que o leitor leva consigo. Na versão em que se
+        // está: o encerramento original no passado, uma versão retificada no presente.
+        $provenance = (array) ($yearEnd['provenance'] ?? []);
+        $continuous = $value === null ? null : 'a avaliação contínua anual '.YearEndWriting::tense($provenance, 'foi', 'é').' de '.YearEndWriting::percentage($value);
+        $notYet = YearEndWriting::tense($provenance, 'ainda não estava', 'não está');
         $grade = match (true) {
             $final !== null => 'a classificação final atribuída pelo professor foi '.$final,
-            $proposal !== YearEndWriting::UNAVAILABLE => 'a classificação proposta, '.$proposal.', ainda não estava confirmada pelo professor',
-            default => 'a classificação final ainda não estava confirmada pelo professor',
+            $proposal !== YearEndWriting::UNAVAILABLE => 'a classificação proposta, '.$proposal.', '.$notYet.' confirmada pelo professor',
+            default => 'a classificação final '.$notYet.' confirmada pelo professor',
         };
 
-        return 'Em síntese, no encerramento do ano letivo, '.($continuous === null ? $grade : $continuous.($final !== null ? ' e ' : '; ').$grade).'.';
+        return 'Em síntese, '.lcfirst(YearEndWriting::stage($provenance, withDate: false)).', '.($continuous === null ? $grade : $continuous.($final !== null ? ' e ' : '; ').$grade).'.';
     }
 
     /**

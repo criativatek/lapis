@@ -81,7 +81,10 @@ class YearEndIndicatorsTest extends TestCase
         $report = $this->reportOn($moment, ['year_end_continuous'], 'class');
         $body = $this->body($report, SectionKey::YearEndContinuous);
 
-        $this->assertStringContainsString('A média da avaliação contínua anual é a média aritmética dos valores individuais registados no encerramento, em que cada aluno com resultado conta uma vez; os alunos sem resultado não entram nela e não contam como zero. Não corresponde à média das classificações finais atribuídas pelo professor.', $body);
+        // O RESULTADO PRIMEIRO, o método numa nota no fim: a origem e o significado nunca desaparecem.
+        $this->assertStringContainsString('A média da avaliação contínua anual da turma era de '.$this->expectedMean($values).' (6 alunos considerados).', $body);
+        $this->assertStringEndsWith('Nota: a média da turma calcula-se a partir dos valores individuais registados no encerramento, contando cada aluno com resultado uma vez; os alunos sem resultado não entram nem contam como zero. Não é a média das classificações finais.', $body);
+        $this->assertLessThan(strpos($body, 'Nota: a média da turma'), strpos($body, 'A média da avaliação contínua anual da turma era de'));
 
         $indicator = $this->table($report, SectionKey::YearEndContinuous, 'Indicador anual da turma');
         $this->assertSame(['Indicador', 'Valor'], $indicator['headers']);
@@ -110,8 +113,8 @@ class YearEndIndicatorsTest extends TestCase
         $this->assertSame(['Alunos sem resultado', '1'], $indicator['rows'][2]);
 
         $recap = $this->body($report, SectionKey::FinalSynthesis);
-        $this->assertStringContainsString('é de '.$this->expectedMean($values).', com 5 alunos considerados e 1 aluno sem resultado', $recap);
-        $this->assertStringContainsString('e não das classificações finais', $recap);
+        $this->assertStringContainsString('era de '.$this->expectedMean($values).' (5 alunos considerados; 1 aluno sem resultado', $recap);
+        $this->assertStringContainsString('que não é a média das classificações finais', $recap);
     }
 
     #[Test]

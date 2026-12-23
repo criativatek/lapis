@@ -111,7 +111,13 @@ class YearEndWritingTest extends TestCase
         $rectified = Writing::provenance(['version' => 2, 'reference_date' => '2027-06-16', 'confirmed_on' => '2027-06-22']);
 
         $this->assertSame('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a 16/06/2027.', $original);
-        $this->assertSame('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, na versão retificada de 22/06/2027.', $rectified);
+        $this->assertSame('Os resultados apresentados correspondem à versão retificada do registo do encerramento do ano letivo, de 22/06/2027.', $rectified);
+
+        // A versão e o tempo verbal andam juntos: o encerramento original no passado, a versão retificada no presente.
+        $this->assertSame('No encerramento do ano letivo (16/06/2027)', Writing::stage(['version' => 1, 'reference_date' => '2027-06-16', 'confirmed_on' => '2027-06-20']));
+        $this->assertSame('Na versão retificada do encerramento do ano letivo (22/06/2027)', Writing::stage(['version' => 2, 'reference_date' => '2027-06-16', 'confirmed_on' => '2027-06-22']));
+        $this->assertSame('era', Writing::tense(['version' => 1], 'era', 'é'));
+        $this->assertSame('é', Writing::tense(['version' => 2], 'era', 'é'));
 
         foreach (['selagem', 'reconstru', 'hash', 'lida do momento', 'recalculad'] as $technical) {
             $this->assertStringNotContainsStringIgnoringCase($technical, $original.$rectified);

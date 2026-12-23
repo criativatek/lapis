@@ -230,6 +230,42 @@ final class YearEndWriting
     }
 
     /**
+     * Uma versão retificada do registo do encerramento (a versão 1 é o encerramento original).
+     *
+     * @param  array<string, mixed>  $provenance
+     */
+    public static function isRectifiedVersion(array $provenance): bool
+    {
+        return (int) ($provenance['version'] ?? 1) > 1;
+    }
+
+    /**
+     * EM QUE VERSÃO SE ESTÁ, com a data: «No encerramento do ano letivo (16/06/2027)» ou «Na versão retificada
+     * do encerramento do ano letivo (22/06/2027)». Numa versão retificada nunca se diz «no encerramento» de um
+     * valor que só a retificação registou.
+     *
+     * @param  array<string, mixed>  $provenance
+     */
+    public static function stage(array $provenance, bool $withDate = true): string
+    {
+        $rectified = self::isRectifiedVersion($provenance);
+        $date = $withDate ? ' ('.W::date($rectified ? ($provenance['confirmed_on'] ?? null) : ($provenance['reference_date'] ?? null)).')' : '';
+
+        return ($rectified ? 'Na versão retificada do encerramento do ano letivo' : 'No encerramento do ano letivo').$date;
+    }
+
+    /**
+     * O tempo verbal que acompanha a versão: o encerramento original conta-se no passado («era»); uma versão
+     * retificada é o registo em vigor e diz-se no presente («é»).
+     *
+     * @param  array<string, mixed>  $provenance
+     */
+    public static function tense(array $provenance, string $past, string $present): string
+    {
+        return self::isRectifiedVersion($provenance) ? $present : $past;
+    }
+
+    /**
      * A frase de proveniência: de onde vêm os resultados, em linguagem de quem os lê. A data é a
      * do encerramento; numa versão retificada, a da retificação.
      *
@@ -237,8 +273,8 @@ final class YearEndWriting
      */
     public static function provenance(array $provenance): string
     {
-        return (int) ($provenance['version'] ?? 1) > 1
-            ? 'Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, na versão retificada de '.W::date($provenance['confirmed_on'] ?? null).'.'
+        return self::isRectifiedVersion($provenance)
+            ? 'Os resultados apresentados correspondem à versão retificada do registo do encerramento do ano letivo, de '.W::date($provenance['confirmed_on'] ?? null).'.'
             : 'Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a '.W::date($provenance['reference_date'] ?? null).'.';
     }
 
@@ -264,27 +300,31 @@ final class YearEndWriting
     }
 
     /**
-     * A frase de um aluno cujos resultados foram retificados.
+     * A frase de um aluno cujos resultados foram retificados: só que o foram, quando e onde se vê o que
+     * mudou. Nunca o motivo (é do histórico interno e pode citar outros alunos).
      *
      * @param  array<string, mixed>  $original
      */
     public static function studentRectification(array $original): string
     {
-        return 'Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo; os resultados deste aluno foram retificados depois do encerramento, a '
-            .W::date($original['rectified_on'] ?? null).' (versão '.(int) $original['version'].').';
+        return 'Os resultados deste aluno foram retificados depois do encerramento, a '.W::date($original['rectified_on'] ?? null)
+            .' (versão '.(int) $original['version'].'); o quadro «Alterações face à versão original» mostra o que mudou.';
     }
+
+    /** A marca, na coluna da classificação, de um aluno com decisão posterior ao encerramento. */
+    public const LATER_MARK = '*';
 
     /** O nome do indicador anual da turma, dito de modo a nunca se confundir com a média das classificações finais. */
     public const CLASS_MEAN_LABEL = 'Média da avaliação contínua anual';
 
     /**
-     * O indicador anual da turma, numa frase: o que é (média aritmética dos valores individuais da avaliação
-     * contínua anual registados no encerramento), de quantos alunos, e que não é a média das classificações
-     * finais. Sem valores, diz que não há média — nunca zero.
+     * O indicador anual da turma, dito como resultado: o valor, na versão em que se está, e quantos alunos
+     * conta. Sem valores, diz que não há média — nunca zero. O método fica para `indicatorMethod()`.
      *
      * @param  array<string, mixed>  $indicators  `year_end.indicators`
+     * @param  array<string, mixed>  $provenance
      */
-    public static function indicatorSentence(array $indicators): ?string
+    public static function indicatorSentence(array $indicators, array $provenance = []): ?string
     {
         if ($indicators === []) {
             return null;
@@ -298,8 +338,23 @@ final class YearEndWriting
             return 'Nenhum aluno tem resultado de avaliação contínua anual registado no encerramento; não há média a apresentar.';
         }
 
-        return 'A média da avaliação contínua anual é a média aritmética dos valores individuais registados no encerramento, em que cada aluno com resultado conta uma vez; '
-            .'os alunos sem resultado não entram nela e não contam como zero. Não corresponde à média das classificações finais atribuídas pelo professor.';
+        return 'A média da avaliação contínua anual da turma '.self::tense($provenance, 'era', 'é').' de '.self::percentage($indicators['mean'])
+            .' ('.W::count((int) $indicators['considered'], 'aluno considerado', 'alunos considerados').').';
+    }
+
+    /**
+     * O significado do indicador, numa nota curta e em posição secundária: de onde vem e o que não é.
+     *
+     * @param  array<string, mixed>  $indicators
+     */
+    public static function indicatorMethod(array $indicators): ?string
+    {
+        if (($indicators['mean'] ?? null) === null || ! ($indicators['comparable'] ?? true)) {
+            return null;
+        }
+
+        return 'Nota: a média da turma calcula-se a partir dos valores individuais registados no encerramento, contando cada aluno com resultado uma vez; '
+            .'os alunos sem resultado não entram nem contam como zero. Não é a média das classificações finais.';
     }
 
     /**
@@ -457,7 +512,7 @@ final class YearEndWriting
         };
 
         return 'Depois do encerramento, a classificação final deste aluno foi '.$what.'. '
-            .'O registo do encerramento não foi retificado, pelo que os resultados apresentados se mantêm os registados no encerramento (consulta de '.$consultedOn->format('d/m/Y').').';
+            .'Essa decisão é posterior e não altera os resultados acima, que são os do registo do encerramento (consulta de '.$consultedOn->format('d/m/Y').').';
     }
 
     /**

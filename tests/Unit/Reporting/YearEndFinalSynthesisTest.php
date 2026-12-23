@@ -67,7 +67,7 @@ class YearEndFinalSynthesisTest extends TestCase
             ]),
         ]);
 
-        $this->assertStringContainsString('Em síntese, no encerramento do ano letivo, 4 alunos têm avaliação contínua anual registada.', $text);
+        $this->assertStringContainsString('Em síntese, no encerramento do ano letivo, 4 alunos tinham avaliação contínua anual registada.', $text);
         $this->assertStringContainsString('Três classificações finais estavam confirmadas pelo professor: Bom (2 alunos) e Suficiente (1 aluno).', $text);
         foreach (['66,7%', '83,3%', 'resultado médio', 'taxa de sucesso', 'Leitura', 'Escrita'] as $period) {
             $this->assertStringNotContainsString($period, $text, 'A síntese do ano repetiu a estatística do período.');

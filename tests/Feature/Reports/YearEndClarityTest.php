@@ -106,8 +106,8 @@ class YearEndClarityTest extends TestCase
         $this->assertTrue($section->included);
         $this->assertSame('Síntese final e perspetivas', $section->heading);
         $this->assertSame(
-            'Em síntese, no encerramento do ano letivo, 6 alunos têm avaliação contínua anual registada. Nenhuma classificação final estava confirmada pelo professor. '
-            .'A média da avaliação contínua anual (dos valores individuais registados no encerramento, e não das classificações finais) é de 71,5%, com 6 alunos considerados e 0 alunos sem resultado; resultados parciais: 2 alunos.',
+            'Em síntese, no encerramento do ano letivo, 6 alunos tinham avaliação contínua anual registada. Nenhuma classificação final estava confirmada pelo professor. '
+            .'A média da avaliação contínua anual da turma, que não é a média das classificações finais, era de 71,5% (6 alunos considerados; resultados parciais: 2 alunos).',
             $section->body,
         );
         $this->assertStringNotContainsString('resultado médio', (string) $section->body);

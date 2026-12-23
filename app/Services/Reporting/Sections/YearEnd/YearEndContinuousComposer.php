@@ -49,17 +49,20 @@ class YearEndContinuousComposer implements SectionComposer
         $classSize = $context->fact('summary.students_total');
         $classSize = is_numeric($classSize) ? (int) $classSize : null;
 
-        // ABRE COM A TURMA E A COBERTURA: quantos alunos tem, e quantos têm avaliação contínua anual.
+        // ABRE COM A TURMA, A VERSÃO (com a data) E A COBERTURA; logo a seguir, o indicador da turma. A informação
+        // pedagógica vem primeiro; o método do indicador fica numa nota curta, no fim.
+        $stage = YearEndWriting::stage($provenance);
+        $have = YearEndWriting::tense($provenance, 'tinham', 'têm');
         $paragraphs = [
             $classSize === null
-                ? 'Há avaliação contínua anual registada para '.W::students(count($students)).'.'
-                : 'A turma tem '.W::students($classSize).'; '.count($students).' com avaliação contínua anual registada.',
-            YearEndWriting::provenance($provenance),
+                ? $stage.', há avaliação contínua anual registada para '.W::students(count($students)).'.'
+                : 'A turma tem '.W::students($classSize).'; '.lcfirst($stage).', '.count($students).' '.(count($students) === 1 ? YearEndWriting::tense($provenance, 'tinha', 'tem') : $have).' avaliação contínua anual registada.',
         ];
 
-        // A versão e a data, e QUANTOS alunos foram afetados: nunca quais, nem o motivo.
-        if (is_array($yearEnd['original'] ?? null)) {
-            $paragraphs[] = YearEndWriting::classRectification($yearEnd['original']);
+        $indicators = (array) ($yearEnd['indicators'] ?? []);
+        $indicatorSentence = YearEndWriting::indicatorSentence($indicators, $provenance);
+        if ($indicatorSentence !== null) {
+            $paragraphs[] = $indicatorSentence;
         }
 
         // Com a dimensão da turma conhecida, a abertura já diz quantos faltam; sem ela, diz-se aqui.
@@ -67,16 +70,18 @@ class YearEndContinuousComposer implements SectionComposer
             $paragraphs[] = W::count($without, 'aluno não tem', 'alunos não têm').' avaliação contínua registada no encerramento.';
         }
 
-        $indicators = (array) ($yearEnd['indicators'] ?? []);
-        $indicatorSentence = YearEndWriting::indicatorSentence($indicators);
-        if ($indicatorSentence !== null) {
-            $paragraphs[] = $indicatorSentence;
-        }
-
         // Por extenso e no feminino («nenhuma decisão…», «seis estavam…»): um zero aqui é um facto, não um resultado.
-        $paragraphs[] = 'No encerramento, '.Phrase::count($confirmed, 'decisão do professor estava confirmada', 'decisões do professor estavam confirmadas', 'nenhuma', feminine: true)
+        $was = YearEndWriting::tense($provenance, 'estava', 'está');
+        $were = YearEndWriting::tense($provenance, 'estavam', 'estão');
+        $paragraphs[] = YearEndWriting::tense($provenance, 'No encerramento, ', 'Nesta versão, ')
+            .Phrase::count($confirmed, 'decisão do professor '.$was.' confirmada', 'decisões do professor '.$were.' confirmadas', 'nenhuma', feminine: true)
             .' e '.($unconfirmed === 0 ? 'nenhuma' : Phrase::spelled($unconfirmed, feminine: true))
-            .($unconfirmed === 1 ? ' estava por confirmar.' : ' estavam por confirmar.');
+            .($unconfirmed === 1 ? ' '.$was.' por confirmar.' : ' '.$were.' por confirmar.');
+
+        // A versão e a data, e QUANTOS alunos foram afetados: nunca quais, nem o motivo.
+        if (is_array($yearEnd['original'] ?? null)) {
+            $paragraphs[] = YearEndWriting::classRectification($yearEnd['original']);
+        }
 
         // As alterações posteriores vêm DEPOIS do que o encerramento registou: são outra categoria.
         $laterChanges = YearEndWriting::classLaterChanges(array_values((array) ($yearEnd['later_changes'] ?? [])), $context->generatedOn);
@@ -85,7 +90,7 @@ class YearEndContinuousComposer implements SectionComposer
         }
 
         if (! $provenance['weights_declared']) {
-            $paragraphs[] = ($provenance['period_noun']['article'] ?? 'As').' '.YearEndWriting::unitNoun($provenance, plural: true).' não tinham pesos definidos.';
+            $paragraphs[] = ($provenance['period_noun']['article'] ?? 'As').' '.YearEndWriting::unitNoun($provenance, plural: true).' '.YearEndWriting::tense($provenance, 'não tinham', 'não têm').' pesos definidos.';
         } elseif ((array) $gaps['units_without_weight'] !== []) {
             $paragraphs[] = 'Sem peso definido: '.implode('; ', array_map(W::quote(...), (array) $gaps['units_without_weight'])).'.';
         }
@@ -135,6 +140,12 @@ class YearEndContinuousComposer implements SectionComposer
             $paragraphs[] = $domainSentence;
         }
 
+        // O MÉTODO, POR ÚLTIMO: o que o indicador é e o que não é, numa nota curta.
+        $method = YearEndWriting::indicatorMethod($indicators);
+        if ($method !== null) {
+            $paragraphs[] = $method;
+        }
+
         $unitHeader = YearEndWriting::unitNoun($provenance, capital: true);
 
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
@@ -147,7 +158,7 @@ class YearEndContinuousComposer implements SectionComposer
                 ],
                 (array) $provenance['units'],
             ) : []),
-            W::table('Decisões do professor', ['Classificação final', 'Alunos'], $decisionRows),
+            W::table('Decisões do professor', ['Classificação no encerramento', 'Alunos'], $decisionRows),
             W::table(
                 'Avaliação contínua anual por domínio (de '.W::students(count($students)).' com avaliação contínua anual)',
                 ['Domínio', 'Média da avaliação contínua', 'Alunos com resultado', 'Sem resultado'],

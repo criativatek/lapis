@@ -59,6 +59,8 @@ class YearEndStudentsComposer implements SectionComposer
             $unitGaps[(int) $gap['enrollment_id']] = $gap;
         }
 
+        // QUEM TEVE DECISÃO DEPOIS DO ENCERRAMENTO, marcado na própria coluna da classificação: o valor
+        // congelado fica intacto e o leitor encontra logo a linha no quadro das alterações posteriores.
         $laterByStudent = [];
         foreach ((array) ($yearEnd['later_changes'] ?? []) as $change) {
             $laterByStudent[(int) $change['enrollment_id']] = true;
@@ -80,7 +82,6 @@ class YearEndStudentsComposer implements SectionComposer
                 isset($rectified[$enrollmentId]) ? 'retificado' : null,
                 $without === [] ? null : 'sem resultado no '.implode(', ', $without),
                 $notCounted === [] ? null : 'não contou: '.implode(', ', $notCounted),
-                isset($laterByStudent[$enrollmentId]) ? 'alterada depois do encerramento' : null,
             ]));
             $anyNote = $anyNote || $notes !== [];
 
@@ -89,7 +90,7 @@ class YearEndStudentsComposer implements SectionComposer
                 $name,
                 YearEndWriting::percentage($student['value'] ?? null),
                 YearEndWriting::proposal($student, $scaleKind),
-                YearEndWriting::decision($student, $scaleKind, alwaysToConfirm: true),
+                YearEndWriting::decision($student, $scaleKind, alwaysToConfirm: true).(isset($laterByStudent[$enrollmentId]) ? ' '.YearEndWriting::LATER_MARK : ''),
                 $notes === [] ? '' : implode('; ', $notes),
             ];
 
@@ -103,7 +104,7 @@ class YearEndStudentsComposer implements SectionComposer
         }
 
         // Sem nenhuma nota, a coluna das notas seria uma coluna de travessões: não se imprime.
-        $studentHeaders = ['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação final'];
+        $studentHeaders = ['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação no encerramento'];
         if ($anyNote) {
             $studentHeaders[] = 'Notas';
             $byStudent = array_map(fn (array $row): array => [...array_slice($row, 0, 5), $row[5] === '' ? '—' : $row[5]], $byStudent);
@@ -125,7 +126,8 @@ class YearEndStudentsComposer implements SectionComposer
         $laterChanges = array_values((array) ($yearEnd['later_changes'] ?? []));
         $laterSentence = YearEndWriting::classLaterChanges($laterChanges, $context->generatedOn);
         if ($laterSentence !== null) {
-            $paragraphs[] = $laterSentence;
+            $paragraphs[] = $laterSentence.' Na coluna «Classificação no encerramento», '.YearEndWriting::LATER_MARK
+                .' assinala os alunos com decisão posterior, descrita no quadro «Alterações posteriores ao encerramento».';
         }
 
         if ($withoutReading !== []) {
@@ -156,10 +158,11 @@ class YearEndStudentsComposer implements SectionComposer
 
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
             W::table('Por aluno', $studentHeaders, $byStudent),
-            W::table('Por domínio', ['N.º', 'Nome', ...array_values(array_map(W::cell(...), $domains))], $domains === [] ? [] : $byDomain),
-            W::table('Alterações face à versão original', ['N.º', 'Nome', 'Campo', 'Versão original', 'Esta versão'], $changes),
+            // O QUE MUDOU fica logo a seguir ao quadro dos alunos; o detalhe por domínio, por último.
             W::table('Alterações posteriores ao encerramento', ['N.º', 'Nome', 'Alteração', 'Data', 'No encerramento', 'Atual'], $later),
+            W::table('Alterações face à versão original', ['N.º', 'Nome', 'Campo', 'Versão original', 'Esta versão'], $changes),
             W::table('Sem avaliação contínua registada', ['N.º', 'Nome'], $withoutReading),
+            W::table('Por domínio', ['N.º', 'Nome', ...array_values(array_map(W::cell(...), $domains))], $domains === [] ? [] : $byDomain),
         ]));
     }
 }

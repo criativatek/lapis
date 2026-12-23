@@ -240,15 +240,16 @@ class YearEndReportTest extends TestCase
         $carolina = collect($moment->synthesis['students'])->firstWhere('name', 'Carolina Nunes');
 
         $overview = $this->section($report, SectionKey::YearEndContinuous);
-        $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a 16/06/2027.', (string) $overview->body);
-        $this->assertStringContainsString('A turma tem 6 alunos; 6 com avaliação contínua anual registada.', (string) $overview->body);
+        // A versão e a data abrem a secção; o indicador vem logo a seguir e o método fica numa nota, no fim.
+        $this->assertStringStartsWith('A turma tem 6 alunos; no encerramento do ano letivo (16/06/2027), 6 tinham avaliação contínua anual registada.', (string) $overview->body);
+        $this->assertStringEndsWith('Não é a média das classificações finais.', (string) $overview->body);
         $this->assertStringContainsString('Os semestres não tinham pesos definidos.', (string) $overview->body);
         // Sem pesos declarados e sem decisões confirmadas, só o indicador anual e os domínios (com cobertura) são tabela.
         $this->assertSame(['Indicador anual da turma', 'Avaliação contínua anual por domínio (de 6 alunos com avaliação contínua anual)'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
         $this->assertSame(['Domínio', 'Média da avaliação contínua', 'Alunos com resultado', 'Sem resultado'], $this->table($report, SectionKey::YearEndContinuous, 'Avaliação contínua anual por domínio (de 6 alunos com avaliação contínua anual)')['headers']);
 
         $perStudent = $this->table($report, SectionKey::YearEndStudents, 'Por aluno');
-        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação final', 'Notas'], $perStudent['headers']);
+        $this->assertSame(['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação no encerramento', 'Notas'], $perStudent['headers']);
         $row = collect($perStudent['rows'])->firstWhere(1, 'Carolina Nunes');
         $this->assertNotNull($row);
         $this->assertSame(Phrase::percentage($carolina['value']) ?? 'Sem resultado', $row[2]);
@@ -276,7 +277,7 @@ class YearEndReportTest extends TestCase
         @unlink($path);
 
         $this->assertStringContainsString('Carolina Nunes', $xml);
-        $this->assertStringContainsString('Classificação final', $xml);
+        $this->assertStringContainsString('Classificação no encerramento', $xml);
     }
 
     #[Test]
@@ -325,7 +326,11 @@ class YearEndReportTest extends TestCase
         $report = $this->classReport($rectified);
         $body = (string) $this->section($report, SectionKey::YearEndContinuous)->body;
 
-        $this->assertStringContainsString('na versão retificada de 20/06/2027.', $body);
+        // Numa versão retificada, nada se diz «no encerramento» no passado: é a versão retificada, no presente.
+        $this->assertStringContainsString('na versão retificada do encerramento do ano letivo (20/06/2027), 6 têm avaliação contínua anual registada.', $body);
+        $this->assertStringContainsString('Nesta versão, nenhuma decisão do professor está confirmada', $body);
+        $this->assertStringNotContainsString('No encerramento,', $body);
+        $this->assertStringContainsString('Os semestres não têm pesos definidos.', $body);
         $this->assertStringContainsString('O registo do encerramento do ano letivo foi retificado (versão 2, de 20/06/2027).', $body);
         $this->assertStringNotContainsString('Corrigi um lançamento', $body);
 
@@ -350,8 +355,8 @@ class YearEndReportTest extends TestCase
             }
         }
 
-        // Contagens por extenso e no feminino: «nenhuma decisão… e seis estavam por confirmar».
-        $this->assertMatchesRegularExpression('/No encerramento, (nenhuma decisão do professor estava confirmada|uma decisão do professor estava confirmada|\S+ decisões do professor estavam confirmadas) e (nenhuma|\S+) estav(a|am) por confirmar\./u', $body);
+        // Contagens por extenso e no feminino, no presente da versão retificada: «nenhuma decisão… e seis estão por confirmar».
+        $this->assertMatchesRegularExpression('/Nesta versão, (nenhuma decisão do professor está confirmada|uma decisão do professor está confirmada|\S+ decisões do professor estão confirmadas) e (nenhuma|\S+) est(á|ão) por confirmar\./u', $body);
         $this->assertStringNotContainsString('0 decisões', $body);
     }
 
@@ -429,7 +434,7 @@ class YearEndReportTest extends TestCase
 
         $section = $this->section($report, SectionKey::StudentYearEnd);
 
-        $this->assertStringContainsString('No encerramento, a avaliação contínua deste aluno era de ', (string) $section->body);
+        $this->assertStringContainsString('No encerramento do ano letivo (16/06/2027), a avaliação contínua do aluno era de ', (string) $section->body);
 
         $units = $this->table($report, SectionKey::StudentYearEnd, 'Contribuição de cada semestre');
         // Sem pesos declarados e com todas as unidades contadas, só ficam o semestre e o resultado.
@@ -469,7 +474,7 @@ class YearEndReportTest extends TestCase
 
         // E, no relatório da turma, é contado e listado (com nomes só quando se escolheu nomeá-los).
         $classReport = $this->classReport($moment);
-        $this->assertStringContainsString('A turma tem 6 alunos; 5 com avaliação contínua anual registada.', (string) $this->section($classReport, SectionKey::YearEndContinuous)->body);
+        $this->assertStringContainsString('A turma tem 6 alunos; no encerramento do ano letivo (16/06/2027), 5 tinham avaliação contínua anual registada.', (string) $this->section($classReport, SectionKey::YearEndContinuous)->body);
         $this->assertContains('Carolina Nunes', array_column($this->table($classReport, SectionKey::YearEndStudents, 'Sem avaliação contínua registada')['rows'], 1));
         $this->assertNotContains('Carolina Nunes', $this->cells($classReport, SectionKey::YearEndContinuous));
     }

@@ -66,17 +66,23 @@ class StudentYearEndComposer implements SectionComposer
 
         $rectifiedForThisStudent = $original !== null && $ownDifferences !== [];
 
-        // UMA SÓ FRASE DE PROVENIÊNCIA: quando a retificação tocou este aluno, é ela que a diz.
+        // PRIMEIRO O RESULTADO, NA VERSÃO EM QUE SE ESTÁ E COM A DATA: «No encerramento do ano letivo (16/06/2027),
+        // … era de» ou «Na versão retificada do encerramento do ano letivo (22/06/2027), … é de». A data da frase
+        // diz a origem; a proveniência não se repete noutra frase.
+        $stage = YearEndWriting::stage($provenance);
         $paragraphs = [
-            $rectifiedForThisStudent ? YearEndWriting::studentRectification($original) : YearEndWriting::provenance($provenance),
-            // O valor e a decisão no mesmo parágrafo: dizem a mesma coisa sobre o mesmo aluno.
             implode(' ', [
                 ($student['value'] ?? null) === null
-                    ? 'No encerramento, a avaliação contínua deste aluno não tinha resultado.'
-                    : 'No encerramento, a avaliação contínua deste aluno era de '.YearEndWriting::percentage($student['value']).'.',
-                ...$this->decisionSentences($student, $scaleKind),
+                    ? $stage.', a avaliação contínua do aluno '.YearEndWriting::tense($provenance, 'não tinha', 'não tem').' resultado.'
+                    : $stage.', a avaliação contínua do aluno '.YearEndWriting::tense($provenance, 'era', 'é').' de '.YearEndWriting::percentage($student['value']).'.',
+                ...$this->decisionSentences($student, $scaleKind, $provenance),
             ]),
         ];
+
+        // Só quando a retificação tocou ESTE aluno: que o foi, quando, e onde está o que mudou.
+        if ($rectifiedForThisStudent) {
+            $paragraphs[] = YearEndWriting::studentRectification($original);
+        }
 
         // OS DOMÍNIOS SEM RESULTADO numa frase, e não em linhas de travessões: a ausência de avaliação
         // diz-se como ausência, nunca como um desempenho.
@@ -127,7 +133,7 @@ class StudentYearEndComposer implements SectionComposer
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
             W::table('Contribuição de cada '.YearEndWriting::unitNoun($provenance), $unitHeaders, $unitRows),
             // Sem nenhuma decisão por domínio confirmada, a coluna seria «Por confirmar» em todas as linhas.
-            W::table('Por domínio', ['Domínio', 'Avaliação contínua', 'Proposta', ...($domainDecisions ? ['Classificação final'] : [])], array_map(
+            W::table('Por domínio', ['Domínio', 'Avaliação contínua', 'Proposta', ...($domainDecisions ? ['Classificação no encerramento'] : [])], array_map(
                 fn (array $domain): array => [
                     W::cell((string) $domain['name']),
                     YearEndWriting::percentage($domain['value'] ?? null),
@@ -142,30 +148,32 @@ class StudentYearEndComposer implements SectionComposer
 
     /**
      * @param  array<string, mixed>  $student
+     * @param  array<string, mixed>  $provenance
      * @return list<string>
      */
-    protected function decisionSentences(array $student, ?string $scaleKind): array
+    protected function decisionSentences(array $student, ?string $scaleKind, array $provenance = []): array
     {
         $proposal = YearEndWriting::proposal($student, $scaleKind);
         $hasProposal = $proposal !== YearEndWriting::UNAVAILABLE;
         $decision = $student['decision'] ?? null;
+        $was = YearEndWriting::tense($provenance, 'era', 'é');
 
         if (is_array($decision) && YearEndWriting::isConfirmed($decision)) {
             $final = YearEndWriting::decisionValue($decision, $scaleKind);
 
             if ($final === null) {
-                return ['A classificação final estava confirmada pelo professor, mas o seu valor não ficou registado.'];
+                return ['A classificação final '.YearEndWriting::tense($provenance, 'estava', 'está').' confirmada pelo professor, mas o seu valor não ficou registado.'];
             }
 
             // UMA DECISÃO DIFERENTE DA PROPOSTA mostra as duas: a proposta do sistema e a decisão do professor.
             return [$hasProposal && $proposal !== $final
-                ? 'A classificação proposta era '.$proposal.'; a classificação final atribuída pelo professor foi '.$final.'.'
+                ? 'A classificação proposta '.$was.' '.$proposal.'; a classificação final atribuída pelo professor foi '.$final.'.'
                 : 'A classificação final atribuída pelo professor foi '.$final.'.'];
         }
 
         return [
-            'À data do encerramento, a classificação final ainda não estava confirmada pelo professor.'
-                .($hasProposal ? ' A classificação proposta era '.$proposal.'.' : ''),
+            YearEndWriting::tense($provenance, 'À data do encerramento, a classificação final ainda não estava confirmada pelo professor.', 'Nesta versão, a classificação final não está confirmada pelo professor.')
+                .($hasProposal ? ' A classificação proposta '.$was.' '.$proposal.'.' : ''),
         ];
     }
 }

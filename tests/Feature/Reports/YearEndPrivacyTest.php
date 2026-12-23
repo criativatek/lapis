@@ -104,7 +104,12 @@ class YearEndPrivacyTest extends TestCase
 
         // A foi afetado: a frase diz-lho, e a tabela traz só as suas alterações.
         $bodyA = (string) $this->section($reportA, SectionKey::StudentYearEnd)->body;
-        $this->assertStringContainsString('os resultados deste aluno foram retificados depois do encerramento, a 20/06/2027 (versão 3).', $bodyA);
+        $this->assertStringContainsString('Os resultados deste aluno foram retificados depois do encerramento, a 20/06/2027 (versão 3)', $bodyA);
+        // O valor é o da versão retificada e diz-se como tal: nunca «no encerramento, era de» (o caso do Filipe).
+        $this->assertStringStartsWith('Na versão retificada do encerramento do ano letivo (20/06/2027), a avaliação contínua do aluno é de 12,3%.', $bodyA);
+        $this->assertStringNotContainsString('No encerramento', $bodyA);
+        $recapA = (string) $this->section($reportA, SectionKey::FinalSynthesis)->body;
+        $this->assertStringStartsWith('Em síntese, na versão retificada do encerramento do ano letivo, a avaliação contínua anual é de 12,3%', $recapA);
         $changes = collect($this->tables($reportA, SectionKey::StudentYearEnd))->firstWhere('caption', 'Alterações face à versão original');
         $this->assertNotNull($changes);
         $this->assertSame('12,3%', $changes['rows'][0][2]);
@@ -116,7 +121,7 @@ class YearEndPrivacyTest extends TestCase
 
         // C não foi afetado: só a proveniência, sem nada que sugira que o resultado mudou.
         $bodyC = (string) $this->section($reportC, SectionKey::StudentYearEnd)->body;
-        $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, na versão retificada de 20/06/2027.', $bodyC);
+        $this->assertStringStartsWith('Na versão retificada do encerramento do ano letivo (20/06/2027), a avaliação contínua do aluno é de ', $bodyC);
         $this->assertStringNotContainsString('foram retificados', $bodyC);
         $this->assertStringNotContainsString('retificação', $bodyC);
         $this->assertNotContains('Alterações face à versão original', $this->captions($reportC, SectionKey::StudentYearEnd));
@@ -251,13 +256,25 @@ class YearEndPrivacyTest extends TestCase
         $this->assertCount(1, $later['rows']);
         $this->assertSame($changed['name'], $later['rows'][0][1]);
         $this->assertSame('Retificada', $later['rows'][0][2]);
+
+        // No quadro dos alunos, a classificação congelada fica intacta e só ganha a marca; o quadro das
+        // alterações posteriores vem logo a seguir, antes do detalhe por domínio.
+        $captions = array_column($this->tables($nominal, SectionKey::YearEndStudents), 'caption');
+        $this->assertLessThan(array_search('Por domínio', $captions, true), array_search('Alterações posteriores ao encerramento', $captions, true));
+        $perStudent = collect($this->tables($nominal, SectionKey::YearEndStudents))->firstWhere('caption', 'Por aluno');
+        $this->assertSame('Classificação no encerramento', $perStudent['headers'][4]);
+        $marked = array_values(array_filter($perStudent['rows'], fn (array $row): bool => str_ends_with((string) $row[4], ' *')));
+        $this->assertCount(1, $marked);
+        $this->assertSame($changed['name'], $marked[0][1]);
+        $this->assertSame('Por confirmar *', $marked[0][4], 'A marca não substitui o que o encerramento guardou.');
+        $this->assertStringContainsString('assinala os alunos com decisão posterior', (string) $this->section($nominal, SectionKey::YearEndStudents)->body);
         $this->assertSame('23/06/2027', $later['rows'][0][3]);
 
         // O aluno vê a sua; o outro não vê nada.
         $own = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $changed['enrollment_id']]);
         $ownBody = (string) $this->section($own, SectionKey::StudentYearEnd)->body;
         $this->assertStringContainsString('Depois do encerramento, a classificação final deste aluno foi retificada a 23/06/2027', $ownBody);
-        $this->assertStringContainsString('O registo do encerramento não foi retificado, pelo que os resultados apresentados se mantêm os registados no encerramento', $ownBody);
+        $this->assertStringContainsString('Essa decisão é posterior e não altera os resultados acima, que são os do registo do encerramento', $ownBody);
 
         $other = $this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $untouched['enrollment_id']]);
         $otherBody = (string) $this->section($other, SectionKey::StudentYearEnd)->body;
