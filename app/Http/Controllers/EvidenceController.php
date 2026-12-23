@@ -309,6 +309,13 @@ class EvidenceController extends Controller
             'data' => ['records' => $createdUlids],
         ]);
 
+        // «Preparar comunicação» logo a seguir: só faz sentido para UM registo
+        // de UM aluno. Vários alunos (ou a turma inteira) não abrem nada — cada
+        // registo continua a preparar a sua comunicação a partir da lista.
+        Inertia::flash('record_created', count($createdUlids) === 1 && $createdEnrollmentIds[0] !== null
+            ? ['ulid' => $createdUlids[0], 'individual' => true]
+            : ['ulids' => $createdUlids, 'individual' => false]);
+
         return back();
     }
 

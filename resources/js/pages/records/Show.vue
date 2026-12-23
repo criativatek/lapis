@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, Pencil, RefreshCw, Sparkles, Trash2, X } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import RecordCommunicationDialog from '@/components/records/RecordCommunicationDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -246,6 +247,7 @@ function throughGrid(event: Event, apply: (value: string) => void, current: () =
 }
 
 function edit(record: EvidenceRecordRow): void {
+    savedIndividualUlid.value = null;
     editingUlid.value = record.ulid;
     incidentRewriteSuggestion.value = null;
     incidentRewriteErrorMessage.value = null;
@@ -294,6 +296,7 @@ const createFormHasContent = computed(() => form.description.trim() !== '' || fo
 
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
+    savedIndividualUlid.value = null;
     form.reset();
     form.submission_key = newSubmissionKey();
     form.clearErrors();
@@ -380,6 +383,42 @@ function when(iso: string): string {
 }
 
 const hasRecords = computed(() => props.records.length > 0);
+
+// ------------------------------------------------------- preparar comunicação
+//
+// Um rascunho para copiar (RecordCommunicationDialog) — nunca guardado nem
+// enviado. Abre-se a partir de cada registo de um aluno e, logo depois de
+// guardar UM registo de UM aluno, pela linha discreta debaixo do formulário.
+
+const communication = ref<{ ulid: string; student: string | null; trigger: HTMLElement | null } | null>(null);
+
+/** O registo individual acabado de guardar — some com uma nova composição ou navegação. */
+const savedIndividualUlid = ref<string | null>(null);
+
+function openCommunication(ulid: string, student: string | null, event: Event): void {
+    communication.value = { ulid, student, trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null };
+}
+
+function dismissSavedNotice(): void {
+    savedIndividualUlid.value = null;
+}
+
+const stopListeningStart = router.on('start', () => {
+    savedIndividualUlid.value = null;
+});
+
+const stopListeningFlash = router.on('flash', (event) => {
+    const created = (event as CustomEvent).detail?.flash?.record_created as { ulid?: string; individual?: boolean } | undefined;
+
+    if (created?.individual === true && typeof created.ulid === 'string') {
+        savedIndividualUlid.value = created.ulid;
+    }
+});
+
+onUnmounted(() => {
+    stopListeningStart();
+    stopListeningFlash();
+});
 
 // ------------------------------------------------------- aperfeiçoar redação
 //
@@ -499,7 +538,7 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
             <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. A data do registo é a da aula.</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
@@ -795,6 +834,16 @@ watch(
                     {{ editingUlid ? 'Guardar alterações' : 'Guardar registo' }}
                 </button>
             </div>
+            <p v-if="savedIndividualUlid && !editingUlid" class="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground" data-test="saved-communication">
+                Registo guardado.
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+                    @click="openCommunication(savedIndividualUlid, null, $event)"
+                >
+                    Preparar comunicação
+                </button>
+            </p>
         </form>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -817,6 +866,15 @@ watch(
                         <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ when(record.occurred_at) }}</span>
                     </div>
                     <p class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
+                    <button
+                        v-if="record.enrollment_id !== null"
+                        type="button"
+                        class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
+                        :aria-label="`Preparar comunicação sobre o registo de ${record.student ?? 'aluno'}`"
+                        @click="openCommunication(record.ulid, record.student, $event)"
+                    >
+                        Preparar comunicação
+                    </button>
                 </div>
                 <div v-if="canWriteRecords" class="flex shrink-0 items-center gap-1">
                     <button
@@ -838,5 +896,14 @@ watch(
                 </div>
             </li>
         </ul>
+
+        <RecordCommunicationDialog
+            v-if="communication"
+            :key="communication.ulid"
+            :record-ulid="communication.ulid"
+            :student-name="communication.student"
+            :return-focus="communication.trigger"
+            @close="communication = null"
+        />
     </div>
 </template>
