@@ -11,6 +11,11 @@ import type { StageConfig } from '@/classroom/engine';
 import { remaining } from '@/classroom/engine';
 import { createClassroomStore } from '@/classroom/preferences';
 import { resetProjectionConfirmations } from '@/classroom/privacy';
+import {
+    projectionForTests,
+    reportProjectionNotice,
+    resetProjectionForTests,
+} from '@/lib/projection';
 import ClassroomStage from './ClassroomStage.vue';
 
 const NINE_LINES = Array.from(
@@ -659,6 +664,31 @@ describe('ClassroomStage — liberdade do professor', () => {
         await wrapper.find('[data-test="stage-more"]').trigger('click');
         await wrapper.find('[data-test="stage-exit"]').trigger('click');
         expect(wrapper.emitted('exit')).toHaveLength(1);
+        wrapper.unmount();
+    });
+});
+
+describe('ClassroomStage — ocultar já e a linha neutra', () => {
+    afterEach(() => resetProjectionForTests());
+
+    it('«Ocultar» está na barra e tapa o ecrã num só clique', async () => {
+        const { store, wrapper } = setup();
+
+        await wrapper.find('[data-test="stage-hide"]').trigger('click');
+        expect(store.state.run?.curtain).toBe(true);
+        expect(wrapper.find('[data-test="stage-curtain"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('a linha neutra de ligação aparece no palco, sem detalhes', async () => {
+        projectionForTests.enter();
+        const { wrapper } = setup();
+
+        reportProjectionNotice('Não foi possível falar com a aplicação.');
+        await nextTick();
+        expect(wrapper.find('[data-test="stage-notice"]').text()).toContain(
+            'Não foi possível falar com a aplicação.',
+        );
         wrapper.unmount();
     });
 });

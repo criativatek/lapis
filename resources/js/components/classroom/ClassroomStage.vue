@@ -49,6 +49,7 @@ import {
 import { audioReady, playSound, unlockAudio } from '@/classroom/sound';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import AppLogoWordmark from '@/components/AppLogoWordmark.vue';
+import { useProjectionNotice } from '@/lib/projection';
 
 /**
  * O PALCO — o que a turma vê no projetor, e os controlos discretos do
@@ -87,6 +88,8 @@ const instanceId = useId() ?? 'stage';
 const menu = ref<'none' | 'more' | 'other'>('none');
 const showMoreAmbients = ref(false);
 const helpOpen = ref(false);
+const { notice: projectionNotice, dismiss: dismissProjectionNotice } =
+    useProjectionNotice();
 // Um sumário ou TPC com o que parece um dado pessoal espera aqui pela confirmação.
 const pendingText = ref<StageConfig | null>(null);
 const pendingTextBox = ref<HTMLElement | null>(null);
@@ -1466,6 +1469,14 @@ defineExpose({ tick });
 
                 <button
                     type="button"
+                    title="Ocultar o ecrã já (Ctrl+. ou B)"
+                    data-test="stage-hide"
+                    @click="setCurtain(true)"
+                >
+                    Ocultar
+                </button>
+                <button
+                    type="button"
                     aria-label="Mais opções e atalhos"
                     title="Mais opções e atalhos"
                     :aria-expanded="menu === 'more'"
@@ -1865,6 +1876,18 @@ defineExpose({ tick });
             >
                 Ativar o som do fim
             </button>
+
+            <p
+                v-if="projectionNotice"
+                class="st-notice"
+                role="status"
+                data-test="stage-notice"
+            >
+                {{ projectionNotice }}
+                <button type="button" @click="dismissProjectionNotice">
+                    Fechar
+                </button>
+            </p>
 
             <div v-if="toastMessage" class="st-toast" role="status">
                 {{ toastMessage }}
@@ -2593,6 +2616,31 @@ defineExpose({ tick });
     box-shadow: 0 0 0 1px var(--ctrl-line);
     cursor: pointer;
     transition: opacity 0.35s;
+}
+.st-notice {
+    position: absolute;
+    left: 50%;
+    bottom: 18px;
+    transform: translateX(-50%);
+    z-index: 12;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: min(92vw, 640px);
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.92);
+    color: #152032;
+    font-size: 14px;
+}
+.st-notice button {
+    min-height: 36px;
+    padding: 0 10px;
+    border: 1px solid #e8e4da;
+    border-radius: 8px;
+    background: #fff;
+    cursor: pointer;
+    font: inherit;
 }
 .st-toast {
     position: absolute;

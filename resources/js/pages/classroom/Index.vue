@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Settings2 } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { ClassroomContext } from '@/classroom/activities';
 import {
     autonomousConfig,
@@ -19,7 +19,7 @@ import {
     summaryConfig,
 } from '@/classroom/activities';
 import { findAmbient } from '@/classroom/ambients';
-import type { StageConfig } from '@/classroom/engine';
+import type { StageConfig, StageSession } from '@/classroom/engine';
 import { setCurtain } from '@/classroom/engine';
 import type { MyActivity } from '@/classroom/preferences';
 import {
@@ -65,11 +65,70 @@ const store = createClassroomStore(props.storage_scope);
 const mounted = ref(false);
 const state = store.state;
 
+// Depois de recarregar, nada volta ao ecrã sem um gesto do professor: a sessão
+// fica à espera de «Retomar». A exceção é a cortina — se estava posta, o ecrã
+// volta tapado, que é o mais seguro.
+const restorable = ref<StageSession | null>(null);
+
 onMounted(() => {
     // Uma sessão de outra aula, ou antiga, não se recupera (nem a cortina).
     store.load(props.context?.lesson_ulid ?? null);
+
+    if (state.run && !state.run.curtain) {
+        restorable.value = state.run;
+        store.setRun(null);
+    }
+
     mounted.value = true;
+    document.addEventListener('keydown', onHubKeydown);
 });
+
+onBeforeUnmount(() => document.removeEventListener('keydown', onHubKeydown));
+
+function resume(): void {
+    const session = restorable.value;
+
+    restorable.value = null;
+
+    if (session) {
+        requestFullscreen();
+        unlockAudio();
+        store.setRun(session);
+    }
+}
+
+/**
+ * Ocultar já, também a partir daqui: o hub pode estar projetado. Ctrl+. ou B
+ * (fora de um campo de texto) põem a cortina — o mesmo gesto do palco.
+ */
+function onHubKeydown(event: KeyboardEvent): void {
+    if (state.run || event.repeat) {
+        return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase() ?? '';
+    const typing =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        !!target?.isContentEditable;
+    const altGraph = event.getModifierState?.('AltGraph') ?? false;
+    const ctrlDot =
+        (event.ctrlKey || event.metaKey) && !altGraph && event.key === '.';
+    const plainB =
+        !typing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        (event.key === 'b' || event.key === 'B');
+
+    if (ctrlDot || plainB) {
+        event.preventDefault();
+        restorable.value = null;
+        projectCurtain();
+    }
+}
 
 const contextLine = computed(() =>
     [contextLabel(props.context), lessonLabel(props.context)]
@@ -92,6 +151,7 @@ function requestFullscreen(): void {
 }
 
 function start(cfg: StageConfig, options: { curtain?: boolean } = {}): void {
+    restorable.value = null;
     // É no gesto «Iniciar» que o navegador deixa pedir o ecrã inteiro e o som.
     requestFullscreen();
     unlockAudio();
@@ -341,6 +401,35 @@ function previewAmbient(ambient: string): void {
                 </Button>
             </div>
         </header>
+
+        <section
+            v-if="restorable"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 card-soft"
+            data-test="classroom-restore"
+        >
+            <p class="text-sm">
+                A página foi recarregada a meio de
+                <strong>«{{ restorable.cfg.name }}»</strong>. Nada volta ao ecrã
+                sem o seu gesto; a contagem continuou.
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    variant="outline"
+                    class="min-h-11"
+                    data-test="classroom-restore-discard"
+                    @click="restorable = null"
+                >
+                    Descartar
+                </Button>
+                <Button
+                    class="min-h-11"
+                    data-test="classroom-restore-resume"
+                    @click="resume"
+                >
+                    Retomar
+                </Button>
+            </div>
+        </section>
 
         <div class="grid gap-4 md:grid-cols-2">
             <!-- A minha atividade inicial -->

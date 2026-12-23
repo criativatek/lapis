@@ -229,3 +229,115 @@ describe('classroom/Index — nada começa sozinho', () => {
         wrapper.unmount();
     });
 });
+
+describe('classroom/Index — controlo explícito e ocultação imediata', () => {
+    const flushAll = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+
+    async function reloadAfterStarting(withCurtain: boolean) {
+        const first = mount(Index, {
+            props: { context: null, storage_scope: 'scope-r' },
+            attachTo: document.body,
+        });
+
+        await flushAll();
+        await first.find('[data-test="classroom-quick-5"]').trigger('click');
+        await flushAll();
+
+        if (withCurtain) {
+            document.dispatchEvent(
+                new KeyboardEvent('keydown', {
+                    key: '.',
+                    ctrlKey: true,
+                    bubbles: true,
+                }),
+            );
+            await flushAll();
+        }
+
+        first.unmount();
+        document.body.innerHTML = '';
+
+        const second = mount(Index, {
+            props: { context: null, storage_scope: 'scope-r' },
+            attachTo: document.body,
+        });
+
+        await flushAll();
+
+        return second;
+    }
+
+    it('depois de recarregar, nada volta ao ecrã sem «Retomar»', async () => {
+        const wrapper = await reloadAfterStarting(false);
+
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+        expect(wrapper.find('[data-test="classroom-restore"]').exists()).toBe(
+            true,
+        );
+
+        await wrapper
+            .find('[data-test="classroom-restore-resume"]')
+            .trigger('click');
+        await flushAll();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it('«Descartar» esquece a sessão', async () => {
+        const wrapper = await reloadAfterStarting(false);
+
+        await wrapper
+            .find('[data-test="classroom-restore-discard"]')
+            .trigger('click');
+        await flushAll();
+        expect(wrapper.find('[data-test="classroom-restore"]').exists()).toBe(
+            false,
+        );
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('se a cortina estava posta, o ecrã volta tapado', async () => {
+        const wrapper = await reloadAfterStarting(true);
+
+        expect(
+            document.querySelector('[data-test="stage-curtain"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it('no hub, B ou Ctrl+. tapam o ecrã já; B dentro de um campo não', async () => {
+        const wrapper = mount(Index, {
+            props: { context: null, storage_scope: 'scope-b' },
+            attachTo: document.body,
+        });
+
+        await flushAll();
+        const field = wrapper.find('#classroom-activity-instructions');
+
+        await field.trigger('keydown', { key: 'b' });
+        await flushAll();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'b', bubbles: true }),
+        );
+        await flushAll();
+        expect(
+            document.querySelector('[data-test="stage-curtain"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+});
