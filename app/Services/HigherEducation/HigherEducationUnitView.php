@@ -2,17 +2,14 @@
 
 namespace App\Services\HigherEducation;
 
-use App\Domain\HigherEducation\ComponentInput;
-use App\Domain\HigherEducation\ExamAttemptInput;
-use App\Domain\HigherEducation\HigherEducationCalculator;
-use App\Domain\HigherEducation\RegimeInput;
-use App\Domain\HigherEducation\ScoreInput;
-use App\Domain\HigherEducation\StudentInput;
+use App\Domain\HigherEducation\StudentResult;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
+use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -26,8 +23,9 @@ use Illuminate\Support\Facades\Gate;
 class HigherEducationUnitView
 {
     public function __construct(
-        private readonly HigherEducationCalculator $calculator,
         private readonly ClassificationRecords $records,
+        private readonly ScoreHistory $history,
+        private readonly HigherEducationResults $results,
     ) {}
 
     /**
@@ -74,9 +72,107 @@ class HigherEducationUnitView
             'exams' => (object) $enrollments
                 ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => $this->examProps($examAttempts->get($enrollment->id, collect()))])
                 ->all(),
-            'results' => $regime === null ? [] : $this->resultProps($regime, $enrollments, $improvements, $examAttempts),
+            'results' => $regime === null ? [] : $this->resultProps($class, $enrollments, $improvements),
+            'improvementClosing' => $regime === null ? null : $this->improvementClosingProps($class, $enrollments),
+            'revisions' => $this->revisionProps($class, $regime, $enrollments, $examAttempts),
+            'history' => $this->historyProps($class, $regime, $enrollments),
             'canEdit' => $this->canEdit($class),
         ];
+    }
+
+    /**
+     * A revisão que o docente vê de cada célula: volta com cada alteração, e o servidor
+     * recusa a que já não for a atual.
+     *
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @param  Collection<int|string, EloquentCollection<int, HigherEducationExamAttempt>>  $examAttempts
+     * @return array<string, mixed>
+     */
+    private function revisionProps(SchoolClass $class, ?HigherEducationRegime $regime, Collection $enrollments, Collection $examAttempts): array
+    {
+        $scoreRevisions = $this->history->scoreRevisions($class);
+        $improvementRevisions = $this->history->improvementRevisions($class);
+        $examRevisions = $this->history->examRevisions($class);
+        $components = $regime === null ? collect() : $regime->components;
+
+        $scores = [];
+        $improvements = [];
+        $exams = [];
+        foreach ($enrollments as $enrollment) {
+            foreach ($components as $component) {
+                $revision = $scoreRevisions[ScoreHistory::scoreKey($enrollment->id, $component->id)] ?? null;
+                if ($revision !== null) {
+                    $scores[$enrollment->ulid][$component->ulid] = $revision;
+                }
+            }
+            if (isset($improvementRevisions[$enrollment->id])) {
+                $improvements[$enrollment->ulid] = $improvementRevisions[$enrollment->id];
+            }
+            foreach ($examAttempts->get($enrollment->id, collect()) as $attempt) {
+                if (isset($examRevisions[$attempt->id])) {
+                    $exams[$attempt->ulid] = $examRevisions[$attempt->id];
+                }
+            }
+        }
+
+        return [
+            'regime' => $regime?->revision,
+            'scores' => (object) $scores,
+            'improvements' => (object) $improvements,
+            'exams' => (object) $exams,
+        ];
+    }
+
+    /**
+     * O histórico de cada prova por estudante, do mais recente para o mais antigo: o que
+     * estava antes, o que ficou, a cotação nesse momento, quem e quando.
+     *
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @return array<string, mixed>
+     */
+    private function historyProps(SchoolClass $class, ?HigherEducationRegime $regime, Collection $enrollments): array
+    {
+        $componentUlids = ($regime === null ? collect() : $regime->components)->pluck('ulid', 'id');
+        $enrollmentUlids = $enrollments->pluck('ulid', 'id');
+        $scores = [];
+        $improvements = [];
+
+        HigherEducationScoreEvent::query()
+            ->where('class_id', $class->id)
+            ->whereIn('subject', [HigherEducationScoreEvent::SUBJECT_SCORE, HigherEducationScoreEvent::SUBJECT_IMPROVEMENT])
+            ->with('recorder:id,name')
+            ->orderByDesc('id')
+            ->get()
+            ->each(function (HigherEducationScoreEvent $event) use ($componentUlids, $enrollmentUlids, &$scores, &$improvements): void {
+                $enrollment = $enrollmentUlids->get($event->enrollment_id);
+                if ($enrollment === null) {
+                    return;
+                }
+                $entry = [
+                    'action' => $event->action,
+                    'previous_status' => $event->previous_status,
+                    'previous_value' => $event->previous_value,
+                    'previous_portfolio_points' => $event->previous_portfolio_points,
+                    'new_status' => $event->new_status,
+                    'new_value' => $event->new_value,
+                    'new_portfolio_points' => $event->new_portfolio_points,
+                    'max_score' => $event->max_score,
+                    'justification' => $event->justification,
+                    'by' => $event->recorder?->name,
+                    'at' => $event->created_at->toIso8601String(),
+                ];
+                if ($event->subject === HigherEducationScoreEvent::SUBJECT_IMPROVEMENT) {
+                    $improvements[$enrollment][] = $entry;
+
+                    return;
+                }
+                $component = $componentUlids->get((int) $event->component_id);
+                if ($component !== null) {
+                    $scores[$enrollment][$component][] = $entry;
+                }
+            });
+
+        return ['scores' => (object) $scores, 'improvements' => (object) $improvements];
     }
 
     private function canEdit(SchoolClass $class): bool
@@ -97,6 +193,7 @@ class HigherEducationUnitView
     private function regimeProps(HigherEducationRegime $regime): array
     {
         return [
+            'revision' => $regime->revision,
             'global_minimum' => $regime->global_minimum,
             'improvement_max' => $regime->improvement_max,
             'exam_minimum' => $regime->exam_minimum,
@@ -154,34 +251,16 @@ class HigherEducationUnitView
     /**
      * @param  Collection<int, Enrollment>  $enrollments
      * @param  Collection<int|string, HigherEducationImprovement>  $improvements
-     * @param  Collection<int|string, EloquentCollection<int, HigherEducationExamAttempt>>  $examAttempts
      * @return list<array<string, mixed>>
      */
-    private function resultProps(HigherEducationRegime $regime, Collection $enrollments, Collection $improvements, Collection $examAttempts): array
+    private function resultProps(SchoolClass $class, Collection $enrollments, Collection $improvements): array
     {
-        $regimeInput = new RegimeInput(
-            $regime->global_minimum,
-            $regime->exam_minimum,
-            $regime->exam_max_score,
-            array_values($regime->components->map(fn (HigherEducationComponent $component) => new ComponentInput(
-                $component->ulid,
-                $component->label,
-                $component->weight,
-                $component->minimum_value,
-                $component->minimum_base,
-                $component->max_score,
-            ))->all()),
-        );
+        $results = $this->results->forClass($class);
+        $decisions = $this->results->examDecisions($class);
 
-        return array_values($enrollments->map(function (Enrollment $enrollment) use ($regime, $regimeInput, $improvements, $examAttempts): array {
-            $improvementValue = $improvements->get($enrollment->id)?->value;
-            $result = $this->calculator->calculate($regimeInput, new StudentInput(
-                $this->scoreInputs($regime, $enrollment),
-                $improvementValue,
-                array_values($examAttempts->get($enrollment->id, collect())
-                    ->map(fn (HigherEducationExamAttempt $attempt) => new ExamAttemptInput($attempt->ulid, $attempt->season, $attempt->score, $attempt->status))
-                    ->all()),
-            ));
+        return array_values($enrollments->map(function (Enrollment $enrollment) use ($class, $results, $improvements, $decisions): array {
+            $result = $results[$enrollment->id];
+            $decision = $decisions[$enrollment->id] ?? null;
 
             return [
                 'enrollment' => $enrollment->ulid,
@@ -189,31 +268,82 @@ class HigherEducationUnitView
                 'number' => $enrollment->student->identity?->school_number,
                 'components' => $result->components,
                 'average' => $result->average,
-                'improvement' => $improvementValue,
+                'improvement' => $improvements->get($enrollment->id)?->value,
+                'improvement_state' => $result->improvementState,
+                'improvement_applied' => $result->improvementApplied,
                 'adjusted' => $result->adjusted,
                 'periodic_state' => $result->periodicState,
                 'reasons' => $result->reasons,
                 'periodic_final' => $result->periodicFinal,
                 'exam_attempts' => $result->examAttempts,
                 'exam_state' => $result->examState,
+                'considered_attempt' => $result->consideredAttempt,
+                'exam_decision' => $decision === null ? null : [
+                    'attempt' => $result->consideredAttempt,
+                    'reason' => $decision->reason,
+                    'by' => $decision->recorder?->name,
+                    'at' => $decision->created_at->toIso8601String(),
+                    'revision' => $decision->id,
+                    'in_force' => $result->consideredAttempt !== null,
+                    // Decidida antes de uma tentativa nova ou corrigida: já não se aplica, decide-se de novo.
+                    'stale' => $this->results->examDecisionIsStale($class, $decision),
+                ],
                 'simulated_final' => $result->simulatedFinal,
+                'conclusion' => $this->conclusion($result),
             ];
         })->all());
     }
 
     /**
-     * @return array<string, ScoreInput>
+     * Concluído, provisório ou sem informação suficiente: um resultado que ainda pode mudar por
+     * uma decisão pedagógica pendente nunca se apresenta como definitivo.
      */
-    private function scoreInputs(HigherEducationRegime $regime, Enrollment $enrollment): array
+    private function conclusion(StudentResult $result): string
     {
-        $scoreInputs = [];
-        foreach ($regime->components as $component) {
-            $record = $component->scores->first(fn ($score) => $score->enrollment_id === $enrollment->id);
-            $scoreInputs[$component->ulid] = $record === null
-                ? new ScoreInput(null, 'recorded')
-                : new ScoreInput($record->score, $record->status);
+        return match (true) {
+            $result->improvementState === 'awaiting_scores' => 'insufficient',
+            $result->improvementState === 'pending' => 'provisional',
+            $result->examState === 'teacher_decision' => 'provisional',
+            $result->examState === 'pending' => 'exam_pending',
+            $result->simulatedFinal !== null => 'concluded',
+            default => 'not_approved',
+        };
+    }
+
+    /**
+     * Números para «Concluir o registo de melhorias», antes de o docente confirmar.
+     *
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @return array<string, mixed>
+     */
+    private function improvementClosingProps(SchoolClass $class, Collection $enrollments): array
+    {
+        $results = $this->results->forClass($class);
+        $counts = ['assigned' => 0, 'zero' => 0, 'pending' => 0, 'not_applicable' => 0, 'awaiting_scores' => 0];
+        $pending = [];
+        $pendingBelowThreshold = 0;
+        foreach ($enrollments as $enrollment) {
+            if ($enrollment->status !== EnrollmentStatus::Active) {
+                continue;
+            }
+            $result = $results[$enrollment->id] ?? null;
+            $state = $result->improvementState ?? 'awaiting_scores';
+            if (! array_key_exists($state, $counts)) {
+                continue;
+            }
+            $counts[$state]++;
+            if ($state === 'pending') {
+                $pending[] = $enrollment->ulid;
+                // Sem acréscimo, quem está abaixo do limiar fica abaixo dele e segue para exame.
+                $pendingBelowThreshold += $result?->periodicState === 'open_below_global' ? 1 : 0;
+            }
         }
 
-        return $scoreInputs;
+        return [
+            'counts' => $counts,
+            'pending' => $pending,
+            'pending_below_threshold' => $pendingBelowThreshold,
+            'fingerprint' => $this->results->improvementClosingFingerprint($class),
+        ];
     }
 }

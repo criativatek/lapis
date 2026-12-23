@@ -32,6 +32,13 @@ class BelongsToCurrentOrganization implements ValidationRule
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
+        // Um array (ou objeto) no pedido nunca é um id: recusa-se em vez de rebentar na consulta.
+        if (! is_scalar($value)) {
+            $fail(__('O registo selecionado é inválido.'));
+
+            return;
+        }
+
         $query = $this->model::query()->where($this->column, $value);
 
         // Uma restrição a mais sobre o mesmo âmbito da organização (ex.: só anos da escola).

@@ -3,9 +3,9 @@
 namespace App\Http\Requests\ClassGroups;
 
 use App\Models\ClassGroup;
-use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -44,7 +44,7 @@ class ClassGroupMoveRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolEnrollment],
             'class_group_id' => ['nullable', 'integer', new BelongsToCurrentOrganization(ClassGroup::class)],
             'effective_from' => ['required', 'date_format:Y-m-d'],
         ];

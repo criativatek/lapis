@@ -104,7 +104,7 @@ class AccompanimentController extends Controller
             ->with('schoolClass.academicYear')
             ->get()
             ->groupBy('student_id');
-        $taught = SchoolClass::query()->taughtBy($user)->pluck('id')->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($user)->pluck('id')->all();
 
         // O próximo apoio de cada aluno, com discrição (incremento D): duas consultas para todos.
         $nextSupports = $this->supportSlice->plannedMany(
