@@ -146,7 +146,7 @@ class HigherEducationController extends Controller
         // A verificação e a inscrição correm sob o mesmo bloqueio da UC que a importação por lista usa (regime e
         // depois turma, pela mesma ordem): duas inscrições simultâneas, ou uma durante um lote, nunca duplicam o número.
         DB::transaction(function () use ($class, $service, $normalizer, $number, $numberKey, $request): void {
-            HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->first();
+            HigherEducationRegime::lockForClassIfPresent($class);
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             // O mesmo número já inscrito nesta UC é o mesmo estudante ou um conflito: nunca uma ficha nova.
