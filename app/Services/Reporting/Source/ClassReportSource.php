@@ -15,6 +15,7 @@ use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
 use App\Services\Reporting\MomentReportBasis;
 use App\Services\Reporting\Source\Concerns\ReadsRecordsByPeriodDates;
+use App\Services\Reporting\YearEnd\YearEndReading;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -64,9 +65,11 @@ class ClassReportSource implements ReportSource
         $facts = match ($report->scope_kind) {
             ReportScopeKind::Interim => $this->fromSnapshot($report, $class),
             // M5: a leitura que o momento guardou — o motor nunca é chamado.
-            ReportScopeKind::Moment => $this->fromMoment($report, $class),
+            ReportScopeKind::Moment => [...$this->fromMoment($report, $class), 'year_end' => $this->yearEndFacts($report)],
             default => $this->fromLive($report, $class),
         };
+
+        $facts = $this->domainCoverageOnPrimaryScope($facts);
 
         return [
             ...$facts,
@@ -77,6 +80,79 @@ class ClassReportSource implements ReportSource
             'attendance' => $this->attendanceFacts($report, $class),
             'lessons' => $this->lessonFacts($report, $class),
         ];
+    }
+
+    /**
+     * AS CONTAGENS DE CADA DOMÍNIO NO MESMO ÂMBITO E NA MESMA POPULAÇÃO DA MÉDIA QUE SE CITA.
+     *
+     * A leitura estatística conta `students_with_result` e `students_without_result` pela média do
+     * PRÓPRIO período (`weighted_average`), mas a média, as menções e as positivas de um relatório
+     * cuja leitura principal é a acumulada são as do ANO ATÉ AO MOMENTO. Quando a leitura principal é
+     * a acumulada, «com resultado» passa a ser quantos alunos entram na média acumulada do domínio e
+     * «sem resultado» o resto da MESMA população da média (`$covered`, a progressão completa — quem já
+     * não frequenta mas tem evidência conta, H1). As contagens do período ficam em `period_students_*`.
+     *
+     * DE ONDE VEM A CONTAGEM (M1 da revisão da #379):
+     *  - o motor guarda-a, desde esta versão, em `accumulated_students_with_result` — exata;
+     *  - um momento congelado antes disso não a tem, e não se reescreve. Conta-se então nos alunos da
+     *    leitura (`students`, só quem frequenta) — exato SÓ quando esses alunos são toda a população da
+     *    média. Se não forem (um aluno que saiu tem evidência no domínio), a contagem não se pode
+     *    determinar com rigor: fica null, mostra-se «n/d» (nunca o «—», que é zero) e uma nota diz porquê (`coverage_unknown`).
+     * Com a leitura do período, nada muda.
+     *
+     * @param  array<string, mixed>  $facts
+     * @return array<string, mixed>
+     */
+    protected function domainCoverageOnPrimaryScope(array $facts): array
+    {
+        if (($facts['primary']['kind'] ?? null) !== 'accumulated' || ! is_array($facts['domains'] ?? null) || ! is_array($facts['students'] ?? null)) {
+            return $facts;
+        }
+
+        $facts['domains'] = array_values(array_map(function (mixed $domain) use ($facts): mixed {
+            if (! is_array($domain) || ! isset($domain['domain_id'], $domain['students_with_result'], $domain['students_without_result'])) {
+                return $domain;
+            }
+
+            $covered = (int) $domain['students_with_result'] + (int) $domain['students_without_result'];
+            $period = [
+                ...$domain,
+                'period_students_with_result' => (int) $domain['students_with_result'],
+                'period_students_without_result' => (int) $domain['students_without_result'],
+            ];
+
+            if (isset($domain['accumulated_students_with_result']) && is_numeric($domain['accumulated_students_with_result'])) {
+                $with = (int) $domain['accumulated_students_with_result'];
+
+                return [...$period, 'students_with_result' => $with, 'students_without_result' => $covered - $with];
+            }
+
+            // Momento antigo: contar nos alunos da leitura, e só aceitar se forem toda a população da média.
+            $with = 0;
+            $readingCovered = 0;
+
+            foreach ($facts['students'] as $student) {
+                foreach ((array) ($student['domains'] ?? []) as $cell) {
+                    if (is_array($cell) && (int) ($cell['domain_id'] ?? 0) === (int) $domain['domain_id']) {
+                        $readingCovered++;
+
+                        if (($cell['accumulated_average'] ?? null) !== null) {
+                            $with++;
+                        }
+
+                        break;
+                    }
+                }
+            }
+
+            if ($readingCovered !== $covered) {
+                return [...$period, 'students_with_result' => null, 'students_without_result' => null, 'coverage_unknown' => true];
+            }
+
+            return [...$period, 'students_with_result' => $with, 'students_without_result' => $covered - $with];
+        }, $facts['domains']));
+
+        return $facts;
     }
 
     /**
@@ -303,6 +379,21 @@ class ClassReportSource implements ReportSource
             // A data é a do momento, e não a em que a leitura foi tirada.
             'reference_date' => $moment->reference_date->toDateString(),
         ];
+    }
+
+    /**
+     * A avaliação contínua que o final do ano congelou (síntese do momento), copiada —
+     * nunca recalculada. Num momento que não é o final do ano diz `not_year_final`.
+     *
+     * @return array<string, mixed>
+     */
+    protected function yearEndFacts(Report $report): array
+    {
+        $moment = $report->assessmentMoment;
+
+        return $moment instanceof AssessmentMoment
+            ? app(YearEndReading::class)->for($moment)
+            : ['available' => false, 'reason' => 'not_year_final'];
     }
 
     /**

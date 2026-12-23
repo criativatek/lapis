@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
@@ -118,6 +119,11 @@ class InstrumentController extends Controller
             'importableInstruments' => $this->importableInstrumentsFor($class),
             'defaultAcademicPeriodId' => $defaultAcademicPeriodId,
             'defaultCreationMode' => 'quick',
+            // Sem perfil não há domínios: o formulário mostra no topo o que falta e
+            // como se resolve, sem sair dele (F1). Com perfil, nada.
+            'profileRequirement' => $class->assessment_profile_version_id === null
+                ? app(DescribeProfileRequirement::class)->handle($class, $this->user(), "/classes/{$class->ulid}/instruments/create")
+                : null,
             // "Precisa de ajuda?" (A2, Onboarding & Help) — one of the 3 pages
             // the brief names explicitly.
             'helpArticles' => $this->helpCenter->forContext('instruments.create')

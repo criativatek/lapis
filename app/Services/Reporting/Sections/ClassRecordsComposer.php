@@ -50,7 +50,7 @@ class ClassRecordsComposer implements SectionComposer
         $outsidePeriods = OutsidePeriods::sentence($records['outside_periods'] ?? null);
 
         if ($total === 0) {
-            return ComposedSection::of(Phrase::body([Absence::noRecords(), $outsidePeriods]), [ContentSource::Records]);
+            return ComposedSection::of(Phrase::body([Absence::noRecords(window: $context->annualWindow()), $outsidePeriods]), [ContentSource::Records]);
         }
 
         $kinds = is_array($records['kinds'] ?? null)
@@ -86,7 +86,7 @@ class ClassRecordsComposer implements SectionComposer
         // «efetuados», not «registados … registos»: the echo is small and it is
         // the kind of thing a person would not write.
         return Phrase::sentence(
-            Phrase::capitalise($context->whenClause()),
+            Phrase::capitalise($context->annualWhenClause()),
             'foram efetuados',
             Phrase::records($total),
             $students === 0

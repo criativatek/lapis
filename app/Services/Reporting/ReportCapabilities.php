@@ -193,6 +193,7 @@ class ReportCapabilities
                 ...$definition->toArray(),
                 'available' => $allowed,
                 'default_included' => $allowed && $definition->defaultIncluded,
+                'year_end_included' => $definition->yearEndIncluded === null ? null : $allowed && $definition->yearEndIncluded,
             ];
         }, SectionCatalogue::for($type));
     }
