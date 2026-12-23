@@ -1,0 +1,90 @@
+# Turma de demonstração — cenário e snapshot
+
+**Dados fictícios.** Alunos, classificações e ponderações são inventados e
+apresentados como exemplo, sem caráter normativo. Nenhum nome corresponde a uma
+pessoa: são nomes inventados com apelidos de fantasia, todos marcados
+«(fictício)».
+
+## Os dois ficheiros
+
+| Ficheiro | O que é | Quem o escreve |
+|---|---|---|
+| `portugues-7.v1.json` | O **cenário**: só factos — 24 alunos, 5 domínios e ponderações de exemplo, 8 elementos, cotações, células (pontos, falta, «não aplicável», por registar), datas, as variações e o exemplo de decisão do professor. Nenhum resultado. | À mão, numa revisão. |
+| `portugues-7.v1.snapshot.json` | O **snapshot**: o que o motor real calculou sobre o cenário — a pauta (`BuildEvaluationSheet`), por domínio, o estado de cada elemento, e a pauta de cada variação. | Só o gerador, `php artisan lapis:demo:build`. |
+
+**Um só motor (arquitetura C).** O gerador semeia o cenário pelos serviços
+reais de escrita (`ProfileBuilder`, `ActivateProfileVersion`,
+`StudentEnrollmentService`, `InstrumentBuilder`, `RecordScores`,
+`CompleteCorrection`) numa **SQLite em memória criada pelo próprio comando**
+(`DemoGeneratorConnection`, com uma guarda que recusa qualquer outra ligação) e
+lê-o pelos serviços reais de leitura. Nenhuma percentagem, nível ou proposta é
+escrita à mão, e nenhuma fórmula foi adaptada.
+
+**A CI regenera o snapshot e falha se ele diferir** (`lapis:demo:build --check`).
+Quem mudar o motor, os serviços de leitura ou o cenário tem de regenerar, rever
+o diff e confirmar que as situações abaixo continuam a existir
+(`tests/Feature/Demo/DemoSnapshotTest.php` falha se alguma desaparecer). Se
+desaparecerem, ajustam-se **os dados fictícios**, nunca o motor.
+
+## O cenário
+
+- Português, 7.º ano, «7.º X (turma fictícia)», 1.º período de 2026/2027.
+- «Escala 1 a 5» do sistema, com as bandas do `SystemScalesSeeder`.
+- Domínios do `DemoDataSeeder`, com ponderações **de exemplo**: Oralidade 20 %,
+  Leitura 25 %, Educação Literária 20 %, Escrita 20 %, Gramática 15 %.
+- 8 elementos diversificados: ficha diagnóstica (não conta), teste de
+  compreensão leitora (com um item dividido entre Leitura e Escrita),
+  apresentação oral, ficha de leitura da obra, questão-aula de gramática, texto
+  de opinião (com bónus), teste do 1.º período e observação da participação oral.
+- Casos difíceis: ingresso tardio (n.º 24, a 05/11), falta ao teste do período
+  (n.º 7), «não aplicável» na apresentação oral (n.º 12), elemento diagnóstico,
+  classificações por registar no «Texto de opinião» (n.ºs 2, 4, 9 e 11) e
+  níveis 1 a 5 (n.º 15 no nível 1, n.º 3 no nível 5).
+- **Bónus.** Por decisão do responsável, as células de bónus sem atribuição
+  ficam vazias no exemplo original (contam como «por registar» e impedem a
+  conclusão da correção, como na aplicação) e recebem, na variação «Concluir a
+  correção», **valores fictícios explicitamente determinados** (0, e 2 pontos
+  para o n.º 19), para a correção poder ser concluída. A regra da aplicação não
+  foi alterada nem as células vazias foram convertidas em zero.
+- Nenhum resultado passa de 100 % e todos os alunos têm nível, no exemplo
+  original e em todas as variações (afirmado no teste).
+
+## As variações pré-calculadas
+
+1. **«Concluir a correção do «Texto de opinião»»** (`concluir-correcao`):
+   regista as classificações em falta (n.º 2: 19/20 e 1 de bónus; n.º 4: 14/20 e
+   1 de bónus; n.º 9: 3/20; n.º 11: falta), os bónus sem atribuição (0; n.º 19:
+   2) e conclui a correção pelo serviço real, que agora a aceita.
+2. **«Experimentar outras ponderações»** (`outras-ponderacoes`): as mesmas
+   classificações com Oralidade 10 %, Leitura 20 %, Educação Literária 20 %,
+   Escrita 30 % e Gramática 20 % (também fictícias).
+
+## As sete situações e os valores que o motor deu
+
+Valores do `normalized_value` (resultado global, em %) tal como o snapshot os traz.
+
+| # | Situação | Aluno | Antes (exemplo original) | Depois | Variação |
+|---|---|---|---|---|---|
+| 1 | A percentagem muda e o nível não | N.º 4, Dinis Tinteiro (fictício) | 75,043554 % · nível 4 | 75,307059 % · nível 4 | Concluir a correção |
+| 2 | Passagem do nível 2 para o 3 | N.º 2, Bento Marcador (fictício) | 46,558730 % · nível 2 | 50,228032 % · nível 3 | Concluir a correção |
+| 3 | A proposta de classificação muda | N.º 9, Iolanda Lápis (fictício) | 71,098310 % · nível 4 | 67,429008 % · nível 3 | Concluir a correção |
+| 4 | Outras ponderações: uns mudam de nível, outros não | N.º 3, Celeste Caderno (fictício): 5 → 4; N.º 18, Sancho Marcador (fictício): 3 → 4; os outros 22 mudam só a percentagem (por exemplo, N.º 1: 84,066753 % → 83,519203 %, nível 4) | N.º 3: 89,661761 % · 5; N.º 18: 69,308026 % · 3 | N.º 3: 88,631573 % · 4; N.º 18: 69,908975 % · 4 | Outras ponderações |
+| 5 | A cobertura muda por uma falta | N.º 11, Leonor Caderno (fictício) | 74,039072 % · nível 4 · sem aviso | 74,039072 % · nível 4 · **com aviso de cobertura** | Concluir a correção |
+| 6 | O efeito de um bónus (abaixo do máximo) | N.º 19, Telma Caderno (fictício) | 77,822648 % · nível 4 | 78,428709 % · nível 4 | Concluir a correção |
+| 7 | Proposta calculada ≠ decisão do professor | N.º 18, Sancho Marcador (fictício) | Proposta: 69,308026 % · nível 3 (Suficiente) | Decisão fictícia: 4 (Bom), só apresentada, nunca gravada | Exemplo original |
+
+Os casos difíceis do exemplo original: n.º 24 (ingresso tardio) com 74,869047 %
+· nível 4, sem zeros nos elementos anteriores à matrícula; n.º 7 (falta ao teste
+do período) com 79,613043 % · nível 4 e aviso de cobertura; n.º 12 («não
+aplicável» na apresentação oral) com 70,756147 % · nível 4, a Oralidade
+calculada só com a observação; n.º 15 com 15,050888 % · nível 1.
+
+Distribuição dos níveis propostos no exemplo original: 1 — 1 aluno · 2 — 2 ·
+3 — 8 · 4 — 12 · 5 — 1.
+
+## Observação para a frente das grelhas
+
+Na primeira versão do cenário, um aluno com o texto por registar tinha o bónus
+registado: o motor contou esse bónus no domínio da Escrita mesmo sem o item de
+base. É o comportamento real e não se mexeu; o cenário passou a deixar o bónus
+vazio enquanto o texto está por registar, para o exemplo ser claro.
