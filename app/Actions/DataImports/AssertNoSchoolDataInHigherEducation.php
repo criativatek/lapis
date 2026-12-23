@@ -56,6 +56,14 @@ final class AssertNoSchoolDataInHigherEducation
                     || ($yearId !== null && isset($higherYearIds[$yearId]))) {
                     throw UnresolvedRestoreReferenceException::for("destino escolar de {$domain} (é do Ensino Superior)");
                 }
+
+                // Os participantes de uma estratégia de grupo são inscrições também: o plano já retira os das
+                // unidades do superior (com aviso); aqui não se confia nisso.
+                foreach ($this->participantIds($row, $enrollmentIdsByUlid) as $participantId) {
+                    if (isset($higherEnrollmentIds[$participantId])) {
+                        throw UnresolvedRestoreReferenceException::for("participante de {$domain} (é do Ensino Superior)");
+                    }
+                }
             }
         }
     }
@@ -78,6 +86,29 @@ final class AssertNoSchoolDataInHigherEducation
             ->whereIn('academic_year_id', AcademicYear::query()->forHigherEducation()->select('academic_years.id'))->pluck('id')->all());
 
         return array_filter($classIdsByUlid, fn (int $id): bool => ! isset($higherClassIds[$id]));
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, int>  $enrollmentIdsByUlid
+     * @return list<int>
+     */
+    private function participantIds(array $row, array $enrollmentIdsByUlid): array
+    {
+        $ulids = $row['participant_enrollment_ulids'] ?? null;
+
+        if (! is_array($ulids)) {
+            return [];
+        }
+
+        $ids = [];
+        foreach ($ulids as $ulid) {
+            if (is_string($ulid) && isset($enrollmentIdsByUlid[$ulid])) {
+                $ids[] = $enrollmentIdsByUlid[$ulid];
+            }
+        }
+
+        return $ids;
     }
 
     /**
