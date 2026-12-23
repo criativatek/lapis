@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\Evidence;
 
+use App\Http\Controllers\EvidenceController;
 use App\Models\EvidenceRecord;
+use App\Models\SchoolClass;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Evidence\Concerns\BuildsFollowupFixtures;
@@ -235,5 +239,110 @@ class RecordIntegrityPhaseZeroTest extends TestCase
         $this->asTeacher()->post('/classes/'.$other->ulid.'/records/desfazer', ['records' => $ulids]);
 
         $this->assertSame(1, $this->recordCount());
+    }
+
+    // ------------------------------------------------- revisão independente da #414
+
+    #[Test]
+    public function the_day_turns_at_midnight_in_lisbon_and_a_time_of_today_is_accepted(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+
+        // 23:59 de 12/10 em Lisboa (22:59 UTC): «hoje» é 12/10, também com hora.
+        $this->travelTo(Carbon::parse('2026-10-12 23:59:00', 'Europe/Lisbon'));
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-10-12T23:30'])->assertRedirect();
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-10-13'])->assertStatus(422);
+
+        // 00:01 de 13/10 em Lisboa: já é o dia seguinte.
+        $this->travelTo(Carbon::parse('2026-10-13 00:01:00', 'Europe/Lisbon'));
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-10-13'])->assertRedirect();
+
+        $this->assertSame(2, $this->recordCount());
+    }
+
+    #[Test]
+    public function an_old_record_with_a_future_date_can_still_be_corrected_but_not_moved_to_another_future_day(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        // Gravado antes da regra das datas futuras.
+        $record = $this->inTenant($this->organization, fn (): EvidenceRecord => EvidenceRecord::create([
+            'class_id' => $this->schoolClass->id, 'enrollment_id' => $ana->id, 'occurred_at' => '2026-11-20',
+            'kind' => 'note', 'description' => 'Antes.', 'created_by' => $this->teacher->id,
+        ]));
+
+        $this->putRecord($record, ['kind' => 'note', 'description' => 'Corrigido.', 'enrollment_id' => $ana->id, 'occurred_at' => '2026-11-20'])
+            ->assertRedirect()->assertSessionHasNoErrors();
+        $this->putRecord($record, ['kind' => 'note', 'description' => 'Corrigido.', 'enrollment_id' => $ana->id, 'occurred_at' => '2026-11-21'])
+            ->assertStatus(422)->assertJsonValidationErrors(['occurred_at']);
+        $this->putRecord($record, ['kind' => 'note', 'description' => 'Corrigido.', 'enrollment_id' => $ana->id, 'occurred_at' => '2026-10-02'])
+            ->assertRedirect();
+    }
+
+    #[Test]
+    public function a_retry_while_the_first_is_still_writing_is_told_to_wait_and_a_dead_process_expires(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        // O primeiro pedido reservou a chave e morreu antes do commit: nada foi gravado.
+        Cache::add('records.submission.'.$this->teacher->id.'.chave-z', ['state' => 'pending'], now()->addSeconds(EvidenceController::SUBMISSION_PENDING_SECONDS));
+
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-z'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['submission_key' => 'ainda está a ser gravado']);
+        $this->assertSame(0, $this->recordCount());
+
+        // A reserva «em curso» expira sozinha: o reenvio grava — nunca «já guardado» sem nada gravado.
+        $this->travel(EvidenceController::SUBMISSION_PENDING_SECONDS + 1)->seconds();
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-z'])->assertRedirect();
+        $this->assertSame(1, $this->recordCount());
+        $this->assertSame('done', Cache::get('records.submission.'.$this->teacher->id.'.chave-z')['state']);
+    }
+
+    #[Test]
+    public function undo_never_reaches_another_organizations_records(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $this->postRecord(['enrollment_ids' => [$ana->id]])->assertRedirect();
+        $ulids = $this->toast()['action']['data']['records'];
+
+        // Outra conta, com a sua própria turma, tenta desfazer os registos desta organização.
+        $stranger = User::factory()->create();
+        $strangerClass = $this->inTenant($stranger->personalOrganization(), function () use ($stranger): SchoolClass {
+            $class = SchoolClass::factory()->recycle($stranger->personalOrganization())->create();
+            $class->teachers()->attach($stranger, ['role' => 'owner']);
+
+            return $class;
+        });
+
+        $this->actingAs($stranger)->withSession(['organization_id' => $stranger->personalOrganization()->id])
+            ->post('/classes/'.$strangerClass->ulid.'/records/desfazer', ['records' => $ulids]);
+
+        $this->assertSame(1, $this->recordCount());
+    }
+
+    #[Test]
+    public function undoing_the_third_never_leaves_two_alerts_when_it_is_written_again(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        foreach (['2026-10-01', '2026-10-05'] as $date) {
+            $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => $date])->assertRedirect();
+        }
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-10-12'])->assertRedirect();
+        $this->assertSame(1, $this->alertCount());
+        $ulids = $this->toast()['action']['data']['records'];
+
+        $this->asTeacher()->post('/classes/'.$this->schoolClass->ulid.'/records/desfazer', ['records' => $ulids])->assertRedirect();
+        $this->assertSame(2, $this->recordCount());
+
+        // Escrever a terceira outra vez: a contagem volta a 3, mas o alerta continua a ser um só.
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-10-12'])->assertRedirect();
+        $this->assertSame(1, $this->alertCount());
+        $this->assertSame(3, $this->recordCount());
+    }
+
+    #[Test]
+    public function one_save_and_one_undo_share_the_same_ceiling_of_students(): void
+    {
+        $this->postRecord(['enrollment_ids' => range(1, EvidenceController::MAX_STUDENTS_PER_SAVE + 1)])
+            ->assertStatus(422)->assertJsonValidationErrors(['enrollment_ids']);
     }
 }

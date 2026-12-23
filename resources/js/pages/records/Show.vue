@@ -258,6 +258,8 @@ function edit(record: EvidenceRecordRow): void {
 function cancelEdit(): void {
     editingUlid.value = null;
     form.reset();
+    // Explícito, sem depender do que o reset() repõe: uma composição nova é outra submissão.
+    form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
     incidentRewriteSuggestion.value = null;
@@ -300,6 +302,7 @@ function submit(): void {
             onSuccess: () => {
                 editingUlid.value = null;
                 form.reset();
+                form.submission_key = newSubmissionKey();
                 incidentRewriteSuggestion.value = null;
                 incidentRewriteErrorMessage.value = null;
             },
@@ -648,6 +651,7 @@ watch(
                 <p class="mt-1 text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionHint }}</p>
             </label>
             <p v-if="!isHomeworkGrid && form.errors.description" class="text-xs text-red-600">{{ form.errors.description }}</p>
+            <p v-if="form.errors.submission_key" class="text-xs text-amber-700" role="status" data-test="submission-pending">{{ form.errors.submission_key }}</p>
 
             <!-- «Aperfeiçoar redação» — só na ocorrência disciplinar, e só quando o
             servidor diz que a IA está disponível (CLAUDE.md §8.2: o endpoint volta

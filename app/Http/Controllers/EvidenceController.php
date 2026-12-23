@@ -46,8 +46,17 @@ class EvidenceController extends Controller
     /** Quanto tempo um registo acabado de criar pode ser desfeito pelo aviso. */
     public const int UNDO_MINUTES = 15;
 
-    /** Quanto tempo uma chave de submissão é lembrada. */
+    /** Quanto tempo uma chave de submissão concluída é lembrada. */
     public const int SUBMISSION_MINUTES = 30;
+
+    /**
+     * Quanto tempo uma chave fica «em curso». Se o processo morrer entre a reserva e o commit, a
+     * reserva expira sozinha e o reenvio grava — nunca «já guardado» sem nada gravado (revisão #414).
+     */
+    public const int SUBMISSION_PENDING_SECONDS = 30;
+
+    /** O teto de alunos num só registo — o mesmo do «Desfazer». */
+    public const int MAX_STUDENTS_PER_SAVE = 60;
 
     /** How many of the latest records the class logbook lists. */
     public const int RECENT_RECORDS = 10;
@@ -185,7 +194,7 @@ class EvidenceController extends Controller
         Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
-            'enrollment_ids' => ['present', 'array'],
+            'enrollment_ids' => ['present', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
             'enrollment_ids.*' => ['integer'],
             // Uma chave por composição do formulário (o browser gera-a e só a renova depois de
             // guardar): o duplo toque e o reenvio depois de uma falha de ligação chegam com a mesma.
@@ -196,13 +205,21 @@ class EvidenceController extends Controller
 
         $targets = $validated['enrollment_ids'] === [] ? [null] : $validated['enrollment_ids'];
 
-        $submissionKey = $this->claimSubmission($validated['submission_key'] ?? null);
+        [$submissionState, $submissionKey] = $this->claimSubmission($validated['submission_key'] ?? null);
 
-        if ($submissionKey === false) {
-            // O mesmo pedido outra vez: o primeiro já gravou. Não se cria nada nem se repete o aviso.
+        if ($submissionState === 'done') {
+            // O mesmo pedido outra vez, e o primeiro já gravou: não se cria nada nem se repete o aviso.
             Inertia::flash('toast', ['type' => 'info', 'message' => __('Este registo já tinha sido guardado.')]);
 
             return back();
+        }
+
+        if ($submissionState === 'pending') {
+            // O primeiro ainda não terminou (ou morreu a meio: a reserva expira sozinha). Nada se
+            // grava agora, e o formulário fica como está para tentar daqui a pouco.
+            throw ValidationException::withMessages([
+                'submission_key' => __('Este registo ainda está a ser gravado. Tente novamente daqui a pouco.'),
+            ]);
         }
 
         $createdEnrollmentIds = [];
@@ -252,6 +269,9 @@ class EvidenceController extends Controller
             throw $exception;
         }
 
+        // Só agora, depois do commit, a chave passa a «concluída».
+        $this->completeSubmission($submissionKey, $createdUlids);
+
         // Um evento por pedido, nunca um por aluno: o grelha multi-aluno é um
         // atalho de autoria, não vários registos partilhados — os ids das
         // inscrições (nunca nomes) identificam quem foi visado.
@@ -290,7 +310,7 @@ class EvidenceController extends Controller
         Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
-            'records' => ['required', 'array', 'max:60'],
+            'records' => ['required', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
             'records.*' => ['string', 'max:32'],
         ]);
 
@@ -334,25 +354,76 @@ class EvidenceController extends Controller
     }
 
     /**
-     * Reserva a chave de uma submissão: a chave (string) se é a primeira vez, `false` se o mesmo
-     * pedido já chegou, `null` se o pedido não trouxe chave (uma página antiga grava como antes).
+     * Reserva a chave de uma submissão, com estado. Devolve [estado, chave da cache]:
+     * - `new`: primeira vez — fica «em curso» por poucos segundos;
+     * - `pending`: outro pedido com a mesma chave ainda não terminou (ou morreu a meio);
+     * - `done`: o mesmo pedido já gravou;
+     * - `none`: o pedido não trouxe chave (uma página antiga grava como antes).
      * Por utilizador: a chave de um não colide com a de outro.
+     *
+     * @return array{0: 'new'|'pending'|'done'|'none', 1: string|null}
      */
-    protected function claimSubmission(?string $key): string|false|null
+    protected function claimSubmission(?string $key): array
     {
         if ($key === null || $key === '') {
-            return null;
+            return ['none', null];
         }
 
         $cacheKey = 'records.submission.'.$this->user()->getKey().'.'.$key;
 
-        return Cache::add($cacheKey, true, now()->addMinutes(self::SUBMISSION_MINUTES)) ? $cacheKey : false;
+        if (Cache::add($cacheKey, ['state' => 'pending'], now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
+            return ['new', $cacheKey];
+        }
+
+        $stored = Cache::get($cacheKey);
+
+        return [is_array($stored) && ($stored['state'] ?? null) === 'done' ? 'done' : 'pending', $cacheKey];
     }
 
-    protected function releaseSubmission(string|false|null $cacheKey): void
+    /**
+     * @param  list<string>  $recordUlids
+     */
+    protected function completeSubmission(?string $cacheKey, array $recordUlids): void
     {
-        if (is_string($cacheKey)) {
+        if ($cacheKey !== null) {
+            Cache::put($cacheKey, ['state' => 'done', 'records' => $recordUlids], now()->addMinutes(self::SUBMISSION_MINUTES));
+        }
+    }
+
+    protected function releaseSubmission(?string $cacheKey): void
+    {
+        if ($cacheKey !== null) {
             Cache::forget($cacheKey);
+        }
+    }
+
+    /**
+     * Q13 — a data não pode ser POSTERIOR A HOJE, comparada pelo DIA no fuso da aplicação: um
+     * «2026-10-12T23:30» de hoje é aceite (o `before_or_equal:today` comparava com a meia-noite).
+     */
+    protected function notInTheFuture(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail): void {
+            try {
+                $day = Carbon::parse((string) $value)->timezone((string) config('app.timezone'))->toDateString();
+            } catch (\Throwable) {
+                return; // a regra «date» já diz que o valor não é uma data
+            }
+
+            if ($day > now()->timezone((string) config('app.timezone'))->toDateString()) {
+                $fail(__('A data não pode ser posterior a hoje. Um registo diz respeito a algo que já aconteceu.'));
+            }
+        };
+    }
+
+    protected function sameDay(string $value, \DateTimeInterface $stored): bool
+    {
+        try {
+            $timezone = (string) config('app.timezone');
+
+            return Carbon::parse($value)->timezone($timezone)->toDateString() === Carbon::instance($stored)->timezone($timezone)->toDateString();
+        } catch (\Throwable) {
+            return false;
         }
     }
 
@@ -448,7 +519,7 @@ class EvidenceController extends Controller
         Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
-            'occurred_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'occurred_at' => ['required', 'date_format:Y-m-d', $this->notInTheFuture()],
             'rows' => ['present', 'array'],
             'rows.*.enrollment_id' => ['required', 'integer', 'distinct'],
             'rows.*.homework_status' => ['nullable', Rule::enum(HomeworkStatus::class)],
@@ -702,7 +773,11 @@ class EvidenceController extends Controller
         $class = $record->schoolClass;
         Gate::authorize('writeRecords', $class);
 
-        $validated = $request->validate($this->rulesFor($request->input('kind')), $this->dateMessages());
+        // Revisão #414 (M2): a regra das datas futuras só se aplica quando a data muda — um registo
+        // antigo que já tinha data futura continua a poder ser corrigido (a descrição, por exemplo).
+        $dateUnchanged = is_string($request->input('occurred_at'))
+            && $this->sameDay($request->input('occurred_at'), $record->occurred_at);
+        $validated = $request->validate($this->rulesFor($request->input('kind'), checkFuture: ! $dateUnchanged), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);
 
@@ -783,7 +858,7 @@ class EvidenceController extends Controller
      *
      * @return array<string, array<int, mixed>>
      */
-    protected function rulesFor(?string $kind): array
+    protected function rulesFor(?string $kind, bool $checkFuture = true): array
     {
         // EvidenceKind::allowsEmptyDescription() — the same rule a backup
         // restore applies.
@@ -795,7 +870,7 @@ class EvidenceController extends Controller
                 Rule::requiredIf(! $descriptionOptional),
                 'nullable', 'string', 'max:1000',
             ],
-            'occurred_at' => ['required', 'date', 'before_or_equal:today'],
+            'occurred_at' => $checkFuture ? ['required', 'date', $this->notInTheFuture()] : ['required', 'date'],
             'enrollment_id' => ['nullable', 'integer'],
             'domain_id' => ['nullable', 'integer'],
             // Required exactly for a disciplinary occurrence, never set for
