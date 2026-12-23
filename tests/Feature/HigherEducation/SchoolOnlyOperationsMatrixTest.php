@@ -160,14 +160,24 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
                     continue;
                 }
 
-                foreach (array_intersect($route->methods(), $expectRefusal ? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] : ['GET']) as $method) {
+                foreach (array_intersect($route->methods(), ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) as $method) {
                     Inertia::flushShared();
                     $uri = '/'.str_replace(['{class}', '{'.$parameter.'}'], [$class->ulid, (string) $model->getRouteKey()], $route->uri());
                     $before = $this->snapshot();
+                    // Na escola, cada pedido corre num savepoint desfeito a seguir: uma escrita (ou um DELETE) não
+                    // muda o modelo que as rotas seguintes usam.
+                    if (! $expectRefusal) {
+                        DB::beginTransaction();
+                    }
                     $status = $this->actAs($this->teacher, $this->organization)->call($method, $uri)->getStatusCode();
+                    if (! $expectRefusal) {
+                        DB::rollBack();
+                    }
                     $covered++;
 
-                    if ($expectRefusal && (! in_array($status, [403, 404], true) || $before !== $this->snapshot())) {
+                    // A recusa por regime é a da guarda `school-class`: 404, nunca um 403 por política ou por falta
+                    // de módulo, que passaria sem provar nada.
+                    if ($expectRefusal && ($status !== 404 || $before !== $this->snapshot())) {
                         $failures[] = "{$method} {$uri} → {$status}".($before !== $this->snapshot() ? ' (gravou)' : '');
                     }
 
@@ -178,7 +188,7 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
             }
         }
 
-        $this->assertGreaterThan($expectRefusal ? 30 : 15, $covered, 'A matriz de modelos ligados a turmas devia cobrir dezenas de operações.');
+        $this->assertGreaterThan(30, $covered, 'A matriz de modelos ligados a turmas devia cobrir dezenas de operações.');
 
         return $failures;
     }
