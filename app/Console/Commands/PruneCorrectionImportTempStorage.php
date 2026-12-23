@@ -5,7 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\PrunesPrivateStorage;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
-use App\Services\Import\Correction\CanonicalCorrectionGridSnapshot;
+use App\Services\Import\Correction\DiscardCorrectionImport;
 use App\Support\Import\CorrectionImportTempStorage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -32,8 +32,10 @@ class PruneCorrectionImportTempStorage extends Command
 
     protected $description = 'Delete abandoned correction-grid uploads and close the imports that owned them';
 
-    public function __construct(protected CorrectionImportTempStorage $storage)
-    {
+    public function __construct(
+        protected CorrectionImportTempStorage $storage,
+        protected DiscardCorrectionImport $discard,
+    ) {
         parent::__construct();
     }
 
@@ -58,11 +60,18 @@ class PruneCorrectionImportTempStorage extends Command
         $cancelled = 0;
 
         foreach ($abandoned as $import) {
-            // The message below asserts the upload was removed, so it may only
-            // be written once that is true. An unproven delete leaves the row
-            // exactly as it was, for the next run to retry — never a pointer
-            // dropped over a file that is still on disk.
-            if (! $this->storage->delete($import->stored_path)->pointerMayBeCleared()) {
+            // The same door as the teacher's cancel, under the same lock: an
+            // import confirmed since the query above is left alone. Nothing is
+            // recorded as cleaned up while the file is still on disk — an
+            // unproven delete leaves the row exactly as it was, open, for the
+            // next run to retry.
+            $outcome = $this->discard->discard($import, __('Importação abandonada; o ficheiro e os dados dos alunos foram descartados.'), onlyOnceTheFileIsGone: true);
+
+            if ($outcome === null) {
+                continue; // Confirmed in the meantime: not ours to touch.
+            }
+
+            if (! $outcome->discarded) {
                 $this->noteFailure('correction_import.prune.delete_failed', [
                     'correction_import_id' => $import->getKey(),
                     'organization_id' => $import->organization_id,
@@ -71,18 +80,26 @@ class PruneCorrectionImportTempStorage extends Command
                 continue;
             }
 
-            // The file goes, and so does what was read from it about the
-            // students — rows, answers, marks. An import nobody came back for
-            // is never shown again; only the description of the test stays,
-            // the same minimisation the teacher's own cancel applies (S6).
-            $import->forceFill([
-                'stored_path' => null,
-                'status' => CorrectionImportStatus::Cancelled,
-                'canonical_snapshot' => CanonicalCorrectionGridSnapshot::discarded($import->canonical_snapshot),
-                'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
-            ])->save();
-
             $cancelled++;
+        }
+
+        // A file the cancel (or an earlier run) could not delete. Only rows this
+        // code discarded — never one that ended before it existed (no
+        // retroactive clean-up).
+        $leftovers = CorrectionImport::query()
+            ->withoutGlobalScope('organization')
+            ->whereNotNull('stored_path')
+            ->where('status', CorrectionImportStatus::Cancelled)
+            ->where('canonical_snapshot->discarded', true)
+            ->get();
+
+        foreach ($leftovers as $import) {
+            if (! $this->discard->retryFile($import)) {
+                $this->noteFailure('correction_import.prune.delete_failed', [
+                    'correction_import_id' => $import->getKey(),
+                    'organization_id' => $import->organization_id,
+                ]);
+            }
         }
 
         $orphans = $this->pruneOrphanFiles($cutoff->getTimestamp());

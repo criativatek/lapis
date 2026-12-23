@@ -34,8 +34,9 @@ class CanonicalCorrectionGridSnapshot
      *
      * Everything about the STUDENTS goes — the rows as the file named them,
      * every answer and mark, the per-student totals, and the issues (whose
-     * messages can quote a row). What stays is the description of the test the
-     * file carried — its sections, questions, cotações — and how much was read,
+     * messages can quote a row) — and so does anything the file wrote freely
+     * about itself (title, metadata). What stays is the description of the test
+     * the file carried — its sections, questions, cotações — and how much was read,
      * so the row still says which kind of file it was. A cancelled import is
      * never shown again (CorrectionImportController::edit sends it back to step
      * 1), so nothing reads what is removed.
@@ -52,9 +53,17 @@ class CanonicalCorrectionGridSnapshot
             return null;
         }
 
+        // A whitelist, not the parsed instrument: its title comes from the file
+        // name (Intuitivo) or the first cell (Plickers), and either can name a
+        // student. Its metadata is the source's own, likewise.
+        $instrument = (array) ($snapshot['instrument'] ?? []);
+
         return [
             'source' => $snapshot['source'] ?? null,
-            'instrument' => (array) ($snapshot['instrument'] ?? []),
+            'instrument' => [
+                'applied_on' => $instrument['applied_on'] ?? null,
+                'source_total' => $instrument['source_total'] ?? null,
+            ],
             'groups' => array_values((array) ($snapshot['groups'] ?? [])),
             'items' => array_values((array) ($snapshot['items'] ?? [])),
             'students' => [],

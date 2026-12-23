@@ -216,6 +216,7 @@ e nas ações correspondentes, em `main`.
 | Registos de consumo de IA (`ai_usage_events`): 13 meses de calendário, contando o corrente (`retention.ai_usage_months`) | Por antiguidade | `ai-usage:prune`, diariamente às 03:20 |
 | Métricas de utilização de quem se opõe ou pede o encerramento | No próprio momento | `ForgetUsageData` |
 | Ficheiros temporários: exportações pessoais, restauros por confirmar, importações de lista de turma e de grelha, exportações para o Inovar | Depois de expirarem | `data-exports:prune`, `data-imports:prune`, `roster-imports:prune`, `correction-imports:prune`, `inovar-exports:prune`, de hora a hora |
+| Importação de grelha cancelada ou abandonada (desde 23/12/2026): o ficheiro e tudo o que dizia sobre os alunos — linhas, nomes, respostas, notas, totais, avisos, nome do ficheiro, metadados da origem, correspondência linha → inscrição. Fica a descrição da ficha (grupos, perguntas, cotações) e as contagens | No cancelamento, ou quando o prune encerra uma importação abandonada. Se o disco recusar o ficheiro, o prune volta a tentar | `DiscardCorrectionImport`, usado por `CorrectionImportController::destroy` e por `correction-imports:prune`. As importações encerradas antes desta data não são alteradas |
 | Uma turma, definitivamente | Por ação do titular, nas condições descritas acima | Ação manual |
 
 **O que continua sem eliminação automática:** os dados pedagógicos fora da

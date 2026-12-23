@@ -2,10 +2,16 @@
 
 namespace Tests\Feature\Import;
 
+use App\Domain\Import\Correction\ImportMapping;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
+use App\Services\Import\Correction\DiscardCorrectionImport;
+use App\Support\Import\CorrectionImportTempStorage;
+use App\Support\Storage\RemovalOutcome;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Mockery;
 use PHPUnit\Framework\Attributes\Test;
 
 /**
@@ -46,6 +52,34 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
         foreach (['"Ana', '"Bruno', '"Carla', 'Ana Exemplo', 'Bruno Exemplo', 'Carla Exemplo'] as $name) {
             $this->assertStringNotContainsString($name, $raw);
         }
+
+        // What the file wrote freely about itself goes too: the title comes from
+        // its first cell («Teste de Exemplo - 7X (25/26)») or, for Intuitivo,
+        // from the file name, and either can name a student.
+        $this->assertSame(['applied_on', 'source_total'], array_keys($snapshot['instrument']));
+        $this->assertStringNotContainsString('7X', $raw);
+        $this->assertSame([], $snapshot['source_metadata']);
+    }
+
+    /**
+     * @return object{original_filename: string|null, source_metadata: string|null, mapping_snapshot: string|null, stored_path: string|null, status: string}
+     */
+    protected function row(CorrectionImport $import): object
+    {
+        return DB::table('correction_imports')->where('id', $import->id)->first();
+    }
+
+    protected function assertRowForgetsWhoItWas(CorrectionImport $import): void
+    {
+        $row = $this->row($import);
+        $this->assertNull($row->original_filename);
+        $this->assertNull($row->source_metadata);
+
+        $mapping = json_decode((string) $row->mapping_snapshot, true);
+        if (is_array($mapping)) {
+            $this->assertSame([], $mapping['students'] ?? []);
+            $this->assertSame([], $mapping['conflicts'] ?? []);
+        }
     }
 
     #[Test]
@@ -63,6 +97,7 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
         $this->assertSame(CorrectionImportStatus::Cancelled, $fresh->status);
         $this->assertNull($fresh->stored_path);
         $this->assertNothingAboutTheStudents($fresh->canonical_snapshot, $this->raw($import));
+        $this->assertRowForgetsWhoItWas($import);
 
         // What the file said about the TEST stays: three questions, three rows read.
         $this->assertCount(3, $fresh->canonical_snapshot['items']);
@@ -81,6 +116,7 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
 
         $this->assertSame(CorrectionImportStatus::Cancelled, $fresh->status);
         $this->assertNothingAboutTheStudents($fresh->canonical_snapshot, $this->raw($import));
+        $this->assertRowForgetsWhoItWas($import);
     }
 
     #[Test]
@@ -116,5 +152,88 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
         $this->assertSame($before, $this->raw($import));
         $this->assertArrayNotHasKey('discarded', $snapshot);
         $this->assertNotEmpty($snapshot['results']);
+    }
+
+    #[Test]
+    public function the_mapping_forgets_who_each_row_was(): void
+    {
+        $import = $this->upload();
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->completeMapping());
+        $this->assertNotSame([], json_decode((string) $this->row($import)->mapping_snapshot, true)['students']);
+
+        $this->actingAs($this->teacher)->delete("/imports/correction/{$import->ulid}")->assertRedirect();
+
+        $mapping = json_decode((string) $this->row($import)->mapping_snapshot, true);
+        $this->assertSame([], $mapping['students']);
+        $this->assertSame([], $mapping['conflicts']);
+        $this->assertSame(ImportMapping::RESULT_PER_QUESTION, $mapping['result_mode'], 'O modo fica: não diz nada sobre ninguém.');
+    }
+
+    #[Test]
+    public function when_the_disk_refuses_the_file_the_message_says_so_and_the_prune_retries_it(): void
+    {
+        $import = $this->upload();
+        $path = $import->stored_path;
+
+        // The disk refuses once…
+        $refusing = Mockery::mock(CorrectionImportTempStorage::class)->makePartial();
+        $refusing->shouldReceive('delete')->andReturn(RemovalOutcome::Failed);
+        $this->app->instance(CorrectionImportTempStorage::class, $refusing);
+
+        $this->actingAs($this->teacher)->delete("/imports/correction/{$import->ulid}")
+            ->assertRedirect()
+            ->assertSessionHas('success', 'Importação cancelada. Os dados dos alunos foram descartados; o ficheiro carregado será removido na próxima limpeza automática.');
+
+        $row = $this->row($import);
+        $this->assertSame(CorrectionImportStatus::Cancelled->value, $row->status);
+        $this->assertSame($path, $row->stored_path, 'O ponteiro só sai quando o ficheiro sair.');
+        $this->assertNothingAboutTheStudents(json_decode((string) $row->canonical_snapshot, true), $this->raw($import));
+        Storage::disk('local')->assertExists($path);
+
+        // …and the next prune collects it, cancelled row and all.
+        $this->app->forgetInstance(CorrectionImportTempStorage::class);
+        $this->app->forgetInstance(DiscardCorrectionImport::class);
+        $this->artisan('correction-imports:prune')->assertSuccessful();
+
+        Storage::disk('local')->assertMissing($path);
+        $this->assertNull($this->row($import)->stored_path);
+    }
+
+    #[Test]
+    public function the_prune_does_not_retry_files_of_imports_that_ended_before_this_change(): void
+    {
+        // History: cancelled by the old code, file pointer still there, no
+        // «discarded» marker. Not touched — not the row, not the file.
+        $import = $this->upload();
+        $path = $import->stored_path;
+        DB::table('correction_imports')->where('id', $import->id)->update([
+            'status' => CorrectionImportStatus::Cancelled->value,
+            'updated_at' => now()->subDays(30),
+        ]);
+        $before = (array) $this->row($import);
+
+        $this->artisan('correction-imports:prune')->assertSuccessful();
+
+        $this->assertSame($before, (array) $this->row($import));
+        Storage::disk('local')->assertExists($path);
+    }
+
+    #[Test]
+    public function a_cancel_that_loses_the_race_to_a_confirmation_changes_nothing(): void
+    {
+        $import = $this->upload();
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->completeMapping());
+
+        // The request loaded the import while it was open; the confirmation
+        // committed in between.
+        $stale = app(CurrentOrganization::class)->runFor($this->organization, fn () => $import->fresh());
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+        $confirmed = (array) $this->row($import);
+        $this->assertSame(CorrectionImportStatus::Imported->value, $confirmed['status']);
+
+        $outcome = app(CurrentOrganization::class)->runFor($this->organization, fn () => app(DiscardCorrectionImport::class)->discard($stale));
+
+        $this->assertNull($outcome);
+        $this->assertSame($confirmed, (array) $this->row($import), 'A proveniência de uma importação confirmada nunca é apagada.');
     }
 }
