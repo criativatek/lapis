@@ -163,6 +163,7 @@ final class CollaborationRequestAccess
     private function requestableClasses(User $user): Builder
     {
         return SchoolClass::query()
+            ->inSchool()
             ->whereNull('archived_at')
             ->whereHas('teachers', fn (Builder $teachers) => $teachers
                 ->whereKey($user->getKey())
@@ -330,6 +331,7 @@ final class CollaborationRequestAccess
         }
 
         return $request->context_class_id !== null && SchoolClass::query()
+            ->inSchool()
             ->whereKey($request->context_class_id)
             ->whereHas('teachers', fn (Builder $teachers) => $teachers
                 ->whereKey($user->getKey())

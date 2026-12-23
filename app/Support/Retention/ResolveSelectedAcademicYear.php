@@ -3,6 +3,7 @@
 namespace App\Support\Retention;
 
 use App\Models\AcademicYear;
+use App\Models\EducationLevel;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -15,6 +16,13 @@ final class ResolveSelectedAcademicYear
      */
     public function for(Collection $academicYears, ?int $sessionSelectedId): ?AcademicYear
     {
+        // O ano escolhido é sempre da escola: um ano do ensino superior (área `/superior`) nunca
+        // é o «ano corrente» do chip nem de um ecrã da escola, venha ou não no que se passa. É só
+        // a SELEÇÃO — a retenção (`AcademicYearRetentionClassifier`) continua a ver todos os anos.
+        $academicYears = $academicYears->filter(
+            fn (AcademicYear $academicYear): bool => $academicYear->education_level === EducationLevel::School
+        )->values();
+
         if ($sessionSelectedId !== null) {
             $selectedAcademicYear = $academicYears->first(
                 fn (AcademicYear $academicYear): bool => $academicYear->getKey() === $sessionSelectedId

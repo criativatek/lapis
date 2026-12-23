@@ -28,6 +28,7 @@ class StudentPolicy
     public function viewPhoto(User $user, Student $student): bool
     {
         return $student->enrollments()
+            ->inSchool()
             ->where('status', EnrollmentStatus::Active)
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($user->getKey()))
             ->exists();
@@ -172,6 +173,7 @@ class StudentPolicy
     public function renameFromClass(User $user, Student $student): Response
     {
         $allowed = $student->enrollments()
+            ->inSchool()
             ->whereHas('schoolClass', fn (Builder $classes) => $classes
                 ->whereNull('archived_at')
                 ->whereHas('teachers', fn (Builder $teachers) => $teachers

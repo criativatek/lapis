@@ -184,7 +184,7 @@ final class AcademicYearCalendarQuery
     private function assessments(User $teacher, AcademicYear $academicYear, string $from, string $to, ?string $returnMonth = null): array
     {
         $classIds = SchoolClass::query()
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->where('academic_year_id', $academicYear->getKey())
             ->pluck('id')
             ->all();
