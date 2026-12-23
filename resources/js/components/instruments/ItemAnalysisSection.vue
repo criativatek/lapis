@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import PlickersResponses from '@/components/instruments/PlickersResponses.vue';
 import TableShell from '@/components/TableShell.vue';
 import type { ItemAnalysis, ItemAnalysisAggregate } from '@/types/resultsAnalysis';
 
@@ -212,6 +213,8 @@ function coverage(assessed: number, covered: number): string {
                     nesta vista.
                 </li>
             </ul>
+
+            <PlickersResponses v-if="analysis.plickers" :distribution="analysis.plickers" />
         </template>
     </section>
 </template>
