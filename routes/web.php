@@ -815,9 +815,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // pré-visualização. Uma lista de 60 estudantes que já têm ficha noutra UC são 60 pedidos
         // seguidos, mais o colar e as colunas; com 30/min a 30.ª decisão dava 429. A pré-visualização
         // não escreve nada e cada pedido continua limitado a 500 linhas. A confirmação, que escreve,
-        // mantém os 30/min.
-        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:120,1')->name('students.import.preview');
-        Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1')->name('students.import.confirm');
+        // mantém os 30/min. Cada uma com o SEU contador (o 3.º parâmetro, prefixo): sem ele, o
+        // throttle conta por utilizador em todas as rotas, e as pré-visualizações esgotavam o
+        // limite da confirmação (ensaio do piloto: a confirmação recebia 429 à primeira tentativa).
+        Route::post('unidades/{class}/estudantes/lista/pre-visualizar', [HigherEducationStudentImportController::class, 'preview'])->middleware('throttle:120,1,he-list-preview')->name('students.import.preview');
+        Route::post('unidades/{class}/estudantes/lista', [HigherEducationStudentImportController::class, 'confirm'])->middleware('throttle:30,1,he-list-confirm')->name('students.import.confirm');
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');

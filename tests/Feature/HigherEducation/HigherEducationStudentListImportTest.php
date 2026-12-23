@@ -341,7 +341,7 @@ class HigherEducationStudentListImportTest extends TestCase
      * pede de novo a pré-visualização. Com 30/min a 30.ª decisão dava 429 e a lista não se inscrevia.
      */
     #[Test]
-    public function sixty_one_previews_in_a_minute_are_allowed_and_the_confirmation_keeps_its_own_limit(): void
+    public function sixty_one_previews_in_a_minute_are_allowed_and_the_confirmation_still_goes_through_on_its_own_limit(): void
     {
         $this->higherUnit(0);
         $text = $this->numberedList(3);
@@ -350,8 +350,11 @@ class HigherEducationStudentListImportTest extends TestCase
             $this->preview($text)->assertOk();
         }
 
+        // E a confirmação, a seguir, passa: tem o seu próprio contador (as pré-visualizações não o gastam).
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('enrolled', 3);
+
         $middleware = fn (string $name): array => app('router')->getRoutes()->getByName($name)?->gatherMiddleware() ?? [];
-        $this->assertContains('throttle:120,1', $middleware('higher-education.students.import.preview'));
-        $this->assertContains('throttle:30,1', $middleware('higher-education.students.import.confirm'));
+        $this->assertContains('throttle:120,1,he-list-preview', $middleware('higher-education.students.import.preview'));
+        $this->assertContains('throttle:30,1,he-list-confirm', $middleware('higher-education.students.import.confirm'));
     }
 }
