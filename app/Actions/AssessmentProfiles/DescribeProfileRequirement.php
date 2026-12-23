@@ -2,11 +2,14 @@
 
 namespace App\Actions\AssessmentProfiles;
 
+use App\Actions\Classes\GuardProfileAssociation;
 use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
 use App\Models\Organization;
 use App\Models\ProfileVersionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Assessment\GradeLevelLabel;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Support\Facades\Gate;
 
@@ -36,8 +39,9 @@ class DescribeProfileRequirement
 
     /**
      * @return array{
-     *     class: array{ulid: string, label: string},
+     *     class: array{ulid: string, label: string, grade_level: string|null},
      *     has_profile: bool,
+     *     current_profile: array{version_ulid: string, name: string}|null,
      *     archived: bool,
      *     state: 'resolved'|'compatible'|'in_preparation'|'none',
      *     can_associate: bool,
@@ -46,8 +50,8 @@ class DescribeProfileRequirement
      *     profiles_url: string,
      *     create_profile_url: string,
      *     return_url: string|null,
-     *     profiles: array<int, array{version_id: int, name: string}>,
-     *     sole_profile: array{version_id: int, name: string}|null,
+     *     profiles: array<int, array{version_id: int, name: string, grade_levels_label: string, grade_level_mismatch: bool}>,
+     *     sole_profile: array{version_id: int, name: string, grade_levels_label: string, grade_level_mismatch: bool}|null,
      *     drafts: array<int, array{ulid: string, name: string}>,
      *     who_can_associate: string|null,
      *     who_can_manage: string|null,
@@ -60,12 +64,21 @@ class DescribeProfileRequirement
         $profiles = $hasProfile ? [] : AssessmentProfile::suggestible()
             ->where('academic_year_id', $class->academic_year_id)
             ->where('subject_id', $class->subject_id)
+            ->with('gradeLevels')
             ->orderBy('name')
             ->get(['id', 'name', 'current_version_id'])
-            ->map(fn (AssessmentProfile $profile): array => [
-                'version_id' => (int) $profile->current_version_id,
-                'name' => $profile->name,
-            ])
+            ->map(function (AssessmentProfile $profile) use ($class): array {
+                $gradeLevels = array_values($profile->gradeLevels->pluck('grade_level')->all());
+
+                return [
+                    'version_id' => (int) $profile->current_version_id,
+                    'name' => $profile->name,
+                    // B2: o ano de escolaridade (não o ano letivo) do perfil, e se
+                    // não inclui o da turma — o ecrã pede então uma escolha explícita.
+                    'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
+                    'grade_level_mismatch' => GuardProfileAssociation::gradeLevelMismatch($class->grade_level, $gradeLevels),
+                ];
+            })
             ->values()
             ->all();
 
@@ -98,8 +111,11 @@ class DescribeProfileRequirement
             && $this->entitlements->allows('assessment_profiles');
 
         return [
-            'class' => ['ulid' => $class->ulid, 'label' => $class->label],
+            'class' => ['ulid' => $class->ulid, 'label' => $class->label, 'grade_level' => $class->grade_level],
             'has_profile' => $hasProfile,
+            // B3: o perfil que este ecrã viu — volta no `expected_profile_version`
+            // da associação, e o servidor recusa se entretanto mudou.
+            'current_profile' => $this->currentProfile($class),
             // Uma turma arquivada não recebe perfil novo (a policy recusa-o): a
             // resolução diz porquê, sem ações.
             'archived' => $class->isArchived(),
@@ -147,6 +163,20 @@ class DescribeProfileRequirement
         return $owner !== null
             ? "Esta turma ainda não tem professor titular, e só o titular associa o perfil de avaliação. Peça ao responsável da organização, {$owner}, que trate disso."
             : 'Esta turma ainda não tem professor titular, e só o titular associa o perfil de avaliação. Peça ao responsável da organização que trate disso.';
+    }
+
+    /**
+     * @return array{version_ulid: string, name: string}|null
+     */
+    protected function currentProfile(SchoolClass $class): ?array
+    {
+        if ($class->assessment_profile_version_id === null) {
+            return null;
+        }
+
+        $version = AssessmentProfileVersion::query()->with('profile:id,name')->whereKey($class->assessment_profile_version_id)->first();
+
+        return $version === null ? null : ['version_ulid' => $version->ulid, 'name' => $version->profile->name ?? ''];
     }
 
     protected function whoCanManage(SchoolClass $class): string

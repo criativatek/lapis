@@ -20,9 +20,20 @@
 export type ProfileRequirementState =
     'resolved' | 'compatible' | 'in_preparation' | 'none';
 
+/** Um perfil disponível que serve a turma (mesmo ano letivo e disciplina). */
+export type RequirementProfile = {
+    version_id: number;
+    name: string;
+    // B2: o ano de escolaridade do perfil («7.º e 8.º») e se não inclui o da turma.
+    grade_levels_label?: string;
+    grade_level_mismatch?: boolean;
+};
+
 export type ProfileRequirement = {
-    class: { ulid: string; label: string };
+    class: { ulid: string; label: string; grade_level?: string | null };
     has_profile: boolean;
+    // B3: o perfil que o ecrã viu — volta como `expected_profile_version`.
+    current_profile?: { version_ulid: string; name: string } | null;
     archived: boolean;
     state: ProfileRequirementState;
     can_associate: boolean;
@@ -31,8 +42,8 @@ export type ProfileRequirement = {
     profiles_url: string;
     create_profile_url: string;
     return_url: string | null;
-    profiles: { version_id: number; name: string }[];
-    sole_profile: { version_id: number; name: string } | null;
+    profiles: RequirementProfile[];
+    sole_profile: RequirementProfile | null;
     drafts: { ulid: string; name: string }[];
     who_can_associate: string | null;
     who_can_manage: string | null;
