@@ -17,6 +17,7 @@ use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
+use App\Services\Ai\AiExternalCommunication;
 use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\AiModelList;
 use App\Services\Ai\AiTextProviders;
@@ -426,9 +427,35 @@ class GlobalAiSwitchContainmentTest extends TestCase
 
         $this->assertSame([], $this->spy->received);
         Http::assertNothingSent();
+        // The operator's own traffic writes no event, refused or not.
         $this->assertSame(0, AiUsageEvent::query()->count());
         // The override was put back: the switch still leaves no engine.
         $this->assertNull(config('lapis.ai.driver'));
+    }
+
+    #[Test]
+    public function a_customer_use_case_refused_at_the_wire_leaves_a_blocked_event(): void
+    {
+        // The routes above never get this far with the switch off (no engine is in
+        // force); a caller that put one in force for a customer's use case would.
+        // The wire refuses it, and the refusal is on the record like any other.
+        $user = $this->grantEveryCapability();
+        config(['lapis.ai.driver' => 'gemini', 'lapis.ai.key' => self::KEY, 'lapis.ai.model' => 'gemini-2.5-flash']);
+        $external = $this->createMock(AiExternalCommunication::class);
+        $external->method('suspension')->willReturn('switched_off');
+        $this->app->instance(AiExternalCommunication::class, $external);
+
+        try {
+            app(AiGateway::class)->ask($this->ask(AiUseCase::ReportSectionRewrite), $user);
+            $this->fail('A customer use case reached an engine with the switch off.');
+        } catch (AiUnavailable) {
+            $this->addToAssertionCount(1);
+        }
+
+        $this->assertSame([], $this->spy->received);
+        $event = AiUsageEvent::query()->sole();
+        $this->assertSame(AiUsageEvent::BLOCKED, $event->status);
+        $this->assertSame('switched_off', $event->error_category);
     }
 
     #[Test]

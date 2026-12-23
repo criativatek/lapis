@@ -14,6 +14,7 @@ use App\Models\Report;
 use App\Models\ReportSection;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
@@ -939,6 +940,116 @@ class WritingAssistantTest extends TestCase
         }
 
         $this->assertSame($sent[0], $sent[1]);
+    }
+
+    /**
+     * O nome livre é reconhecido em qualquer grafia de maiúsculas que o professor
+     * tenha usado, e volta exatamente como estava escrito.
+     */
+    #[Test]
+    public function a_free_name_in_another_case_also_leaves_as_a_marker_and_comes_back_as_written(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        foreach (['ESCRITA CRIATIVA', 'Escrita Criativa'] as $spelling) {
+            $report = $this->report();
+            $section = $this->sectionWith($report, 'Os resultados em '.$spelling.' melhoraram face ao período anterior.');
+            $this->engine->willReturn('Os resultados em [[FA]] melhoraram em relação ao período anterior.');
+
+            $this->rewrite($report, $section);
+
+            $content = (string) $this->engine->lastRequest()?->content;
+            $this->assertNotSame('', $content, 'The section was sent.');
+            $this->assertStringNotContainsStringIgnoringCase('escrita criativa', $content);
+
+            $suggestion = $this->suggestion();
+            $this->assertNotNull($suggestion);
+            $this->assertStringContainsString($spelling, (string) ($suggestion['text'] ?? ''));
+        }
+    }
+
+    /**
+     * Reescreve a secção com uma resposta que devolve o texto enviado (com os
+     * marcadores) ligeiramente alterado; devolve o que foi enviado e a sugestão.
+     *
+     * @return array{sent: string, back: string}
+     */
+    private function echoRewrite(string $body): array
+    {
+        $report = $this->report();
+        $section = $this->sectionWith($report, $body);
+        $this->engine->willReturnUsing(fn (AiTextRequest $request): string => str_replace('face ao', 'em relação ao', $request->content));
+
+        $this->rewrite($report, $section);
+
+        return [
+            'sent' => (string) $this->engine->lastRequest()?->content,
+            'back' => (string) ($this->suggestion()['text'] ?? ''),
+        ];
+    }
+
+    #[Test]
+    public function a_free_subject_name_also_leaves_as_a_marker(): void
+    {
+        $this->asTenant(fn () => Subject::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Oficina de Robótica']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em Oficina de Robótica os resultados melhoraram face ao período anterior.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsStringIgnoringCase('robótica', $sent);
+        $this->assertStringContainsString('Oficina de Robótica', $back);
+    }
+
+    #[Test]
+    public function a_free_name_split_by_several_spaces_or_a_line_break_leaves_as_a_marker(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite("Em Escrita   criativa e em Escrita\ncriativa os resultados melhoraram face ao período anterior.");
+
+        $this->assertNotSame('', $sent);
+        $this->assertDoesNotMatchRegularExpression('/escrita\s+criativa/iu', $sent);
+        $this->assertStringContainsString('Escrita   criativa', $back);
+        $this->assertStringContainsString("Escrita\ncriativa", $back);
+    }
+
+    #[Test]
+    public function a_free_name_with_regex_characters_is_matched_literally(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'TIC (Oficina)']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em TIC (Oficina) os resultados melhoraram face ao período anterior; noutras oficinas não.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsString('TIC (Oficina)', $sent);
+        // A plain word that only shares letters with the name is not touched.
+        $this->assertStringContainsString('oficinas', $sent);
+        $this->assertStringContainsString('TIC (Oficina)', $back);
+    }
+
+    #[Test]
+    public function a_short_free_name_inside_a_longer_word_is_not_touched(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Ateli']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('No atelier os resultados melhoraram face ao período anterior.');
+
+        $this->assertStringContainsString('atelier', $sent);
+        $this->assertStringNotContainsString('[[', $sent);
+        $this->assertStringContainsString('atelier', $back);
+    }
+
+    #[Test]
+    public function two_spellings_of_a_free_name_in_one_text_both_leave_as_markers_and_come_back_as_written(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        ['sent' => $sent, 'back' => $back] = $this->echoRewrite('Em ESCRITA CRIATIVA e em escrita criativa os resultados melhoraram face ao período anterior.');
+
+        $this->assertNotSame('', $sent);
+        $this->assertStringNotContainsStringIgnoringCase('escrita criativa', $sent);
+        $this->assertStringContainsString('ESCRITA CRIATIVA', $back);
+        $this->assertStringContainsString('escrita criativa', $back);
     }
 
     /** A standard designation is plain prose and travels as written. */

@@ -57,6 +57,14 @@ describe('ClassAnalysisPanel — availability', () => {
         expect(wrapper.findAll('button').some((b) => b.text().includes('Analisar com IA'))).toBe(true);
     });
 
+    it('below the evidence floor says why and offers no button', async () => {
+        const wrapper = mountPanel({ ai: { available: true, reason: null, has_enough_evidence: false } });
+
+        expect(wrapper.find('[data-test="ai-too-little-evidence"]').text()).toContain('pelo menos 3 alunos com resultado');
+        expect(wrapper.findAll('button')).toHaveLength(0);
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('explains a plan lock and offers no button at all', () => {
         const wrapper = mountPanel({ ai: { available: false, reason: 'plan' } });
 
