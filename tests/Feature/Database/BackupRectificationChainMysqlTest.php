@@ -23,6 +23,7 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\BuildsRectificationChainBackups;
 use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
@@ -55,6 +56,7 @@ class BackupRectificationChainMysqlTest extends TestCase
 {
     use BuildsRectificationChainBackups;
     use ConnectsToMysqlServer;
+    use KeepsScratchSchemaCurrent;
     use SubscribesOrganizations;
 
     private const DATABASE = 'lapis_backup_rectification_scratch';
@@ -381,7 +383,9 @@ class BackupRectificationChainMysqlTest extends TestCase
     {
         $schema = $this->scratch()->getSchemaBuilder();
 
-        $ready = $schema->hasTable('classifications')
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se, mesmo que as tabelas existam.
+        $ready = $this->scratchSchemaIsCurrent($this->scratch())
+            && $schema->hasTable('classifications')
             && $schema->hasColumn('classifications', 'rectified_at')
             && $this->scratch()->table('scales')->exists();
 

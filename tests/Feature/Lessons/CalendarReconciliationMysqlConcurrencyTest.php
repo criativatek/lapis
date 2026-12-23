@@ -27,6 +27,7 @@ use Illuminate\Validation\ValidationException;
 use PDOException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\Feature\Lessons\Concerns\BuildsLessonFixtures;
 use Tests\TestCase;
 use Throwable;
@@ -69,7 +70,7 @@ use Throwable;
  */
 class CalendarReconciliationMysqlConcurrencyTest extends TestCase
 {
-    use BuildsLessonFixtures, ConnectsToMysqlServer;
+    use BuildsLessonFixtures, ConnectsToMysqlServer, KeepsScratchSchemaCurrent;
 
     private const DATABASE = 'lapis_calendar_reconcile_scratch';
 
@@ -952,7 +953,8 @@ PHP);
         /** @var Connection $scratch */
         $scratch = DB::connection(self::CONNECTION);
 
-        if ($scratch->getSchemaBuilder()->hasTable('academic_calendar_exceptions') && $scratch->table('plans')->where('key', 'pro')->exists()) {
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se, mesmo que as tabelas existam.
+        if ($this->scratchSchemaIsCurrent($scratch) && $scratch->getSchemaBuilder()->hasTable('academic_calendar_exceptions') && $scratch->table('plans')->where('key', 'pro')->exists()) {
             return;
         }
 

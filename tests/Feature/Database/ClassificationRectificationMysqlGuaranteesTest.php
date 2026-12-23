@@ -10,6 +10,7 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\AssertsMysqlRejection;
 use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\TestCase;
 use Throwable;
 
@@ -42,7 +43,7 @@ use Throwable;
  */
 class ClassificationRectificationMysqlGuaranteesTest extends TestCase
 {
-    use AssertsMysqlRejection, ConnectsToMysqlServer;
+    use AssertsMysqlRejection, ConnectsToMysqlServer, KeepsScratchSchemaCurrent;
 
     private const DATABASE = 'lapis_rectification_scratch';
 
@@ -540,6 +541,13 @@ class ClassificationRectificationMysqlGuaranteesTest extends TestCase
         // Só na primeira vez. Se uma corrida anterior morreu a meio da migração
         // da retificação, a migração completa-se aqui.
         $schema = $this->scratch()->getSchemaBuilder();
+
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
+        if (! $this->scratchSchemaIsCurrent($this->scratch())) {
+            $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => 'rectification_scratch', '--force' => true]), Artisan::output());
+
+            return;
+        }
 
         if (! $schema->hasTable('classifications') || ! $schema->hasColumn('classifications', 'rectified_at')) {
             $this->assertSame(0, Artisan::call('migrate', ['--database' => 'rectification_scratch', '--force' => true]), Artisan::output());
