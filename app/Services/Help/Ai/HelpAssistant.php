@@ -134,10 +134,6 @@ class HelpAssistant
             instruction: HelpAssistantPrompt::text(),
             content: $this->context($grounding, $question),
             promptVersion: HelpAssistantPrompt::VERSION,
-            // Which articles grounded this, as a hash — so two calls about the
-            // same documentation are recognisable in `ai_usage_events` without
-            // the events carrying what was asked.
-            subjectHash: hash('sha256', implode(',', array_keys($grounding))),
         ), $author);
 
         $parsed = HelpAnswerParser::parse($answer->text, $grounding);

@@ -52,7 +52,9 @@ class AdminAiModelSelectionTest extends TestCase
     {
         parent::setUp();
 
-        config(['lapis.ai.driver' => null, 'lapis.ai.key' => null, 'lapis.ai.model' => null]);
+        // An engine is named, as at boot with the switch on: the model list is only
+        // consulted while the global switch lets anything leave (see GlobalAiSwitchContainmentTest).
+        config(['lapis.ai.driver' => 'anthropic', 'lapis.ai.key' => null, 'lapis.ai.model' => null]);
 
         Http::preventStrayRequests();
 
