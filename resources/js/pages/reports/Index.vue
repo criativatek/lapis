@@ -242,7 +242,7 @@ function formatDate(value: string): string {
                                 :class="
                                     report.status === 'finalized'
                                         ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
-                                        : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                                        : 'bg-amber-500/10 text-amber-800 dark:text-amber-400'
                                 "
                             >
                                 {{ report.status_label }}
