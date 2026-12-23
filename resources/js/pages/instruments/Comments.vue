@@ -219,7 +219,7 @@ function formatPoints(points: number | null): string {
         <InstrumentTabs :ulid="instrument.ulid" active="comments" :cancelled="cancelled" />
 
         <p class="text-xs text-muted-foreground">
-            Os comentários são privados: só o professor os vê. As observações são texto livre e podem conter
+            Os comentários são de natureza pedagógica e podem ser consultados pelos profissionais com acesso autorizado à turma. As observações são texto livre e podem conter
             informação identificável — reveja-as antes de partilhar um relatório.
         </p>
 

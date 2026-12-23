@@ -60,6 +60,7 @@ class AccompaniedMeasures
         $anchored = $this->anchoredForStudents($studentIds, $viewer, $today, withConcretisation: $withConcretisation);
 
         $enrollments = Enrollment::query()
+            ->inSchool()
             ->whereIn('student_id', $studentIds)
             ->get(['id', 'student_id', 'class_id']);
 
@@ -67,7 +68,7 @@ class AccompaniedMeasures
             return $anchored;
         }
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
         // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área
@@ -140,6 +141,7 @@ class AccompaniedMeasures
         $anchored = $this->anchoredForStudents($studentIds, $viewer, $on, needingReview: true);
 
         $enrollments = Enrollment::query()
+            ->inSchool()
             ->whereIn('student_id', $studentIds)
             ->get(['id', 'student_id', 'class_id']);
 
@@ -147,7 +149,7 @@ class AccompaniedMeasures
             return $anchored;
         }
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         $interventions = Intervention::query()
             ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->all())

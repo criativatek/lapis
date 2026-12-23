@@ -7,7 +7,36 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (54) is what GenerateDataExport writes today. Version 54 (0.303.0 — the types of a collaboration request) adds
+ * CURRENT (56) is what GenerateDataExport writes today. Version 56 (Ensino Superior, E5) makes the academic year
+ * identified by (level, institution, designation) instead of the designation alone: every row that points at a
+ * year (`academic_periods`, `assessment_profiles`, `classes`, `reports`) carries, next to the `academic_year`
+ * designation, the stable reference `academic_year_ulid`; every `academic_years` row carries `institution_key`
+ * (the normalised institution name, derived: a key that does not match the name is refused). It adds the
+ * collection `higher_education_score_events` (`ulid`, `class_ulid`, `enrollment_ulid`, `subject` score|improvement|
+ * exam|exam_decision, `component_ulid`, `exam_attempt_ulid`, `action`, the previous/new status, value and portfolio
+ * points as exact decimal text, `max_score`, `justification`, `reason` — in the clear, like the other sealed
+ * columns —, `operation_ulid`, `recorded_by_email`, `created_at`), restored append-only and never duplicated, and
+ * `revision` on every `higher_education_regimes` row (≤55 ⇒ 1). A backup ≤55 resolves the year by designation
+ * WITHIN the file and level, and each cell it writes gets one history line «Importado de cópia (esquema N)» that
+ * records the value as it is and never changes one. Earlier code refuses a v56 backup (unsupported newer).
+ *
+ * Version 55 (Ensino Superior) adds, to
+ * every `academic_years` row, `education_level` (`school` or `higher`) and `institution_name` (text ≤160 or
+ * null), and five collections: `higher_education_regimes` (one per class: `ulid`, `class_ulid`, the
+ * thresholds `global_minimum`, `improvement_max`, `exam_minimum`, `exam_max_score`, `portfolio_cap`, the
+ * `criteria` list and the two dates), `higher_education_components` (`ulid`, `regime_ulid`, `label`,
+ * `position`, `weight`, `minimum_value`, `minimum_base`, `max_score`, `allows_portfolio`),
+ * `higher_education_component_scores` (`component_ulid`, `enrollment_ulid`, `score`, `status`
+ * recorded|absent|alternative, `portfolio_points`), `higher_education_improvements` (`class_ulid`,
+ * `enrollment_ulid`, `value`, `justification`) and `higher_education_exam_attempts` (`ulid`, `class_ulid`,
+ * `enrollment_ulid`, `season` normal|appeal|special, `taken_on`, `score`, `status` recorded|absent) — all of
+ * them with `recorded_by_email` (except regimes and components) and the dates of creation and change.
+ * Every DECIMAL travels as exact text («9.50»), never as a float. They travel whenever they exist, whether
+ * or not the organization still has the `higher_education` capability, and are restored without asking for
+ * it (revoking the capability closes the area, not the data); every exam attempt is kept. A year without
+ * the new fields (a backup ≤54) restores as `school`/null. Absent in a backup ≤54 ⇒ nothing. Earlier code
+ * refuses a v55 backup (unsupported newer): it would otherwise restore a higher education year as a school
+ * year and drop every grade. Version 54 (0.303.0 — the types of a collaboration request) adds
  * `kind_other` to the `collaboration_requests` and `direct_collaboration_requests` collections: the author's
  * specification of the type `other` (at most 120 characters, required for that type, null otherwise). The five older
  * types stay valid as historical types. Absent in a backup ≤53 ⇒ null. Earlier code refuses a v54 backup (unsupported
@@ -406,7 +435,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 54;
+    public const int CURRENT = 56;
 
     public const int MINIMUM_SUPPORTED = 2;
 

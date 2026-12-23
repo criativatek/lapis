@@ -50,6 +50,21 @@ enum CorrectionGridSource: string
     }
 
     /**
+     * Whether each student's own total is stated in POINTS rather than as a
+     * percentage.
+     *
+     * Plickers writes «85%». Intuitivo writes the sum of the marks — 40 on a
+     * test worth 50 — beside a «Total (Máximo: 50)» header. The generic
+     * spreadsheet converts with a maximum the teacher gives before the number
+     * ever reaches `sourceScore`, so it arrives as a percentage too. Read by
+     * OverallSourceScale, and nowhere else (§6).
+     */
+    public function statesOverallScoreInPoints(): bool
+    {
+        return $this === self::Intuitivo;
+    }
+
+    /**
      * What to call the number the source itself arrived with.
      *
      * «Resultado na plataforma» is right for an export from a platform and wrong

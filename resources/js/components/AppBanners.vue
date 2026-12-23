@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import ProfileReturnBanner from '@/components/assessment/ProfileReturnBanner.vue';
 import ClosureBanners from '@/components/ClosureBanners.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
@@ -19,7 +20,8 @@ import { forgetCommentDrafts } from '@/composables/useCommentDraft';
  *
  * Ordem deliberada: acesso técnico (âmbar, o mais grave — alguém está dentro
  * da conta) → privacidade → encerramento (vermelho) → resposta do suporte
- * (azul, informativa).
+ * (azul, informativa) → tarefa em espera do perfil (azul, só no separador
+ * onde o professor saiu de uma tarefa para tratar do perfil).
  */
 const impersonating = computed(() => usePage().props.impersonating as { name?: string } | null);
 
@@ -42,4 +44,6 @@ function stopImpersonating(): void {
     <PrivacyNotice />
     <ClosureBanners />
     <SupportReplyBanner />
+    <!-- Tarefa em espera enquanto se trata do perfil de avaliação (F1). -->
+    <ProfileReturnBanner />
 </template>

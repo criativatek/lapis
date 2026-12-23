@@ -11,12 +11,14 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Support\Assessment\GradeLevelLabel;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -94,8 +96,10 @@ class AcademicYearPrepareController extends Controller
         }
 
         $classGroups = [];
+        // Ano fechado: o bloco das turmas explica porquê e não oferece candidatos.
+        $classesRefusal = AcademicYearAcceptsNewClasses::refusalFor($academicYear);
 
-        foreach ($can['classes'] ? $classes->candidates($academicYear, $user) : [] as ['class' => $class, 'suggested_grade_level' => $suggested, 'exists' => $exists]) {
+        foreach ($can['classes'] && $classesRefusal === null ? $classes->candidates($academicYear, $user) : [] as ['class' => $class, 'suggested_grade_level' => $suggested, 'exists' => $exists]) {
             $key = $class->academicYear->ulid;
             $classGroups[$key] ??= [
                 'year' => ['ulid' => $key, 'label' => $class->academicYear->label],
@@ -117,6 +121,7 @@ class AcademicYearPrepareController extends Controller
             'groups' => array_values($groups),
             'sequenceGroups' => array_values($sequenceGroups),
             'classGroups' => array_values($classGroups),
+            'classesBlocked' => $classesRefusal,
         ]);
     }
 
@@ -155,6 +160,12 @@ class AcademicYearPrepareController extends Controller
         abort_if($profileUlids !== [] && ! $can['profiles'], 403);
         abort_if($sequenceUlids !== [] && ! $can['sequences'], 403);
         abort_if($classRows !== [] && ! $can['classes'], 403);
+
+        // Um ano encerrado ou arquivado não recebe turmas novas, como em «Nova turma».
+        $classesRefusal = AcademicYearAcceptsNewClasses::refusalFor($academicYear);
+        if ($classRows !== [] && $classesRefusal !== null) {
+            throw ValidationException::withMessages(['classes' => $classesRefusal]);
+        }
 
         /** @var User $user */
         $user = $request->user();

@@ -46,7 +46,7 @@ class OverallAssessmentComposer implements SectionComposer
 
         if (! is_array($summary)) {
             return ComposedSection::of(
-                Absence::noData('os resultados da turma'),
+                Absence::noData('os resultados da turma', $context->periodWindow()),
                 [ContentSource::Statistics],
             );
         }
@@ -56,7 +56,7 @@ class OverallAssessmentComposer implements SectionComposer
                 Phrase::paragraph([
                     $this->averageSentence($context, $summary),
                     $this->supplementarySentence($context, $summary),
-                    Absence::studentsWithoutResult((int) ($summary['students_without_result'] ?? 0)),
+                    Absence::studentsWithoutResult((int) ($summary['students_without_result'] ?? 0), $context->periodWindow()),
                     $this->partialCoverage($summary),
                 ]),
                 Phrase::paragraph([
@@ -80,7 +80,7 @@ class OverallAssessmentComposer implements SectionComposer
         $value = Phrase::percentage($summary['primary_average'] ?? null);
 
         if ($value === null) {
-            return Absence::noData('a média da turma');
+            return Absence::noData('a média da turma', $context->periodWindow());
         }
 
         // The reading's own name, from the read model. A snapshot never recorded
@@ -166,7 +166,7 @@ class OverallAssessmentComposer implements SectionComposer
         $placed = (int) ($success['placed'] ?? 0);
 
         if ($placed === 0) {
-            return Absence::noClassifications();
+            return Absence::noClassifications($context->periodWindow());
         }
 
         $succeeded = (int) ($success['succeeded'] ?? 0);

@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 /**
- * O código de uma pergunta/critério (Q3) com o comentário privado do professor:
+ * O código de uma pergunta/critério (Q3) com o comentário pedagógico do professor:
  * um ícone sempre visível (`+` discreto quando não há comentário, destacado
  * quando há), o texto ao passar o rato e ao
  * receber foco do teclado (tooltip), e — só quem pode editar — um editor que
@@ -102,7 +102,7 @@ function save(value: string): void {
             <DialogHeader>
                 <DialogTitle>Comentário de {{ code }}</DialogTitle>
                 <DialogDescription>
-                    Só o professor vê este comentário. Fica na grelha e acompanha-a quando a copia para outra.
+                    Este comentário é de natureza pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. Fica na grelha e acompanha-a quando a copia para outra.
                 </DialogDescription>
             </DialogHeader>
             <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />

@@ -40,6 +40,7 @@ type PageProps = {
     profiles: { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null }[];
     canCreateAcademicYear: boolean;
     canCreateSubject: boolean;
+    hasClosedYears: boolean;
 };
 
 function mountPage(overrides: Partial<PageProps> = {}) {
@@ -292,5 +293,22 @@ describe('classes/Create — valores iniciais', () => {
         wrappers.push(withHelp);
 
         expect(withHelp.text()).toContain('Criar uma turma');
+    });
+});
+
+describe('classes/Create — só existem anos fechados', () => {
+    it('distingue «todos encerrados» de «nenhum ano», e oferece criar um ano novo', () => {
+        const wrapper = mountPage({ hasClosedYears: true, subjects: [{ id: 1, label: 'Matemática' }] });
+
+        expect(wrapper.get('[data-testid="only-closed-years"]').text()).toBe('Todos os anos letivos estão encerrados; crie um novo ano letivo para abrir turmas.');
+        expect(wrapper.text()).not.toContain('Ainda não existe nenhum ano letivo.');
+        expect(wrapper.find('a[href="/academic-years/create"]').exists()).toBe(true);
+    });
+
+    it('sem anos nenhuns mantém a frase de sempre', () => {
+        const wrapper = mountPage({ subjects: [{ id: 1, label: 'Matemática' }] });
+
+        expect(wrapper.text()).toContain('Ainda não existe nenhum ano letivo.');
+        expect(wrapper.find('[data-testid="only-closed-years"]').exists()).toBe(false);
     });
 });

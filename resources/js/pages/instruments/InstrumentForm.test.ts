@@ -40,6 +40,7 @@ vi.mock('@inertiajs/vue3', () => ({
             return inertia.stopListening;
         },
     },
+    usePage: () => ({ props: { auth: { user: { id: 1 }, organization: { ulid: 'org' } } } }),
 }));
 
 function mountForm(extra: Record<string, unknown> = {}) {

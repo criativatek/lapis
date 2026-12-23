@@ -88,11 +88,9 @@ final class DeletionEligibility
         return Organization::query()->get()->map(function (Organization $organization): array {
             $years = $this->currentOrganization->runFor($organization, fn () => AcademicYear::query()->get());
 
-            $current = $this->academicYearClassifier->currentYearFor($years);
-
             return [
                 'organization' => $organization,
-                'years' => $current === null ? [] : $this->academicYearClassifier->classify($years, $current)->all(),
+                'years' => RetentionByRegime::classify($this->academicYearClassifier, $years)->all(),
             ];
         })->filter(fn (array $entry): bool => $entry['years'] !== [])->values()->all();
     }

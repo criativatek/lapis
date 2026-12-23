@@ -1,12 +1,15 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { forgetInstrumentDraft, saveInstrumentDraft, storageOwner, takeInstrumentDraft } from '@/lib/profileRequirement';
+import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -118,7 +121,12 @@ const props = defineProps<{
     // (InstrumentBuilder::guard() only relaxes them for a draft), so what stops
     // preparing a draft stops SAVING here.
     alreadyPrepared?: boolean;
+    // Só ao criar, numa turma sem perfil: o que falta e como se resolve aqui (F1).
+    profileRequirement?: ProfileRequirement | null;
 }>();
+
+// A turma não tem perfil, e por isso não há domínios (F1).
+const missingProfile = computed(() => props.profileRequirement != null && !props.profileRequirement.has_profile);
 
 function pointsFromPercent(pointsPossible: number | null, allocationPercent: number): number {
     return Math.round(((Number(pointsPossible) || 0) * (Number(allocationPercent) || 0)) / 100 * 100) / 100;
@@ -945,6 +953,16 @@ const prepareBlockers = computed<string[]>(() => {
     const reasons: string[] = [];
     const declared = form.total_points;
 
+    // A causa primeira, quando é essa: sem perfil não há domínios, e sem
+    // domínios não há grelha.
+    if (props.domains.length === 0 && !props.alreadyPrepared) {
+        reasons.push(
+            missingProfile.value
+                ? `${props.schoolClass.label} ainda não tem perfil de avaliação, e os domínios vêm dele. A grelha pode ser preparada quando o perfil estiver associado (veja o passo no início do formulário).`
+                : `${props.schoolClass.label} não tem perfil de avaliação, e os domínios vêm dele: sem perfil não há grelha para preparar.`,
+        );
+    }
+
     if (!form.allow_bonus && declared !== null && String(declared) !== '') {
         const difference = Math.round((Number(declared) - itemsTotal.value) * 10000) / 10000;
 
@@ -1131,8 +1149,122 @@ let awaitingInitial = false;
 let latestInitial: WireInstrumentData | undefined;
 let initialChanged = false;
 
+// ------------------------------------------- the missing profile (F1)
+//
+// Sem perfil não há domínios. O professor pode ir criar ou tornar disponível o
+// perfil e voltar: o que já escreveu vai para o sessionStorage do separador,
+// por turma, e é recuperado ao regressar (ver lib/profileRequirement.ts).
+// Associar um perfil já disponível acontece AQUI, sem sair da página: o
+// formulário não é tocado e só os domínios chegam com a página recarregada.
+
+type InstrumentDraft = { version: 1; creation_mode: CreationMode; form: Omit<InstrumentData, 'submission_intent'> };
+
+// A saída para o perfil é deliberada e o rascunho já ficou guardado: não se
+// pergunta «sair sem guardar?».
+let leavingForProfile = false;
+
+const restoredDraft = ref(false);
+const profileJustResolved = ref(false);
+
+// O rascunho é de quem o escreveu, nesta organização (lib/profileRequirement.ts).
+const page = usePage();
+const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth));
+
+/**
+ * Guarda o que foi escrito antes de sair para o perfil. Só se ficou MESMO
+ * guardado se dispensa o «sair sem guardar?»; se o sessionStorage falhar,
+ * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
+ */
+function stashDraft(): boolean {
+
+    const draft: InstrumentDraft = {
+        version: 1,
+        creation_mode: creationMode.value,
+        form: {
+            groups: form.groups.map((group) => ({ ...group })),
+            title: form.title,
+            academic_period_id: form.academic_period_id,
+            instrument_type_id: form.instrument_type_id,
+            custom_instrument_type_name: form.custom_instrument_type_name,
+            applied_on: form.applied_on,
+            purpose: form.purpose,
+            counts_toward_classification: form.counts_toward_classification,
+            total_points: form.total_points,
+            allow_bonus: form.allow_bonus,
+            items: form.items.map((item) => ({ ...item, domains: item.domains.map((allocation) => ({ ...allocation })) })),
+        },
+    };
+
+    const saved = saveInstrumentDraft(props.schoolClass.ulid, draft, draftOwner.value);
+    leavingForProfile = saved;
+
+    return saved;
+}
+
+// A visita para o perfil acabou: se ainda se está aqui (403, rede, Voltar),
+// o formulário volta a perguntar antes de sair.
+function onLeaveEnded(): void {
+    leavingForProfile = false;
+}
+
+function restoreDraft(): void {
+    // Só ao criar: um elemento que já existe tem a sua versão no servidor.
+    if (props.initial || props.method !== 'post') {
+        return;
+    }
+
+    // Consumido: recuperado uma vez, não volta a aparecer noutra abertura.
+    const draft = takeInstrumentDraft<InstrumentDraft>(props.schoolClass.ulid, draftOwner.value);
+
+    if (draft === null || draft.version !== 1 || !draft.form || !Array.isArray(draft.form.items)) {
+        return;
+    }
+
+    const knownDomainIds = new Set(props.domains.map((domain) => domain.id));
+    const { items, groups, ...fields } = draft.form;
+
+    Object.assign(form, fields);
+    form.groups = Array.isArray(groups) && groups.length ? groups.map((group) => ({ ulid: undefined, label: String(group.label ?? '') })) : [{ label: '' }];
+    form.items = items.map((item) => ({
+        ...item,
+        ulid: undefined,
+        has_scores: undefined,
+        domains: (item.domains ?? []).filter((allocation) => knownDomainIds.has(allocation.domain_id)),
+    }));
+
+    const draftDomainIds = Array.from(new Set(form.items.flatMap((item) => item.domains.map((allocation) => allocation.domain_id))));
+    // Moves first, so the quick-mode watcher sees nothing to redistribute.
+    previousSelectedDomainIds = [...draftDomainIds];
+    selectedDomainIds.value = draftDomainIds;
+    creationMode.value = draft.creation_mode === 'detailed' || !canUseQuickMode.value ? 'detailed' : 'quick';
+    restoredDraft.value = true;
+}
+
+function discardRestoredDraft(): void {
+    forgetInstrumentDraft(props.schoolClass.ulid);
+    // De volta ao formulário em branco desta página (os valores com que nasceu).
+    previousSelectedDomainIds = [];
+    selectedDomainIds.value = [];
+    form.reset();
+    creationMode.value = props.defaultCreationMode ?? 'quick';
+    restoredDraft.value = false;
+}
+
+// Depois do baseline: o que se recupera não está no servidor, por isso conta
+// como «por guardar».
+restoreDraft();
+
+watch(
+    () => props.profileRequirement,
+    (next, previous) => {
+        if (previous != null && !previous.has_profile && (next == null || next.has_profile)) {
+            profileJustResolved.value = true;
+        }
+    },
+);
+
 function onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (submitting || !hasUnsavedChanges.value) {
+    if (submitting || leavingForProfile || !hasUnsavedChanges.value) {
         return;
     }
 
@@ -1149,7 +1281,7 @@ onMounted(() => {
 
         // Only a real navigation away: the form's own visit, other actions on the
         // page (a DELETE, say), prefetches and partial reloads all go through.
-        if (submitting || !hasUnsavedChanges.value) {
+        if (submitting || leavingForProfile || !hasUnsavedChanges.value) {
             return;
         }
 
@@ -1182,6 +1314,8 @@ function onSaveAccepted(): void {
     // is on screen is what was saved.
     if (!props.initial) {
         markSaved(currentSnapshot());
+        // Concluído: o rascunho de quando faltava o perfil já não é preciso.
+        forgetInstrumentDraft(props.schoolClass.ulid);
 
         return;
     }
@@ -1346,6 +1480,37 @@ function submit(intent: 'save' | 'prepare'): void {
 
 <template>
     <form class="space-y-8" @submit.prevent="submit('prepare')">
+        <ProfileRequirementResolver
+            v-if="missingProfile && profileRequirement"
+            :requirement="profileRequirement"
+            consequence="não há domínios para escolher nem grelha para preparar"
+            :return-label="`Voltar a criar o elemento de avaliação de ${schoolClass.label}`"
+            preserves-input
+            :stash="stashDraft"
+            @leave-ended="onLeaveEnded"
+        />
+
+        <p
+            v-if="profileJustResolved"
+            role="status"
+            data-test="profile-resolved-notice"
+            class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-100"
+        >
+            {{ schoolClass.label }} já tem perfil de avaliação. Escolha os domínios abaixo — o que escreveu continua aqui.
+        </p>
+
+        <div
+            v-if="restoredDraft"
+            role="status"
+            data-test="restored-draft-notice"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+        >
+            <span>Voltámos ao elemento de avaliação: recuperámos o que tinha escrito. Ainda não está guardado.</span>
+            <button type="button" class="font-medium text-primary underline-offset-4 hover:underline" @click="discardRestoredDraft">
+                Descartar e começar de novo
+            </button>
+        </div>
+
         <div v-if="!initial" class="grid grid-cols-2 rounded-lg border border-border bg-muted/30 p-1" aria-label="Modo de criação">
             <Button
                 type="button"
@@ -1468,7 +1633,7 @@ function submit(intent: 'save' | 'prepare'): void {
                     </label>
                 </div>
                 <p v-else class="text-xs text-muted-foreground">
-                    A turma não tem perfil ativo, por isso não há domínios para escolher.
+                    {{ missingProfile ? 'Os domínios aparecem aqui quando a turma tiver perfil de avaliação — veja o passo no início do formulário.' : 'A turma não tem perfil de avaliação, por isso não há domínios para escolher.' }}
                 </p>
             </div>
 
@@ -1577,7 +1742,10 @@ function submit(intent: 'save' | 'prepare'): void {
                 <span class="font-semibold tabular-nums">{{ itemsTotal }} / {{ form.total_points }} {{ totalMatches ? '✓' : '' }}</span>
             </div>
 
-            <p v-if="!quickStructureValid" class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p v-if="!quickStructureValid && domains.length === 0" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                «Preparar grelha de correção» fica disponível quando a turma tiver perfil de avaliação, porque os domínios vêm dele. Guardar e continuar depois continua possível.
+            </p>
+            <p v-else-if="!quickStructureValid" class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
                 Selecione pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
             </p>
 
@@ -1735,7 +1903,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 </label>
             </div>
             <p v-else class="text-xs text-muted-foreground">
-                A turma não tem perfil ativo, por isso não há domínios para escolher.
+                {{ missingProfile ? 'Os domínios aparecem aqui quando a turma tiver perfil de avaliação — veja o passo no início do formulário.' : 'A turma não tem perfil de avaliação, por isso não há domínios para escolher.' }}
             </p>
         </section>
 
