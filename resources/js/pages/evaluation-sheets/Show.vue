@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, ListChecks, PackageOpen, Printer, Table2 } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
@@ -1036,9 +1037,14 @@ function submitSave(): void {
                 :closes-the-year="isFinalUnit"
             />
 
-            <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Esta turma não tem perfil de avaliação associado, por isso não há pauta a mostrar.
-            </p>
+            <ProfileRequirementResolver
+                v-if="!schoolClass.has_profile"
+                class="print:hidden"
+                :class-ulid="schoolClass.ulid"
+                :class-label="schoolClass.label"
+                consequence="não há pauta a mostrar"
+                :return-label="`Voltar à pauta de ${schoolClass.label}`"
+            />
 
             <EmptyState
                 v-else-if="sheet === null || sheet.students.length === 0"

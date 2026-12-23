@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionDefinition;
 use App\Models\AcademicPeriod;
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
 use App\Models\InterimAssessment;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
@@ -144,11 +145,20 @@ class DeriveReport
 
         $existing = $source->sections()->orderBy('position')->get()->keyBy('key');
         $position = 0;
+        $yearFinal = $draft->assessmentMoment?->kind === AssessmentMomentKind::YearFinal;
+        $sourceYearFinal = $source->assessmentMoment?->kind === AssessmentMomentKind::YearFinal;
+        $targetLabel = $yearFinal ? CreateReport::periodLabelOf($draft->assessmentMoment) : null;
+        $sourceLabel = $sourceYearFinal ? CreateReport::periodLabelOf($source->assessmentMoment) : null;
 
         foreach (SectionCatalogue::for($source->type) as $definition) {
             $key = $definition->key->value;
 
             if (! in_array($key, $allowed, strict: true)) {
+                continue;
+            }
+
+            // As secções do fecho do ano só existem num relatório sobre o final do ano.
+            if ($definition->yearEndOnly && ! $yearFinal) {
                 continue;
             }
 
@@ -159,7 +169,7 @@ class DeriveReport
 
             $draft->sections()->create([
                 'key' => $key,
-                'heading' => $previous->heading ?? $definition->heading,
+                'heading' => $this->headingFor($definition, $previous, $sourceYearFinal, $sourceLabel, $yearFinal, $targetLabel),
                 'position' => $position,
                 'included' => $previous === null ? $definition->defaultIncluded : $previous->included,
                 // The teacher's own paragraph travels; the generated one does
@@ -170,6 +180,23 @@ class DeriveReport
                 'edited' => $previous !== null && $previous->edited,
             ]);
         }
+    }
+
+    /**
+     * O TÍTULO DA SECÇÃO NO NOVO ÂMBITO. Um título que o professor escreveu viaja tal como está; um título
+     * automático (o do catálogo para o âmbito de origem) passa a ser o do catálogo para o âmbito novo — um
+     * relatório de período derivado de um de fim de ano não fica com «… — leitura estatística no fecho do
+     * 2.º Semestre», nem o inverso.
+     */
+    protected function headingFor(SectionDefinition $definition, ?ReportSection $previous, bool $sourceYearFinal, ?string $sourceLabel, bool $yearFinal, ?string $targetLabel): string
+    {
+        $target = $definition->headingFor($yearFinal, $targetLabel);
+
+        if ($previous === null) {
+            return $target;
+        }
+
+        return $previous->heading === $definition->headingFor($sourceYearFinal, $sourceLabel) ? $target : $previous->heading;
     }
 
     /**

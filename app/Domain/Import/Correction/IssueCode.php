@@ -48,6 +48,12 @@ enum IssueCode: string
     /** This exact file has been used in an import before. */
     case DuplicateFile = 'duplicate_file';
 
+    /** Each student's total is in points, and the maximum it is out of is not known with confidence. */
+    case UnknownSourceScale = 'unknown_source_scale';
+
+    /** Each student's total is in points out of something other than 100, and is converted to a percentage. */
+    case ConvertedSourceScale = 'converted_source_scale';
+
     /** The grid records a state («ausente»…) where the file carries a mark; the state is kept. */
     case StateKept = 'state_kept';
 
@@ -55,6 +61,7 @@ enum IssueCode: string
     {
         return match ($this) {
             self::UnsupportedStructure,
+            self::UnknownSourceScale,
             self::AmbiguousStudent,
             self::MissingPoints => IssueSeverity::Error,
 
@@ -68,7 +75,8 @@ enum IssueCode: string
             self::DuplicateFile => IssueSeverity::Warning,
 
             self::StudentMissingFromSource,
-            self::UnansweredQuestion => IssueSeverity::Info,
+            self::UnansweredQuestion,
+            self::ConvertedSourceScale => IssueSeverity::Info,
         };
     }
 }

@@ -29,7 +29,10 @@ final readonly class ImportMapping
 
     /**
      * Import the one result the platform already worked out for each student.
-     * The default, and what a teacher wants almost every time (§1).
+     * What the wizard opens on for Plickers and for a spreadsheet; Intuitivo
+     * opens on the questions (`CorrectionGridSource::defaultResultMode()`).
+     * A source that states its total in points is converted to a percentage by
+     * OverallSourceScale, or refused when its maximum is not known (§1, §5).
      */
     public const RESULT_OVERALL = 'overall';
 

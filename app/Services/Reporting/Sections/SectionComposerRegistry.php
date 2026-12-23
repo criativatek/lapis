@@ -45,6 +45,12 @@ class SectionComposerRegistry
         StudentAttendanceComposer::class,
         StudentMeasuresComposer::class,
 
+        // Final do ano — a avaliação contínua congelada no encerramento, copiada e nunca
+        // recalculada; só tem conteúdo num relatório sobre o momento «final do ano».
+        YearEnd\YearEndContinuousComposer::class,
+        YearEnd\YearEndStudentsComposer::class,
+        YearEnd\StudentYearEndComposer::class,
+
         // Registos — the logbook, counted. Two units, never merged.
         RecordsScopeComposer::class,
         RecordsSummaryComposer::class,

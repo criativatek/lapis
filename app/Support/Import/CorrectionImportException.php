@@ -102,6 +102,16 @@ class CorrectionImportException extends RuntimeException
     }
 
     /**
+     * The file states each student's total in points, and its maximum is not
+     * known with confidence. The sentence comes from OverallSourceScale, which
+     * is the one place that decides it.
+     */
+    public static function overallScaleUnknown(string $reason): self
+    {
+        return new self($reason);
+    }
+
+    /**
      * The teacher asked to import a classification the platform never produced.
      * Refusing beats importing a column of dashes as a column of zeros.
      */
