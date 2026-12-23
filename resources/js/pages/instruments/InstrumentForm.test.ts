@@ -432,10 +432,16 @@ describe('InstrumentForm import in simple mode', () => {
     });
 
     it('keeps what the teacher wrote in a question before the notes arrived', async () => {
-        vi.stubGlobal('fetch', replyWith({ 'src-q1': 'Da fonte', 'src-q2': 'Também da fonte' }));
+        // The reply is held until after the teacher writes: that is the race being tested.
+        let release: (reply: Response) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve) => (release = resolve))),
+        );
         const wrapper = mountWith(withNoteOn(0, 1));
         await importIt(wrapper);
         await wrapper.findAll('[data-testid="item-criterion-note"]')[0].setValue('Escrito agora');
+        release(new Response(JSON.stringify({ notes: { 'src-q1': 'Da fonte', 'src-q2': 'Também da fonte' } }), { status: 200 }));
         await flushPromises();
 
         const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
@@ -485,6 +491,66 @@ describe('InstrumentForm import in simple mode', () => {
         expect(inertia.submit).toHaveBeenCalledTimes(1);
         const sent = inertia.payload as { items: { criterion_note: string }[] };
         expect(sent.items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5', '']);
+    });
+
+    it('a late reply of an abandoned import neither unblocks saving nor writes, while the newer one is still loading', async () => {
+        // The first reply ignores the abort and arrives anyway, while the second import is pending:
+        // only the request guard keeps it from clearing «a copiar» (and unblocking the save) or writing.
+        const releases: Array<(reply: Response) => void> = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve) => releases.push(resolve))),
+        );
+        const wrapper = mountWith(withNoteOn(1, 2));
+        await importIt(wrapper);
+        await importIt(wrapper);
+        expect(releases).toHaveLength(2);
+
+        releases[0](new Response(JSON.stringify({ notes: { 'src-q2': 'Da primeira', 'src-q3': 'Da primeira' } }), { status: 200 }));
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain('ainda estão a ser copiados');
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+        let items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['', '', '']);
+
+        releases[1](new Response(JSON.stringify({ notes: { 'src-q3': 'Da segunda' } }), { status: 200 }));
+        await flushPromises();
+
+        items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['', '', 'Da segunda']);
+        expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
+    });
+
+    it('a late failure of an abandoned import does not announce a failure for the newer one', async () => {
+        const settle: Array<{ resolve: (reply: Response) => void; reject: (error: Error) => void }> = [];
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve, reject) => settle.push({ resolve, reject }))),
+        );
+        const wrapper = mountWith(withNoteOn(1));
+        await importIt(wrapper);
+        await importIt(wrapper);
+
+        settle[0].reject(new Error('rede'));
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+    });
+
+    it('after a failed read, saving sends exactly what the teacher has, and no note from any source', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+        const wrapper = mountWith(withNoteOn(0, 1));
+        await importIt(wrapper);
+        await flushPromises();
+        await wrapper.findAll('[data-testid="item-criterion-note"]')[0].setValue('Escrito pelo professor');
+
+        expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
+        await wrapper.get('form').trigger('submit');
+
+        expect(inertia.submit).toHaveBeenCalledTimes(1);
+        const sent = inertia.payload as { items: { criterion_note: string }[] };
+        expect(sent.items.map((item) => item.criterion_note)).toEqual(['Escrito pelo professor', '', '']);
     });
 
     it('does not keep a draft for the profile detour while the notes are still being copied', async () => {
