@@ -1151,7 +1151,16 @@ class InstrumentController extends Controller
         $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
 
         $sources = $this->importableSourcesQuery($class)
-            ->with(['schoolClass', 'items.domainAllocations'])
+            ->with([
+                'schoolClass',
+                // Só as colunas que esta lista usa: o texto das notas (até 10 000 caracteres por
+                // questão, em todas as fontes) nem sai da base de dados — basta saber se existe.
+                // Uma coluna nova que a lista precise de mostrar tem de entrar aqui.
+                'items' => fn ($query) => $query
+                    ->select(['id', 'instrument_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
+                    ->selectRaw("CASE WHEN criterion_note IS NOT NULL AND criterion_note <> '' THEN 1 ELSE 0 END AS has_criterion_note"),
+                'items.domainAllocations',
+            ])
             ->orderByDesc('applied_on')
             ->get();
 
@@ -1170,7 +1179,7 @@ class InstrumentController extends Controller
                 'ulid' => $item->ulid,
                 'code' => $item->code,
                 'label' => $item->label,
-                'has_criterion_note' => $item->criterion_note !== null && $item->criterion_note !== '',
+                'has_criterion_note' => (int) $item->getAttribute('has_criterion_note') === 1,
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
                 'is_bonus' => $item->is_bonus,
                 'domains' => array_values(array_filter(array_map(

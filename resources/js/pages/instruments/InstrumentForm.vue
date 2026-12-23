@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { forgetInstrumentDraft, saveInstrumentDraft, storageOwner, takeInstrumentDraft } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
+import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -541,7 +542,7 @@ async function importImportedNotes(sourceUlid: string, targets: Array<[string, I
     );
 
     try {
-        const reply = await fetch(`/classes/${props.schoolClass.ulid}/instruments/create/sources/${sourceUlid}/notes`, {
+        const reply = await fetch(sourceNotes.url({ class: props.schoolClass.ulid, instrument: sourceUlid }), {
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             credentials: 'same-origin',
             signal: request.signal,
@@ -1285,6 +1286,12 @@ const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameter
  * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
  */
 function stashDraft(): boolean {
+    // A draft taken now would hold the imported questions without their notes, and leaving aborts
+    // the read: the notes would be lost without a word. «Not saved» keeps the resolver's warning and
+    // the leave-without-saving guard in place instead.
+    if (importNotesStatus.value === 'loading') {
+        return false;
+    }
 
     const draft: InstrumentDraft = {
         version: 1,
