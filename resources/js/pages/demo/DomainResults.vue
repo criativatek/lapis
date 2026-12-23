@@ -3,6 +3,7 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import DemoBanner from '@/components/demo/DemoBanner.vue';
 import DemoExperience from '@/components/demo/DemoExperience.vue';
+import DemoProfileStarter from '@/components/demo/DemoProfileStarter.vue';
 import type { DemoPageProps, DemoSheet } from '@/lib/demo';
 import { pct } from '@/lib/results';
 import type { EvaluationSheetStudent, EvaluationSheetStudentDomain } from '@/types';
@@ -54,11 +55,15 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
     <div class="space-y-6 p-4">
         <DemoBanner :notice="notice" current="dominios" :variation-key="variation?.key ?? null" />
 
-        <header class="space-y-1">
-            <h1 class="text-[22px] leading-7 font-semibold">Resultados por domínio · {{ demoClass.label }}</h1>
-            <p class="text-sm text-muted-foreground">
-                {{ demoClass.subject }} · {{ demoClass.grade_level }} ano · {{ demoClass.period }} · {{ demoClass.academic_year }}
-            </p>
+        <header class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <h1 class="text-[22px] leading-7 font-semibold">Resultados por domínio · {{ demoClass.label }}</h1>
+                <p class="text-sm text-muted-foreground">
+                    {{ demoClass.subject }} · {{ demoClass.grade_level }} ano · {{ demoClass.period }} · {{ demoClass.academic_year }}
+                </p>
+            </div>
+            <!-- D13: a única ponte para os dados reais; só a estrutura do perfil, com confirmação. -->
+            <DemoProfileStarter :starter="profileStarter" />
         </header>
 
         <DemoExperience page="dominios" :variations="variations" :variation="variation" :canonical="sheet" />

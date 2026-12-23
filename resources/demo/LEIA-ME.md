@@ -88,3 +88,34 @@ Na primeira versão do cenário, um aluno com o texto por registar tinha o bónu
 registado: o motor contou esse bónus no domínio da Escrita mesmo sem o item de
 base. É o comportamento real e não se mexeu; o cenário passou a deixar o bónus
 vazio enquanto o texto está por registar, para o exemplo ser claro.
+
+## «Usar este perfil como ponto de partida» (D13)
+
+A única ponte entre a demonstração e os dados reais. Na pauta e nos resultados
+por domínio, uma ação abre um diálogo que mostra a estrutura (os 5 domínios, as
+ponderações de exemplo e a escala de sistema «Escala 1 a 5») e pede o destino
+REAL: o nome do perfil, o ano letivo, a disciplina e, se quiser, o ano de
+escolaridade. Só com a confirmação explícita, `POST /demonstracao/perfil`
+(`DemoProfileController` → `CreateProfileFromDemo` → `ProfileBuilder::create`)
+cria **um** perfil em rascunho na organização ativa.
+
+- **O que atravessa:** os nomes dos domínios e as ponderações, lidos deste
+  cenário no servidor (nunca do pedido), e a escala de sistema que o cenário
+  nomeia. A descrição do perfil diz que as ponderações são um exemplo fictício.
+- **O que não atravessa:** alunos, inscrições, elementos, classificações,
+  comentários, documentos, decisões, a disciplina e o ano fictícios. O pedido
+  recusa qualquer campo além do nome e do destino.
+- **Permissões e limites:** a mesma Policy da criação de perfis (`create`), o
+  módulo `assessment_profiles` (um plano suspenso fica só para consulta) e o
+  grupo `/demonstracao` (`module:classes`, `school-class`). Sem poder criar, o
+  diálogo diz porquê e não oferece o botão.
+- **Duplicações:** pelo nome, na organização inteira, sem maiúsculas nem espaços
+  a mais. Sem marca `is_demo` nas entidades reais, e sem depender da nota da
+  descrição (que o professor pode apagar). Um nome repetido nunca substitui o
+  perfil existente: o diálogo oferece abri-lo ou escolher outro nome, e o
+  servidor recusa o pedido.
+- **Rasto:** o mesmo registo de auditoria do formulário de perfis
+  (`assessment_profile.created`); nenhum evento de utilização.
+- **Leitura só a pedido:** o que o diálogo precisa chega numa prop opcional
+  (`profileStarter`), calculada só na recarga parcial que o diálogo faz ao abrir.
+  Abrir a pauta continua a não ler nenhuma tabela pedagógica.

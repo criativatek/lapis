@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers\Demo;
 
+use App\Actions\Demo\CreateProfileFromDemo;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Demo\ShowDemoClassRequest;
+use App\Models\User;
 use App\Support\Demo\DemoSnapshot;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -27,19 +29,20 @@ class DemoClassController extends Controller
 
     public function sheet(ShowDemoClassRequest $request): Response
     {
-        return Inertia::render('demo/EvaluationSheet', $this->props($request->variationKey()));
+        return Inertia::render('demo/EvaluationSheet', $this->props($request));
     }
 
     public function domains(ShowDemoClassRequest $request): Response
     {
-        return Inertia::render('demo/DomainResults', $this->props($request->variationKey()));
+        return Inertia::render('demo/DomainResults', $this->props($request));
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function props(?string $variationKey): array
+    private function props(ShowDemoClassRequest $request): array
     {
+        $variationKey = $request->variationKey();
         $snapshot = DemoSnapshot::load();
         $variations = (array) ($snapshot['variations'] ?? []);
         $selected = null;
@@ -67,6 +70,15 @@ class DemoClassController extends Controller
                 'summary' => $variation['summary'],
             ], $variations),
             'variation' => $selected,
+            // «Usar este perfil como ponto de partida» (D13). OPCIONAL: só se lê
+            // quando o diálogo abre e o pede (recarga parcial). Abrir a pauta
+            // continua sem consultar nenhuma tabela pedagógica.
+            'profileStarter' => Inertia::optional(function () use ($request): array {
+                /** @var User $teacher */
+                $teacher = $request->user();
+
+                return app(CreateProfileFromDemo::class)->offerFor($teacher);
+            }),
         ];
     }
 }

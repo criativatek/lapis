@@ -13,8 +13,9 @@ vi.mock('@inertiajs/vue3', () => ({
         props: { href: { type: String, default: '' }, preserveScroll: { type: Boolean, default: false } },
         setup: (props, { attrs, slots }) => () => h('a', { ...attrs, href: props.href }, slots.default?.()),
     }),
-    router: { visit: vi.fn(), get: vi.fn(), post: vi.fn() },
+    router: { visit: vi.fn(), get: vi.fn(), post: vi.fn(), reload: vi.fn() },
     usePage: () => ({ url: '/demonstracao/pauta', props: { modules: ['classes'] } }),
+    useForm: <T extends object>(data: T) => ({ ...data, errors: {}, processing: false, post: vi.fn(), clearErrors: vi.fn() }),
 }));
 
 type Snapshot = typeof snapshot;
@@ -87,6 +88,15 @@ describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
 
         expect(page.findAll('form')).toHaveLength(0);
         expect(page.text()).not.toContain('Atribuir');
+    });
+
+    it('a única ação é «Usar este perfil como ponto de partida», que só abre um diálogo (D13)', () => {
+        for (const page of [sheetPage(), mount(DomainResults, { props: propsFor(null) })]) {
+            const action = page.get('[data-testid="demo-profile-starter-open"]');
+
+            expect(action.text()).toBe('Usar este perfil como ponto de partida');
+            expect(action.attributes('type')).toBe('button');
+        }
     });
 
     it('com «Concluir a correção» mostra os valores anteriores e posteriores que o motor deu', () => {
