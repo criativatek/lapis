@@ -30,7 +30,7 @@ final class DataProvidersAreWellFormedTest extends TestCase
         $problems = [];
         $checked = 0;
 
-        foreach ($this->testClasses() as $class) {
+        foreach ($this->classesWithDataProviders() as $class) {
             $reflection = new ReflectionClass($class);
 
             foreach ($reflection->getMethods() as $method) {
@@ -67,7 +67,7 @@ final class DataProvidersAreWellFormedTest extends TestCase
     /**
      * @return list<class-string>
      */
-    private function test_classes(): array
+    private function classesWithDataProviders(): array
     {
         $root = dirname(__DIR__);
         $classes = [];
