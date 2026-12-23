@@ -27,6 +27,12 @@ type CatalogueRow = {
     needs_teacher_input: boolean;
     may_name_students: boolean;
     available: boolean;
+    /** Só existe num relatório sobre o momento «final do ano». */
+    year_end_only?: boolean;
+    /** Se vem selecionada num relatório do final do ano; null: como em qualquer outro. */
+    year_end_included?: boolean | null;
+    /** O título num relatório do final do ano; `{period}` é o último período. */
+    year_end_heading?: string | null;
 };
 
 type ContextPayload = {
@@ -41,6 +47,7 @@ type ContextPayload = {
 type MomentOption = {
     ulid: string;
     label: string;
+    kind?: string;
     kind_label: string;
     reference_date: string;
     version: number;
@@ -105,6 +112,13 @@ function initialClassId(): number | null {
     return selectableClasses.value[0]?.id ?? null;
 }
 
+/** As secções que vêm selecionadas: as do relatório do final do ano, ou as de qualquer outro. */
+function defaultSections(yearEnd: boolean): string[] {
+    return props.catalogue
+        .filter((row) => (yearEnd || !row.year_end_only) && (yearEnd ? (row.year_end_included ?? row.default_included) : row.default_included))
+        .map((row) => row.key);
+}
+
 const form = useForm({
     type: props.type,
     class_id: initialClassId(),
@@ -116,7 +130,7 @@ const form = useForm({
     moment: null as string | null,
     tone: props.tones[0]?.value ?? 'objective',
     title: '',
-    sections: props.catalogue.filter((row) => row.default_included).map((row) => row.key),
+    sections: defaultSections(false),
     name_students: false,
     // §50: the logo is an explicit decision about this document, never a
     // consequence of the school having uploaded one.
@@ -170,7 +184,7 @@ async function loadContext(classId: number | null) {
 // it. Any class change the teacher makes afterwards clears período/aluno, because
 // a different turma invalidates both.
 onMounted(() => {
-    void loadContext(form.class_id);
+    void loadContext(form.class_id).then(applyRequestedMoment);
 });
 
 watch(
@@ -262,6 +276,39 @@ const momentOptions = computed<MomentOption[]>(() => {
     return [...moments, ...loose];
 });
 
+// O relatório do fim do ano: o momento «final do ano» como base. Só nele existem as secções do
+// fecho do ano, e nele as que dizem só a estatística do último período vêm desligadas.
+const isYearEnd = computed(() => {
+    const option = base.value === 'moment' ? momentOptions.value.find((row) => row.ulid === chosenMoment.value) : undefined;
+
+    return option?.kind === 'year_final' && option.interim_assessment_id === null;
+});
+
+const visibleCatalogue = computed(() => props.catalogue.filter((row) => !row.year_end_only || isYearEnd.value));
+
+// O último período identifica a estatística das secções que só a dizem a ela.
+const lastPeriodLabel = computed(
+    () => context.value.periods.find((row) => row.consolidated?.moment === chosenMoment.value)?.label
+        ?? context.value.periods.at(-1)?.label
+        ?? 'último período',
+);
+
+function rowHeading(row: CatalogueRow): string {
+    return isYearEnd.value && typeof row.year_end_heading === 'string' ? row.year_end_heading.replace('{period}', lastPeriodLabel.value) : row.heading;
+}
+
+// A ligação «Relatório de fim de ano» (cartão do momento) traz `momento=<ulid>`: assim que o
+// contexto da turma chega, o momento fica escolhido como base. É uma sugestão, nunca uma ordem.
+function applyRequestedMoment() {
+    const requested = new URLSearchParams(window.location.search).get('momento');
+    const option = requested === null ? undefined : momentOptions.value.find((row) => row.ulid === requested);
+
+    if (option !== undefined && option.usable) {
+        base.value = 'moment';
+        chosenMoment.value = option.ulid;
+    }
+}
+
 const showBase = computed(() => !isHandover.value && !isSchoolReport.value && !isRecordsReport.value && momentOptions.value.length > 0);
 
 function momentLabel(option: MomentOption): string {
@@ -336,6 +383,21 @@ function useConsolidated() {
 
 const chosenTemplate = computed(() => props.templates.find((row) => row.ulid === form.template) ?? null);
 
+// Quando o momento escolhido passa (ou deixa) de ser o do fim do ano, a lista volta ao que vem
+// selecionado em cada caso. NO FIM DO ANO o modelo só arruma: os modelos foram feitos para
+// relatórios de período e não conhecem as secções anuais, por isso valem as do fim do ano (como
+// no servidor). Fora dele, com um modelo escolhido, só se tiram as secções do fecho do ano.
+watch(isYearEnd, (yearEnd) => {
+    if (yearEnd || chosenTemplate.value === null) {
+        form.sections = defaultSections(yearEnd);
+
+        return;
+    }
+
+    const yearEndOnly = new Set(props.catalogue.filter((row) => row.year_end_only).map((row) => row.key));
+    form.sections = form.sections.filter((key) => !yearEndOnly.has(key));
+});
+
 // Picking a template moves the checklist to what it turns on, so the screen
 // shows what the report will actually contain. Only sections this plan allows
 // survive — the server filters again regardless (§23).
@@ -344,10 +406,10 @@ watch(
     () => {
         const template = chosenTemplate.value;
 
-        form.sections = template === null
-            ? props.catalogue.filter((row) => row.default_included).map((row) => row.key)
+        form.sections = template === null || isYearEnd.value
+            ? defaultSections(isYearEnd.value)
             : props.catalogue
-                .filter((row) => row.available && template.included.includes(row.key))
+                .filter((row) => row.available && template.included.includes(row.key) && (isYearEnd.value || !row.year_end_only))
                 .map((row) => row.key);
     },
     { immediate: true },
@@ -649,7 +711,7 @@ function submit() {
 
                 <ul class="divide-y divide-border overflow-hidden rounded-lg border border-border">
                     <li
-                        v-for="row in catalogue"
+                        v-for="row in visibleCatalogue"
                         :key="row.key"
                         class="flex items-start gap-3 px-4 py-3"
                         :class="row.available ? '' : 'bg-muted/30'"
@@ -665,7 +727,7 @@ function submit() {
                         <label :for="`section-${row.key}`" class="min-w-0 flex-1 text-sm">
                             <span class="flex flex-wrap items-center gap-2">
                                 <span :class="row.available ? 'font-medium' : 'font-medium text-muted-foreground'">
-                                    {{ row.heading }}
+                                    {{ rowHeading(row) }}
                                 </span>
                                 <span
                                     v-if="!row.available"

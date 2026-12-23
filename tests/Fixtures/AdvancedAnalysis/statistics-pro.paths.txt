@@ -63,6 +63,7 @@ statistics.distribution[].percentage
 statistics.distribution[].scale_level_id
 statistics.distribution[].sequence
 statistics.domain_statistics[].accumulated_average
+statistics.domain_statistics[].accumulated_students_with_result
 statistics.domain_statistics[].domain_id
 statistics.domain_statistics[].evolution_average
 statistics.domain_statistics[].label

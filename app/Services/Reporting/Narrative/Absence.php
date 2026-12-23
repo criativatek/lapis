@@ -23,13 +23,16 @@ namespace App\Services\Reporting\Narrative;
  */
 class Absence
 {
+    /** O nome da janela temporal quando o relatório não diz outro: a de um relatório normal. */
+    public const ANALYSED_PERIOD = 'período analisado';
+
     /** Nothing at all could be read for this section. */
-    public static function noData(?string $about = null): string
+    public static function noData(?string $about = null, string $window = self::ANALYSED_PERIOD): string
     {
         return Phrase::sentence(
             'Não existem dados suficientes',
             $about === null ? null : 'sobre '.$about,
-            'no período analisado',
+            'no '.$window,
         );
     }
 
@@ -38,7 +41,7 @@ class Absence
      *
      * NEVER «não houve ocorrências». The absence is of records, not of events.
      */
-    public static function noRecords(?string $kind = null): string
+    public static function noRecords(?string $kind = null, string $window = self::ANALYSED_PERIOD): string
     {
         // The product's name is not in the sentence. A report is about a class,
         // not about the software that printed it (§21), and «registos» already
@@ -46,7 +49,7 @@ class Absence
         return Phrase::sentence(
             'Não foram encontrados registos',
             $kind === null ? null : 'de '.$kind,
-            'relativos ao período analisado',
+            'relativos ao '.$window,
         );
     }
 
@@ -54,26 +57,26 @@ class Absence
      * No lesson was taught in the scope — there is nothing to consolidate,
      * which is not the same as a class with only absences.
      */
-    public static function noLessons(): string
+    public static function noLessons(string $window = self::ANALYSED_PERIOD): string
     {
-        return 'Não existem aulas previstas no período analisado.';
+        return 'Não existem aulas previstas no '.$window.'.';
     }
 
-    public static function noAttendance(): string
+    public static function noAttendance(string $window = self::ANALYSED_PERIOD): string
     {
-        return 'Não existem aulas lecionadas no período analisado.';
+        return 'Não existem aulas lecionadas no '.$window.'.';
     }
 
     /** No intervention was registered. Not: none was needed. */
-    public static function noInterventions(): string
+    public static function noInterventions(string $window = self::ANALYSED_PERIOD): string
     {
-        return 'Não foram registadas intervenções no período analisado.';
+        return 'Não foram registadas intervenções no '.$window.'.';
     }
 
     /** Nobody has been graded yet. Not: everybody failed. */
-    public static function noClassifications(): string
+    public static function noClassifications(string $window = self::ANALYSED_PERIOD): string
     {
-        return 'Ainda não foram atribuídas classificações no período analisado.';
+        return 'Ainda não foram atribuídas classificações no '.$window.'.';
     }
 
     /** There is no earlier moment to compare against. Not: nothing changed. */
@@ -83,9 +86,9 @@ class Absence
     }
 
     /** The student answered nothing. Not: the student has no opinion. */
-    public static function noSelfAssessment(): string
+    public static function noSelfAssessment(string $window = self::ANALYSED_PERIOD): string
     {
-        return 'Não foi registada autoavaliação no período analisado.';
+        return 'Não foi registada autoavaliação no '.$window.'.';
     }
 
     /**
@@ -102,14 +105,14 @@ class Absence
      * Part of a class has no result. Said as a count of students, never folded
      * into an average as if it were a low score (§7 of the assessment rules).
      */
-    public static function studentsWithoutResult(int $count): ?string
+    public static function studentsWithoutResult(int $count, string $window = self::ANALYSED_PERIOD): ?string
     {
         if ($count <= 0) {
             return null;
         }
 
         return $count === 1
-            ? '1 aluno não tem ainda resultado apurado no período analisado, pelo que não entra nas médias apresentadas.'
-            : $count.' alunos não têm ainda resultado apurado no período analisado, pelo que não entram nas médias apresentadas.';
+            ? '1 aluno não tem ainda resultado apurado no '.$window.', pelo que não entra nas médias apresentadas.'
+            : $count.' alunos não têm ainda resultado apurado no '.$window.', pelo que não entram nas médias apresentadas.';
     }
 }

@@ -166,7 +166,7 @@ type ComposedTable = { caption: string | null; headers: string[]; rows: string[]
 // (`data.tables`, o formato neutro de SectionTables::composed): o ecrã, o PDF e o
 // Word desenham as mesmas linhas, e aqui nada se calcula nem se reordena.
 const composedTables = computed<ComposedTable[]>(() => {
-    if (!(props.sectionKey.startsWith('handover_') || props.sectionKey === 'student_attendance') || !Array.isArray(props.data?.tables)) {
+    if (!(props.sectionKey.startsWith('handover_') || props.sectionKey.startsWith('year_end_') || props.sectionKey === 'student_year_end' || props.sectionKey === 'student_attendance') || !Array.isArray(props.data?.tables)) {
         return [];
     }
 
@@ -264,7 +264,7 @@ const composedTables = computed<ComposedTable[]>(() => {
                         <template v-else>—</template>
                     </td>
                     <td class="py-1.5 text-right tabular-nums text-muted-foreground">
-                        {{ Number(row.students_without_result) > 0 ? row.students_without_result : '—' }}
+                        {{ row.coverage_unknown === true ? 'n/d' : Number(row.students_without_result) > 0 ? row.students_without_result : '—' }}
                     </td>
                 </tr>
             </tbody>

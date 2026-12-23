@@ -245,6 +245,45 @@ class BasePagesCharacterizationTest extends TestCase
         }
     }
 
+    /**
+     * M1 DA REVISÃO DA #379 — A ÚNICA INTERVENÇÃO NO MOTOR, AUTORIZADA A TÍTULO EXCECIONAL PELO RESPONSÁVEL:
+     * `BuildClassStatistics::domainStatistics()` passa a expor `accumulated_students_with_result`. Tirado esse
+     * campo, o payload COMPLETO de cada página (todas as médias, classificações, contagens e restantes
+     * valores) tem de dar exatamente o hash que tinha antes dele (`*.before-accumulated-count.sha256`).
+     */
+    #[Test]
+    #[DataProvider('everyPageForEveryPlan')]
+    public function without_the_new_accumulated_count_every_value_is_what_it_was_before(string $page, string $plan): void
+    {
+        $this->subscribe($plan);
+
+        $props = $this->withoutKey($this->propsOf($this->pages()[$page]), 'accumulated_students_with_result');
+        $hash = hash('sha256', (string) json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n";
+
+        $this->assertSame(
+            (string) file_get_contents(self::FIXTURES."{$page}-{$plan}.before-accumulated-count.sha256"),
+            $hash,
+            "{$page} ({$plan}): sem o campo novo, um valor do payload mudou.",
+        );
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @return array<array-key, mixed>
+     */
+    private function withoutKey(array $value, string $key): array
+    {
+        unset($value[$key]);
+
+        foreach ($value as $index => $child) {
+            if (is_array($child)) {
+                $value[$index] = $this->withoutKey($child, $key);
+            }
+        }
+
+        return $value;
+    }
+
     #[Test]
     #[DataProvider('everyPageForEveryPlan')]
     public function the_page_is_what_it_always_was(string $page, string $plan): void
