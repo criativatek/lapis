@@ -59,7 +59,8 @@ class AcademicYearController extends Controller
         // interrupções» vive só na página de edição, e o passo de criar um ano
         // voltou a ser o que era: a etiqueta, o estado, as datas e os períodos.
         return Inertia::render('academic-years/Create', [
-            'statuses' => $this->statusOptions(),
+            // Só os estados com que um ano pode nascer: rascunho ou ativo.
+            'statuses' => $this->statusOptions(AcademicYearRequest::CREATION_STATUSES),
             'periodKinds' => $this->periodKindOptions(),
             'suggestion' => $this->suggestion(),
         ]);
@@ -252,13 +253,14 @@ class AcademicYearController extends Controller
     }
 
     /**
+     * @param  list<AcademicYearStatus>|null  $statuses  null: todos (edição e listagem).
      * @return list<array{value: string, label: string}>
      */
-    protected function statusOptions(): array
+    protected function statusOptions(?array $statuses = null): array
     {
         return array_map(
             fn (AcademicYearStatus $status) => ['value' => $status->value, 'label' => $status->label()],
-            AcademicYearStatus::cases(),
+            $statuses ?? AcademicYearStatus::cases(),
         );
     }
 

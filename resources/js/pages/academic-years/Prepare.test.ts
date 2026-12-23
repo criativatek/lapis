@@ -166,6 +166,15 @@ describe('academic-years/Prepare — «Preparar o ano letivo»', () => {
         expect(wrapper.find('[data-test="prepare-submit"]').exists()).toBe(false);
     });
 
+    it('num ano encerrado o bloco das turmas explica porquê e não oferece turmas', () => {
+        const reason = 'O ano letivo 2024/2025 já está encerrado e não recebe turmas novas. Escolha o ano letivo ativo (ou um em rascunho) para criar a turma.';
+        const wrapper = mountPage({ ...allBlocks, classGroups: [], classesBlocked: reason });
+
+        expect(wrapper.get('[data-test="classes-blocked"]').text()).toBe(reason);
+        expect(wrapper.find('[data-test="no-classes"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="block-classes"] input').exists()).toBe(false);
+    });
+
     it('liga às formas existentes de criar e importar turmas, sem as fazer obrigatórias', () => {
         const links = mountPage().get('[data-test="class-links"]').findAll('a').map((link) => link.attributes('href'));
 
