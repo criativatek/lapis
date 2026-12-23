@@ -14,10 +14,13 @@ use App\Models\CorrectionImportStatus;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
+use App\Models\InstrumentStatus;
 use App\Models\InstrumentType;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\StudentItemScore;
+use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Import\Correction\ImportCorrectionGrid;
 use App\Support\Import\CorrectionImportException;
 use App\Support\Tenancy\CurrentOrganization;
@@ -298,48 +301,149 @@ class IntuitivoOverallScaleTest extends CorrectionImportHttpTest
     }
 
     #[Test]
-    public function points_out_of_a_maximum_nobody_stated_are_never_a_percentage(): void
+    public function a_total_header_that_declares_no_maximum_is_refused_and_nothing_is_written(): void
     {
-        // The Intuitivo reader refuses a question without «(Máximo: X)», so a
-        // real export always declares its cotações. The rule is still stated
-        // here, for a snapshot or a future reader that does not.
-        $grid = new CanonicalCorrectionGrid(
-            source: CorrectionGridSource::Intuitivo,
-            instrument: new CanonicalInstrument,
-            students: [new CanonicalStudent(sourceKey: 'student:3', sourceScore: '40')],
-        );
+        // «Total» with no «(Máximo: X)». The cotações add up to 50, but they are
+        // not taken for the maximum: a bonus question would make them wrong.
+        $import = $this->uploadBuilt($this->workbook(50)->totalWithoutDeclaredMaximum());
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
 
-        $scale = OverallSourceScale::of($grid);
+        $preview = $this->preview($import);
+        $this->assertFalse($preview['can_confirm']);
+        $refusal = collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value);
+        $this->assertNotNull($refusal);
+        $this->assertStringContainsString('não declara o total máximo', $refusal['message']);
 
-        $this->assertFalse($scale->isKnown());
-        $this->assertNull($scale->percentOf($grid->students[0]));
-        $this->assertStringContainsString('Nada foi importado', (string) $scale->refusal());
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertForbidden();
 
-        // A percentage source is read exactly as before.
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $this->assertSame(0, Instrument::count());
+            $this->assertSame(0, StudentItemScore::count());
+        });
+    }
+
+    #[Test]
+    public function a_student_total_above_the_maximum_is_refused_with_a_sentence_not_a_500(): void
+    {
+        // Before: 110 % reached RecordScores, which refused it with an
+        // exception the controller does not catch — a 500.
+        $import = $this->uploadBuilt($this->workbook(50)->overridingTotalOf(0, 55));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+
+        $preview = $this->preview($import);
+        $this->assertFalse($preview['can_confirm']);
+        $refusal = collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value);
+        $this->assertNotNull($refusal);
+        $this->assertStringContainsString('1 aluno tem um total acima do máximo da ficha (50 pontos)', $refusal['message']);
+
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertForbidden();
+
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($import): void {
+            $import->fresh()->forceFill(['status' => CorrectionImportStatus::Ready])->save();
+
+            try {
+                app(ImportCorrectionGrid::class)->confirm($import->fresh(), $this->teacher);
+                $this->fail('Um total acima do máximo não devia ser importado.');
+            } catch (CorrectionImportException $exception) {
+                $this->assertStringContainsString('acima do máximo', $exception->getMessage());
+            }
+
+            $this->assertSame(0, StudentItemScore::count());
+        });
+    }
+
+    #[Test]
+    public function on_an_existing_evaluation_the_destination_cotacao_decides(): void
+    {
+        $target = app(CurrentOrganization::class)->runFor($this->organization, fn (): Instrument => app(InstrumentBuilder::class)->create(
+            $this->class,
+            [
+                'academic_period_id' => $this->period->id,
+                'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+                'title' => 'Ficha já existente',
+                'applied_on' => now()->subDays(3)->toDateString(),
+                'status' => InstrumentStatus::InCorrection->value,
+                'counts_toward_classification' => true,
+                'purpose' => 'formative',
+                'total_points' => '20',
+            ],
+            [['code' => 'G', 'label' => 'Global', 'points_possible' => 20.0, 'group_index' => 0, 'domains' => []]],
+        ));
+        $itemId = app(CurrentOrganization::class)->runFor($this->organization, fn (): int => (int) InstrumentItem::where('instrument_id', $target->id)->firstOrFail()->id);
+
+        $import = $this->uploadBuilt($this->workbook(50));
+        $mapping = $this->overallMapping();
+        $mapping['mode'] = ImportMapping::MODE_ASSOCIATE;
+        $mapping['instrument_id'] = $target->id;
+        $mapping['overall_item_id'] = $itemId;
+        unset($mapping['instrument'], $mapping['overall_domains']);
+
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        // 40/50 = 80 % of a 20-point item is 16; before the fix it was 8.
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($target): void {
+            $marks = [];
+
+            foreach ($this->roll as $name => $enrollmentId) {
+                $marks[$name] = (string) StudentItemScore::where('instrument_id', $target->id)->where('enrollment_id', $enrollmentId)->value('points_earned');
+            }
+
+            $this->assertSame(['Ana Exemplo' => '16.0000', 'Bruno Teste' => '20.0000', 'Carla Fictícia' => '10.0000'], $marks);
+        });
+    }
+
+    #[Test]
+    public function the_provenance_records_the_scale_in_the_simple_mode_and_nothing_changes_in_the_others(): void
+    {
+        $overall = $this->uploadBuilt($this->workbook(50));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$overall->ulid}", $this->overallMapping());
+        $this->actingAs($this->teacher)->post("/imports/correction/{$overall->ulid}/confirm")->assertRedirect();
+
+        $snapshot = app(CurrentOrganization::class)->runFor($this->organization, fn () => $overall->fresh()->canonical_snapshot);
+        $this->assertSame(['kind' => 'points', 'maximum' => '50'], $snapshot['overall_scale']);
+        $ana = collect($snapshot['student_results'])->firstWhere('enrollment_id', $this->roll['Ana Exemplo']);
+        $this->assertSame('40', $ana['source_score']);
+        $this->assertSame('80.0000', $ana['source_percent']);
+
+        // By questions: the file's own reading, exactly as before — even with a
+        // contradictory Total, which this mode never reads.
+        $detailed = $this->uploadBuilt($this->workbook(50)->declaringMaximum(60));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$detailed->ulid}", ['mode' => ImportMapping::MODE_CREATE, 'result_mode' => ImportMapping::RESULT_PER_QUESTION]);
+        $preview = $this->preview($detailed);
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value));
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::ConvertedSourceScale->value));
+
+        $mapping = $this->overallMapping();
+        $mapping['result_mode'] = ImportMapping::RESULT_PER_QUESTION;
+        unset($mapping['overall_domains']);
+        foreach ($preview['items'] as $item) {
+            $mapping['points'][$item['source_key']] = $item['points'];
+            $mapping['domains'][$item['source_key']] = [['domain_id' => $this->domainId, 'allocation_percent' => '100']];
+        }
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$detailed->ulid}", $mapping);
+        $this->actingAs($this->teacher)->post("/imports/correction/{$detailed->ulid}/confirm")->assertRedirect();
+
+        $snapshot = app(CurrentOrganization::class)->runFor($this->organization, fn () => $detailed->fresh()->canonical_snapshot);
+        $this->assertNull($snapshot['overall_scale']);
+        $ana = collect($snapshot['student_results'])->firstWhere('enrollment_id', $this->roll['Ana Exemplo']);
+        $this->assertSame('40', $ana['source_percent'], 'Fora do modo global, a proveniência não muda.');
+    }
+
+    #[Test]
+    public function a_percentage_source_is_read_exactly_as_before(): void
+    {
         $plickers = new CanonicalCorrectionGrid(
             source: CorrectionGridSource::Plickers,
             instrument: new CanonicalInstrument,
             students: [new CanonicalStudent(sourceKey: 'student:1', sourceScore: '85%')],
         );
 
-        $this->assertSame('85', OverallSourceScale::of($plickers)->percentOf($plickers->students[0]));
-        $this->assertNull(OverallSourceScale::of($plickers)->refusal());
-    }
+        $scale = OverallSourceScale::of($plickers);
 
-    #[Test]
-    public function the_same_file_by_questions_is_untouched_by_the_scale(): void
-    {
-        // A contradictory Total does not stop the modes that never read it.
-        $import = $this->uploadBuilt($this->workbook(50)->declaringMaximum(60));
-
-        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", [
-            'mode' => ImportMapping::MODE_CREATE,
-            'result_mode' => ImportMapping::RESULT_PER_QUESTION,
-        ]);
-
-        $preview = $this->preview($import);
-
-        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value));
-        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::ConvertedSourceScale->value));
+        $this->assertSame(OverallSourceScale::PERCENT, $scale->kind);
+        $this->assertSame('85', $scale->percentOf($plickers->students[0]));
+        $this->assertNull($scale->refusal());
+        $this->assertFalse($scale->converts());
     }
 }

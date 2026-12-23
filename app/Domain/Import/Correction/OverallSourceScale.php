@@ -20,11 +20,16 @@ use App\Domain\Assessment\Bc;
  * gives the column a maximum (`TabularCanonicaliser::sourceScoreFor`), with the
  * same rounding.
  *
- * Nothing is inferred. The maximum is the one the file declares in the Total
- * header, or — when the header declares none — the sum of the cotações the file
- * declares question by question. When neither is known, or the two disagree,
- * the scale is not known with confidence and no percentage is produced: the
- * import is refused with a sentence that says why, never written in silence.
+ * Nothing is inferred. The maximum is the one the file DECLARES in the Total
+ * header («Total (Máximo: 50)»). The cotações the file declares question by
+ * question are used only to check it: they could be told apart from the
+ * maximum by a bonus or an optional question nobody has shown this reader, so
+ * they never stand in for it. The scale is not known with confidence — and no
+ * percentage is produced — when the header declares no maximum, when the
+ * cotações add up to something else (beyond the one-cent tolerance the
+ * reconciliation already uses), or when a student's total exceeds the maximum.
+ * The import is then refused with a sentence that says why, never written in
+ * silence.
  */
 final readonly class OverallSourceScale
 {
@@ -40,6 +45,12 @@ final readonly class OverallSourceScale
     /** Points, and the declared maximum contradicts the declared cotações. */
     public const AMBIGUOUS = 'ambiguous';
 
+    /** Points, and some student's total is above the declared maximum. */
+    public const EXCEEDED = 'exceeded';
+
+    /** Same tolerance as BuildImportPreview::TOLERANCE: the precision Intuitivo writes. */
+    private const TOLERANCE = '0.01';
+
     /**
      * @param  numeric-string|null  $maximum
      * @param  numeric-string|null  $declaredMaximum
@@ -50,6 +61,7 @@ final readonly class OverallSourceScale
         public ?string $maximum = null,
         public ?string $declaredMaximum = null,
         public ?string $sumOfQuestions = null,
+        public int $studentsAboveMaximum = 0,
     ) {}
 
     public static function of(CanonicalCorrectionGrid $grid): self
@@ -61,16 +73,27 @@ final readonly class OverallSourceScale
         $declared = self::positive($grid->instrument->sourceTotal);
         $sum = self::sumOfQuestions($grid);
 
-        if ($declared !== null && $sum !== null
-            && Bc::compare(Bc::round(Bc::sub($declared, $sum), 4, 'half_up'), '0') !== 0) {
+        if ($declared === null) {
+            return new self(self::UNKNOWN, null, null, $sum);
+        }
+
+        if ($sum !== null && Bc::compare(self::absolute(Bc::sub($declared, $sum)), self::TOLERANCE) > 0) {
             return new self(self::AMBIGUOUS, null, $declared, $sum);
         }
 
-        $maximum = $declared ?? $sum;
+        $above = 0;
 
-        return $maximum === null
-            ? new self(self::UNKNOWN, null, $declared, $sum)
-            : new self(self::POINTS, $maximum, $declared, $sum);
+        foreach ($grid->students as $student) {
+            $points = $student->scorePercent();
+
+            if ($points !== null && Bc::compare(Bc::of($points), $declared) > 0) {
+                $above++;
+            }
+        }
+
+        return $above > 0
+            ? new self(self::EXCEEDED, null, $declared, $sum, $above)
+            : new self(self::POINTS, $declared, $declared, $sum);
     }
 
     public function isKnown(): bool
@@ -119,7 +142,13 @@ final readonly class OverallSourceScale
     public function refusal(): ?string
     {
         return match ($this->kind) {
-            self::UNKNOWN => (string) __('Esta ficha não indica a cotação total, por isso não é possível converter o total de cada aluno em percentagem com segurança. Nada foi importado. Escolha «Resultados por grupos» ou «Detalhe por perguntas».'),
+            self::UNKNOWN => (string) __('Esta ficha não declara o total máximo no cabeçalho «Total», por isso não é possível converter o total de cada aluno em percentagem com segurança. Nada foi importado. Escolha «Resultados por grupos» ou «Detalhe por perguntas».'),
+            self::EXCEEDED => (string) trans_choice(
+                '{1}1 aluno tem um total acima do máximo da ficha (:maximum pontos). Não é possível convertê-lo em percentagem com segurança. Nada foi importado. Confirme o ficheiro ou escolha «Detalhe por perguntas».'
+                    .'|[2,*]:count alunos têm um total acima do máximo da ficha (:maximum pontos). Não é possível convertê-los em percentagem com segurança. Nada foi importado. Confirme o ficheiro ou escolha «Detalhe por perguntas».',
+                $this->studentsAboveMaximum,
+                ['count' => $this->studentsAboveMaximum, 'maximum' => self::display((string) $this->declaredMaximum)],
+            ),
             self::AMBIGUOUS => (string) __('A ficha declara um total de :declared pontos, mas as cotações das perguntas somam :sum. Não é possível saber sobre quanto está o total de cada aluno. Nada foi importado. Escolha «Resultados por grupos» ou «Detalhe por perguntas».', [
                 'declared' => self::display((string) $this->declaredMaximum),
                 'sum' => self::display((string) $this->sumOfQuestions),
@@ -175,6 +204,15 @@ final readonly class OverallSourceScale
         }
 
         return $sum;
+    }
+
+    /**
+     * @param  numeric-string  $value
+     * @return numeric-string
+     */
+    private static function absolute(string $value): string
+    {
+        return Bc::compare($value, '0') < 0 ? Bc::sub('0', $value) : $value;
     }
 
     private static function display(string $value): string

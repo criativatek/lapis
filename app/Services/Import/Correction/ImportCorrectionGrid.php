@@ -1053,6 +1053,10 @@ class ImportCorrectionGrid
             // answerable long after the file is gone — and in the simple mode it
             // is the very number the mark was derived from (§5).
             'student_results' => $this->sourceResults($grid, $mapping),
+            // In the simple mode, what the source's total was out of — so a
+            // mark of 80 can be traced back to «40 of 50» and not mistaken for
+            // «40 %». Absent in the other modes, which never read it.
+            'overall_scale' => $mapping->importsOverallResult() ? $this->overallScale($grid) : null,
             'source_metadata' => $grid->sourceMetadata,
             // Names removed on purpose; the mapping already says who is who.
             'students_minimised' => true,
@@ -1080,6 +1084,16 @@ class ImportCorrectionGrid
     }
 
     /**
+     * @return array{kind: string, maximum: string|null}
+     */
+    protected function overallScale(CanonicalCorrectionGrid $grid): array
+    {
+        $scale = OverallSourceScale::of($grid);
+
+        return ['kind' => $scale->kind, 'maximum' => $scale->maximum];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
@@ -1097,7 +1111,9 @@ class ImportCorrectionGrid
             $rows[] = [
                 'enrollment_id' => $enrollmentId,
                 'source_score' => $student->sourceScore,
-                'source_percent' => $scale->percentOf($student),
+                // Converted only where the conversion was used. In the other
+                // modes this stays exactly what it always was.
+                'source_percent' => $mapping->importsOverallResult() ? $scale->percentOf($student) : $student->scorePercent(),
                 'source_correct' => $student->sourceCorrect,
                 'source_answered' => $student->sourceAnswered,
             ];
