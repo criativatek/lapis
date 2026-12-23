@@ -9,6 +9,7 @@ use App\Models\Lesson;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\SchoolClass;
+use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -113,5 +114,20 @@ class ClassroomHigherEducationTest extends TestCase
 
         $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertNotFound();
         $this->asTeacher()->get('/sala-de-aula')->assertOk();
+    }
+
+    #[Test]
+    public function a_class_whose_year_is_not_visible_here_is_excluded(): void
+    {
+        // O ano da turma é de outra organização (dados forjados ou importados mal): o âmbito
+        // global não o encontra, o ano fica `null` — e a aula não abre (falha para o lado seguro).
+        $lesson = $this->makeLesson();
+        $stranger = User::factory()->create();
+        $theirs = $stranger->personalOrganization();
+        $foreignYear = $this->inTenant($theirs, fn () => AcademicYear::factory()->recycle($theirs)
+            ->create(['starts_on' => '2026-09-01', 'ends_on' => '2027-06-30']));
+        SchoolClass::withoutGlobalScopes()->whereKey($this->schoolClass->id)->update(['academic_year_id' => $foreignYear->id]);
+
+        $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertNotFound();
     }
 }

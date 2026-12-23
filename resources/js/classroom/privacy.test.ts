@@ -123,3 +123,20 @@ describe('needsProjectionCheck — pergunta uma vez, e só quando há motivo', (
         expect(needsProjectionCheck(`${text} hoje`)).toBe(true);
     });
 });
+
+describe('configNeedsProjectionCheck — um padrão que só existe no conjunto', () => {
+    it('o número de aluno partido entre o sumário e o TPC também pergunta', () => {
+        const cfg = {
+            kind: 'text' as const,
+            name: 'Aula',
+            text: 'Apresenta o aluno n.º',
+            sub: { heading: 'TPC', text: '12 a ficha da página 30.' },
+        };
+
+        expect(privacyHints(cfg.text)).toEqual([]);
+        expect(privacyHints(cfg.sub.text)).toEqual([]);
+        expect(configNeedsProjectionCheck(cfg)).toBe(true);
+        confirmConfigForProjection(cfg);
+        expect(configNeedsProjectionCheck(cfg)).toBe(false);
+    });
+});

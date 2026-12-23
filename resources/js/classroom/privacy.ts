@@ -149,12 +149,26 @@ export function confirmConfigForProjection(cfg: StageConfig): void {
     }
 }
 
-/** Se uma configuração tem alguma parte com avisos ainda por confirmar. */
+/**
+ * Se uma configuração tem avisos ainda por confirmar: numa parte (o TPC por si),
+ * ou só no conjunto — um padrão que se forma ao juntar o sumário e o TPC.
+ */
 export function configNeedsProjectionCheck(cfg: StageConfig): boolean {
-    return (
-        needsProjectionCheck(projectedTextOf(cfg)) &&
-        projectedPartsOf(cfg).some(needsProjectionCheck)
-    );
+    const whole = projectedTextOf(cfg);
+
+    if (!needsProjectionCheck(whole)) {
+        return false;
+    }
+
+    const parts = projectedPartsOf(cfg);
+
+    if (parts.some(needsProjectionCheck)) {
+        return true;
+    }
+
+    const partKinds = new Set(parts.flatMap((part) => privacyHints(part)));
+
+    return privacyHints(whole).some((kind) => !partKinds.has(kind));
 }
 
 /** Se um texto precisa de confirmação antes de ir para o ecrã. */
