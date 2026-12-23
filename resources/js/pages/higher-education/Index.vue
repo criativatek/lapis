@@ -7,7 +7,14 @@ import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -47,12 +54,19 @@ function date(value: string): string {
 const yearOpen = ref(false);
 const unitOpen = ref(false);
 
-const yearForm = useForm({ label: '', starts_on: '', ends_on: '', institution_name: '' });
+const yearForm = useForm({
+    label: '',
+    starts_on: '',
+    ends_on: '',
+    institution_name: '',
+});
 // O limite da designação é o da coluna (StoreYearRequest::LABEL_MAX_LENGTH). Sem `maxlength`: o
 // browser cortaria em silêncio um texto colado; aqui conta-se e o servidor recusa com uma mensagem.
 const YEAR_LABEL_MAX_LENGTH = 32;
 const yearLabelLength = computed(() => [...yearForm.label.trim()].length);
-const yearLabelTooLong = computed(() => yearLabelLength.value > YEAR_LABEL_MAX_LENGTH);
+const yearLabelTooLong = computed(
+    () => yearLabelLength.value > YEAR_LABEL_MAX_LENGTH,
+);
 const unitForm = useForm({ academic_year: '', name: '', code: '', label: '' });
 
 const hasYears = computed(() => props.years.length > 0);
@@ -89,7 +103,10 @@ function submitUnit(): void {
 
 /** Escolher o nome de uma disciplina que já existe reaproveita-a (e o seu código). */
 function onUnitNameInput(): void {
-    const match = props.subjects.find((subject) => subject.name.toLowerCase() === unitForm.name.trim().toLowerCase());
+    const match = props.subjects.find(
+        (subject) =>
+            subject.name.toLowerCase() === unitForm.name.trim().toLowerCase(),
+    );
 
     if (match && unitForm.code === '') {
         unitForm.code = match.code;
@@ -101,18 +118,34 @@ function onUnitNameInput(): void {
     <Head title="Ensino Superior" />
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
-        <PageHeader title="Ensino Superior" description="Unidades curriculares, regime de avaliação e resultados.">
+        <PageHeader
+            title="Ensino Superior"
+            description="Unidades curriculares, regime de avaliação e resultados."
+        >
             <template v-if="canCreate" #actions>
-                <Button variant="outline" class="min-h-11" data-test="new-year" @click="openYear">
+                <Button
+                    variant="outline"
+                    class="min-h-11"
+                    data-test="new-year"
+                    @click="openYear"
+                >
                     <CalendarPlus class="size-4" /> Novo ano letivo (superior)
                 </Button>
-                <Button v-if="hasYears" class="min-h-11" data-test="new-unit" @click="openUnit">
+                <Button
+                    v-if="hasYears"
+                    class="min-h-11"
+                    data-test="new-unit"
+                    @click="openUnit"
+                >
                     <Plus class="size-4" /> Nova unidade curricular
                 </Button>
             </template>
         </PageHeader>
 
-        <p class="text-sm text-muted-foreground">Os resultados são simulações de apoio ao docente, nunca classificações oficiais.</p>
+        <p class="text-sm text-muted-foreground">
+            Os resultados são simulações de apoio ao docente, nunca
+            classificações oficiais.
+        </p>
 
         <EmptyState
             v-if="!hasYears"
@@ -124,36 +157,73 @@ function onUnitNameInput(): void {
                 <ol class="space-y-3 text-left text-sm">
                     <li class="flex items-center gap-3">
                         <span class="font-medium">1.</span>
-                        <Button class="min-h-11" data-test="first-year" @click="openYear">Criar o ano letivo</Button>
+                        <Button
+                            class="min-h-11"
+                            data-test="first-year"
+                            @click="openYear"
+                            >Criar o ano letivo</Button
+                        >
                     </li>
                     <li class="flex items-center gap-3 text-muted-foreground">
-                        <span class="font-medium">2.</span> Criar a unidade curricular (depois do ano).
+                        <span class="font-medium">2.</span> Criar a unidade
+                        curricular (depois do ano).
                     </li>
                 </ol>
             </template>
         </EmptyState>
 
-        <section v-for="year in years" :key="year.ulid" class="space-y-3" :aria-labelledby="`year-${year.ulid}`">
+        <section
+            v-for="year in years"
+            :key="year.ulid"
+            class="space-y-3"
+            :aria-labelledby="`year-${year.ulid}`"
+        >
             <div>
-                <h3 :id="`year-${year.ulid}`" class="text-base font-semibold">{{ year.label }}</h3>
+                <h3 :id="`year-${year.ulid}`" class="text-base font-semibold">
+                    {{ year.label }}
+                </h3>
                 <p class="text-xs text-muted-foreground">
-                    {{ date(year.starts_on) }} a {{ date(year.ends_on) }}<template v-if="year.institution_name"> · {{ year.institution_name }}</template>
+                    {{ date(year.starts_on) }} a {{ date(year.ends_on)
+                    }}<template v-if="year.institution_name">
+                        · {{ year.institution_name }}</template
+                    >
                 </p>
             </div>
 
-            <p v-if="year.units.length === 0" class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+            <p
+                v-if="year.units.length === 0"
+                class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+            >
                 Este ano ainda não tem unidades curriculares.
             </p>
 
             <ul v-else class="grid gap-3 sm:grid-cols-2">
-                <li v-for="unit in year.units" :key="unit.ulid" class="rounded-xl border border-border p-4">
-                    <Link :href="`/superior/unidades/${unit.ulid}`" class="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">
+                <li
+                    v-for="unit in year.units"
+                    :key="unit.ulid"
+                    class="rounded-xl border border-border p-4"
+                >
+                    <Link
+                        :href="`/superior/unidades/${unit.ulid}`"
+                        class="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline"
+                    >
                         {{ unit.name }}
                     </Link>
-                    <p class="text-sm text-muted-foreground">{{ unit.code }} · {{ unit.label }}</p>
+                    <p class="text-sm text-muted-foreground">
+                        {{ unit.code }} · {{ unit.label }}
+                    </p>
                     <p class="mt-1 flex flex-wrap items-center gap-2 text-sm">
-                        <span>{{ unit.students_count }} {{ unit.students_count === 1 ? 'estudante' : 'estudantes' }}</span>
-                        <Badge v-if="!unit.has_regime" variant="outline">Regime por definir</Badge>
+                        <span
+                            >{{ unit.students_count }}
+                            {{
+                                unit.students_count === 1
+                                    ? 'estudante'
+                                    : 'estudantes'
+                            }}</span
+                        >
+                        <Badge v-if="!unit.has_regime" variant="outline"
+                            >Regime por definir</Badge
+                        >
                     </p>
                 </li>
             </ul>
@@ -164,37 +234,83 @@ function onUnitNameInput(): void {
                 <form @submit.prevent="submitYear">
                     <DialogHeader>
                         <DialogTitle>Novo ano letivo (superior)</DialogTitle>
-                        <DialogDescription>Fica separado dos anos letivos da escola.</DialogDescription>
+                        <DialogDescription
+                            >Fica separado dos anos letivos da
+                            escola.</DialogDescription
+                        >
                     </DialogHeader>
                     <div class="grid gap-4 py-4">
                         <div class="grid gap-2">
                             <Label for="year-label">Designação</Label>
-                            <Input id="year-label" v-model="yearForm.label" placeholder="Ex.: 2026/2027" required aria-describedby="year-label-count" />
-                            <p id="year-label-count" class="text-xs" :class="yearLabelTooLong ? 'text-destructive' : 'text-muted-foreground'">
-                                {{ yearLabelLength }}/{{ YEAR_LABEL_MAX_LENGTH }} caracteres<template v-if="yearLabelTooLong"> — encurte a designação; a instituição tem um campo próprio.</template>
+                            <Input
+                                id="year-label"
+                                v-model="yearForm.label"
+                                placeholder="Ex.: 2026/2027"
+                                required
+                                aria-describedby="year-label-count"
+                            />
+                            <p
+                                id="year-label-count"
+                                class="text-xs"
+                                :class="
+                                    yearLabelTooLong
+                                        ? 'text-destructive'
+                                        : 'text-muted-foreground'
+                                "
+                            >
+                                {{ yearLabelLength }}/{{
+                                    YEAR_LABEL_MAX_LENGTH
+                                }}
+                                caracteres<template v-if="yearLabelTooLong">
+                                    — encurte a designação; a instituição tem um
+                                    campo próprio.</template
+                                >
                             </p>
                             <InputError :message="yearForm.errors.label" />
                         </div>
                         <div class="grid gap-2 sm:grid-cols-2 sm:gap-4">
                             <div class="grid gap-2">
                                 <Label for="year-start">Início</Label>
-                                <Input id="year-start" v-model="yearForm.starts_on" type="date" required />
-                                <InputError :message="yearForm.errors.starts_on" />
+                                <Input
+                                    id="year-start"
+                                    v-model="yearForm.starts_on"
+                                    type="date"
+                                    required
+                                />
+                                <InputError
+                                    :message="yearForm.errors.starts_on"
+                                />
                             </div>
                             <div class="grid gap-2">
                                 <Label for="year-end">Fim</Label>
-                                <Input id="year-end" v-model="yearForm.ends_on" type="date" required />
-                                <InputError :message="yearForm.errors.ends_on" />
+                                <Input
+                                    id="year-end"
+                                    v-model="yearForm.ends_on"
+                                    type="date"
+                                    required
+                                />
+                                <InputError
+                                    :message="yearForm.errors.ends_on"
+                                />
                             </div>
                         </div>
                         <div class="grid gap-2">
-                            <Label for="year-institution">Instituição (opcional)</Label>
-                            <Input id="year-institution" v-model="yearForm.institution_name" />
-                            <InputError :message="yearForm.errors.institution_name" />
+                            <Label for="year-institution"
+                                >Instituição (opcional)</Label
+                            >
+                            <Input
+                                id="year-institution"
+                                v-model="yearForm.institution_name"
+                            />
+                            <InputError
+                                :message="yearForm.errors.institution_name"
+                            />
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" :disabled="yearForm.processing">Criar ano letivo</Button>
+                        <Button type="submit" :disabled="yearForm.processing"
+                            >Criar ano letivo</Button
+                        >
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -205,21 +321,48 @@ function onUnitNameInput(): void {
                 <form @submit.prevent="submitUnit">
                     <DialogHeader>
                         <DialogTitle>Nova unidade curricular</DialogTitle>
-                        <DialogDescription>O nome chega. O código é opcional: se o deixar vazio, é gerado.</DialogDescription>
+                        <DialogDescription
+                            >O nome chega. O código é opcional: se o deixar
+                            vazio, é gerado.</DialogDescription
+                        >
                     </DialogHeader>
                     <div class="grid gap-4 py-4">
                         <div class="grid gap-2">
                             <Label for="unit-year">Ano letivo</Label>
-                            <NativeSelect id="unit-year" v-model="unitForm.academic_year" required>
-                                <option v-for="year in years" :key="year.ulid" :value="year.ulid">{{ year.label }}</option>
+                            <NativeSelect
+                                id="unit-year"
+                                v-model="unitForm.academic_year"
+                                required
+                            >
+                                <option
+                                    v-for="year in years"
+                                    :key="year.ulid"
+                                    :value="year.ulid"
+                                >
+                                    {{ year.label }}
+                                </option>
                             </NativeSelect>
-                            <InputError :message="unitForm.errors.academic_year" />
+                            <InputError
+                                :message="unitForm.errors.academic_year"
+                            />
                         </div>
                         <div class="grid gap-2">
-                            <Label for="unit-name">Nome da unidade curricular</Label>
-                            <Input id="unit-name" v-model="unitForm.name" list="unit-subjects" required @input="onUnitNameInput" />
+                            <Label for="unit-name"
+                                >Nome da unidade curricular</Label
+                            >
+                            <Input
+                                id="unit-name"
+                                v-model="unitForm.name"
+                                list="unit-subjects"
+                                required
+                                @input="onUnitNameInput"
+                            />
                             <datalist id="unit-subjects">
-                                <option v-for="subject in subjects" :key="subject.ulid" :value="subject.name" />
+                                <option
+                                    v-for="subject in subjects"
+                                    :key="subject.ulid"
+                                    :value="subject.name"
+                                />
                             </datalist>
                             <InputError :message="unitForm.errors.name" />
                         </div>
@@ -231,13 +374,20 @@ function onUnitNameInput(): void {
                             </div>
                             <div class="grid gap-2">
                                 <Label for="unit-label">Edição / turma</Label>
-                                <Input id="unit-label" v-model="unitForm.label" placeholder="Ex.: 1.º semestre, turma A" required />
+                                <Input
+                                    id="unit-label"
+                                    v-model="unitForm.label"
+                                    placeholder="Ex.: 1.º semestre, turma A"
+                                    required
+                                />
                                 <InputError :message="unitForm.errors.label" />
                             </div>
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" :disabled="unitForm.processing">Criar unidade curricular</Button>
+                        <Button type="submit" :disabled="unitForm.processing"
+                            >Criar unidade curricular</Button
+                        >
                     </DialogFooter>
                 </form>
             </DialogContent>

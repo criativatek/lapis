@@ -104,10 +104,27 @@ const base: Props = {
             exam_attempts: [],
             exam_state: 'not_needed' as const,
             simulated_final: 10,
+            improvement_state: 'zero' as const,
+            improvement_applied: '0.00',
+            considered_attempt: null,
+            exam_decision: null,
+            conclusion: 'concluded' as const,
         },
     ],
     revisions: { regime: 1, scores: {}, improvements: {}, exams: {} },
     history: { scores: {}, improvements: {} },
+    improvementClosing: {
+        counts: {
+            assigned: 0,
+            zero: 1,
+            pending: 0,
+            not_applicable: 0,
+            awaiting_scores: 0,
+        },
+        pending: [],
+        pending_below_threshold: 0,
+        fingerprint: 'f'.repeat(64),
+    },
     canEdit: true,
 };
 
@@ -116,7 +133,7 @@ describe('higher-education/Unit', () => {
         const wrapper = mount(Unit, { props: base });
 
         expect(wrapper.get('[data-test="simulation-banner"]').text()).toContain(
-            'Simulação — não é uma classificação oficial',
+            'Não substitui a pauta oficial da instituição',
         );
         expect(wrapper.text()).toContain('9,50');
         expect(wrapper.text()).toContain('Aprovado — 10');

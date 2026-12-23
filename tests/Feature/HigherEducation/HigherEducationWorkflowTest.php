@@ -29,7 +29,7 @@ class HigherEducationWorkflowTest extends TestCase
         $year = $this->inTenant($organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
         $this->actAs($teacher, $organization)->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => 'UF01', 'label' => 'Turma Teste'])->assertSessionHasNoErrors()->assertRedirect();
         $class = $this->inTenant($organization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
-        $this->actAs($teacher, $organization)->post("/superior/unidades/{$class->ulid}/regime/modelo")->assertSessionHasNoErrors()->assertRedirect();
+        $this->actAs($teacher, $organization)->post("/superior/unidades/{$class->ulid}/regime/modelo", ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors()->assertRedirect();
         foreach (['Estudante Teste A', 'Estudante Teste B'] as $index => $name) {
             $this->actAs($teacher, $organization)->post("/superior/unidades/{$class->ulid}/estudantes", ['name' => $name, 'number' => 'T0'.($index + 1)])->assertSessionHasNoErrors()->assertRedirect();
         }
