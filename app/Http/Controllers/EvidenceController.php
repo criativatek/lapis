@@ -109,6 +109,12 @@ class EvidenceController extends Controller
             $backLabel = 'Voltar à aula';
         } elseif (is_string($backUrl) && preg_match('#^/classes/'.preg_quote($class->ulid, '#').'/evolucao/[0-9A-Za-z]+$#', $backUrl) === 1) {
             $backLabel = 'Voltar ao aluno';
+        } elseif ($backUrl === '/registar') {
+            // Do atalho «Registar»: a correção do contexto é escolher outra
+            // turma ou aula, e por isso volta-se à escolha, nunca ao
+            // redirecionamento automático que trouxe até aqui.
+            $backUrl = '/registar?escolher=1';
+            $backLabel = 'Mudar de turma';
         } else {
             $backUrl = null;
         }

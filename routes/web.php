@@ -109,6 +109,7 @@ use App\Http\Controllers\PreviousClassStudentController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
+use App\Http\Controllers\QuickRecordController;
 use App\Http\Controllers\RecordConsultationController;
 use App\Http\Controllers\Records\IncidentDescriptionRewriteController;
 use App\Http\Controllers\Records\RecordCommunicationController;
@@ -1556,6 +1557,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Records — the teacher's logbook (§14). Qualitative evidence, never a grade.
     Route::middleware(['module:records', 'usage:records'])->group(function () {
         Route::get('records', [RecordConsultationController::class, 'index'])->name('records.index');
+        // «Registar» — o atalho do manifesto (telemóvel). Leva à turma quando é
+        // inequívoca, senão pergunta; nunca leva dados pessoais no endereço.
+        Route::get('registar', [QuickRecordController::class, 'show'])->name('records.quick');
         Route::post('records/acompanhamento/confirmacoes', [RecordConsultationController::class, 'confirm'])->name('records.followup.confirm');
         Route::delete('records/acompanhamento/confirmacoes/{confirmation}', [RecordConsultationController::class, 'undo'])->name('records.followup.undo');
         Route::get('classes/{class}/records', [EvidenceController::class, 'show'])->name('records.show');
