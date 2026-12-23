@@ -40,6 +40,8 @@ use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
 use App\Support\Usage\UsageSnapshots;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1147,9 +1149,7 @@ class InstrumentController extends Controller
     {
         $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
 
-        $sources = Instrument::query()
-            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
-            ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id))
+        $sources = $this->importableSourcesQuery($class)
             ->with(['schoolClass', 'items.domainAllocations'])
             ->orderByDesc('applied_on')
             ->get();
@@ -1162,9 +1162,14 @@ class InstrumentController extends Controller
             'total_points' => $source->total_points === null ? null : (float) $source->total_points,
             'allow_bonus' => $source->allow_bonus,
             'items' => array_map(fn (InstrumentItem $item) => [
+                // A nota da questão não vai aqui: com até 10 000 caracteres por questão e todas as
+                // fontes da disciplina, de todos os anos, a página de criar chegava a vários
+                // megabytes. Vai só a indicação de que existe; o texto lê-se ao importar
+                // (importableSourceNotes), ligado à questão pela ulid — nunca pela posição.
+                'ulid' => $item->ulid,
                 'code' => $item->code,
                 'label' => $item->label,
-                'criterion_note' => $item->criterion_note,
+                'has_criterion_note' => $item->criterion_note !== null && $item->criterion_note !== '',
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
                 'is_bonus' => $item->is_bonus,
                 'domains' => array_values(array_filter(array_map(
@@ -1176,6 +1181,52 @@ class InstrumentController extends Controller
                 ))),
             ], $source->items->all()),
         ], $sources->all());
+    }
+
+    /**
+     * Os elementos que a página de criar oferece para importar: os do próprio professor, em turmas
+     * da MESMA disciplina. Uma só definição para a lista e para a leitura das notas, para que a
+     * leitura nunca aceite uma fonte que a lista não ofereceria.
+     *
+     * @return Builder<Instrument>
+     */
+    protected function importableSourcesQuery(SchoolClass $class): Builder
+    {
+        return Instrument::query()
+            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id));
+    }
+
+    /**
+     * As notas das questões de UMA fonte de importação, lidas só quando o professor importa.
+     *
+     * A autorização é a da página de criar (assess na turma de destino) e a fonte tem de ser uma das
+     * que essa página oferece: outra disciplina, a turma de um colega ou outra organização dão 404,
+     * sem distinguir «não existe» de «não é tua». Só saem as notas não vazias, por ulid da questão.
+     * É texto do professor que não deve ficar em cache, como o comentário lido a pedido (F1-B).
+     */
+    public function importableSourceNotes(SchoolClass $class, string $instrument): JsonResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $source = $this->importableSourcesQuery($class)
+            ->where('ulid', $instrument)
+            ->with('items')
+            ->first();
+
+        abort_if($source === null, 404);
+
+        $notes = [];
+
+        foreach ($source->items as $item) {
+            if ($item->criterion_note !== null && $item->criterion_note !== '') {
+                $notes[$item->ulid] = $item->criterion_note;
+            }
+        }
+
+        return response()
+            ->json(['notes' => (object) $notes])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     /**

@@ -1145,6 +1145,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // (invalid) instrument ulid.
         Route::get('instruments/create', [InstrumentController::class, 'createChoosingClass'])->name('instruments.create-picker');
         Route::get('classes/{class}/instruments/create', [InstrumentController::class, 'create'])->name('instruments.create');
+        // As notas das questões de uma fonte de importação, lidas só ao importar (a página de criar
+        // leva apenas has_criterion_note; com 10 000 caracteres por questão pesava megabytes).
+        Route::get('classes/{class}/instruments/create/sources/{instrument}/notes', [InstrumentController::class, 'importableSourceNotes'])->name('instruments.create.source-notes');
         Route::post('classes/{class}/instruments', [InstrumentController::class, 'store'])->name('instruments.store');
         // As adaptações à avaliação ao preparar (EE06/EE07): a leitura para a data escolhida no
         // formulário, antes de gravar (JSON), e a folha de preparação, pedida de propósito.
