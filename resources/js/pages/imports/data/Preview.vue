@@ -249,6 +249,10 @@ const domainGroups: {
                 key: 'higher_education_exam_attempts',
                 label: 'Tentativas de exame',
             },
+            {
+                key: 'higher_education_score_events',
+                label: 'Histórico das classificações',
+            },
         ],
     },
 ];
@@ -411,6 +415,10 @@ const summaryGroups: {
             {
                 key: 'higher_education_exam_attempts_created',
                 label: 'Tentativas de exame',
+            },
+            {
+                key: 'higher_education_score_events_created',
+                label: 'Histórico das classificações',
             },
         ],
     },

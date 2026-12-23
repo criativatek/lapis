@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\RestoresHigherEducationBackups;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -39,6 +40,7 @@ class HigherEducationBackupTest extends TestCase
 {
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
+    use RestoresHigherEducationBackups;
 
     private const TABLES = [
         'higher_education_regimes', 'higher_education_components', 'higher_education_component_scores',
@@ -275,8 +277,8 @@ class HigherEducationBackupTest extends TestCase
         $file = $this->backupUpload($this->teacher, $this->organization);
         $backup = $this->backupJson($file);
 
-        $this->assertSame(55, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(55, $backup['schema_version']);
+        $this->assertSame(56, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(56, $backup['schema_version']);
         foreach (self::TABLES as $table) {
             $this->assertContains($table, $backup['capabilities']);
         }
@@ -370,17 +372,7 @@ class HigherEducationBackupTest extends TestCase
 
         [$actor, $destination] = $this->destination('Docente Fictício Antigo');
         $import = $this->upload($file, $actor, $destination, function (array $json): array {
-            $json['schema_version'] = 54;
-
-            foreach ($json['academic_years'] as $index => $row) {
-                unset($json['academic_years'][$index]['education_level'], $json['academic_years'][$index]['institution_name']);
-            }
-            foreach (self::TABLES as $table) {
-                unset($json[$table]);
-            }
-            $json['capabilities'] = array_values(array_diff($json['capabilities'], self::TABLES));
-
-            return $json;
+            return $this->downgradeBackup($json, 54);
         });
         $this->assertSame(54, $import->source_schema_version);
         $this->confirm($import, $actor, $destination);

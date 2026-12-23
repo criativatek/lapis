@@ -8,6 +8,7 @@ use App\Actions\ConfigSharing\WriteConfigurationImport;
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\AssessmentProfile;
 use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\Organization;
@@ -32,10 +33,8 @@ class RegimeSeparationA3Test extends TestCase
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
-    private const CONFLICT = 'Já existe um ano letivo do Ensino Superior com a designação «2026/2027». Mude a designação de um deles antes de importar.';
-
     #[Test]
-    public function a_package_year_with_the_label_of_a_higher_education_year_is_a_handled_conflict(): void
+    public function a_package_year_with_the_label_of_a_higher_education_year_coexists_and_never_reuses_it(): void
     {
         [, $organization] = $this->personalAccount('Docente Teste A3');
         $higher = $this->year($organization, '2026/2027', EducationLevel::Higher);
@@ -44,23 +43,25 @@ class RegimeSeparationA3Test extends TestCase
             $plan = app(BuildConfigurationImportPlan::class)->handle($this->package());
             $byType = collect($plan['rows'])->keyBy('type');
 
-            $this->assertSame('conflict', $byType['academic_year']['status']);
-            $this->assertSame(self::CONFLICT, $byType['academic_year']['reason']);
-            $this->assertSame('conflict', $byType['assessment_profile']['status']);
-            $this->assertSame(self::CONFLICT, $byType['assessment_profile']['reason']);
+            // E5: a designação é única por nível — o ano do pacote (escola) é novo, sem conflito nem razão.
+            $this->assertSame('new', $byType['academic_year']['status']);
+            $this->assertArrayNotHasKey('reason', $byType['academic_year']);
+            $this->assertSame('new', $byType['assessment_profile']['status']);
+            $this->assertArrayNotHasKey('reason', $byType['assessment_profile']);
 
-            // Importar não reutiliza o ano do superior, não cria outro e não rebenta.
-            $result = app(WriteConfigurationImport::class)->handle($this->package(), ['academic_year', 'subject', 'assessment_profile']);
+            app(WriteConfigurationImport::class)->handle($this->package(), ['academic_year', 'subject', 'assessment_profile']);
 
-            $this->assertSame(1, $result['created']);
-            $this->assertSame(1, AcademicYear::query()->count());
-            $this->assertSame(EducationLevel::Higher, AcademicYear::query()->sole()->education_level);
-            $this->assertSame($higher->id, AcademicYear::query()->sole()->id);
+            // O ano do superior fica como estava; o da escola cria-se ao lado, com o perfil nele.
+            $this->assertSame(2, AcademicYear::query()->count());
+            $this->assertSame(EducationLevel::Higher, AcademicYear::query()->whereKey($higher->id)->sole()->education_level);
+            $school = AcademicYear::query()->forSchool()->where('label', '2026/2027')->sole();
+            $this->assertSame(1, AssessmentProfile::query()->where('academic_year_id', $school->id)->count());
+            $this->assertSame(0, AssessmentProfile::query()->where('academic_year_id', $higher->id)->count());
         });
     }
 
     #[Test]
-    public function a_package_year_matches_only_school_years_and_the_preview_shows_the_reason(): void
+    public function a_package_year_matches_only_school_years(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Teste A3 Pré-visualização');
         $this->subscribeOrganizationTo($organization, 'pro');
@@ -72,12 +73,12 @@ class RegimeSeparationA3Test extends TestCase
             $this->assertArrayNotHasKey('reason', $row);
         });
 
-        // Sentido do superior: a pré-visualização envia a razão ao ecrã.
+        // Sentido do superior: só com um ano do superior homónimo, a pré-visualização mostra o ano como novo, sem razão.
         [$other, $otherOrganization] = $this->personalAccount('Docente Teste A3 Superior');
         $this->subscribeOrganizationTo($otherOrganization, 'pro');
         $this->year($otherOrganization, '2026/2027', EducationLevel::Higher);
         $this->actAs($other, $otherOrganization)->post('/configuracao/importar/preview', ['file' => $this->packageFile()])
-            ->assertInertia(fn ($page) => $page->where('plan.rows.0.reason', self::CONFLICT));
+            ->assertInertia(fn ($page) => $page->where('plan.rows.0.status', 'new')->missing('plan.rows.0.reason'));
         $this->assertNotNull($teacher);
     }
 

@@ -131,7 +131,9 @@ class HigherEducationStudentListImportTest extends TestCase
 
         $this->previewAndConfirm($text)->assertOk()->assertJsonPath('enrolled', 2);
 
+        // O nome é cifrado: a ordem da base de dados não é a alfabética (no MySQL da CI veio ao contrário).
         $numbers = $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->get()->pluck('school_number', 'display_name')->all());
+        ksort($numbers);
         $this->assertSame(['Ivo Zero Inicial' => '00456', 'Joana Alfanumérica' => 'B12-x'], $numbers);
     }
 

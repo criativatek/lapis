@@ -86,6 +86,7 @@ class ExecuteDataImport
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly WritePedagogicalResources $resourcesWriter,
         private readonly WriteHigherEducation $higherEducationWriter,
+        private readonly AssertNoSchoolDataInHigherEducation $schoolDataGuard,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -175,6 +176,11 @@ class ExecuteDataImport
             $classModels = $this->writeClasses($rows['classes'], $organization, $actor, $structure['academicYearsByUlid'], $structure['subjectsByUlid'], $structure['profileVersionsByUlid']);
             $studentModels = $this->writeStudents($rows['students'], $organization);
             $enrollmentSummary = $this->writeEnrollments($rows['enrollments'], $classModels, $studentModels);
+
+            // O1, à escrita: nenhum dado de modelo escolar cai num ano ou numa unidade do Ensino Superior, lido o
+            // nível real do destino — mesmo que um plano o deixasse passar. Antes de qualquer escritor escolar.
+            $this->schoolDataGuard->assert($rows, $classModels['byUlid'], $enrollmentSummary['byUlid'], $structure['academicYearsByUlid']);
+            $schoolClassesByUlid = $this->schoolDataGuard->schoolClasses($classModels['byUlid']);
 
             // Schema v33 (E13) — the actor's own accompaniments, after the students
             // they point at (new ∪ existing). A student with no class is created here.
@@ -272,7 +278,7 @@ class ExecuteDataImport
             // several supports share is created once, with no class.
             $supportStudents = app(SupportStudentResolver::class);
             $timetableActivitiesCreated = $this->timetableActivitiesWriter->write(
-                $rows['timetable_activities'] ?? [], $classModels['byUlid'],
+                $rows['timetable_activities'] ?? [], $schoolClassesByUlid,
                 $canonical['timetable_activities'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
 
@@ -286,7 +292,7 @@ class ExecuteDataImport
             // Schema v19 — the per-session records, AFTER the activities: each
             // points at its activity through the map that writer just built.
             $timetableActivitySessionsCreated = $this->timetableActivitySessionsWriter->write(
-                $rows['timetable_activity_occurrences'] ?? [], $classModels['byUlid'],
+                $rows['timetable_activity_occurrences'] ?? [], $schoolClassesByUlid,
                 $this->timetableActivitiesWriter->idsByUlid,
                 $canonical['timetable_activity_occurrences'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
@@ -310,7 +316,7 @@ class ExecuteDataImport
             // exam attempts, AFTER the classes and the enrolments they point at. Insert-only; the
             // capability is never asked for (it closes the area, not the data).
             $higherEducationCounts = $this->higherEducationWriter->write(
-                $rows, $canonical, $classModels['byUlid'], $enrollmentSummary['byUlid'], $organization,
+                $rows, $canonical, $classModels['byUlid'], $enrollmentSummary['byUlid'], $organization, $actor,
             );
 
             // Schema v53 (E17, P2) — the reading anchors of the class measures, AFTER the measures and
@@ -337,7 +343,7 @@ class ExecuteDataImport
             // students, the classes and the accompaniments their student and context point at.
             $studentNotebookEntriesCreated = $this->studentNotebookWriter->write(
                 $rows['student_notebook_entries'] ?? [], $canonical['student_notebook_entries'] ?? [],
-                $studentModels['byUlid'], $classModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
+                $studentModels['byUlid'], $schoolClassesByUlid, $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
             // Schema v42 (E14) — the actor's own external collaboration requests, AFTER the
@@ -411,6 +417,7 @@ class ExecuteDataImport
                 'higher_education_component_scores_created' => $higherEducationCounts['higher_education_component_scores_created'],
                 'higher_education_improvements_created' => $higherEducationCounts['higher_education_improvements_created'],
                 'higher_education_exam_attempts_created' => $higherEducationCounts['higher_education_exam_attempts_created'],
+                'higher_education_score_events_created' => $higherEducationCounts['higher_education_score_events_created'],
                 'intervention_reading_anchors_created' => $readingAnchorsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
@@ -652,6 +659,8 @@ class ExecuteDataImport
                     $student->identity()->create([
                         'organization_id' => $organization->getKey(),
                         'display_name' => $row['display_name'],
+                        // Schema v56: só os estudantes do superior trazem o número de processo.
+                        'school_number' => $row['school_number'] ?? null,
                     ]);
                 }
 

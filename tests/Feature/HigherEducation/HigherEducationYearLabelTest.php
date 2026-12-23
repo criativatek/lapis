@@ -29,7 +29,7 @@ class HigherEducationYearLabelTest extends TestCase
 
     private const MAX_MESSAGE = 'A designação tem no máximo 32 caracteres. O nome da instituição tem um campo próprio.';
 
-    private const UNIQUE_MESSAGE = 'Já existe um ano letivo com esta designação nesta conta, da escola ou do Ensino Superior. Escolha outra designação.';
+    private const UNIQUE_MESSAGE = 'Já existe um ano letivo do Ensino Superior com esta designação para esta instituição. Escolha outra designação ou indique outra instituição.';
 
     private User $teacher;
 
@@ -113,15 +113,16 @@ class HigherEducationYearLabelTest extends TestCase
     }
 
     #[Test]
-    public function a_repeated_designation_is_refused_with_a_message_whether_it_is_a_higher_or_a_school_year(): void
+    public function a_repeated_designation_for_the_same_institution_is_refused_but_a_school_year_may_share_it(): void
     {
         $this->store('2026/2027')->assertSessionHasNoErrors();
-        $this->store('2026/2027', 'Outra Instituição Fictícia')->assertSessionHasErrors(['label' => self::UNIQUE_MESSAGE]);
+        $this->store('2026/2027')->assertSessionHasErrors(['label' => self::UNIQUE_MESSAGE]);
 
+        // A escola e o superior já não colidem (E5): o «2026/2027» da escola coexiste.
         $this->inTenant($this->organization, fn () => AcademicYear::factory()->recycle($this->organization)->create(['label' => 'Escola 2026/2027']));
-        $this->store('Escola 2026/2027')->assertSessionHasErrors(['label' => self::UNIQUE_MESSAGE]);
+        $this->store('Escola 2026/2027')->assertSessionHasNoErrors();
 
-        $this->assertSame(1, $this->higherYears());
+        $this->assertSame(2, $this->higherYears());
     }
 
     #[Test]

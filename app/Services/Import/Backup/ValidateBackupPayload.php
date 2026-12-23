@@ -58,7 +58,9 @@ use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionStatus;
 use App\Services\Export\InovarCodeResolver;
+use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Support\Assessment\SupportedCalculationRules;
+use App\Support\HigherEducation\InstitutionKey;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Import\Backup\BackupValidationException;
 use App\Support\Import\Backup\SecretScanner;
@@ -99,6 +101,9 @@ use Throwable;
  */
 class ValidateBackupPayload
 {
+    /** O limite do número de estudante na aplicação (StoreStudentRequest, lista de estudantes). */
+    private const int MAX_SCHOOL_NUMBER = 30;
+
     public function __construct(
         private readonly SecretScanner $secretScanner,
         private readonly ValidateRecordFollowupRows $followupRows,
@@ -150,13 +155,13 @@ class ValidateBackupPayload
             // did not fit in what this importer reads. The preview says so; it is not an error.
             'evaluation_sheets_omitted' => ($decoded['evaluation_sheets_omitted'] ?? false) === true,
 
-            'academic_years' => $this->whitelistRows($decoded, 'academic_years', ['ulid', 'label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code', 'education_level', 'institution_name'], function (array $row) use (&$rowIssues): ?array {
+            'academic_years' => $this->whitelistRows($decoded, 'academic_years', ['ulid', 'label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code', 'education_level', 'institution_name', 'institution_key'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validAcademicYearRow($row, $rowIssues);
             }),
             'subjects' => $this->whitelistRows($decoded, 'subjects', ['ulid', 'name', 'code'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validSubjectRow($row, $rowIssues);
             }),
-            'academic_periods' => $this->whitelistRows($decoded, 'academic_periods', ['ulid', 'academic_year', 'label', 'kind', 'sequence', 'starts_on', 'ends_on', 'status'], function (array $row) use (&$rowIssues): ?array {
+            'academic_periods' => $this->whitelistRows($decoded, 'academic_periods', ['ulid', 'academic_year', 'academic_year_ulid', 'label', 'kind', 'sequence', 'starts_on', 'ends_on', 'status'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validAcademicPeriodRow($row, $rowIssues);
             }),
             'scales' => $this->whitelistRows($decoded, 'scales', ['ulid', 'name', 'kind', 'is_system', 'min_value', 'max_value', 'levels'], function (array $row) use (&$rowIssues): ?array {
@@ -168,7 +173,7 @@ class ValidateBackupPayload
             'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validDomainRow($row, $rowIssues);
             }),
-            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
+            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'academic_year_ulid', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validProfileRow($row, $rowIssues);
             }),
             'assessment_profile_versions' => $this->whitelistRows($decoded, 'assessment_profile_versions', ['ulid', 'profile_ulid', 'version_number', 'status', 'is_current', 'scale', 'domain_weight_mode', 'period_result_mode', 'accumulated_mode', 'absence_mode', 'rounding_mode', 'rounding_scale', 'rounding_stage', 'minimum_rules', 'activated_at', 'frozen_at', 'superseded_at', 'change_note'], function (array $row) use (&$rowIssues): ?array {
@@ -181,10 +186,10 @@ class ValidateBackupPayload
                 return $this->validProfileVersionPeriodRow($row, $rowIssues);
             }),
 
-            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
+            'classes' => $this->whitelistRows($decoded, 'classes', ['ulid', 'label', 'is_support_class', 'status', 'academic_year', 'academic_year_ulid', 'subject', 'assessment_profile_version_ulid'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validClassRow($row, $rowIssues);
             }),
-            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name'], function (array $row) use (&$rowIssues): ?array {
+            'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validStudentRow($row, $rowIssues);
             }),
             'enrollments' => $this->whitelistRows($decoded, 'enrollments', ['ulid', 'class_ulid', 'student_ulid', 'status', 'enrolled_on', 'left_on', 'class_number'], function (array $row) use (&$rowIssues): ?array {
@@ -258,7 +263,7 @@ class ValidateBackupPayload
 
             'reports' => $this->whitelistRows($decoded, 'reports', [
                 'ulid', 'type', 'title', 'tone', 'scope_kind', 'scope_label', 'starts_on', 'ends_on', 'class_ulid',
-                'enrollment_ulid', 'academic_year', 'academic_period_ulid', 'interim_assessment_ulid', 'assessment_moment_ulid', 'document',
+                'enrollment_ulid', 'academic_year', 'academic_year_ulid', 'academic_period_ulid', 'interim_assessment_ulid', 'assessment_moment_ulid', 'document',
                 'document_version', 'document_hash', 'finalized_at', 'finalized_by_email', 'created_by_email',
                 'based_on_report_ulid', 'template_key', 'template_snapshot',
             ], function (array $row) use (&$rowIssues): ?array {
@@ -325,8 +330,15 @@ class ValidateBackupPayload
         // observations and reviews. Absent in a backup ≤35: zero rows, never an error.
         $canonical['student_goals'] = app(ValidateStudentGoalRows::class)->validate($decoded, $rowIssues);
 
-        // Schema v55 (ensino superior, experimental) — regimes, components, scores, improvements and
-        // exam attempts of the higher education units. Absent in a backup ≤54: zero rows, never an error.
+        // Schema v56 — um número de estudante não se repete na mesma unidade: a segunda ficha é recusada, com a sua inscrição.
+        $canonical = $this->withoutRepeatedStudentNumbers($canonical, $rowIssues);
+
+        // Schema v56 — the stable year reference of the rows that point at a year: when the file carries it
+        // and the year is in the file, the designation must be that year's. A row that says otherwise is refused.
+        $canonical = $this->withCoherentYearReferences($canonical, $rowIssues);
+
+        // Schema v55/v56 (ensino superior) — regimes, components, scores, improvements, exam attempts and
+        // score history of the higher education units. Absent in a backup ≤54 (≤55 for the history): zero rows, never an error.
         $canonical = [...$canonical, ...app(ValidateHigherEducationRows::class)->validate($decoded, $rowIssues)];
 
         // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their marks
@@ -559,6 +571,116 @@ class ValidateBackupPayload
         return is_string($value) && Str::isUlid($value);
     }
 
+    /**
+     * @param  array<string, mixed>  $canonical
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>
+     */
+    private function withCoherentYearReferences(array $canonical, array &$rowIssues): array
+    {
+        // A year is identified by (level, institution, designation): the same identity twice in one file
+        // would be two rows for one year, and the unique index would refuse the second on restore.
+        $identities = [];
+        $canonical['academic_years'] = array_values(array_filter($canonical['academic_years'] ?? [], function (array $year) use (&$identities, &$rowIssues): bool {
+            $level = EducationLevel::tryFrom((string) ($year['education_level'] ?? 'school')) ?? EducationLevel::School;
+            $identity = $level->value."\0".InstitutionKey::forYear($level, $year['institution_name'] ?? null)."\0".$year['label'];
+
+            if (isset($identities[$identity])) {
+                $rowIssues[] = ['domain' => 'academic_years', 'ulid' => $year['ulid'], 'reason' => $this->t('Ano letivo repetido neste ficheiro (mesmo nível, instituição e designação).')];
+
+                return false;
+            }
+
+            $identities[$identity] = true;
+
+            return true;
+        }));
+
+        $labelsByUlid = [];
+
+        foreach ($canonical['academic_years'] as $year) {
+            $labelsByUlid[$year['ulid']] = $year['label'];
+        }
+
+        $stable = (int) ($canonical['schema_version'] ?? 0) >= 56;
+
+        foreach (['classes', 'academic_periods', 'assessment_profiles', 'reports'] as $domain) {
+            $canonical[$domain] = array_values(array_filter($canonical[$domain] ?? [], function (array $row) use ($domain, $labelsByUlid, $stable, &$rowIssues): bool {
+                $reference = $row['academic_year_ulid'] ?? null;
+
+                // Num ficheiro ≤55 a referência estável não existe: resolve-se só pela designação, dentro do nível.
+                if (! $stable) {
+                    return true;
+                }
+
+                // Esquema ≥56: quem aponta para um ano traz o ulid, e o ulid tem de ser de um ano que o ficheiro tem
+                // (um ano recusado deixa as suas linhas sem ano) com a mesma designação. Nunca se procura pela designação.
+                $points = ($row['academic_year'] ?? null) !== null;
+
+                if (($points && $reference === null) || ($reference !== null && ! isset($labelsByUlid[$reference])) || ($reference !== null && $labelsByUlid[$reference] !== ($row['academic_year'] ?? null))) {
+                    $rowIssues[] = ['domain' => $domain, 'ulid' => $row['ulid'] ?? null, 'reason' => $this->t('O ano letivo referido não existe, ou não corresponde ao ano do ficheiro.')];
+
+                    return false;
+                }
+
+                return true;
+            }));
+        }
+
+        return $canonical;
+    }
+
+    /**
+     * @param  array<string, mixed>  $canonical
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>
+     */
+    private function withoutRepeatedStudentNumbers(array $canonical, array &$rowIssues): array
+    {
+        $normalizer = new StudentListNormalizer;
+        $numbers = [];
+
+        foreach ($canonical['students'] ?? [] as $student) {
+            if (isset($student['school_number'])) {
+                $numbers[$student['ulid']] = $normalizer->numberKey($student['school_number']);
+            }
+        }
+
+        $seen = [];
+        $refused = [];
+        // A ficha recusada é identificada pelo código (pseudónimo) e pela unidade, nunca pelo nome nem pelo número.
+        $codes = array_column(array_filter($canonical['students'] ?? [], 'is_array'), 'pseudonym_code', 'ulid');
+        $unitLabels = array_column(array_filter($canonical['classes'] ?? [], 'is_array'), 'label', 'ulid');
+
+        foreach ($canonical['enrollments'] ?? [] as $enrollment) {
+            $key = $numbers[$enrollment['student_ulid'] ?? ''] ?? null;
+
+            if ($key === null) {
+                continue;
+            }
+
+            $slot = $enrollment['class_ulid']."\0".$key;
+
+            if (isset($seen[$slot]) && $seen[$slot] !== $enrollment['student_ulid']) {
+                $refused[$enrollment['student_ulid']] = true;
+                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($enrollment['student_ulid']) ? $enrollment['student_ulid'] : null, 'reason' => $this->t(
+                    'Número de estudante repetido na unidade curricular «:unit»: a ficha :code tem o mesmo número que outra ficha desta unidade e não é restaurada (fica a primeira).',
+                    ['unit' => (string) ($unitLabels[$enrollment['class_ulid']] ?? '—'), 'code' => (string) ($codes[$enrollment['student_ulid']] ?? '—')],
+                )];
+
+                continue;
+            }
+
+            $seen[$slot] = $enrollment['student_ulid'];
+        }
+
+        if ($refused !== []) {
+            $canonical['students'] = array_values(array_filter($canonical['students'], fn (array $student): bool => ! isset($refused[$student['ulid']])));
+        }
+
+        return $canonical;
+    }
+
     private function nullableUlid(mixed $value): ?string
     {
         return $this->isUlid($value) ? $value : null;
@@ -740,6 +862,8 @@ class ValidateBackupPayload
             'is_support_class' => ($row['is_support_class'] ?? false) === true,
             'status' => $row['status'],
             'academic_year' => $row['academic_year'],
+            // Schema v56 — a referência estável do ano; ausente num ficheiro ≤55 (resolve-se pela designação).
+            'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
             'assessment_profile_version_ulid' => $this->nullableUlid($row['assessment_profile_version_ulid'] ?? null),
         ];
@@ -760,11 +884,27 @@ class ValidateBackupPayload
             return null;
         }
 
-        return [
+        $student = [
             'ulid' => $ulid,
             'pseudonym_code' => $row['pseudonym_code'],
             'display_name' => $this->nullableString($row['display_name'] ?? null),
         ];
+
+        // Schema v56 — o número de processo, só de estudantes do superior. Ausente (escola, ≤55) ⇒ sem chave.
+        if (array_key_exists('school_number', $row) && $row['school_number'] !== null) {
+            $number = $row['school_number'];
+            $normalizer = new StudentListNormalizer;
+
+            if (! is_string($number) || $normalizer->trim($number) === '' || mb_strlen($number) > self::MAX_SCHOOL_NUMBER || $normalizer->isEmail($number)) {
+                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Número de estudante inválido (vazio, com mais de :max caracteres ou com aspeto de correio eletrónico).', ['max' => (string) self::MAX_SCHOOL_NUMBER])];
+
+                return null;
+            }
+
+            $student['school_number'] = $number;
+        }
+
+        return $student;
     }
 
     /**
@@ -822,6 +962,7 @@ class ValidateBackupPayload
         return [
             'ulid' => $ulid,
             'academic_year' => $row['academic_year'],
+            'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'label' => $row['label'],
             'kind' => $row['kind'],
             'sequence' => $row['sequence'],
@@ -852,6 +993,10 @@ class ValidateBackupPayload
             // and an institution name that fits the column.
             || (array_key_exists('education_level', $row) && ($row['education_level'] === null || EducationLevel::tryFrom((string) $row['education_level']) === null))
             || ! (($row['institution_name'] ?? null) === null || (is_string($row['institution_name']) && mb_strlen($row['institution_name']) <= 160))
+            || ! (($row['institution_key'] ?? null) === null || (is_string($row['institution_key']) && mb_strlen($row['institution_key']) <= 160))
+            // Schema v56 — a chave é derivada do nome: uma que não bata certo com ele foi adulterada.
+            || (is_string($row['institution_key'] ?? null)
+                && $row['institution_key'] !== InstitutionKey::forYear(EducationLevel::tryFrom((string) ($row['education_level'] ?? 'school')) ?? EducationLevel::School, is_string($row['institution_name'] ?? null) ? $row['institution_name'] : null))
         ) {
             $rowIssues[] = ['domain' => 'academic_years', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Campos obrigatórios em falta ou inválidos.')];
 
@@ -864,6 +1009,7 @@ class ValidateBackupPayload
             // Schema v55 — `null` when the file does not say (a backup ≤54): it restores as a school year.
             'education_level' => $row['education_level'] ?? null,
             'institution_name' => is_string($row['institution_name'] ?? null) && $row['institution_name'] !== '' ? $row['institution_name'] : null,
+            // Schema v56 — só informativa: a chave recalcula-se sempre do nome ao restaurar (`InstitutionKey`).
         ];
     }
 
@@ -1034,6 +1180,7 @@ class ValidateBackupPayload
             'name' => $row['name'],
             'description' => $this->nullableString($row['description'] ?? null),
             'academic_year' => $this->nullableString($row['academic_year'] ?? null),
+            'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'subject' => $this->nullableString($row['subject'] ?? null),
             // Kept for backups written before schema_version 6 (see
             // BackupSchemaCompatibility): they carry only the old singular
@@ -1821,6 +1968,7 @@ class ValidateBackupPayload
             'class_ulid' => $this->nullableUlid($row['class_ulid'] ?? null),
             'enrollment_ulid' => $this->nullableUlid($row['enrollment_ulid'] ?? null),
             'academic_year' => $this->nullableString($row['academic_year'] ?? null),
+            'academic_year_ulid' => $this->nullableUlid($row['academic_year_ulid'] ?? null),
             'academic_period_ulid' => $this->nullableUlid($row['academic_period_ulid'] ?? null),
             'interim_assessment_ulid' => $this->nullableUlid($row['interim_assessment_ulid'] ?? null),
             // Schema v52 (M5): a historical report's moment; absent in a backup ≤51.

@@ -3,11 +3,12 @@
 namespace App\Services\Import\Backup;
 
 use App\Domain\HigherEducation\DecimalString;
+use App\Models\HigherEducationScoreEvent;
 use Illuminate\Support\Str;
 
 /**
- * Schema v55 (Ensino Superior) — the shape and the COHERENCE of the five
- * collections of the higher education module in a backup: `higher_education_regimes`,
+ * Schema v55/v56 (Ensino Superior) — the shape and the COHERENCE of the five
+ * collections (v56 adds the sixth, `higher_education_score_events`, and the regime `revision`) of the higher education module in a backup: `higher_education_regimes`,
  * `higher_education_components`, `higher_education_component_scores`,
  * `higher_education_improvements` and `higher_education_exam_attempts`.
  *
@@ -35,6 +36,27 @@ final class ValidateHigherEducationRows
 
     private const ATTEMPTS = 'higher_education_exam_attempts';
 
+    private const EVENTS = 'higher_education_score_events';
+
+    /**
+     * O mais que a aplicação aceita num texto livre destas tabelas (SaveClassificationsRequest, o motivo da decisão): 2000
+     * caracteres. A coluna é TEXT (65 535 bytes) e o valor fica cifrado (~1,4×, e até 4 bytes por carácter): um limite
+     * maior aceitava na pré-visualização o que a base de dados recusaria ao confirmar («Data too long»).
+     */
+    private const MAX_TEXT = 2000;
+
+    /**
+     * Schema v56 — the actions the history knows, by subject (SaveHigherEducationClassifications,
+     * ConcludeImprovementRecords, SaveHigherEducationExamAttempt, RecordConsideredExamAttempt) and
+     * `imported`, the line a restore of a backup ≤55 writes for a cell that had no history.
+     */
+    private const EVENT_ACTIONS = [
+        'score' => ['recorded', 'corrected', 'marked_absent', 'absence_cancelled', 'cleared', 'imported'],
+        'improvement' => ['improvement_recorded', 'improvement_corrected', 'improvement_cleared', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO, 'imported'],
+        'exam' => ['exam_recorded', 'exam_corrected', 'imported'],
+        'exam_decision' => ['exam_considered'],
+    ];
+
     /** The most components a regime may have (SaveRegimeRequest). */
     private const MAX_COMPONENTS = 6;
 
@@ -47,7 +69,7 @@ final class ValidateHigherEducationRows
     /**
      * @param  array<string, mixed>  $decoded
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
-     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>}
+     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>, higher_education_score_events: list<array<string, mixed>>}
      */
     public function validate(array $decoded, array &$rowIssues): array
     {
@@ -103,7 +125,8 @@ final class ValidateHigherEducationRows
             self::COMPONENTS => array_values($components),
             self::SCORES => $this->scores($decoded, $componentsByUlid, $regimes, $classOfEnrollment, $rowIssues),
             self::IMPROVEMENTS => $this->improvements($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
-            self::ATTEMPTS => $this->attempts($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
+            self::ATTEMPTS => $attempts = $this->attempts($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
+            self::EVENTS => $this->events($decoded, $regimeOfClass, $componentsByUlid, $regimes, $attempts, $classOfEnrollment, $rowIssues),
         ];
     }
 
@@ -154,6 +177,11 @@ final class ValidateHigherEducationRows
         $examMaxScore = $this->decimal($row['exam_max_score'] ?? null, '0.01', '9999.99');
         $portfolioCap = ($row['portfolio_cap'] ?? null) === null ? null : $this->decimal($row['portfolio_cap'], '0', '999.99');
         $criteria = $row['criteria'] ?? null;
+        $revision = array_key_exists('revision', $row) ? $row['revision'] : 1;
+
+        if (! is_int($revision) || $revision < 1 || $revision > 4294967295) {
+            return null;
+        }
 
         if (! $this->isUlid($row['ulid'] ?? null) || ! is_string($row['class_ulid'] ?? null) || ! isset($classUlids[$row['class_ulid']])
             || $globalMinimum === null || $improvementMax === null || $examMinimum === null || $examMaxScore === null
@@ -166,6 +194,8 @@ final class ValidateHigherEducationRows
             'ulid' => $row['ulid'], 'class_ulid' => $row['class_ulid'],
             'global_minimum' => $globalMinimum, 'improvement_max' => $improvementMax, 'exam_minimum' => $examMinimum,
             'exam_max_score' => $examMaxScore, 'portfolio_cap' => $portfolioCap, 'criteria' => $criteria === null ? null : array_values($criteria),
+            // Schema v56 — absent in a backup ≤55: the regime was never revised (1).
+            'revision' => $revision,
             'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
         ];
     }
@@ -352,7 +382,7 @@ final class ValidateHigherEducationRows
             $justification = $row['justification'] ?? null;
 
             if ($regime === null || $value === null || ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid
-                || ! is_string($justification) || trim($justification) === '' || mb_strlen($justification) > 65000
+                || ! is_string($justification) || trim($justification) === '' || mb_strlen($justification) > self::MAX_TEXT
                 || isset($seen[$enrollmentUlid])) {
                 $rowIssues[] = ['domain' => self::IMPROVEMENTS, 'ulid' => null, 'reason' => (string) __('Melhoria de nota com campos em falta, inválidos, sem justificação, repetida ou de um aluno que não é desta unidade curricular.')];
 
@@ -409,6 +439,119 @@ final class ValidateHigherEducationRows
                 'taken_on' => $takenOn, 'score' => $score, 'status' => $status,
                 'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
                 'created_at' => $this->moment($row['created_at'] ?? null), 'updated_at' => $this->moment($row['updated_at'] ?? null),
+            ];
+        }
+
+        return $valid;
+    }
+
+    /**
+     * Schema v56 — the score history: append-only evidence of what was registered. A row is valid
+     * when it points at a unit with a regime, an enrolment of that unit and — by subject — a test of
+     * that regime or an exam attempt of that enrolment, carries a known action of its subject, and
+     * every decimal has at most two places and fits its column. Never repeated within the file.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, array<string, mixed>>  $regimeOfClass
+     * @param  array<string, array<string, mixed>>  $components
+     * @param  array<string, array<string, mixed>>  $regimes
+     * @param  list<array<string, mixed>>  $attempts
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function events(array $decoded, array $regimeOfClass, array $components, array $regimes, array $attempts, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $classOfComponent = [];
+
+        foreach ($components as $component) {
+            $classOfComponent[$component['ulid']] = $regimes[$component['regime_ulid']]['class_ulid'] ?? null;
+        }
+
+        $attemptByUlid = [];
+
+        foreach ($attempts as $attempt) {
+            $attemptByUlid[$attempt['ulid']] = $attempt;
+        }
+
+        $statuses = array_values(array_unique([...self::SCORE_STATUSES, ...self::ATTEMPT_STATUSES]));
+        $valid = [];
+        $seen = [];
+
+        foreach ($this->rowsOf($decoded, self::EVENTS) as $row) {
+            $ulid = $this->ulidOf($row);
+            $classUlid = $row['class_ulid'] ?? null;
+            $enrollmentUlid = $row['enrollment_ulid'] ?? null;
+            $subject = $row['subject'] ?? null;
+            $action = $row['action'] ?? null;
+            $componentUlid = $row['component_ulid'] ?? null;
+            $attemptUlid = $row['exam_attempt_ulid'] ?? null;
+
+            $decimals = [];
+            $decimalsOk = true;
+
+            foreach (['previous_value' => '9999.99', 'new_value' => '9999.99', 'max_score' => '9999.99', 'previous_portfolio_points' => '999.99', 'new_portfolio_points' => '999.99'] as $field => $maximum) {
+                $decimals[$field] = ($row[$field] ?? null) === null ? null : $this->decimal($row[$field], '0', $maximum);
+                $decimalsOk = $decimalsOk && (($row[$field] ?? null) === null || $decimals[$field] !== null);
+            }
+
+            $statusOk = true;
+
+            foreach (['previous_status', 'new_status'] as $field) {
+                $statusOk = $statusOk && (($row[$field] ?? null) === null || (is_string($row[$field]) && in_array($row[$field], $statuses, true)));
+            }
+
+            $textOk = true;
+
+            foreach (['justification', 'reason'] as $field) {
+                $textOk = $textOk && (($row[$field] ?? null) === null || (is_string($row[$field]) && mb_strlen($row[$field]) <= self::MAX_TEXT));
+            }
+
+            $parentOk = match ($subject) {
+                'score' => is_string($componentUlid) && ($classOfComponent[$componentUlid] ?? null) === $classUlid && $attemptUlid === null,
+                'exam', 'exam_decision' => is_string($attemptUlid) && ($attemptByUlid[$attemptUlid]['enrollment_ulid'] ?? null) === $enrollmentUlid && $componentUlid === null,
+                'improvement' => $componentUlid === null && $attemptUlid === null,
+                default => false,
+            };
+
+            if ($ulid === null) {
+                $rowIssues[] = ['domain' => self::EVENTS, 'ulid' => null, 'reason' => (string) __('A linha do histórico não tem identificador válido.')];
+
+                continue;
+            }
+
+            // Cada recusa diz QUAL é a linha (o ulid) e PORQUÊ, sem repetir valores de estudantes: o histórico nunca se perde em silêncio.
+            $cause = match (true) {
+                isset($seen[$ulid]) => 'A linha do histórico não tem identificador ou está repetida neste ficheiro.',
+                ! is_string($classUlid) || ! isset($regimeOfClass[$classUlid]) => 'A unidade desta linha do histórico não tem regime de avaliação neste ficheiro.',
+                ! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid => 'O estudante desta linha do histórico não está inscrito na unidade a que ela pertence.',
+                ! is_string($subject) || ! isset(self::EVENT_ACTIONS[$subject]) => 'O assunto desta linha do histórico («'.(is_string($subject) ? $subject : '?').'») não existe.',
+                ! is_string($action) || ! in_array($action, self::EVENT_ACTIONS[$subject], true) => 'A ação «'.(is_string($action) ? $action : '?').'» não existe para o assunto «'.$subject.'».',
+                ! $parentOk => 'A prova ou a tentativa de exame a que esta linha do histórico se refere não existe neste ficheiro, ou não é desta unidade.',
+                ! $decimalsOk => 'Um valor desta linha do histórico não é um decimal exato com duas casas dentro dos limites.',
+                ! $statusOk => 'Um estado desta linha do histórico não existe.',
+                ! $textOk => 'Um texto desta linha do histórico excede o limite de '.self::MAX_TEXT.' caracteres.',
+                ($row['operation_ulid'] ?? null) !== null && ! $this->isUlid($row['operation_ulid']) => 'O identificador da operação desta linha do histórico é inválido.',
+                $this->moment($row['created_at'] ?? null) === null => 'A data desta linha do histórico é inválida.',
+                default => null,
+            };
+
+            if ($cause !== null) {
+                $rowIssues[] = ['domain' => self::EVENTS, 'ulid' => $ulid, 'reason' => (string) __($cause)];
+
+                continue;
+            }
+
+            $seen[$ulid] = true;
+            $valid[] = [
+                'ulid' => $ulid, 'class_ulid' => $classUlid, 'enrollment_ulid' => $enrollmentUlid, 'subject' => $subject, 'action' => $action,
+                'component_ulid' => $componentUlid, 'exam_attempt_ulid' => $attemptUlid,
+                'previous_status' => $row['previous_status'] ?? null, 'new_status' => $row['new_status'] ?? null,
+                ...$decimals,
+                'justification' => $row['justification'] ?? null, 'reason' => $row['reason'] ?? null,
+                'operation_ulid' => $row['operation_ulid'] ?? null,
+                'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null),
+                'created_at' => $this->moment($row['created_at'] ?? null),
             ];
         }
 

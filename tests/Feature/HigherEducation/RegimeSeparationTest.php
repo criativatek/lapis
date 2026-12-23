@@ -211,27 +211,32 @@ class RegimeSeparationTest extends TestCase
     }
 
     #[Test]
-    public function a_higher_education_year_with_the_name_of_a_school_year_is_refused_with_a_message_not_a_500(): void
+    public function a_higher_education_year_may_share_the_name_of_a_school_year_but_not_repeat_its_own_institution(): void
     {
-        $response = $this->asTeacher()->post('/superior/anos', [
-            'label' => $this->schoolYear->label, 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
-        ]);
-
-        $response->assertSessionHasErrors(['label' => 'Já existe um ano letivo com esta designação nesta conta, da escola ou do Ensino Superior. Escolha outra designação.']);
-
-        // Com outra designação, passa (a instituição fica no seu próprio campo).
+        // E5: a unicidade é por (nível, instituição, designação) — a escola e o superior coexistem.
         $this->asTeacher()->post('/superior/anos', [
-            'label' => '2027/2028', 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
+            'label' => $this->schoolYear->label, 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
         ])->assertSessionHasNoErrors();
+
+        // Na mesma instituição, repetir a designação é recusado com uma mensagem (nunca um erro 500).
+        $this->asTeacher()->post('/superior/anos', [
+            'label' => $this->schoolYear->label, 'starts_on' => '2027-10-01', 'ends_on' => '2028-07-31', 'institution_name' => 'Instituição Fictícia',
+        ])->assertSessionHasErrors(['label' => 'Já existe um ano letivo do Ensino Superior com esta designação para esta instituição. Escolha outra designação ou indique outra instituição.']);
     }
 
     #[Test]
-    public function a_school_year_with_the_name_of_a_higher_education_year_is_refused_by_the_existing_unique_rule(): void
+    public function a_school_year_may_share_the_name_of_a_higher_education_year_but_not_of_another_school_year(): void
     {
         $this->asTeacher()->post(route('academic-years.store'), [
             'label' => $this->higherYear->label, 'starts_on' => '2028-09-01', 'ends_on' => '2029-08-31', 'status' => 'draft',
             'country_code' => 'PT',
             'periods' => [['label' => '1.º Semestre', 'kind' => 'semester', 'sequence' => 1, 'starts_on' => '2028-09-01', 'ends_on' => '2029-01-31']],
+        ])->assertSessionHasNoErrors();
+
+        $this->asTeacher()->post(route('academic-years.store'), [
+            'label' => $this->schoolYear->label, 'starts_on' => '2029-09-01', 'ends_on' => '2030-08-31', 'status' => 'draft',
+            'country_code' => 'PT',
+            'periods' => [['label' => '1.º Semestre', 'kind' => 'semester', 'sequence' => 1, 'starts_on' => '2029-09-01', 'ends_on' => '2030-01-31']],
         ])->assertSessionHasErrors('label');
     }
 

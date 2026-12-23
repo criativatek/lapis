@@ -25,13 +25,10 @@ final class BuildConfigurationImportPlan
             $rows[] = $this->row('school_identity', 'Identidade da escola', $package['payload']['school_identity'], $existing, $existing?->isEmpty() ?? true);
         }
         foreach ($package['payload']['academic_years'] as $data) {
-            // O ano emparelha-se só entre anos da escola. Um ano do Ensino Superior com a mesma
-            // designação não é reutilizado nem pode coexistir (a designação é única na organização):
-            // é um conflito, com a razão à vista no preview.
+            // O ano emparelha-se só entre anos da escola: a designação é única por nível (E5), por isso
+            // um ano do Ensino Superior com a mesma designação coexiste — não é reutilizado nem é conflito.
             $existing = AcademicYear::query()->forSchool()->where('label', $data['label'])->first();
-            $rows[] = $existing === null && $this->higherYearExists($data['label'])
-                ? $this->higherYearConflict('academic_year', $data['label'], $data, $data['label'])
-                : $this->row('academic_year', $data['label'], $data, $existing, false, ['label']);
+            $rows[] = $this->row('academic_year', $data['label'], $data, $existing, false, ['label']);
         }
         foreach ($package['payload']['subjects'] as $data) {
             $existing = Subject::query()->where('code', $data['code'])->first();
@@ -64,9 +61,6 @@ final class BuildConfigurationImportPlan
             if ($dependencyConflict) {
                 $profileRow['status'] = 'conflict';
             }
-            if ($year === null && $this->higherYearExists($data['academic_year_label'])) {
-                $profileRow = $this->higherYearConflict('assessment_profile', $profileRow['label'], $data, $data['academic_year_label']);
-            }
             $rows[] = $profileRow;
         }
 
@@ -76,26 +70,6 @@ final class BuildConfigurationImportPlan
         }
 
         return ['summary' => $summary, 'rows' => $rows];
-    }
-
-    private function higherYearExists(string $label): bool
-    {
-        return AcademicYear::query()->forHigherEducation()->where('label', $label)->exists();
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return array<string, mixed>
-     */
-    private function higherYearConflict(string $type, string $label, array $data, string $yearLabel): array
-    {
-        return [
-            'type' => $type,
-            'label' => $label,
-            'status' => 'conflict',
-            'data' => $data,
-            'reason' => __('Já existe um ano letivo do Ensino Superior com a designação «:label». Mude a designação de um deles antes de importar.', ['label' => $yearLabel]),
-        ];
     }
 
     /**
