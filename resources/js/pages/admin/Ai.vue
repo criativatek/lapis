@@ -346,6 +346,10 @@ function probeCapability(): void {
             <p class="-mt-2 text-xs text-muted-foreground">
                 Desligar corta todos os pedidos imediatamente, sem apagar nada. A credencial mantém-se guardada.
             </p>
+            <p class="-mt-2 text-xs text-muted-foreground" data-test="enable-confirms-model">
+                Ao ligar, o modelo é confirmado no catálogo do fornecedor no momento em que guarda — é a única consulta
+                feita com a IA desligada. Enquanto estiver desligada, a lista de modelos não é atualizada.
+            </p>
             <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-switch-note">
                 <template v-if="status.available">
                     A IA está ativa pela configuração do servidor, apesar de esta caixa estar desmarcada.

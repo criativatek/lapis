@@ -74,9 +74,10 @@ const unavailableText: Record<string, string> = {
             <DropdownMenuLabel>Aperfeiçoar como</DropdownMenuLabel>
 
             <p class="px-2 pb-1 text-xs text-muted-foreground">
-                O texto é reescrito por inteligência artificial. Os números, as datas e as classificações não são enviados — vão substituídos
-                por marcadores e voltam iguais. Informação de saúde ou de outra natureza sensível não é enviada:
-                se o texto a contiver, o pedido é recusado.
+                O texto é reescrito por inteligência artificial. Os números e as datas escritos com algarismos seguem substituídos por
+                marcadores e voltam iguais. Antes do envio, o texto é verificado: se contiver termos de saúde ou de outra natureza
+                sensível que a aplicação reconheça, o pedido é recusado. A verificação não reconhece todas as formulações — reveja o
+                texto antes de pedir.
             </p>
 
             <p v-if="mayNameStudents" class="px-2 pb-2 text-xs text-amber-700 dark:text-amber-500">

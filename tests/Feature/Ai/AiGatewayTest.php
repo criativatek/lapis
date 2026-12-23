@@ -361,7 +361,6 @@ class AiGatewayTest extends TestCase
             instruction: 'Responde a partir dos artigos.',
             content: app(AiPayloadSanitizer::class)->sanitise('Uma pergunta com a palavra CONFIDENCIAL.'),
             promptVersion: 'teste/1',
-            subjectHash: hash('sha256', 'assunto'),
         );
 
         $this->gateway()->ask($ask, $user);
@@ -381,6 +380,8 @@ class AiGatewayTest extends TestCase
         $this->assertSame($event->input_tokens + $event->output_tokens, $event->total_tokens);
         $this->assertIsInt($event->duration_ms);
         $this->assertNotNull($event->created_at);
+        // No subject identifier on new events (decision of 2026-12-22).
+        $this->assertNull($event->subject_hash);
 
         // NOTHING OF WHAT WAS SAID. Asserted over the whole serialised row, so
         // a future column cannot quietly become a place to put text.
@@ -573,5 +574,57 @@ class AiGatewayTest extends TestCase
         $this->gateway()->ask($this->ask(AiUseCase::PedagogicalAnalysis), $user);
 
         $this->assertSame(2, AiUsageEvent::query()->billable()->count());
+    }
+
+    #[Test]
+    public function no_use_case_records_a_subject_identifier_on_a_new_event(): void
+    {
+        // Decision of 2026-12-22: new usage events carry no `subject_hash` —
+        // not a hash of a student, class, report, paragraph or anything else.
+        // Every teacher-facing use case goes through the gateway here, the
+        // way its service sends it; the column stays only for older rows.
+        $this->fake()->willReturn('Uma resposta.');
+        $asked = 0;
+
+        foreach (AiUseCase::cases() as $useCase) {
+            $capability = $useCase->capability();
+
+            if ($capability === null) {
+                continue; // operator traffic: covered by the static check below
+            }
+
+            $this->gateway()->ask(new AiAsk(
+                useCase: $useCase,
+                instruction: 'Instrução de teste.',
+                content: app(AiPayloadSanitizer::class)->sanitise('Conteúdo fictício.'),
+                promptVersion: 'teste/1',
+            ), $this->teacherWith($capability));
+            $asked++;
+        }
+
+        $this->assertGreaterThan(0, $asked);
+        $this->assertSame($asked, AiUsageEvent::query()->count());
+        $this->assertSame(0, AiUsageEvent::query()->whereNotNull('subject_hash')->count());
+    }
+
+    #[Test]
+    public function nothing_in_the_application_can_hand_the_gateway_a_subject_identifier(): void
+    {
+        // The ask has no field for it, and no service computes one: the seven
+        // paths that used to (class and results analysis, incident rewrite,
+        // help, strategy suggestion, follow-up synthesis, report rewrite) no
+        // longer do, and the recorder writes null.
+        $this->assertFalse(property_exists(AiAsk::class, 'subjectHash'));
+
+        $offenders = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path(), \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($files as $file) {
+            if ($file->getExtension() === 'php' && str_contains((string) file_get_contents($file->getPathname()), 'subjectHash')) {
+                $offenders[] = $file->getPathname();
+            }
+        }
+
+        $this->assertSame([], $offenders);
     }
 }

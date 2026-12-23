@@ -23,9 +23,11 @@ type Model = {
 };
 
 type ModelList = {
-    status: 'ok' | 'unsupported' | 'no_credential' | 'failed';
+    status: 'ok' | 'unsupported' | 'no_credential' | 'failed' | 'suspended';
     models: Model[];
     message: string | null;
+    /** The global AI switch is off: the vendor is not asked, and what is listed is the saved list. */
+    suspended?: boolean;
 };
 
 const OTHER = '__other__';
@@ -50,6 +52,7 @@ let sequence = 0;
 const listable = computed(() => props.provider === 'anthropic' || props.provider === 'gemini');
 const available = computed(() => list.value?.status === 'ok');
 const models = computed(() => (available.value ? (list.value as ModelList).models : []));
+const suspended = computed(() => list.value?.suspended === true || list.value?.status === 'suspended');
 const isSavedProvider = computed(() => props.provider === props.savedProvider);
 
 async function load(refresh = false): Promise<void> {
@@ -227,7 +230,14 @@ const buttonClass = 'rounded-md border border-border px-3 py-1.5 text-xs hover:b
             >
                 Usar o {{ familyTitle(entry.family) }} mais recente
             </button>
-            <button type="button" :class="buttonClass" :disabled="loading" data-test="model-refresh" @click="load(list !== null)">
+            <button
+                type="button"
+                :class="buttonClass"
+                :disabled="loading || suspended"
+                :title="suspended ? (list?.message ?? undefined) : undefined"
+                data-test="model-refresh"
+                @click="load(list !== null)"
+            >
                 {{ list === null ? 'Carregar lista de modelos' : 'Atualizar lista' }}
             </button>
         </div>

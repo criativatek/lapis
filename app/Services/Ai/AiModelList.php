@@ -30,6 +30,9 @@ class AiModelList
 
     public const FAILED = 'failed';
 
+    /** The global AI switch is off: the vendor was not asked. */
+    public const SUSPENDED = 'suspended';
+
     /**
      * @param  list<ListedModel>  $models  newest first within each family
      */
@@ -40,6 +43,7 @@ class AiModelList
         public readonly ?string $message = null,
         public readonly ?string $fetchedAt = null,
         public readonly bool $cached = false,
+        public readonly bool $suspended = false,
     ) {}
 
     public function isAvailable(): bool
@@ -110,7 +114,7 @@ class AiModelList
     }
 
     /**
-     * @return array{provider: ?string, status: string, models: list<ListedModel>, message: ?string, fetched_at: ?string}
+     * @return array{provider: ?string, status: string, models: list<ListedModel>, message: ?string, fetched_at: ?string, suspended: bool}
      */
     public function toArray(): array
     {
@@ -120,6 +124,7 @@ class AiModelList
             'models' => $this->models,
             'message' => $this->message,
             'fetched_at' => $this->fetchedAt,
+            'suspended' => $this->suspended,
         ];
     }
 }

@@ -323,11 +323,7 @@ class ProfileVersionHistoryTest extends TestCase
         $cascades = ['profile_version_domains', 'profile_version_periods'];
         $found = [];
 
-        // Só as tabelas desta base de dados: num servidor MySQL com várias bases,
-        // `getTables()` sem schema também lista as das outras.
-        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
-
-        foreach (Schema::getTables($schema) as $table) {
+        foreach (Schema::getTables($this->currentSchema()) as $table) {
             foreach (Schema::getForeignKeys($table['name']) as $foreignKey) {
                 if ($foreignKey['foreign_table'] !== 'assessment_profile_versions' || in_array($table['name'], $cascades, true)) {
                     continue;

@@ -8,6 +8,7 @@ use App\Models\ReportStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Documents\SchoolLogoService;
+use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -147,8 +148,10 @@ class FinalizeReport
                 'key' => $section->key,
                 'heading' => $section->heading,
                 'position' => $section->position,
-                'body' => $section->body,
-                'data' => $section->data,
+                // O que se assina é o que se vê: a assiduidade de um rascunho antigo
+                // fica no documento como o ecrã a apresenta.
+                'body' => StudentAttendanceAbsences::body($section->key, $section->data, $section->body, $section->edited),
+                'data' => StudentAttendanceAbsences::withTables($section->key, $section->data),
                 // §40: where each section's content came from, kept with it so
                 // a finished report can still answer «de onde vem isto».
                 'sources' => $section->sources ?? [],

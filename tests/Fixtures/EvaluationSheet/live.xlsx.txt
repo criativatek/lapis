@@ -69,7 +69,7 @@ F10|n|70|0.0|plain|solid|FAFAFB
 G10|s|"S"|General|plain|solid|FAFAFB
 H10|s|"S"|General|plain|solid|FAFAFB
 I10|n|78.4|0.0|plain|none|FFFFFF
-J10|s|"4"|General|plain|none|FFFFFF
+J10|n|4|0.000|plain|none|FFFFFF
 K10|s|"B"|General|plain|none|FFFFFF
 L10|s|"B"|General|plain|none|FFFFFF
 M10|s|"MB"|General|bold|none|FFFFFF
@@ -99,7 +99,7 @@ F12|n|55|0.0|plain|solid|FAFAFB
 G12|s|"Bom"|General|plain|solid|FAFAFB
 H12|s|"Suficiente"|General|plain|solid|FAFAFB
 I12|n|55|0.0|plain|none|FFFFFF
-J12|s|"3"|General|plain|none|FFFFFF
+J12|n|3|0.000|plain|none|FFFFFF
 K12|s|"Suficiente"|General|plain|none|FFFFFF
 L12|s|"3"|General|plain|none|FFFFFF
 M12|null|null|General|plain|none|FFFFFF

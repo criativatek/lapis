@@ -190,7 +190,10 @@ class ClassAnalysisContextTest extends TestCase
         $this->assertStringContainsString('61.20', $rendered);
         $this->assertStringContainsString('Suficiente', $rendered);
         $this->assertStringContainsString('66.7', $rendered);
-        $this->assertStringContainsString('Compreensão leitora', $rendered);
+        // «Compreensão leitora» is not a standard designation: it travels as a
+        // neutral reference (DomainLabels), with its figures intact.
+        $this->assertStringContainsString('Por domínio: Domínio 1: média 58.00', $rendered);
+        $this->assertStringNotContainsString('Compreensão leitora', $rendered);
         $this->assertStringContainsString('2.40', $rendered);
         $this->assertStringContainsString('Português', $rendered);
         $this->assertStringContainsString('2.º Período', $rendered);
@@ -204,11 +207,12 @@ class ClassAnalysisContextTest extends TestCase
 
         $rendered = $this->rendered($statistics);
 
-        // Domain labels are free text somebody typed. Passing them through
-        // `add()` like everything else is what makes this true — the allowlist
-        // alone would have carried the name straight through.
+        // Domain labels are free text somebody typed: a name that is not a standard
+        // designation travels as «Domínio N» (DomainLabels), so not even the
+        // pseudonymised remainder of the sentence leaves the server.
         $this->assertStringNotContainsString('Bruno Alves', $rendered);
-        $this->assertStringContainsString('Apoio a Aluno A', $rendered);
+        $this->assertStringNotContainsString('Apoio a', $rendered);
+        $this->assertStringContainsString('Por domínio: Domínio 1:', $rendered);
     }
 
     #[Test]
@@ -264,5 +268,38 @@ class ClassAnalysisContextTest extends TestCase
         // exists and is blank.
         $this->assertArrayNotHasKey('Ano de escolaridade', $context->fields());
         $this->assertArrayHasKey('Disciplina', $context->fields());
+    }
+
+    /**
+     * EQUIVALENCE, BYTE FOR BYTE. Two classes that differ only in what a free
+     * domain name or a free subject name says produce the same payload: nothing
+     * in the request tells an unusual name from a sensitive one.
+     */
+    #[Test]
+    public function free_domain_and_subject_names_leave_no_trace_and_give_the_same_payload(): void
+    {
+        $render = function (string $domain, string $subject): string {
+            $statistics = $this->statistics();
+            $statistics['domain_statistics'][0]['label'] = $domain;
+
+            return ClassAnalysisContext::build($statistics, $subject, '7.º')->toPayload(new AiPayloadSanitizer)->text;
+        };
+
+        $sensitive = $render('Apoio psicopedagógico', 'Apoio tutorial específico');
+        $ordinary = $render('Escrita criativa', 'Oficina de escrita');
+
+        $this->assertSame($ordinary, $sensitive);
+        $this->assertStringNotContainsString('Apoio', $sensitive);
+        $this->assertStringNotContainsString('Disciplina', $sensitive);
+        $this->assertStringContainsString('Domínio 1', $sensitive);
+    }
+
+    #[Test]
+    public function a_standard_subject_travels_with_its_standard_spelling(): void
+    {
+        $payload = ClassAnalysisContext::build($this->statistics(), '  fisica e quimica a ', '10.º')
+            ->toPayload(new AiPayloadSanitizer)->text;
+
+        $this->assertStringContainsString('Disciplina: Física e Química A', $payload);
     }
 }

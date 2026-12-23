@@ -4,6 +4,7 @@ namespace App\Services\Ai\Gateway;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Ai\AiExternalCommunication;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiTextRequest;
@@ -70,6 +71,7 @@ class AiGateway
         protected AiQuota $quota,
         protected AiUsageRecorder $usage,
         protected AiPayloadSanitizer $sanitizer,
+        protected ?AiExternalCommunication $external = null,
     ) {}
 
     /**
@@ -255,6 +257,25 @@ class AiGateway
     protected function send(AiAsk $ask, ?Organization $organization, ?User $user): AiAnswer
     {
         $this->sanitizer->assertClean($ask->content);
+
+        // THE GLOBAL SWITCH, ONCE MORE, AT THE WIRE. Every route above already
+        // finds no engine while it is off (the boot override nulls the driver),
+        // but `askCandidate()` puts a driver of its own in force, and a caller
+        // added tomorrow may do the same. The stored switch is read here, from
+        // the row, so no override can talk past it.
+        $suspension = ($this->external ??= app(AiExternalCommunication::class))->suspension();
+
+        if ($suspension !== null) {
+            // A customer's refusal is recorded like every other one (see the class
+            // note), with the reason the switch gives (`switched_off`, `no_engine`):
+            // nothing was sent. The operator's own traffic (no capability) writes no
+            // event here either, as it writes none anywhere else.
+            if ($ask->capability() !== null) {
+                $this->usage->blocked($ask, $organization, $user, $suspension);
+            }
+
+            throw AiUnavailable::notConfigured();
+        }
 
         $provider = $this->providers->make();
         $startedAt = hrtime(true);

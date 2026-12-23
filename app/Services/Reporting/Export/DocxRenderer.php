@@ -247,7 +247,7 @@ class DocxRenderer
     }
 
     /**
-     * @param  array{caption: string|null, headers: list<string>, rows: list<list<string>>}  $table
+     * @param  array{caption: string|null, headers: list<string>, rows: list<list<string>>, numeric?: list<int>}  $table
      */
     protected function table(Section $section, array $table, bool $closesDocument = false): void
     {
@@ -275,11 +275,14 @@ class DocxRenderer
         // landing on two different pages.
         $element->addRow(null, ['tblHeader' => true, 'cantSplit' => true]);
 
-        foreach ($table['headers'] as $header) {
+        // Só as colunas que o composer declarou numéricas se alinham à direita.
+        $numeric = $table['numeric'] ?? [];
+
+        foreach ($table['headers'] as $index => $header) {
             $element->addCell(null, ['bgColor' => 'F3F4F6'])
                 // `keepNext`: o cabeçalho nunca fica no fundo de uma página sem
                 // a primeira linha.
-                ->addText(htmlspecialchars($header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['bold' => true, 'size' => 9], ['keepNext' => true]);
+                ->addText(htmlspecialchars($header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['bold' => true, 'size' => 9], ['keepNext' => true] + (in_array($index, $numeric, true) ? ['alignment' => Jc::RIGHT] : []));
         }
 
         // As duas últimas linhas da última tabela seguem com a assinatura.
@@ -288,11 +291,11 @@ class DocxRenderer
         foreach ($table['rows'] as $rowIndex => $row) {
             $element->addRow(null, ['cantSplit' => true]);
 
-            foreach ($row as $cell) {
+            foreach ($row as $index => $cell) {
                 $element->addCell()->addText(
                     htmlspecialchars($cell, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
                     ['size' => 9],
-                    ['keepNext' => $rowIndex >= $firstClosingRow],
+                    ['keepNext' => $rowIndex >= $firstClosingRow] + (in_array($index, $numeric, true) ? ['alignment' => Jc::RIGHT] : []),
                 );
             }
         }

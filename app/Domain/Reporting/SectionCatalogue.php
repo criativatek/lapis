@@ -64,6 +64,36 @@ class SectionCatalogue
      *                    é a maneira de um bloco passar a concluir pelo outro, e os
      *                    textos são do professor sobre um aluno.
      *
+     *   students_requiring_attention (alunos que requerem acompanhamento particular)
+     *                    compõe «— <aluno>: <nota do professor>»: texto livre sobre um
+     *                    aluno concreto, ligado ao seu nome, que o próprio modelo cifra
+     *                    por ser sensível (`Report::casts()`). É a razão que já exclui
+     *                    `records_timeline`, com o nome colado à nota. A composição, a
+     *                    edição manual, a consulta e a exportação ficam intactas.
+     *
+     *   interventions_summary, student_records
+     *                    compõem, sem IA, contagens e rótulos de intervenções («foram
+     *                    registadas três intervenções dirigidas ao aluno», «intervenções
+     *                    de <tipo>», o título de uma medida destacada). Essas frases
+     *                    contam e nomeiam também as medidas que `MeasureDisclosure` retira
+     *                    de todos os contextos de IA, e o texto composto não distingue
+     *                    umas das outras: não há filtragem fiável do texto já composto,
+     *                    por isso a reescrita por IA fica desligada nestas duas secções
+     *                    (a edição manual é integral). Texto que o professor acrescente à
+     *                    mão nelas continua a ser dele; só deixa de poder ser reescrito.
+     *
+     *   class_records, records_summary, records_distribution
+     *                    compõem, sem IA, a contagem e a repartição dos registos do
+     *                    caderno por tipo, valência e mês: incluem as ocorrências
+     *                    disciplinares («18 ocorrências disciplinares envolvendo 7 alunos»)
+     *                    e os registos de apoio e de contacto, que nenhum contexto de IA
+     *                    pode conter nem contar. Os números seguem mascarados, mas a
+     *                    existência e o tipo não, e o texto composto não separa o que pode
+     *                    ser dito do que não pode: por isso a reescrita por IA fica
+     *                    desligada nestas três secções, enquanto não houver composição
+     *                    própria sem esses tipos. A composição convencional, a edição
+     *                    manual, a consulta e a exportação ficam intactas.
+     *
      *   synthesis_*      (a síntese de avaliação do acompanhamento, E13) — TODAS as
      *                    secções. Dados sobre um aluno acompanhado nunca chegam a
      *                    um motor de IA (D9), e cada frase é a composição
@@ -91,10 +121,16 @@ class SectionCatalogue
         SectionKey::RecordsScope,
         SectionKey::SchoolScope,
         SectionKey::RecordsTimeline,
+        SectionKey::StudentsRequiringAttention,
         SectionKey::ClassAttendance,
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,
         SectionKey::StudentMeasures,
+        SectionKey::InterventionsSummary,
+        SectionKey::StudentRecords,
+        SectionKey::ClassRecords,
+        SectionKey::RecordsSummary,
+        SectionKey::RecordsDistribution,
         SectionKey::SynthesisScope,
         SectionKey::SynthesisInterventions,
         SectionKey::SynthesisActivities,
@@ -112,10 +148,34 @@ class SectionCatalogue
         SectionKey::HandoverNote,
     ];
 
+    /**
+     * NOT REWRITABLE IN ONE TYPE OF REPORT ONLY — a block of its own, apart
+     * from `NOT_REWRITABLE` (which holds in every report).
+     *
+     *   student / behaviour_attitude (comportamento e atitude, relatório individual)
+     *                    é um juízo sobre a conduta de UM aluno concreto, com a
+     *                    observação livre do professor (decisão do responsável,
+     *                    22/12/2026). No relatório de turma a mesma secção descreve
+     *                    a turma e continua reescrevível. A composição, a consulta,
+     *                    a edição manual, a impressão e a exportação ficam intactas.
+     *
+     * @var array<string, list<SectionKey>> report type value => keys
+     */
+    protected const NOT_REWRITABLE_IN = [
+        'student' => [SectionKey::BehaviourAttitude],
+    ];
+
     /** Whether the writing assistant may be offered for this section at all. */
     public static function isRewritable(SectionKey $key): bool
     {
         return ! in_array($key, self::NOT_REWRITABLE, strict: true);
+    }
+
+    /** Whether the writing assistant may be offered for this section in a report of this type. */
+    public static function isRewritableIn(ReportType $type, SectionKey $key): bool
+    {
+        return self::isRewritable($key)
+            && ! in_array($key, self::NOT_REWRITABLE_IN[$type->value] ?? [], strict: true);
     }
 
     /**
@@ -129,7 +189,7 @@ class SectionCatalogue
             fn (SectionDefinition $definition): string => $definition->key->value,
             array_filter(
                 self::for($type),
-                fn (SectionDefinition $definition): bool => self::isRewritable($definition->key),
+                fn (SectionDefinition $definition): bool => self::isRewritableIn($type, $definition->key),
             ),
         ));
     }

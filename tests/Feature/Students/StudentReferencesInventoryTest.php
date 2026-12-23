@@ -4,7 +4,6 @@ namespace Tests\Feature\Students;
 
 use App\Support\Students\StudentReferences;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -29,11 +28,7 @@ class StudentReferencesInventoryTest extends TestCase
     {
         $found = [];
 
-        // Só as tabelas desta base de dados: num servidor MySQL com várias bases,
-        // `getTables()` sem schema também lista as das outras.
-        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
-
-        foreach (Schema::getTables($schema) as $table) {
+        foreach (Schema::getTables($this->currentSchema()) as $table) {
             $name = $table['name'];
 
             foreach (Schema::getForeignKeys($name) as $key) {

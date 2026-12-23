@@ -9,6 +9,7 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Assessment\Ai\ClassAnalyst;
+use App\Services\Assessment\Ai\ResultsAnalyst;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Assessment\AssessmentCutoff;
 use Illuminate\Http\RedirectResponse;
@@ -59,12 +60,16 @@ class ClassStatisticsAnalysisController extends Controller
 
         $statistics = $this->statistics->for($class, $period, AssessmentCutoff::on($validated['ate'] ?? null));
 
-        // A year with no results anywhere has no period to read and nothing to
-        // interpret. Told plainly rather than sent to an engine that would
-        // have to invent something to say.
-        if (($statistics['selected_period'] ?? null) === null
-            || (int) ($statistics['summary']['students_with_result'] ?? 0) === 0) {
-            return $this->failed('Ainda não há resultados registados suficientes para uma análise neste período.');
+        // Too little to read — no period, or fewer students with a result than
+        // the floor both class readings share (`ClassAnalyst::hasEnoughEvidence`).
+        // Told plainly rather than sent to an engine that would have to invent
+        // something to say, or describe one child through the class average.
+        if (! $this->analyst->hasEnoughEvidence($statistics)) {
+            return $this->failed(
+                'Ainda não há resultados suficientes neste período para uma análise — são necessários pelo menos '
+                .ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT.' alunos com resultado.',
+                retryable: false,
+            );
         }
 
         try {

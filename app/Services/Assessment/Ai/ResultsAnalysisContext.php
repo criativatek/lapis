@@ -3,7 +3,9 @@
 namespace App\Services\Assessment\Ai;
 
 use App\Support\Privacy\AiContext;
+use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SubjectLabels;
 use Illuminate\Contracts\Support\Arrayable;
 
 /**
@@ -91,7 +93,7 @@ final class ResultsAnalysisContext
         $schoolClass = is_array($payload['schoolClass'] ?? null) ? $payload['schoolClass'] : [];
 
         $context
-            ->add('Disciplina', $subject)
+            ->add('Disciplina', SubjectLabels::forAi($subject))
             ->add('Ano de escolaridade', $gradeLevel)
             ->add('Período em análise', self::selectedPeriodLabel($payload))
             ->add('Escala', self::nullableScalar($schoolClass['scale_name'] ?? null))
@@ -122,7 +124,7 @@ final class ResultsAnalysisContext
     {
         $names = [];
 
-        foreach (self::listOf($payload['domains'] ?? null) as $domain) {
+        foreach (DomainLabels::inStableOrder(self::listOf($payload['domains'] ?? null), 'id') as $domain) {
             $name = self::nullableScalar($domain['name'] ?? null);
 
             if ($name !== null && $name !== '—') {
@@ -131,7 +133,8 @@ final class ResultsAnalysisContext
         }
 
         if ($names !== []) {
-            $context->addList('Domínios avaliados', $names);
+            $labels = DomainLabels::forNames($names);
+            $context->addList('Domínios avaliados', array_map(fn (string $name): string => $labels->label($name), $names));
         }
     }
 
@@ -281,7 +284,7 @@ final class ResultsAnalysisContext
     {
         $names = [];
 
-        foreach (self::listOf($payload['domains'] ?? null) as $domain) {
+        foreach (DomainLabels::inStableOrder(self::listOf($payload['domains'] ?? null), 'id') as $domain) {
             $id = $domain['id'] ?? null;
             $name = self::nullableScalar($domain['name'] ?? null);
 
@@ -290,7 +293,10 @@ final class ResultsAnalysisContext
             }
         }
 
-        return $names;
+        // The same references as the «Domínios avaliados» list (same order).
+        $labels = DomainLabels::forNames(array_filter($names, fn (string $name): bool => $name !== '—'));
+
+        return array_map(fn (string $name): string => $name === '—' ? $name : $labels->label($name), $names);
     }
 
     /**

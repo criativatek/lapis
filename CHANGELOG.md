@@ -25,6 +25,140 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.3] — 2026-12-23
+
+> **Só infraestrutura de CI (#388).** Sem alterações à aplicação, sem migrações e sem publicação necessária.
+
+### Infraestrutura (CI)
+- **PHPUnit em 4 processos (paratest).** Os três testes que escrevem com nome fixo na árvore do repositório
+  (BuildPackage, ReleaseCheck, SsrBundleFreshness) correm à parte, em série. Os dois grupos são complementares e correm
+  os mesmos 12 355 testes, com o mesmo estado um a um, comparado por JUnit.
+- **Job `static` sem base de dados:** ESLint, vue-tsc, Pint, Larastan e, pela primeira vez, o **Vitest**. O job `ci`
+  mantém o MySQL 9.7, as suites scratch, o `migrate:fresh` e o rollback.
+- **`concurrency`:** fora da main, uma execução nova da mesma PR cancela a anterior. Na main, nada é cancelado.
+- **Testes:** `TestCase::currentSchema()` limita o `Schema::getTables()` à base da própria ligação. No MySQL, sem
+  schema, percorria todas as bases do servidor e bloqueava no DDL dos outros processos. Nenhuma asserção mudou.
+  Os testes MySQL de Support e Vouchers passam a ter bases scratch próprias.
+- **Duração medida:** cerca de 35 a 44 min, contra uma mediana de 81 min. Custo: 0 €.
+
+## [0.330.2] — 2026-12-23
+
+> **Follow-up da 0.330.1, privacidade da IA (#392).** Sete achados baixos da revisão independente. A IA continua
+> suspensa em produção. Não mudam o modelo, as credenciais, os fornecedores, a configuração comercial nem a ativação.
+> Sem migrações.
+
+### Alterado
+- **Estatística:** o painel só oferece «Analisar com IA» com pelo menos 3 alunos com resultado. Usa a mesma regra e o
+  mesmo universo do servidor, que continua a recusar. Abaixo do mínimo, o painel explica porquê.
+- **Reescrita de relatórios:** os nomes livres de domínio e de disciplina são reconhecidos com quaisquer maiúsculas e
+  espaçamento, e voltam como foram escritos. Os caracteres especiais são tratados literalmente, e uma palavra maior
+  que contenha o nome não é tocada.
+- **Backoffice:** uma frase explica que o modelo se confirma ao guardar o pedido que liga a IA. O fornecedor só é
+  consultado num pedido sem nenhum outro erro de validação.
+- **Registo:** uma recusa pelo interruptor ou pela falta de motor no envio fica registada como bloqueada, só para
+  pedidos de professores, e não conta como consumo.
+
+### Corrigido
+- Carácter inválido (byte não UTF-8) num comentário de `AiModelCatalog`.
+
+## [0.330.1] — 2026-12-23
+
+> **Versão corretiva de privacidade da IA: reúne as PRs #374, #377, #378 e #380 numa só versão.** A IA continua
+> suspensa em produção. Nada aqui a reativa, nem muda o modelo, as credenciais, os fornecedores ou a configuração
+> comercial. Sem migrações.
+
+### Segurança
+- **Interruptor global (#374).** Com a IA desligada, o catálogo de modelos deixa de consultar o fornecedor e mostra a
+  lista guardada, marcada como suspensa. «Atualizar lista» fica desativado no backoffice, com a explicação. O gateway
+  volta a perguntar ao `AiExternalCommunication` antes de cada envio. Esta segunda barreira fecha o caminho do
+  `askCandidate()`. A única exceção é o pedido que liga a IA, que precisa de confirmar o modelo.
+  `GlobalAiSwitchContainmentTest`: 20 testes, sem rede.
+- **Sem `subject_hash` nos novos eventos de utilização (#377).** `AiAsk` deixa de ter o campo e os sete percursos
+  deixam de o calcular. A coluna fica, com os valores históricos e a retenção intactos.
+
+### Alterado
+- **Quatro lacunas depois da 0.329.0 (#378):**
+  - «Alunos que requerem acompanhamento particular» deixa de ser reescrevível.
+  - Regra única `SubjectLabels`: só as designações da lista seguem para a IA; um nome livre não segue.
+  - Na reescrita de relatórios, os nomes livres de domínio e de disciplina seguem como marcadores e voltam intactos.
+  - Mínimo de três alunos com resultado nas duas análises de turma, verificado no serviço.
+- **Relatório individual e textos (#380):**
+  - «Comportamento e atitude» deixa de ser reescrevível só no relatório individual (`SectionCatalogue::NOT_REWRITABLE_IN`).
+  - Os avisos deixam de prometer que a informação sensível «não é enviada»: dizem que o texto é verificado e que a
+    verificação não reconhece todas as formulações.
+  - A síntese de acompanhamento diz «A informação disponível para esta análise é insuficiente.».
+  - A ajuda e o contrato técnico foram atualizados.
+- A composição, a edição manual, a consulta, a impressão e a exportação dos relatórios não mudam.
+
+## [0.330.0] — 2026-12-22
+
+> **A assiduidade do relatório individual passa a dizer só as faltas.**
+
+### Alterado
+- **Uma frase, em três estados:** «O aluno registou N faltas durante o período em análise.» (também «uma falta» e «não
+  registou faltas»); quando há aulas lecionadas sem registo de assiduidade, «Constam N faltas nos registos de assiduidade
+  disponíveis. Existem K aulas lecionadas sem registo de assiduidade, pelo que o total de faltas pode estar incompleto.»; sem
+  nenhum registo, «Não existem registos de assiduidade para o período em análise.». Deixam de aparecer o total de
+  presenças e o número de aulas.
+- **Tabela:** só «Data» e «Faltas», por ordem cronológica, uma linha por data, com as faltas alinhadas à direita no
+  ecrã, na impressão, no PDF e no Word. A soma é o total da frase. Sem faltas não há tabela.
+- **Relatórios já gravados:** os rascunhos e os relatórios novos usam o modelo atual. Os relatórios finalizados e
+  assinados mantêm-se tal como foram gravados, com o texto e a tabela de então, no ecrã, na impressão, no PDF e no Word;
+  nada do que está gravado é reescrito. Um texto escrito pelo professor mantém-se tal como está.
+
+### Corrigido
+- No ecrã e na impressão, as datas do detalhe das aulas e da cronologia de registos aparecem em formato português.
+
+Sem migrações. A assiduidade registada, as regras de contagem e a avaliação não mudam.
+
+## [0.329.0] — 2026-12-22
+
+> **Os contextos enviados à IA deixam de depender de medidas educativas reservadas.**
+
+### Alterado
+- **Síntese de acompanhamento e sugestão de estratégias:** as intervenções de categoria reservada, incluindo as medidas
+  de turma, deixam de influenciar o que é enviado. Já não há linhas «não designado», frase de contagem, totais nem
+  revisões pendentes que as contem. Os totais e a revisão pendente passam a ser calculados só sobre o que pode ser
+  enviado, antes de limitar o número de linhas. Um aluno só com intervenções reservadas gera o mesmo pedido que um aluno
+  sem intervenções.
+- **Pontos positivos e alertas enviados à IA:** passam a ter uma versão própria, sem o título da intervenção e sem a
+  contagem e a severidade das ocorrências disciplinares nem o comportamento meritório. O painel e os documentos do
+  professor mostram o mesmo que antes.
+- **Reescrita de relatórios:** deixa de estar disponível nas secções «Estratégias e medidas implementadas» (relatório de
+  turma) e «Registos e intervenções» (relatório individual), porque o texto que compõem conta e nomeia medidas, e nas
+  secções «Registos do período» (turma), «Síntese» e «Distribuição por categoria» (relatório de registos), porque incluem
+  ocorrências disciplinares, apoios e contactos. A composição, a consulta, a edição manual e a exportação destas secções
+  mantêm-se integrais; nas restantes secções nada muda.
+- **Nomes de domínio:** nos contextos enviados à IA, um domínio cujo nome não seja uma designação curricular normalizada
+  segue como referência neutra («Domínio 1», «Domínio 2»…), numa ordem que não depende do nome. Deixa de existir a
+  substituição «domínio sem designação enviada». O professor continua a ver os nomes reais em toda a aplicação.
+- **Evidência mínima da síntese de acompanhamento:** passa a contar só a informação que pode ser enviada, para que a
+  possibilidade de pedir a síntese não revele a existência de informação reservada.
+- **Instruções à IA:** retiram a referência a omissões intencionais; as versões dos dois prompts sobem.
+- **Auditoria local da sugestão de estratégias:** deixa de gravar a contagem de estratégias retidas. Os registos já
+  gravados não se alteram.
+
+> Publicada a 2026-12-22 diretamente sobre a 0.327.0, incluindo as alterações da 0.328.0. Sem migrações. A IA continuou
+> suspensa em produção durante e depois da publicação. Estas alterações técnicas não constituem validação jurídica da
+> utilização da IA.
+
+## [0.328.0] — 2026-12-22
+
+> **Ficheiros da Pauta mais fáceis de ler e de trabalhar: datas em português e o «Valor na escala» como número do Excel.**
+
+### Alterado
+- **Pauta guardada (CSV e Excel):** «Data de referência» passa a `15/12/2026` (antes `2026-12-15`) e «Pauta guardada em»
+  passa a `16/12/2026, 10:30`, na hora de Portugal (antes `2026-12-16T10:30:00+00:00`). Continuam a ser texto informativo.
+- **Excel da Pauta atual, da Pauta guardada e do pacote de reunião:** o «Valor na escala» deixa de ser texto e passa a ser
+  um número do Excel com três casas decimais, mostrado com o separador das definições regionais (`4,000` em português).
+  Pode ordenar-se, filtrar-se e usar-se em fórmulas. É o número guardado, sem arredondamento: o formato só muda a
+  forma de mostrar. Sem valor, a célula fica vazia, nunca zero; um zero guardado é zero; um valor que não seja número
+  continua texto.
+- Continuam como estavam: as percentagens (números), os níveis, menções e decisões (texto) e o CSV da Pauta atual (o
+  formato português já usava vírgula; o convencional continua com ponto).
+- Uma pauta guardada antes desta versão mantém a sua fotografia intacta; uma nova descarga escreve-a com esta
+  apresentação. O motor de avaliação, os valores guardados e a exportação para o Inovar não mudam; nada é recalculado.
+
 ## [0.327.0] — 2026-12-22
 
 > **O Quadro Síntese mostra a decisão do professor por domínio e diz quando a exportação para o Inovar foi feita.**
