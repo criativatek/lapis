@@ -108,7 +108,7 @@ const stateBadgeClass: Record<string, string> = {
         <div>
             <p class="text-sm text-muted-foreground">Avaliação</p>
             <Heading :title="instrument.title" />
-            <Link href="/assessments" class="text-sm text-muted-foreground hover:underline">← Todas as grelhas</Link>
+            <Link href="/assessments" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline md:min-h-0">← Todas as grelhas</Link>
         </div>
 
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -199,7 +199,7 @@ const stateBadgeClass: Record<string, string> = {
                         </td>
                         <td class="px-4 py-3 text-muted-foreground tabular-nums">{{ resultLabelFor(student) }}</td>
                         <td class="px-4 py-3 text-right">
-                            <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="text-sm text-primary hover:underline">{{ student.action_label }}</Link>
+                            <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>
                         </td>
                     </tr>
             </template>

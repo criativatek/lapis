@@ -355,7 +355,7 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                             </div>
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <Link v-if="assessment.action_label" :href="assessment.status === 'draft' ? `/instruments/${assessment.ulid}/edit` : `/assessments/${assessment.ulid}`" class="text-sm font-medium text-primary hover:underline">{{ assessment.action_label }}</Link>
+                            <Link v-if="assessment.action_label" :href="assessment.status === 'draft' ? `/instruments/${assessment.ulid}/edit` : `/assessments/${assessment.ulid}`" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0">{{ assessment.action_label }}</Link>
                             <span v-else class="text-xs text-muted-foreground">Rascunho</span>
                         </td>
                     </tr>
