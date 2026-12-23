@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.5] — 2026-12-23
+
+> **Criar um elemento de avaliação quando falta o perfil (#390, F1 da experiência inicial).** Sem migrações.
+
+### Alterado
+- **Perfil em falta resolvido no próprio contexto.** No formulário de um elemento novo, e nas faixas da Pauta, dos
+  Resultados e das Classificações, o professor vê o que falta e o que pode fazer: associar o perfil compatível com
+  um clique, tornar disponível um rascunho do mesmo ano e da mesma disciplina, ou criar um perfil. O coprofessor e o
+  observador veem quem pode associar e não recebem ações que não podem executar.
+- **Nada se perde.** O que já estava escrito no formulário fica guardado no separador e é retomado no regresso,
+  com uma faixa que nomeia o destino. Se não for possível guardá-lo, o aviso de saída mantém-se. O rascunho e a
+  tarefa ficam associados ao utilizador e à organização, e são apagados ao terminar sessão.
+- Uma turma arquivada tem mensagem própria, sem ações.
+- Não mudam as regras de avaliação, os perfis, os planos nem a IA. A rota nova é só de leitura e exige o acesso à
+  turma.
+
 ## [0.330.4] — 2026-12-23
 
 > **Anos letivos: sem turmas novas em anos fechados (#391).** Sem migrações.
