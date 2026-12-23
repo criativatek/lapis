@@ -16,7 +16,8 @@ use Illuminate\Contracts\Validation\ValidationRule;
  * já não o pode receber.
  *
  * O ÂMBITO É DE PROPÓSITO ESTREITO:
- *  - só a criação HTTP (`ClassRequest`, na rota de criação). Editar uma turma que
+ *  - só a criação HTTP (`ClassRequest`, na rota de criação, e o bloco das turmas
+ *    de «Preparar o ano letivo», que usa `refusalFor()`). Editar uma turma que
  *    já existe num ano encerrado não passa por aqui;
  *  - nada em modelo, observer ou evento: a importação e o restauro de cópias
  *    (`BuildImportPlan`, `ExecuteDataImport`) recriam turmas de anos encerrados
@@ -32,12 +33,27 @@ class AcademicYearAcceptsNewClasses implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         $year = AcademicYear::query()->whereKey($value)->first();
+        $refusal = $year instanceof AcademicYear ? self::refusalFor($year) : null;
 
-        if ($year instanceof AcademicYear && ! $year->isEditable()) {
-            $fail(__('O ano letivo :label já está :status e não recebe turmas novas. Escolha o ano letivo ativo (ou um em rascunho) para criar a turma.', [
-                'label' => $year->label,
-                'status' => mb_strtolower($year->status->label()),
-            ]));
+        if ($refusal !== null) {
+            $fail($refusal);
         }
+    }
+
+    /**
+     * A recusa para um ano já resolvido, ou null se o ano recebe turmas novas. É a
+     * mesma frase em todos os caminhos HTTP que criam turmas: «Nova turma» e o bloco
+     * das turmas de «Preparar o ano letivo».
+     */
+    public static function refusalFor(AcademicYear $year): ?string
+    {
+        if ($year->isEditable()) {
+            return null;
+        }
+
+        return __('O ano letivo :label já está :status e não recebe turmas novas. Escolha o ano letivo ativo (ou um em rascunho) para criar a turma.', [
+            'label' => $year->label,
+            'status' => mb_strtolower($year->status->label()),
+        ]);
     }
 }

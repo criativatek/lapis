@@ -132,6 +132,24 @@ class ClassInClosedYearTest extends TestCase
     }
 
     #[Test]
+    public function the_creation_form_says_when_every_year_is_closed(): void
+    {
+        $this->actingAs($this->user)->get('/classes/create')->assertInertia(
+            fn (Assert $page) => $page->where('academicYears', [])->where('hasClosedYears', false),
+        );
+
+        $organization = $this->user->personalOrganization();
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization): void {
+            AcademicYear::factory()->recycle($organization)->create(['label' => '2023/2024', 'starts_on' => '2023-09-01', 'ends_on' => '2024-08-31', 'status' => AcademicYearStatus::Archived]);
+            AcademicYear::factory()->recycle($organization)->create(['label' => '2024/2025', 'starts_on' => '2024-09-01', 'ends_on' => '2025-08-31', 'status' => AcademicYearStatus::Closed]);
+        });
+
+        $this->actingAs($this->user)->get('/classes/create')->assertInertia(
+            fn (Assert $page) => $page->where('academicYears', [])->where('hasClosedYears', true),
+        );
+    }
+
+    #[Test]
     #[DataProvider('closedStatusesOnly')]
     public function an_existing_class_in_a_closed_year_is_still_edited_as_before(AcademicYearStatus $status): void
     {
