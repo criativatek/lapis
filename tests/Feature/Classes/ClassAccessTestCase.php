@@ -215,7 +215,7 @@ Ana;1
         $ignored = '/^(sessions|cache|cache_locks|jobs|job_batches|failed_jobs|migrations|usage_.*|audit_.*|password_reset_tokens)$/';
         $snapshot = [];
 
-        foreach (Schema::getTableListing(null, false) as $table) {
+        foreach (Schema::getTableListing($this->currentSchema(), false) as $table) {
             $table = (string) preg_replace('/^.*\./', '', $table);
 
             if (preg_match($ignored, $table) === 1 || ! Schema::hasColumn($table, 'id')) {

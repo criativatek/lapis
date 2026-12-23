@@ -3,6 +3,7 @@
 namespace Tests\Feature\Release;
 
 use App\Support\Release\BuildStamp;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -19,6 +20,7 @@ use Tests\TestCase;
  * Each test builds a real archive and reads it back, rather than inspecting the
  * list the command intended to write. The intention was never the problem.
  */
+#[Group('serial')]
 class BuildPackageCommandTest extends TestCase
 {
     protected string $output = 'storage/framework/testing/package-test.tgz';

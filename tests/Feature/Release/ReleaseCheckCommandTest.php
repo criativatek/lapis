@@ -3,6 +3,7 @@
 namespace Tests\Feature\Release;
 
 use App\Support\Release\BuildStamp;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -15,6 +16,7 @@ use Tests\TestCase;
  * wrong commit, and — the one that caused this whole mechanism — no evidence at
  * all, which must be reported as a failure rather than waved through.
  */
+#[Group('serial')]
 class ReleaseCheckCommandTest extends TestCase
 {
     protected function tearDown(): void

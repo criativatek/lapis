@@ -119,7 +119,7 @@ class SubjectTest extends TestCase
         // Em MySQL, `getTables()` pode devolver a mesma tabela mais do que uma
         // vez (uma por schema visível) — normaliza-se o nome e deduplica-se
         // antes de comparar.
-        $tables = collect($schema->getTables())->pluck('name')
+        $tables = collect($schema->getTables($this->currentSchema()))->pluck('name')
             ->map(fn (string $table): string => strtolower((string) last(explode('.', $table))))
             ->filter(fn (string $table): bool => collect($schema->getForeignKeys($table))
                 ->contains(fn (array $key): bool => strtolower((string) last(explode('.', $key['foreign_table']))) === 'subjects'))
