@@ -224,6 +224,8 @@ Uma linha `present` cuja aula (no próprio backup, ou já na base de dados
 para uma aula `existing`) ainda não tem `attendance_recorded_at` também é
 `invalid` — nunca escrita como facto de uma consolidação que não aconteceu.
 
+**Dados escolares nunca entram no Ensino Superior (O1, esquema 56, vale para qualquer ficheiro).** Uma linha de modelo escolar (registos, medidas, elementos de avaliação e cotações, classificações, autoavaliações, intercalares, Pautas e momentos, relatórios, aulas e assiduidade, caderno da turma, acompanhamento dos registos, comentários, pedidos de colaboração) cuja turma, inscrição ou ano de destino é do Ensino Superior fica `invalid` na pré-visualização, com a razão «Esta turma é uma unidade curricular do Ensino Superior…» ou «Este ano letivo é do Ensino Superior…» (períodos, perfis e relatórios sem turma). Decide-se pelo NÍVEL do ano de destino — o que a conta já tem manda; uma turma nova vai para o ano do ficheiro — e não pelo regime: uma turma sem regime levada para um ano do superior por um `academic_year_ulid` adulterado também não recebe dados escolares. As referências só opcionais (outras atividades, as suas sessões, o contexto da caderneta) ficam sem a unidade. O regime, as notas, as melhorias, as tentativas e o histórico do superior continuam a restaurar na unidade. À escrita, `AssertNoSchoolDataInHigherEducation` relê o nível real de cada destino antes de qualquer escritor escolar e, se uma linha `new` cair no superior, o restauro falha e nada é gravado (o par de `WriteHigherEducation::assertHigherEducationClass()`).
+
 ### Uma referência opcional malformada nunca vira `null`
 
 `class_group_ulid` (em `recurring_lesson_slots`, `cancelled_lesson_occurrences`,

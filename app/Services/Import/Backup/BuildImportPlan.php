@@ -143,6 +143,19 @@ class BuildImportPlan
         $academicYears = $this->classifyAcademicYears($canonical['academic_years'] ?? [], $academicYearLabels, $destination, (int) ($canonical['schema_version'] ?? 0));
         $subjects = $this->classifySubjects($canonical['subjects'] ?? [], $subjectNames, $destination);
 
+        // O1 — o sentido inverso da separação entre regimes: os dados de modelo ESCOLAR nunca entram num ano
+        // nem numa unidade curricular do Ensino Superior. Decide-se pelo NÍVEL do ano de destino (o que já existe
+        // na conta manda; um ano novo, o do ficheiro), nunca pelo regime da turma: uma turma sem regime levada
+        // para um ano do superior por um `academic_year_ulid` adulterado também é uma unidade do superior.
+        // Os planos escolares veem esses anos, turmas e inscrições como recusados; o do superior vê-os tal como são.
+        $higherYearIds = array_flip(AcademicYear::query()->where('organization_id', $destination->getKey())->forHigherEducation()->pluck('id')->all());
+        $isHigherYear = fn (?array $year): bool => $year !== null && (($year['existing_id'] ?? null) !== null
+            ? isset($higherYearIds[(int) $year['existing_id']])
+            : ($year['level'] ?? 'school') === 'higher');
+        $schoolYearsByLabel = $academicYears['byLabel']->map(fn (array $year): array => $isHigherYear($year)
+            ? ['ulid' => $year['ulid'] ?? null, 'label' => $year['label'], 'classification' => 'invalid', 'level' => 'higher', 'reason' => $this->higherEducationYearReason()]
+            : $year);
+
         $structure = $this->structurePlan->build(
             $canonical['academic_periods'] ?? [],
             $canonical['scales'] ?? [],
@@ -153,7 +166,7 @@ class BuildImportPlan
             $canonical['profile_version_domains'] ?? [],
             $canonical['profile_version_periods'] ?? [],
             $destination,
-            $academicYears['byLabel'],
+            $schoolYearsByLabel,
             $subjects['byName'],
             $actor,
             $recover['assessment_profiles'] ?? [],
@@ -198,6 +211,13 @@ class BuildImportPlan
         // already there: the history comes back, the state does not move. Only the
         // collaborators see this view; `rows['enrollments']` keeps the real classification.
         $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')->map($this->asExisting(...));
+
+        // O1: as unidades do superior (e as suas inscrições), recusadas a todos os planos escolares.
+        [$unitClassUlids, $unitEnrollmentUlids] = $this->higherEducationUnits($classRows, $enrollmentRows, $academicYears['byLabel'], $isHigherYear, $destination);
+        $higherEducationClassesByUlid = $classesByUlid;
+        $higherEducationEnrollmentsByUlid = $enrollmentsByUlid;
+        $classesByUlid = $classesByUlid->map(fn (array $row, string $ulid): array => isset($unitClassUlids[$ulid]) ? $this->refusedForUnit($row) : $row);
+        $enrollmentsByUlid = $enrollmentsByUlid->map(fn (array $row, string $ulid): array => isset($unitEnrollmentUlids[$ulid]) ? $this->refusedForUnit($row) : $row);
 
         // Schema v14 — needs only the classes, and decides its own author
         // gate before looking at anything in the destination.
@@ -265,7 +285,7 @@ class BuildImportPlan
             $enrollmentsByUlid,
             $structure['periodsByUlid'],
             $structure['domainsByUlid'],
-            $academicYears['byLabel'],
+            $schoolYearsByLabel,
             $recover['evidence_records'] ?? [],
             $recover['interventions'] ?? [],
             array_values(array_filter(array_column($canonical['assessment_moments'] ?? [], 'ulid'), 'is_string')),
@@ -318,7 +338,7 @@ class BuildImportPlan
         // Schema v55 (ensino superior, experimental) — the regime, components, scores, improvements
         // and exam attempts of the higher education units: needs the classes and the enrolments
         // classified above. Never asks for the capability: revoking it closes the area, not the data.
-        $higherEducation = $this->higherEducationPlan->build($canonical, $destination, $actor, $classesByUlid, $enrollmentsByUlid);
+        $higherEducation = $this->higherEducationPlan->build($canonical, $destination, $actor, $higherEducationClassesByUlid, $higherEducationEnrollmentsByUlid);
 
         // Schema v53 (E17, P2) — the reading anchors of the measures: needs the measures, the moments
         // and the domains classified above, and the enrolments whose values it carries.
@@ -467,6 +487,7 @@ class BuildImportPlan
             $recordFollowups['rows'],
         );
 
+        $rows = $this->explainHigherEducationRefusals($rows, $canonical, $unitClassUlids, $unitEnrollmentUlids, $academicYears['byLabel'], $isHigherYear);
         $rows = $this->markHistoryRecovered($this->markRecoveredAndChanged($rows), $enrollmentsIn);
 
         // Computed BEFORE the validation issues join the rows: the executor never
@@ -521,6 +542,114 @@ class BuildImportPlan
             'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [],
             'fingerprint' => $fingerprint,
         ];
+    }
+
+    /**
+     * O1 — as turmas que, no destino, são unidades curriculares do Ensino Superior, e as inscrições nelas.
+     *
+     * Pelo nível do ano: uma turma que já existe na conta (pelo ulid ou pela chave de negócio) é o que lá está;
+     * uma turma nova é o ano do ficheiro para onde vai. Uma inscrição que já existe é a da turma onde está.
+     *
+     * @param  array<int, array<string, mixed>>  $classRows
+     * @param  array<int, array<string, mixed>>  $enrollmentRows
+     * @param  Collection<string, array<string, mixed>>  $academicYearsByLabel
+     * @param  callable(array<string, mixed>|null): bool  $isHigherYear
+     * @return array{array<string, true>, array<string, true>}
+     */
+    private function higherEducationUnits(array $classRows, array $enrollmentRows, Collection $academicYearsByLabel, callable $isHigherYear, Organization $destination): array
+    {
+        $existingClassIds = collect($classRows)->pluck('existing_id')->filter()->all();
+        $higherClassIds = $existingClassIds === [] ? [] : array_flip(SchoolClass::query()->where('organization_id', $destination->getKey())
+            ->whereIn('id', $existingClassIds)
+            ->whereIn('academic_year_id', AcademicYear::query()->forHigherEducation()->select('academic_years.id'))
+            ->pluck('id')->all());
+        $units = [];
+
+        foreach ($classRows as $row) {
+            $existingId = $row['existing_id'] ?? null;
+            $isUnit = $existingId !== null
+                ? isset($higherClassIds[(int) $existingId])
+                : $row['classification'] === 'new' && $isHigherYear(is_string($row['academic_year_ulid'] ?? null) ? $academicYearsByLabel->get('ulid:'.$row['academic_year_ulid']) : null);
+
+            if ($isUnit) {
+                $units[(string) $row['ulid']] = true;
+            }
+        }
+
+        $existingEnrollmentIds = collect($enrollmentRows)->pluck('existing_id')->filter()->all();
+        $unitEnrollmentIds = $existingEnrollmentIds === [] ? [] : array_flip(Enrollment::query()->where('organization_id', $destination->getKey())
+            ->whereIn('id', $existingEnrollmentIds)
+            ->whereIn('class_id', SchoolClass::query()->whereIn('academic_year_id', AcademicYear::query()->forHigherEducation()->select('academic_years.id'))->select('classes.id'))
+            ->pluck('id')->all());
+        $unitEnrollments = [];
+
+        foreach ($enrollmentRows as $row) {
+            $existingId = $row['existing_id'] ?? null;
+            $isUnit = $existingId !== null
+                ? isset($unitEnrollmentIds[(int) $existingId])
+                : isset($units[(string) ($row['class_ulid'] ?? '')]);
+
+            if ($isUnit) {
+                $unitEnrollments[(string) $row['ulid']] = true;
+            }
+        }
+
+        return [$units, $unitEnrollments];
+    }
+
+    /**
+     * How a school plan sees a unit (or an enrolment in one): refused, with the reason, so every row that
+     * hangs from it is refused too and nothing is written.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function refusedForUnit(array $row): array
+    {
+        return ['ulid' => $row['ulid'] ?? null, 'label' => $row['label'] ?? null, 'classification' => 'invalid', 'higher_education_unit' => true, 'reason' => $this->higherEducationUnitReason()];
+    }
+
+    /**
+     * Each school row refused because it points straight at a unit (by its class or its enrolment) or at a
+     * higher education year says so — one reason, in one place, instead of each plan's generic «a turma não
+     * pode ser restaurada». The rows that only hang from such a row keep their own reason, which names it.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<string, mixed>  $canonical
+     * @param  array<string, true>  $unitClassUlids
+     * @param  array<string, true>  $unitEnrollmentUlids
+     * @param  Collection<string, array<string, mixed>>  $academicYearsByLabel
+     * @param  callable(array<string, mixed>|null): bool  $isHigherYear
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function explainHigherEducationRefusals(array $rows, array $canonical, array $unitClassUlids, array $unitEnrollmentUlids, Collection $academicYearsByLabel, callable $isHigherYear): array
+    {
+        $notSchool = ['academic_years', 'subjects', 'classes', 'students', 'enrollments'];
+        $yearDomains = ['academic_periods', 'assessment_profiles', 'reports'];
+
+        foreach ($rows as $domain => $domainRows) {
+            if (in_array($domain, $notSchool, true) || str_starts_with($domain, 'higher_education_') || ! is_array($canonical[$domain] ?? null)) {
+                continue;
+            }
+
+            $sourceByUlid = collect($canonical[$domain])->filter(fn (mixed $row): bool => is_array($row) && is_string($row['ulid'] ?? null))->keyBy('ulid');
+
+            foreach ($domainRows as $index => $row) {
+                $source = is_string($row['ulid'] ?? null) && $row['classification'] === 'invalid' ? $sourceByUlid->get($row['ulid']) : null;
+
+                if ($source === null) {
+                    continue;
+                }
+
+                if (isset($unitClassUlids[(string) ($source['class_ulid'] ?? '')]) || isset($unitEnrollmentUlids[(string) ($source['enrollment_ulid'] ?? '')])) {
+                    $rows[$domain][$index]['reason'] = $this->higherEducationUnitReason();
+                } elseif (in_array($domain, $yearDomains, true) && YearReference::key($source) !== null && $isHigherYear(YearReference::find($academicYearsByLabel, $source))) {
+                    $rows[$domain][$index]['reason'] = $this->higherEducationYearReason();
+                }
+            }
+        }
+
+        return $rows;
     }
 
     /**
