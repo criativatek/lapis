@@ -1,4 +1,5 @@
 ai.available
+ai.has_enough_evidence
 ai.reason
 aiAnalysis
 aiAnalysisError

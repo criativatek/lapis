@@ -315,6 +315,22 @@ class AdminAiModelCatalogTest extends TestCase
     // ------------------------------------------------------------- validation
 
     #[Test]
+    public function an_enabling_request_with_another_validation_error_does_not_consult_the_vendor(): void
+    {
+        $this->storeCredential();
+        PlatformSetting::current()->forceFill(['ai_enabled' => false])->save();
+        $this->anthropic->append($this->claudeCatalogue());
+
+        $this->save(['ai_model' => 'claude-sonnet-5-5', 'ai_timeout_seconds' => 0])
+            ->assertSessionHasErrors('ai_timeout_seconds')
+            ->assertSessionDoesntHaveErrors('ai_model');
+
+        $this->assertNull($this->anthropic->getLastRequest(), 'nada é perguntado ao fornecedor num pedido que vai ser recusado');
+        $this->assertSame(1, $this->anthropic->count(), 'a resposta preparada ficou por consumir');
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
+    }
+
+    #[Test]
     public function a_name_that_is_not_listed_is_refused_with_the_likely_one(): void
     {
         $this->storeCredential();
