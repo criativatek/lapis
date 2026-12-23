@@ -47,6 +47,12 @@ class InstrumentItem extends Model
         return ['ulid'];
     }
 
+    /** Quebras de linha → «\n» e pontas aparadas; o resto do texto fica como foi escrito. */
+    public static function normalizeNote(string $note): string
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", $note));
+    }
+
     protected function casts(): array
     {
         return [

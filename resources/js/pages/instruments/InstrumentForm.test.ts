@@ -392,7 +392,7 @@ describe('InstrumentForm import in simple mode', () => {
         expect(fields).toHaveLength(3);
         expect(fields.map((field) => (field.element as HTMLTextAreaElement).value)).toEqual(['', 'Audibilidade 5 + dicção 10', '']);
         expect(fields[1].attributes('aria-label')).toBe('Critério ou comentário de Q2');
-        expect(fields[1].attributes('maxlength')).toBe('2000');
+        expect(fields[1].attributes('maxlength')).toBe('10000');
 
         const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
         expect(items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5 + dicção 10', '']);

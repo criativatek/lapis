@@ -12,6 +12,7 @@ use App\Models\ResultsAnalysisNote;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Rules\FitsStoredColumn;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -137,11 +138,11 @@ class InstrumentItemNotesTest extends TestCase
             $q1 = $instrument->items()->orderBy('id')->firstOrFail();
 
             $this->actingAs($this->user)
-                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => str_repeat('a', 2001)]])
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => str_repeat('a', 10001)]])
                 ->assertSessionHasErrors();
 
             $this->actingAs($this->user)
-                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => str_repeat('a', 2000)]])
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => str_repeat('a', 10000)]])
                 ->assertSessionHasNoErrors();
         });
     }
@@ -384,5 +385,61 @@ class InstrumentItemNotesTest extends TestCase
             'allow_bonus' => false,
             'items' => $items,
         ];
+    }
+
+    #[Test]
+    public function a_ten_thousand_character_note_with_special_text_is_kept_exactly(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $q1 = $instrument->items()->orderBy('id')->firstOrFail();
+            $text = "1. «Critério» – “nível 3”\n\n\t• ação à vista\u{00A0}12\u{00A0}%\n".str_repeat('é', 9000).'.';
+
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => $text]])
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame($text, $q1->fresh()->criterion_note);
+
+            // CRLF vira LF e conta uma vez.
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => "a\r\nb\rc"]])
+                ->assertSessionHasNoErrors();
+            $this->assertSame("a\nb\nc", $q1->fresh()->criterion_note);
+        });
+    }
+
+    #[Test]
+    public function ten_thousand_four_byte_characters_fit_the_plain_text_column_and_read_back_equal(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->scenario();
+            $q1 = $instrument->items()->orderBy('id')->firstOrFail();
+            $text = str_repeat('😀', 10000);
+
+            // A nota não é cifrada: 40 000 bytes < 65 535, cabe sempre.
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$q1->id => $text]])
+                ->assertSessionHasNoErrors();
+
+            $this->assertSame($text, $q1->fresh()->criterion_note);
+        });
+    }
+
+    #[Test]
+    public function the_stored_column_rule_refuses_text_that_would_not_fit_the_bytes_of_a_plain_column(): void
+    {
+        $rule = new FitsStoredColumn('A nota');
+        $failures = [];
+        $fail = function (string $message) use (&$failures): void {
+            $failures[] = $message;
+        };
+
+        $rule->validate('note', str_repeat('😀', 16383).'abc', $fail);
+        $this->assertSame([], $failures);
+
+        $rule->validate('note', str_repeat('😀', 16383).'abcd', $fail);
+        $this->assertCount(1, $failures);
+        $this->assertStringStartsWith('A nota é demasiado longo', $failures[0]);
     }
 }

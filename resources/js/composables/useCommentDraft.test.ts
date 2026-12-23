@@ -30,6 +30,16 @@ describe('useCommentDraft', () => {
         expect(stored.owner).toBe('17:organization-a');
     });
 
+    it('guarda e devolve exatamente um rascunho de 10 000 caracteres com emojis, tabulações e NBSP', () => {
+        const draft = useCommentDraft(() => url, owner);
+        const text = ('Parágrafo «longo» – ação\u00a0à vista\t• 😀\n\n').repeat(300).slice(0, 10000);
+
+        draft.write(text, null);
+
+        expect(text).toHaveLength(10000);
+        expect(draft.read()).toBe(text);
+    });
+
     it('texto igual ao gravado limpa o rascunho', () => {
         const draft = useCommentDraft(() => url, owner);
 

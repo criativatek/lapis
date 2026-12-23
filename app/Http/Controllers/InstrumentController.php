@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
@@ -884,15 +885,13 @@ class InstrumentController extends Controller
      * «Conteúdo»: allowed once the correction is concluded, refused only when
      * the instrument is cancelled. An empty or whitespace-only text clears it.
      */
-    public function updateItemNotes(Request $request, Instrument $instrument): RedirectResponse
+    public function updateItemNotes(UpdateInstrumentItemNotesRequest $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('assess', $instrument->schoolClass);
+        // A autorização (`assess`) e os limites (10 000 caracteres, cabe na coluna) estão no Form Request.
         $this->ensureNotCancelled($instrument);
 
-        $data = $request->validate([
-            'notes' => ['required', 'array', 'min:1'],
-            'notes.*' => ['nullable', 'string', 'max:2000'],
-        ]);
+        /** @var array{notes: array<int|string, string|null>} $data */
+        $data = $request->validated();
 
         $items = $instrument->items()->get()->keyBy('id');
 

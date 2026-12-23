@@ -105,7 +105,7 @@ function save(value: string): void {
                     Só o professor vê este comentário. Fica na grelha e acompanha-a quando a copia para outra.
                 </DialogDescription>
             </DialogHeader>
-            <Textarea v-model="draft" rows="5" maxlength="2000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />
+            <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />
             <InputError :message="error ?? undefined" />
             <DialogFooter class="gap-2 sm:justify-between">
                 <Button

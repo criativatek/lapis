@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Models\AcademicPeriod;
 use App\Models\Domain;
 use App\Models\Instrument;
@@ -10,6 +11,7 @@ use App\Models\InstrumentItem;
 use App\Models\InstrumentType;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\FitsStoredColumn;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -138,7 +140,7 @@ class InstrumentRequest extends FormRequest
                 'max:16',
             ],
             'items.*.label' => ['nullable', 'string', 'max:500'],
-            'items.*.criterion_note' => ['nullable', 'string', 'max:2000'],
+            'items.*.criterion_note' => ['nullable', 'string', 'max:'.UpdateInstrumentItemNotesRequest::NOTE_MAX_LENGTH, new FitsStoredColumn('O critério ou comentário da questão')],
             'items.*.points_possible' => [
                 Rule::when($this->isPreparing(), 'required', 'nullable'),
                 'numeric',

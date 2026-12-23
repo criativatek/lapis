@@ -268,7 +268,7 @@ function formatPoints(points: number | null): string {
                         :disabled="!canEditItems"
                         :readonly="!canEditItems"
                         rows="2"
-                        maxlength="2000"
+                        maxlength="10000"
                         :aria-label="`Comentário de ${item.code}`"
                         :placeholder="canEditItems ? 'Comentário sobre esta questão…' : ''"
                     />

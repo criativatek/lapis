@@ -359,7 +359,7 @@ class InstrumentStudentCommentsPortabilityTest extends TestCase
 
             $tooLong = $good;
             $tooLong['ulid'] = (string) Str::ulid();
-            $tooLong['body'] = str_repeat('x', 2001);
+            $tooLong['body'] = str_repeat('x', 10001);
 
             $noEnrollment = $good;
             $noEnrollment['ulid'] = (string) Str::ulid();
@@ -379,5 +379,56 @@ class InstrumentStudentCommentsPortabilityTest extends TestCase
 
         $plan = $this->planFor($import, $this->teacher, $organization);
         $this->assertSame(1, $plan['counts']['instrument_student_comments']['existing']);
+    }
+
+    #[Test]
+    public function the_longest_four_byte_comment_survives_export_and_restore_into_a_fresh_account(): void
+    {
+        ['comment' => $source] = $this->scenario();
+        $this->inTenant($this->teacher->personalOrganization(), function () use ($source): void {
+            $longest = 1;
+            for ($low = 1, $high = InstrumentStudentComment::BODY_MAX_LENGTH; $low <= $high;) {
+                $middle = intdiv($low + $high, 2);
+                if (InstrumentStudentComment::bodyLimitViolation(str_repeat('😀', $middle)) === null) {
+                    $longest = $middle;
+                    $low = $middle + 1;
+                } else {
+                    $high = $middle - 1;
+                }
+            }
+            $source->body = str_repeat('😀', $longest);
+            $source->save();
+        });
+
+        $backup = $this->backupUpload($this->teacher, $this->teacher->personalOrganization());
+        $newAccount = User::factory()->create();
+        $destination = $newAccount->personalOrganization();
+
+        $import = $this->uploadInto($backup, $newAccount, $destination);
+        $this->assertSame(1, $this->planFor($import, $newAccount, $destination)['counts']['instrument_student_comments']['new']);
+        $this->confirm($import, $newAccount, $destination);
+
+        $expected = $source->fresh()->body;
+        $this->inTenant($destination, fn () => $this->assertSame($expected, InstrumentStudentComment::firstOrFail()->body));
+    }
+
+    #[Test]
+    public function a_long_portuguese_comment_survives_export_and_restore(): void
+    {
+        ['comment' => $source] = $this->scenario();
+        $text = mb_substr(str_repeat("Prosa «longa» – com acentuação, ação e coração.\n\n\t• Item\u{00A0}1\n", 400), 0, 9999).'x';
+        $this->inTenant($this->teacher->personalOrganization(), function () use ($source, $text): void {
+            $source->body = $text;
+            $source->save();
+        });
+
+        $backup = $this->backupUpload($this->teacher, $this->teacher->personalOrganization());
+        $newAccount = User::factory()->create();
+        $destination = $newAccount->personalOrganization();
+
+        $import = $this->uploadInto($backup, $newAccount, $destination);
+        $this->confirm($import, $newAccount, $destination);
+
+        $this->inTenant($destination, fn () => $this->assertSame($text, InstrumentStudentComment::firstOrFail()->body));
     }
 }
