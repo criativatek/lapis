@@ -85,8 +85,11 @@ class RegimeSeparationBodyIdsTest extends TestCase
     {
         $counts = [];
 
-        foreach (Schema::getTableListing() as $table) {
-            $name = str_contains($table, '.') ? substr($table, strpos($table, '.') + 1) : $table;
+        // Só as tabelas da base de dados do teste: em MySQL, a listagem traz também as de
+        // outras bases do mesmo servidor (que aqui não existem).
+        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
+        foreach (Schema::getTables($schema) as $tableInfo) {
+            $name = $tableInfo['name'];
             $counts[$name] = DB::table($name)->count();
         }
 
@@ -208,7 +211,7 @@ class RegimeSeparationBodyIdsTest extends TestCase
     #[Test]
     public function derive_and_the_listing_follow_the_school_regime(): void
     {
-        $report = $this->inTenant($this->organization, fn () => Report::factory()->recycle($this->organization)->records()->create(['created_by' => $this->teacher->id]));
+        $report = $this->inTenant($this->organization, fn () => Report::factory()->recycle($this->organization)->records()->create(['created_by' => $this->teacher->id, 'academic_year_id' => $this->schoolClass->academic_year_id]));
         $unitPeriod = $this->inTenant($this->organization, fn () => AcademicPeriod::factory()->recycle($this->organization)->create(['academic_year_id' => $this->higherYear->id]));
 
         $before = $this->snapshot();

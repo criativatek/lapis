@@ -102,8 +102,11 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
     {
         $counts = [];
 
-        foreach (Schema::getTableListing() as $table) {
-            $name = str_contains($table, '.') ? substr($table, strpos($table, '.') + 1) : $table;
+        // Só as tabelas da base de dados do teste: em MySQL, a listagem traz também as de
+        // outras bases do mesmo servidor (que aqui não existem).
+        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
+        foreach (Schema::getTables($schema) as $tableInfo) {
+            $name = $tableInfo['name'];
             $counts[$name] = DB::table($name)->count();
         }
 

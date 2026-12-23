@@ -75,8 +75,11 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
     {
         $counts = [];
 
-        foreach (Schema::getTableListing() as $table) {
-            $name = str_contains($table, '.') ? substr($table, strpos($table, '.') + 1) : $table;
+        // Só as tabelas da base de dados do teste: em MySQL, a listagem traz também as de
+        // outras bases do mesmo servidor (que aqui não existem).
+        $schema = DB::connection()->getDriverName() === 'mysql' ? DB::connection()->getDatabaseName() : null;
+        foreach (Schema::getTables($schema) as $tableInfo) {
+            $name = $tableInfo['name'];
             $counts[$name] = DB::table($name)->count();
         }
 
@@ -231,7 +234,7 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
 
             return $model;
         });
-        $report = $this->inTenant($this->organization, fn () => Report::factory()->recycle($this->organization)->records()->finalized()->create(['created_by' => $this->head->id]));
+        $report = $this->inTenant($this->organization, fn () => Report::factory()->recycle($this->organization)->records()->finalized()->create(['created_by' => $this->head->id, 'academic_year_id' => $this->schoolClass->academic_year_id]));
 
         $before = $this->snapshot();
         $this->actAs($this->head, $this->organization)->post("/reports/{$report->ulid}/derivar", ['interim_assessment_id' => $interim($this->unit)->id])->assertInvalid(['interim_assessment_id']);
