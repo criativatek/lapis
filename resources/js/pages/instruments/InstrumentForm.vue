@@ -508,19 +508,37 @@ const importBoxNote = computed<string | null>(() => {
     return [importNote.value, notes].filter((text): text is string => text !== null).join(' ') || null;
 });
 let importNotesController: AbortController | null = null;
+const IMPORT_NOTES_TIMEOUT_MS = 15_000;
 
 onBeforeUnmount(() => importNotesController?.abort());
 
 /**
  * Reads the notes of the imported questions and puts each one in its own question, matched by the
- * source question's ulid. A question the teacher has already written in, or removed, since the
- * import is left alone; a newer import abandons this one.
+ * source question's ulid. A question the teacher has touched since the import — written in, or
+ * written in and cleared again on purpose — or removed is left alone: the teacher's last word wins,
+ * and an empty field is not proof that nobody touched it. A newer import abandons this one.
  */
 async function importImportedNotes(sourceUlid: string, targets: Array<[string, ItemRow]>): Promise<void> {
     importNotesController?.abort();
     const request = new AbortController();
     importNotesController = request;
     importNotesStatus.value = 'loading';
+    // Saving waits for this read, so it must end: a server that never answers becomes a failure the
+    // import box reports, never a form that cannot be saved.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        request.abort();
+    }, IMPORT_NOTES_TIMEOUT_MS);
+
+    const touched = new Set<ItemRow>();
+    const stopWatching = targets.map(([, item]) =>
+        watch(
+            () => item.criterion_note,
+            () => touched.add(item),
+            { flush: 'sync' },
+        ),
+    );
 
     try {
         const reply = await fetch(`/classes/${props.schoolClass.ulid}/instruments/create/sources/${sourceUlid}/notes`, {
@@ -535,19 +553,28 @@ async function importImportedNotes(sourceUlid: string, targets: Array<[string, I
 
         const { notes } = (await reply.json()) as { notes: Record<string, string> };
 
+        stopWatching.forEach((stop) => stop());
+
+        if (importNotesController !== request || request.signal.aborted) {
+            return;
+        }
+
         for (const [questionUlid, item] of targets) {
             const note = notes[questionUlid];
 
-            if (note !== undefined && form.items.includes(item) && (item.criterion_note ?? '') === '') {
+            if (note !== undefined && !touched.has(item) && form.items.includes(item)) {
                 item.criterion_note = note;
             }
         }
 
         importNotesStatus.value = null;
     } catch {
-        if (importNotesController === request && !request.signal.aborted) {
+        if (importNotesController === request && (timedOut || !request.signal.aborted)) {
             importNotesStatus.value = 'failed';
         }
+    } finally {
+        clearTimeout(timer);
+        stopWatching.forEach((stop) => stop());
     }
 }
 
@@ -1021,7 +1048,15 @@ const codeProblems = computed(() => {
 });
 
 // What stops saving, whatever the intent.
-const saveBlockers = computed<string[]>(() => Array.from(codeProblems.value.values()));
+// While an import's question notes are still on their way, saving would send the questions without
+// them and the late reply would land in a page already gone: lost without a word. Saving waits, and
+// says why. A failed read does not block — the import box says the notes were not copied.
+const notesPendingReason = 'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.';
+
+const saveBlockers = computed<string[]>(() => [
+    ...codeProblems.value.values(),
+    ...(importNotesStatus.value === 'loading' ? [notesPendingReason] : []),
+]);
 
 const prepareBlockers = computed<string[]>(() => {
     const reasons: string[] = [];
@@ -1490,6 +1525,11 @@ function syncWithServer(): void {
 }
 
 function submit(intent: 'save' | 'prepare'): void {
+    // The buttons are disabled meanwhile (saveBlockers); this covers Enter in a field.
+    if (importNotesStatus.value === 'loading') {
+        return;
+    }
+
     form.submission_intent = intent;
     submitting = true;
     awaitingInitial = false;
