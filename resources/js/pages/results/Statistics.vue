@@ -249,7 +249,7 @@ const props = withDefaults(defineProps<{
     // and the transient reading of the last click, both decided server-side —
     // see ClassStatisticsController. Optional, so a test that mounts this page
     // without the AI props still type-checks.
-    ai?: { available: boolean; reason: string | null };
+    ai?: { available: boolean; reason: string | null; has_enough_evidence?: boolean };
     aiAnalysis?: {
         period_id: number | null; period_label: string | null;
         summary: string; patterns: string[]; cautions: string[]; suggestions: string[];

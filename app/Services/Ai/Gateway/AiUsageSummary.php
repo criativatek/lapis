@@ -218,6 +218,8 @@ class AiUsageSummary
         return match ($reason) {
             'not_entitled' => 'Plano não inclui a funcionalidade',
             'provider_unavailable' => 'Motor de IA não configurado',
+            'switched_off' => 'IA desativada nesta instalação',
+            'no_engine' => 'Nenhum motor de IA em vigor',
             'rate_limited' => 'Demasiados pedidos por minuto',
             'user_daily' => 'Limite diário do utilizador',
             'organization_monthly' => 'Limite mensal da organização',

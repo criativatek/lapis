@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.330.2] — 2026-12-23
+
+> **Follow-up da 0.330.1, privacidade da IA (#392).** Sete achados baixos da revisão independente. A IA continua
+> suspensa em produção. Não mudam o modelo, as credenciais, os fornecedores, a configuração comercial nem a ativação.
+> Sem migrações.
+
+### Alterado
+- **Estatística:** o painel só oferece «Analisar com IA» com pelo menos 3 alunos com resultado. Usa a mesma regra e o
+  mesmo universo do servidor, que continua a recusar. Abaixo do mínimo, o painel explica porquê.
+- **Reescrita de relatórios:** os nomes livres de domínio e de disciplina são reconhecidos com quaisquer maiúsculas e
+  espaçamento, e voltam como foram escritos. Os caracteres especiais são tratados literalmente, e uma palavra maior
+  que contenha o nome não é tocada.
+- **Backoffice:** uma frase explica que o modelo se confirma ao guardar o pedido que liga a IA. O fornecedor só é
+  consultado num pedido sem nenhum outro erro de validação.
+- **Registo:** uma recusa pelo interruptor ou pela falta de motor no envio fica registada como bloqueada, só para
+  pedidos de professores, e não conta como consumo.
+
+### Corrigido
+- Carácter inválido (byte não UTF-8) num comentário de `AiModelCatalog`.
+
 ## [0.330.1] — 2026-12-23
 
 > **Versão corretiva de privacidade da IA: reúne as PRs #374, #377, #378 e #380 numa só versão.** A IA continua
