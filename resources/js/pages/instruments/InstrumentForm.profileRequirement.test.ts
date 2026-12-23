@@ -6,6 +6,7 @@ import {
     instrumentDraft,
     pendingTask,
     PROFILE_TASK_TTL_MS,
+    rememberPendingTask,
     saveInstrumentDraft,
     storageOwner,
     storedInstrumentDraft,
@@ -144,8 +145,45 @@ function requirement(
     };
 }
 
+const passthrough = { template: '<div><slot /></div>' };
+const stubs = {
+    Dialog: { props: ['open'], template: '<div v-if="open"><slot /></div>' },
+    DialogContent: passthrough,
+    DialogHeader: passthrough,
+    DialogTitle: passthrough,
+    DialogDescription: passthrough,
+    DialogFooter: passthrough,
+};
+
+const RETURN_URL = '/classes/class-b/instruments/create';
+
+/** De volta do perfil: a tarefa em espera desta turma e o rascunho dela. */
+function returnFromProfile() {
+    saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+    rememberPendingTask(
+        {
+            class_ulid: 'class-b',
+            class_label: '7.º B',
+            return_label: 'Voltar a criar o elemento de avaliação de 7.º B',
+            return_url: RETURN_URL,
+            has_draft: true,
+        },
+        OWNER,
+    );
+}
+
+/** Simula um F5 nesta página (o tipo da navegação do documento). */
+function simulateReload() {
+    return vi
+        .spyOn(performance, 'getEntriesByType')
+        .mockReturnValue([
+            { type: 'reload', name: window.location.href },
+        ] as unknown as PerformanceEntryList);
+}
+
 function mountForm(extra: Record<string, unknown> = {}) {
     return mount(InstrumentForm, {
+        global: { stubs },
         props: {
             schoolClass: { ulid: 'class-b', label: '7.º B' },
             periods: [{ id: 3, label: '1.º período' }],
@@ -174,9 +212,13 @@ beforeEach(() => {
     inertia.beforeHandlers.length = 0;
     inertia.page = samplePage();
     window.sessionStorage.clear();
+    window.history.replaceState({}, '', RETURN_URL);
 });
 
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
 
 describe('InstrumentForm sem perfil de avaliação', () => {
     it('mostra a resolução no formulário e nomeia o perfil no motivo de «Preparar grelha»', () => {
@@ -263,7 +305,7 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('ao regressar recupera o rascunho, que continua por guardar, e pode descartá-lo', async () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
 
         const wrapper = mountForm({
             profileRequirement: null,
@@ -295,13 +337,17 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('recarregar a página com o rascunho recuperado não o perde, nem o que se escreveu depois (H)', async () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
 
         const first = mountForm({ profileRequirement: null });
         await first.get('#quick-title').setValue('Teste 1 revisto');
         await nextTick();
+        // De volta à tarefa: cumpriu-se.
+        expect(pendingTask(OWNER)).toBeNull();
 
-        // Um recarregamento não desmonta o componente: monta-se outro de raiz.
+        // Um recarregamento não desmonta o componente: monta-se outro de raiz,
+        // num documento que o browser diz ter sido recarregado.
+        simulateReload();
         const reloaded = mountForm({ profileRequirement: null });
 
         expect(title(reloaded)).toBe('Teste 1 revisto');
@@ -312,7 +358,7 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('guardar o elemento apaga o rascunho', async () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
         inertia.submit.mockImplementation((_method, _url, options) => {
             options.onSuccess?.({ props: {} });
             options.onFinish?.();
@@ -450,7 +496,7 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('sair do formulário recuperado sem guardar: ao reabrir, só se oferece', async () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
 
         const wrapper = mountForm({ profileRequirement: null });
         expect(title(wrapper)).toBe('Teste 1');
@@ -515,7 +561,7 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('se a organização mudar com o formulário aberto, o rascunho não passa para a outra (G)', async () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
         const wrapper = mountForm({ profileRequirement: null });
 
         inertia.page.props.auth.organization.ulid = 'org-b';
@@ -570,7 +616,7 @@ describe('InstrumentForm sem perfil de avaliação', () => {
     });
 
     it('O4: o rascunho recuperado não chega como erro', () => {
-        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        returnFromProfile();
 
         const wrapper = mountForm({
             profileRequirement: null,
@@ -583,6 +629,148 @@ describe('InstrumentForm sem perfil de avaliação', () => {
         expect(
             wrapper.find('[data-test="quick-structure-hint"]').exists(),
         ).toBe(true);
+    });
+
+    it('M2: sem a tarefa em espera, um rascunho marcado para regressar só se oferece', () => {
+        // Chegou ao perfil (resume) mas a tarefa já não existe: cancelada,
+        // expirada, ou o professor voltou por outro caminho.
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(true);
+    });
+
+    it('M2: a tarefa de outra página da turma não recupera sozinho o formulário', () => {
+        returnFromProfile();
+        window.history.replaceState(
+            {},
+            '',
+            '/classes/class-b/instruments/create-outro',
+        );
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(true);
+        expect(pendingTask(OWNER)).not.toBeNull();
+    });
+
+    it('M1: recuperar com algo já escrito pede confirmação, e «Manter o que escrevi» não toca em nada', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm({ profileRequirement: null });
+        await wrapper.get('#quick-title').setValue('Escrito agora');
+        await wrapper
+            .get('[data-test="offered-draft-recover"]')
+            .trigger('click');
+
+        expect(wrapper.text()).toContain(
+            'Recuperar substitui o que escreveu agora. Continuar?',
+        );
+        expect(title(wrapper)).toBe('Escrito agora');
+
+        await wrapper.get('[data-test="offered-draft-keep"]').trigger('click');
+
+        expect(title(wrapper)).toBe('Escrito agora');
+        expect(wrapper.find('[data-test="offered-draft-keep"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(true);
+        expect(instrumentDraft('class-b', OWNER)).not.toBeNull();
+
+        await wrapper
+            .get('[data-test="offered-draft-recover"]')
+            .trigger('click');
+        await wrapper
+            .get('[data-test="offered-draft-replace"]')
+            .trigger('click');
+
+        expect(title(wrapper)).toBe('Teste 1');
+    });
+
+    it('M1: com o formulário em branco, recuperar não pergunta', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm({ profileRequirement: null });
+        await wrapper
+            .get('[data-test="offered-draft-recover"]')
+            .trigger('click');
+
+        expect(
+            wrapper.find('[data-test="offered-draft-replace"]').exists(),
+        ).toBe(false);
+        expect(title(wrapper)).toBe('Teste 1');
+    });
+
+    it('P1: depois de «Terminar sessão», o formulário a desmontar ou a sincronizar não volta a gravar', async () => {
+        returnFromProfile();
+        const wrapper = mountForm({ profileRequirement: null });
+
+        forgetProfileTasks();
+        await wrapper.get('#quick-title').setValue('Depois de sair');
+        await nextTick();
+        wrapper.unmount();
+
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('P1: depois de «Terminar sessão», um gesto do professor volta a guardar', async () => {
+        forgetProfileTasks();
+        const wrapper = mountForm();
+
+        await wrapper.get('#quick-title').setValue('Nova sessão');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Nova sessão');
+    });
+
+    it('P3: um formulário reaproveitado para outra turma não grava na chave errada', async () => {
+        returnFromProfile();
+        const wrapper = mountForm({ profileRequirement: null });
+
+        await wrapper.setProps({
+            schoolClass: { ulid: 'class-c', label: '8.º C' },
+        });
+        await wrapper.get('#quick-title').setValue('Já é a 8.º C');
+        await nextTick();
+
+        expect(instrumentDraft('class-c', OWNER)).toBeNull();
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Teste 1');
+    });
+
+    it('B4: o erro da estrutura é anunciado (role="alert")', async () => {
+        const wrapper = mountForm({
+            profileRequirement: null,
+            domains: [{ id: 7, label: 'Conhecimento' }],
+        });
+        const checkbox = wrapper.get('input[type="checkbox"][value="7"]');
+        await checkbox.setValue(true);
+        await checkbox.setValue(false);
+
+        expect(
+            wrapper
+                .get('[data-test="quick-structure-error"]')
+                .attributes('role'),
+        ).toBe('alert');
     });
 
     it('não recupera o rascunho de outra conta no mesmo separador', () => {

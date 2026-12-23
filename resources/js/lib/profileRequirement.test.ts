@@ -109,17 +109,34 @@ describe('profileRequirement', () => {
         expect(window.sessionStorage.length).toBe(0);
     });
 
-    it('um rascunho gravado antes da validade continua legível, mas só para oferecer', () => {
+    it('B1: um rascunho gravado sem data (antes da validade) conta como expirado e é apagado', () => {
         window.sessionStorage.setItem(
             'lapispro:perfil-em-falta:elemento:class-b',
             JSON.stringify({ owner: OWNER, value: { title: 'Antigo' } }),
         );
 
-        expect(storedInstrumentDraft('class-b', OWNER)).toEqual({
-            draft: { title: 'Antigo' },
-            savedAt: null,
-            resume: false,
-        });
+        expect(storedInstrumentDraft('class-b', OWNER)).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('P1: depois de terminar a sessão, as gravações em segundo plano são recusadas até um gesto do professor', () => {
+        forgetProfileTasks();
+
+        expect(
+            saveInstrumentDraft('class-b', { title: 'T' }, OWNER, {
+                background: true,
+            }),
+        ).toBe(false);
+        expect(window.sessionStorage.length).toBe(0);
+
+        expect(saveInstrumentDraft('class-b', { title: 'T' }, OWNER)).toBe(
+            true,
+        );
+        expect(
+            saveInstrumentDraft('class-b', { title: 'U' }, OWNER, {
+                background: true,
+            }),
+        ).toBe(true);
     });
 
     it('cada turma tem o seu rascunho', () => {

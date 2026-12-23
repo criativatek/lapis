@@ -22,8 +22,11 @@
  *
  * Recuperar sozinho ou só oferecer? O rascunho leva `resume`:
  * - `true` enquanto o professor está mesmo a meio do regresso (a visita para o
- *   perfil arrancou) ou com o formulário recuperado aberto (um recarregamento
- *   volta a ele) → o formulário recupera-o sozinho, com «Voltámos…»;
+ *   perfil arrancou) ou com o formulário recuperado aberto. `resume` sozinho
+ *   não basta: o formulário só o recupera sozinho, com «Voltámos…», se houver
+ *   a TAREFA EM ESPERA desta turma com regresso a esta página, ou se esta
+ *   página acabou de ser recarregada (F5). Sem nenhuma das duas (a tarefa foi
+ *   cancelada, expirou ou o professor foi lá por outro caminho), é oferecido;
  * - `false` depois de uma saída falhada ou cancelada, ou quando o professor
  *   saiu do formulário sem guardar → ao reabrir o formulário DESSA turma,
  *   só se oferece, com discrição: «Há um texto por guardar de 14:32.
@@ -36,7 +39,8 @@
  * recarregamento do dia seguinte de manhã cedo; mais do que isso, um texto
  * esquecido num separador que ficou aberto num computador partilhado deixaria
  * de ser trabalho em curso para passar a ser resto. A tarefa em espera segue
- * a mesma validade.
+ * a mesma validade. Um registo sem data (anterior à validade) conta como
+ * expirado.
  */
 
 export type ProfileRequirementState =
@@ -74,6 +78,12 @@ export type PendingTask = {
 const TASK_KEY = 'lapispro:perfil-em-falta:tarefa';
 const DRAFT_PREFIX = 'lapispro:perfil-em-falta:elemento:';
 
+/**
+ * Interruptor de «Terminar sessão» (forgetProfileTasks): enquanto ligado, as
+ * gravações em segundo plano do rascunho são recusadas.
+ */
+let writesSuspended = false;
+
 /** 24 horas: ver a nota «VALIDADE» acima. */
 export const PROFILE_TASK_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -86,7 +96,7 @@ type Owned<T> = {
     resume?: boolean;
 };
 
-type OwnedRecord<T> = { value: T; savedAt: number | null; resume: boolean };
+type OwnedRecord<T> = { value: T; savedAt: number; resume: boolean };
 
 /** Quem é dono do que se guarda: utilizador e organização atuais. */
 export function storageOwner(
@@ -121,13 +131,15 @@ function readRecord<T>(key: string, owner: string): OwnedRecord<T> | null {
         const stored = JSON.parse(raw) as Owned<T>;
         const savedAt =
             typeof stored?.saved_at === 'number' ? stored.saved_at : null;
+        // Sem data (gravado antes da validade existir) conta como expirado:
+        // não se sabe a idade, e na dúvida não se mostra.
         const expired =
-            savedAt !== null && Date.now() - savedAt > PROFILE_TASK_TTL_MS;
+            savedAt === null || Date.now() - savedAt > PROFILE_TASK_TTL_MS;
 
         if (stored?.owner === owner && stored.value !== undefined && !expired) {
             return {
                 value: stored.value,
-                savedAt,
+                savedAt: savedAt as number,
                 resume: stored.resume === true,
             };
         }
@@ -219,6 +231,9 @@ export function rememberPendingTask(task: PendingTask, owner: string): boolean {
         return false;
     }
 
+    // Um gesto deliberado do professor: volta a permitir gravar.
+    writesSuspended = false;
+
     return writeOwned(TASK_KEY, task, owner);
 }
 
@@ -234,8 +249,19 @@ export function saveInstrumentDraft(
     classUlid: string,
     draft: unknown,
     owner: string,
-    options: { resume?: boolean } = {},
+    options: { resume?: boolean; background?: boolean } = {},
 ): boolean {
+    // Depois de «Terminar sessão», uma gravação em segundo plano (o formulário
+    // a desmontar, a sincronização) não ressuscita o rascunho apagado. Só um
+    // gesto do professor (sair para o perfil, recuperar) volta a permitir.
+    if (options.background === true && writesSuspended) {
+        return false;
+    }
+
+    if (options.background !== true) {
+        writesSuspended = false;
+    }
+
     return writeOwned(
         DRAFT_PREFIX + classUlid,
         draft,
@@ -253,7 +279,7 @@ export function instrumentDraft<T>(classUlid: string, owner: string): T | null {
 export function storedInstrumentDraft<T>(
     classUlid: string,
     owner: string,
-): { draft: T; savedAt: number | null; resume: boolean } | null {
+): { draft: T; savedAt: number; resume: boolean } | null {
     const record = readRecord<T>(DRAFT_PREFIX + classUlid, owner);
 
     return record === null
@@ -282,6 +308,7 @@ export function cancelPendingTask(owner: string): void {
 
 /** Ao terminar a sessão: nada disto fica no separador. */
 export function forgetProfileTasks(): void {
+    writesSuspended = true;
     const target = storage();
 
     if (target === null) {
@@ -316,6 +343,34 @@ export function currentPath(): string {
     }
 
     return window.location.pathname + window.location.search;
+}
+
+/**
+ * Esta página é a que o browser acabou de RECARREGAR (F5), e não uma visita
+ * Inertia posterior? Só aí um rascunho a meio pode voltar sem a tarefa.
+ */
+export function isReloadOfCurrentPage(): boolean {
+    if (typeof window === 'undefined' || typeof performance === 'undefined') {
+        return false;
+    }
+
+    const entry = performance.getEntriesByType?.('navigation')?.[0] as
+        PerformanceNavigationTiming | undefined;
+
+    if (entry?.type !== 'reload') {
+        return false;
+    }
+
+    try {
+        const loaded = new URL(entry.name);
+
+        return (
+            loaded.pathname + loaded.search ===
+            window.location.pathname + window.location.search
+        );
+    } catch {
+        return false;
+    }
 }
 
 export function samePath(a: string, b: string): boolean {

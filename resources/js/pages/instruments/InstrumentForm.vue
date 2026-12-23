@@ -5,10 +5,21 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { forgetInstrumentDraft, saveInstrumentDraft, storageOwner, storedInstrumentDraft } from '@/lib/profileRequirement';
+import {
+    currentPath,
+    forgetInstrumentDraft,
+    forgetPendingTask,
+    isReloadOfCurrentPage,
+    pendingTask,
+    samePath,
+    saveInstrumentDraft,
+    storageOwner,
+    storedInstrumentDraft,
+} from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
@@ -1180,10 +1191,12 @@ const page = usePage();
 const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth));
 
 // Este formulário mantém o rascunho guardado em dia (depois de sair para o
-// perfil, de o recuperar ou de o oferecer e aceitar). `linkedOwner` fixa o dono
-// de então: se a conta ou a organização mudarem, deixa de se gravar.
+// perfil, de o recuperar ou de o oferecer e aceitar). `linkedOwner` e
+// `linkedClassUlid` fixam o dono e a turma de então: se a conta, a organização
+// ou a turma mudarem (um componente reaproveitado), deixa de se gravar.
 let draftLinked = false;
 let linkedOwner = '';
+let linkedClassUlid = '';
 let draftResume = false;
 
 function buildDraft(): InstrumentDraft {
@@ -1209,29 +1222,42 @@ function buildDraft(): InstrumentDraft {
 function linkDraft(resume: boolean): void {
     draftLinked = true;
     linkedOwner = draftOwner.value;
+    linkedClassUlid = props.schoolClass.ulid;
     draftResume = resume;
 }
 
 function unlinkDraft(): void {
     draftLinked = false;
     linkedOwner = '';
+    linkedClassUlid = '';
     draftResume = false;
 }
 
-/** Grava o rascunho ligado. Outro dono entretanto: esquece-o, nunca o passa. */
-function persistDraft(): boolean {
+/**
+ * Grava o rascunho ligado. Outro dono entretanto: esquece-o, nunca o passa.
+ * Outra turma no mesmo componente: deixa de gravar (nunca na chave errada).
+ * `background`: gravação que o professor não pediu agora (sincronização,
+ * desmontar) — recusada depois de «Terminar sessão».
+ */
+function persistDraft(background = true): boolean {
     if (!draftLinked) {
         return false;
     }
 
     if (draftOwner.value !== linkedOwner) {
-        forgetInstrumentDraft(props.schoolClass.ulid);
+        forgetInstrumentDraft(linkedClassUlid);
         unlinkDraft();
 
         return false;
     }
 
-    return saveInstrumentDraft(props.schoolClass.ulid, buildDraft(), linkedOwner, { resume: draftResume });
+    if (props.schoolClass.ulid !== linkedClassUlid) {
+        unlinkDraft();
+
+        return false;
+    }
+
+    return saveInstrumentDraft(linkedClassUlid, buildDraft(), linkedOwner, { resume: draftResume, background });
 }
 
 function setDraftResume(resume: boolean): void {
@@ -1251,7 +1277,7 @@ function setDraftResume(resume: boolean): void {
  */
 function stashDraft(): boolean {
     linkDraft(false);
-    const saved = persistDraft();
+    const saved = persistDraft(false);
 
     if (!saved) {
         unlinkDraft();
@@ -1321,6 +1347,13 @@ function applyDraft(draft: InstrumentDraft): void {
     restoredDraft.value = true;
 }
 
+/** A tarefa em espera é desta turma e regressa a esta página? */
+function returningToTask(): boolean {
+    const task = pendingTask(draftOwner.value);
+
+    return task !== null && task.class_ulid === props.schoolClass.ulid && samePath(task.return_url, currentPath());
+}
+
 function restoreDraft(): void {
     // Só ao criar: um elemento que já existe tem a sua versão no servidor.
     if (props.initial || props.method !== 'post') {
@@ -1333,7 +1366,12 @@ function restoreDraft(): void {
         return;
     }
 
-    if (!stored.resume) {
+    // `resume` só conta com a tarefa em espera desta turma (o regresso) ou
+    // num recarregamento desta página. Sem isso — tarefa cancelada, expirada,
+    // ou chegou-se aqui por outro caminho —, oferece-se.
+    const returning = stored.resume && returningToTask();
+
+    if (!stored.resume || !(returning || isReloadOfCurrentPage())) {
         // Não é o regresso de uma tarefa: nada se preenche sem o professor pedir.
         offeredDraft.value = { savedAt: stored.savedAt };
 
@@ -1344,9 +1382,28 @@ function restoreDraft(): void {
     // continua guardado — e em dia — até ser guardado ou descartado.
     applyDraft(stored.draft);
     linkDraft(true);
+
+    // De volta à tarefa: cumpriu-se (a faixa faria o mesmo ao chegar aqui).
+    if (returning) {
+        forgetPendingTask();
+    }
 }
 
+// M1: recuperar substitui tudo; com algo já escrito, pergunta-se primeiro.
+const confirmRecoverOpen = ref(false);
+
 function recoverOfferedDraft(): void {
+    if (hasUnsavedChanges.value) {
+        confirmRecoverOpen.value = true;
+
+        return;
+    }
+
+    applyOfferedDraft();
+}
+
+function applyOfferedDraft(): void {
+    confirmRecoverOpen.value = false;
     const stored = readDraft();
     offeredDraft.value = null;
 
@@ -1357,7 +1414,7 @@ function recoverOfferedDraft(): void {
 
     applyDraft(stored.draft);
     linkDraft(true);
-    persistDraft();
+    persistDraft(false);
 }
 
 function discardOfferedDraft(): void {
@@ -1933,6 +1990,7 @@ function submit(intent: 'save' | 'prepare'): void {
             </p>
             <p
                 v-else-if="!quickStructureValid && structureAttempted"
+                role="alert"
                 data-test="quick-structure-error"
                 class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
             >
@@ -2474,5 +2532,24 @@ function submit(intent: 'save' | 'prepare'): void {
                 Preparar grelha de correção
             </Button>
         </div>
+
+        <Dialog v-model:open="confirmRecoverOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Recuperar o texto por guardar?</DialogTitle>
+                    <DialogDescription>
+                        Recuperar substitui o que escreveu agora. Continuar?
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-keep" @click="confirmRecoverOpen = false">
+                        Manter o que escrevi
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-replace" @click="applyOfferedDraft">
+                        Recuperar e substituir
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </form>
 </template>
