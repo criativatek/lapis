@@ -45,8 +45,16 @@ final readonly class OverallSourceScale
     /** Points, and the declared maximum contradicts the declared cotações. */
     public const AMBIGUOUS = 'ambiguous';
 
-    /** Points, and some student's total is above the declared maximum. */
+    /**
+     * Points, and some student's total is above the declared maximum — even
+     * within the one-cent tolerance: a result over 100 % is not something to
+     * round away, and RecordScores would refuse it anyway. Refused, never
+     * capped.
+     */
     public const EXCEEDED = 'exceeded';
+
+    /** No student has a total at all (the file has no Total column): nothing to convert. */
+    public const NONE = 'none';
 
     /** Same tolerance as BuildImportPreview::TOLERANCE: the precision Intuitivo writes. */
     private const TOLERANCE = '0.01';
@@ -68,6 +76,14 @@ final readonly class OverallSourceScale
     {
         if (! $grid->source->statesOverallScoreInPoints()) {
             return new self(self::PERCENT);
+        }
+
+        $scored = array_filter($grid->students, fn (CanonicalStudent $student): bool => $student->scorePercent() !== null);
+
+        // «This file carries no classification» is the true sentence then, and
+        // the simple mode already says it (noOverallResults).
+        if ($scored === []) {
+            return new self(self::NONE);
         }
 
         $declared = self::positive($grid->instrument->sourceTotal);
@@ -98,7 +114,7 @@ final readonly class OverallSourceScale
 
     public function isKnown(): bool
     {
-        return $this->kind === self::PERCENT || $this->kind === self::POINTS;
+        return in_array($this->kind, [self::PERCENT, self::POINTS, self::NONE], true);
     }
 
     /**

@@ -1099,7 +1099,7 @@ class ImportCorrectionGrid
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
     {
         $rows = [];
-        $scale = OverallSourceScale::of($grid);
+        $scale = $mapping->importsOverallResult() ? OverallSourceScale::of($grid) : null;
 
         foreach ($grid->students as $student) {
             $enrollmentId = $mapping->enrollmentFor($student->sourceKey);
@@ -1113,7 +1113,7 @@ class ImportCorrectionGrid
                 'source_score' => $student->sourceScore,
                 // Converted only where the conversion was used. In the other
                 // modes this stays exactly what it always was.
-                'source_percent' => $mapping->importsOverallResult() ? $scale->percentOf($student) : $student->scorePercent(),
+                'source_percent' => $scale === null ? $student->scorePercent() : $scale->percentOf($student),
                 'source_correct' => $student->sourceCorrect,
                 'source_answered' => $student->sourceAnswered,
             ];

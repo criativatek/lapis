@@ -274,8 +274,7 @@ class IntuitivoOverallScaleTest extends CorrectionImportHttpTest
         $refusal = collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value);
         $this->assertNotNull($refusal);
         $this->assertSame('error', $refusal['severity']);
-        $this->assertStringContainsString('60', $refusal['message']);
-        $this->assertStringContainsString('50', $refusal['message']);
+        $this->assertStringContainsString('A ficha declara um total de 60 pontos, mas as cotações das perguntas somam 50', $refusal['message']);
 
         // The door agrees with the preview…
         $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertForbidden();
@@ -428,6 +427,30 @@ class IntuitivoOverallScaleTest extends CorrectionImportHttpTest
         $this->assertNull($snapshot['overall_scale']);
         $ana = collect($snapshot['student_results'])->firstWhere('enrollment_id', $this->roll['Ana Exemplo']);
         $this->assertSame('40', $ana['source_percent'], 'Fora do modo global, a proveniência não muda.');
+    }
+
+    #[Test]
+    public function a_file_without_a_total_column_says_it_carries_no_classification(): void
+    {
+        $import = $this->uploadBuilt($this->workbook(50)->withoutTotalColumn());
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+
+        $preview = $this->preview($import);
+        $messages = array_column($preview['issues'], 'message');
+
+        $this->assertFalse($preview['can_confirm']);
+        $this->assertNull(collect($preview['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value));
+        $this->assertNotEmpty(array_filter($messages, fn (string $message): bool => str_contains($message, 'não traz uma classificação por aluno')));
+    }
+
+    #[Test]
+    public function two_students_above_the_maximum_are_counted_in_the_plural(): void
+    {
+        $import = $this->uploadBuilt($this->workbook(50)->overridingTotalOf(0, 55)->overridingTotalOf(1, 51));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $this->overallMapping());
+
+        $refusal = collect($this->preview($import)['issues'])->firstWhere('code', IssueCode::UnknownSourceScale->value);
+        $this->assertStringContainsString('2 alunos têm um total acima do máximo da ficha (50 pontos)', $refusal['message']);
     }
 
     #[Test]
