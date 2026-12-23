@@ -9,20 +9,16 @@ use App\Models\ParticipationLevel;
 use App\Services\Reporting\Narrative\Phrase;
 
 /**
- * «PREPARAR COMUNICAÇÃO» — the draft a teacher may copy after writing a
- * record, for the encarregado de educação, the diretor de turma or anyone
- * else. Deterministic (no AI), built only from what the record holds, NEVER
- * stored and never sent: the teacher edits it in the browser and decides
- * where, and whether, to send it.
+ * «PREPARAR COMUNICAÇÃO» — a minuta de um registo, determinística, editável e copiável (Fase 1, §4).
  *
- * What it will not do:
- * - name the student to the family — the guardian draft says «o seu educando»;
- * - name anybody else: the only name the system inserts is the record's own
- *   student (the teacher's description, which may name others, enters only
- *   when the teacher asks for it);
- * - say more than was recorded: no recurrence, no consequence, no
- *   disciplinary wording for anything that is not an ocorrência disciplinar;
- * - write to families about a whole-class record (no guardian draft at all).
+ * Nada é guardado nem enviado. A minuta usa SÓ o que está registado: disciplina, data, a natureza
+ * da situação (uma frase simples por tipo) e — apenas se o professor o pedir — a descrição escrita.
+ *
+ * - Ao encarregado de educação nunca vai o nome do aluno: «o seu educando».
+ * - O sistema nunca nomeia outro aluno; só o próprio aluno do registo, para o DT e «outro».
+ * - Linguagem disciplinar só numa ocorrência disciplinar.
+ * - Frases naturais e curtas (decisão do responsável, 23/12): «chegou atrasado à aula de
+ *   Português», «registei um atraso de Pedro Moniz» — sem «do(a) aluno(a)».
  */
 final class RecordCommunicationDraft
 {
@@ -33,213 +29,193 @@ final class RecordCommunicationDraft
     public const string OTHER = 'other';
 
     /**
-     * @return array{
-     *     recipients: list<array{key: string, label: string, text: string}>,
-     *     has_description: bool,
-     *     description: string|null,
-     *     needs_description: bool,
-     *     individual: bool
-     * }
+     * @return array{recipients: list<array{key: string, label: string, text: string}>, has_description: bool, description: string|null, needs_description: bool, individual: bool}
      */
     public static function for(EvidenceRecord $record, string $teacherName, bool $includeDescription): array
     {
         $individual = $record->enrollment_id !== null;
         $description = trim((string) $record->description);
         $hasDescription = $description !== '';
+        $included = $includeDescription && $hasDescription ? $description : null;
         $generic = self::isGeneric($record->kind);
-        $includedDescription = $includeDescription && $hasDescription ? $description : null;
 
-        $subject = (string) $record->schoolClass->subject->name;
-        $date = self::dayAndMonth($record->occurred_at);
-        $positive = self::isPositive($record);
-
-        $studentName = null;
+        $name = null;
 
         if ($individual) {
-            $name = $record->enrollment?->student?->identity?->display_name;
-            $studentName = is_string($name) && trim($name) !== '' ? trim($name) : null;
+            $display = $record->enrollment?->student?->identity?->display_name;
+            $name = is_string($display) && trim($display) !== '' ? trim($display) : null;
         }
+
+        $context = [
+            'subject' => (string) $record->schoolClass->subject->name,
+            'date' => self::dayAndMonth($record->occurred_at),
+            'positive' => self::isPositive($record),
+            'description' => $included,
+            'teacher' => $teacherName,
+        ];
 
         $recipients = [];
 
         if ($individual) {
-            $recipients[] = [
-                'key' => self::GUARDIAN,
-                'label' => 'Encarregado de educação',
-                'text' => self::guardianText($record, $subject, $date, $positive, $includedDescription, $teacherName),
-            ];
+            $recipients[] = ['key' => self::GUARDIAN, 'label' => 'Encarregado de educação', 'text' => self::guardianText($record, $context)];
         }
 
-        $namedReferent = $individual
-            ? ['subject' => self::studentPhrase($studentName), 'of' => 'do(a) '.self::studentPhrase($studentName, withArticle: false)]
-            : ['subject' => 'a turma', 'of' => 'da turma'];
+        $who = $individual ? ($name ?? 'o aluno') : 'a turma';
 
-        $recipients[] = [
-            'key' => self::CLASS_DIRECTOR,
-            'label' => 'Diretor de turma',
-            'text' => self::classDirectorText($record, $subject, $date, $positive, $includedDescription, $teacherName, $namedReferent, $individual),
-        ];
-
-        $recipients[] = [
-            'key' => self::OTHER,
-            'label' => 'Outro destinatário',
-            'text' => self::otherText($record, $subject, $date, $positive, $includedDescription, $teacherName, $namedReferent, $individual),
-        ];
+        $recipients[] = ['key' => self::CLASS_DIRECTOR, 'label' => 'Diretor de turma', 'text' => self::classDirectorText($record, $context, $who)];
+        $recipients[] = ['key' => self::OTHER, 'label' => 'Outro destinatário', 'text' => self::otherText($record, $context, $who)];
 
         return [
             'recipients' => $recipients,
             'has_description' => $hasDescription,
             'description' => $hasDescription ? (string) $record->description : null,
-            'needs_description' => $generic && $includedDescription === null,
+            'needs_description' => $generic && $included === null,
             'individual' => $individual,
         ];
     }
 
-    /**
-     * «15 de dezembro» — Phrase::date() without the year: inside a school
-     * year the day and the month say which lesson it was.
-     */
     public static function dayAndMonth(\DateTimeInterface $date): string
     {
         return (string) preg_replace('/ de \d{4}$/', '', Phrase::date($date));
     }
 
-    private static function guardianText(EvidenceRecord $record, string $subject, string $date, bool $positive, ?string $description, string $teacherName): string
+    /**
+     * «Informo que, no dia 23 de dezembro, o seu educando chegou atrasado à aula de Português.»
+     *
+     * @param  array{subject: string, date: string, positive: bool, description: string|null, teacher: string}  $context
+     */
+    private static function guardianText(EvidenceRecord $record, array $context): string
     {
-        $referent = ['subject' => 'o seu educando', 'of' => 'do seu educando'];
-
-        $closing = $positive
-            ? 'Partilho esta informação por considerar importante valorizar o percurso do seu educando.'
-            : self::guardianRequest($record);
-
         return self::paragraphs([
-            'Exmo.(a) Sr.(a) Encarregado(a) de Educação,',
-            self::opening($record, $subject, $date, $referent, $description),
-            $description,
-            $closing,
-            "Com os melhores cumprimentos,\n".$teacherName,
+            'Caro(a) Encarregado(a) de Educação,',
+            "Informo que, no dia {$context['date']}, ".self::guardianFact($record, $context['subject']),
+            $context['description'],
+            $context['positive']
+                ? 'Partilho esta informação por considerar importante valorizar o percurso do seu educando.'
+                : self::guardianClosing($record),
+            "Com os melhores cumprimentos,\n".$context['teacher'],
         ]);
     }
 
     /**
-     * @param  array{subject: string, of: string}  $referent
+     * «Para teu conhecimento, registei um atraso de Pedro Moniz na aula de Português de 23 de dezembro.»
+     *
+     * @param  array{subject: string, date: string, positive: bool, description: string|null, teacher: string}  $context
      */
-    private static function classDirectorText(EvidenceRecord $record, string $subject, string $date, bool $positive, ?string $description, string $teacherName, array $referent, bool $individual): string
+    private static function classDirectorText(EvidenceRecord $record, array $context, string $who): string
     {
-        $core = self::core($record, $referent, $description !== null && self::isGeneric($record->kind));
-
-        $closing = $positive
-            ? 'Partilho por ser um aspeto positivo a valorizar.'
-            : 'Agradeço que tenhas esta informação em consideração no acompanhamento '.($individual ? 'do(a) aluno(a).' : 'da turma.');
-
         return self::paragraphs([
-            'Olá, colega!',
-            sprintf('Para teu conhecimento, na aula de %s do dia %s, %s', $subject, $date, $core),
-            $description,
-            $closing,
-            $teacherName,
+            'Olá!',
+            'Para teu conhecimento, '.self::namedFact($record, $who, $context['subject'], $context['date'], $context['description'] !== null),
+            $context['description'],
+            $context['positive'] ? 'Partilho por ser um aspeto positivo a valorizar.' : null,
+            "Cumprimentos,\n".$context['teacher'],
         ]);
     }
 
     /**
-     * @param  array{subject: string, of: string}  $referent
+     * @param  array{subject: string, date: string, positive: bool, description: string|null, teacher: string}  $context
      */
-    private static function otherText(EvidenceRecord $record, string $subject, string $date, bool $positive, ?string $description, string $teacherName, array $referent, bool $individual): string
+    private static function otherText(EvidenceRecord $record, array $context, string $who): string
     {
-        $closing = $positive
-            ? 'Partilho esta informação por considerar importante valorizar o percurso '.($individual ? 'do(a) aluno(a).' : 'da turma.')
-            : 'Fico ao dispor para qualquer esclarecimento.';
-
         return self::paragraphs([
             'Bom dia,',
-            self::opening($record, $subject, $date, $referent, $description),
-            $description,
-            $closing,
-            "Com os melhores cumprimentos,\n".$teacherName,
+            'Informo que '.self::namedFact($record, $who, $context['subject'], $context['date'], $context['description'] !== null),
+            $context['description'],
+            $context['positive'] ? null : 'Fico ao dispor para qualquer esclarecimento.',
+            "Com os melhores cumprimentos,\n".$context['teacher'],
         ]);
     }
 
-    /**
-     * «Informo que, na aula de Matemática do dia 12 de outubro, registei …».
-     *
-     * @param  array{subject: string, of: string}  $referent
-     */
-    private static function opening(EvidenceRecord $record, string $subject, string $date, array $referent, ?string $description): string
+    /** A frase sobre «o seu educando», terminada em ponto (ou em dois pontos antes de uma observação). */
+    private static function guardianFact(EvidenceRecord $record, string $subject): string
     {
-        return sprintf(
-            'Informo que, na aula de %s do dia %s, %s',
-            $subject,
-            $date,
-            self::core($record, $referent, $description !== null && self::isGeneric($record->kind)),
-        );
-    }
+        $inClass = "na aula de {$subject}";
+        $domain = self::inDomain($record);
 
-    /**
-     * The one sentence that says what was recorded — with its final
-     * punctuation: «.» or, when the teacher's observation follows, «:».
-     *
-     * @param  array{subject: string, of: string}  $referent
-     */
-    private static function core(EvidenceRecord $record, array $referent, bool $observationFollows): string
-    {
-        $who = $referent['subject'];
-        $of = $referent['of'];
-        $domain = $record->domain?->name;
-        $inDomain = is_string($domain) && trim($domain) !== '' ? ', no domínio «'.trim($domain).'»' : '';
-
-        $sentence = match ($record->kind) {
-            EvidenceKind::Lateness => "registei um atraso {$of}",
-            EvidenceKind::MissingMaterial => "registei que {$who} não trouxe o material necessário",
+        return match ($record->kind) {
+            EvidenceKind::Lateness => "o seu educando chegou atrasado à aula de {$subject}.",
+            EvidenceKind::MissingMaterial => "o seu educando não trouxe o material necessário para a aula de {$subject}.",
             EvidenceKind::Homework => match ($record->homework_status) {
-                HomeworkStatus::NotDone => "registei que {$who} não apresentou o trabalho de casa",
-                HomeworkStatus::PartiallyDone => "registei que {$who} apresentou o trabalho de casa parcialmente realizado",
-                HomeworkStatus::Done => "registei que {$who} apresentou o trabalho de casa",
-                null => "registei uma observação sobre o trabalho de casa {$of}",
+                HomeworkStatus::NotDone => "o seu educando não apresentou o trabalho de casa {$inClass}.",
+                HomeworkStatus::PartiallyDone => "o seu educando apresentou o trabalho de casa incompleto {$inClass}.",
+                HomeworkStatus::Done => "o seu educando apresentou o trabalho de casa {$inClass}.",
+                default => "registei uma observação sobre o trabalho de casa do seu educando {$inClass}.",
             },
             EvidenceKind::Participation => match ($record->participation_level) {
-                ParticipationLevel::Positive => "registei uma participação positiva {$of}",
-                ParticipationLevel::Adequate => "registei uma participação adequada {$of}",
-                ParticipationLevel::Reduced => "registei uma participação reduzida {$of}",
-                null => "registei uma observação sobre a participação {$of}",
+                ParticipationLevel::Positive => "o seu educando participou de forma muito positiva {$inClass}.",
+                ParticipationLevel::Adequate => "o seu educando participou de forma adequada {$inClass}.",
+                ParticipationLevel::Reduced => "o seu educando participou pouco {$inClass}.",
+                default => "registei uma observação sobre a participação do seu educando {$inClass}.",
             },
-            EvidenceKind::PositiveBehaviour => "registei um comportamento meritório {$of}",
-            EvidenceKind::Progress => "registei progressos na aprendizagem {$of}{$inDomain}",
-            EvidenceKind::Difficulty => "registei dificuldades na aprendizagem {$of}{$inDomain}",
-            EvidenceKind::Incident => "registei uma ocorrência disciplinar envolvendo {$who}"
-                .($record->disciplinary_severity === null ? '' : ', classificada como «'.$record->disciplinary_severity->label().'»'),
-            EvidenceKind::Note, EvidenceKind::Support, EvidenceKind::Contact, EvidenceKind::Activity => $observationFollows
-                ? "registei a seguinte observação sobre {$who}"
-                : "registei uma observação sobre {$who}",
+            EvidenceKind::PositiveBehaviour => "o seu educando teve, {$inClass}, um comportamento que merece ser valorizado.",
+            EvidenceKind::Progress => "o seu educando revelou progressos {$inClass}{$domain}.",
+            EvidenceKind::Difficulty => "o seu educando revelou dificuldades {$inClass}{$domain}.",
+            EvidenceKind::Incident => "foi registada {$inClass} uma ocorrência disciplinar que envolveu o seu educando"
+                .($record->disciplinary_severity === null ? '.' : ' («'.$record->disciplinary_severity->label().'»).'),
+            EvidenceKind::Note, EvidenceKind::Support, EvidenceKind::Contact, EvidenceKind::Activity => "registei {$inClass} a seguinte observação sobre o seu educando:",
         };
-
-        return $sentence.($observationFollows ? ':' : '.');
     }
 
-    /**
-     * The guardian's closing for anything that is not positive: a request
-     * tied to what was recorded, or — when there is nothing to ask — an
-     * offer to clarify. Never a consequence.
-     */
-    private static function guardianRequest(EvidenceRecord $record): string
+    /** A frase com o nome (DT, outro): «registei um atraso de Pedro Moniz na aula de Português de 23 de dezembro.» */
+    private static function namedFact(EvidenceRecord $record, string $who, string $subject, string $date, bool $descriptionFollows): string
+    {
+        $where = "na aula de {$subject} de {$date}";
+        $domain = self::inDomain($record);
+
+        $sentence = match ($record->kind) {
+            EvidenceKind::Lateness => "registei um atraso de {$who} {$where}",
+            EvidenceKind::MissingMaterial => "registei uma falta de material de {$who} {$where}",
+            EvidenceKind::Homework => match ($record->homework_status) {
+                HomeworkStatus::NotDone => "{$where}, {$who} não apresentou o trabalho de casa",
+                HomeworkStatus::PartiallyDone => "{$where}, {$who} apresentou o trabalho de casa incompleto",
+                HomeworkStatus::Done => "{$where}, {$who} apresentou o trabalho de casa",
+                default => "registei uma observação sobre o trabalho de casa de {$who} {$where}",
+            },
+            EvidenceKind::Participation => match ($record->participation_level) {
+                ParticipationLevel::Positive => "registei uma participação muito positiva de {$who} {$where}",
+                ParticipationLevel::Adequate => "registei uma participação adequada de {$who} {$where}",
+                ParticipationLevel::Reduced => "registei uma participação reduzida de {$who} {$where}",
+                default => "registei uma observação sobre a participação de {$who} {$where}",
+            },
+            EvidenceKind::PositiveBehaviour => "registei um comportamento meritório de {$who} {$where}",
+            EvidenceKind::Progress => "registei progressos de {$who} {$where}{$domain}",
+            EvidenceKind::Difficulty => "registei dificuldades de {$who} {$where}{$domain}",
+            EvidenceKind::Incident => "registei uma ocorrência disciplinar envolvendo {$who} {$where}"
+                .($record->disciplinary_severity === null ? '' : ' («'.$record->disciplinary_severity->label().'»)'),
+            EvidenceKind::Note, EvidenceKind::Support, EvidenceKind::Contact, EvidenceKind::Activity => "registei a seguinte observação sobre {$who} {$where}",
+        };
+
+        return $sentence.(self::isGeneric($record->kind) && $descriptionFollows ? ':' : '.');
+    }
+
+    private static function guardianClosing(EvidenceRecord $record): string
     {
         $theme = match ($record->kind) {
             EvidenceKind::Lateness => 'a importância da pontualidade',
             EvidenceKind::MissingMaterial => 'a importância de trazer o material necessário',
             EvidenceKind::Homework => 'a importância da realização do trabalho de casa',
-            EvidenceKind::Incident => 'a importância de um comportamento adequado em sala de aula',
-            EvidenceKind::Participation => $record->participation_level === ParticipationLevel::Reduced ? 'a importância da participação nas atividades da aula' : null,
+            EvidenceKind::Incident => 'a importância de um comportamento adequado na sala de aula',
+            EvidenceKind::Participation => $record->participation_level === ParticipationLevel::Reduced ? 'a importância da participação nas aulas' : null,
             default => null,
         };
 
         if ($theme !== null) {
-            return "Solicito a sua colaboração no sentido de sensibilizar o seu educando para {$theme}.";
+            return "Agradeço a sua colaboração na sensibilização para {$theme}.";
         }
 
         if ($record->kind === EvidenceKind::Difficulty) {
-            return 'Solicito a sua colaboração no acompanhamento do trabalho do seu educando nesta disciplina.';
+            return 'Agradeço a sua colaboração no acompanhamento do trabalho do seu educando nesta disciplina.';
         }
 
         return 'Fico ao dispor para qualquer esclarecimento.';
+    }
+
+    private static function inDomain(EvidenceRecord $record): string
+    {
+        $domain = $record->domain?->name;
+
+        return is_string($domain) && trim($domain) !== '' ? ', no domínio «'.trim($domain).'»' : '';
     }
 
     private static function isPositive(EvidenceRecord $record): bool
@@ -252,23 +228,9 @@ final class RecordCommunicationDraft
         };
     }
 
-    /**
-     * The kinds whose only content is what the teacher wrote: without the
-     * description the draft can only say that there is an observation.
-     */
     private static function isGeneric(EvidenceKind $kind): bool
     {
         return in_array($kind, [EvidenceKind::Note, EvidenceKind::Support, EvidenceKind::Contact, EvidenceKind::Activity], true);
-    }
-
-    /**
-     * «o(a) aluno(a) Ana Costa» — or «o(a) aluno(a)» when the identity is gone.
-     */
-    private static function studentPhrase(?string $studentName, bool $withArticle = true): string
-    {
-        $noun = $withArticle ? 'o(a) aluno(a)' : 'aluno(a)';
-
-        return $studentName === null ? $noun : $noun.' '.$studentName;
     }
 
     /**

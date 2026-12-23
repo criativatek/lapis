@@ -85,15 +85,15 @@ class RecordCommunicationDraftTest extends TestCase
         $teacher = $this->teacher->name;
 
         $this->assertSame(
-            "Exmo.(a) Sr.(a) Encarregado(a) de Educação,\n\nInformo que, na aula de {$subject} do dia 12 de outubro, registei um atraso do seu educando.\n\nSolicito a sua colaboração no sentido de sensibilizar o seu educando para a importância da pontualidade.\n\nCom os melhores cumprimentos,\n{$teacher}",
+            "Caro(a) Encarregado(a) de Educação,\n\nInformo que, no dia 12 de outubro, o seu educando chegou atrasado à aula de {$subject}.\n\nAgradeço a sua colaboração na sensibilização para a importância da pontualidade.\n\nCom os melhores cumprimentos,\n{$teacher}",
             $texts['guardian'],
         );
         $this->assertSame(
-            "Olá, colega!\n\nPara teu conhecimento, na aula de {$subject} do dia 12 de outubro, registei um atraso do(a) aluno(a) Ana Costa.\n\nAgradeço que tenhas esta informação em consideração no acompanhamento do(a) aluno(a).\n\n{$teacher}",
+            "Olá!\n\nPara teu conhecimento, registei um atraso de Ana Costa na aula de {$subject} de 12 de outubro.\n\nCumprimentos,\n{$teacher}",
             $texts['class_director'],
         );
         $this->assertSame(
-            "Bom dia,\n\nInformo que, na aula de {$subject} do dia 12 de outubro, registei um atraso do(a) aluno(a) Ana Costa.\n\nFico ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,\n{$teacher}",
+            "Bom dia,\n\nInformo que registei um atraso de Ana Costa na aula de {$subject} de 12 de outubro.\n\nFico ao dispor para qualquer esclarecimento.\n\nCom os melhores cumprimentos,\n{$teacher}",
             $texts['other'],
         );
 
@@ -110,16 +110,16 @@ class RecordCommunicationDraftTest extends TestCase
         $ana = $this->enroll('Ana Costa');
 
         $material = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::MissingMaterial, ['description' => 'Sem manual.'])));
-        $this->assertStringContainsString('registei que o seu educando não trouxe o material necessário.', $material['guardian']);
-        $this->assertStringContainsString('para a importância de trazer o material necessário.', $material['guardian']);
-        $this->assertStringContainsString('registei que o(a) aluno(a) Ana Costa não trouxe o material necessário.', $material['class_director']);
+        $this->assertStringContainsString('o seu educando não trouxe o material necessário para a aula de', $material['guardian']);
+        $this->assertStringContainsString('Agradeço a sua colaboração na sensibilização para a importância de trazer o material necessário.', $material['guardian']);
+        $this->assertStringContainsString('registei uma falta de material de Ana Costa na aula de', $material['class_director']);
 
         $homework = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::Homework, ['homework_status' => HomeworkStatus::NotDone->value])));
-        $this->assertStringContainsString('registei que o seu educando não apresentou o trabalho de casa.', $homework['guardian']);
+        $this->assertStringContainsString('o seu educando não apresentou o trabalho de casa na aula de', $homework['guardian']);
         $this->assertStringContainsString('para a importância da realização do trabalho de casa.', $homework['guardian']);
 
         $partial = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::Homework, ['homework_status' => HomeworkStatus::PartiallyDone->value])));
-        $this->assertStringContainsString('apresentou o trabalho de casa parcialmente realizado.', $partial['guardian']);
+        $this->assertStringContainsString('apresentou o trabalho de casa incompleto', $partial['guardian']);
 
         foreach ([$material, $homework, $partial] as $texts) {
             foreach ($texts as $text) {
@@ -135,9 +135,9 @@ class RecordCommunicationDraftTest extends TestCase
 
         $texts = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::PositiveBehaviour, ['description' => 'Ajudou um colega.'])));
 
-        $this->assertStringContainsString('registei um comportamento meritório do seu educando.', $texts['guardian']);
+        $this->assertStringContainsString('um comportamento que merece ser valorizado.', $texts['guardian']);
         $this->assertStringContainsString('Partilho esta informação por considerar importante valorizar o percurso do seu educando.', $texts['guardian']);
-        $this->assertStringNotContainsString('Solicito', $texts['guardian']);
+        $this->assertStringNotContainsString('Agradeço a sua colaboração', $texts['guardian']);
         $this->assertStringContainsString('Partilho por ser um aspeto positivo a valorizar.', $texts['class_director']);
     }
 
@@ -148,9 +148,9 @@ class RecordCommunicationDraftTest extends TestCase
 
         $texts = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::Incident, ['disciplinary_severity' => DisciplinarySeverity::Grade3->value])));
 
-        $this->assertStringContainsString('registei uma ocorrência disciplinar envolvendo o seu educando, classificada como «Perturbação ligeira da aula (G3)».', $texts['guardian']);
-        $this->assertStringContainsString('para a importância de um comportamento adequado em sala de aula.', $texts['guardian']);
-        $this->assertStringContainsString('envolvendo o(a) aluno(a) Ana Costa', $texts['class_director']);
+        $this->assertStringContainsString('uma ocorrência disciplinar que envolveu o seu educando («Perturbação ligeira da aula (G3)»).', $texts['guardian']);
+        $this->assertStringContainsString('para a importância de um comportamento adequado na sala de aula.', $texts['guardian']);
+        $this->assertStringContainsString('registei uma ocorrência disciplinar envolvendo Ana Costa', $texts['class_director']);
     }
 
     #[Test]
@@ -160,11 +160,11 @@ class RecordCommunicationDraftTest extends TestCase
         $record = $this->makeRecord($ana, EvidenceKind::Note, ['description' => "Esteve mais atento.\n\nÉ de manter."]);
 
         $response = $this->draft($record)->assertOk()->assertJsonPath('needs_description', true);
-        $this->assertStringContainsString('registei uma observação sobre o seu educando.', $this->texts($response)['guardian']);
+        $this->assertStringContainsString('a seguinte observação sobre o seu educando:', $this->texts($response)['guardian']);
 
         $included = $this->draft($record, includeDescription: true)->assertOk()->assertJsonPath('needs_description', false);
         $guardian = $this->texts($included)['guardian'];
-        $this->assertStringContainsString("registei a seguinte observação sobre o seu educando:\n\nEsteve mais atento.\n\nÉ de manter.\n\n", $guardian);
+        $this->assertStringContainsString("a seguinte observação sobre o seu educando:\n\nEsteve mais atento.\n\nÉ de manter.\n\n", $guardian);
     }
 
     #[Test]
@@ -179,7 +179,7 @@ class RecordCommunicationDraftTest extends TestCase
         }
 
         $texts = $this->texts($this->draft($record, includeDescription: true));
-        $this->assertStringContainsString("registei um atraso do seu educando.\n\nEntrou com o Rui Sousa, às 8h40 — «atraso».\n\nSolicito", $texts['guardian']);
+        $this->assertStringContainsString('o seu educando chegou atrasado à aula de', $texts['guardian']);
         $this->assertStringContainsString('Entrou com o Rui Sousa, às 8h40 — «atraso».', $texts['class_director']);
     }
 
@@ -192,7 +192,7 @@ class RecordCommunicationDraftTest extends TestCase
         $texts = $this->texts($response);
 
         $this->assertSame(['class_director', 'other'], array_keys($texts));
-        $this->assertStringContainsString('registei que a turma não trouxe o material necessário.', $texts['class_director']);
+        $this->assertStringContainsString('registei uma falta de material de a turma', $texts['class_director']);
     }
 
     #[Test]
