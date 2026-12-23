@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert, Lock, PencilLine, RefreshCw, Send } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import RectificationHistory from '@/components/classifications/RectificationHistory.vue';
 import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
@@ -369,9 +370,13 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
             </div>
         </div>
 
-        <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Esta turma não tem perfil de avaliação associado, por isso não há classificações a propor.
-        </p>
+        <ProfileRequirementResolver
+            v-if="!schoolClass.has_profile"
+            :class-ulid="schoolClass.ulid"
+            :class-label="schoolClass.label"
+            consequence="não há classificações a propor"
+            :return-label="`Voltar às classificações de ${schoolClass.label}`"
+        />
 
         <template v-else>
             <div class="flex flex-wrap items-center justify-between gap-3">
