@@ -346,7 +346,7 @@ class AiOutboundPrivacyRegressionTest extends TestCase
         $this->assertStringContainsString('Teixeira', (string) $suggestion['text']);
         $this->assertStringNotContainsString('Aluno ', (string) $suggestion['text']);
 
-        $refusedSection = $this->sectionWith($report, 'A Beatriz foi diagnosticada com PHDA este ano.', SectionKey::StudentsRequiringAttention);
+        $refusedSection = $this->sectionWith($report, 'A Beatriz foi diagnosticada com PHDA este ano.', SectionKey::OverallAssessment);
         $refused = $this->engine(null);
         $before = AiUsageEvent::withoutGlobalScope('organization')->count();
 

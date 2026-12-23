@@ -57,7 +57,31 @@ class AiModelCatalog
     /**
      * @param  Closure|null  $anthropicHandler  a Guzzle handler, to stand in for the network in tests
      */
-    public function __construct(protected ?Closure $anthropicHandler = null) {}
+    public function __construct(protected ?Closure $anthropicHandler = null, protected ?AiExternalCommunication $external = null) {}
+
+    /** How many `enabling()` scopes are open. */
+    protected int $enablingScopes = 0;
+
+    /**
+     * Runs `$work` for a request that is itself turning the engine on, so that
+     * confirming the model it names is the one consultation the stored (still
+     * off) switch does not refuse.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function enabling(Closure $work): mixed
+    {
+        $this->enablingScopes++;
+
+        try {
+            return $work();
+        } finally {
+            $this->enablingScopes--;
+        }
+    }
 
     public function for(?string $provider, bool $refresh = false): AiModelList
     {
@@ -67,11 +91,22 @@ class AiModelCatalog
 
         $key = $this->credential();
 
+        // THE GLOBAL SWITCH, BEFORE ANYTHING LEAVES THE SERVER. While it is off
+        // the vendor is not asked — refreshed or not — and what was already
+        // cached stays readable, with the reason it cannot be refreshed.
+        if ($this->enablingScopes === 0 && ! $this->external()->allowed()) {
+            $cached = $key === null ? null : Cache::get($this->cacheKey($provider, $key));
+
+            return $cached === null
+                ? new AiModelList($provider, AiModelList::SUSPENDED, message: $this->external()->message(), suspended: true)
+                : new AiModelList($provider, AiModelList::OK, $cached['models'], $this->external()->message(), $cached['fetched_at'], cached: true, suspended: true);
+        }
+
         if ($key === null) {
             return new AiModelList($provider, AiModelList::NO_CREDENTIAL, message: __('Guarde uma credencial para poder confirmar o identificador no catÃ¡logo.'));
         }
 
-        $cacheKey = 'ai-models:'.$provider.':'.hash_hmac('sha256', $key.'|'.config('lapis.ai.gemini.base_url'), (string) config('app.key'));
+        $cacheKey = $this->cacheKey($provider, $key);
 
         if (! $refresh) {
             /** @var array{models: list<ListedModel>, fetched_at: string}|null $cached */
@@ -138,6 +173,16 @@ class AiModelCatalog
         $key = PlatformSetting::query()->first()?->aiCredential() ?? config('lapis.ai.key');
 
         return is_string($key) && trim($key) !== '' ? $key : null;
+    }
+
+    protected function cacheKey(string $provider, #[\SensitiveParameter] string $key): string
+    {
+        return 'ai-models:'.$provider.':'.hash_hmac('sha256', $key.'|'.config('lapis.ai.gemini.base_url'), (string) config('app.key'));
+    }
+
+    protected function external(): AiExternalCommunication
+    {
+        return $this->external ??= app(AiExternalCommunication::class);
     }
 
     protected function failed(string $provider, string $category): AiModelList

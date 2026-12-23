@@ -64,6 +64,13 @@ class SectionCatalogue
      *                    é a maneira de um bloco passar a concluir pelo outro, e os
      *                    textos são do professor sobre um aluno.
      *
+     *   students_requiring_attention (alunos que requerem acompanhamento particular)
+     *                    compõe «— <aluno>: <nota do professor>»: texto livre sobre um
+     *                    aluno concreto, ligado ao seu nome, que o próprio modelo cifra
+     *                    por ser sensível (`Report::casts()`). É a razão que já exclui
+     *                    `records_timeline`, com o nome colado à nota. A composição, a
+     *                    edição manual, a consulta e a exportação ficam intactas.
+     *
      *   interventions_summary, student_records
      *                    compõem, sem IA, contagens e rótulos de intervenções («foram
      *                    registadas três intervenções dirigidas ao aluno», «intervenções
@@ -114,6 +121,7 @@ class SectionCatalogue
         SectionKey::RecordsScope,
         SectionKey::SchoolScope,
         SectionKey::RecordsTimeline,
+        SectionKey::StudentsRequiringAttention,
         SectionKey::ClassAttendance,
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,
@@ -143,10 +151,34 @@ class SectionCatalogue
         SectionKey::StudentYearEnd,
     ];
 
+    /**
+     * NOT REWRITABLE IN ONE TYPE OF REPORT ONLY — a block of its own, apart
+     * from `NOT_REWRITABLE` (which holds in every report).
+     *
+     *   student / behaviour_attitude (comportamento e atitude, relatório individual)
+     *                    é um juízo sobre a conduta de UM aluno concreto, com a
+     *                    observação livre do professor (decisão do responsável,
+     *                    22/12/2026). No relatório de turma a mesma secção descreve
+     *                    a turma e continua reescrevível. A composição, a consulta,
+     *                    a edição manual, a impressão e a exportação ficam intactas.
+     *
+     * @var array<string, list<SectionKey>> report type value => keys
+     */
+    protected const NOT_REWRITABLE_IN = [
+        'student' => [SectionKey::BehaviourAttitude],
+    ];
+
     /** Whether the writing assistant may be offered for this section at all. */
     public static function isRewritable(SectionKey $key): bool
     {
         return ! in_array($key, self::NOT_REWRITABLE, strict: true);
+    }
+
+    /** Whether the writing assistant may be offered for this section in a report of this type. */
+    public static function isRewritableIn(ReportType $type, SectionKey $key): bool
+    {
+        return self::isRewritable($key)
+            && ! in_array($key, self::NOT_REWRITABLE_IN[$type->value] ?? [], strict: true);
     }
 
     /**
@@ -160,7 +192,7 @@ class SectionCatalogue
             fn (SectionDefinition $definition): string => $definition->key->value,
             array_filter(
                 self::for($type),
-                fn (SectionDefinition $definition): bool => self::isRewritable($definition->key),
+                fn (SectionDefinition $definition): bool => self::isRewritableIn($type, $definition->key),
             ),
         ));
     }

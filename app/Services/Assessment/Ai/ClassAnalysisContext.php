@@ -6,6 +6,7 @@ use App\Services\Assessment\BuildClassStatistics;
 use App\Support\Privacy\AiContext;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SubjectLabels;
 
 /**
  * The minimum a reading of a class needs, expressed as an `AiContext`.
@@ -86,7 +87,7 @@ final class ClassAnalysisContext
         // and ulid are NOT here — they identify the group, and nothing in the
         // reading depends on knowing which group it is.
         $context
-            ->add('Disciplina', $subject)
+            ->add('Disciplina', SubjectLabels::forAi($subject))
             ->add('Ano de escolaridade', $gradeLevel)
             ->add('Período em análise', $period === null ? null : self::scalar($period['label'] ?? null))
             ->add('Escala', $scale === null ? null : self::scalar($scale['name'] ?? null))

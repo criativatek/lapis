@@ -41,13 +41,6 @@ readonly class AiAsk
         public SanitisedPayload $content,
         /** Bump on any change to `instruction`. Recorded on the usage row. */
         public string $promptVersion,
-        /**
-         * Enough to see that two calls were about the same thing, never enough
-         * to say what. Callers hash whatever identifies the subject to them —
-         * the gateway does not invent one, because it does not know what the
-         * subject is.
-         */
-        public ?string $subjectHash = null,
         /** Deterministic by preference: the same question should not get a different shape of answer each time. */
         public float $temperature = 0.2,
     ) {}
