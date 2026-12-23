@@ -264,6 +264,13 @@ class AiGateway
         // added tomorrow may do the same. The stored switch is read here, from
         // the row, so no override can talk past it.
         if (! ($this->external ??= app(AiExternalCommunication::class))->allowed()) {
+            // A customer's refusal is recorded like every other one (see the class
+            // note): nothing was sent. The operator's own traffic (no capability)
+            // writes no event here either, as it writes none anywhere else.
+            if ($ask->capability() !== null) {
+                $this->usage->blocked($ask, $organization, $user, 'switched_off');
+            }
+
             throw AiUnavailable::notConfigured();
         }
 

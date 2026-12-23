@@ -176,6 +176,13 @@ class ClassStatisticsController extends Controller
             'ai' => [
                 'available' => $this->analyst->isAvailable(),
                 'reason' => $this->analyst->unavailableReason(),
+                // The same floor `ClassStatisticsAnalysisController` applies before any
+                // call, asked of the same statistics it would rebuild (the default
+                // universe), so the button is not offered for a reading the server
+                // would refuse. Presentation only: the server still asks.
+                'has_enough_evidence' => $this->analyst->hasEnoughEvidence(
+                    $universe === CohortUniverse::AttendingOnly ? $statistics : $this->statistics->for($class, $period, $cutoff),
+                ),
             ],
             'aiAnalysis' => $request->session()->get('aiAnalysis'),
             'aiAnalysisError' => $request->session()->get('aiAnalysisError'),

@@ -941,6 +941,32 @@ class WritingAssistantTest extends TestCase
         $this->assertSame($sent[0], $sent[1]);
     }
 
+    /**
+     * O nome livre é reconhecido em qualquer grafia de maiúsculas que o professor
+     * tenha usado, e volta exatamente como estava escrito.
+     */
+    #[Test]
+    public function a_free_name_in_another_case_also_leaves_as_a_marker_and_comes_back_as_written(): void
+    {
+        $this->asTenant(fn () => Domain::factory()->create(['organization_id' => $this->organization->getKey(), 'name' => 'Escrita criativa']));
+
+        foreach (['ESCRITA CRIATIVA', 'Escrita Criativa'] as $spelling) {
+            $report = $this->report();
+            $section = $this->sectionWith($report, 'Os resultados em '.$spelling.' melhoraram face ao período anterior.');
+            $this->engine->willReturn('Os resultados em [[FA]] melhoraram em relação ao período anterior.');
+
+            $this->rewrite($report, $section);
+
+            $content = (string) $this->engine->lastRequest()?->content;
+            $this->assertNotSame('', $content, 'The section was sent.');
+            $this->assertStringNotContainsStringIgnoringCase('escrita criativa', $content);
+
+            $suggestion = $this->suggestion();
+            $this->assertNotNull($suggestion);
+            $this->assertStringContainsString($spelling, (string) ($suggestion['text'] ?? ''));
+        }
+    }
+
     /** A standard designation is plain prose and travels as written. */
     #[Test]
     public function a_standard_domain_name_is_not_hidden_from_the_rewrite(): void

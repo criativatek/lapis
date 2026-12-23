@@ -173,7 +173,8 @@ class ClassAnalysisTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('results/Statistics')
                 ->where('ai.available', true)
-                ->where('ai.reason', null));
+                ->where('ai.reason', null)
+                ->where('ai.has_enough_evidence', true));
 
         // Opening the page must never spend money.
         $this->assertSame([], $engine->received);
@@ -640,6 +641,32 @@ class ClassAnalysisTest extends TestCase
 
         $this->assertNull($engine->lastRequest());
         $this->assertSame(0, AiUsageEvent::query()->count());
+    }
+
+    /**
+     * The page asks the same floor the server applies, so the button is not offered
+     * for a reading that would only be refused (presentation; the server still asks).
+     */
+    #[Test]
+    public function below_the_floor_the_statistics_page_does_not_offer_the_analysis(): void
+    {
+        $engine = $this->analysing();
+        $real = app(BuildClassStatistics::class);
+        $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real): void {
+            $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real): array {
+                $statistics = $real->for(...$arguments);
+                $statistics['summary']['students_with_result'] = 2;
+
+                return $statistics;
+            });
+        });
+
+        $this->actingAs($this->teacher)
+            ->get($this->statisticsUrl())
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.available', true)->where('ai.has_enough_evidence', false));
+
+        $this->assertSame([], $engine->received);
     }
 
     #[Test]
