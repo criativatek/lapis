@@ -128,7 +128,7 @@ class ClassController extends Controller
     /** @return list<int> as turmas onde o utilizador altera dados (nunca as que só observa) */
     private function writableClassIds(): array
     {
-        return array_values(array_map('intval', SchoolClass::query()->writtenBy($this->user())->pluck('id')->all()));
+        return array_values(array_map('intval', SchoolClass::query()->inSchool()->writtenBy($this->user())->pluck('id')->all()));
     }
 
     public function archived(): Response
@@ -856,7 +856,7 @@ class ClassController extends Controller
         return [
             'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
-            'subjects' => Subject::orderBy('name')->get(['id', 'name'])
+            'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
             // Any member can create a class, but only the owner can create the
             // year and the subject it needs — the form says which of the two

@@ -6,6 +6,7 @@ use App\Models\CalendarEventType;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -48,7 +49,7 @@ class CalendarEventRequest extends FormRequest
             'school_class_ulids' => ['nullable', 'array'],
             'school_class_ulids.*' => [
                 'string',
-                new BelongsToCurrentOrganization(SchoolClass::class, 'ulid'),
+                new BelongsToCurrentOrganizationSchoolClass('ulid'),
             ],
         ];
     }

@@ -86,6 +86,7 @@ class StudentPedagogicalProfileController extends Controller
 
         if ($this->entitlements->allows('student_progress')) {
             $enrollment = Enrollment::query()
+                ->inSchool()
                 ->where('student_id', $student->getKey())
                 ->where('status', EnrollmentStatus::Active)
                 ->whereHas('schoolClass', fn (Builder $classes) => $classes

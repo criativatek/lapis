@@ -24,7 +24,7 @@ class SubjectController extends Controller
     {
         Gate::authorize('viewAny', Subject::class);
 
-        $subjects = Subject::orderBy('name')->get();
+        $subjects = Subject::query()->forSchool()->orderBy('name')->get();
         $inUse = $usage->idsInUse(array_values(array_map(intval(...), $subjects->modelKeys())));
 
         return Inertia::render('subjects/Index', [
@@ -41,7 +41,7 @@ class SubjectController extends Controller
             'canManage' => Gate::allows('create', Subject::class),
             // «Criar a primeira turma →»: só enquanto o professor não tem nenhuma e pode criá-la.
             'canCreateClass' => Gate::allows('create', SchoolClass::class),
-            'hasClasses' => SchoolClass::query()->whereHas('teachers', fn ($query) => $query->whereKey($request->user()?->getKey()))->exists(),
+            'hasClasses' => SchoolClass::query()->inSchool()->whereHas('teachers', fn ($query) => $query->whereKey($request->user()?->getKey()))->exists(),
             // «Precisa de ajuda?»: o artigo «Gerir disciplinas», já escrito para este ecrã.
             'helpArticles' => $helpCenter->forContext('subjects.index')
                 ->map(fn (HelpArticle $article): array => $article->toArray())

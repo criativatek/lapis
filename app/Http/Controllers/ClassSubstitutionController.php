@@ -63,7 +63,7 @@ class ClassSubstitutionController extends Controller
                 ...$this->summary($class, $teams[(int) $class->getKey()] ?? []),
                 'substitutions' => $this->present($current[(int) $class->getKey()] ?? [], $today),
             ])->values(),
-            'unassigned' => SchoolClass::query()->needingReassignment()->count(),
+            'unassigned' => SchoolClass::query()->inSchool()->needingReassignment()->count(),
         ]);
     }
 
