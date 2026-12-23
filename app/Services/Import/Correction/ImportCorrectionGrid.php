@@ -67,6 +67,15 @@ class ImportCorrectionGrid
     /** Width of `instrument_items.code`. */
     protected const ITEM_CODE_MAX_LENGTH = 16;
 
+    /**
+     * Cells the file has a mark for and the grid already holds a STATE for —
+     * «ausente», «dispensado», «não aplicável» — kept as the teacher left them.
+     * Filled by cells(), read by statesKeptBy().
+     *
+     * @var list<array{enrollment_id: int, instrument_item_id: int, result_state: string}>
+     */
+    protected array $keptStates = [];
+
     public function __construct(
         protected InstrumentBuilder $builder,
         protected RecordScores $recordScores,
@@ -199,6 +208,34 @@ class ImportCorrectionGrid
 
             return $instrument;
         });
+    }
+
+    /**
+     * The cells this import would leave as the teacher recorded them, because
+     * the grid holds a state there and the file holds a mark — computed by the
+     * very rule the confirmation applies, so the preview can say it before the
+     * teacher confirms. Writes nothing.
+     *
+     * @return list<array{enrollment_id: int, instrument_item_id: int, result_state: string}>
+     */
+    public function statesKeptBy(CorrectionImport $import): array
+    {
+        $mapping = ImportMapping::fromArray($import->mapping_snapshot);
+
+        if ($mapping->createsInstrument() || $mapping->instrumentId === null) {
+            return []; // A new instrument holds no state to keep.
+        }
+
+        $instrument = Instrument::find($mapping->instrumentId);
+        $snapshot = $import->canonical_snapshot;
+
+        if ($instrument === null || ! is_array($snapshot)) {
+            return [];
+        }
+
+        $this->cells(CanonicalCorrectionGridSnapshot::rehydrate($snapshot), $mapping, $instrument);
+
+        return $this->keptStates;
     }
 
     /**
@@ -668,6 +705,8 @@ class ImportCorrectionGrid
      */
     protected function cells(CanonicalCorrectionGrid $grid, ImportMapping $mapping, Instrument $instrument): array
     {
+        $this->keptStates = [];
+
         if ($mapping->importsOverallResult()) {
             return $this->overallCells($grid, $mapping, $instrument);
         }
@@ -714,13 +753,9 @@ class ImportCorrectionGrid
 
             $current = $existing[$enrollmentId.':'.$itemId] ?? null;
 
-            if ($current !== null && $this->sameMark($current['points_earned'], $earned)) {
-                continue; // Already says exactly this. Writing it again is noise.
-            }
-
-            if ($current !== null && $mapping->conflictChoice($enrollmentId, $itemId) !== ImportMapping::CONFLICT_IMPORT) {
-                continue; // A different mark already exists and the teacher did
-                // not say to replace it. Silence here means keep.
+            if ($current !== null && $this->keeps($current, $earned, $mapping, $enrollmentId, $itemId)) {
+                continue; // Already says this, or says something else the
+                // teacher did not ask to replace. Silence here means keep.
             }
 
             $cells[] = [
@@ -780,12 +815,8 @@ class ImportCorrectionGrid
             $earned = OverallResultItem::earned($percent, $pointsPossible);
             $current = $existing[$enrollmentId.':'.$itemId] ?? null;
 
-            if ($current !== null && $this->sameMark($current['points_earned'], $earned)) {
-                continue;
-            }
-
-            if ($current !== null && $mapping->conflictChoice($enrollmentId, $itemId) !== ImportMapping::CONFLICT_IMPORT) {
-                continue; // A different mark is already there and nobody said to replace it.
+            if ($current !== null && $this->keeps($current, $earned, $mapping, $enrollmentId, $itemId)) {
+                continue; // The same mark, or one nobody said to replace.
             }
 
             $cells[] = [
@@ -857,11 +888,7 @@ class ImportCorrectionGrid
                 $itemId = (int) $item->id;
                 $current = $existing[$enrollmentId.':'.$itemId] ?? null;
 
-                if ($current !== null && $this->sameMark($current['points_earned'], $earned)) {
-                    continue;
-                }
-
-                if ($current !== null && $mapping->conflictChoice($enrollmentId, $itemId) !== ImportMapping::CONFLICT_IMPORT) {
+                if ($current !== null && $this->keeps($current, $earned, $mapping, $enrollmentId, $itemId)) {
                     continue;
                 }
 
@@ -949,20 +976,64 @@ class ImportCorrectionGrid
     }
 
     /**
-     * @return array<string, array{points_earned: string, lock_version: int}>
+     * What the grid already holds, cell by cell. `points_earned` is null for
+     * every state but «avaliado» — empty is not zero (§12.4) — so it stays
+     * null here instead of becoming an empty string nothing can compare.
+     *
+     * @return array<string, array{points_earned: string|null, result_state: string, lock_version: int}>
      */
     protected function existingScores(Instrument $instrument): array
     {
         return StudentItemScore::query()
             ->where('instrument_id', $instrument->getKey())
-            ->get(['enrollment_id', 'instrument_item_id', 'points_earned', 'lock_version'])
+            ->get(['enrollment_id', 'instrument_item_id', 'result_state', 'points_earned', 'lock_version'])
             ->mapWithKeys(fn (StudentItemScore $score): array => [
                 $score->enrollment_id.':'.$score->instrument_item_id => [
-                    'points_earned' => (string) $score->points_earned,
-                    'lock_version' => $score->lock_version,
+                    'points_earned' => $score->points_earned === null ? null : (string) $score->points_earned,
+                    'result_state' => $score->result_state->value,
+                    'lock_version' => (int) $score->lock_version,
                 ],
             ])
             ->all();
+    }
+
+    /**
+     * Whether the cell stays as the grid has it.
+     *
+     * A «por avaliar» row says nobody has assessed this yet — exactly what the
+     * file is about to do — so it is filled like an empty cell, its
+     * lock_version still guarding the write. The same mark: nothing to write.
+     * A different mark: kept unless the teacher chose to import it. A STATE
+     * with no mark — «ausente», «dispensado», «não aplicável» and the rest — is
+     * the teacher's record of why there is no mark; the file has no opinion
+     * about that, so it is kept by the same rule, and counted, so the preview
+     * can say so (§12.5).
+     *
+     * @param  array{points_earned: string|null, result_state: string, lock_version: int}  $current
+     */
+    protected function keeps(array $current, string $incoming, ImportMapping $mapping, int $enrollmentId, int $itemId): bool
+    {
+        if ($current['result_state'] === ResultState::Pending->value) {
+            return false;
+        }
+
+        if ($current['points_earned'] !== null && $this->sameMark($current['points_earned'], $incoming)) {
+            return true;
+        }
+
+        if ($mapping->conflictChoice($enrollmentId, $itemId) === ImportMapping::CONFLICT_IMPORT) {
+            return false;
+        }
+
+        if ($current['points_earned'] === null) {
+            $this->keptStates[] = [
+                'enrollment_id' => $enrollmentId,
+                'instrument_item_id' => $itemId,
+                'result_state' => $current['result_state'],
+            ];
+        }
+
+        return true;
     }
 
     /**
