@@ -87,7 +87,7 @@ final class HigherEducationCalculator
             if (bccomp($adjustedRaw, $regime->globalMinimum, self::SCALE) >= 0) {
                 $periodicState = 'approved';
                 $periodicFinal = $this->integer($adjustedRaw);
-            } elseif ($student->improvement === null) {
+            } elseif ($student->improvement === null && ! $this->improvementNotOffered($regime)) {
                 $periodicState = 'open_below_global';
             } else {
                 $periodicState = 'exam_required';
@@ -125,7 +125,23 @@ final class HigherEducationCalculator
             count($unique) === 1 => 'approved',
             default => 'teacher_decision',
         };
-        $simulated = $periodicFinal ?? ($examState === 'approved' ? $unique[0] : null);
+        $examFinal = $examState === 'approved' ? $unique[0] : null;
+
+        // Várias tentativas aprovadas com notas diferentes: a regra da UC não diz qual conta, por isso
+        // conta a que o docente decidiu, desde que seja uma das aprovadas. Sem decisão, fica pendente.
+        $consideredAttempt = null;
+        if ($examState === 'teacher_decision' && $student->consideredAttempt !== null) {
+            foreach ($examAttempts as $attempt) {
+                if ($attempt['ulid'] === $student->consideredAttempt && $attempt['rounded'] !== null) {
+                    $examState = 'approved';
+                    $examFinal = $attempt['rounded'];
+                    $consideredAttempt = $attempt['ulid'];
+                }
+            }
+        }
+        $simulated = $periodicFinal ?? $examFinal;
+
+        [$improvementState, $improvementApplied] = $this->improvementOutcome($regime, $student, $absent, $open, $minimumFailed, $averageRaw, $adjustedRaw);
 
         return new StudentResult(
             $components,
@@ -137,7 +153,40 @@ final class HigherEducationCalculator
             $examAttempts,
             $examState,
             $simulated,
+            $improvementState,
+            $improvementApplied,
+            $consideredAttempt,
         );
+    }
+
+    /**
+     * Onde está o acréscimo de melhoria deste estudante, e quanto foi de facto somado.
+     * Só se aplica sem faltas, sem classificações por lançar e com todos os mínimos cumpridos;
+     * o teto de 20 pode fazer o aplicado ser menor do que o atribuído.
+     *
+     * @param  numeric-string|null  $averageRaw
+     * @param  numeric-string|null  $adjustedRaw
+     * @return array{0: string, 1: string|null}
+     */
+    private function improvementOutcome(RegimeInput $regime, StudentInput $student, bool $absent, bool $open, bool $minimumFailed, ?string $averageRaw, ?string $adjustedRaw): array
+    {
+        // Um regime sem acréscimo de melhoria nunca deixa decisões pendentes: a regra das UC locais não se generaliza.
+        if ($regime->improvementMax !== null && bccomp($regime->improvementMax, '0', self::SCALE) === 0) {
+            return ['not_offered', null];
+        }
+        if ($absent || $minimumFailed) {
+            return ['not_applicable', null];
+        }
+        if ($open || $averageRaw === null) {
+            return ['awaiting_scores', null];
+        }
+        if ($student->improvement === null) {
+            return ['pending', null];
+        }
+
+        $applied = $adjustedRaw === null ? '0' : bcsub($adjustedRaw, $averageRaw, self::SCALE);
+
+        return [bccomp($student->improvement, '0', self::SCALE) === 0 ? 'zero' : 'assigned', $this->display($applied)];
     }
 
     /**
@@ -160,5 +209,14 @@ final class HigherEducationCalculator
     private function integer(string $value): int
     {
         return (int) bcadd($value, '0.5', 0);
+    }
+
+    /**
+     * Um regime sem acréscimo de melhoria (máximo 0) não deixa ninguém à espera dessa decisão: abaixo
+     * do limiar segue logo para exame, como quem decidiu «sem acréscimo».
+     */
+    private function improvementNotOffered(RegimeInput $regime): bool
+    {
+        return $regime->improvementMax !== null && bccomp($regime->improvementMax, '0', self::SCALE) === 0;
     }
 }

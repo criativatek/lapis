@@ -24,7 +24,9 @@ class SaveRegimeRequest extends FormRequest
         return [
             'revision' => ['nullable', 'integer', 'min:1'],
             'global_minimum' => $this->gradeDecimal('20', required: true),
-            'improvement_max' => $this->gradeDecimal('9.99', required: true),
+            // Limite técnico (documentado): um acréscimo de melhoria nunca passa de 5 valores. O máximo
+            // de cada UC é configuração do docente (nas UC do piloto, 1,5), nunca uma regra geral.
+            'improvement_max' => $this->gradeDecimal('5', required: true),
             'exam_minimum' => $this->gradeDecimal('20', required: true),
             'exam_max_score' => [...$this->gradeDecimal('9999.99', required: true), 'gt:0'],
             'portfolio_cap' => $this->gradeDecimal('999.99'),

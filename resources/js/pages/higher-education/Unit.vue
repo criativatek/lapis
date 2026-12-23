@@ -108,6 +108,30 @@ export type StudentResult = {
         | 'not_approved'
         | 'teacher_decision';
     simulated_final: number | null;
+    improvement_state:
+        | 'not_offered'
+        | 'awaiting_scores'
+        | 'pending'
+        | 'zero'
+        | 'assigned'
+        | 'not_applicable';
+    improvement_applied: string | null;
+    considered_attempt: string | null;
+    exam_decision: {
+        stale?: boolean;
+        attempt: string | null;
+        reason: string | null;
+        by: string | null;
+        at: string;
+        revision: number;
+        in_force: boolean;
+    } | null;
+    conclusion:
+        | 'concluded'
+        | 'provisional'
+        | 'insufficient'
+        | 'exam_pending'
+        | 'not_approved';
 };
 
 export type HistoryEntry = {
@@ -148,6 +172,19 @@ export type Props = {
     exams: Record<string, ExamAttempt[]>;
     results: StudentResult[];
     revisions: Revisions;
+    improvementClosing: {
+        counts: Record<
+            | 'assigned'
+            | 'zero'
+            | 'pending'
+            | 'not_applicable'
+            | 'awaiting_scores',
+            number
+        >;
+        pending: string[];
+        pending_below_threshold: number;
+        fingerprint: string;
+    } | null;
     history: {
         scores: Record<string, Record<string, HistoryEntry[]>>;
         improvements: Record<string, HistoryEntry[]>;
@@ -334,11 +371,19 @@ function saveRegime(): void {
         .put(`${base.value}/regime`, { preserveScroll: true });
 }
 
-function applyTemplate(): void {
+type TemplateKey = 'two_exams' | 'two_exams_minimums_improvement';
+
+const TEMPLATE_LABELS: Record<TemplateKey, string> = {
+    two_exams: 'Duas provas escritas',
+    two_exams_minimums_improvement:
+        'Duas provas com mínimos e acréscimo de melhoria',
+};
+
+function applyTemplate(template: TemplateKey = 'two_exams'): void {
     if (props.regime === null) {
         router.post(
             `${base.value}/regime/modelo`,
-            {},
+            { template },
             { preserveScroll: true },
         );
 
@@ -348,12 +393,12 @@ function applyTemplate(): void {
     // Nunca em silêncio: o regime desta unidade é substituído pelo do modelo.
     if (
         window.confirm(
-            'Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «Duas provas escritas»?',
+            `Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «${TEMPLATE_LABELS[template]}»?`,
         )
     ) {
         router.post(
             `${base.value}/regime/modelo`,
-            { replace: true, revision: props.regime.revision },
+            { template, replace: true, revision: props.regime.revision },
             { preserveScroll: true },
         );
     }
@@ -1021,9 +1066,9 @@ function saveExam(): void {
 
 const PERIODIC_LABELS: Record<StudentResult['periodic_state'], string> = {
     approved: 'Aprovado',
-    open: 'Em aberto',
-    open_below_global: 'Em aberto até ao fecho (falta decidir a melhoria)',
-    exam_required: 'Encaminhado para exame',
+    open: 'Provas por lançar',
+    open_below_global: 'Abaixo do limiar · melhoria por decidir',
+    exam_required: 'Segue para exame',
 };
 
 const EXAM_LABELS: Record<StudentResult['exam_state'], string> = {
@@ -1032,13 +1077,25 @@ const EXAM_LABELS: Record<StudentResult['exam_state'], string> = {
     pending: 'Por realizar',
     approved: 'Aprovado em exame',
     not_approved: 'Não aprovado em exame',
-    teacher_decision: 'Decisão do docente',
+    teacher_decision: 'Tentativa a decidir pelo docente',
 };
 
 function periodicText(result: StudentResult): string {
-    return result.periodic_state === 'approved'
-        ? `Aprovado — ${result.periodic_final ?? ''}`
-        : PERIODIC_LABELS[result.periodic_state];
+    if (result.periodic_state === 'approved') {
+        return result.improvement_state === 'pending'
+            ? `Aprovado (${result.periodic_final ?? ''}) · melhoria por decidir`
+            : `Aprovado — ${result.periodic_final ?? ''}`;
+    }
+
+    // T06: depois de decidida a melhoria, abaixo do limiar é «não aprovado» nesta via, nunca «por decidir».
+    if (
+        result.periodic_state === 'exam_required' &&
+        result.reasons.includes('global_minimum')
+    ) {
+        return 'Não aprovado na avaliação contínua — segue para exame';
+    }
+
+    return PERIODIC_LABELS[result.periodic_state];
 }
 
 function reasonText(reason: StudentResult['reasons'][number]): string {
@@ -1052,6 +1109,134 @@ function reasonText(reason: StudentResult['reasons'][number]): string {
 
     return `abaixo de ${formatDecimal(props.regime?.global_minimum)}`;
 }
+
+function improvementText(result: StudentResult): string {
+    switch (result.improvement_state) {
+        case 'not_offered':
+            return '—';
+        case 'awaiting_scores':
+            return '—';
+        case 'pending':
+            return 'por decidir';
+        case 'zero':
+            return 'sem acréscimo';
+        case 'not_applicable':
+            return result.improvement === null
+                ? 'não se aplica'
+                : `não se aplica (registado ${formatDecimal(result.improvement)})`;
+        default:
+            return formatDecimal(result.improvement);
+    }
+}
+
+/* O acréscimo aplicado só se mostra à parte quando difere do atribuído (teto de 20). */
+function appliedDiffers(result: StudentResult): boolean {
+    return (
+        result.improvement_state === 'assigned' &&
+        result.improvement_applied !== null &&
+        !sameDecimal(result.improvement_applied, result.improvement)
+    );
+}
+
+const CONCLUSION_LABELS: Record<StudentResult['conclusion'], string> = {
+    concluded: 'Concluído',
+    provisional: 'Provisório',
+    insufficient: 'Informação insuficiente',
+    exam_pending: 'Segue para exame',
+    not_approved: 'Não aprovado',
+};
+
+function conclusionDetail(result: StudentResult): string | null {
+    if (result.conclusion === 'provisional') {
+        return result.exam_state === 'teacher_decision'
+            ? 'falta decidir a tentativa de exame que conta'
+            : 'falta decidir a melhoria';
+    }
+
+    if (result.conclusion === 'insufficient') {
+        return 'há provas por lançar';
+    }
+
+    if (result.conclusion === 'not_approved') {
+        const last = result.exam_attempts[result.exam_attempts.length - 1];
+
+        return last
+            ? `última tentativa: ${SEASON_LABELS[last.season] ?? last.season}`
+            : null;
+    }
+
+    return null;
+}
+
+/* ------------------------------------------------ Concluir o registo de melhorias */
+
+const concludeOpen = ref(false);
+const concludeProcessing = ref(false);
+const concludeError = ref<string | null>(null);
+
+function openConclude(): void {
+    concludeError.value = null;
+    concludeOpen.value = true;
+}
+
+function confirmConclude(): void {
+    if (!props.improvementClosing) {
+        return;
+    }
+
+    concludeProcessing.value = true;
+    router.post(
+        `${base.value}/melhorias/concluir`,
+        {
+            operation: newOperationId(),
+            pending: props.improvementClosing.pending,
+            fingerprint: props.improvementClosing.fingerprint,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => (concludeOpen.value = false),
+            onError: (errors: Record<string, string>) => {
+                concludeError.value =
+                    errors.conclude ??
+                    Object.values(errors)[0] ??
+                    'Não foi possível concluir.';
+            },
+            onFinish: () => (concludeProcessing.value = false),
+        },
+    );
+}
+
+/* ---------------------------------------------- Tentativa de exame que conta (T12) */
+
+const decisionOpen = ref(false);
+const decisionResult = ref<StudentResult | null>(null);
+const decisionForm = useForm({
+    enrollment: '',
+    attempt: '',
+    reason: '',
+    revision: null as number | null,
+});
+
+function openDecision(result: StudentResult): void {
+    decisionResult.value = result;
+    decisionForm.clearErrors();
+    decisionForm.enrollment = result.enrollment;
+    decisionForm.attempt = result.considered_attempt ?? '';
+    decisionForm.reason = '';
+    decisionForm.revision = result.exam_decision?.revision ?? null;
+    decisionOpen.value = true;
+}
+
+function saveDecision(): void {
+    decisionForm.post(`${base.value}/exames/decisao`, {
+        preserveScroll: true,
+        onSuccess: () => (decisionOpen.value = false),
+    });
+}
+
+const decisionErrors = computed(
+    () => decisionForm.errors as Record<string, string | undefined>,
+);
 
 function printPage(): void {
     window.print();
@@ -1176,12 +1361,27 @@ function printPage(): void {
                     description="O regime diz quantas provas há, quanto vale cada uma e a partir de que nota se cumpre o mínimo. Pode começar por um modelo e ajustá-lo depois."
                 >
                     <template v-if="canEdit" #action>
-                        <Button
-                            class="min-h-11"
-                            data-test="apply-template"
-                            @click="applyTemplate"
-                            >Usar o modelo "Duas provas escritas"</Button
-                        >
+                        <div class="flex flex-wrap justify-center gap-2">
+                            <Button
+                                class="min-h-11"
+                                data-test="apply-template"
+                                @click="applyTemplate('two_exams')"
+                                >Usar o modelo «Duas provas escritas»</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="min-h-11"
+                                data-test="apply-template-local"
+                                @click="
+                                    applyTemplate(
+                                        'two_exams_minimums_improvement',
+                                    )
+                                "
+                            >
+                                Usar «Duas provas com mínimos e acréscimo de
+                                melhoria»
+                            </Button>
+                        </div>
                     </template>
                 </EmptyState>
                 <InputError
@@ -1193,9 +1393,12 @@ function printPage(): void {
                     class="text-center"
                 />
                 <p class="text-center text-sm text-muted-foreground">
-                    O modelo: duas provas escritas de 50 % cada, mínimo de 8 em
-                    20 em cada prova, nota global mínima de 9,5, melhoria até
-                    1,5 valores e exame com mínimo de 9,5.
+                    «Duas provas escritas»: duas provas de 50 %, aprovação a
+                    partir de 9,5 e exame com mínimo de 9,5 — sem mínimos por
+                    prova, sem carteira e sem acréscimo de melhoria. «Com
+                    mínimos e acréscimo de melhoria»: além disso, mínimo de 8 em
+                    20 em cada prova, carteira até 5 e acréscimo de melhoria até
+                    1,5. Ajusta-se tudo depois.
                 </p>
             </div>
 
@@ -2288,14 +2491,20 @@ function printPage(): void {
             aria-labelledby="tab-resultados"
             class="space-y-4"
         >
-            <p
-                class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm font-medium"
+            <div
+                class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
                 role="note"
                 data-test="simulation-banner"
             >
-                Simulação — não é uma classificação oficial nem é comunicada a
-                ninguém. A decisão é do docente.
-            </p>
+                <p class="font-semibold">
+                    Documento de trabalho do docente — Ensino Superior
+                </p>
+                <p>
+                    Resultados calculados segundo as regras de avaliação
+                    configuradas. Sujeitos a validação pelo docente. Não
+                    substitui a pauta oficial da instituição.
+                </p>
+            </div>
 
             <EmptyState
                 v-if="regime === null"
@@ -2315,6 +2524,43 @@ function printPage(): void {
             />
 
             <template v-else>
+                <section
+                    v-if="
+                        improvementClosing && Number(regime.improvement_max) > 0
+                    "
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3 text-sm print:hidden"
+                    aria-labelledby="closing-heading"
+                    data-test="improvement-closing"
+                >
+                    <div>
+                        <h3 id="closing-heading" class="font-semibold">
+                            Acréscimo de melhoria
+                        </h3>
+                        <p class="text-muted-foreground">
+                            {{ improvementClosing.counts.assigned }} com
+                            acréscimo · {{ improvementClosing.counts.zero }} sem
+                            acréscimo (decidido) ·
+                            <strong class="text-foreground"
+                                >{{ improvementClosing.counts.pending }} por
+                                decidir</strong
+                            >
+                            · {{ improvementClosing.counts.not_applicable }} não
+                            se aplica ·
+                            {{ improvementClosing.counts.awaiting_scores }} com
+                            provas por lançar
+                        </p>
+                    </div>
+                    <Button
+                        v-if="canEdit && improvementClosing.counts.pending > 0"
+                        variant="outline"
+                        class="min-h-11"
+                        data-test="open-conclude"
+                        @click="openConclude"
+                    >
+                        Concluir o registo de melhorias
+                    </Button>
+                </section>
+
                 <div class="flex justify-end print:hidden">
                     <Button
                         variant="outline"
@@ -2342,19 +2588,19 @@ function printPage(): void {
                                 M
                             </th>
                             <th scope="col" class="px-3 py-2.5 font-medium">
-                                Melhoria
+                                Acréscimo de melhoria
                             </th>
                             <th scope="col" class="px-3 py-2.5 font-medium">
                                 R
                             </th>
                             <th scope="col" class="px-3 py-2.5 font-medium">
-                                Avaliação periódica
+                                Avaliação contínua
                             </th>
                             <th scope="col" class="px-3 py-2.5 font-medium">
                                 Exame
                             </th>
                             <th scope="col" class="px-3 py-2.5 font-medium">
-                                Resultado simulado
+                                Resultado
                             </th>
                         </tr>
                     </template>
@@ -2363,6 +2609,7 @@ function printPage(): void {
                             v-for="result in results"
                             :key="result.enrollment"
                             class="align-top"
+                            :data-test="`result-${result.enrollment}`"
                         >
                             <th
                                 scope="row"
@@ -2411,8 +2658,29 @@ function printPage(): void {
                             <td class="px-3 py-3">
                                 {{ formatDecimal(result.average) }}
                             </td>
-                            <td class="px-3 py-3">
-                                {{ formatDecimal(result.improvement) }}
+                            <td
+                                class="px-3 py-3"
+                                :data-test="`improvement-${result.enrollment}`"
+                            >
+                                <span
+                                    :class="{
+                                        'font-medium text-amber-800 dark:text-amber-200':
+                                            result.improvement_state ===
+                                            'pending',
+                                    }"
+                                    >{{ improvementText(result) }}</span
+                                >
+                                <span
+                                    v-if="appliedDiffers(result)"
+                                    class="block text-xs text-muted-foreground"
+                                    >aplicado
+                                    {{
+                                        formatDecimal(
+                                            result.improvement_applied,
+                                        )
+                                    }}
+                                    (teto de 20)</span
+                                >
                             </td>
                             <td class="px-3 py-3">
                                 {{ formatDecimal(result.adjusted) }}
@@ -2423,7 +2691,10 @@ function printPage(): void {
                                     v-if="
                                         result.periodic_state ===
                                             'exam_required' &&
-                                        result.reasons.length > 0
+                                        result.reasons.length > 0 &&
+                                        !result.reasons.includes(
+                                            'global_minimum',
+                                        )
                                     "
                                     class="block text-xs text-muted-foreground"
                                 >
@@ -2434,7 +2705,7 @@ function printPage(): void {
                                     }})
                                 </span>
                             </td>
-                            <td class="min-w-48 px-3 py-3">
+                            <td class="min-w-52 px-3 py-3">
                                 <ul
                                     v-if="result.exam_attempts.length > 0"
                                     class="text-xs"
@@ -2457,7 +2728,7 @@ function printPage(): void {
                                         <template
                                             v-if="attempt.status !== 'absent'"
                                             ><span aria-hidden="true">{{
-                                                attempt.meets ? '✓' : '✗'
+                                                attempt.meets ? ' ✓' : ' ✗'
                                             }}</span
                                             ><span class="sr-only">{{
                                                 attempt.meets
@@ -2465,25 +2736,289 @@ function printPage(): void {
                                                     : '(não cumpre o mínimo)'
                                             }}</span></template
                                         >
+                                        <strong
+                                            v-if="
+                                                attempt.ulid ===
+                                                result.considered_attempt
+                                            "
+                                        >
+                                            · considerada</strong
+                                        >
                                     </li>
                                 </ul>
                                 <span class="block">{{
                                     EXAM_LABELS[result.exam_state]
                                 }}</span>
+                                <span
+                                    v-if="result.exam_decision?.stale"
+                                    class="block text-xs font-medium text-amber-800 dark:text-amber-200"
+                                    data-test="stale-decision"
+                                >
+                                    A decisão anterior sobre a tentativa já não
+                                    se aplica: as tentativas mudaram depois
+                                    dela. Decida de novo.
+                                </span>
+                                <span
+                                    v-if="
+                                        result.considered_attempt &&
+                                        result.exam_decision
+                                    "
+                                    class="block text-xs text-muted-foreground"
+                                >
+                                    Decisão do docente: «{{
+                                        result.exam_decision.reason
+                                    }}»<template v-if="result.exam_decision.by">
+                                        — {{ result.exam_decision.by }},
+                                        {{
+                                            formatWhen(result.exam_decision.at)
+                                        }}</template
+                                    >
+                                </span>
+                                <Button
+                                    v-if="
+                                        canEdit &&
+                                        (result.exam_state ===
+                                            'teacher_decision' ||
+                                            result.considered_attempt)
+                                    "
+                                    variant="outline"
+                                    size="sm"
+                                    class="mt-1 min-h-9 print:hidden"
+                                    :data-test="`decide-${result.enrollment}`"
+                                    @click="openDecision(result)"
+                                >
+                                    {{
+                                        result.considered_attempt
+                                            ? 'Rever a tentativa considerada'
+                                            : 'Decidir a tentativa que conta'
+                                    }}
+                                </Button>
                             </td>
-                            <td class="px-3 py-3 font-semibold">
-                                {{ result.simulated_final ?? '—' }}
+                            <td
+                                class="min-w-40 px-3 py-3"
+                                :data-test="`conclusion-${result.enrollment}`"
+                            >
+                                <span class="block text-base font-semibold">{{
+                                    result.simulated_final ?? '—'
+                                }}</span>
+                                <span
+                                    class="inline-block rounded px-1.5 py-0.5 text-xs font-medium"
+                                    :class="{
+                                        'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100':
+                                            result.conclusion === 'concluded',
+                                        'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100':
+                                            result.conclusion === 'provisional',
+                                        'bg-muted text-muted-foreground':
+                                            result.conclusion ===
+                                                'insufficient' ||
+                                            result.conclusion ===
+                                                'exam_pending',
+                                        'bg-destructive/10 text-destructive':
+                                            result.conclusion ===
+                                            'not_approved',
+                                    }"
+                                    >{{
+                                        CONCLUSION_LABELS[result.conclusion]
+                                    }}</span
+                                >
+                                <span
+                                    v-if="conclusionDetail(result)"
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ conclusionDetail(result) }}</span
+                                >
                             </td>
                         </tr>
                     </template>
                 </TableShell>
                 <p class="text-xs text-muted-foreground">
-                    M = média ponderada das provas; R = M mais a melhoria (máx.
-                    20). Os valores nunca se arredondam para cima antes do fim:
-                    9,495 fica abaixo de 9,5. Só o resultado final arredonda às
-                    unidades (9,5 passa a 10).
+                    M = média ponderada das provas; R = M mais o acréscimo de
+                    melhoria (máx. 20), antes do arredondamento. Os valores
+                    nunca se arredondam para cima antes do fim: 9,495 fica
+                    abaixo de 9,5. Só o resultado final arredonda às unidades
+                    (9,5 passa a 10). «Provisório»: ainda pode mudar por uma
+                    decisão pendente do docente.
                 </p>
             </template>
+
+            <Dialog v-model:open="concludeOpen">
+                <DialogContent
+                    v-if="improvementClosing"
+                    data-test="conclude-dialog"
+                >
+                    <DialogHeader>
+                        <DialogTitle
+                            >Concluir o registo de melhorias</DialogTitle
+                        >
+                        <DialogDescription
+                            >Confirme antes de registar. Nada muda nos
+                            estudantes que já têm decisão.</DialogDescription
+                        >
+                    </DialogHeader>
+                    <dl
+                        class="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm"
+                    >
+                        <dt>Com acréscimo atribuído</dt>
+                        <dd class="text-right font-medium">
+                            {{ improvementClosing.counts.assigned }}
+                        </dd>
+                        <dt>Com decisão expressa de zero</dt>
+                        <dd class="text-right font-medium">
+                            {{ improvementClosing.counts.zero }}
+                        </dd>
+                        <dt>Sem decisão e elegíveis</dt>
+                        <dd class="text-right font-semibold">
+                            {{ improvementClosing.counts.pending }}
+                        </dd>
+                        <dt>A quem a melhoria não se aplica</dt>
+                        <dd class="text-right font-medium">
+                            {{ improvementClosing.counts.not_applicable }}
+                        </dd>
+                        <dt>Com provas por lançar (não são tocados)</dt>
+                        <dd class="text-right font-medium">
+                            {{ improvementClosing.counts.awaiting_scores }}
+                        </dd>
+                    </dl>
+                    <p class="text-sm">
+                        <strong>Consequência:</strong> fica registado «sem
+                        acréscimo» (0) para os
+                        {{ improvementClosing.counts.pending }} estudantes
+                        elegíveis sem decisão, com o seu nome, a data e a hora.
+                        Os seus resultados deixam de ser provisórios; os que
+                        estão abaixo do limiar seguem para exame. Pode depois
+                        corrigir cada um individualmente; a alteração fica no
+                        histórico.
+                        <template
+                            v-if="
+                                improvementClosing.pending_below_threshold > 0
+                            "
+                            ><strong
+                                >{{
+                                    improvementClosing.pending_below_threshold
+                                }}
+                                {{
+                                    improvementClosing.pending_below_threshold ===
+                                    1
+                                        ? 'estudante fica'
+                                        : 'estudantes ficam'
+                                }}
+                                abaixo do limiar</strong
+                            >
+                            sem acréscimo e
+                            {{
+                                improvementClosing.pending_below_threshold === 1
+                                    ? 'segue'
+                                    : 'seguem'
+                            }}
+                            para exame.</template
+                        >
+                        Se alguma classificação, falta, melhoria ou tentativa
+                        mudar entretanto, a confirmação é recusada e os números
+                        voltam a ser apresentados.
+                    </p>
+                    <p
+                        v-if="concludeError"
+                        class="text-sm text-destructive"
+                        role="alert"
+                    >
+                        {{ concludeError }}
+                    </p>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            class="min-h-11"
+                            @click="concludeOpen = false"
+                            >Cancelar</Button
+                        >
+                        <Button
+                            class="min-h-11"
+                            :disabled="concludeProcessing"
+                            data-test="confirm-conclude"
+                            @click="confirmConclude"
+                        >
+                            Registar «sem acréscimo» para
+                            {{ improvementClosing.counts.pending }}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog v-model:open="decisionOpen">
+                <DialogContent v-if="decisionResult">
+                    <DialogHeader>
+                        <DialogTitle
+                            >Tentativa de exame que conta —
+                            {{ decisionResult.name }}</DialogTitle
+                        >
+                        <DialogDescription
+                            >As regras desta unidade não determinam qual das
+                            tentativas aprovadas conta. A decisão e o motivo
+                            ficam registados.</DialogDescription
+                        >
+                    </DialogHeader>
+                    <form class="space-y-3" @submit.prevent="saveDecision">
+                        <fieldset class="space-y-2">
+                            <legend class="text-sm font-medium">
+                                Tentativas aprovadas
+                            </legend>
+                            <label
+                                v-for="attempt in decisionResult.exam_attempts.filter(
+                                    (item) => item.rounded !== null,
+                                )"
+                                :key="attempt.ulid"
+                                class="flex min-h-11 items-center gap-2 text-sm"
+                            >
+                                <input
+                                    v-model="decisionForm.attempt"
+                                    type="radio"
+                                    name="attempt"
+                                    :value="attempt.ulid"
+                                    class="size-4"
+                                />
+                                {{
+                                    SEASON_LABELS[attempt.season] ??
+                                    attempt.season
+                                }}: {{ formatDecimal(attempt.normalized) }} →
+                                {{ attempt.rounded }}
+                            </label>
+                            <InputError :message="decisionErrors.attempt" />
+                        </fieldset>
+                        <div class="grid gap-2">
+                            <Label for="decision-reason">Motivo</Label>
+                            <textarea
+                                id="decision-reason"
+                                v-model="decisionForm.reason"
+                                rows="3"
+                                class="rounded-md border bg-background p-2 text-sm"
+                                required
+                            />
+                            <InputError :message="decisionErrors.reason" />
+                            <InputError
+                                :message="
+                                    decisionErrors['conflicts.exam_decision']
+                                "
+                            />
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="min-h-11"
+                                @click="decisionOpen = false"
+                                >Cancelar</Button
+                            >
+                            <Button
+                                type="submit"
+                                class="min-h-11"
+                                :disabled="
+                                    decisionForm.processing ||
+                                    decisionForm.attempt === ''
+                                "
+                                >Registar a decisão</Button
+                            >
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
         </section>
 
         <Dialog v-model:open="examOpen">
