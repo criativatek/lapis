@@ -90,7 +90,7 @@ final class WriteConfigurationImport
     private function writeProfile(array $data): void
     {
         $year = AcademicYear::query()->forSchool()->where('label', $data['academic_year_label'])->firstOrFail();
-        $subject = Subject::query()->where('code', $data['subject_code'])->firstOrFail();
+        $subject = Subject::query()->forSchool()->where('code', $data['subject_code'])->firstOrFail();
         $scale = Scale::query()->where('name', $data['scale_reference']['name'])->where('kind', $data['scale_reference']['kind'])
             ->when($data['scale_reference']['system'], fn ($q) => $q->whereNull('organization_id'), fn ($q) => $q->whereNotNull('organization_id'))->firstOrFail();
         $profile = AssessmentProfile::query()->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'name' => $data['name'], 'description' => $data['description']]);
