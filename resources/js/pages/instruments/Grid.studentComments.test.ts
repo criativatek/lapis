@@ -23,9 +23,17 @@ vi.stubGlobal(
     },
 );
 
+const COMMENT_URL = '/instruments/i/students/enr-1/comment';
+const fetchMock = vi.fn();
+
+/** O servidor responde com o texto gravado do aluno 1; o aluno 2 não tem comentário. */
+function replyWithComment(body: string | null = 'Apanhado a copiar na Q2', lockVersion = 2) {
+    fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ body, lock_version: lockVersion }) });
+}
+
 const items = [{ id: 100, group_index: 0, code: 'Q1', label: null, criterion_note: null, points_possible: 5, is_bonus: false, domains: [] }];
 
-const student = (id: number, comment: { body: string; lock_version: number } | null) => ({
+const student = (id: number, comment: { exists: true; lock_version: number } | null) => ({
     enrollment_id: id, enrollment_ulid: `enr-${id}`, comment, name: `Aluno ${id}`, photo_url: null, class_number: id,
     enrolled_on: '2026-01-01', is_late_entry: false, joined_after_instrument: false,
 });
@@ -42,7 +50,7 @@ function build(instrument: Record<string, unknown> = {}, overrides: Record<strin
             },
             can_edit: true,
             items,
-            students: [student(1, { body: 'Apanhado a copiar na Q2', lock_version: 2 }), student(2, null)],
+            students: [student(1, { exists: true, lock_version: 2 }), student(2, null)],
             scores: [],
             states: [
                 { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
@@ -60,6 +68,9 @@ const triggers = (wrapper: ReturnType<typeof build>) => wrapper.findAll('[data-t
 describe('instruments/Grid — comentário por aluno', () => {
     beforeEach(() => {
         inertia.put.mockReset();
+        fetchMock.mockReset();
+        replyWithComment();
+        vi.stubGlobal('fetch', fetchMock);
     });
 
     afterEach(() => {
@@ -92,13 +103,148 @@ describe('instruments/Grid — comentário por aluno', () => {
         expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
     });
 
-    it('mostra o texto quando o ícone recebe o foco do teclado', async () => {
+    it('a grelha não traz o texto: só o pede quando o tooltip vai abrir', async () => {
+        const wrapper = build({}, { can_edit: false });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(document.body.textContent).not.toContain('Apanhado a copiar na Q2');
+
+        await triggers(wrapper)[0].trigger('focus');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe(COMMENT_URL);
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        expect(document.body.textContent).toContain('Apanhado a copiar na Q2');
+    });
+
+    it('enquanto o tooltip lê, mostra «A carregar…»', async () => {
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build({}, { can_edit: false });
+
+        await triggers(wrapper)[0].trigger('focus');
+        await flushPromises();
+        expect(document.body.textContent).toContain('A carregar…');
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Texto lido', lock_version: 2 }) });
+        await flushPromises();
+        expect(document.body.textContent).toContain('Texto lido');
+    });
+
+    it('uma leitura que falha mostra a mensagem no tooltip', async () => {
+        fetchMock.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
         const wrapper = build({}, { can_edit: false });
 
         await triggers(wrapper)[0].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Apanhado a copiar na Q2');
+        expect(document.body.textContent).toContain('Não foi possível ler o comentário. Tente de novo.');
+    });
+
+    it('o editor abre com o texto lido e grava com a versão lida', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+        expect(input.value).toBe('Apanhado a copiar na Q2');
+        expect(input.disabled).toBe(false);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put.mock.calls[0][1]).toEqual({ body: 'Apanhado a copiar na Q2', lock_version: 2 });
+    });
+
+    it('o editor fica desativado e ocupado enquanto lê, e não grava', async () => {
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        const input = () => document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+        expect(input().disabled).toBe(true);
+        expect(input().getAttribute('aria-busy')).toBe('true');
+        expect(document.body.querySelector('[data-testid="student-comment-loading"]')).not.toBeNull();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put).not.toHaveBeenCalled();
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Chegou', lock_version: 2 }) });
+        await flushPromises();
+        expect(input().disabled).toBe(false);
+        expect(input().value).toBe('Chegou');
+    });
+
+    it('um erro de leitura mostra a mensagem e não deixa gravar por cima', async () => {
+        fetchMock.mockRejectedValue(new Error('rede'));
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        expect(document.body.querySelector('[data-testid="student-comment-load-error"]')!.textContent).toContain(
+            'Não foi possível ler o comentário. Tente de novo.',
+        );
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(true);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put).not.toHaveBeenCalled();
+    });
+
+    it('sem comentário não há pedido: o editor abre logo vazio', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(false);
+    });
+
+    it('um rascunho de outro texto só é recuperado depois de o texto gravado chegar', async () => {
+        window.sessionStorage.setItem(
+            'lapis:comment-draft:/instruments/i/students/enr-1/comment',
+            JSON.stringify({ owner: '17:organization-a', text: 'Rascunho meu', savedAt: new Date().toISOString(), baseLockVersion: 2 }),
+        );
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build();
+        await flushPromises();
+
+        // Com o rascunho local, o texto gravado é lido já ao montar, para o comparar.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Apanhado a copiar na Q2', lock_version: 2 }) });
+        await flushPromises();
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário e rascunho por guardar');
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.value).toBe('Rascunho meu');
+        expect(document.body.textContent).toContain('Rascunho por guardar recuperado.');
+        window.sessionStorage.clear();
+    });
+
+    it('um rascunho igual ao texto gravado não conta como por guardar', async () => {
+        window.sessionStorage.setItem(
+            'lapis:comment-draft:/instruments/i/students/enr-1/comment',
+            JSON.stringify({ owner: '17:organization-a', text: 'Apanhado a copiar na Q2', savedAt: new Date().toISOString() }),
+        );
+        const wrapper = build();
+        await flushPromises();
+
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        window.sessionStorage.clear();
     });
 
     it('um elemento anulado não deixa editar nem oferece o ícone a quem ainda não tem comentário', async () => {
@@ -173,6 +319,9 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
 
     beforeEach(() => {
         inertia.put.mockReset();
+        fetchMock.mockReset();
+        replyWithComment();
+        vi.stubGlobal('fetch', fetchMock);
         window.sessionStorage.clear();
     });
 

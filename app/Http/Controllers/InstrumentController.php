@@ -697,7 +697,7 @@ class InstrumentController extends Controller
                 // O comentário privado do professor sobre este aluno neste
                 // elemento (null quando não há). `lock_version` segue com ele.
                 'comment' => isset($studentComments[$enrollment->id])
-                    ? ['body' => $studentComments[$enrollment->id]->body, 'lock_version' => $studentComments[$enrollment->id]->lock_version]
+                    ? ['exists' => true, 'lock_version' => $studentComments[$enrollment->id]->lock_version]
                     : null,
                 'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
                 // A thumbnail to put a face to the name while correcting; the

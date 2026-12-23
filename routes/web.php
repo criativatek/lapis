@@ -1140,6 +1140,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('instruments/{instrument}/items/labels', [InstrumentController::class, 'updateItemLabels'])->name('instruments.items.labels');
         Route::put('instruments/{instrument}/items/notes', [InstrumentController::class, 'updateItemNotes'])->name('instruments.items.notes');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
+        Route::get('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'show'])->name('instruments.students.comment.show');
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');
         // A exceção à aplicação de uma adaptação, para UM aluno; sem `outcome` retira-se.
         Route::put('instruments/{instrument}/students/{enrollment}/adaptation-exception', [AdaptationExceptionController::class, 'update'])->name('instruments.students.adaptation-exception');
