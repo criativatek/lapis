@@ -7,5 +7,15 @@ export type FlashToast = {
     type: 'success' | 'info' | 'warning' | 'error';
     message: string;
     /** Uma saída para o passo seguinte: um botão no próprio aviso, que abre `href`. */
-    action?: { label: string; href: string };
+    action?: FlashToastAction;
+    /** Um segundo botão, mais discreto (por exemplo «Consultar» ao lado de «Desfazer»). */
+    secondaryAction?: FlashToastAction;
+};
+
+export type FlashToastAction = {
+    label: string;
+    href: string;
+    /** Por omissão uma visita (GET). «Desfazer» é um POST com os dados do que se desfaz. */
+    method?: 'get' | 'post';
+    data?: Record<string, unknown>;
 };

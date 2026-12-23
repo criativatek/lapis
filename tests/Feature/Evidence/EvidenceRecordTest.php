@@ -502,8 +502,9 @@ class EvidenceRecordTest extends TestCase
 
         // 3rd: crosses the threshold — the alert stays in Registos.
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 atrasos')
-            && str_contains($toast['message'], 'O alerta ficou em Registos, por tratar.')
+            // Q11: o aviso não diz quem, nem quantos, nem de quê — só que há o que consultar.
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.')
+            && ! str_contains($toast['message'], 'acumulou')
             && ! str_contains($toast['message'], 'falta de presença'));
 
         // 4th, 5th and 6th: no cycles.
@@ -530,8 +531,8 @@ class EvidenceRecordTest extends TestCase
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'success');
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'success');
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 faltas de material')
-            && str_contains($toast['message'], 'por tratar'));
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.')
+            && ! str_contains($toast['message'], 'material'));
     }
 
     #[Test]
@@ -584,7 +585,8 @@ class EvidenceRecordTest extends TestCase
 
         $this->assertToast($response, function ($toast) {
             return $toast['type'] === 'warning'
-                && substr_count($toast['message'], 'acumulou 3 atrasos') === 2;
+                // Dois alunos alertados, uma só frase, sem nomes.
+                && substr_count($toast['message'], 'Existe informação para consultar em Registos.') === 1;
         });
     }
 
@@ -624,7 +626,7 @@ class EvidenceRecordTest extends TestCase
         ]);
 
         $this->assertToast($response, fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 atrasos'));
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.'));
     }
 
     #[Test]

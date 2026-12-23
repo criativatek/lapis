@@ -1562,6 +1562,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('classes/{class}/records/homework-batch', [EvidenceController::class, 'updateHomeworkBatch'])->name('records.homework-batch.update');
         Route::delete('classes/{class}/records/homework-batch', [EvidenceController::class, 'destroyHomeworkBatch'])->name('records.homework-batch.destroy');
         Route::post('classes/{class}/records', [EvidenceController::class, 'store'])->name('records.store');
+        Route::post('classes/{class}/records/desfazer', [EvidenceController::class, 'undo'])->name('records.undo');
         Route::put('records/{record}', [EvidenceController::class, 'update'])->name('records.update');
         Route::delete('records/{record}', [EvidenceController::class, 'destroy'])->name('records.destroy');
 

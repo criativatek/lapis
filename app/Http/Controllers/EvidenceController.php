@@ -28,6 +28,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -42,6 +43,12 @@ use Inertia\Response;
  */
 class EvidenceController extends Controller
 {
+    /** Quanto tempo um registo acabado de criar pode ser desfeito pelo aviso. */
+    public const int UNDO_MINUTES = 15;
+
+    /** Quanto tempo uma chave de submissão é lembrada. */
+    public const int SUBMISSION_MINUTES = 30;
+
     /** How many of the latest records the class logbook lists. */
     public const int RECENT_RECORDS = 10;
 
@@ -180,49 +187,70 @@ class EvidenceController extends Controller
         $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
             'enrollment_ids' => ['present', 'array'],
             'enrollment_ids.*' => ['integer'],
-        ]));
+            // Uma chave por composição do formulário (o browser gera-a e só a renova depois de
+            // guardar): o duplo toque e o reenvio depois de uma falha de ligação chegam com a mesma.
+            'submission_key' => ['nullable', 'string', 'max:64'],
+        ]), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated, isNew: true);
 
         $targets = $validated['enrollment_ids'] === [] ? [null] : $validated['enrollment_ids'];
 
+        $submissionKey = $this->claimSubmission($validated['submission_key'] ?? null);
+
+        if ($submissionKey === false) {
+            // O mesmo pedido outra vez: o primeiro já gravou. Não se cria nada nem se repete o aviso.
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('Este registo já tinha sido guardado.')]);
+
+            return back();
+        }
+
         $createdEnrollmentIds = [];
+        $createdUlids = [];
         $firstRecord = null;
 
-        $followup = DB::transaction(function () use ($class, $validated, $targets, &$createdEnrollmentIds, &$firstRecord): RecordFollowupOutcome {
-            // Serialises saves on this class, so the follow-up's «before»
-            // count and the write it compares against belong together.
-            SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+        try {
+            $followup = DB::transaction(function () use ($class, $validated, $targets, &$createdEnrollmentIds, &$createdUlids, &$firstRecord): RecordFollowupOutcome {
+                // Serialises saves on this class, so the follow-up's «before»
+                // count and the write it compares against belong together.
+                SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
 
-            $snapshot = $this->followupAlerts->before($class, array_map(fn ($enrollmentId): array => [
-                'enrollment_id' => $enrollmentId === null ? null : (int) $enrollmentId,
-                'category' => RecordFollowupCategory::fromRecord(EvidenceKind::from($validated['kind']), HomeworkStatus::tryFrom((string) ($validated['homework_status'] ?? ''))),
-                'date' => Carbon::parse($validated['occurred_at']),
-            ], $targets));
+                $snapshot = $this->followupAlerts->before($class, array_map(fn ($enrollmentId): array => [
+                    'enrollment_id' => $enrollmentId === null ? null : (int) $enrollmentId,
+                    'category' => RecordFollowupCategory::fromRecord(EvidenceKind::from($validated['kind']), HomeworkStatus::tryFrom((string) ($validated['homework_status'] ?? ''))),
+                    'date' => Carbon::parse($validated['occurred_at']),
+                ], $targets));
 
-            foreach ($targets as $enrollmentId) {
-                $record = EvidenceRecord::create([
-                    'class_id' => $class->id,
-                    'enrollment_id' => $enrollmentId,
-                    'domain_id' => $validated['domain_id'] ?? null,
-                    'occurred_at' => $validated['occurred_at'],
-                    'kind' => $validated['kind'],
-                    'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
-                    'homework_status' => $validated['homework_status'] ?? null,
-                    'participation_level' => $validated['participation_level'] ?? null,
-                    'activity_evaluation' => $validated['activity_evaluation'] ?? null,
-                    'activity_include_in_report' => $validated['activity_include_in_report'] ?? null,
-                    // The DB column is NOT NULL — an omitted, optional description (§4.4)
-                    // is stored as empty, never as a null that would fail the insert.
-                    'description' => $validated['description'] ?? '',
-                    'created_by' => $this->user()->getKey(),
-                ]);
-                $firstRecord ??= $record;
-                $createdEnrollmentIds[] = $enrollmentId;
-            }
+                foreach ($targets as $enrollmentId) {
+                    $record = EvidenceRecord::create([
+                        'class_id' => $class->id,
+                        'enrollment_id' => $enrollmentId,
+                        'domain_id' => $validated['domain_id'] ?? null,
+                        'occurred_at' => $validated['occurred_at'],
+                        'kind' => $validated['kind'],
+                        'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
+                        'homework_status' => $validated['homework_status'] ?? null,
+                        'participation_level' => $validated['participation_level'] ?? null,
+                        'activity_evaluation' => $validated['activity_evaluation'] ?? null,
+                        'activity_include_in_report' => $validated['activity_include_in_report'] ?? null,
+                        // The DB column is NOT NULL — an omitted, optional description (§4.4)
+                        // is stored as empty, never as a null that would fail the insert.
+                        'description' => $validated['description'] ?? '',
+                        'created_by' => $this->user()->getKey(),
+                    ]);
+                    $firstRecord ??= $record;
+                    $createdEnrollmentIds[] = $enrollmentId;
+                    $createdUlids[] = $record->ulid;
+                }
 
-            return $this->followupAlerts->after($snapshot);
-        });
+                return $this->followupAlerts->after($snapshot);
+            });
+        } catch (\Throwable $exception) {
+            // Nada ficou gravado: a mesma chave tem de poder tentar outra vez.
+            $this->releaseSubmission($submissionKey);
+
+            throw $exception;
+        }
 
         // Um evento por pedido, nunca um por aluno: o grelha multi-aluno é um
         // atalho de autoria, não vários registos partilhados — os ids das
@@ -239,12 +267,106 @@ class EvidenceController extends Controller
         $usage->action(UsageEventType::RecordCreated, $firstRecord, count($targets));
 
         $message = count($targets) === 1
-            ? __('Registo adicionado.')
-            : __(':count registos adicionados.', ['count' => count($targets)]);
+            ? __('Registo guardado.')
+            : __(':count registos guardados.', ['count' => count($targets)]);
 
-        $this->flashWithFollowup($message, $followup);
+        $this->flashWithFollowup($message, $followup, undo: [
+            'label' => __('Desfazer'),
+            'href' => "/classes/{$class->ulid}/records/desfazer",
+            'method' => 'post',
+            'data' => ['records' => $createdUlids],
+        ]);
 
         return back();
+    }
+
+    /**
+     * DESFAZER LOGO A SEGUIR (Fase 0). Só os registos que o próprio professor acabou de criar
+     * nesta turma, e só durante uns minutos: é a correção de um toque acidental, não uma
+     * eliminação em lote. Fora disso, cada registo continua a eliminar-se pela sua linha.
+     */
+    public function undo(Request $request, SchoolClass $class): RedirectResponse
+    {
+        Gate::authorize('writeRecords', $class);
+
+        $validated = $request->validate([
+            'records' => ['required', 'array', 'max:60'],
+            'records.*' => ['string', 'max:32'],
+        ]);
+
+        $deleted = DB::transaction(function () use ($class, $validated): array {
+            SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+
+            $records = EvidenceRecord::query()
+                ->forClass($class->id)
+                ->whereIn('ulid', $validated['records'])
+                ->where('created_by', $this->user()->getKey())
+                ->where('created_at', '>=', now()->subMinutes(self::UNDO_MINUTES))
+                ->get();
+
+            foreach ($records as $record) {
+                $record->delete();
+            }
+
+            return $records->map(fn (EvidenceRecord $record): array => ['id' => $record->id, 'kind' => $record->kind->value])->all();
+        });
+
+        if ($deleted === []) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('Já não é possível desfazer. Pode eliminar o registo na lista.')]);
+
+            return back();
+        }
+
+        $this->audit->record(
+            'record.undone',
+            $class,
+            $this->user(),
+            count($deleted) === 1 ? 'Registo desfeito.' : count($deleted).' registos desfeitos.',
+            ['class_id' => $class->id, 'evidence_record_ids' => array_column($deleted, 'id'), 'kinds' => array_values(array_unique(array_column($deleted, 'kind')))],
+        );
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => count($deleted) === 1 ? __('Registo desfeito.') : __(':count registos desfeitos.', ['count' => count($deleted)]),
+        ]);
+
+        return back();
+    }
+
+    /**
+     * Reserva a chave de uma submissão: a chave (string) se é a primeira vez, `false` se o mesmo
+     * pedido já chegou, `null` se o pedido não trouxe chave (uma página antiga grava como antes).
+     * Por utilizador: a chave de um não colide com a de outro.
+     */
+    protected function claimSubmission(?string $key): string|false|null
+    {
+        if ($key === null || $key === '') {
+            return null;
+        }
+
+        $cacheKey = 'records.submission.'.$this->user()->getKey().'.'.$key;
+
+        return Cache::add($cacheKey, true, now()->addMinutes(self::SUBMISSION_MINUTES)) ? $cacheKey : false;
+    }
+
+    protected function releaseSubmission(string|false|null $cacheKey): void
+    {
+        if (is_string($cacheKey)) {
+            Cache::forget($cacheKey);
+        }
+    }
+
+    /**
+     * Q13 — um acontecimento registado já aconteceu: a data não pode ser futura. O registo
+     * retroativo continua livre. «Hoje» é o dia no fuso da aplicação.
+     *
+     * @return array<string, string>
+     */
+    protected function dateMessages(): array
+    {
+        return [
+            'occurred_at.before_or_equal' => __('A data não pode ser posterior a hoje. Um registo diz respeito a algo que já aconteceu.'),
+        ];
     }
 
     /**
@@ -252,14 +374,27 @@ class EvidenceController extends Controller
      * occurrence no period covers. The alert itself is persistent; this only
      * tells the teacher at the moment it happened.
      */
-    protected function flashWithFollowup(string $message, RecordFollowupOutcome $followup): void
+    protected function flashWithFollowup(string $message, RecordFollowupOutcome $followup, ?array $undo = null): void
     {
         $sentences = $followup->toastSentences();
+        $consult = $followup->consultHref();
 
-        Inertia::flash('toast', [
+        $toast = [
             'type' => $followup->hasAlerts() ? 'warning' : ($sentences === [] ? 'success' : 'info'),
             'message' => trim($message.' '.implode(' ', $sentences)),
-        ]);
+        ];
+
+        // Desfazer é a ação principal: um toque acidental corrige-se ali. «Consultar» leva ao
+        // alerta, que é onde está o detalhe que o aviso não mostra (Q11).
+        if ($undo !== null) {
+            $toast['action'] = $undo;
+        }
+
+        if ($consult !== null) {
+            $toast[$undo === null ? 'action' : 'secondaryAction'] = ['label' => __('Consultar'), 'href' => $consult];
+        }
+
+        Inertia::flash('toast', $toast);
     }
 
     /**
@@ -311,13 +446,13 @@ class EvidenceController extends Controller
         Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
-            'occurred_at' => ['required', 'date_format:Y-m-d'],
+            'occurred_at' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'rows' => ['present', 'array'],
             'rows.*.enrollment_id' => ['required', 'integer', 'distinct'],
             'rows.*.homework_status' => ['nullable', Rule::enum(HomeworkStatus::class)],
             'rows.*.description' => ['nullable', 'string', 'max:1000'],
             'rows.*.expected' => ['nullable', 'string', 'max:64'],
-        ]);
+        ], $this->dateMessages());
 
         $date = $validated['occurred_at'];
         $enrollmentIds = array_map('intval', array_column($validated['rows'], 'enrollment_id'));
@@ -565,7 +700,7 @@ class EvidenceController extends Controller
         $class = $record->schoolClass;
         Gate::authorize('writeRecords', $class);
 
-        $validated = $request->validate($this->rulesFor($request->input('kind')));
+        $validated = $request->validate($this->rulesFor($request->input('kind')), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);
 
@@ -658,7 +793,7 @@ class EvidenceController extends Controller
                 Rule::requiredIf(! $descriptionOptional),
                 'nullable', 'string', 'max:1000',
             ],
-            'occurred_at' => ['required', 'date'],
+            'occurred_at' => ['required', 'date', 'before_or_equal:today'],
             'enrollment_id' => ['nullable', 'integer'],
             'domain_id' => ['nullable', 'integer'],
             // Required exactly for a disciplinary occurrence, never set for

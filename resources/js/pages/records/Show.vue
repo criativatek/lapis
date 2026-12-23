@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { todayInTimeZone } from '@/lib/appDate';
+import { newSubmissionKey } from '@/lib/submissionKey';
 import HomeworkGrid from './HomeworkGrid.vue';
 
 type IncidentRewriteSuggestion = {
@@ -154,6 +155,7 @@ type FormData = {
     enrollment_id: number | null;
     enrollment_ids: number[];
     domain_id: number | null;
+    submission_key: string;
 };
 
 const form = useForm<FormData>({
@@ -168,6 +170,7 @@ const form = useForm<FormData>({
     enrollment_id: null,
     enrollment_ids: [],
     domain_id: null,
+    submission_key: newSubmissionKey(),
 });
 
 // Creating (never editing — one existing record always targets at most one
@@ -283,6 +286,7 @@ const createFormHasContent = computed(() => form.description.trim() !== '' || fo
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
     form.reset();
+    form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
     incidentRewriteSuggestion.value = null;
@@ -323,6 +327,8 @@ function submit(): void {
                 'participation_level',
                 'activity_evaluation',
             );
+            // Guardou: a próxima composição é outra submissão.
+            form.submission_key = newSubmissionKey();
             createTargetMode.value = 'whole_class';
             incidentRewriteSuggestion.value = null;
             incidentRewriteErrorMessage.value = null;
@@ -507,9 +513,11 @@ watch(
                     <input
                         :value="form.occurred_at"
                         type="date"
+                        :max="today"
                         class="w-full rounded-md border border-border bg-background px-2 py-1.5"
                         @change="throughGrid($event, (value) => (form.occurred_at = value), () => form.occurred_at)"
                     />
+                    <span v-if="form.errors.occurred_at" class="mt-1 block text-xs text-red-600">{{ form.errors.occurred_at }}</span>
                 </label>
                 <label v-if="!isHomeworkGrid" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Aluno</span>

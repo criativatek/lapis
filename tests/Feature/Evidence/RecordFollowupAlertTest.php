@@ -47,8 +47,14 @@ class RecordFollowupAlertTest extends TestCase
 
         $toast = $this->toast();
         $this->assertSame('warning', $toast['type']);
-        $this->assertStringContainsString('Ana Costa acumulou 3 atrasos no 1.º Período', $toast['message']);
-        $this->assertStringContainsString('O alerta ficou em Registos, por tratar.', $toast['message']);
+        // Q11: nenhum nome, número, categoria ou contagem do aluno no aviso temporário.
+        $this->assertStringContainsString('Existe informação para consultar em Registos.', $toast['message']);
+        $this->assertStringNotContainsString('Ana Costa', $toast['message']);
+        $this->assertStringNotContainsString('atrasos', $toast['message']);
+        $this->assertSame('Consultar', $toast['secondaryAction']['label']);
+        $this->assertStringStartsWith('/records?class=', $toast['secondaryAction']['href']);
+        $this->assertStringContainsString('view=lateness', $toast['secondaryAction']['href']);
+        $this->assertSame('Desfazer', $toast['action']['label']);
 
         $case = $this->caseFor($ana, 'lateness');
         $this->assertNotNull($case);
@@ -87,7 +93,7 @@ class RecordFollowupAlertTest extends TestCase
 
         $this->assertSame(1, $this->alertCount());
         $this->assertSame(4, $this->caseFor($ana, 'missing_material')?->alerted_count);
-        $this->assertStringContainsString('acumulou 4 faltas de material', $this->toast()['message']);
+        $this->assertStringContainsString('Existe informação para consultar em Registos.', $this->toast()['message']);
     }
 
     #[Test]
@@ -126,7 +132,8 @@ class RecordFollowupAlertTest extends TestCase
 
         $this->assertSame('warning', $this->toast()['type']);
         $this->assertStringContainsString('Trabalho de casa guardado.', $this->toast()['message']);
-        $this->assertStringContainsString('acumulou 3 TPC não realizados', $this->toast()['message']);
+        $this->assertStringContainsString('Existe informação para consultar em Registos.', $this->toast()['message']);
+        $this->assertStringNotContainsString('Ana Costa', $this->toast()['message']);
         $this->assertNotNull($this->caseFor($ana, 'homework_not_done'));
     }
 
