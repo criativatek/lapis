@@ -373,6 +373,8 @@ class EvidenceController extends Controller
      * The save toast, completed by what the follow-up did — a new alert or an
      * occurrence no period covers. The alert itself is persistent; this only
      * tells the teacher at the moment it happened.
+     *
+     * @param  array{label: string, href: string, method?: string, data?: array<string, mixed>}|null  $undo
      */
     protected function flashWithFollowup(string $message, RecordFollowupOutcome $followup, ?array $undo = null): void
     {
