@@ -14,6 +14,7 @@ function row(overrides: Record<string, unknown> = {}) {
         related_lines: [],
         match: null,
         warnings: [],
+        unambiguous_association: false,
         ...overrides,
     };
 }
@@ -376,5 +377,226 @@ describe('StudentListImport', () => {
         expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
             true,
         );
+    });
+    describe('confirming the unambiguous associations at once', () => {
+        const record = (line: number) => ({
+            source: 'record',
+            reference: `R${line}`,
+            name: `Estudante Fictício ${line}`,
+            number: `A00${line}`,
+        });
+        const pending = (line: number, unambiguous: boolean) =>
+            row({
+                line_number: line,
+                name: `Estudante Fictício ${line}`,
+                number: `A00${line}`,
+                category: 'association_pending',
+                action: 'pending_decision',
+                needs_decision: true,
+                match: record(line),
+                unambiguous_association: unambiguous,
+            });
+        const rows = () => [
+            pending(2, true),
+            pending(3, true),
+            pending(4, true),
+            // Duas fichas com o mesmo número e nome: só linha a linha.
+            pending(5, false),
+            row({
+                line_number: 6,
+                name: 'Estudante Fictício 6',
+                number: null,
+                category: 'possible_duplicate',
+                action: 'pending_decision',
+                needs_decision: true,
+                match: record(6),
+            }),
+            row({
+                line_number: 7,
+                name: 'Estudante Fictício 7',
+                category: 'conflict',
+                action: 'none',
+            }),
+        ];
+        const pendingPreview = () =>
+            preview({
+                rows: rows(),
+                to_enroll_count: 0,
+                pending_decision_count: 5,
+            });
+        const radiosOf = (wrapper: ReturnType<typeof mount>, line: number) =>
+            wrapper
+                .findAll(`tr[data-line="${line}"] input[type="radio"]`)
+                .map((radio) => radio.element as HTMLInputElement);
+        const button = (wrapper: ReturnType<typeof mount>) =>
+            wrapper.find('[data-test="student-list-associate-all"]');
+
+        it('confirms only the undecided unambiguous rows in one preview request', async () => {
+            fetchMock
+                .mockResolvedValueOnce(response(200, pendingPreview()))
+                .mockResolvedValueOnce(
+                    response(
+                        200,
+                        preview({
+                            rows: rows(),
+                            to_enroll_count: 1,
+                            pending_decision_count: 4,
+                        }),
+                    ),
+                )
+                .mockResolvedValueOnce(
+                    response(
+                        200,
+                        preview({
+                            rows: rows(),
+                            to_enroll_count: 3,
+                            pending_decision_count: 2,
+                        }),
+                    ),
+                );
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+
+            await paste(wrapper);
+            expect(button(wrapper).text()).toBe(
+                'Confirmar as 3 associações com o mesmo número e nome',
+            );
+            expect(wrapper.text()).toContain(
+                'As outras continuam a pedir decisão linha a linha.',
+            );
+
+            // Uma já decidida à mão: sai da contagem e o botão não lhe toca.
+            await wrapper
+                .find('tr[data-line="4"] input[type="radio"]')
+                .setValue(true);
+            await flushPromises();
+            expect(button(wrapper).text()).toBe(
+                'Confirmar as 2 associações com o mesmo número e nome',
+            );
+
+            await button(wrapper).trigger('click');
+            await flushPromises();
+
+            expect(fetchMock).toHaveBeenCalledTimes(3);
+            const sent = JSON.parse(fetchMock.mock.calls[2][1].body);
+            expect(sent.decisions).toEqual({
+                '2': { confirm_association: true },
+                '3': { confirm_association: true },
+                '4': { confirm_association: true },
+            });
+            expect(radiosOf(wrapper, 2)[0].checked).toBe(true);
+            expect(radiosOf(wrapper, 3)[0].checked).toBe(true);
+            expect(radiosOf(wrapper, 5)[0].checked).toBe(false);
+            expect(radiosOf(wrapper, 6).every((radio) => !radio.checked)).toBe(
+                true,
+            );
+            // Já não há inequívocas por decidir; a inscrição continua a pedir o seu clique.
+            expect(button(wrapper).exists()).toBe(false);
+            expect(
+                wrapper.find('[data-test="student-list-confirm"]').text(),
+            ).toBe('Inscrever 3');
+            expect(wrapper.emitted('imported')).toBeUndefined();
+
+            // «Limpar decisão» continua a funcionar linha a linha.
+            fetchMock.mockResolvedValueOnce(response(200, pendingPreview()));
+            await wrapper.find('tr[data-line="2"] button').trigger('click');
+            await flushPromises();
+            const cleared = JSON.parse(fetchMock.mock.calls[3][1].body);
+            expect(cleared.decisions).toEqual({
+                '3': { confirm_association: true },
+                '4': { confirm_association: true },
+            });
+            expect(button(wrapper).text()).toBe(
+                'Confirmar a associação com o mesmo número e nome',
+            );
+        });
+
+        it('rolls every one of them back when the request is throttled (429), in pt-PT', async () => {
+            fetchMock
+                .mockResolvedValueOnce(response(200, pendingPreview()))
+                .mockResolvedValueOnce(
+                    response(429, { message: 'Too Many Attempts.' }),
+                );
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+                attachTo: document.body,
+            });
+
+            await paste(wrapper);
+            await button(wrapper).trigger('click');
+            await flushPromises();
+
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(
+                wrapper.find('[data-test="student-list-failure"]').text(),
+            ).toContain('Demasiados pedidos seguidos');
+            expect(wrapper.text()).not.toContain('Too Many Attempts');
+
+            for (const line of [2, 3, 4, 5]) {
+                expect(radiosOf(wrapper, line)[0].checked).toBe(false);
+            }
+
+            expect(
+                wrapper.find('[data-test="student-list-rows"]').exists(),
+            ).toBe(true);
+            expect(button(wrapper).text()).toBe(
+                'Confirmar as 3 associações com o mesmo número e nome',
+            );
+            expect(button(wrapper).attributes('disabled')).toBeUndefined();
+            wrapper.unmount();
+        });
+
+        it('is disabled while a preview runs', async () => {
+            fetchMock.mockResolvedValueOnce(response(200, pendingPreview()));
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+
+            await paste(wrapper);
+            let release: (value: unknown) => void = () => {};
+            fetchMock.mockReturnValueOnce(
+                new Promise((resolve) => {
+                    release = resolve;
+                }),
+            );
+            // Outra decisão em curso: o botão fica visível mas não se pode usar.
+            await wrapper
+                .find('tr[data-line="4"] input[type="radio"]')
+                .setValue(true);
+            expect(button(wrapper).attributes('disabled')).toBeDefined();
+            await button(wrapper).trigger('click');
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+
+            release(response(200, pendingPreview()));
+            await flushPromises();
+            expect(button(wrapper).attributes('disabled')).toBeUndefined();
+        });
+
+        it('is hidden when no row is an undecided unambiguous association', async () => {
+            fetchMock.mockResolvedValueOnce(
+                response(
+                    200,
+                    preview({
+                        rows: rows().filter(
+                            (candidate) =>
+                                candidate.unambiguous_association !== true,
+                        ),
+                        to_enroll_count: 0,
+                        pending_decision_count: 2,
+                    }),
+                ),
+            );
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+
+            await paste(wrapper);
+
+            expect(
+                wrapper.find('[data-test="student-list-rows"]').exists(),
+            ).toBe(true);
+            expect(button(wrapper).exists()).toBe(false);
+        });
     });
 });

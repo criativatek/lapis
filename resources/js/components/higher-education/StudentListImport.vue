@@ -37,6 +37,8 @@ type PreviewRow = {
         number: string | null;
     } | null;
     warnings: string[];
+    /** Ficha pendente com UMA só ficha do mesmo número e nome: entra na confirmação coletiva. */
+    unambiguous_association: boolean;
 };
 
 type Preview = {
@@ -133,6 +135,25 @@ const canConfirm = computed(
         !loading.value &&
         !confirming.value &&
         toEnroll.value > 0,
+);
+/**
+ * As linhas que a confirmação coletiva marca: só as inequívocas (uma única ficha com o mesmo
+ * número e nome, decidido pelo servidor) e ainda sem decisão. As outras ficam linha a linha.
+ */
+const unambiguousUndecidedLines = computed(() =>
+    (preview.value?.rows ?? [])
+        .filter(
+            (row) =>
+                row.category === 'association_pending' &&
+                row.unambiguous_association === true &&
+                (decisions.value[row.line_number] ?? '') === '',
+        )
+        .map((row) => row.line_number),
+);
+const associateAllLabel = computed(() =>
+    unambiguousUndecidedLines.value.length === 1
+        ? 'Confirmar a associação com o mesmo número e nome'
+        : `Confirmar as ${unambiguousUndecidedLines.value.length} associações com o mesmo número e nome`,
 );
 const needsColumnConfirmation = computed(
     () => preview.value?.columns.requires_confirmation === true,
@@ -390,6 +411,25 @@ async function decide(
     if (!applied && event?.target instanceof HTMLInputElement) {
         event.target.checked = false;
     }
+}
+
+/** Confirma de uma vez as associações inequívocas, num só pedido; se falhar, desfaz todas. */
+async function associateAllUnambiguous(): Promise<void> {
+    const lines = [...unambiguousUndecidedLines.value];
+
+    if (lines.length === 0 || loading.value) {
+        return;
+    }
+
+    await changeAndPreview(() => {
+        const next = { ...decisions.value };
+
+        for (const line of lines) {
+            next[line] = 'associate';
+        }
+
+        decisions.value = next;
+    });
 }
 
 async function confirm(): Promise<void> {
@@ -679,6 +719,34 @@ function columnExample(index: number): string {
                     Confirmar colunas
                 </Button>
             </fieldset>
+
+            <div
+                v-if="
+                    !needsColumnConfirmation &&
+                    unambiguousUndecidedLines.length > 0
+                "
+                class="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-3"
+                data-test="student-list-associate-all-panel"
+            >
+                <Button
+                    type="button"
+                    variant="secondary"
+                    :disabled="loading"
+                    :aria-describedby="`${idPrefix}-associate-all-help`"
+                    data-test="student-list-associate-all"
+                    @click="associateAllUnambiguous"
+                >
+                    {{ associateAllLabel }}
+                </Button>
+                <p
+                    :id="`${idPrefix}-associate-all-help`"
+                    class="text-sm text-amber-900"
+                >
+                    Só as linhas com uma única ficha com o mesmo número e o
+                    mesmo nome. As outras continuam a pedir decisão linha a
+                    linha.
+                </p>
+            </div>
 
             <div v-if="!needsColumnConfirmation" class="overflow-x-auto">
                 <table class="w-full text-sm" data-test="student-list-rows">

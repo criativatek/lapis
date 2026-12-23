@@ -123,7 +123,22 @@ final class StudentListClassifier
             $related,
             $match,
             $warnings,
+            $category === RowCategory::AssociationPending && $this->hasSingleRecordWithSameNumberAndName($entry, $index),
         );
+    }
+
+    /**
+     * Inequívoca: exatamente UMA ficha da instituição com o mesmo número E o mesmo nome.
+     * Duas fichas iguais continuam pendentes, mas só com decisão linha a linha.
+     */
+    private function hasSingleRecordWithSameNumberAndName(ListEntry $entry, ClassificationIndex $index): bool
+    {
+        $candidates = array_filter(
+            $index->knownByNumber[$entry->numberKey] ?? [],
+            static fn (KnownStudent $known): bool => $known->match->isRecord() && $known->nameKey === $entry->nameKey,
+        );
+
+        return count($candidates) === 1;
     }
 
     /** @return array{0: RowCategory, 1: string, 2: list<int>, 3: RowMatch|null} */

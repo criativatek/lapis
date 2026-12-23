@@ -8,6 +8,8 @@ final readonly class ClassifiedRow
      * @param  string|null  $number  Exatamente como escrito (aparado); null se vazio.
      * @param  list<int>  $relatedLines  Outras linhas da lista envolvidas (conflito, repetição, duplicado).
      * @param  list<string>  $warnings  Avisos que não mudam a categoria (p. ex. «012» vs «12»).
+     * @param  bool  $unambiguousAssociation  Ficha pendente com UMA só ficha do mesmo número e nome: pode entrar
+     *                                        na confirmação coletiva. Não entra na impressão (não muda a ação).
      */
     public function __construct(
         public int $lineNumber,
@@ -19,6 +21,7 @@ final readonly class ClassifiedRow
         public array $relatedLines = [],
         public ?RowMatch $match = null,
         public array $warnings = [],
+        public bool $unambiguousAssociation = false,
     ) {}
 
     public function needsDecision(): bool
@@ -45,6 +48,7 @@ final readonly class ClassifiedRow
             'related_lines' => $this->relatedLines,
             'match' => $this->match?->toArray(),
             'warnings' => $this->warnings,
+            'unambiguous_association' => $this->unambiguousAssociation,
         ];
     }
 }
