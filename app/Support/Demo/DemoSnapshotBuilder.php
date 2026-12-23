@@ -78,6 +78,24 @@ class DemoSnapshotBuilder
     }
 
     /**
+     * Uma variação NÃO PUBLICADA, para testes de regressão: o mesmo gerador, a
+     * mesma SQLite em memória isolada, mas o resultado não entra no snapshot
+     * nem nas páginas. Devolve a pauta do cenário original e a da variação.
+     *
+     * @param  array<string, mixed>  $variation
+     * @return array{original: array<string, mixed>, variation: array<string, mixed>, student_keys: array<string, string>}
+     */
+    public function unpublishedVariation(DemoScenario $scenario, array $variation): array
+    {
+        return $this->withinGeneratorDatabase(function () use ($scenario, $variation): array {
+            $original = $this->run($scenario->data, withElements: true);
+            $changed = $this->run($scenario->withVariation($variation), withElements: true);
+
+            return ['original' => $original['sheet'], 'variation' => $changed['sheet'], 'student_keys' => $original['student_keys']];
+        });
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function assemble(DemoScenario $scenario): array
