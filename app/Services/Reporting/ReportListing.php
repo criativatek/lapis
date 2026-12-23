@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\AcademicYear;
 use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
@@ -77,7 +78,8 @@ class ReportListing
         // acompanhamento, pela regra própria (ReportPolicy::accompaniesStudentOf).
         return Report::query()->where('type', '!=', ReportType::AccompanimentSynthesis->value)
             // Um relatório sobre uma UC do superior nunca aparece na lista da escola (importado ou forjado).
-            ->where(fn (Builder $regime) => $regime->whereNull('class_id')->orWhereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))
+            ->where(fn (Builder $regime) => $regime->where(fn (Builder $byClass) => $byClass->whereNull('class_id')->orWhereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))
+                ->where(fn (Builder $byYear) => $byYear->whereNull('academic_year_id')->orWhereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'))))
             ->where(function (Builder $query) use ($user, $ownsOrganization): void {
                 $query->where('created_by', $user->getKey());
 

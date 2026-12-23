@@ -964,8 +964,8 @@ class ReportController extends Controller
         Gate::authorize('derive', $report);
 
         $data = $request->validate([
-            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
-            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class, 'id', fn ($query) => $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id')))],
+            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class, 'id', fn ($query) => $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))],
             'moment' => ['nullable', 'string', 'max:40'],
         ]);
 

@@ -398,15 +398,14 @@ class Report extends Model
     }
 
     /**
-     * O relatório pertence ao ensino superior (ano próprio ou ano da turma)? Os relatórios são da
+     * O relatório pertence ao ensino superior (ano próprio OU ano da turma: um par incoerente, vindo de uma importação, conta como superior)? Os relatórios são da
      * escola: um destes nunca se lê, edita, finaliza nem reescreve com IA, venha de onde vier
      * (inclusive de um ficheiro importado).
      */
     public function isHigherEducation(): bool
     {
-        $year = $this->academicYear ?? $this->schoolClass?->academicYear;
-
-        return $year?->isHigherEducation() ?? false;
+        return ($this->academicYear?->isHigherEducation() ?? false)
+            || ($this->schoolClass?->academicYear?->isHigherEducation() ?? false);
     }
 
     /**
