@@ -999,7 +999,9 @@ class StudentProgressController extends Controller
 
             return $this->synthesisFailed(
                 $tooLittleEvidence
-                    ? 'Ainda não há resultados, registos ou intervenções suficientes para uma síntese deste aluno.'
+                    // Never «there are no records»: records excluded from AI
+                    // contexts for privacy may exist and be on this very page.
+                    ? 'A informação disponível para esta análise é insuficiente.'
                     : $exception->publicMessage(),
                 $tooLittleEvidence || $exception->isRetryable(),
             );

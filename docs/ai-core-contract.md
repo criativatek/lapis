@@ -265,6 +265,42 @@ frases do mesmo pedido, e as listas de domínios seguem a ordem do identificador
 domínio e não a ordem alfabética do painel (a posição de um nome oculto não diz
 nada). A substituição «domínio sem designação enviada» deixou de
 existir. A aplicação, o painel e os documentos mostram sempre o nome real.
+Na **reescrita de relatórios**, que envia texto e não campos, a mesma regra
+aplica-se assim: cada nome de domínio da organização que não seja designação
+normalizada, e que apareça na secção, segue como marcador (como um número ou um
+nome desconhecido) e volta exatamente como estava; dois nomes livres diferentes
+dão o mesmo pedido.
+
+**Nomes de disciplina.** A disciplina tem nome livre, escrito pela organização. A
+regra é a dos domínios, em `App\Support\Privacy\SubjectLabels`: só uma designação
+da lista das disciplinas do básico e do secundário segue (com a grafia da lista);
+qualquer outra — incluindo as que descrevem um apoio ou uma condição, e a educação
+religiosa — não segue, e o contexto fica sem a linha «Disciplina», igual para
+qualquer nome excluído. Na reescrita de relatórios, um nome de disciplina fora da
+lista segue como marcador.
+
+**Mínimo de evidência das análises de turma.** As duas análises de turma
+(Estatística e Resultados) exigem o mesmo mínimo — três alunos com resultado no
+período (`ResultsAnalyst::MINIMUM_STUDENTS_WITH_RESULT`) —, verificado no serviço
+(`ClassAnalyst::hasEnoughEvidence`, `ResultsAnalyst::hasEnoughEvidence`). Abaixo
+dele nada é enviado: com um ou dois alunos, a média da turma é o resultado de um
+aluno.
+
+**Secção «Comportamento e atitude» no relatório individual.** É um juízo sobre a
+conduta de um aluno concreto, com a observação livre do professor: não é
+reescrevível no relatório individual (`SectionCatalogue::NOT_REWRITABLE_IN`,
+`isRewritableIn`), por decisão do responsável de 22/12/2026. No relatório de turma
+descreve a turma e continua reescrevível. A decisão não se estende a outras secções.
+
+**Mensagem de informação insuficiente.** Quando um portão de evidência recusa, a
+mensagem é «A informação disponível para esta análise é insuficiente.» Nunca diz
+que não há registos: podem existir registos e medidas, visíveis na página, que
+nenhum contexto de IA pode conter nem contar.
+
+**Secção «Alunos que requerem acompanhamento particular».** Compõe a nota livre do
+professor sobre um aluno concreto, ligada ao nome: não é reescrevível
+(`SectionCatalogue::NOT_REWRITABLE`), pela mesma razão que a cronologia dos
+registos.
 
 **Texto livre é a outra metade, e não está totalmente coberta.** Uma designação
 escrita por um professor numa frase não se pode generalizar sem reescrever a

@@ -5,6 +5,7 @@ namespace App\Services\Assessment\Ai;
 use App\Support\Privacy\AiContext;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SubjectLabels;
 use Illuminate\Contracts\Support\Arrayable;
 
 /**
@@ -92,7 +93,7 @@ final class ResultsAnalysisContext
         $schoolClass = is_array($payload['schoolClass'] ?? null) ? $payload['schoolClass'] : [];
 
         $context
-            ->add('Disciplina', $subject)
+            ->add('Disciplina', SubjectLabels::forAi($subject))
             ->add('Ano de escolaridade', $gradeLevel)
             ->add('Período em análise', self::selectedPeriodLabel($payload))
             ->add('Escala', self::nullableScalar($schoolClass['scale_name'] ?? null))
