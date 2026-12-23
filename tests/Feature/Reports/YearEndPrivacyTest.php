@@ -182,13 +182,14 @@ class YearEndPrivacyTest extends TestCase
      * do encerramento: ou retificada (a decisão antiga fica substituída, como no fluxo real), ou
      * simplesmente confirmada mais tarde. A demonstração não traz classificações, por isso criam-se.
      */
-    private function changeClassificationAfterClosing(AssessmentMoment $moment, int $enrollmentId, bool $rectified): void
+    private function changeClassificationAfterClosing(AssessmentMoment $moment, int $enrollmentId, bool $rectified, ?string $levelCode = null): void
     {
         $closedAt = $moment->confirmed_at;
 
-        $this->asTenant(function () use ($moment, $enrollmentId, $rectified, $closedAt): void {
+        $this->asTenant(function () use ($moment, $enrollmentId, $rectified, $closedAt, $levelCode): void {
             $class = $this->schoolClass();
-            $level = $class->profileVersion->scale->levels()->orderBy('sequence')->get()->last();
+            $levels = $class->profileVersion->scale->levels()->orderBy('sequence')->get();
+            $level = $levelCode === null ? $levels->last() : $levels->firstWhere('code', $levelCode);
             $common = [
                 'enrollment_id' => $enrollmentId,
                 'academic_period_id' => $moment->academic_period_id,
@@ -246,10 +247,10 @@ class YearEndPrivacyTest extends TestCase
         $nominal = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
         $later = collect($this->tables($nominal, SectionKey::YearEndStudents))->firstWhere('caption', 'Alterações posteriores ao encerramento');
         $this->assertNotNull($later);
-        $this->assertSame(['N.º', 'Nome', 'Alteração', 'Data', 'Classificação atual'], $later['headers']);
+        $this->assertSame(['N.º', 'Nome', 'Alteração', 'Data', 'No encerramento', 'Atual'], $later['headers']);
         $this->assertCount(1, $later['rows']);
         $this->assertSame($changed['name'], $later['rows'][0][1]);
-        $this->assertSame('Classificação retificada', $later['rows'][0][2]);
+        $this->assertSame('Retificada', $later['rows'][0][2]);
         $this->assertSame('23/06/2027', $later['rows'][0][3]);
 
         // O aluno vê a sua; o outro não vê nada.
@@ -265,18 +266,88 @@ class YearEndPrivacyTest extends TestCase
     }
 
     #[Test]
-    public function a_confirmation_after_closing_is_told_apart_from_a_rectification(): void
+    public function the_four_natures_of_a_later_change_are_told_apart(): void
     {
         $moment = $this->yearFinal();
-        $changed = $this->synthesisStudents($moment)[5];
+        $levels = $this->asTenant(fn () => $this->schoolClass()->profileVersion->scale->levels()->orderBy('sequence')->get()->keyBy('code'));
+        $label = fn (string $code): string => $levels[$code]->label;
 
-        $this->changeClassificationAfterClosing($moment, (int) $changed['enrollment_id'], rectified: false);
+        $withProposal = array_values(array_filter($this->synthesisStudents($moment), fn (array $student): bool => ($student['level']['code'] ?? null) !== null));
+        [$same, $different, $redecided, $rectified] = $withProposal;
+        $otherThan = fn (string ...$codes): string => (string) $levels->keys()->first(fn ($code): bool => ! in_array((string) $code, $codes, true));
 
+        // Um aluno já tinha a classificação final decidida no encerramento.
+        $decidedCode = $otherThan($redecided['level']['code']);
+        $this->rewriteSynthesis($moment, function (array $synthesis) use ($redecided, $decidedCode, $label): array {
+            foreach ($synthesis['students'] as &$student) {
+                if ($student['enrollment_id'] === $redecided['enrollment_id']) {
+                    $student['decision'] = ['status' => 'confirmed', 'level' => ['code' => $decidedCode, 'label' => $label($decidedCode)], 'value' => $decidedCode];
+                }
+            }
+
+            return $synthesis;
+        });
+        $moment = $this->fresh($moment);
+
+        $differentCode = $otherThan($different['level']['code']);
+        $redecidedCode = $otherThan($decidedCode);
+        $rectifiedCode = $otherThan($rectified['level']['code']);
+
+        $this->changeClassificationAfterClosing($moment, (int) $same['enrollment_id'], rectified: false, levelCode: (string) $same['level']['code']);
+        $this->changeClassificationAfterClosing($moment, (int) $different['enrollment_id'], rectified: false, levelCode: $differentCode);
+        $this->changeClassificationAfterClosing($moment, (int) $redecided['enrollment_id'], rectified: false, levelCode: $redecidedCode);
+        $this->changeClassificationAfterClosing($moment, (int) $rectified['enrollment_id'], rectified: true, levelCode: $rectifiedCode);
+
+        // Turma sem nomes: só contagens por natureza.
+        $classReport = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class');
+        $body = (string) $this->section($classReport, SectionKey::YearEndContinuous)->body;
+        $this->assertStringContainsString('Depois do encerramento, uma classificação foi confirmada, uma classificação foi confirmada com alteração da proposta, uma classificação foi alterada e uma classificação foi retificada; o registo do encerramento não foi retificado', $body);
+        $this->assertStringNotContainsString($same['name'], $this->everythingWritten($classReport));
+
+        // Nominal: a natureza, o que o encerramento tinha e o que está agora.
         $nominal = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
         $later = collect($this->tables($nominal, SectionKey::YearEndStudents))->firstWhere('caption', 'Alterações posteriores ao encerramento');
+        $rows = collect($later['rows'])->keyBy(1);
 
-        $this->assertSame('Classificação confirmada', $later['rows'][0][2]);
-        $this->assertSame([], collect($this->tables($nominal, SectionKey::YearEndStudents))->where('caption', 'Alterações face à versão original')->all());
+        $this->assertSame(['Confirmada', $label((string) $same['level']['code'])], [$rows[$same['name']][2], $rows[$same['name']][5]]);
+        $this->assertSame('Por confirmar (proposta: '.$label((string) $same['level']['code']).')', $rows[$same['name']][4]);
+        $this->assertSame(['Confirmada com alteração da proposta', 'Por confirmar (proposta: '.$label((string) $different['level']['code']).')', $label($differentCode)], [$rows[$different['name']][2], $rows[$different['name']][4], $rows[$different['name']][5]]);
+        $this->assertSame(['Alterada', $label($decidedCode), $label($redecidedCode)], [$rows[$redecided['name']][2], $rows[$redecided['name']][4], $rows[$redecided['name']][5]]);
+        $this->assertSame(['Retificada', $label($rectifiedCode)], [$rows[$rectified['name']][2], $rows[$rectified['name']][5]]);
+
+        // O aluno vê só a sua, com o texto da sua natureza.
+        $text = fn (array $student): string => (string) $this->section($this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $student['enrollment_id']]), SectionKey::StudentYearEnd)->body;
+
+        $this->assertStringContainsString('foi confirmada pelo professor a 23/06/2027: '.$label((string) $same['level']['code']).'.', $text($same));
+        $this->assertStringContainsString('foi confirmada pelo professor a 23/06/2027 com alteração da proposta ('.$label((string) $different['level']['code']).' → '.$label($differentCode).').', $text($different));
+        $this->assertStringContainsString('foi alterada pelo professor a 23/06/2027 ('.$label($decidedCode).' → '.$label($redecidedCode).').', $text($redecided));
+        $this->assertStringContainsString('foi retificada a 23/06/2027 ('.$label((string) $rectified['level']['code']).' → '.$label($rectifiedCode).').', $text($rectified));
+    }
+
+    #[Test]
+    public function confirming_again_the_value_already_decided_at_closing_is_not_a_change(): void
+    {
+        $moment = $this->yearFinal();
+        $student = $this->synthesisStudents($moment)[0];
+        $code = (string) $student['level']['code'];
+        $label = $this->asTenant(fn () => $this->schoolClass()->profileVersion->scale->levels()->where('code', $code)->firstOrFail()->label);
+
+        $this->rewriteSynthesis($moment, function (array $synthesis) use ($student, $code, $label): array {
+            foreach ($synthesis['students'] as &$row) {
+                if ($row['enrollment_id'] === $student['enrollment_id']) {
+                    $row['decision'] = ['status' => 'confirmed', 'level' => ['code' => $code, 'label' => $label], 'value' => $code];
+                }
+            }
+
+            return $synthesis;
+        });
+        $moment = $this->fresh($moment);
+        $this->changeClassificationAfterClosing($moment, (int) $student['enrollment_id'], rectified: false, levelCode: $code);
+
+        $report = $this->reportOn($moment, ['year_end_continuous', 'year_end_students'], 'class', ['name_students' => true]);
+
+        $this->assertStringNotContainsString('Depois do encerramento', (string) $this->section($report, SectionKey::YearEndContinuous)->body);
+        $this->assertNotContains('Alterações posteriores ao encerramento', $this->captions($report, SectionKey::YearEndStudents));
     }
 
     #[Test]

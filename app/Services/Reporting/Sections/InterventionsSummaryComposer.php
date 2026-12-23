@@ -50,7 +50,7 @@ class InterventionsSummaryComposer implements SectionComposer
         $total = (int) ($interventions['total'] ?? 0);
 
         if ($total === 0) {
-            return ComposedSection::of(Absence::noInterventions(), [ContentSource::Interventions]);
+            return ComposedSection::of(Absence::noInterventions($context->annualWindow()), [ContentSource::Interventions]);
         }
 
         $types = is_array($interventions['types'] ?? null)

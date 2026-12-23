@@ -6,7 +6,6 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Models\ReportType;
 use App\Services\Reporting\ComposedSection;
-use App\Services\Reporting\Narrative\DomainCoverage;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
 use App\Services\Reporting\Sections\Handover\HandoverWriting as W;
@@ -94,6 +93,13 @@ class FinalSynthesisComposer implements SectionComposer
         $distribution = YearEndWriting::confirmedDistribution($students, $scaleKind);
         $confirmed = array_sum($distribution);
 
+        // O indicador anual da turma, com a cobertura: nunca a média das classificações finais.
+        $indicators = (array) ($yearEnd['indicators'] ?? []);
+        $mean = ($indicators['mean'] ?? null) === null ? null : 'A média da avaliação contínua anual (dos valores individuais registados no encerramento, e não das classificações finais) é de '
+            .YearEndWriting::percentage($indicators['mean']).', com '.W::count((int) $indicators['considered'], 'aluno considerado', 'alunos considerados')
+            .' e '.W::count((int) $indicators['without_value'] + (int) ($indicators['without_reading'] ?? 0), 'aluno sem resultado', 'alunos sem resultado')
+            .((int) $indicators['partial'] > 0 ? '; resultados parciais: '.W::count((int) $indicators['partial'], 'aluno', 'alunos') : '').'.';
+
         $parts = [];
         foreach ($distribution as $label => $count) {
             $parts[] = $label.' ('.W::count($count, 'aluno', 'alunos').')';
@@ -112,6 +118,7 @@ class FinalSynthesisComposer implements SectionComposer
                     'pelo professor:',
                     Phrase::items($parts),
                 ),
+            $mean,
         ]);
     }
 
@@ -263,12 +270,8 @@ class FinalSynthesisComposer implements SectionComposer
                 continue;
             }
 
-            $rows[] = ['label' => $label, 'value' => (float) $value, ...DomainCoverage::counts($domain)];
+            $rows[] = ['label' => $label, 'value' => (float) $value];
         }
-
-        // SÓ OS DE IGUAL COBERTURA se comparam (DomainCoverage): um domínio com resultados de
-        // menos alunos não é «o mais baixo» de ninguém.
-        $rows = DomainCoverage::split($rows)['comparable'];
 
         if (count($rows) < 2) {
             return null;

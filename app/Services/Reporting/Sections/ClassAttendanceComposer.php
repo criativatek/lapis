@@ -30,13 +30,13 @@ class ClassAttendanceComposer implements SectionComposer
         $attendance = $context->fact('attendance');
 
         if (! is_array($attendance) || ($attendance['available'] ?? false) !== true) {
-            return ComposedSection::of(Absence::noData('assiduidade'), [ContentSource::Attendance]);
+            return ComposedSection::of(Absence::noData('assiduidade', window: $context->annualWindow()), [ContentSource::Attendance]);
         }
 
         $rows = is_array($attendance['rows'] ?? null) ? array_values($attendance['rows']) : [];
 
         if ($rows === []) {
-            return ComposedSection::of(Absence::noAttendance(), [ContentSource::Attendance]);
+            return ComposedSection::of(Absence::noAttendance($context->annualWindow()), [ContentSource::Attendance]);
         }
 
         $totalPresent = array_sum(array_column($rows, 'present'));
@@ -44,7 +44,7 @@ class ClassAttendanceComposer implements SectionComposer
         $totalNotRecorded = array_sum(array_column($rows, 'not_recorded'));
 
         if ($totalPresent === 0 && $totalAbsent === 0 && $totalNotRecorded === 0) {
-            return ComposedSection::of(Absence::noAttendance(), [ContentSource::Attendance]);
+            return ComposedSection::of(Absence::noAttendance($context->annualWindow()), [ContentSource::Attendance]);
         }
 
         $sentence = Phrase::sentence(

@@ -26,7 +26,7 @@ class ClassLessonsComposer implements SectionComposer
         $lessons = $context->fact('lessons');
 
         if (! is_array($lessons) || ($lessons['available'] ?? false) !== true) {
-            return ComposedSection::of(Absence::noData('aulas'), [ContentSource::Lessons]);
+            return ComposedSection::of(Absence::noData('aulas', window: $context->annualWindow()), [ContentSource::Lessons]);
         }
 
         /** @var array<string, int> $totals */
@@ -35,7 +35,7 @@ class ClassLessonsComposer implements SectionComposer
         $causes = is_array($lessons['causes'] ?? null) ? array_values($lessons['causes']) : [];
 
         if (($totals['planned'] ?? 0) === 0) {
-            return ComposedSection::of(Absence::noLessons(), [ContentSource::Lessons]);
+            return ComposedSection::of(Absence::noLessons($context->annualWindow()), [ContentSource::Lessons]);
         }
 
         // Algarismos, e nenhum número por extenso: é uma contagem, lida lado a

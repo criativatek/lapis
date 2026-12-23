@@ -148,8 +148,9 @@ class YearEndStudentsComposer implements SectionComposer
         $later = array_map(fn (array $change): array => [
             W::cell($change['class_number'] === null ? null : (string) $change['class_number']),
             W::cell((string) $change['name']),
-            YearEndWriting::laterChangeLabel($change['kind'] ?? null),
+            YearEndWriting::laterChangeLabel(YearEndWriting::laterNature($change)),
             W::date($change['date'] ?? null),
+            YearEndWriting::laterAtClosing($change, $scaleKind),
             YearEndWriting::decisionValue((array) $change['current'], $scaleKind) ?? YearEndWriting::UNAVAILABLE,
         ], $laterChanges);
 
@@ -157,7 +158,7 @@ class YearEndStudentsComposer implements SectionComposer
             W::table('Por aluno', $studentHeaders, $byStudent),
             W::table('Por domínio', ['N.º', 'Nome', ...array_values(array_map(W::cell(...), $domains))], $domains === [] ? [] : $byDomain),
             W::table('Alterações face à versão original', ['N.º', 'Nome', 'Campo', 'Versão original', 'Esta versão'], $changes),
-            W::table('Alterações posteriores ao encerramento', ['N.º', 'Nome', 'Alteração', 'Data', 'Classificação atual'], $later),
+            W::table('Alterações posteriores ao encerramento', ['N.º', 'Nome', 'Alteração', 'Data', 'No encerramento', 'Atual'], $later),
             W::table('Sem avaliação contínua registada', ['N.º', 'Nome'], $withoutReading),
         ]));
     }

@@ -7,7 +7,6 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\Narrative\Absence;
-use App\Services\Reporting\Narrative\DomainCoverage;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
 
@@ -41,7 +40,7 @@ class DomainResultsComposer implements SectionComposer
 
         if ($domains === []) {
             return ComposedSection::of(
-                Absence::noData('os resultados por domínio'),
+                Absence::noData('os resultados por domínio', $context->periodWindow()),
                 [ContentSource::Statistics],
             );
         }
@@ -51,7 +50,7 @@ class DomainResultsComposer implements SectionComposer
 
         if ($withValue === []) {
             return ComposedSection::of(
-                Absence::noData('os resultados por domínio'),
+                Absence::noData('os resultados por domínio', $context->periodWindow()),
                 [ContentSource::Statistics],
                 ['domains' => $rows],
             );
@@ -60,19 +59,13 @@ class DomainResultsComposer implements SectionComposer
         // THE TEXT INTERPRETS; THE TABLE DOCUMENTS (§15, §16). Reciting every
         // domain and its average in a sentence, immediately above a table
         // holding exactly that, is a table read aloud.
-        // SÓ SE COMPARAM DOMÍNIOS COM A MESMA COBERTURA (DomainCoverage): quem tem resultados de menos
-        // alunos fica à parte, com a sua contagem, e quem não tem nenhum diz-se «sem resultados».
-        $split = DomainCoverage::split($rows);
-        $comparable = $split['comparable'];
-
         return ComposedSection::of(
             Phrase::body([
                 Phrase::paragraph([
-                    $this->extremesSentence($comparable, $split['partial'] === []),
-                    $this->successSentence($comparable),
+                    $this->extremesSentence($withValue),
+                    $this->successSentence($withValue),
                 ]),
-                $this->coverageSentence($split),
-                $this->scopeSentence($context),
+                $this->coverageSentence($rows),
                 // «Esta análise por domínio não inclui N alunos...» (req 3) —
                 // a análise por domínio é sempre `AttendingOnly`
                 // (`BuildClassStatistics::domainStatistics()`), qualquer que
@@ -110,8 +103,6 @@ class DomainResultsComposer implements SectionComposer
                 'period_average' => $domain['period_average'] ?? null,
                 'accumulated_average' => $domain['accumulated_average'] ?? null,
                 'students_with_result' => (int) ($domain['students_with_result'] ?? 0),
-                'with' => (int) ($domain['students_with_result'] ?? 0),
-                'total' => (int) ($domain['students_with_result'] ?? 0) + (int) ($domain['students_without_result'] ?? 0),
                 'students_without_result' => (int) ($domain['students_without_result'] ?? 0),
                 'succeeded' => (int) ($domain['succeeded'] ?? 0),
                 'placed' => (int) ($domain['placed'] ?? 0),
@@ -148,18 +139,13 @@ class DomainResultsComposer implements SectionComposer
      *
      * @param  list<array<string, mixed>>  $rows
      */
-    protected function extremesSentence(array $rows, bool $nothingLeftOut = true): ?string
+    protected function extremesSentence(array $rows): ?string
     {
         if ($rows === []) {
             return null;
         }
 
         if (count($rows) === 1) {
-            // Um domínio sozinho só descreve o que há quando nenhum outro ficou de fora por cobertura.
-            if (! $nothingLeftOut) {
-                return null;
-            }
-
             return Phrase::sentence(
                 'O resultado médio registou-se em',
                 (string) $rows[0]['label'],
@@ -237,59 +223,29 @@ class DomainResultsComposer implements SectionComposer
     }
 
     /**
-     * Who is left out of the comparison, and why — said with counts, never as a low average.
+     * Domains where part of the class has no result at all.
      *
-     *  - the compared domains cover fewer students than the class has: the rest have no result
-     *    and are absent from the averages, not low in them;
-     *  - domains with results of fewer students than the compared ones: named with their own
-     *    coverage («Gramática: resultados de 3 dos 6 alunos») and kept out of the comparison;
-     *  - domains with no result at all: «sem resultados» (§41).
+     * Said as a count of students without evidence, never as a low average: a
+     * domain nobody has been assessed in is not a weak domain (§41).
      *
-     * @param  array{comparable: list<array<string, mixed>>, partial: list<array<string, mixed>>, none: list<array<string, mixed>>, coverage: int|null, total: int|null}  $split
+     * @param  list<array<string, mixed>>  $rows
      */
-    protected function coverageSentence(array $split): ?string
+    protected function coverageSentence(array $rows): ?string
     {
-        $sentences = [];
+        $gaps = array_values(array_filter($rows, fn (array $row) => $row['students_without_result'] > 0));
 
-        if ($split['comparable'] !== [] && $split['coverage'] !== null && $split['total'] !== null && $split['coverage'] < $split['total']) {
-            $sentences[] = Phrase::sentence(
-                'Nos domínios comparados, os resultados dizem respeito a',
-                $split['coverage'].' '.Phrase::outOf($split['total']).';',
-                'os restantes não têm resultado apurado, pelo que não entram nas respetivas médias',
-            );
+        if ($gaps === []) {
+            return null;
         }
 
-        if ($split['partial'] !== []) {
-            $items = array_map(
-                fn (array $row): string => $row['label'].': resultados de '.$row['with'].' '.Phrase::outOf((int) $row['total']),
-                $split['partial'],
-            );
-
-            $sentences[] = Phrase::sentence(
-                'Domínios com cobertura incompleta, que não entram em comparações entre domínios:',
-                implode('; ', $items),
-            );
-        }
-
-        if ($split['none'] !== []) {
-            $sentences[] = Phrase::sentence(
-                'Sem resultados:',
-                Phrase::items(array_map(fn (array $row): string => (string) $row['label'], $split['none'])),
-            ).' A ausência de resultados não corresponde a desempenho negativo.';
-        }
-
-        return $sentences === [] ? null : Phrase::paragraph($sentences);
-    }
-
-    /**
-     * What the counts and the averages of the table are about, when the class reading is the
-     * accumulated one: the whole year up to the moment, for the average, the positives and the
-     * students without result alike.
-     */
-    protected function scopeSentence(ReportContext $context): ?string
-    {
-        return $context->fact('primary.kind') === 'accumulated'
-            ? 'As médias, as menções positivas e as contagens de alunos sem resultado de cada domínio referem-se à leitura acumulada, do início do ano letivo ao momento do relatório.'
-            : null;
+        // The table already carries the counts; what it cannot say is that
+        // those students are absent from the averages rather than low in them.
+        return Phrase::sentence(
+            count($gaps) === 1
+                ? 'Existem alunos sem resultado apurado no domínio de'
+                : 'Existem alunos sem resultado apurado nos domínios de',
+            Phrase::items(array_map(fn (array $row) => (string) $row['label'], $gaps)),
+            ', pelo que não entram nas respetivas médias',
+        );
     }
 }

@@ -67,6 +67,12 @@ class YearEndContinuousComposer implements SectionComposer
             $paragraphs[] = W::count($without, 'aluno não tem', 'alunos não têm').' avaliação contínua registada no encerramento.';
         }
 
+        $indicators = (array) ($yearEnd['indicators'] ?? []);
+        $indicatorSentence = YearEndWriting::indicatorSentence($indicators);
+        if ($indicatorSentence !== null) {
+            $paragraphs[] = $indicatorSentence;
+        }
+
         // Por extenso e no feminino («nenhuma decisão…», «seis estavam…»): um zero aqui é um facto, não um resultado.
         $paragraphs[] = 'No encerramento, '.Phrase::count($confirmed, 'decisão do professor estava confirmada', 'decisões do professor estavam confirmadas', 'nenhuma', feminine: true)
             .' e '.($unconfirmed === 0 ? 'nenhuma' : Phrase::spelled($unconfirmed, feminine: true))
@@ -112,26 +118,28 @@ class YearEndContinuousComposer implements SectionComposer
             $decisionRows = [];
         }
 
-        // A COBERTURA POR DOMÍNIO, só contagens: quantos alunos têm resultado em cada domínio e quantos não.
-        $coverageRows = [];
-        foreach ((array) $provenance['domains'] as $domain) {
-            $with = 0;
+        // OS DOMÍNIOS, cada um com a sua cobertura: a média da avaliação contínua dos alunos com
+        // resultado, quantos são e quantos não têm. Sem resultado nunca é desempenho baixo.
+        $domainRows = [];
+        foreach ((array) ($indicators['domains'] ?? []) as $domain) {
+            $domainRows[] = [
+                W::cell((string) $domain['name']),
+                (int) $domain['with'] === 0 ? YearEndWriting::NO_RESULT : ($domain['mean'] === null ? 'Não apresentada' : YearEndWriting::percentage($domain['mean'])),
+                (string) $domain['with'],
+                (string) $domain['without'],
+            ];
+        }
 
-            foreach ($students as $student) {
-                $reading = collect((array) ($student['domains'] ?? []))->firstWhere('name', $domain['name']);
-
-                if (is_array($reading) && ($reading['value'] ?? null) !== null) {
-                    $with++;
-                }
-            }
-
-            $coverageRows[] = [W::cell((string) $domain['name']), (string) $with, (string) (count($students) - $with)];
+        $domainSentence = YearEndWriting::domainSentence($indicators);
+        if ($domainSentence !== null) {
+            $paragraphs[] = $domainSentence;
         }
 
         $unitHeader = YearEndWriting::unitNoun($provenance, capital: true);
 
         return ComposedSection::of(W::body($paragraphs), [ContentSource::Classification], W::data([
             // Sem pesos declarados, a frase acima basta: uma coluna de «Não definido» não diz mais nada.
+            W::table('Indicador anual da turma', ['Indicador', 'Valor'], YearEndWriting::indicatorRows($indicators)),
             W::table('Pesos dos '.YearEndWriting::unitNoun($provenance, plural: true), [$unitHeader, 'Peso'], $provenance['weights_declared'] ? array_map(
                 fn (array $unit): array => [
                     W::cell((string) $unit['label']),
@@ -140,7 +148,11 @@ class YearEndContinuousComposer implements SectionComposer
                 (array) $provenance['units'],
             ) : []),
             W::table('Decisões do professor', ['Classificação final', 'Alunos'], $decisionRows),
-            W::table('Cobertura por domínio', ['Domínio', 'Alunos com resultado', 'Sem resultado'], $coverageRows),
+            W::table(
+                'Avaliação contínua anual por domínio (de '.W::students(count($students)).' com avaliação contínua anual)',
+                ['Domínio', 'Média da avaliação contínua', 'Alunos com resultado', 'Sem resultado'],
+                $domainRows,
+            ),
         ]));
     }
 }

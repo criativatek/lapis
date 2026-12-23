@@ -4,6 +4,7 @@ namespace App\Services\Reporting\Sections\YearEnd;
 
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\Sections\Handover\HandoverWriting as W;
+use App\Services\Reporting\YearEnd\YearEndIndicators;
 
 /**
  * As peças de texto das secções do final do ano: só dizem o que o encerramento guardou.
@@ -273,9 +274,140 @@ final class YearEndWriting
             .W::date($original['rectified_on'] ?? null).' (versão '.(int) $original['version'].').';
     }
 
+    /** O nome do indicador anual da turma, dito de modo a nunca se confundir com a média das classificações finais. */
+    public const CLASS_MEAN_LABEL = 'Média da avaliação contínua anual';
+
+    /**
+     * O indicador anual da turma, numa frase: o que é (média aritmética dos valores individuais da avaliação
+     * contínua anual registados no encerramento), de quantos alunos, e que não é a média das classificações
+     * finais. Sem valores, diz que não há média — nunca zero.
+     *
+     * @param  array<string, mixed>  $indicators  `year_end.indicators`
+     */
+    public static function indicatorSentence(array $indicators): ?string
+    {
+        if ($indicators === []) {
+            return null;
+        }
+
+        if (! ($indicators['comparable'] ?? true)) {
+            return 'A média da avaliação contínua anual não é apresentada: os valores registados no encerramento não estão todos expressos na mesma escala.';
+        }
+
+        if (($indicators['mean'] ?? null) === null) {
+            return 'Nenhum aluno tem resultado de avaliação contínua anual registado no encerramento; não há média a apresentar.';
+        }
+
+        return 'A média da avaliação contínua anual é a média aritmética dos valores individuais registados no encerramento, em que cada aluno com resultado conta uma vez; '
+            .'os alunos sem resultado não entram nela e não contam como zero. Não corresponde à média das classificações finais atribuídas pelo professor.';
+    }
+
+    /**
+     * As linhas do quadro «Indicador anual da turma». Vazio sem média: a frase já diz porquê.
+     *
+     * @param  array<string, mixed>  $indicators
+     * @return list<list<string>>
+     */
+    public static function indicatorRows(array $indicators): array
+    {
+        if (($indicators['mean'] ?? null) === null || ! ($indicators['comparable'] ?? true)) {
+            return [];
+        }
+
+        $rows = [
+            [self::CLASS_MEAN_LABEL, self::percentage($indicators['mean'])],
+            ['Alunos considerados', (string) (int) $indicators['considered']],
+            ['Alunos sem resultado', (string) (int) ($indicators['without_value'] ?? 0)],
+        ];
+
+        // Os que nem têm leitura contínua no fecho ficam à parte: não são o mesmo caso.
+        if ((int) ($indicators['without_reading'] ?? 0) > 0) {
+            $rows[] = ['Alunos sem avaliação contínua registada no encerramento', (string) (int) $indicators['without_reading']];
+        }
+
+        if ((int) ($indicators['partial'] ?? 0) > 0) {
+            $rows[] = ['Resultados parciais (alunos com alguma unidade sem resultado)', (string) (int) $indicators['partial']];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * A frase sobre a comparação entre domínios: só há conclusão categórica quando todos os domínios têm
+     * resultado para exatamente os mesmos alunos; senão, diz-se que não se estabelece ordem. Sem limiares.
+     * Um empate no extremo não é conclusão.
+     *
+     * @param  array<string, mixed>  $indicators
+     */
+    public static function domainSentence(array $indicators): ?string
+    {
+        $domains = array_values(array_filter((array) ($indicators['domains'] ?? []), fn (array $domain): bool => $domain['mean'] !== null));
+
+        if (count((array) ($indicators['domains'] ?? [])) < 2 || $domains === []) {
+            return null;
+        }
+
+        if (! ($indicators['domains_same_students'] ?? false)) {
+            return 'Os domínios têm resultado para conjuntos diferentes de alunos; por isso não se estabelece uma ordem entre eles.';
+        }
+
+        $highest = self::unique($domains, 1);
+        $lowest = self::unique($domains, -1);
+
+        $parts = array_values(array_filter([
+            $highest === null ? null : 'a média da avaliação contínua mais elevada é a de '.W::quote($highest['name']).', com '.self::percentage($highest['mean']),
+            $lowest === null ? null : 'a mais baixa é a de '.W::quote($lowest['name']).', com '.self::percentage($lowest['mean']),
+        ]));
+
+        if ($parts === []) {
+            return null;
+        }
+
+        $with = (int) $domains[0]['with'];
+
+        return 'Nos domínios, todos com resultado para os mesmos '.$with.' alunos, '.implode('; ', $parts).'.';
+    }
+
+    /**
+     * O domínio com a média mais alta (`$direction` 1) ou mais baixa (-1), se for único.
+     *
+     * @param  list<array<string, mixed>>  $domains
+     * @return array<string, mixed>|null
+     */
+    protected static function unique(array $domains, int $direction): ?array
+    {
+        $best = null;
+        $tied = false;
+
+        foreach ($domains as $domain) {
+            $order = $best === null ? 1 : YearEndIndicators::compare((string) $domain['mean'], (string) $best['mean']) * $direction;
+
+            if ($order > 0) {
+                $best = $domain;
+                $tied = false;
+            } elseif ($order === 0 && $best !== $domain) {
+                $tied = true;
+            }
+        }
+
+        return $tied ? null : $best;
+    }
+
+    /**
+     * A natureza de uma alteração posterior: `confirmed` (por confirmar no encerramento, confirmada com o
+     * valor da proposta), `confirmed_changed` (confirmada com valor diferente da proposta), `changed`
+     * (já decidida no encerramento e decidida de novo) ou `rectified`. Sem `nature`, lê-se o `kind`.
+     *
+     * @param  array<string, mixed>  $change
+     */
+    public static function laterNature(array $change): string
+    {
+        return $change['nature'] ?? (($change['kind'] ?? null) === 'rectified_after_closing' ? 'rectified' : 'confirmed');
+    }
+
     /**
      * As classificações alteradas depois do encerramento sem retificação do registo, numa turma
-     * sem nomes: só a contagem e o dia da consulta.
+     * sem nomes: só a contagem por natureza e o dia da consulta.
      *
      * @param  list<array<string, mixed>>  $laterChanges
      */
@@ -285,14 +417,22 @@ final class YearEndWriting
             return null;
         }
 
-        $rectified = count(array_filter($laterChanges, fn (array $change): bool => ($change['kind'] ?? null) === 'rectified_after_closing'));
-        $confirmed = count($laterChanges) - $rectified;
-        $parts = array_values(array_filter([
-            $confirmed > 0 ? Phrase::count($confirmed, 'classificação foi confirmada', 'classificações foram confirmadas', 'nenhuma', feminine: true) : null,
-            $rectified > 0 ? Phrase::count($rectified, 'classificação foi retificada', 'classificações foram retificadas', 'nenhuma', feminine: true) : null,
-        ]));
+        $counts = array_count_values(array_map(fn (array $change): string => self::laterNature($change), $laterChanges));
+        $wording = [
+            'confirmed' => ['classificação foi confirmada', 'classificações foram confirmadas'],
+            'confirmed_changed' => ['classificação foi confirmada com alteração da proposta', 'classificações foram confirmadas com alteração da proposta'],
+            'changed' => ['classificação foi alterada', 'classificações foram alteradas'],
+            'rectified' => ['classificação foi retificada', 'classificações foram retificadas'],
+        ];
 
-        return 'Depois do encerramento, '.implode(' e ', $parts)
+        $parts = [];
+        foreach ($wording as $nature => [$singular, $plural]) {
+            if (($counts[$nature] ?? 0) > 0) {
+                $parts[] = Phrase::count($counts[$nature], $singular, $plural, 'nenhuma', feminine: true);
+            }
+        }
+
+        return 'Depois do encerramento, '.Phrase::items($parts)
             .'; o registo do encerramento não foi retificado (consulta de '.$consultedOn->format('d/m/Y').').';
     }
 
@@ -304,20 +444,83 @@ final class YearEndWriting
     public static function studentLaterChange(array $change, ?string $scaleKind, \DateTimeInterface $consultedOn): string
     {
         $current = self::decisionValue((array) ($change['current'] ?? []), $scaleKind);
+        $date = W::date($change['date'] ?? null);
+        $movement = self::laterMovement($change, $scaleKind);
 
-        // CONFIRMAR NÃO É ALTERAR: uma decisão tomada depois do encerramento diz-se confirmada; só uma
-        // retificação é uma alteração.
-        $rectified = ($change['kind'] ?? null) === 'rectified_after_closing';
+        // CONFIRMAR NÃO É ALTERAR: uma decisão tomada depois do encerramento, com o valor da proposta,
+        // diz-se confirmada; só se diz alteração quando o valor mudou.
+        $what = match (self::laterNature($change)) {
+            'rectified' => 'retificada a '.$date.($movement === null ? '' : ' ('.$movement.')'),
+            'changed' => 'alterada pelo professor a '.$date.($movement === null ? '' : ' ('.$movement.')'),
+            'confirmed_changed' => 'confirmada pelo professor a '.$date.' com alteração da proposta'.($movement === null ? '' : ' ('.$movement.')'),
+            default => 'confirmada pelo professor a '.$date.($current === null ? '' : ': '.$current),
+        };
 
-        return 'Depois do encerramento, a classificação final deste aluno foi '.($rectified ? 'retificada' : 'confirmada pelo professor')
-            .' a '.W::date($change['date'] ?? null).($current === null ? '' : ': '.$current).'. '
+        return 'Depois do encerramento, a classificação final deste aluno foi '.$what.'. '
             .'O registo do encerramento não foi retificado, pelo que os resultados apresentados se mantêm os registados no encerramento (consulta de '.$consultedOn->format('d/m/Y').').';
     }
 
-    /** Como se diz uma alteração posterior ao encerramento. */
-    public static function laterChangeLabel(?string $kind): string
+    /**
+     * «Suficiente → Bom»: o que o encerramento guardou (a decisão, ou a proposta se ainda estava por
+     * confirmar) e o que está agora; null quando nenhum dos lados se conhece.
+     *
+     * @param  array<string, mixed>  $change
+     */
+    public static function laterMovement(array $change, ?string $scaleKind): ?string
     {
-        return $kind === 'rectified_after_closing' ? 'Classificação retificada' : 'Classificação confirmada';
+        $before = self::laterBefore($change, $scaleKind);
+        $after = self::decisionValue((array) ($change['current'] ?? []), $scaleKind);
+
+        return $before === null || $after === null ? null : $before.' → '.$after;
+    }
+
+    /**
+     * O que o encerramento tinha guardado: a classificação final se estava confirmada, senão a proposta.
+     *
+     * @param  array<string, mixed>  $change
+     */
+    public static function laterBefore(array $change, ?string $scaleKind): ?string
+    {
+        $closing = (array) ($change['at_closing'] ?? []);
+        $decision = $closing['decision'] ?? null;
+
+        if (is_array($decision) && self::isConfirmed($decision)) {
+            return self::decisionValue($decision, $scaleKind);
+        }
+
+        $proposal = self::proposal($closing, $scaleKind);
+
+        return $proposal === self::UNAVAILABLE ? null : $proposal;
+    }
+
+    /**
+     * O que o encerramento tinha guardado, para a coluna «No encerramento» do quadro nominal.
+     *
+     * @param  array<string, mixed>  $change
+     */
+    public static function laterAtClosing(array $change, ?string $scaleKind): string
+    {
+        $closing = (array) ($change['at_closing'] ?? []);
+        $decision = $closing['decision'] ?? null;
+
+        if (is_array($decision) && self::isConfirmed($decision)) {
+            return self::decisionValue($decision, $scaleKind) ?? self::UNAVAILABLE;
+        }
+
+        $proposal = self::proposal($closing, $scaleKind);
+
+        return $proposal === self::UNAVAILABLE ? 'Por confirmar' : 'Por confirmar (proposta: '.$proposal.')';
+    }
+
+    /** Como se diz uma alteração posterior ao encerramento. */
+    public static function laterChangeLabel(?string $nature): string
+    {
+        return match ($nature) {
+            'rectified', 'rectified_after_closing' => 'Retificada',
+            'changed' => 'Alterada',
+            'confirmed_changed' => 'Confirmada com alteração da proposta',
+            default => 'Confirmada',
+        };
     }
 
     /** A frase de quando a avaliação contínua não está disponível, ou null se a secção deve ficar vazia. */

@@ -243,9 +243,9 @@ class YearEndReportTest extends TestCase
         $this->assertStringContainsString('Os resultados apresentados correspondem à avaliação registada no encerramento do ano letivo, a 16/06/2027.', (string) $overview->body);
         $this->assertStringContainsString('A turma tem 6 alunos; 6 com avaliação contínua anual registada.', (string) $overview->body);
         $this->assertStringContainsString('Os semestres não tinham pesos definidos.', (string) $overview->body);
-        // Sem pesos declarados e sem decisões confirmadas, só a cobertura por domínio é tabela.
-        $this->assertSame(['Cobertura por domínio'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
-        $this->assertSame(['Domínio', 'Alunos com resultado', 'Sem resultado'], $this->table($report, SectionKey::YearEndContinuous, 'Cobertura por domínio')['headers']);
+        // Sem pesos declarados e sem decisões confirmadas, só o indicador anual e os domínios (com cobertura) são tabela.
+        $this->assertSame(['Indicador anual da turma', 'Avaliação contínua anual por domínio (de 6 alunos com avaliação contínua anual)'], array_column($this->tables($report, SectionKey::YearEndContinuous), 'caption'));
+        $this->assertSame(['Domínio', 'Média da avaliação contínua', 'Alunos com resultado', 'Sem resultado'], $this->table($report, SectionKey::YearEndContinuous, 'Avaliação contínua anual por domínio (de 6 alunos com avaliação contínua anual)')['headers']);
 
         $perStudent = $this->table($report, SectionKey::YearEndStudents, 'Por aluno');
         $this->assertSame(['N.º', 'Nome', 'Avaliação contínua', 'Proposta', 'Classificação final', 'Notas'], $perStudent['headers']);

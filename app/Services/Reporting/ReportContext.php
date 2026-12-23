@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionKey;
 use App\Models\Report;
 use App\Models\ReportTone;
+use App\Services\Reporting\Narrative\Absence;
 use App\Services\Reporting\Narrative\Scope;
 
 /**
@@ -128,5 +129,30 @@ readonly class ReportContext
     public function whenClause(): string
     {
         return Scope::shortClause($this->report);
+    }
+
+    /**
+     * O NOME DO PERÍODO DE DADOS DE UMA SECÇÃO ANUAL (registos, medidas, aulas, assiduidade), sem preposição:
+     * «ano letivo» num relatório do fim do ano, cuja janela é o ano inteiro (MomentReportBasis::window),
+     * e «período analisado» em todos os outros, que ficam como estavam.
+     */
+    public function annualWindow(): string
+    {
+        return $this->isYearEnd() ? Scope::ACADEMIC_YEAR : Absence::ANALYSED_PERIOD;
+    }
+
+    /**
+     * O NOME DO PERÍODO DE UMA SECÇÃO DE LEITURA ESTATÍSTICA: num relatório do fim do ano, o do último
+     * período («2.º Semestre») — nunca «período analisado», que sugeriria o ano; nos outros, como antes.
+     */
+    public function periodWindow(): string
+    {
+        if (! $this->isYearEnd()) {
+            return Absence::ANALYSED_PERIOD;
+        }
+
+        $label = $this->fact('period_label') ?? $this->fact('year_end.provenance.period_label');
+
+        return is_string($label) && $label !== '' ? $label : 'último período';
     }
 }

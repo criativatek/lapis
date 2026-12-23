@@ -106,7 +106,8 @@ class YearEndClarityTest extends TestCase
         $this->assertTrue($section->included);
         $this->assertSame('Síntese final e perspetivas', $section->heading);
         $this->assertSame(
-            'Em síntese, no encerramento do ano letivo, 6 alunos têm avaliação contínua anual registada. Nenhuma classificação final estava confirmada pelo professor.',
+            'Em síntese, no encerramento do ano letivo, 6 alunos têm avaliação contínua anual registada. Nenhuma classificação final estava confirmada pelo professor. '
+            .'A média da avaliação contínua anual (dos valores individuais registados no encerramento, e não das classificações finais) é de 71,5%, com 6 alunos considerados e 0 alunos sem resultado; resultados parciais: 2 alunos.',
             $section->body,
         );
         $this->assertStringNotContainsString('resultado médio', (string) $section->body);
@@ -205,7 +206,7 @@ class YearEndClarityTest extends TestCase
     }
 
     #[Test]
-    public function the_coverage_table_counts_students_with_and_without_a_result_per_domain(): void
+    public function the_domain_table_shows_each_domain_with_its_mean_and_coverage(): void
     {
         $moment = $this->yearFinal();
         $domain = $moment->synthesis['domains'][0]['name'];
@@ -223,13 +224,13 @@ class YearEndClarityTest extends TestCase
         });
 
         $report = $this->reportOn($this->fresh($moment), ['year_end_continuous'], 'class');
-        $coverage = collect($this->tables($report, SectionKey::YearEndContinuous))->firstWhere('caption', 'Cobertura por domínio');
+        $coverage = collect($this->tables($report, SectionKey::YearEndContinuous))->firstWhere('caption', 'Avaliação contínua anual por domínio (de 6 alunos com avaliação contínua anual)');
 
-        $this->assertSame(['Domínio', 'Alunos com resultado', 'Sem resultado'], $coverage['headers']);
-        $this->assertSame([$domain, '4', '2'], $coverage['rows'][0]);
+        $this->assertSame(['Domínio', 'Média da avaliação contínua', 'Alunos com resultado', 'Sem resultado'], $coverage['headers']);
+        $this->assertSame([$domain, '4', '2'], [$coverage['rows'][0][0], $coverage['rows'][0][2], $coverage['rows'][0][3]]);
         $other = $moment->synthesis['domains'][1]['name'];
         $withOther = collect($this->synthesisStudents($this->fresh($moment)))->filter(fn (array $student): bool => collect($student['domains'])->firstWhere('name', $other)['value'] !== null)->count();
-        $this->assertSame([$other, (string) $withOther, (string) (6 - $withOther)], $coverage['rows'][1]);
+        $this->assertSame([$other, (string) $withOther, (string) (6 - $withOther)], [$coverage['rows'][1][0], $coverage['rows'][1][2], $coverage['rows'][1][3]]);
     }
 
     #[Test]
@@ -356,5 +357,42 @@ class YearEndClarityTest extends TestCase
         $equalBody = (string) $this->section($this->reportOn($moment, ['student_year_end'], 'student', ['enrollment_id' => $equal['enrollment_id']]), SectionKey::StudentYearEnd)->body;
         $this->assertStringContainsString('A classificação final atribuída pelo professor foi Bom.', $equalBody);
         $this->assertStringNotContainsString('proposta', $equalBody);
+    }
+
+    // ------------------------------------------------------ terminologia da janela
+
+    #[Test]
+    public function year_long_sections_say_the_academic_year_and_period_sections_name_the_period(): void
+    {
+        $yearFinal = $this->yearFinal();
+        $report = $this->reportOn($yearFinal, ['class_records', 'interventions_summary', 'class_self_assessment', 'overall_assessment', 'class_distribution'], 'class');
+
+        // Registos e medidas leem o ano letivo inteiro (MomentReportBasis::window).
+        $this->assertSame('Não foram encontrados registos relativos ao ano letivo.', $this->body($report, SectionKey::ClassRecords));
+        $this->assertSame('Não foram registadas intervenções no ano letivo.', $this->body($report, SectionKey::InterventionsSummary));
+
+        // A autoavaliação e a estatística leem só o último período: nomeiam-no.
+        $this->assertSame('Não foi registada autoavaliação no 2.º Semestre.', $this->body($report, SectionKey::ClassSelfAssessment));
+        $this->assertStringContainsString('Ainda não foram atribuídas classificações no 2.º Semestre.', $this->body($report, SectionKey::ClassDistribution));
+
+        foreach ([SectionKey::ClassRecords, SectionKey::InterventionsSummary, SectionKey::ClassSelfAssessment, SectionKey::OverallAssessment, SectionKey::ClassDistribution] as $key) {
+            $this->assertStringNotContainsString('período analisado', $this->body($report, $key), $key->value);
+        }
+
+        $student = $this->reportOn($yearFinal, ['student_records'], 'student', ['enrollment_id' => $this->synthesisStudents($yearFinal)[0]['enrollment_id']]);
+        $this->assertStringContainsString('no ano letivo', $this->body($student, SectionKey::StudentRecords));
+        $this->assertStringNotContainsString('período analisado', $this->body($student, SectionKey::StudentRecords));
+    }
+
+    #[Test]
+    public function a_normal_report_still_says_the_analysed_period(): void
+    {
+        $this->yearFinal();
+        $periodFinal = $this->asTenant(fn (): AssessmentMoment => AssessmentMoment::query()->where('kind', AssessmentMomentKind::PeriodFinal)->firstOrFail());
+        $report = $this->reportOn($periodFinal, ['class_records', 'interventions_summary', 'class_self_assessment'], 'class');
+
+        $this->assertSame('Não foram encontrados registos relativos ao período analisado.', $this->body($report, SectionKey::ClassRecords));
+        $this->assertSame('Não foram registadas intervenções no período analisado.', $this->body($report, SectionKey::InterventionsSummary));
+        $this->assertSame('Não foi registada autoavaliação no período analisado.', $this->body($report, SectionKey::ClassSelfAssessment));
     }
 }

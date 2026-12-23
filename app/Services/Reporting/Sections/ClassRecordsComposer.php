@@ -47,7 +47,7 @@ class ClassRecordsComposer implements SectionComposer
         $total = (int) ($records['total'] ?? 0);
 
         if ($total === 0) {
-            return ComposedSection::of(Absence::noRecords(), [ContentSource::Records]);
+            return ComposedSection::of(Absence::noRecords(window: $context->annualWindow()), [ContentSource::Records]);
         }
 
         $kinds = is_array($records['kinds'] ?? null)

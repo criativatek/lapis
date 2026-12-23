@@ -55,6 +55,7 @@ class YearEndReading
         $synthesis = $moment->synthesis;
         $students = array_values((array) ($synthesis['students'] ?? []));
         $units = array_values((array) ($synthesis['units'] ?? []));
+        $gaps = $this->gaps($moment, $units, $students);
 
         return [
             'available' => true,
@@ -74,8 +75,13 @@ class YearEndReading
             ],
             'students' => $students,
             'original' => $this->original($moment, $students),
-            'gaps' => $this->gaps($moment, $units, $students),
+            'gaps' => $gaps,
             'later_changes' => $this->laterChanges($moment, $students),
+            'indicators' => YearEndIndicators::for(
+                $students,
+                array_values((array) ($synthesis['domains'] ?? [])),
+                ($gaps['statistics_available'] ?? false) ? count((array) $gaps['students_without_reading']) : null,
+            ),
         ];
     }
 
@@ -133,8 +139,10 @@ class YearEndReading
         }
 
         $identities = [];
+        $closing = [];
         foreach ($students as $student) {
             $identities[(int) $student['enrollment_id']] = $this->identity($student);
+            $closing[(int) $student['enrollment_id']] = $student;
         }
 
         $closedAt = $moment->confirmed_at;
@@ -155,21 +163,94 @@ class YearEndReading
         foreach ($rows as $row) {
             $rectified = $row->rectified_at !== null && $row->rectified_at->greaterThan($closedAt);
             $when = $rectified ? $row->rectified_at : $row->confirmed_at;
+            $current = [
+                'status' => $row->status->value,
+                'level' => $row->finalScaleLevel === null ? null : ['code' => $row->finalScaleLevel->code, 'label' => $row->finalScaleLevel->label],
+                'value' => $row->final_value === null ? null : (string) $row->final_value,
+            ];
+            $atClosing = $closing[(int) $row->enrollment_id];
+            $nature = $this->laterNature($atClosing, $current, $rectified);
+
+            // Confirmar de novo o mesmo valor que o encerramento já guardava não altera nada.
+            if ($nature === null) {
+                continue;
+            }
 
             $changes[] = $identities[(int) $row->enrollment_id] + [
                 'kind' => $rectified ? 'rectified_after_closing' : 'confirmed_after_closing',
+                'nature' => $nature,
                 'date' => $when->toDateString(),
-                'current' => [
-                    'status' => $row->status->value,
-                    'level' => $row->finalScaleLevel === null ? null : ['code' => $row->finalScaleLevel->code, 'label' => $row->finalScaleLevel->label],
-                    'value' => $row->final_value === null ? null : (string) $row->final_value,
+                // O que o encerramento guardou deste aluno, para dizer «de quê para quê».
+                'at_closing' => [
+                    'decision' => $atClosing['decision'] ?? null,
+                    'proposal' => $atClosing['proposal'] ?? null,
+                    'level' => $atClosing['level'] ?? null,
                 ],
+                'current' => $current,
             ];
         }
 
         usort($changes, fn (array $a, array $b): int => [(int) ($a['class_number'] ?? PHP_INT_MAX), $a['enrollment_id']] <=> [(int) ($b['class_number'] ?? PHP_INT_MAX), $b['enrollment_id']]);
 
         return $changes;
+    }
+
+    /**
+     * A NATUREZA DE UMA ALTERAÇÃO POSTERIOR, comparada com o que o encerramento guardou deste aluno:
+     *
+     *  - `rectified`: a classificação foi retificada;
+     *  - `confirmed`: estava por confirmar no encerramento e foi confirmada com o valor da proposta
+     *    (ou sem proposta com que comparar) — confirmar não é alterar;
+     *  - `confirmed_changed`: estava por confirmar e foi confirmada com valor DIFERENTE da proposta;
+     *  - `changed`: já estava decidida no encerramento e foi decidida de novo com outro valor.
+     *
+     * null: já estava decidida e ficou com o mesmo valor — nada mudou.
+     *
+     * @param  array<string, mixed>  $atClosing
+     * @param  array<string, mixed>  $current
+     */
+    protected function laterNature(array $atClosing, array $current, bool $rectified): ?string
+    {
+        $decision = $atClosing['decision'] ?? null;
+        $decided = is_array($decision) && in_array($decision['status'] ?? null, self::CONFIRMED, true);
+
+        if ($rectified) {
+            return 'rectified';
+        }
+
+        if ($decided) {
+            return $this->sameClassification($decision['level'] ?? null, $decision['value'] ?? null, $current) ? null : 'changed';
+        }
+
+        // Sem proposta guardada não há valor com que comparar: confirmada, sem alteração identificável.
+        if (($atClosing['proposal'] ?? null) === null && ($atClosing['level'] ?? null) === null) {
+            return 'confirmed';
+        }
+
+        return $this->sameClassification($atClosing['level'] ?? null, $atClosing['proposal'] ?? null, $current) ? 'confirmed' : 'confirmed_changed';
+    }
+
+    /**
+     * O mesmo nível (pelo código) ou, sem níveis, o mesmo valor decimal. Só compara; nunca calcula.
+     *
+     * @param  array<string, mixed>|null  $level
+     * @param  array<string, mixed>  $current
+     */
+    protected function sameClassification(?array $level, mixed $value, array $current): bool
+    {
+        if ($level !== null && isset($current['level']['code'])) {
+            return (string) $level['code'] === (string) $current['level']['code'];
+        }
+
+        $currentValue = $current['value'] ?? null;
+
+        if ($value === null || $currentValue === null) {
+            return $value === $currentValue;
+        }
+
+        return is_numeric((string) $value) && is_numeric((string) $currentValue)
+            ? bccomp((string) $value, (string) $currentValue, 6) === 0
+            : (string) $value === (string) $currentValue;
     }
 
     /**

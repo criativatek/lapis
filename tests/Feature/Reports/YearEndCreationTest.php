@@ -86,6 +86,25 @@ class YearEndCreationTest extends TestCase
     }
 
     #[Test]
+    public function an_explicit_list_of_sections_wins_over_the_year_end_defaults_even_with_a_template(): void
+    {
+        $moment = $this->yearFinal();
+        $template = ReportTemplate::withoutGlobalScope('organization')->whereNull('organization_id')
+            ->where('report_type', ReportType::SchoolClass->value)->where('is_default', true)->firstOrFail();
+
+        $rows = $this->rows($this->createDefault($moment, 'class', [
+            'template' => $template->ulid,
+            'sections' => ['overall_assessment', 'year_end_students'],
+        ]));
+
+        // O professor escolheu: a estatística do período e a tabela nominal ficam ligadas; o resto, não.
+        $this->assertTrue($rows['overall_assessment']->included);
+        $this->assertTrue($rows['year_end_students']->included);
+        $this->assertFalse($rows['year_end_continuous']->included);
+        $this->assertFalse($rows['final_synthesis']->included);
+    }
+
+    #[Test]
     public function a_year_end_class_report_starts_with_the_annual_information_and_the_last_period_statistics_off(): void
     {
         $moment = $this->yearFinal();
