@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.1] — 2026-12-23
+
+> **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
+> comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
+
+### Alterado
+- **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
+  testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
+  obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
+- **PRs só de documentação:** são os que só *modificam* ficheiros `docs/**/*.md` já existentes, com uma guarda que
+  confirma que nenhum código lê `docs/`. Dispensam a suíte. Qualquer outro ficheiro, e qualquer ficheiro novo,
+  apagado ou renomeado, leva à bateria completa.
+- **Main:** um push dispensa a bateria só com equivalência comprovada. São precisos o mesmo código, as mesmas
+  condições de execução (imagem do runner, PHP, Composer, Node, MySQL e a data em Lisboa) e uma execução anterior de
+  confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
+- **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
+  Detalhe em `docs/ci-progressiva.md`.
+
 ## [0.332.0] — 2026-12-23
 
 > **Ensino Superior: piloto privado, só por atribuição direta (#365).** Sete migrações aditivas. A IA continua suspensa
