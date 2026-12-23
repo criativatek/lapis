@@ -24,6 +24,8 @@ type IncidentRewriteSuggestion = {
 
 type EvidenceRecordRow = {
     ulid: string;
+    /** Criado por quem vê, há menos de 15 minutos: pode desfazer-se sem confirmação. */
+    can_undo?: boolean;
     kind: string;
     kind_label: string;
     enrollment_id: number | null;
@@ -347,6 +349,11 @@ function submit(): void {
             incidentRewriteErrorMessage.value = null;
         },
     });
+}
+
+/** Desfazer um registo acabado de criar, dentro do prazo, mesmo depois de o aviso desaparecer. */
+function undo(record: EvidenceRecordRow): void {
+    router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, { preserveScroll: true });
 }
 
 function remove(record: EvidenceRecordRow): void {
@@ -877,6 +884,15 @@ watch(
                     </button>
                 </div>
                 <div v-if="canWriteRecords" class="flex shrink-0 items-center gap-1">
+                    <button
+                        v-if="record.can_undo"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-muted/40"
+                        data-test="record-undo"
+                        @click="undo(record)"
+                    >
+                        Desfazer
+                    </button>
                     <button
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"

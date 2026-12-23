@@ -166,6 +166,11 @@ class EvidenceController extends Controller
     {
         return [
             'ulid' => $record->ulid,
+            // O aviso some ao fim de 8 s, mas o prazo para desfazer é de 15 minutos: enquanto
+            // dura, a própria linha oferece «Desfazer» — só a quem criou o registo.
+            'can_undo' => $record->created_by === $this->user()->getKey()
+                && $record->created_at !== null
+                && $record->created_at->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)),
             'kind' => $record->kind->value,
             'kind_label' => $record->kind->label(),
             'enrollment_id' => $record->enrollment_id,
