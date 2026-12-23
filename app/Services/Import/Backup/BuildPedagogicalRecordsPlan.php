@@ -447,7 +447,7 @@ class BuildPedagogicalRecordsPlan
             $classResolvable = $row['class_ulid'] === null || ($class !== null && in_array($class['classification'], ['new', 'existing'], true));
             $enrollment = $row['enrollment_ulid'] !== null ? $enrollmentsByUlid->get($row['enrollment_ulid']) : null;
             $enrollmentResolvable = $row['enrollment_ulid'] === null || ($enrollment !== null && in_array($enrollment['classification'], ['new', 'existing'], true));
-            $academicYear = $row['academic_year'] !== null ? $academicYearsByLabel->get($row['academic_year']) : null;
+            $academicYear = $row['academic_year'] !== null ? YearReference::find($academicYearsByLabel, $row) : null;
             $academicYearResolvable = $row['academic_year'] === null || ($academicYear !== null && in_array($academicYear['classification'], ['new', 'existing'], true));
             $period = $row['academic_period_ulid'] !== null ? $periodsByUlid->get($row['academic_period_ulid']) : null;
             $periodResolvable = $row['academic_period_ulid'] === null || ($period !== null && in_array($period['classification'], ['new', 'existing'], true));

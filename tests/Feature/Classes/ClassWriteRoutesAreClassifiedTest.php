@@ -30,6 +30,17 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
      * @var array<string, string>
      */
     public const EXEMPT = [
+        // Ensino Superior: área própria, fechada pela concessão `higher_education`;
+        // a escrita exige `manageAssessmentMoments` numa turma de um ano do superior — HigherEducationWorkflowTest.
+        'higher-education.regimes.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.regimes.template' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.students.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.classifications.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.exams.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.exams.consider' => 'ensino superior experimental — HigherEducationStatesAndImprovementTest',
+        'higher-education.improvements.conclude' => 'ensino superior experimental — HigherEducationStatesAndImprovementTest',
+        'higher-education.students.import.preview' => 'pré-visualização da lista colada, só leitura por POST (manageAssessmentMoments) — HigherEducationStudentListImportTest',
+        'higher-education.students.import.confirm' => 'ensino superior experimental (manageAssessmentMoments) — HigherEducationStudentListImportTest',
         // Estritamente pessoal: do autor, observador ou não, turma arquivada ou não.
         'classes.notebook.store' => 'caderno da turma (autor) — ClassWriteAccessPersonalTest',
         'classes.notebook.update' => 'caderno da turma (autor)',

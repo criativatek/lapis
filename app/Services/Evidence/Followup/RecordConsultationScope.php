@@ -63,9 +63,10 @@ final class RecordConsultationScope
 
     public static function resolve(Request $request, User $teacher): self
     {
-        $taughtYearIds = SchoolClass::query()->taughtBy($teacher)->distinct()->pluck('academic_year_id');
+        $taughtYearIds = SchoolClass::query()->taughtBy($teacher)->inSchool()->distinct()->pluck('academic_year_id');
 
         $years = AcademicYear::query()
+            ->forSchool()
             ->whereIn('id', $taughtYearIds)
             ->orderByDesc('starts_on')
             ->get();
@@ -75,7 +76,7 @@ final class RecordConsultationScope
         $yearClasses = $year === null
             ? collect()
             : SchoolClass::query()
-                ->taughtBy($teacher)
+                ->taughtBy($teacher)->inSchool()
                 ->where('academic_year_id', $year->id)
                 ->with('subject')
                 ->orderBy('label')
@@ -162,7 +163,7 @@ final class RecordConsultationScope
         $classUlid = self::text($request, 'class');
 
         if ($yearUlid === null && $classUlid !== null) {
-            $classYearId = SchoolClass::query()->taughtBy($teacher)->where('ulid', $classUlid)->value('academic_year_id');
+            $classYearId = SchoolClass::query()->taughtBy($teacher)->inSchool()->where('ulid', $classUlid)->value('academic_year_id');
             $fromClass = $classYearId === null ? null : $years->first(fn (AcademicYear $candidate): bool => $candidate->id === (int) $classYearId);
 
             if ($fromClass !== null) {
