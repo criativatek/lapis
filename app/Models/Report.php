@@ -398,6 +398,17 @@ class Report extends Model
     }
 
     /**
+     * O relatório pertence ao ensino superior (ano próprio OU ano da turma: um par incoerente, vindo de uma importação, conta como superior)? Os relatórios são da
+     * escola: um destes nunca se lê, edita, finaliza nem reescreve com IA, venha de onde vier
+     * (inclusive de um ficheiro importado).
+     */
+    public function isHigherEducation(): bool
+    {
+        return ($this->academicYear?->isHigherEducation() ?? false)
+            || ($this->schoolClass?->academicYear?->isHigherEducation() ?? false);
+    }
+
+    /**
      * @return BelongsTo<AcademicPeriod, $this>
      */
     public function academicPeriod(): BelongsTo

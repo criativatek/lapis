@@ -3,9 +3,9 @@
 namespace App\Http\Requests\ClassGroups;
 
 use App\Models\ClassGroup;
-use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -41,7 +41,7 @@ class ClassGroupAssignmentRequest extends FormRequest
         return [
             'assignments' => ['present', 'array', 'max:500'],
             'assignments.*.enrollment_id' => [
-                'required', 'integer', new BelongsToCurrentOrganization(Enrollment::class),
+                'required', 'integer', new BelongsToCurrentOrganizationSchoolEnrollment,
             ],
             'assignments.*.class_group_id' => [
                 'required', 'integer', new BelongsToCurrentOrganization(ClassGroup::class),

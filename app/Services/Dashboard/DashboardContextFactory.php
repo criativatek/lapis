@@ -59,6 +59,7 @@ final class DashboardContextFactory
         $classes = $academicYear === null
             ? new EloquentCollection
             : SchoolClass::query()
+                ->inSchool()
                 ->where('academic_year_id', $academicYear->getKey())
                 ->taughtBy($teacher)
                 ->notArchived()

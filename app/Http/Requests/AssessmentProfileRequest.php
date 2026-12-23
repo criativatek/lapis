@@ -40,7 +40,7 @@ class AssessmentProfileRequest extends FormRequest
                     ->ignore($profileId),
             ],
             'academic_year_id' => ['required', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
-            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class)],
+            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class, 'id', fn ($query) => $query->forSchool())],
             'grade_levels' => ['sometimes', 'array'],
             'grade_levels.*' => ['string', 'max:16', 'distinct'],
             'description' => ['nullable', 'string'],

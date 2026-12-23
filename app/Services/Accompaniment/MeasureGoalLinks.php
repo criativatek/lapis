@@ -185,6 +185,9 @@ final class MeasureGoalLinks
         $rows = [];
 
         $measures = $goal->measures()
+            // Só medidas da escola (ou ancoradas ao aluno, sem turma): nunca de uma UC do superior.
+            ->where(fn ($query) => $query->whereNull('interventions.class_id')
+                ->orWhereIn('interventions.class_id', SchoolClass::query()->inSchool()->select('classes.id')))
             ->with(['supportMeasures', 'schoolClass.subject', 'student:id,ulid'])
             ->orderBy('interventions.started_on')
             ->orderBy('interventions.id')

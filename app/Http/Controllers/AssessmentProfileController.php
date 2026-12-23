@@ -434,7 +434,7 @@ class AssessmentProfileController extends Controller
         return [
             'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['ulid', 'id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
-            'subjects' => Subject::orderBy('name')->get(['id', 'name'])
+            'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
             'scales' => Scale::with('levels')->orderByRaw('organization_id IS NOT NULL, name')->get()
                 ->sortBy(fn (Scale $scale): int => $scale->id === $organizationScaleId ? 0 : 1)
