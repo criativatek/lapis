@@ -62,7 +62,7 @@ const badges = computed<Record<string, number>>(() => ({
                             "
                             :aria-label="
                                 higherEducation
-                                    ? 'LápisPro — Ensino Superior'
+                                    ? 'Lapispro — Ensino Superior'
                                     : undefined
                             "
                         >
