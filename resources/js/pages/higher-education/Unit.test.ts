@@ -132,7 +132,12 @@ describe('higher-education/Unit', () => {
     it('com regime abre nos resultados e mostra a faixa de simulação e decimais com vírgula', () => {
         const wrapper = mount(Unit, { props: base });
 
-        // Decisão de 23/12: o aviso uniforme, texto exato.
+        // Decisão de 23/12: o título e o aviso uniformes, texto exato.
+        expect(
+            wrapper
+                .get('[data-test="simulation-banner"] p.font-semibold')
+                .text(),
+        ).toBe('Pauta de avaliação — Ensino Superior');
         expect(wrapper.get('[data-test="pauta-notice"]').text()).toBe(
             'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.',
         );

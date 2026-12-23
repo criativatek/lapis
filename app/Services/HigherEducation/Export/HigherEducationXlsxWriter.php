@@ -27,7 +27,7 @@ use RuntimeException;
  */
 class HigherEducationXlsxWriter
 {
-    public const TITLE = 'Documento de trabalho do docente — Ensino Superior';
+    public const TITLE = 'Pauta de avaliação — Ensino Superior';
 
     /** O aviso uniforme da pauta e do Excel (decisão de 23/12): texto exato, igual em todas as superfícies. */
     public const DISCLAIMER = 'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.';
