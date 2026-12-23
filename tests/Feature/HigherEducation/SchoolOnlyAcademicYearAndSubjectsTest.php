@@ -292,6 +292,23 @@ class SchoolOnlyAcademicYearAndSubjectsTest extends TestCase
     }
 
     #[Test]
+    public function the_school_catalogue_never_renames_or_deletes_a_subject_used_only_by_higher_education(): void
+    {
+        $unitSubject = $this->inTenant($this->organization, fn () => $this->unit->subject);
+        $schoolSubject = $this->inTenant($this->organization, fn () => $this->schoolClass->subject);
+        $before = $this->snapshot();
+
+        $this->actAs($this->head, $this->organization)->put("/subjects/{$unitSubject->ulid}", ['name' => 'Renomeada pela escola', 'code' => 'RENX'])->assertNotFound();
+        $this->actAs($this->head, $this->organization)->delete("/subjects/{$unitSubject->ulid}")->assertNotFound();
+        $this->assertSame($before, $this->snapshot());
+        $this->inTenant($this->organization, fn () => $this->assertSame($unitSubject->name, $unitSubject->fresh()?->name));
+
+        // A da escola continua a editar-se.
+        $this->actAs($this->head, $this->organization)->put("/subjects/{$schoolSubject->ulid}", ['name' => 'Matemática Renomeada Fictícia', 'code' => 'MATR'])->assertRedirect(route('subjects.index'));
+        $this->inTenant($this->organization, fn () => $this->assertSame('Matemática Renomeada Fictícia', $schoolSubject->fresh()?->name));
+    }
+
+    #[Test]
     public function an_array_where_an_id_is_expected_is_a_validation_error_never_a_500(): void
     {
         $unitEnrollment = $this->enrolled($this->organization, $this->unit, 'Estudante Fictício Array', number: 1);

@@ -62,6 +62,7 @@ class SubjectController extends Controller
     public function update(SubjectRequest $request, Subject $subject, SubjectCodeGenerator $codes): RedirectResponse
     {
         Gate::authorize('update', $subject);
+        $this->abortUnlessSchoolSubject($subject);
 
         $this->saveWithCode($request, $codes, $subject, fn (array $data) => $subject->update($data));
 
@@ -71,6 +72,7 @@ class SubjectController extends Controller
     public function destroy(Subject $subject, SubjectUsage $usage): RedirectResponse
     {
         Gate::authorize('delete', $subject);
+        $this->abortUnlessSchoolSubject($subject);
 
         $blocking = $usage->blocking($subject);
 
@@ -96,6 +98,15 @@ class SubjectController extends Controller
         }
 
         return to_route('subjects.index');
+    }
+
+    /**
+     * O catálogo da escola só gere as disciplinas que lista (`forSchool`): uma usada só por unidades do
+     * Ensino Superior gere-se lá, e renomeá-la daqui mudaria o nome mostrado na UC (revisão #382).
+     */
+    private function abortUnlessSchoolSubject(Subject $subject): void
+    {
+        abort_unless(Subject::query()->forSchool()->whereKey($subject->getKey())->exists(), 404);
     }
 
     /**
