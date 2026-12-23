@@ -130,11 +130,6 @@ class ResultsAnalyst
             instruction: ResultsAnalysisPrompt::text(),
             content: $sanitised,
             promptVersion: ResultsAnalysisPrompt::VERSION,
-            // The class and period this reading is OF, as a hash — so two
-            // readings of the same results are recognisable in
-            // `ai_usage_events` without the events carrying anything about the
-            // class.
-            subjectHash: hash('sha256', $class->ulid.'|'.$this->periodKey($payload)),
         ), $author);
 
         $analysis = ResultsAnalysisParser::parse($answer->text);

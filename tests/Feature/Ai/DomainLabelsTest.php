@@ -54,4 +54,32 @@ class DomainLabelsTest extends TestCase
             $this->assertSame($one->label($a), $two->label($b));
         }
     }
+
+    /**
+     * The order of the domains in a request does not depend on their names: a
+     * hidden name's alphabetical position would say something about it.
+     */
+    #[Test]
+    public function the_stable_order_goes_by_id_and_ignores_the_names(): void
+    {
+        $rows = [
+            ['domain_id' => 30, 'label' => 'Apoio psicopedagógico'],
+            ['domain_id' => 10, 'label' => 'Zoologia'],
+            ['label' => 'Sem identificador'],
+            ['domain_id' => 20, 'label' => 'Música'],
+        ];
+
+        $this->assertSame([10, 20, 30, null], array_map(
+            fn (array $row): ?int => $row['domain_id'] ?? null,
+            DomainLabels::inStableOrder($rows),
+        ));
+
+        $renamed = $rows;
+        $renamed[0]['label'] = 'Escrita criativa';
+
+        $this->assertSame(
+            array_map(fn (array $row): ?int => $row['domain_id'] ?? null, DomainLabels::inStableOrder($rows)),
+            array_map(fn (array $row): ?int => $row['domain_id'] ?? null, DomainLabels::inStableOrder($renamed)),
+        );
+    }
 }
