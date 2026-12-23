@@ -323,7 +323,7 @@ class ProfileVersionHistoryTest extends TestCase
         $cascades = ['profile_version_domains', 'profile_version_periods'];
         $found = [];
 
-        foreach (Schema::getTables() as $table) {
+        foreach (Schema::getTables($this->currentSchema()) as $table) {
             foreach (Schema::getForeignKeys($table['name']) as $foreignKey) {
                 if ($foreignKey['foreign_table'] !== 'assessment_profile_versions' || in_array($table['name'], $cascades, true)) {
                     continue;

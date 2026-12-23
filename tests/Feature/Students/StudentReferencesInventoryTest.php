@@ -28,7 +28,7 @@ class StudentReferencesInventoryTest extends TestCase
     {
         $found = [];
 
-        foreach (Schema::getTables() as $table) {
+        foreach (Schema::getTables($this->currentSchema()) as $table) {
             $name = $table['name'];
 
             foreach (Schema::getForeignKeys($name) as $key) {

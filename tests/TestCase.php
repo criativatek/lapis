@@ -6,6 +6,7 @@ use App\Support\Accompaniment\StartMoveGuard;
 use App\Support\Release\BuildsSsrBundle;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
 use Tests\Support\PassthroughSsrBundleBuilder;
 
@@ -79,5 +80,20 @@ abstract class TestCase extends BaseTestCase
         if (! Features::enabled($feature)) {
             $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
         }
+    }
+
+    /**
+     * O schema da ligação atual, para inspecionar só as tabelas desta base.
+     *
+     * Em MySQL, `Schema::getTables()` sem schema percorre TODAS as bases do
+     * servidor (as scratch e, com testes em paralelo, as dos outros processos),
+     * e essa leitura do dicionário fica à espera do DDL que os outros processos
+     * estão a fazer. Em SQLite devolve null, o comportamento de sempre.
+     */
+    protected function currentSchema(): ?string
+    {
+        $connection = DB::connection();
+
+        return $connection->getDriverName() === 'mysql' ? $connection->getDatabaseName() : null;
     }
 }

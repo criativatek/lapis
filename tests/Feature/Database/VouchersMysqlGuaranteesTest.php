@@ -32,8 +32,8 @@ use Throwable;
  *
  *     VOUCHER_MYSQL_SCRATCH=1 php artisan test --filter=VouchersMysqlGuarantees
  *
- * Reutiliza a base `lapis_founder_scratch`, que já está migrada de corridas
- * anteriores — as tabelas de vouchers entram pela migração pendente.
+ * Usa a base própria `lapis_vouchers_scratch` (antes partilhava a dos lugares,
+ * o que colidia quando os testes correm em paralelo).
  */
 class VouchersMysqlGuaranteesTest extends TestCase
 {
