@@ -13,6 +13,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Import\Correction\BuildImportPreview;
+use App\Services\Import\Correction\CanonicalCorrectionGridSnapshot;
 use App\Services\Import\Correction\CorrectionGridParserRegistry;
 use App\Services\Import\Correction\ImportCorrectionGrid;
 use App\Services\Import\Correction\MappedCorrectionGridParser;
@@ -388,7 +389,13 @@ class CorrectionImportController extends Controller
         // The pointer goes only if the file did. An upload still on disk with
         // no row naming it is unattributable — worse than one the hourly
         // prune will collect on its next pass.
-        $attributes = ['status' => CorrectionImportStatus::Cancelled];
+        //
+        // What was read goes with it: the students' rows, answers and marks.
+        // Only the description of the test stays (lapis-31, S6).
+        $attributes = [
+            'status' => CorrectionImportStatus::Cancelled,
+            'canonical_snapshot' => CanonicalCorrectionGridSnapshot::discarded($import->canonical_snapshot),
+        ];
 
         if ($this->storage->delete($import->stored_path)->pointerMayBeCleared()) {
             $attributes['stored_path'] = null;
@@ -397,7 +404,7 @@ class CorrectionImportController extends Controller
         $import->forceFill($attributes)->save();
 
         return to_route('correction-imports.create')
-            ->with('success', __('Importação cancelada. Os dados analisados foram descartados.'));
+            ->with('success', __('Importação cancelada. O ficheiro e os dados dos alunos foram descartados.'));
     }
 
     /**

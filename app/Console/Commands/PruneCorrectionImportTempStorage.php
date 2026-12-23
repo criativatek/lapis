@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Console\Commands\Concerns\PrunesPrivateStorage;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
+use App\Services\Import\Correction\CanonicalCorrectionGridSnapshot;
 use App\Support\Import\CorrectionImportTempStorage;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -70,12 +71,14 @@ class PruneCorrectionImportTempStorage extends Command
                 continue;
             }
 
-            // The canonical snapshot stays: it is the record of what the file
-            // said, and it is what makes deleting the file safe. Only the route
-            // back to the raw upload is closed.
+            // The file goes, and so does what was read from it about the
+            // students — rows, answers, marks. An import nobody came back for
+            // is never shown again; only the description of the test stays,
+            // the same minimisation the teacher's own cancel applies (S6).
             $import->forceFill([
                 'stored_path' => null,
                 'status' => CorrectionImportStatus::Cancelled,
+                'canonical_snapshot' => CanonicalCorrectionGridSnapshot::discarded($import->canonical_snapshot),
                 'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
             ])->save();
 
