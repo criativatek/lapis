@@ -4,9 +4,10 @@ namespace App\Services\Reporting\ClassDocuments;
 
 use App\Domain\Assessment\Bc;
 use App\Models\Enrollment;
+use App\Models\Instrument;
 use App\Models\InstrumentItem;
-use App\Models\ResultState;
 use App\Models\StudentItemScore;
+use App\Services\Assessment\InstrumentItemAnalysis;
 
 /**
  * The factual charts of a CONCLUDED instrument's grid, as data — bars with their
@@ -45,6 +46,8 @@ final class InstrumentGridCharts
     /** Below this many students a figure carries a caution. */
     private const FEW = 5;
 
+    public function __construct(protected InstrumentItemAnalysis $itemAnalysis) {}
+
     /** The labels of the students a distribution does not place, by the analyzer's key. */
     private const MISSING = [
         'pending' => ['por avaliar', 'por avaliar'],
@@ -63,12 +66,12 @@ final class InstrumentGridCharts
      * @param  array<int, array<int, StudentItemScore>>  $scores  by enrolment, then by item
      * @return array<string, mixed>
      */
-    public function build(array $dimensions, ?string $threshold, array $items, array $roster, array $scores): array
+    public function build(Instrument $instrument, array $dimensions, ?string $threshold, array $items, array $roster, array $scores): array
     {
         return [
             'distribution' => $this->distribution($dimensions[0]['analysis'] ?? null),
             'means' => $this->means($dimensions, $threshold),
-            'questions' => $this->questions($items, $roster, $scores),
+            'questions' => $this->questions($instrument, $items, $roster, $scores),
         ];
     }
 
@@ -239,54 +242,37 @@ final class InstrumentGridCharts
     }
 
     /**
+     * The figures are `InstrumentItemAnalysis`' — the very ones Resultados shows;
+     * this method only words them and measures their bars.
+     *
      * @param  list<InstrumentItem>  $items
      * @param  list<Enrollment>  $roster
      * @param  array<int, array<int, StudentItemScore>>  $scores
      * @return array<string, mixed>
      */
-    protected function questions(array $items, array $roster, array $scores): array
+    protected function questions(Instrument $instrument, array $items, array $roster, array $scores): array
     {
-        $covered = count($roster);
+        $analysis = $this->itemAnalysis->analyse($instrument, $items, $roster, $scores);
+        $covered = $analysis['covered'];
         $bars = [];
         $anyMean = false;
 
-        foreach ($items as $item) {
-            $assessed = 0;
-            $sum = '0';
-            $counts = ['absent' => 0, 'exempt' => 0, 'other' => 0, 'pending' => 0];
-
-            foreach ($roster as $enrollment) {
-                $score = $scores[(int) $enrollment->getKey()][(int) $item->getKey()] ?? null;
-                $state = $score !== null ? $score->result_state : ResultState::Pending;
-
-                if ($state === ResultState::Assessed && $score !== null && $score->points_earned !== null) {
-                    $assessed++;
-                    $sum = Bc::add($sum, Bc::of((string) $score->points_earned));
-
-                    continue;
-                }
-
-                match ($state) {
-                    ResultState::Absent, ResultState::AbsentJustified => $counts['absent']++,
-                    ResultState::Exempt => $counts['exempt']++,
-                    ResultState::Pending => $counts['pending']++,
-                    // Not applicable, annulled, under review — and a cell marked
-                    // assessed with no points to measure.
-                    default => $counts['other']++,
-                };
-            }
-
-            $possible = (string) $item->points_possible;
-            $measurable = $assessed > 0 && ! Bc::isZero(Bc::of($possible));
-            $mean = $measurable
-                ? Bc::round(Bc::mul(Bc::div($sum, Bc::mul((string) $assessed, Bc::of($possible))), '100'), 1, 'half_up')
-                : null;
+        foreach ($analysis['questions'] as $question) {
+            $mean = $question['mean_percent'];
+            $counts = [
+                'absent' => $question['absent'],
+                'exempt' => $question['exempt'],
+                'pending' => $question['pending'],
+                // Not applicable, annulled, under review — and a cell marked
+                // assessed with no points to measure.
+                'other' => $question['not_applicable'] + $question['other'],
+            ];
 
             $anyMean = $anyMean || $mean !== null;
             $bars[] = [
-                'label' => $item->code,
+                'label' => $question['code'],
                 'value_text' => $mean === null ? '—' : $this->decimal($mean).' %',
-                'detail' => $this->coverage($assessed, $covered, $counts, Bc::isZero(Bc::of($possible))),
+                'detail' => $this->coverage($question['assessed'], $covered, $counts, $question['without_quota']),
                 'width' => $mean === null ? null : $this->width($mean),
                 'negative' => false,
             ];
@@ -297,9 +283,7 @@ final class InstrumentGridCharts
             'basis' => __('Pontos obtidos sobre a cotação, entre os alunos avaliados em cada questão'),
             'axis' => __('Escala absoluta de 0 a 100 % da cotação; uma questão de bónus pode passar de 100 %.'),
             'bars' => $anyMean ? $bars : [],
-            'caution' => $covered > 0 && $covered < self::FEW
-                ? __('Poucos alunos (n = :n): leia com cautela.', ['n' => $covered])
-                : null,
+            'caution' => $analysis['caution'],
             'note' => __('Ausências, dispensas e questões por avaliar não contam como zero: ficam fora da média e aparecem na cobertura.'),
             'empty_message' => __('Sem resultados: nenhuma questão tem ainda pontuações avaliadas.'),
         ];

@@ -558,6 +558,22 @@ informativas. Nenhuma é fonte de uma exportação para o Inovar (§6.4, decisã
 2026-12-21): o Quadro Síntese e a linha temporal leem-nas, as fontes da
 exportação não.
 
+### 6.7-A Análise por questão (leitura descritiva, F1-C)
+
+`InstrumentItemAnalysis` descreve, por questão, grupo, domínio e conteúdo, o que
+o elemento pediu aos alunos avaliados. **Não é resultado**: o motor nunca a lê.
+É aritmética decimal (`Bc`) sobre as células e a única fonte da «Média por
+questão» do ecrã Resultados e do PDF da grelha. A turma é a do motor (as
+inscrições menos quem entrou depois da data de aplicação, saiu antes ou não
+frequentava a disciplina nesse dia). Só entra na média uma célula `assessed`
+com pontos; ausência, dispensa, «não aplicável» e por avaliar ficam fora da
+média e contam-se como cobertura («vazio não é zero»). Média = pontos obtidos ÷
+cotação entre os avaliados, a 1 casa, half_up; o bónus não é limitado a 100 %.
+As agregações juntam as células avaliadas (Σ obtidos ÷ Σ possíveis): o bónus soma
+ao numerador e nunca ao denominador (§4.2 do motor) e, por domínio, cada questão
+pesa pela sua atribuição percentual ao domínio. Não há sinais interpretativos:
+os limiares são uma decisão por tomar (DR-7) e `signals` é uma lista vazia.
+
 ### 6.8 O que é persistido e o que é calculado
 
 | Persistido (facto ou decisão) | Calculado sempre que é pedido |

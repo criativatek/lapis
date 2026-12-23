@@ -188,6 +188,7 @@ class InstrumentGrid
         $drawCharts = $options->charts && $concluded;
         $charts = $drawCharts
             ? $this->charts->build(
+                $instrument,
                 $this->analysis->dimensionsAnalysis($context),
                 $context->threshold(),
                 array_values($items->all()),
