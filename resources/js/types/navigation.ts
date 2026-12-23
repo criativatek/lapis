@@ -84,6 +84,8 @@ export type SelectableAcademicYear = {
  */
 export type SharedHigherEducation = {
     active: boolean;
+    /** A página é comum aos dois níveis e preserva o contexto de origem do separador. */
+    common?: boolean;
     href: string;
 };
 
