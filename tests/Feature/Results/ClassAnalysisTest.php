@@ -4,6 +4,7 @@ namespace Tests\Feature\Results;
 
 use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
+use App\Models\CohortUniverse;
 use App\Models\Domain;
 use App\Models\Module;
 use App\Models\Organization;
@@ -667,6 +668,85 @@ class ClassAnalysisTest extends TestCase
             ->assertInertia(fn ($page) => $page->where('ai.available', true)->where('ai.has_enough_evidence', false));
 
         $this->assertSame([], $engine->received);
+    }
+
+    /**
+     * Statistics as the real read model builds them, with what the floor reads
+     * overridden per universe, and every build counted.
+     *
+     * @param  array<string, int>  $studentsByUniverse  `CohortUniverse` value → students with a result
+     * @param  array<string, int>  $builds  filled with how many times each universe was built
+     */
+    private function statisticsWith(array $studentsByUniverse, array &$builds, bool $withoutPeriod = false): void
+    {
+        $real = app(BuildClassStatistics::class);
+        $this->partialMock(BuildClassStatistics::class, function ($mock) use ($real, $studentsByUniverse, &$builds, $withoutPeriod): void {
+            $mock->shouldReceive('for')->andReturnUsing(function (...$arguments) use ($real, $studentsByUniverse, &$builds, $withoutPeriod): array {
+                $universe = (collect($arguments)->first(fn (mixed $argument): bool => $argument instanceof CohortUniverse) ?? CohortUniverse::AttendingOnly)->value;
+                $builds[$universe] = ($builds[$universe] ?? 0) + 1;
+                $statistics = $real->for(...$arguments);
+                $statistics['summary']['students_with_result'] = $studentsByUniverse[$universe] ?? 0;
+
+                if ($withoutPeriod) {
+                    $statistics['selected_period'] = null;
+                }
+
+                return $statistics;
+            });
+        });
+    }
+
+    #[Test]
+    public function exactly_three_students_with_a_result_is_enough_for_the_page_to_offer_the_analysis(): void
+    {
+        $this->analysing();
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 3], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl())->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', true));
+
+        // The default universe is the one the analysis reads: built once, not twice.
+        $this->assertSame([CohortUniverse::AttendingOnly->value => 1], $builds);
+    }
+
+    #[Test]
+    public function without_a_selected_period_the_page_does_not_offer_the_analysis(): void
+    {
+        $this->analysing();
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AttendingOnly->value => 10], $builds, withoutPeriod: true);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl())->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', false));
+    }
+
+    #[Test]
+    public function in_another_universe_the_floor_is_asked_of_the_universe_the_analysis_reads(): void
+    {
+        $this->analysing();
+        $builds = [];
+        // On screen, all the class's students give 5; the analysis reads only those attending, who give 2.
+        $this->statisticsWith([CohortUniverse::AllClassStudents->value => 5, CohortUniverse::AttendingOnly->value => 2], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl().'?universo='.CohortUniverse::AllClassStudents->value)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.has_enough_evidence', false));
+
+        $this->assertSame(1, $builds[CohortUniverse::AllClassStudents->value] ?? 0);
+        $this->assertSame(1, $builds[CohortUniverse::AttendingOnly->value] ?? 0);
+    }
+
+    #[Test]
+    public function with_the_analysis_unavailable_no_second_set_of_statistics_is_built(): void
+    {
+        config(['lapis.ai.driver' => null]);
+        $builds = [];
+        $this->statisticsWith([CohortUniverse::AllClassStudents->value => 5, CohortUniverse::AttendingOnly->value => 5], $builds);
+
+        $this->actingAs($this->teacher)->get($this->statisticsUrl().'?universo='.CohortUniverse::AllClassStudents->value)->assertOk()
+            ->assertInertia(fn ($page) => $page->where('ai.available', false)->where('ai.has_enough_evidence', false));
+
+        $this->assertSame([CohortUniverse::AllClassStudents->value => 1], $builds);
     }
 
     #[Test]

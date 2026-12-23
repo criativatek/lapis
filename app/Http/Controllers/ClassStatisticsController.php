@@ -174,13 +174,15 @@ class ClassStatisticsController extends Controller
             // explicit click, and flashes the answer into the session for
             // this one round trip.
             'ai' => [
-                'available' => $this->analyst->isAvailable(),
+                'available' => $aiAvailable = $this->analyst->isAvailable(),
                 'reason' => $this->analyst->unavailableReason(),
                 // The same floor `ClassStatisticsAnalysisController` applies before any
                 // call, asked of the same statistics it would rebuild (the default
                 // universe), so the button is not offered for a reading the server
-                // would refuse. Presentation only: the server still asks.
-                'has_enough_evidence' => $this->analyst->hasEnoughEvidence(
+                // would refuse. Presentation only: the server still asks. Only asked
+                // when the reading exists at all — a page whose AI is unavailable
+                // builds no second set of statistics for a button it will not show.
+                'has_enough_evidence' => $aiAvailable && $this->analyst->hasEnoughEvidence(
                     $universe === CohortUniverse::AttendingOnly ? $statistics : $this->statistics->for($class, $period, $cutoff),
                 ),
             ],

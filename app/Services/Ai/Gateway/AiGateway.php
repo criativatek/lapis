@@ -263,12 +263,15 @@ class AiGateway
         // but `askCandidate()` puts a driver of its own in force, and a caller
         // added tomorrow may do the same. The stored switch is read here, from
         // the row, so no override can talk past it.
-        if (! ($this->external ??= app(AiExternalCommunication::class))->allowed()) {
+        $suspension = ($this->external ??= app(AiExternalCommunication::class))->suspension();
+
+        if ($suspension !== null) {
             // A customer's refusal is recorded like every other one (see the class
-            // note): nothing was sent. The operator's own traffic (no capability)
-            // writes no event here either, as it writes none anywhere else.
+            // note), with the reason the switch gives (`switched_off`, `no_engine`):
+            // nothing was sent. The operator's own traffic (no capability) writes no
+            // event here either, as it writes none anywhere else.
             if ($ask->capability() !== null) {
-                $this->usage->blocked($ask, $organization, $user, 'switched_off');
+                $this->usage->blocked($ask, $organization, $user, $suspension);
             }
 
             throw AiUnavailable::notConfigured();

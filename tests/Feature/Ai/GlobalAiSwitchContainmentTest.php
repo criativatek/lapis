@@ -442,7 +442,7 @@ class GlobalAiSwitchContainmentTest extends TestCase
         $user = $this->grantEveryCapability();
         config(['lapis.ai.driver' => 'gemini', 'lapis.ai.key' => self::KEY, 'lapis.ai.model' => 'gemini-2.5-flash']);
         $external = $this->createMock(AiExternalCommunication::class);
-        $external->method('allowed')->willReturn(false);
+        $external->method('suspension')->willReturn('switched_off');
         $this->app->instance(AiExternalCommunication::class, $external);
 
         try {
