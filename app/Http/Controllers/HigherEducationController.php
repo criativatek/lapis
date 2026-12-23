@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\HigherEducation\ConcludeImprovementRecords;
+use App\Actions\HigherEducation\RecordConsideredExamAttempt;
 use App\Actions\HigherEducation\SaveHigherEducationClassifications;
 use App\Actions\HigherEducation\SaveHigherEducationExamAttempt;
 use App\Actions\HigherEducation\SaveHigherEducationRegime;
@@ -27,6 +29,7 @@ use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -114,11 +117,17 @@ class HigherEducationController extends Controller
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
         $validated = $request->validate([
+            'template' => ['sometimes', Rule::in(RegimeTemplate::keys())],
             'replace' => ['sometimes', 'boolean'],
             'revision' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $saveRegime->applyTemplate($class, RegimeTemplate::attributes(), (bool) ($validated['replace'] ?? false), $validated['revision'] ?? null);
+        $saveRegime->applyTemplate(
+            $class,
+            RegimeTemplate::attributes($validated['template'] ?? RegimeTemplate::TWO_EXAMS),
+            (bool) ($validated['replace'] ?? false),
+            $validated['revision'] ?? null,
+        );
 
         return back();
     }
@@ -159,6 +168,40 @@ class HigherEducationController extends Controller
         $class = SchoolClass::query()->findOrFail($attempt->class_id);
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
         $saveExamAttempt->update($class, $attempt, $request->safe()->except('enrollment'), $request->user());
+
+        return back();
+    }
+
+    public function considerExamAttempt(Request $request, SchoolClass $class, RecordConsideredExamAttempt $record): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'enrollment' => ['required', 'string'],
+            'attempt' => ['required', 'string'],
+            'reason' => ['required', 'string', 'min:3', 'max:2000'],
+            'revision' => ['nullable', 'integer', 'min:1'],
+        ]);
+        $enrollment = $class->enrollments()->where('ulid', $validated['enrollment'])->firstOrFail();
+        $attempt = HigherEducationExamAttempt::query()->where('class_id', $class->id)->where('ulid', $validated['attempt'])->firstOrFail();
+
+        $record->execute($class, $enrollment, $attempt, trim($validated['reason']), isset($validated['revision']) ? (int) $validated['revision'] : null, $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tentativa considerada registada.')]);
+
+        return back();
+    }
+
+    public function concludeImprovements(Request $request, SchoolClass $class, ConcludeImprovementRecords $conclude): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $validated = $request->validate([
+            'operation' => ['required', 'ulid'],
+            'pending' => ['present', 'array', 'max:2000'],
+            'pending.*' => ['string'],
+            'fingerprint' => ['required', 'string', 'size:64'],
+        ]);
+
+        $count = $conclude->execute($class, array_values($validated['pending']), $validated['fingerprint'], $validated['operation'], $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('{0} Nenhuma decisão em falta.|{1} Registado «sem acréscimo» para 1 estudante.|[2,*] Registado «sem acréscimo» para :count estudantes.', $count, ['count' => $count])]);
 
         return back();
     }

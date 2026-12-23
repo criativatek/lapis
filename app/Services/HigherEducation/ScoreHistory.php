@@ -75,6 +75,24 @@ class ScoreHistory
             ->all();
     }
 
+    /**
+     * Revisões das decisões sobre a tentativa de exame que conta, por enrollment_id.
+     *
+     * @return array<int, int>
+     */
+    public function examDecisionRevisions(SchoolClass $class): array
+    {
+        return HigherEducationScoreEvent::query()
+            ->where('class_id', $class->id)
+            ->where('subject', HigherEducationScoreEvent::SUBJECT_EXAM_DECISION)
+            ->selectRaw('enrollment_id, MAX(id) as revision')
+            ->groupBy('enrollment_id')
+            ->toBase()
+            ->get()
+            ->mapWithKeys(fn (object $row): array => [(int) $row->enrollment_id => (int) $row->revision])
+            ->all();
+    }
+
     public function operationAlreadyApplied(SchoolClass $class, ?string $operation): bool
     {
         return $operation !== null && HigherEducationScoreEvent::query()

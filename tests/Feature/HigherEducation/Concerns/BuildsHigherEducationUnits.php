@@ -56,7 +56,7 @@ trait BuildsHigherEducationUnits
         $year = $this->inTenant($this->heOrganization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
         $this->heAct()->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => 'UF01', 'label' => 'Turma Fictícia'])->assertSessionHasNoErrors();
         $this->heClass = $this->inTenant($this->heOrganization, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
-        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/regime/modelo")->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/regime/modelo", ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors();
 
         if ($maxScores !== null) {
             $this->saveRegime(['components' => array_map(fn (string $max, int $index): array => [

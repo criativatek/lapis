@@ -807,6 +807,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
+        Route::post('unidades/{class}/exames/decisao', [HigherEducationController::class, 'considerExamAttempt'])->name('exams.consider');
+        Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });
 
     Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {

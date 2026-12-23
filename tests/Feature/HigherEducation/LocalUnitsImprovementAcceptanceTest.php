@@ -89,7 +89,7 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
     }
 
     #[Test]
-    public function the_cap_keeps_the_assigned_value_and_the_applied_value_is_only_derivable(): void
+    public function the_cap_keeps_the_assigned_value_and_shows_the_applied_value_apart(): void
     {
         // [CONJUGADO] 19 e 20 com +1,50: atribuído 1,50; aplicado 20 − 19,50 = 0,50.
         $this->higherUnit();
@@ -99,12 +99,9 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
         $this->assertSame('1.50', $result['improvement'], 'atribuído (guardado intacto)');
         $this->assertSame('20.00', $result['adjusted']);
         $this->assertSame('0.50', bcsub($result['adjusted'], $result['average'], 2), 'aplicado = R − M');
-        $this->assertArrayNotHasKey('improvement_applied', $result);
-
-        $this->markTestIncomplete('DIVERGÊNCIA (apresentação, não de cálculo): o motor não devolve o acréscimo APLICADO '
-            .'separado do ATRIBUÍDO. A página mostra «Melhoria 1,50» e «R 20,00»; o 0,50 efetivo só se deduz de R − M. '
-            .'Proposta: StudentResult ganha `improvementApplied` (= adjusted − average quando a melhoria entra, null quando '
-            .'não entra) e a página mostra «1,50 (aplicado 0,50 — teto 20)».');
+        // E2: o aplicado mostra-se à parte do atribuído (decisão do responsável: atribuído ≠ efetivo).
+        $this->assertSame('0.50', $result['improvement_applied']);
+        $this->assertSame('assigned', $result['improvement_state']);
     }
 
     #[Test]
@@ -160,7 +157,7 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
     }
 
     #[Test]
-    public function an_improvement_on_a_failed_minimum_is_kept_but_not_applied_and_not_marked_not_applicable(): void
+    public function an_improvement_on_a_failed_minimum_is_kept_but_not_applied_and_marked_not_applicable(): void
     {
         // [CONJUGADO] 7 e 15 com +1,50: a melhoria fica guardada (atribuída) mas não entra (R = M).
         $this->higherUnit();
@@ -171,10 +168,8 @@ class LocalUnitsImprovementAcceptanceTest extends TestCase
         $this->assertSame($result['average'], $result['adjusted']);
         $this->assertSame(['component_minimum'], $result['reasons']);
         $this->assertFalse($result['components'][0]['meets_minimum']);
-
-        $this->markTestIncomplete('DIVERGÊNCIA (apresentação): não existe o estado «melhoria não aplicável». A coluna '
-            .'«Melhoria» mostra 1,50 ao lado de R = M (11,00), sem dizer que não foi aplicada por falta de mínimo. '
-            .'Proposta: StudentResult ganha `improvementState` ∈ {not_applicable, undecided, decided_zero, assigned} '
-            .'(not_applicable quando há falta, prova em aberto ou mínimo incumprido) e a página mostra «não aplicável».');
+        // E2: a melhoria fica registada, mas o estado diz que não se aplica, e nada é somado.
+        $this->assertSame('not_applicable', $result['improvement_state']);
+        $this->assertNull($result['improvement_applied']);
     }
 }
