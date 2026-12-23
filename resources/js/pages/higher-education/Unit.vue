@@ -3101,7 +3101,7 @@ function printPage(): void {
                 data-test="simulation-banner"
             >
                 <p class="font-semibold">
-                    Documento de trabalho do docente — Ensino Superior
+                    Pauta de avaliação — Ensino Superior
                 </p>
                 <p data-test="pauta-notice">
                     Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
