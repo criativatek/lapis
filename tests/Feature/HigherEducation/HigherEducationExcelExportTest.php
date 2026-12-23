@@ -68,7 +68,8 @@ class HigherEducationExcelExportTest extends TestCase
         $this->assertSame(HigherEducationXlsxWriter::TITLE, $sheet->getCell('A1')->getValue());
         $this->assertSame('Documento de trabalho do docente — Ensino Superior', $sheet->getCell('A1')->getValue());
         $this->assertSame(HigherEducationXlsxWriter::DISCLAIMER, $sheet->getCell('A2')->getValue());
-        $this->assertSame('Resultados calculados segundo as regras de avaliação configuradas. Sujeitos a validação pelo docente. Não substitui a pauta oficial da instituição.', $sheet->getCell('A2')->getValue());
+        // Decisão de 23/12: o aviso uniforme da pauta, texto exato.
+        $this->assertSame('Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.', $sheet->getCell('A2')->getValue());
 
         $columns = $this->columns($sheet);
         $first = 10;

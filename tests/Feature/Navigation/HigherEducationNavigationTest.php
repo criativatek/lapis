@@ -16,8 +16,8 @@ use Tests\TestCase;
 /**
  * A navegação própria do ensino superior (D1, D2/D3, D10, D12–D15).
  *
- * O contexto deriva do ano selecionado — não há «regime ativo» guardado — e quem não tem a
- * capacidade `higher_education` não vê nada de novo (o instantâneo da escola está em
+ * O contexto é o da página (decisão de 23/12; os dois separadores em HigherEducationContextTabsTest)
+ * — não há «regime ativo» guardado — e quem não tem a capacidade `higher_education` não vê nada de novo (o instantâneo da escola está em
  * SchoolNavigationSnapshotTest).
  */
 class HigherEducationNavigationTest extends TestCase
@@ -25,7 +25,8 @@ class HigherEducationNavigationTest extends TestCase
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
-    private const HIGHER_LABELS = ['Painel', 'Unidades curriculares', 'Estudantes', 'Anos letivos', 'Configurações'];
+    // Decisão de 23/12: «Estudantes» saiu do menu (sem entradas de menu sem funcionalidade).
+    private const HIGHER_LABELS = ['Painel', 'Unidades curriculares', 'Anos letivos', 'Configurações'];
 
     #[Test]
     public function without_the_capability_nothing_of_higher_education_appears_even_when_a_higher_year_exists(): void
@@ -69,7 +70,7 @@ class HigherEducationNavigationTest extends TestCase
     }
 
     #[Test]
-    public function selecting_a_higher_year_puts_the_interface_in_the_higher_education_context_with_five_entries(): void
+    public function selecting_a_higher_year_puts_the_interface_in_the_higher_education_context_with_four_entries(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Superior');
         $this->grant($organization, $teacher);
@@ -89,9 +90,10 @@ class HigherEducationNavigationTest extends TestCase
             [['2026/2027 Superior', true, 'Instituição Fictícia A'], ['2025/2026 Superior', false, 'Instituição Fictícia B']],
             array_map(fn (array $year): array => [$year['label'], $year['is_current'], $year['institution']], $props['selectableAcademicYears']),
         );
-        // «Estudantes» ainda não tem destino próprio; o resto liga ao painel do superior.
+        // Todas as entradas têm destino (decisão de 23/12: «Estudantes», sem destino, saiu).
         $hrefs = array_column($this->items($props), 'href', 'key');
-        $this->assertNull($hrefs['he-students']);
+        $this->assertArrayNotHasKey('he-students', $hrefs);
+        $this->assertNotContains(null, $hrefs);
         $this->assertSame(url('/superior'), $hrefs['he-dashboard']);
         $this->assertSame(url('/superior?vista=unidades'), $hrefs['he-units']);
         $this->assertSame(url('/superior?vista=anos'), $hrefs['he-years']);
@@ -211,19 +213,21 @@ class HigherEducationNavigationTest extends TestCase
         $this->actAs($teacher, $organization)->post("/academic-years/{$school->ulid}/select")->assertRedirect();
         $this->assertFalse($this->props($teacher, $organization, '/dashboard', ['academic_year_id' => $school->id])['higherEducation']['active']);
 
-        // Ano do superior selecionado: superior — e uma página da escola (os anos letivos) abre na mesma, no contexto do superior.
+        // Ano do superior lembrado: uma página da escola (os anos letivos) é SEMPRE da escola.
+        // Decisão de 23/12 (o contexto é o da página): antes abria no contexto do superior.
         $session = ['academic_year_id' => $school->id, 'higher_education_academic_year_id' => $higher->id];
-        $inHigher = $this->props($teacher, $organization, '/academic-years', $session);
-        $this->assertTrue($inHigher['higherEducation']['active']);
+        $inSchool = $this->props($teacher, $organization, '/academic-years', $session);
+        $this->assertFalse($inSchool['higherEducation']['active']);
+        $this->assertTrue($this->props($teacher, $organization, '/superior', $session)['higherEducation']['active']);
 
-        // Selecionar um ano da escola volta à escola e esquece o do superior.
+        // Selecionar um ano da escola volta à escola e — decisão de 23/12 — já NÃO esquece o do superior.
         $this->actAs($teacher, $organization)->withSession($session)->post("/academic-years/{$school->ulid}/select")->assertRedirect();
-        $this->assertNull(session('higher_education_academic_year_id'));
+        $this->assertSame($higher->id, session('higher_education_academic_year_id'));
         $this->assertSame($school->id, session('academic_year_id'));
 
-        // «Ensino básico e secundário» (menu da conta): sai do superior, mantém o ano da escola.
+        // «Ensino básico e secundário» (menu da conta): sai do superior, mantém os dois anos.
         $this->actAs($teacher, $organization)->withSession($session)->post('/academic-years/contexto/escola')->assertRedirect('/dashboard');
-        $this->assertNull(session('higher_education_academic_year_id'));
+        $this->assertSame($higher->id, session('higher_education_academic_year_id'));
         $this->assertSame($school->id, session('academic_year_id'));
         $back = $this->props($teacher, $organization, '/dashboard', ['academic_year_id' => $school->id]);
         $this->assertFalse($back['higherEducation']['active']);
@@ -273,7 +277,7 @@ class HigherEducationNavigationTest extends TestCase
     }
 
     #[Test]
-    public function leaving_the_higher_education_context_needs_a_session_and_only_forgets_the_higher_year(): void
+    public function leaving_the_higher_education_context_needs_a_session_and_keeps_both_years(): void
     {
         // Sem sessão: nunca chega ao controlador.
         $this->post('/academic-years/contexto/escola')->assertRedirect('/login');
@@ -287,7 +291,10 @@ class HigherEducationNavigationTest extends TestCase
             ->withSession(['academic_year_id' => $school->id, 'higher_education_academic_year_id' => $higher->id])
             ->post('/academic-years/contexto/escola', ['academic_year' => 'qualquer', 'organization' => 'outra'])
             ->assertRedirect()
-            ->assertSessionMissing('higher_education_academic_year_id')
+            // Decisão de 23/12: sair já não esquece o ano do superior — só regista que o último
+            // contexto é o da escola.
+            ->assertSessionHas('higher_education_academic_year_id', $higher->id)
+            ->assertSessionHas('interface_context', 'school')
             ->assertSessionHas('academic_year_id', $school->id);
     }
 

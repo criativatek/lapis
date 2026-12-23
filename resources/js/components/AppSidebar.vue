@@ -20,8 +20,8 @@ import { dashboard } from '@/routes';
 // is allowed to see. A footer section (Configurações) is styled like any other.
 const page = usePage();
 const nav = computed(() => page.props.nav);
-// O contexto do ensino superior (D10): identidade própria, só quando o ano selecionado é do
-// superior. Para quem não tem a capacidade, a chave nem existe e o cabeçalho é o de sempre.
+// O contexto do ensino superior (D10): identidade própria nas páginas do superior e nas comuns
+// abertas a partir dele (decisão de 23/12, ver HigherEducationContext). Para quem não tem a capacidade, a chave nem existe e o cabeçalho é o de sempre.
 const higherEducation = computed(
     () => page.props.higherEducation?.active === true,
 );

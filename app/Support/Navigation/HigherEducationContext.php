@@ -13,12 +13,16 @@ use Illuminate\Support\Collection;
 /**
  * Em que contexto está a interface: o da escola ou o do ensino superior.
  *
- * NÃO HÁ «REGIME ATIVO» GUARDADO (D2/D3). O contexto deriva do ano selecionado: se o ano que
- * está na sessão é do ensino superior — e a conta tem a capacidade `higher_education` — a
- * interface é a do superior; em qualquer outro caso é a da escola, exatamente como sempre foi.
- * Uma página de `/superior/*` aberta diretamente (um atalho, uma ligação) também está no
- * contexto do superior, mesmo que a sessão ainda não tenha um ano dele: aí o ano mostrado é o
- * da unidade em vista, ou o ano ativo mais recente.
+ * O CONTEXTO É O DA PÁGINA (decisão de 23/12). Não há «regime ativo» guardado:
+ *  - uma página do superior (`higher-education.*`) mostra sempre o ambiente do superior;
+ *  - uma página da escola mostra sempre o ambiente da escola, mesmo com um ano do superior lembrado;
+ *  - uma página COMUM (configurações, ajuda, suporte — `COMMON_ROUTES`) preserva o contexto de
+ *    origem. A origem é POR SEPARADOR: o cliente guarda-a no `sessionStorage` e envia-a no
+ *    cabeçalho `X-Lapis-Context` em cada visita; sem cabeçalho (recarregar, endereço direto)
+ *    vale o último contexto não comum mostrado nesta sessão (`LAST_CONTEXT_SESSION_KEY`), e por
+ *    omissão a escola.
+ * Cada nível guarda o seu ano: `academic_year_id` (escola) e `SESSION_KEY` (superior). Nenhum
+ * dos dois apaga o outro.
  *
  * Sem a capacidade, `isAvailable()` é falso e nada do superior é consultado nem partilhado.
  * Autorização: os anos vêm da consulta já limitada à organização (o âmbito global), e um id de
@@ -31,6 +35,29 @@ class HigherEducationContext
      * que um docente nos dois níveis não perca o ano da escola ao passar pelo superior.
      */
     public const SESSION_KEY = 'higher_education_academic_year_id';
+
+    /** O último contexto NÃO comum mostrado nesta sessão: `school` ou `higher`. */
+    public const LAST_CONTEXT_SESSION_KEY = 'interface_context';
+
+    /** O contexto de origem do separador, enviado pelo cliente (`resources/js/lib/workContext.ts`). */
+    public const HEADER = 'X-Lapis-Context';
+
+    public const SCHOOL = 'school';
+
+    public const HIGHER = 'higher';
+
+    /**
+     * As páginas comuns aos dois níveis: preservam o contexto de origem. Todas as rotas de
+     * `routes/settings.php` (verificado em HigherEducationContextTabsTest), a Ajuda, o Suporte
+     * e os documentos legais.
+     */
+    public const COMMON_ROUTES = [
+        'profile.*', 'settings.*', 'security.*', 'user-password.*', 'appearance.*', 'account.*', 'well-known.*',
+        'help.*', 'support.*', 'legal.*',
+    ];
+
+    /** A lista de anos do pedido, lida uma vez (M8). */
+    private const YEARS_ATTRIBUTE = 'lapis.academic_years';
 
     public function __construct(
         protected Entitlements $entitlements,
@@ -47,9 +74,92 @@ class HigherEducationContext
      *
      * @return Collection<int, AcademicYear>
      */
-    public function years(): Collection
+    public function years(?Request $request = null): Collection
     {
-        return AcademicYear::query()->forHigherEducation()->orderByDesc('starts_on')->orderByDesc('id')->get();
+        if (! $this->isAvailable()) {
+            return AcademicYear::query()->forHigherEducation()->orderByDesc('starts_on')->orderByDesc('id')->get();
+        }
+
+        return $this->accessibleYears($request ?? request())
+            ->filter(fn (AcademicYear $year): bool => $year->isHigherEducation())
+            ->values();
+    }
+
+    /**
+     * Os anos da escola, do mais recente para o mais antigo — da mesma leitura que os do superior.
+     *
+     * @return Collection<int, AcademicYear>
+     */
+    public function schoolYears(Request $request): Collection
+    {
+        return $this->accessibleYears($request)
+            ->filter(fn (AcademicYear $year): bool => ! $year->isHigherEducation())
+            ->values();
+    }
+
+    /**
+     * Uma só consulta por pedido aos anos letivos (M8), partida depois por nível. Os anos do
+     * superior só se leem com a capacidade. Sem limites novos: todos os anos acessíveis (o âmbito
+     * da organização) continuam lá; quem mostra menos (o seletor) corta na apresentação.
+     *
+     * @return Collection<int, AcademicYear>
+     */
+    private function accessibleYears(Request $request): Collection
+    {
+        $memo = $request->attributes->get(self::YEARS_ATTRIBUTE);
+
+        if ($memo instanceof Collection) {
+            return $memo;
+        }
+
+        $years = AcademicYear::query()
+            ->when(! $this->isAvailable(), fn ($query) => $query->forSchool())
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+
+        $request->attributes->set(self::YEARS_ATTRIBUTE, $years);
+
+        return $years;
+    }
+
+    public function isCommonPage(Request $request): bool
+    {
+        return $request->routeIs(...self::COMMON_ROUTES);
+    }
+
+    /**
+     * O contexto de origem de um pedido a uma página comum: o do cabeçalho do separador, se for
+     * válido; senão o último contexto não comum desta sessão; por omissão a escola.
+     */
+    public function originOf(Request $request): string
+    {
+        $header = $request->headers->get(self::HEADER);
+
+        if ($header === self::SCHOOL || $header === self::HIGHER) {
+            return $header;
+        }
+
+        $last = $request->hasSession() ? $request->session()->get(self::LAST_CONTEXT_SESSION_KEY) : null;
+
+        return $last === self::HIGHER ? self::HIGHER : self::SCHOOL;
+    }
+
+    /**
+     * Se este pedido está no contexto do superior, sem efeitos na sessão: uma rota do superior,
+     * ou uma página comum aberta a partir do superior. Sem a capacidade, nunca.
+     */
+    public function isHigherEducationRequest(Request $request): bool
+    {
+        if (! $this->isAvailable()) {
+            return false;
+        }
+
+        if ($request->routeIs('higher-education.*')) {
+            return true;
+        }
+
+        return $this->isCommonPage($request) && $this->originOf($request) === self::HIGHER;
     }
 
     /**
@@ -61,31 +171,32 @@ class HigherEducationContext
         $sessionId = $request->hasSession() ? $request->session()->get(self::SESSION_KEY) : null;
         $remembered = is_int($sessionId) ? $years->first(fn (AcademicYear $year): bool => $year->getKey() === $sessionId) : null;
 
-        // Numa rota de uma unidade, o ano da UNIDADE prevalece sobre o lembrado: o chip, o seletor
-        // e a página dizem o mesmo ano, e esse passa a ser o lembrado.
-        $ofUnit = $request->routeIs('higher-education.*') ? $this->yearOfUnit($request, $years) : null;
-
-        if ($ofUnit !== null) {
-            $this->remember($request, $ofUnit);
-
-            return ['active' => true, 'year' => $ofUnit];
-        }
-
-        if ($remembered !== null) {
-            return ['active' => true, 'year' => $remembered];
-        }
-
         if ($request->routeIs('higher-education.*')) {
-            $year = $this->yearInView($request, $years);
-
-            // Entrar em `/superior` escolhe o ano: sem isto, a página seguinte (as
-            // Configurações, a Ajuda) voltava ao menu da escola.
-            if ($year !== null) {
-                $this->remember($request, $year);
-            }
+            // Numa rota de uma unidade, o ano da UNIDADE prevalece sobre o lembrado: o chip, o
+            // seletor e a página dizem o mesmo ano, e esse passa a ser o lembrado. Entrar em
+            // `/superior` sem ano lembrado escolhe o ativo (ou o mais recente).
+            $year = $this->yearOfUnit($request, $years) ?? $remembered ?? $this->defaultYear($years);
+            $this->remember($request, $year);
+            $this->rememberContext($request, self::HIGHER);
 
             return ['active' => true, 'year' => $year];
         }
+
+        if ($this->isCommonPage($request)) {
+            // Uma página comum não muda o contexto lembrado: só o lê.
+            if ($this->originOf($request) === self::HIGHER) {
+                $year = $remembered ?? $this->defaultYear($years);
+                $this->remember($request, $year);
+
+                return ['active' => true, 'year' => $year];
+            }
+
+            return ['active' => false, 'year' => null];
+        }
+
+        // Uma página da escola é sempre da escola, mesmo com um ano do superior lembrado
+        // (que fica lembrado: é o do outro nível).
+        $this->rememberContext($request, self::SCHOOL);
 
         return ['active' => false, 'year' => null];
     }
@@ -110,9 +221,16 @@ class HigherEducationContext
             ->all());
     }
 
-    private function remember(Request $request, AcademicYear $year): void
+    private function rememberContext(Request $request, string $context): void
     {
-        if ($request->hasSession()) {
+        if ($request->hasSession() && $request->session()->get(self::LAST_CONTEXT_SESSION_KEY) !== $context) {
+            $request->session()->put(self::LAST_CONTEXT_SESSION_KEY, $context);
+        }
+    }
+
+    private function remember(Request $request, ?AcademicYear $year): void
+    {
+        if ($year !== null && $request->hasSession()) {
             $request->session()->put(self::SESSION_KEY, $year->getKey());
         }
     }
@@ -132,16 +250,12 @@ class HigherEducationContext
     }
 
     /**
+     * O ano ativo do superior, ou o mais recente.
+     *
      * @param  Collection<int, AcademicYear>  $years
      */
-    private function yearInView(Request $request, Collection $years): ?AcademicYear
+    private function defaultYear(Collection $years): ?AcademicYear
     {
-        $ofUnit = $this->yearOfUnit($request, $years);
-
-        if ($ofUnit !== null) {
-            return $ofUnit;
-        }
-
         return $years->first(fn (AcademicYear $year): bool => $year->status === AcademicYearStatus::Active) ?? $years->first();
     }
 }
