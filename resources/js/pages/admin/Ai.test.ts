@@ -67,6 +67,14 @@ describe('Definições de IA — que configuração está em vigor', () => {
         expect(wrapper.find('input[placeholder="Servidor: 25"]').exists()).toBe(true);
     });
 
+    it('explica que ligar a IA confirma o modelo no catálogo ao guardar', () => {
+        const wrapper = mount(Ai, { props: props(false, 500000) });
+
+        const note = wrapper.find('[data-test="enable-confirms-model"]').text();
+        expect(note).toContain('confirmado no catálogo do fornecedor no momento em que guarda');
+        expect(note).toContain('a lista de modelos não é atualizada');
+    });
+
     it('não avisa quando a IA está configurada no backoffice, e mostra os limites guardados ao mudar de estado', async () => {
         const wrapper = mount(Ai, { props: props(true, 500000) });
         const tokens = () => (wrapper.find('[data-test="user-monthly-tokens"]').element as HTMLInputElement).value;

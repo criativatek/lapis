@@ -353,8 +353,8 @@ class ReportWritingAssistant
 
     /**
      * The organization's domain and subject names that are NOT standard
-     * designations and appear in this text — in each spelling a composer may
-     * have used (as typed, and in lower case mid-sentence).
+     * designations and appear in this text — in each spelling actually used
+     * (any case, any run of spaces between words).
      *
      * @return list<string>
      */
@@ -374,10 +374,15 @@ class ReportWritingAssistant
                 continue;
             }
 
-            foreach ([$name, mb_strtolower($name)] as $spelling) {
-                if (str_contains($text, $spelling)) {
-                    $found[] = $spelling;
-                }
+            // Every spelling actually in the text, whatever its case («Escrita Criativa»,
+            // «escrita criativa», «ESCRITA CRIATIVA») and however many spaces or line
+            // breaks sit between its words. What is returned is the text's own spelling,
+            // so the marker replaces exactly what was written and puts it back the same.
+            $words = preg_split('/\s+/u', $name) ?: [$name];
+            $pattern = '/'.implode('\s+', array_map(fn (string $word): string => preg_quote($word, '/'), $words)).'/iu';
+
+            if (preg_match_all($pattern, $text, $matches) > 0) {
+                array_push($found, ...$matches[0]);
             }
         }
 
