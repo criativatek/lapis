@@ -931,8 +931,13 @@ class BuildStudentProgress
                 'occurred_at' => $record->occurred_at->toDateString(),
                 'description' => $record->description,
                 'domain' => $record->domain?->name,
-                'severity' => $record->disciplinary_severity?->label(),
+                // The label as THIS record reads it (a G2 before 2026-12 keeps
+                // its historical label); the values travel beside it, and every
+                // comparison (BuildStudentInsights) uses the value, never the text.
+                'severity' => $record->severityLabel(),
+                'severity_value' => $record->disciplinary_severity?->value,
                 'homework_status' => $record->homework_status?->label(),
+                'homework_status_value' => $record->homework_status?->value,
                 'participation_level' => $record->participation_level?->label(),
             ];
         }

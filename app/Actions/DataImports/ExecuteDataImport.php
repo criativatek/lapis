@@ -217,6 +217,10 @@ class ExecuteDataImport
                 $structure['scalesByRef'], $structure['scaleLevelsByRef'], $structure['academicYearsByUlid'],
             );
 
+            // Schema v57 — «Advertência (G2) associada aos factos»: only between two records this
+            // restore just wrote as new and valid; any other link is dropped and counted.
+            $consequenceCounts = $this->recordsWriter->writeConsequences($canonical['evidence_record_consequences'] ?? [], $actor);
+
             // Schema v25 (E08) — the saved Pautas, then the moments that group them: AFTER the
             // interim assessments they may point at, root first within each chain. Insert-only: a
             // restore never consolidates, rectifies or recalculates, and writes no event per moment.
@@ -412,6 +416,8 @@ class ExecuteDataImport
                 'assessment_moments_created' => $assessmentMomentsCreated,
                 'evidence_records_created' => $recordCounts['evidence_records'],
                 'evidence_records_recovered' => $recoveredCounts['evidence_records'],
+                'evidence_record_consequences_created' => $consequenceCounts['created'],
+                'evidence_record_consequences_dropped' => $consequenceCounts['dropped'],
                 'interventions_recovered' => $recoveredCounts['interventions'],
                 'instruments_recovered' => $recoveredCounts['instruments'],
                 'assessment_profiles_recovered' => $recoveredCounts['assessment_profiles'],

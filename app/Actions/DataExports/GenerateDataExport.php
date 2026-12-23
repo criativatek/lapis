@@ -23,6 +23,7 @@ use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\EvaluationSheetExport;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordConsequence;
 use App\Models\EvidenceRecordMaterial;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
@@ -353,6 +354,24 @@ class GenerateDataExport
 
         // Schema v57 — the materials of each record travel inside its row.
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with(['enrollment.student', 'materials'])->get();
+
+        // Schema v57 — «Advertência (G2) associada aos factos»: the links between two records that
+        // both travel here and are both alive (EvidenceRecordConsequence::live). Only ids and the
+        // author — the file says them by ulid.
+        $recordUlids = $evidenceRecords->pluck('ulid', 'id');
+        $consequenceLinks = array_values(EvidenceRecordConsequence::query()
+            ->live()
+            ->whereIn('consequence_record_id', EvidenceRecord::query()->whereIn('class_id', $classIds)->select('id'))
+            ->whereIn('fact_record_id', EvidenceRecord::query()->whereIn('class_id', $classIds)->select('id'))
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (EvidenceRecordConsequence $link): bool => $recordUlids->has($link->consequence_record_id) && $recordUlids->has($link->fact_record_id))
+            ->map(fn (EvidenceRecordConsequence $link): array => [
+                'consequence_ulid' => (string) $recordUlids->get($link->consequence_record_id),
+                'fact_ulid' => (string) $recordUlids->get($link->fact_record_id),
+                'created_by' => (int) $link->created_by,
+            ])
+            ->all());
 
         // Schema v57 — the exporter's own customisation of the materials catalogue, in this
         // organization (the global scope): which ones they hid, their order, the ones they added.
@@ -701,11 +720,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows, materialPreferenceRows: $materialPreferenceRows, consequenceLinks: $consequenceLinks);
             $sheetBlocks = [];
         }
 
@@ -2652,6 +2671,8 @@ class GenerateDataExport
             'participation_level' => $record->participation_level?->value,
             'activity_evaluation' => $record->activity_evaluation?->value,
             'disciplinary_severity' => $record->disciplinary_severity?->value,
+            // Schema v57 — how the grade reads: null = the 2026-08 labels, '2026-12' = the new G2.
+            'severity_scheme' => $record->severity_scheme,
             // Schema v57 (Fase 1 dos registos) — the reason of an unavailable equipment, the KEYS
             // of the quick phrases (never text), the lesson it was written from (null when that
             // lesson does not travel) and the materials of the situation, with the label they had.
@@ -3120,6 +3141,7 @@ class GenerateDataExport
      * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      * @param  list<array{material_key: string, label: string|null, hidden: bool, position: int}>  $materialPreferenceRows  schema v57: the exporter's own customisation of the materials catalogue
+     * @param  list<array{consequence_ulid: string, fact_ulid: string, created_by: int}>  $consequenceLinks  schema v57: a warning (G2) and the facts that motivated it
      */
     protected function technicalBackup(
         Organization $organization,
@@ -3181,6 +3203,7 @@ class GenerateDataExport
         array $directCollaborationRows = [],
         array $higherEducationRows = [],
         array $materialPreferenceRows = [],
+        array $consequenceLinks = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3256,6 +3279,7 @@ class GenerateDataExport
                 'higher_education_exam_attempts',
                 'higher_education_score_events',
                 'record_material_preferences',
+                'evidence_record_consequences',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3432,6 +3456,14 @@ class GenerateDataExport
             // (RecordMaterialPreference), never another person's. Restored for the account that
             // imports, only where it has no choice of its own for that material yet.
             'record_material_preferences' => $materialPreferenceRows,
+            // Schema v57 — «Advertência (G2) associada aos factos»: which warning each fact
+            // motivated, by the two records' ulids (both in `evidence_records` above). Restored
+            // only between two records the same restore writes as new (WritePedagogicalRecords).
+            'evidence_record_consequences' => array_map(fn (array $link): array => [
+                'consequence_ulid' => $link['consequence_ulid'],
+                'fact_ulid' => $link['fact_ulid'],
+                'created_by_email' => $this->authorEmail($link['created_by'], $refs),
+            ], $consequenceLinks),
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

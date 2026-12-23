@@ -235,6 +235,7 @@ class BuildPedagogicalRecordsPlan
                 // `existing`, `deleted` or `invalid` never gets materials from the file.
                 'unavailability_reason' => $row['unavailability_reason'] ?? null, 'quick_phrases' => $row['quick_phrases'] ?? null,
                 'lesson_ulid' => $row['lesson_ulid'] ?? null, 'materials' => $row['materials'] ?? [],
+                'severity_scheme' => $row['severity_scheme'] ?? null,
                 'created_by' => $authorId,
                 'author_unresolved' => $authorId === null,
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('deste registo') : null,

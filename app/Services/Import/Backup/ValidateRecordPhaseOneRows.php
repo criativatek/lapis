@@ -4,6 +4,7 @@ namespace App\Services\Import\Backup;
 
 use App\Domain\Records\MaterialCatalogue;
 use App\Domain\Records\QuickPhraseLibrary;
+use App\Models\DisciplinarySeverity;
 use App\Models\EvidenceKind;
 use App\Models\UnavailabilityReason;
 use Illuminate\Support\Str;
@@ -25,7 +26,7 @@ final class ValidateRecordPhaseOneRows
 
     /**
      * @param  array<string, mixed>  $row
-     * @return array{unavailability_reason: string|null, quick_phrases: list<string>|null, lesson_ulid: string|null, materials: list<array{material_key: string, label: string}>}
+     * @return array{unavailability_reason: string|null, quick_phrases: list<string>|null, lesson_ulid: string|null, materials: list<array{material_key: string, label: string}>, severity_scheme: string|null}
      */
     public function evidenceFields(array $row, EvidenceKind $kind): array
     {
@@ -40,7 +41,48 @@ final class ValidateRecordPhaseOneRows
             'quick_phrases' => $this->phrases($row['quick_phrases'] ?? null, $kind),
             'lesson_ulid' => is_string($lessonUlid) && Str::isUlid($lessonUlid) ? $lessonUlid : null,
             'materials' => $kind->carriesMaterials() ? $this->materials($row['materials'] ?? null) : [],
+            // Só um esquema conhecido, e só numa ocorrência disciplinar; qualquer outro valor (ou
+            // um backup ≤54) é a leitura histórica.
+            'severity_scheme' => $kind === EvidenceKind::Incident && ($row['severity_scheme'] ?? null) === DisciplinarySeverity::CURRENT_SCHEME
+                ? DisciplinarySeverity::CURRENT_SCHEME
+                : null,
         ];
+    }
+
+    /**
+     * As ligações advertência ↔ facto: dois ulids distintos e o autor. Uma linha malformada ou
+     * repetida cai sem ruído — a regra de fundo (os dois registos novos e válidos) aplica-se ao
+     * escrever, e o que cai então conta no resumo.
+     *
+     * @return list<array{consequence_ulid: string, fact_ulid: string, created_by_email: string|null}>
+     */
+    public function consequences(mixed $rowsIn): array
+    {
+        if (! is_array($rowsIn)) {
+            return [];
+        }
+
+        $valid = [];
+
+        foreach ($rowsIn as $row) {
+            $consequence = is_array($row) ? ($row['consequence_ulid'] ?? null) : null;
+            $fact = is_array($row) ? ($row['fact_ulid'] ?? null) : null;
+
+            if (! is_string($consequence) || ! is_string($fact) || ! Str::isUlid($consequence) || ! Str::isUlid($fact)
+                || $consequence === $fact || isset($valid[$fact])) {
+                continue;
+            }
+
+            $email = $row['created_by_email'] ?? null;
+
+            $valid[$fact] = [
+                'consequence_ulid' => $consequence,
+                'fact_ulid' => $fact,
+                'created_by_email' => is_string($email) && $email !== '' ? $email : null,
+            ];
+        }
+
+        return array_values($valid);
     }
 
     /**

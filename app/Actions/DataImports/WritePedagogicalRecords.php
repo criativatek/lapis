@@ -3,7 +3,9 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Actions\Evidence\LinkWarningToFacts;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordConsequence;
 use App\Models\EvidenceRecordMaterial;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
@@ -11,6 +13,7 @@ use App\Models\InterventionReview;
 use App\Models\Lesson;
 use App\Models\Organization;
 use App\Models\Report;
+use App\Models\User;
 
 /**
  * Writes the pedagogical-follow-up tier a validated backup's plan already
@@ -126,6 +129,69 @@ class WritePedagogicalRecords
     }
 
     /**
+     * Schema v57 — «Advertência (G2) associada aos factos». A link is written ONLY between two
+     * records THIS restore wrote as new, and only if it passes the same rules as a link made on
+     * screen (LinkWarningToFacts): a live incident G2 and a live eligible fact (never the unavailable
+     * equipment), the same student (not null), class and organization, the fact without another
+     * warning. Anything else is DROPPED — silently, never an error and never a partial link — and
+     * counted, so the summary can say how many did not come back. An existing record never gets a
+     * link from the file.
+     *
+     * The author is the person restoring when the file says it was them; otherwise the warning's own
+     * author, or the person restoring when that is unknown too (the column is required).
+     *
+     * @param  array<int, array{consequence_ulid: string, fact_ulid: string, created_by_email: string|null}>  $rows
+     * @return array{created: int, dropped: int}
+     */
+    public function writeConsequences(array $rows, User $actor): array
+    {
+        $created = 0;
+        $dropped = 0;
+        $seenFacts = [];
+
+        foreach ($rows as $row) {
+            $warningUlid = $this->evidenceRecordUlids[$row['consequence_ulid']] ?? null;
+            $factUlid = $this->evidenceRecordUlids[$row['fact_ulid']] ?? null;
+            $warning = $warningUlid === null ? null : EvidenceRecord::query()->where('ulid', $warningUlid)->first();
+            $fact = $factUlid === null ? null : EvidenceRecord::query()->where('ulid', $factUlid)->first();
+
+            if ($warning === null || $fact === null || isset($seenFacts[$fact->getKey()]) || ! $this->linkable($warning, $fact)) {
+                $dropped++;
+
+                continue;
+            }
+
+            $seenFacts[$fact->getKey()] = true;
+            $author = $row['created_by_email'] !== null && strcasecmp($row['created_by_email'], (string) $actor->email) === 0
+                ? $actor->getKey()
+                : ($warning->created_by ?? $actor->getKey());
+
+            $link = new EvidenceRecordConsequence;
+            $link->forceFill([
+                'organization_id' => $warning->organization_id,
+                'consequence_record_id' => $warning->getKey(),
+                'fact_record_id' => $fact->getKey(),
+                'created_by' => $author,
+            ])->save();
+            $created++;
+        }
+
+        return ['created' => $created, 'dropped' => $dropped];
+    }
+
+    private function linkable(EvidenceRecord $warning, EvidenceRecord $fact): bool
+    {
+        return $warning->isWarning()
+            && $fact->isWarningEligibleFact()
+            && $warning->enrollment_id !== null
+            && (int) $warning->enrollment_id === (int) $fact->enrollment_id
+            && (int) $warning->class_id === (int) $fact->class_id
+            && (int) $warning->organization_id === (int) $fact->organization_id
+            && LinkWarningToFacts::schoolClasses()->whereKey($warning->class_id)->exists()
+            && ! EvidenceRecordConsequence::query()->where('fact_record_id', $fact->getKey())->exists();
+    }
+
+    /**
      * Schema v57 — links the records this restore wrote to the lesson they were written from,
      * once the lessons exist (new ∪ existing, by the FILE's ulid). A lesson that did not travel,
      * or that is not of the record's class, leaves the record without a lesson — never guessed.
@@ -228,6 +294,8 @@ class WritePedagogicalRecords
                 // v57 — null in a backup ≤56.
                 'unavailability_reason' => $row['unavailability_reason'] ?? null,
                 'quick_phrases' => $row['quick_phrases'] ?? null,
+                // v57 — null in a backup ≤54: the historical reading of G2.
+                'severity_scheme' => $row['severity_scheme'] ?? null,
             ]);
             $record->save();
             $this->evidenceRecordUlids[(string) $row['ulid']] = $record->ulid;

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Evidence;
 
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordConsequence;
 use App\Models\EvidenceRecordMaterial;
 use App\Models\RecordMaterialPreference;
 use Illuminate\Database\Migrations\Migration;
@@ -63,7 +64,8 @@ class RecordPhaseOneMigrationTest extends TestCase
         // Nothing was dropped.
         $this->assertTrue(Schema::hasTable('evidence_record_materials'));
         $this->assertTrue(Schema::hasTable('record_material_preferences'));
-        $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id']));
+        $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id', 'severity_scheme']));
+        $this->assertTrue(Schema::hasTable('evidence_record_consequences'));
     }
 
     #[Test]
@@ -72,6 +74,39 @@ class RecordPhaseOneMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id']));
         $this->assertTrue(Schema::hasColumns('evidence_record_materials', ['organization_id', 'evidence_record_id', 'material_key', 'label']));
         $this->assertTrue(Schema::hasColumns('record_material_preferences', ['organization_id', 'user_id', 'material_key', 'label', 'hidden', 'position']));
+        $this->assertTrue(Schema::hasColumn('evidence_records', 'severity_scheme'));
+        $this->assertTrue(Schema::hasColumns('evidence_record_consequences', ['organization_id', 'consequence_record_id', 'fact_record_id', 'created_by', 'created_at', 'updated_at']));
+    }
+
+    #[Test]
+    public function the_old_g2_records_keep_a_null_scheme(): void
+    {
+        $record = $this->makeRecord(['kind' => 'incident', 'disciplinary_severity' => 'g2', 'description' => 'Antigo.']);
+
+        $this->assertNull($this->inTenant($this->organization, fn () => $record->fresh()->severity_scheme));
+    }
+
+    #[Test]
+    public function down_refuses_a_record_with_the_new_label_scheme_even_a_deleted_one(): void
+    {
+        $this->makeRecord(['kind' => 'incident', 'disciplinary_severity' => 'g2', 'severity_scheme' => '2026-12', 'description' => 'Nova.'])->delete();
+
+        $this->assertDownRefuses();
+    }
+
+    #[Test]
+    public function down_refuses_a_warning_linked_to_a_fact(): void
+    {
+        $fact = $this->makeRecord(['kind' => 'lateness']);
+        $warning = $this->inTenant($this->organization, fn (): EvidenceRecord => EvidenceRecord::create([
+            'class_id' => $this->schoolClass->id, 'enrollment_id' => $fact->enrollment_id, 'occurred_at' => '2026-10-12',
+            'kind' => 'incident', 'disciplinary_severity' => 'g2', 'description' => '', 'created_by' => $this->teacher->id,
+        ]));
+        $this->inTenant($this->organization, fn () => EvidenceRecordConsequence::create(['consequence_record_id' => $warning->id, 'fact_record_id' => $fact->id, 'created_by' => $this->teacher->id]));
+
+        $this->assertDownRefuses();
+        $this->assertTrue(Schema::hasTable('evidence_record_consequences'));
+        $this->assertTrue(Schema::hasColumn('evidence_records', 'severity_scheme'));
     }
 
     #[Test]
@@ -127,11 +162,14 @@ class RecordPhaseOneMigrationTest extends TestCase
         $this->assertFalse(Schema::hasColumn('evidence_records', 'unavailability_reason'));
         $this->assertFalse(Schema::hasColumn('evidence_records', 'quick_phrases'));
         $this->assertFalse(Schema::hasColumn('evidence_records', 'lesson_id'));
+        $this->assertFalse(Schema::hasColumn('evidence_records', 'severity_scheme'));
+        $this->assertFalse(Schema::hasTable('evidence_record_consequences'));
         $this->assertSame(1, $this->inTenant($this->organization, fn (): int => EvidenceRecord::query()->count()));
 
         $this->migration()->up();
 
-        $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id']));
+        $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id', 'severity_scheme']));
         $this->assertTrue(Schema::hasTable('evidence_record_materials'));
+        $this->assertTrue(Schema::hasTable('evidence_record_consequences'));
     }
 }

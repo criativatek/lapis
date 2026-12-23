@@ -255,7 +255,7 @@ class BuildStudentInsights
             $this->recordsInSelectedPeriod($progress),
             // «Não aplicável» (Fase 1) não é uma verificação: fica fora da tendência.
             fn (array $row): bool => $row['kind'] === EvidenceKind::Homework->value
-                && $row['homework_status'] !== HomeworkStatus::NotApplicable->label(),
+                && $this->homeworkStatusOf($row) !== HomeworkStatus::NotApplicable,
         ));
 
         if ($homework === []) {
@@ -263,9 +263,9 @@ class BuildStudentInsights
                 'Ainda não existem registos de trabalho de casa para este aluno.');
         }
 
-        $done = count(array_filter($homework, fn (array $row): bool => $row['homework_status'] === HomeworkStatus::Done->label()));
-        $partial = count(array_filter($homework, fn (array $row): bool => $row['homework_status'] === HomeworkStatus::PartiallyDone->label()));
-        $notDone = count(array_filter($homework, fn (array $row): bool => $row['homework_status'] === HomeworkStatus::NotDone->label()));
+        $done = count(array_filter($homework, fn (array $row): bool => $this->homeworkStatusOf($row) === HomeworkStatus::Done));
+        $partial = count(array_filter($homework, fn (array $row): bool => $this->homeworkStatusOf($row) === HomeworkStatus::PartiallyDone));
+        $notDone = count(array_filter($homework, fn (array $row): bool => $this->homeworkStatusOf($row) === HomeworkStatus::NotDone));
         $count = count($homework);
         $counts = $this->homeworkCounts($count, $done, $partial, $notDone);
 
@@ -332,11 +332,7 @@ class BuildStudentInsights
                 'Ainda não existem registos de comportamento para este aluno.');
         }
 
-        $severeLabels = [
-            DisciplinarySeverity::Grade5->label(),
-            DisciplinarySeverity::Grade6->label(),
-        ];
-        $severe = array_filter($incidents, fn (array $row): bool => in_array($row['severity'], $severeLabels, true));
+        $severe = array_filter($incidents, fn (array $row): bool => in_array($this->severityOf($row), [DisciplinarySeverity::Grade5, DisciplinarySeverity::Grade6], true));
 
         if ($incidents !== []) {
             $detail = $this->incidentDetail($incidents);
@@ -381,13 +377,13 @@ class BuildStudentInsights
             return '1 ocorrência disciplinar registada no período'.($label === '' ? '.' : ': '.$label.'.');
         }
 
-        $light = [DisciplinarySeverity::Grade2->label(), DisciplinarySeverity::Grade3->label()];
-        $moderate = [DisciplinarySeverity::Grade4->label()];
-        $grave = [DisciplinarySeverity::Grade5->label(), DisciplinarySeverity::Grade6->label()];
+        $light = [DisciplinarySeverity::Grade2, DisciplinarySeverity::Grade3];
+        $moderate = [DisciplinarySeverity::Grade4];
+        $grave = [DisciplinarySeverity::Grade5, DisciplinarySeverity::Grade6];
         $groups = [
-            'ligeira' => count(array_filter($incidents, fn (array $row): bool => in_array($row['severity'], $light, true))),
-            'moderada' => count(array_filter($incidents, fn (array $row): bool => in_array($row['severity'], $moderate, true))),
-            'grave' => count(array_filter($incidents, fn (array $row): bool => in_array($row['severity'], $grave, true))),
+            'ligeira' => count(array_filter($incidents, fn (array $row): bool => in_array($this->severityOf($row), $light, true))),
+            'moderada' => count(array_filter($incidents, fn (array $row): bool => in_array($this->severityOf($row), $moderate, true))),
+            'grave' => count(array_filter($incidents, fn (array $row): bool => in_array($this->severityOf($row), $grave, true))),
         ];
         $known = array_sum($groups);
         $parts = [];
@@ -408,6 +404,49 @@ class BuildStudentInsights
         }
 
         return count($incidents).' ocorrências disciplinares registadas no período: '.$this->joinPortuguese($parts).'.';
+    }
+
+    /**
+     * The grade of a row by its VALUE (`severity_value`), never by its label: G2 has two
+     * labels (DisciplinarySeverity::labelFor), one value. A row built before the value travelled
+     * (a hand-made payload) falls back to matching the label of either reading.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function severityOf(array $row): ?DisciplinarySeverity
+    {
+        if (array_key_exists('severity_value', $row)) {
+            return DisciplinarySeverity::tryFrom((string) $row['severity_value']);
+        }
+
+        foreach (DisciplinarySeverity::cases() as $severity) {
+            if (in_array($row['severity'] ?? null, [$severity->labelFor(null), $severity->labelFor(DisciplinarySeverity::CURRENT_SCHEME)], true)) {
+                return $severity;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The homework status of a row by its VALUE (`homework_status_value`); the label only for a
+     * hand-made payload without it.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function homeworkStatusOf(array $row): ?HomeworkStatus
+    {
+        if (array_key_exists('homework_status_value', $row)) {
+            return HomeworkStatus::tryFrom((string) $row['homework_status_value']);
+        }
+
+        foreach (HomeworkStatus::cases() as $status) {
+            if (($row['homework_status'] ?? null) === $status->label()) {
+                return $status;
+            }
+        }
+
+        return null;
     }
 
     /**

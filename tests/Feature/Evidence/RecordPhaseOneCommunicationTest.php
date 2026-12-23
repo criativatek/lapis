@@ -84,8 +84,10 @@ class RecordPhaseOneCommunicationTest extends TestCase
 
         $texts = $this->texts($record);
 
-        $this->assertStringContainsString('registei que o seu educando não trouxe o manual escolar e o caderno diário.', $texts['guardian']);
-        $this->assertStringContainsString('registei que o(a) aluno(a) Ana Costa não trouxe o manual escolar e o caderno diário.', $texts['class_director']);
+        $this->assertStringStartsWith('Caro(a) Encarregado(a) de Educação,', $texts['guardian']);
+        $this->assertStringContainsString('o seu educando não trouxe o manual escolar e o caderno diário para a aula de ', $texts['guardian']);
+        $this->assertStringStartsWith('Olá!', $texts['class_director']);
+        $this->assertStringContainsString('registei que Ana Costa não trouxe o manual escolar e o caderno diário ', $texts['class_director']);
         $this->assertStringNotContainsString('livro', implode(' ', $texts));
     }
 
@@ -95,7 +97,7 @@ class RecordPhaseOneCommunicationTest extends TestCase
         $ana = $this->enroll('Ana Costa');
         $record = $this->makeRecord($ana, EvidenceKind::MissingMaterial);
 
-        $this->assertStringContainsString('registei que o seu educando não trouxe o material necessário.', $this->texts($record)['guardian']);
+        $this->assertStringContainsString('o seu educando não trouxe o material necessário para a aula de ', $this->texts($record)['guardian']);
     }
 
     #[Test]
@@ -106,7 +108,8 @@ class RecordPhaseOneCommunicationTest extends TestCase
 
         $guardian = $this->texts($record)['guardian'];
 
-        $this->assertStringContainsString('registei que o seguinte equipamento não estava disponível para o seu educando: o kit digital — computador portátil (ainda não atribuído).', $guardian);
+        $this->assertStringContainsString('não estava disponível para o seu educando, ', $guardian);
+        $this->assertStringContainsString(', o seguinte equipamento: o kit digital — computador portátil (ainda não atribuído).', $guardian);
         $this->assertStringNotContainsString('Solicito', $guardian);
         $this->assertStringNotContainsString('colaboração', $guardian);
         $this->assertStringNotContainsString('sensibilizar', $guardian);
@@ -124,7 +127,7 @@ class RecordPhaseOneCommunicationTest extends TestCase
 
         $guardian = $this->texts($record, includeDescription: true)['guardian'];
 
-        $this->assertStringContainsString('registei a seguinte observação sobre o comportamento do seu educando: conversou durante a explicação; envolveu-se num conflito verbal.', $guardian);
+        $this->assertStringContainsString('a seguinte observação sobre o comportamento do seu educando: conversou durante a explicação; envolveu-se num conflito verbal.', $guardian);
         $this->assertSame(1, substr_count($guardian, 'onflito verbal'));
         $this->assertStringNotContainsString('disciplinar', $guardian);
     }
@@ -135,9 +138,9 @@ class RecordPhaseOneCommunicationTest extends TestCase
         $ana = $this->enroll('Ana Costa');
         $record = $this->makeRecord($ana, EvidenceKind::Engagement, ['quick_phrases' => ['engagement.persisted']]);
 
-        $this->assertStringContainsString(
-            'registei a seguinte observação sobre o empenho do(a) aluno(a) Ana Costa: persistiu perante as dificuldades.',
-            $this->texts($record)['class_director'],
-        );
+        $director = $this->texts($record)['class_director'];
+
+        $this->assertStringContainsString('registei a seguinte observação sobre o empenho de Ana Costa ', $director);
+        $this->assertStringContainsString(': persistiu perante as dificuldades.', $director);
     }
 }

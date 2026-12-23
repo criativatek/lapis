@@ -187,7 +187,7 @@ final class RecordCommunicationDraft
             EvidenceKind::Progress => "o seu educando revelou progressos {$inClass}{$domain}".self::phrasesSuffix($record).'.',
             EvidenceKind::Difficulty => "o seu educando revelou dificuldades {$inClass}{$domain}".self::phrasesSuffix($record).'.',
             EvidenceKind::Incident => "foi registada {$inClass} uma ocorrência disciplinar que envolveu o seu educando"
-                .($record->disciplinary_severity === null ? '.' : ' («'.$record->disciplinary_severity->label().'»).'),
+                .($record->disciplinary_severity === null ? '.' : ' («'.$record->severityLabel().'»).'),
             EvidenceKind::Note => $descriptionFollows
                 ? self::recorded($own, 'a')." {$inClass} a seguinte observação sobre o seu educando:"
                 : self::recorded($own, 'a')." uma observação sobre o seu educando {$inClass}.",
@@ -239,7 +239,7 @@ final class RecordCommunicationDraft
             EvidenceKind::Progress => self::recorded($own, 'os')." progressos {$of} {$where}{$domain}".self::phrasesSuffix($record),
             EvidenceKind::Difficulty => self::recorded($own, 'as')." dificuldades {$of} {$where}{$domain}".self::phrasesSuffix($record),
             EvidenceKind::Incident => "{$feminine} uma ocorrência disciplinar envolvendo {$who} {$where}"
-                .($record->disciplinary_severity === null ? '' : ' («'.$record->disciplinary_severity->label().'»)'),
+                .($record->disciplinary_severity === null ? '' : ' («'.$record->severityLabel().'»)'),
             EvidenceKind::Note => $descriptionFollows
                 ? "{$feminine} a seguinte observação sobre {$who} {$where}"
                 : "{$feminine} uma observação sobre {$who} {$where}",

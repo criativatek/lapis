@@ -244,7 +244,7 @@ class ValidateBackupPayload
                 'occurred_at', 'kind', 'description', 'activity_include_in_report', 'homework_status',
                 'participation_level', 'activity_evaluation', 'disciplinary_severity', 'created_by_email',
                 // v57 (Fase 1 dos registos).
-                'unavailability_reason', 'quick_phrases', 'lesson_ulid', 'materials',
+                'unavailability_reason', 'quick_phrases', 'lesson_ulid', 'materials', 'severity_scheme',
             ], function (array $row) use (&$rowIssues): ?array {
                 return $this->validEvidenceRecordRow($row, $rowIssues);
             }),
@@ -374,6 +374,10 @@ class ValidateBackupPayload
         // Schema v57 (Fase 1 dos registos) — the exporter's own customisation of the materials
         // catalogue. Absent in a backup ≤54: zero rows, never an error.
         $canonical['record_material_preferences'] = app(ValidateRecordPhaseOneRows::class)->preferences($decoded['record_material_preferences'] ?? []);
+
+        // Schema v57 — «Advertência (G2) associada aos factos». Only the shape here; whether a link
+        // is written is decided when both records are written (WritePedagogicalRecords).
+        $canonical['evidence_record_consequences'] = app(ValidateRecordPhaseOneRows::class)->consequences($decoded['evidence_record_consequences'] ?? []);
 
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.

@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Evidence\LinkWarningToFacts;
+use App\Actions\Evidence\UnlinkWarningFact;
 use App\Domain\Records\MaterialCatalogue;
 use App\Domain\Records\QuickPhraseLibrary;
 use App\Models\ActivityEvaluation;
@@ -10,6 +12,7 @@ use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordConsequence;
 use App\Models\EvidenceRecordMaterial;
 use App\Models\HomeworkStatus;
 use App\Models\Lesson;
@@ -58,6 +61,12 @@ class EvidenceController extends Controller
     /** How many of the latest records the class logbook lists. */
     public const int RECENT_RECORDS = 10;
 
+    /** What a record row needs, loaded once for the whole list. */
+    protected const array ROW_RELATIONS = ['enrollment.student.identity', 'domain', 'materials', 'consequences', 'motivatingFacts'];
+
+    /** «Associar a registos anteriores»: how many facts one request may link at once. */
+    public const int MAX_LINKED_FACTS = 50;
+
     public function __construct(protected AuditLog $audit, protected RecordFollowupAlerts $followupAlerts) {}
 
     public function show(Request $request, SchoolClass $class, IncidentDescriptionAssistant $assistant): Response
@@ -72,7 +81,7 @@ class EvidenceController extends Controller
         // with filters, page and open case intact.
         $records = EvidenceRecord::query()
             ->forClass($class->id)
-            ->with(['enrollment.student.identity', 'domain', 'materials'])
+            ->with(self::ROW_RELATIONS)
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
             ->limit(self::RECENT_RECORDS)
@@ -83,7 +92,7 @@ class EvidenceController extends Controller
         // page, a stale bookmark) is said so — never a 404 after a delete.
         $editingUlid = $request->query('registo');
         $editing = is_string($editingUlid)
-            ? EvidenceRecord::query()->forClass($class->id)->where('ulid', $editingUlid)->with(['enrollment.student.identity', 'domain', 'materials'])->first()
+            ? EvidenceRecord::query()->forClass($class->id)->where('ulid', $editingUlid)->with(self::ROW_RELATIONS)->first()
             : null;
 
         // Para onde «voltar» leva: à consulta de registos (com os filtros) ou à
@@ -137,7 +146,11 @@ class EvidenceController extends Controller
                 'group' => $kind->group()->value,
                 'group_label' => $kind->group()->label(),
                 'description_optional' => $kind->descriptionOptionalOnEntry(),
+                // «☐ Aplicar advertência (G2)» — só nos factos que a podem motivar (no TPC, só com
+                // «não realizado» ou «parcialmente realizado»: `warningHomeworkStatuses`).
+                'warning_eligible' => $kind === EvidenceKind::Homework || EvidenceRecord::kindCanMotivateWarning($kind, null),
             ]),
+            'warningHomeworkStatuses' => [HomeworkStatus::NotDone->value, HomeworkStatus::PartiallyDone->value],
             'severities' => collect(DisciplinarySeverity::cases())->map(fn (DisciplinarySeverity $severity) => ['value' => $severity->value, 'label' => $severity->label()]),
             // Fase 1: o catálogo de materiais efetivo deste professor (nesta organização), as frases
             // rápidas por tipo e os motivos do equipamento indisponível.
@@ -183,7 +196,9 @@ class EvidenceController extends Controller
             'enrollment_id' => $record->enrollment_id,
             'domain_id' => $record->domain_id,
             'disciplinary_severity' => $record->disciplinary_severity?->value,
-            'disciplinary_severity_label' => $record->disciplinary_severity?->label(),
+            'disciplinary_severity_label' => $record->severityLabel(),
+            'warning_eligible' => $record->isWarningEligibleFact(),
+            'consequence' => $this->consequenceOf($record),
             'homework_status' => $record->homework_status?->value,
             'participation_level' => $record->participation_level?->value,
             'activity_evaluation' => $record->activity_evaluation?->value,
@@ -200,6 +215,33 @@ class EvidenceController extends Controller
             'domain' => $record->domain?->name,
             'occurred_at' => $record->occurred_at->toIso8601String(),
         ];
+    }
+
+    /**
+     * A advertência e os factos que a motivaram, como a lista os mostra — só ulids, rótulos e datas
+     * (o nome do aluno já está na linha). Num facto: a advertência que motivou. Numa advertência:
+     * os seus factos, por data; sem nenhum, é uma advertência autónoma («Advertência sem registos
+     * associados»). Só registos vivos dos dois lados.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function consequenceOf(EvidenceRecord $record): ?array
+    {
+        if ($record->isWarning()) {
+            return [
+                'role' => 'warning',
+                'facts' => $record->motivatingFacts->map(fn (EvidenceRecord $fact): array => [
+                    'ulid' => $fact->ulid,
+                    'kind' => $fact->kind->value,
+                    'kind_label' => $fact->kind->label(),
+                    'occurred_at' => $fact->occurred_at->toIso8601String(),
+                ])->values()->all(),
+            ];
+        }
+
+        $warning = $record->consequences->first();
+
+        return $warning === null ? null : ['role' => 'fact', 'warning_ulid' => $warning->ulid];
     }
 
     /**
@@ -236,6 +278,8 @@ class EvidenceController extends Controller
             'submission_expected' => ['nullable', 'string', 'max:40'],
             // Recriar um registo eliminado é sempre uma escolha à parte, nunca uma consequência.
             'recreate_removed' => ['nullable', 'boolean'],
+            // «☐ Aplicar advertência (G2)», desmarcada por omissão: nunca automática.
+            'apply_warning' => ['nullable', 'boolean'],
         ]), $this->dateMessages());
 
         $targets = $validated['enrollment_ids'] === []
@@ -253,6 +297,14 @@ class EvidenceController extends Controller
             'enrollment_ids' => array_values(array_diff($validated['enrollment_ids'], $alreadySaved)),
         ], isNew: true);
 
+        // G2: a advertência aplica-se a cada facto que ESTE pedido cria (nunca a um reconhecido
+        // de uma tentativa anterior, nem a um corrigido). Recusada antes de gravar o que quer que seja.
+        $applyWarning = (bool) ($validated['apply_warning'] ?? false);
+
+        if ($applyWarning) {
+            $this->guardWarningOnEntry($class, $validated);
+        }
+
         $attributes = $this->submissionAttributes($validated);
         // Fase 1: os materiais da situação vivem noutra tabela, mas contam como um campo do registo.
         $materials = $this->materialsOf($validated);
@@ -267,10 +319,12 @@ class EvidenceController extends Controller
         $corrected = [];
         /** @var list<EvidenceRecord> $recognised */
         $recognised = [];
+        /** @var list<EvidenceRecord> $warnings */
+        $warnings = [];
         $tally = ['removed' => 0, 'unchanged' => 0, 'superseded' => 0, 'left' => 0, 'outside' => 0, 'moved' => 0];
         $hadConflict = false;
 
-        $followup = DB::transaction(function () use ($class, $validated, $targets, $key, $resolution, $recreate, $expected, $attributes, $materials, $materialKeys, &$created, &$corrected, &$recognised, &$tally, &$hadConflict): RecordFollowupOutcome {
+        $followup = DB::transaction(function () use ($class, $validated, $targets, $key, $resolution, $recreate, $expected, $attributes, $materials, $materialKeys, $applyWarning, &$created, &$corrected, &$recognised, &$warnings, &$tally, &$hadConflict): RecordFollowupOutcome {
             // Serialises saves on this class: the follow-up's «before» count belongs with the
             // write it is compared against, AND two requests with the same key (double tap)
             // run one after the other, so the second one sees what the first one wrote.
@@ -450,6 +504,10 @@ class EvidenceController extends Controller
                 ]);
                 $this->syncMaterials($record, $materials);
                 $created[] = $record;
+
+                if ($applyWarning) {
+                    $warnings[] = $this->applyWarningTo($record);
+                }
             }
 
             // A auditoria vai na mesma transação: um registo nunca existe sem o seu evento.
@@ -460,7 +518,7 @@ class EvidenceController extends Controller
                     $class,
                     $this->user(),
                     count($created) === 1 ? 'Registo criado.' : count($created).' registos criados.',
-                    ['class_id' => $class->id, 'kind' => $attributes['kind'], 'count' => count($created), 'enrollment_ids' => array_map(fn (EvidenceRecord $record): ?int => $record->enrollment_id, $created)],
+                    ['class_id' => $class->id, 'kind' => $attributes['kind'], 'count' => count($created), 'enrollment_ids' => array_map(fn (EvidenceRecord $record): ?int => $record->enrollment_id, $created), 'warnings' => count($warnings)],
                 );
             }
 
@@ -493,6 +551,11 @@ class EvidenceController extends Controller
             $sentences[] = count($created) === 1
                 ? __('Registo guardado.')
                 : __(':count registos guardados.', ['count' => count($created)]);
+        }
+
+        // Sem nomes (Q11). Uma advertência por aluno.
+        if ($warnings !== []) {
+            $sentences[] = count($warnings) === 1 ? __('Advertência aplicada.') : __('Advertência aplicada a cada aluno.');
         }
 
         if ($recognised !== []) {
@@ -528,10 +591,18 @@ class EvidenceController extends Controller
 
         // Desfazer só o que este pedido criou. Num reenvio simples (o professor nunca viu o
         // botão), também o reconhecido — mas só dentro do prazo em que o servidor o aceita.
-        $undoable = $created;
+        // «Desfazer» desfaz as duas coisas: o facto e a advertência (a ligação vai com elas).
+        $undoable = [...$created, ...$warnings];
 
         if ($undoable === [] && $corrected === [] && ! $hadConflict && $tally['outside'] === 0 && $tally['moved'] === 0) {
             $undoable = array_values(array_filter($recognised, fn (EvidenceRecord $record): bool => $record->created_at?->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)) === true));
+
+            // G2: a advertência que a tentativa anterior aplicou a esses factos desfaz-se com eles.
+            foreach ($undoable as $fact) {
+                foreach ($fact->consequences as $warning) {
+                    $undoable[] = $warning;
+                }
+            }
         }
 
         $this->flashWithFollowup(implode(' ', $sentences), $followup, undo: $undoable === [] ? null : [
@@ -562,7 +633,8 @@ class EvidenceController extends Controller
         Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
-            'records' => ['required', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
+            // Um facto e a sua advertência por aluno: o dobro do teto de alunos.
+            'records' => ['required', 'array', 'max:'.(2 * self::MAX_STUDENTS_PER_SAVE)],
             'records.*' => ['string', 'max:32'],
         ]);
 
@@ -606,6 +678,170 @@ class EvidenceController extends Controller
     }
 
     /**
+     * «☐ Aplicar advertência (G2)» só num facto que a pode motivar, de alunos, numa turma escolar.
+     * Recusado ANTES de gravar o que quer que seja.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function guardWarningOnEntry(SchoolClass $class, array $validated): void
+    {
+        if (! LinkWarningToFacts::schoolClasses()->whereKey($class->getKey())->exists()) {
+            abort(404);
+        }
+
+        $kind = EvidenceKind::from($validated['kind']);
+
+        if ($kind === EvidenceKind::EquipmentUnavailable) {
+            throw ValidationException::withMessages(['apply_warning' => __('O equipamento indisponível não é imputável ao aluno e não pode motivar uma advertência.')]);
+        }
+
+        if (! EvidenceRecord::kindCanMotivateWarning($kind, HomeworkStatus::tryFrom((string) ($validated['homework_status'] ?? '')))) {
+            throw ValidationException::withMessages(['apply_warning' => __('A advertência só se aplica a atrasos, faltas de material, TPC não realizados ou parcialmente realizados e observações comportamentais.')]);
+        }
+
+        if ($validated['enrollment_ids'] === []) {
+            throw ValidationException::withMessages(['apply_warning' => __('A advertência aplica-se a um aluno: escolha pelo menos um.')]);
+        }
+    }
+
+    /**
+     * A advertência que o professor decidiu aplicar ao registar o facto, na mesma transação: uma
+     * ocorrência disciplinar G2 do mesmo aluno, na mesma data, com o esquema novo, e a ligação.
+     * A descrição é facultativa SÓ aqui — o facto já diz o que aconteceu; a ocorrência formal do
+     * formulário continua a pedi-la.
+     */
+    protected function applyWarningTo(EvidenceRecord $fact): EvidenceRecord
+    {
+        $warning = EvidenceRecord::create([
+            'class_id' => $fact->class_id,
+            'lesson_id' => $fact->lesson_id,
+            'enrollment_id' => $fact->enrollment_id,
+            'occurred_at' => $fact->occurred_at,
+            'kind' => EvidenceKind::Incident->value,
+            'disciplinary_severity' => DisciplinarySeverity::Grade2->value,
+            'severity_scheme' => DisciplinarySeverity::CURRENT_SCHEME,
+            'description' => '',
+            'created_by' => $this->user()->getKey(),
+        ]);
+
+        // The same server rules as a later link (same student, class, organization; eligible
+        // fact; no other warning) — by construction here, checked anyway.
+        app(LinkWarningToFacts::class)($warning, [$fact], $this->user(), audited: false);
+
+        return $warning;
+    }
+
+    /**
+     * «Associar a registos anteriores»: os factos elegíveis do mesmo aluno e da mesma turma, até à
+     * data da advertência, por data. Os que já têm OUTRA advertência vêm assinalados e não se
+     * podem escolher; nenhum vem pré-marcado (nunca presumir).
+     */
+    public function warningFacts(EvidenceRecord $record, LinkWarningToFacts $link): JsonResponse
+    {
+        $class = $link->schoolClassOf($record);
+        Gate::authorize('writeRecords', $class);
+
+        if (! $record->isWarning() || $record->enrollment_id === null) {
+            throw ValidationException::withMessages(['facts' => __('Só uma advertência (G2) de um aluno pode ser associada a registos.')]);
+        }
+
+        $facts = EvidenceRecord::query()
+            ->forClass($class->id)
+            ->where('enrollment_id', $record->enrollment_id)
+            ->whereKeyNot($record->getKey())
+            ->where('occurred_at', '<=', $record->occurred_at->copy()->endOfDay())
+            ->with('consequences')
+            ->orderBy('occurred_at')
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (EvidenceRecord $fact): bool => $fact->isWarningEligibleFact());
+
+        return response()->json([
+            'warning' => ['ulid' => $record->ulid, 'occurred_at' => $record->occurred_at->toIso8601String()],
+            'facts' => $facts->map(function (EvidenceRecord $fact) use ($record): array {
+                $warning = $fact->consequences->first();
+
+                return [
+                    'ulid' => $fact->ulid,
+                    'kind' => $fact->kind->value,
+                    'kind_label' => $fact->kind->label(),
+                    'detail_label' => $this->detailLabel($fact),
+                    'occurred_at' => $fact->occurred_at->toIso8601String(),
+                    'linked' => $warning !== null && $warning->is($record),
+                    'linked_elsewhere' => $warning !== null && ! $warning->is($record),
+                    // Nada vem marcado: nunca presumir o que o professor quer associar (protótipo de 23/12).
+                    'preselected' => false,
+                ];
+            })->values()->all(),
+        ]);
+    }
+
+    public function linkWarningFacts(Request $request, EvidenceRecord $record, LinkWarningToFacts $link): RedirectResponse
+    {
+        $validated = $request->validate([
+            'facts' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINKED_FACTS],
+            'facts.*' => ['string', 'distinct', 'max:32'],
+        ]);
+
+        // Pelo escopo da organização: o ulid de outra organização não existe aqui (404). Os
+        // eliminados encontram-se para a recusa dizer porquê.
+        $facts = EvidenceRecord::withTrashed()->whereIn('ulid', $validated['facts'])->get();
+
+        if ($facts->count() !== count($validated['facts'])) {
+            abort(404);
+        }
+
+        $created = $link($record, $facts, $this->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $created === 0
+            ? __('Estes registos já estavam associados a esta advertência.')
+            : __('Advertência associada.')]);
+
+        return back();
+    }
+
+    public function unlinkWarningFact(EvidenceRecord $record, EvidenceRecord $fact, UnlinkWarningFact $unlink): RedirectResponse
+    {
+        $unlink($record, $fact, $this->user());
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Registo retirado da advertência.')]);
+
+        return back();
+    }
+
+    /**
+     * Uma ligação advertência ↔ facto prende os dois registos ao que a tornou válida (condição 5):
+     * um facto associado não muda para um tipo que não pode motivar uma advertência (o equipamento
+     * indisponível incluído) nem para outro aluno; uma advertência associada continua uma
+     * advertência do mesmo aluno. Recusado ANTES de gravar.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function guardWarningLinks(EvidenceRecord $record, array $validated): void
+    {
+        $kind = EvidenceKind::from($validated['kind']);
+        $enrollmentId = isset($validated['enrollment_id']) ? (int) $validated['enrollment_id'] : null;
+        $sameStudent = $enrollmentId !== null && $enrollmentId === (int) $record->enrollment_id;
+
+        $isLinkedFact = EvidenceRecordConsequence::query()->live()->where('fact_record_id', $record->getKey())->exists();
+
+        if ($isLinkedFact && ! EvidenceRecord::kindCanMotivateWarning($kind, HomeworkStatus::tryFrom((string) ($validated['homework_status'] ?? '')))) {
+            throw ValidationException::withMessages(['kind' => __('Este registo está associado a uma advertência. Retire a associação antes de mudar o tipo.')]);
+        }
+
+        if ($isLinkedFact && ! $sameStudent) {
+            throw ValidationException::withMessages(['enrollment_id' => __('Este registo está associado a uma advertência. Retire a associação antes de mudar o aluno.')]);
+        }
+
+        $isLinkedWarning = EvidenceRecordConsequence::query()->live()->where('consequence_record_id', $record->getKey())->exists();
+        $staysWarning = $kind === EvidenceKind::Incident && ($validated['disciplinary_severity'] ?? null) === DisciplinarySeverity::Grade2->value;
+
+        if ($isLinkedWarning && (! $staysWarning || ! $sameStudent)) {
+            throw ValidationException::withMessages(['kind' => __('Esta advertência está associada a registos. Retire as associações antes de mudar o tipo, a gravidade ou o aluno.')]);
+        }
+    }
+
+    /**
      * O que a submissão grava em cada registo, além da identidade (turma, aluno, autor, chave).
      * É ESTA lista que se compara num reenvio: um campo novo do registo tem de entrar aqui e em
      * submissionFieldLabels() — RecordSubmissionReconciliationTest falha se ficar de fora.
@@ -625,6 +861,8 @@ class EvidenceController extends Controller
             'description' => $this->descriptionOf($validated, $phrases),
             'occurred_at' => $validated['occurred_at'],
             'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
+            // G2: every incident written from this version on reads with the new scheme.
+            'severity_scheme' => $validated['kind'] === EvidenceKind::Incident->value ? DisciplinarySeverity::CURRENT_SCHEME : null,
             'homework_status' => $validated['homework_status'] ?? null,
             'participation_level' => $validated['participation_level'] ?? null,
             'activity_evaluation' => $validated['activity_evaluation'] ?? null,
@@ -646,6 +884,7 @@ class EvidenceController extends Controller
             'description' => __('descrição'),
             'occurred_at' => __('data'),
             'disciplinary_severity' => __('gravidade'),
+            'severity_scheme' => __('gravidade'),
             'homework_status' => __('situação'),
             'participation_level' => __('participação'),
             'activity_evaluation' => __('avaliação'),
@@ -1249,6 +1488,7 @@ class EvidenceController extends Controller
         $validated = $request->validate($this->rulesFor($request, $class, $record, checkFuture: ! $dateUnchanged), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);
+        $this->guardWarningLinks($record, $validated);
 
         $followup = DB::transaction(function () use ($class, $record, $validated): RecordFollowupOutcome {
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
@@ -1280,6 +1520,12 @@ class EvidenceController extends Controller
                 'occurred_at' => $validated['occurred_at'],
                 'kind' => $validated['kind'],
                 'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
+                // An edit keeps the scheme the occurrence was written under (a G2 of before
+                // 2026-12 keeps its historical label); a record that only now becomes an
+                // occurrence is written under the current one.
+                'severity_scheme' => $kind !== EvidenceKind::Incident
+                    ? null
+                    : ($record->kind === EvidenceKind::Incident ? $record->severity_scheme : DisciplinarySeverity::CURRENT_SCHEME),
                 'homework_status' => $validated['homework_status'] ?? null,
                 'participation_level' => $validated['participation_level'] ?? null,
                 'activity_evaluation' => $validated['activity_evaluation'] ?? null,

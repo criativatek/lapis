@@ -377,7 +377,7 @@ class RecordConsultationController extends Controller
                     'kind' => $record->kind->value,
                     'kind_label' => $record->kind->label(),
                     'detail_label' => EvidenceRecordLabels::detail($record),
-                    'severity_label' => $record->disciplinary_severity?->label(),
+                    'severity_label' => $record->severityLabel(),
                     'student' => $record->enrollment === null ? null : [
                         'number' => $record->enrollment->class_number,
                         'name' => optional($record->enrollment->student->identity)->display_name ?? __('(sem identidade)'),

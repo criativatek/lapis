@@ -22,13 +22,23 @@ use Illuminate\Support\Facades\Schema;
  *    rótulo do momento do registo, para o histórico não mudar quando o catálogo mudar.
  * 5. `record_material_preferences`: a personalização do catálogo por professor, DENTRO de uma
  *    organização (a chave única nunca atravessa organizações).
+ * 6. ADVERTÊNCIA (G2) ASSOCIADA AOS FACTOS (desenho técnico da advertência, §1.2–§1.3):
+ *    `evidence_records.severity_scheme` (nulo = esquema de 2026-08, o G2 lê-se «Advertência /
+ *    Falta de material (G2)»; '2026-12' = «Advertência (G2)») e a tabela
+ *    `evidence_record_consequences`, que liga UMA advertência (incident g2) a um ou vários factos
+ *    (atraso, falta de material, TPC não/parcialmente realizado, observação comportamental). Só
+ *    ids e autor — nenhum texto. Cada facto liga-se a uma advertência no máximo
+ *    (`UNIQUE fact_record_id`); a ligação apaga-se FISICAMENTE quando um dos dois registos é
+ *    eliminado (EvidenceRecord::deleting), e por isso nunca ressuscita num restauro. Sem migração
+ *    de dados: os G2 antigos ficam com o esquema nulo — a leitura histórica.
  *
  * ADITIVA: colunas nulas e tabelas novas, nenhuma linha existente é reescrita. Os CHECK só
  * existem em MySQL/MariaDB (como os originais; o SQLite dos testes nunca os teve).
  *
  * A REVERSÃO RECUSA-SE quando há dados que só esta migração sabe guardar — um registo com um
- * dos tipos novos, um TPC «não aplicável», um motivo, frases, uma aula associada, um material
- * ou uma preferência. Sem isso, repõe exatamente o que havia.
+ * dos tipos novos, um TPC «não aplicável», um motivo, frases, uma aula associada, um material,
+ * uma preferência, um esquema de rótulos preenchido ou uma advertência associada. Sem isso,
+ * repõe exatamente o que havia.
  */
 return new class extends Migration
 {
@@ -49,6 +59,8 @@ return new class extends Migration
     private const string REASON_CHECK = 'evidence_unavailability_reason_check';
 
     private const string REASON_EXPRESSION = "unavailability_reason IN ('broken','not_assigned','technical','other')";
+
+    private const string CONSEQUENCES = 'evidence_record_consequences';
 
     /** @var list<string> */
     private const array NEW_KINDS = ['behaviour_observation', 'engagement', 'equipment_unavailable'];
@@ -100,6 +112,32 @@ return new class extends Migration
             });
         }
 
+        if (! Schema::hasColumn(self::TABLE, 'severity_scheme')) {
+            Schema::table(self::TABLE, function (Blueprint $table): void {
+                // Nulo = a leitura histórica (2026-08). Nunca inferido: só os registos novos o têm.
+                $table->string('severity_scheme', 10)->nullable()->after('disciplinary_severity');
+            });
+        }
+
+        if (! Schema::hasTable(self::CONSEQUENCES)) {
+            Schema::create(self::CONSEQUENCES, function (Blueprint $table): void {
+                $table->id();
+                $table->foreignId('organization_id')->constrained()->restrictOnDelete();
+                // A advertência (incident g2) e o facto que a motivou. Apagar um registo
+                // definitivamente (fim de conta, cascata da inscrição) apaga a ligação.
+                $table->foreignId('consequence_record_id')->constrained('evidence_records', 'id', 'evidence_record_consequences_consequence_fk')->cascadeOnDelete();
+                $table->foreignId('fact_record_id')->constrained('evidence_records', 'id', 'evidence_record_consequences_fact_fk')->cascadeOnDelete();
+                // Como em evidence_records: o autor nunca desaparece por baixo de uma ligação.
+                $table->foreignId('created_by')->constrained('users', 'id', 'evidence_record_consequences_author_fk')->restrictOnDelete();
+                $table->timestamps();
+
+                // Um facto motiva uma advertência no máximo; a mesma ligação nunca se repete.
+                $table->unique('fact_record_id', 'evidence_record_consequences_fact_unique');
+                $table->unique(['consequence_record_id', 'fact_record_id'], 'evidence_record_consequences_pair_unique');
+                $table->index('organization_id', 'evidence_record_consequences_org_idx');
+            });
+        }
+
         if ($this->checksApply()) {
             $this->replaceCheck(self::KIND_CHECK, self::KIND_NEW);
             $this->replaceCheck(self::HOMEWORK_CHECK, self::HOMEWORK_NEW);
@@ -117,8 +155,15 @@ return new class extends Migration
             $this->replaceCheck(self::KIND_CHECK, self::KIND_OLD);
         }
 
+        Schema::dropIfExists(self::CONSEQUENCES);
         Schema::dropIfExists('record_material_preferences');
         Schema::dropIfExists('evidence_record_materials');
+
+        if (Schema::hasColumn(self::TABLE, 'severity_scheme')) {
+            Schema::table(self::TABLE, function (Blueprint $table): void {
+                $table->dropColumn('severity_scheme');
+            });
+        }
 
         if (Schema::hasColumn(self::TABLE, 'unavailability_reason')) {
             Schema::table(self::TABLE, function (Blueprint $table): void {
@@ -160,6 +205,14 @@ return new class extends Migration
 
         if (Schema::hasTable('record_material_preferences') && DB::table('record_material_preferences')->exists()) {
             $reasons[] = 'preferências de materiais dos professores';
+        }
+
+        if (Schema::hasColumn(self::TABLE, 'severity_scheme') && DB::table(self::TABLE)->whereNotNull('severity_scheme')->exists()) {
+            $reasons[] = 'ocorrências com o esquema de rótulos novo («Advertência (G2)»)';
+        }
+
+        if (Schema::hasTable(self::CONSEQUENCES) && DB::table(self::CONSEQUENCES)->exists()) {
+            $reasons[] = 'advertências associadas a registos';
         }
 
         if ($reasons !== []) {

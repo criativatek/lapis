@@ -17,8 +17,12 @@ namespace App\Support\Import\Backup;
  * their record and are written only with a record written as new: an existing, deleted or invalid record
  * never receives materials from the file. It also adds the `record_material_preferences` collection (the
  * exporter's own customisation of the materials catalogue in the exported organization), written for the
- * account that confirms and only where it has no choice of its own yet. Absent in a backup ≤56 ⇒ null, no
- * materials and no preferences.
+ * account that confirms and only where it has no choice of its own yet. The same increment adds `severity_scheme`
+ * to each `evidence_records` row (null = the historical G2 label, '2026-12' = «Advertência (G2)») and the
+ * `evidence_record_consequences` collection (`consequence_ulid`, `fact_ulid`, `created_by_email`: a warning G2 and
+ * the fact that motivated it), written only between two records the same restore writes as new and valid — any
+ * other link is dropped and counted in the summary. Absent in a backup ≤56 ⇒ null, no materials, no preferences
+ * and no links.
  * Earlier code refuses a v57 backup (unsupported newer) — it would read the new kinds as unknown and drop the
  * records.
  *
