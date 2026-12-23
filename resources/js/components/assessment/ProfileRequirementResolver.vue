@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     currentPath,
@@ -140,17 +147,54 @@ watch(
     { immediate: true },
 );
 
-const chosenName = computed(
-    () =>
-        current.value?.profiles.find(
-            (profile) => profile.version_id === chosenVersionId.value,
-        )?.name ?? '',
+const chosenProfile = computed(() =>
+    current.value?.profiles.find(
+        (profile) => profile.version_id === chosenVersionId.value,
+    ),
 );
+const chosenName = computed(() => chosenProfile.value?.name ?? '');
 
 const associating = ref(false);
 const associateError = ref<string | null>(null);
 
+// B2: um perfil de outro ano de escolaridade (não ano letivo) pode servir —
+// pede-se só uma escolha explícita antes de associar.
+const confirmingGradeLevel = ref(false);
+const gradeLevelPanel = ref<HTMLElement | null>(null);
+const gradeLevelMessage = computed(() => {
+    const profile = chosenProfile.value;
+    const gradeLevel = current.value?.class.grade_level ?? '';
+
+    return profile
+        ? `O perfil «${profile.name}» está definido para o ${profile.grade_levels_label ?? ''} ano de escolaridade, e esta turma é do ${gradeLevel} ano. Pode usá-lo na mesma, se for essa a intenção.`
+        : '';
+});
+
+watch(chosenVersionId, () => {
+    confirmingGradeLevel.value = false;
+});
+
+// B3: entretanto, outro separador (ou outra pessoa) associou um perfil. Nada
+// mudou no servidor; o professor fica a saber e decide.
+const conflict = ref<string | null>(null);
+const conflictPanel = ref<HTMLElement | null>(null);
+
 function associate(): void {
+    if (!current.value || chosenVersionId.value === null || associating.value) {
+        return;
+    }
+
+    if (chosenProfile.value?.grade_level_mismatch) {
+        confirmingGradeLevel.value = true;
+        void nextTick(() => gradeLevelPanel.value?.focus());
+
+        return;
+    }
+
+    send(false);
+}
+
+function send(gradeLevelConfirmed: boolean): void {
     const requirement = current.value;
 
     if (!requirement || chosenVersionId.value === null || associating.value) {
@@ -160,18 +204,52 @@ function associate(): void {
     associating.value = true;
     associateError.value = null;
 
-    // preserveState: o formulário do elemento continua tal como está — só os
-    // domínios (que agora existem) chegam com a página recarregada.
+    // preserveState: o formulário do elemento continua tal como está.
+    // only: ['errors']: se o servidor recusar (perfil associado entretanto),
+    // a página fica como estava — com este aviso e o que já foi escrito —
+    // em vez de recarregar já com o outro perfil. Só depois de associar se
+    // recarrega tudo, e os domínios (que agora existem) chegam.
     router.put(
         requirement.associate_url,
-        { assessment_profile_version_id: chosenVersionId.value },
+        {
+            assessment_profile_version_id: chosenVersionId.value,
+            expected_profile_version:
+                requirement.current_profile?.version_ulid ?? null,
+            grade_level_confirmed: gradeLevelConfirmed,
+        },
         {
             preserveState: true,
             preserveScroll: true,
+            only: ['errors'],
+            onSuccess: (page) => {
+                confirmingGradeLevel.value = false;
+
+                // Uma turma com classificações vai para a migração auditável.
+                if (page.url.includes('/profile-migration')) {
+                    return;
+                }
+
+                router.reload();
+            },
             onError: (errors) => {
+                const received = errors as Record<string, string | undefined>;
+
+                if (received.expected_profile_version) {
+                    confirmingGradeLevel.value = false;
+                    conflict.value = received.expected_profile_version;
+                    void nextTick(() => conflictPanel.value?.focus());
+
+                    return;
+                }
+
+                if (received.grade_level_confirmed) {
+                    confirmingGradeLevel.value = true;
+
+                    return;
+                }
+
                 associateError.value =
-                    (errors as Record<string, string | undefined>)
-                        .assessment_profile_version_id ??
+                    received.assessment_profile_version_id ??
                     'Não foi possível associar o perfil. Tente de novo.';
             },
             onFinish: () => {
@@ -179,6 +257,16 @@ function associate(): void {
             },
         },
     );
+}
+
+// Manter o perfil que a turma já tem: a página recarrega com ele, e o
+// formulário (preserveState) fica com o que já foi escrito.
+function keepCurrentProfile(): void {
+    router.reload({
+        onSuccess: () => {
+            conflict.value = null;
+        },
+    });
 }
 
 // O rascunho não pôde ser guardado (sessionStorage cheio ou bloqueado): diz-se,
@@ -256,9 +344,13 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
     >
         <div class="space-y-1">
             <h2 id="profile-requirement-title" class="text-sm font-semibold">
-                {{ label }} ainda não tem perfil de avaliação
+                {{
+                    conflict
+                        ? `${label} já tem perfil de avaliação`
+                        : `${label} ainda não tem perfil de avaliação`
+                }}
             </h2>
-            <p class="text-sm text-muted-foreground">
+            <p v-if="!conflict" class="text-sm text-muted-foreground">
                 Os domínios vêm do perfil de avaliação: é ele que diz o que
                 conta e quanto pesa cada domínio. Sem perfil, {{ consequence }}.
                 <template v-if="preservesInput && hasAction">
@@ -285,6 +377,40 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                 Abrir a turma para associar um perfil
             </Link>
         </p>
+
+        <!-- B3: associado entretanto noutro separador. Nada mudou aqui. -->
+        <div
+            v-else-if="conflict && current"
+            ref="conflictPanel"
+            tabindex="-1"
+            data-test="profile-requirement-conflict"
+            class="space-y-2 focus:outline-none"
+        >
+            <p role="alert" class="text-sm font-medium">
+                {{ conflict }}
+                <template v-if="preservesInput">
+                    O que já escreveu aqui continua igual.</template
+                >
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    data-test="profile-requirement-keep"
+                    @click="keepCurrentProfile"
+                >
+                    Manter o perfil atual e continuar
+                </Button>
+                <Button
+                    v-if="current.can_associate"
+                    type="button"
+                    variant="outline"
+                    data-test="profile-requirement-replace"
+                    @click="leaveFor(`/classes/${current.class.ulid}`)"
+                >
+                    Substituir o perfil na página da turma
+                </Button>
+            </div>
+        </div>
 
         <p
             v-else-if="current?.archived"
@@ -321,7 +447,41 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                             </option>
                         </select>
                     </div>
-                    <div class="flex flex-wrap items-center gap-2">
+                    <div
+                        v-if="confirmingGradeLevel"
+                        ref="gradeLevelPanel"
+                        tabindex="-1"
+                        data-test="profile-requirement-grade-level"
+                        class="space-y-2 focus:outline-none"
+                    >
+                        <p role="alert" class="text-sm font-medium">
+                            {{ gradeLevelMessage }}
+                        </p>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                type="button"
+                                data-test="profile-requirement-grade-level-confirm"
+                                :disabled="associating"
+                                @click="send(true)"
+                            >
+                                {{
+                                    associating
+                                        ? 'A associar…'
+                                        : `Associar «${chosenName}» na mesma e continuar`
+                                }}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                data-test="profile-requirement-grade-level-cancel"
+                                :disabled="associating"
+                                @click="confirmingGradeLevel = false"
+                            >
+                                Não associar
+                            </Button>
+                        </div>
+                    </div>
+                    <div v-else class="flex flex-wrap items-center gap-2">
                         <Button
                             type="button"
                             data-test="profile-requirement-associate"

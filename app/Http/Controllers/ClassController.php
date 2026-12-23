@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Classes\ArchiveSchoolClass;
+use App\Actions\Classes\GuardProfileAssociation;
 use App\Http\Requests\ClassRequest;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
@@ -650,22 +651,51 @@ class ClassController extends Controller
      * off the class, §10.2 requires this to become an explicit migration with an
      * impact preview, recorded in class_profile_migrations — hence the guard.
      */
-    public function updateProfile(Request $request, SchoolClass $class): RedirectResponse
+    public function updateProfile(Request $request, SchoolClass $class, GuardProfileAssociation $guard): RedirectResponse
     {
         Gate::authorize('applyProfileVersion', $class);
 
         $data = $request->validate([
             'assessment_profile_version_id' => ['required', new BelongsToCurrentOrganization(AssessmentProfileVersion::class)],
+            // F1 (B3, B2): o perfil que o ecrã viu na turma (nulo = nenhum) e a
+            // escolha explícita de um perfil de outro ano de escolaridade.
+            'expected_profile_version' => ['nullable', 'string', new BelongsToCurrentOrganization(AssessmentProfileVersion::class, 'ulid')],
+            'grade_level_confirmed' => ['sometimes', 'boolean'],
         ]);
 
         // whereKey()->firstOrFail(), not findOrFail(): findOrFail also accepts an
         // array of ids, so its return type is a model-or-collection union.
         $version = AssessmentProfileVersion::whereKey($data['assessment_profile_version_id'])->firstOrFail();
 
+        // Só quem envia o esperado (o F1) passa pelas guardas; a ficha da turma
+        // continua a mudar de perfil como sempre. A turma fica bloqueada até ao
+        // fim: dois pedidos com o mesmo esperado não ganham os dois (B3).
+        $guarded = $request->exists('expected_profile_version');
+
+        return DB::transaction(function () use ($request, $class, $version, $guard, $guarded, $data): RedirectResponse {
+            $currentVersionId = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->value('assessment_profile_version_id');
+            $class->setAttribute('assessment_profile_version_id', $currentVersionId === null ? null : (int) $currentVersionId);
+            $class->syncOriginalAttribute('assessment_profile_version_id');
+
+            return $this->assignProfileVersion($class, $version, $guarded
+                ? $guard->refusal($class, $class->assessment_profile_version_id, $version, $data['expected_profile_version'] ?? null, $request->boolean('grade_level_confirmed'))
+                : null);
+        });
+    }
+
+    /**
+     * @param  array<string, string>|null  $guardRefusal
+     */
+    protected function assignProfileVersion(SchoolClass $class, AssessmentProfileVersion $version, ?array $guardRefusal): RedirectResponse
+    {
         // A turma que já usa esta versão não muda nada; só uma atribuição NOVA é
         // recusada se a versão está arquivada, ou é de um perfil arquivado.
         if ($version->id === $class->assessment_profile_version_id) {
             return back();
+        }
+
+        if ($guardRefusal !== null) {
+            return back()->withErrors($guardRefusal);
         }
 
         $refusal = $version->assignmentRefusal();

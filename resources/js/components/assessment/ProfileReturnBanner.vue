@@ -123,14 +123,17 @@ const guarantee = computed(() =>
     task.value?.has_draft ? ' — o que escreveu está guardado' : '',
 );
 
-// Pronto a associar num gesto: perfil único, permitido pela policy.
+// Pronto a associar num gesto: perfil único, permitido pela policy. Um perfil
+// de outro ano de escolaridade (B2) não se associa num gesto: volta-se ao
+// formulário, onde se pede a escolha explícita.
 const oneStep = computed(
     () =>
         requirement.value !== null &&
         !requirement.value.has_profile &&
         requirement.value.state === 'compatible' &&
         requirement.value.can_associate &&
-        requirement.value.sole_profile !== null,
+        requirement.value.sole_profile !== null &&
+        requirement.value.sole_profile.grade_level_mismatch !== true,
 );
 
 const ready = computed(
@@ -165,7 +168,12 @@ function associateAndGoBack(): void {
 
     router.put(
         current.associate_url,
-        { assessment_profile_version_id: current.sole_profile.version_id },
+        {
+            assessment_profile_version_id: current.sole_profile.version_id,
+            // B3: o que esta faixa viu; se entretanto mudou, nada muda.
+            expected_profile_version:
+                current.current_profile?.version_ulid ?? null,
+        },
         {
             preserveScroll: true,
             onSuccess: (page) => {
@@ -178,9 +186,11 @@ function associateAndGoBack(): void {
                 router.visit(pending.return_url);
             },
             onError: (errors) => {
+                const received = errors as Record<string, string | undefined>;
+
                 error.value =
-                    (errors as Record<string, string | undefined>)
-                        .assessment_profile_version_id ??
+                    received.expected_profile_version ??
+                    received.assessment_profile_version_id ??
                     'Não foi possível associar o perfil. Tente de novo.';
             },
             onFinish: () => {
