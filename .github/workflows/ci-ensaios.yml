@@ -94,7 +94,8 @@ jobs:
           path: out/
           retention-days: 14
 
-  proposta:
+  proposta-ci:
+    # = job «ci» do tests.yml proposto
     runs-on: ubuntu-latest
     timeout-minutes: 120
     services:
@@ -129,7 +130,45 @@ jobs:
           node-version: '22'
       - name: Setup Application
         run: composer setup
-      - name: Run CI Checks
-        run: composer ci:parallel
+      - name: Run Tests
+        run: composer test:parallel
       - name: Assert migrations roll back cleanly
         run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
+
+  proposta-static:
+    # = job «static» do tests.yml proposto. Corre DEPOIS do proposta-ci só para
+    # não ocupar um terceiro runner; no tests.yml proposto os dois são simultâneos.
+    needs: proposta-ci
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DB_CONNECTION: sqlite
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+    steps:
+      - name: Máquina
+        run: lscpu | grep -E 'Model name|^CPU\(s\)' | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+      - name: Setup Application (sem base de dados)
+        run: |
+          composer install
+          cp .env.example .env
+          php artisan key:generate
+          npm install
+          npm run build
+      - name: Run Static Checks
+        run: composer ci:static

@@ -18,6 +18,46 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # ESLint, vue-tsc, Vitest (que até aqui não corria em nenhum workflow), Pint e
+  # Larastan. Não precisam de MySQL; o build gera as rotas do Wayfinder de que o
+  # vue-tsc e o Vitest dependem.
+  static:
+    runs-on: ubuntu-latest
+
+    env:
+      DB_CONNECTION: sqlite
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Setup Application (sem base de dados)
+        run: |
+          composer install
+          cp .env.example .env
+          php artisan key:generate
+          npm install
+          npm run build
+
+      - name: Run Static Checks
+        run: composer ci:static
+
   ci:
     runs-on: ubuntu-latest
 
@@ -76,12 +116,13 @@ jobs:
       - name: Setup Application
         run: composer setup
 
-      - name: Run CI Checks
-        # Igual ao ci:check, mais o Vitest (que não corria em nenhum workflow) e
-        # o PHPUnit em 4 processos (paratest; cada processo tem a sua base
-        # lapis_testing_test_N). Ensaios emparelhados: mesmos testcases e
-        # mesmos resultados que a execução sequencial.
-        run: composer ci:parallel
+      - name: Run Tests
+        # PHPUnit em 4 processos (paratest; cada processo tem a sua base
+        # lapis_testing_test_N), seguido do grupo «serial» — as classes que
+        # escrevem na raiz do repositório — em sequência. Os ensaios emparelhados
+        # deram os mesmos testcases, com os mesmos resultados, que a execução
+        # sequencial. Os estáticos e o Vitest correm no job «static», em paralelo.
+        run: composer test:parallel
 
       - name: Assert migrations roll back cleanly
         # §30 requires migrations to be reversible or the limitation documented.

@@ -74,15 +74,20 @@
         ],
         "ci:parallel": [
             "Composer\\Config::disableProcessTimeout",
+            "@ci:static",
+            "@test:parallel"
+        ],
+        "ci:static": [
+            "Composer\\Config::disableProcessTimeout",
             "npm run lint:check",
             "npm run types:check",
             "npm run test:unit",
             "@php artisan config:clear --ansi",
             "@lint:check",
-            "@types:check",
-            "@test:parallel"
+            "@types:check"
         ],
         "test:parallel": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi",
             "@php artisan test --parallel --processes=4 --exclude-group=serial",
             "@php artisan test --group=serial"
