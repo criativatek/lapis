@@ -337,4 +337,44 @@ describe('StudentListImport', () => {
             true,
         );
     });
+
+    it('restores the header checkbox when its preview is throttled (429), and locks it while a preview runs', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, preview()))
+            .mockResolvedValueOnce(
+                response(429, { message: 'Too Many Attempts.' }),
+            );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+        const header = () =>
+            wrapper.find('[data-test="student-list-header"]')
+                .element as HTMLInputElement;
+        expect(header().checked).toBe(true);
+
+        let release: (value: unknown) => void = () => {};
+        fetchMock.mockReset();
+        fetchMock.mockReturnValueOnce(
+            new Promise((resolve) => {
+                release = resolve;
+            }),
+        );
+        await wrapper.find('[data-test="student-list-header"]').setValue(false);
+        // Com o pedido em curso, a caixa não se pode usar outra vez (nada de dois pedidos em paralelo).
+        expect(header().disabled).toBe(true);
+
+        release(response(429, { message: 'Too Many Attempts.' }));
+        await flushPromises();
+
+        expect(header().disabled).toBe(false);
+        expect(header().checked).toBe(true);
+        expect(
+            wrapper.find('[data-test="student-list-failure"]').text(),
+        ).toContain('Demasiados pedidos seguidos');
+        expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
+            true,
+        );
+    });
 });

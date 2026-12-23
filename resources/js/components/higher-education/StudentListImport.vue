@@ -363,12 +363,18 @@ async function confirmColumns(): Promise<void> {
 }
 
 async function changeHeader(event: Event): Promise<void> {
-    const checked = (event.target as HTMLInputElement).checked;
-    await changeAndPreview(() => {
+    const box = event.target as HTMLInputElement;
+    const checked = box.checked;
+    const applied = await changeAndPreview(() => {
         firstRowIsHeader.value = checked;
         // Mudar o cabeçalho muda as colunas: as propostas voltam a ser as do servidor.
         confirmedRoles.value = null;
     });
+
+    // A caixa nativa já mudou: desfeita a alteração, o ecrã tem de voltar ao valor anterior.
+    if (!applied) {
+        box.checked = !checked;
+    }
 }
 
 async function decide(
@@ -623,6 +629,7 @@ function columnExample(index: number): string {
                         type="checkbox"
                         class="size-4"
                         :checked="preview.columns.has_header"
+                        :disabled="loading"
                         data-test="student-list-header"
                         @change="changeHeader"
                     />
