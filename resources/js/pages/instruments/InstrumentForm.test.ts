@@ -442,6 +442,80 @@ describe('InstrumentForm import in simple mode', () => {
         expect(items.map((item) => item.criterion_note)).toEqual(['Escrito agora', 'Também da fonte', '']);
     });
 
+    it('keeps a question the teacher wrote in and cleared on purpose before the notes arrived empty', async () => {
+        let release: (reply: Response) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve) => (release = resolve))),
+        );
+        const wrapper = mountWith(withNoteOn(0, 1));
+        await importIt(wrapper);
+        const field = wrapper.findAll('[data-testid="item-criterion-note"]')[0];
+        await field.setValue('Rascunho');
+        await field.setValue('');
+        release(new Response(JSON.stringify({ notes: { 'src-q1': 'Da fonte', 'src-q2': 'Também da fonte' } }), { status: 200 }));
+        await flushPromises();
+
+        const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
+        expect(items.map((item) => item.criterion_note)).toEqual(['', 'Também da fonte', '']);
+    });
+
+    it('does not save while the notes are still being copied, says why, and saves them once they arrive', async () => {
+        let release: (reply: Response) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => new Promise<Response>((resolve) => (release = resolve))),
+        );
+        const wrapper = mountWith(withNoteOn(1));
+        await importIt(wrapper);
+
+        expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain(
+            'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.',
+        );
+        const saveLater = wrapper.findAll('button').find((button) => button.text() === 'Guardar e continuar depois')!;
+        expect(saveLater.attributes('disabled')).toBeDefined();
+        await wrapper.get('form').trigger('submit');
+        expect(inertia.submit).not.toHaveBeenCalled();
+
+        release(new Response(JSON.stringify({ notes: { 'src-q2': 'Audibilidade 5' } }), { status: 200 }));
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
+        await wrapper.get('form').trigger('submit');
+        expect(inertia.submit).toHaveBeenCalledTimes(1);
+        const sent = inertia.payload as { items: { criterion_note: string }[] };
+        expect(sent.items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5', '']);
+    });
+
+    it('gives up on notes that never arrive, says so, and lets the teacher save', async () => {
+        vi.useFakeTimers();
+
+        try {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn(
+                    (_url: string, init: RequestInit) =>
+                        new Promise<Response>((_resolve, reject) => {
+                            init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+                        }),
+                ),
+            );
+            const wrapper = mountWith(withNoteOn(1));
+            await importIt(wrapper);
+            expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(true);
+
+            await vi.advanceTimersByTimeAsync(15_000);
+            await flushPromises();
+
+            expect(wrapper.get('[data-testid="import-note"]').text()).toBe(
+                'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+            );
+            expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('says the notes were not copied when they cannot be read, and keeps the rest of the import', async () => {
         vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
         const wrapper = mountWith(withNoteOn(1));
