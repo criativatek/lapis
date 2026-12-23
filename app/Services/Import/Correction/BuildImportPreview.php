@@ -11,6 +11,7 @@ use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\IssueCode;
 use App\Domain\Import\Correction\IssueSeverity;
 use App\Domain\Import\Correction\OverallResultItem;
+use App\Domain\Import\Correction\OverallSourceScale;
 use App\Models\CorrectionImport;
 use App\Models\Enrollment;
 use App\Models\Instrument;
@@ -558,9 +559,10 @@ class BuildImportPreview
         }
 
         $fromSource = [];
+        $scale = OverallSourceScale::of($grid);
 
         foreach ($grid->students as $student) {
-            $fromSource[$student->sourceKey] = [$student->scorePercent(), $student->answeredNothing()];
+            $fromSource[$student->sourceKey] = [$scale->percentOf($student), $student->answeredNothing()];
         }
 
         return array_map(function (array $student) use ($fromSource, $possible): array {
@@ -680,6 +682,37 @@ class BuildImportPreview
     {
         $issues = [];
         $overall = $mapping->importsOverallResult();
+
+        // Points out of a maximum the file does not state (or states twice,
+        // differently): said here, at once, and it blocks — the confirmation
+        // refuses the same file with the same sentence (§5).
+        $scale = $overall ? OverallSourceScale::of($grid) : null;
+        $refusal = $scale?->refusal();
+
+        if ($refusal !== null) {
+            $issues[] = ImportIssue::make(
+                IssueCode::UnknownSourceScale,
+                $refusal,
+                ['field' => 'result_mode'],
+            )->toArray();
+
+            return $issues;
+        }
+
+        // 40 in the file and 80 % on this screen is right, and should be
+        // explained rather than discovered.
+        $maximum = $scale?->maximum;
+
+        if ($scale !== null && $maximum !== null && $scale->converts()) {
+            $issues[] = ImportIssue::make(
+                IssueCode::ConvertedSourceScale,
+                (string) __('O total desta ficha é de :maximum pontos. O total de cada aluno é convertido em percentagem (por exemplo, :half em :maximum dá 50 %).', [
+                    'maximum' => $this->decimal($maximum),
+                    'half' => $this->decimal(Bc::div($maximum, '2')),
+                ]),
+                ['source_total' => $this->decimal($maximum)],
+            )->toArray();
+        }
 
         // A property of the file, not of the teacher's decisions, so it is worth
         // saying at once rather than at the last step: this export carries no
@@ -876,14 +909,26 @@ class BuildImportPreview
     }
 
     /**
+     * A number as a teacher writes it: «50», «12,5». For sentences only.
+     */
+    protected function decimal(string $value): string
+    {
+        $value = str_contains($value, '.') ? rtrim(rtrim($value, '0'), '.') : $value;
+
+        return str_replace('.', ',', $value);
+    }
+
+    /**
      * Whether the export states a classification for anybody at all. One is
      * enough — a class where only two students sat the test is an ordinary
      * class, not a broken file.
      */
     protected function carriesOverallResults(CanonicalCorrectionGrid $grid): bool
     {
+        $scale = OverallSourceScale::of($grid);
+
         foreach ($grid->students as $student) {
-            if ($student->scorePercent() !== null && ! $student->answeredNothing()) {
+            if ($scale->percentOf($student) !== null && ! $student->answeredNothing()) {
                 return true;
             }
         }

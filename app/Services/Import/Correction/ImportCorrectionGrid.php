@@ -9,6 +9,7 @@ use App\Domain\Import\Correction\CanonicalItem;
 use App\Domain\Import\Correction\GroupResultItem;
 use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\OverallResultItem;
+use App\Domain\Import\Correction\OverallSourceScale;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Models\Instrument;
@@ -308,12 +309,23 @@ class ImportCorrectionGrid
      */
     protected function guardOverall(CanonicalCorrectionGrid $grid, ImportMapping $mapping): void
     {
+        // Points out of a maximum the file does not state, or states in two
+        // contradictory ways: there is no safe percentage to write, and writing
+        // the points as if they were one records a classification the student
+        // did not have. Refused, with the reason — never guessed (§5).
+        $scale = OverallSourceScale::of($grid);
+        $refusal = $scale->refusal();
+
+        if ($refusal !== null) {
+            throw CorrectionImportException::overallScaleUnknown($refusal);
+        }
+
         // Not one student in the file has a classification. Importing would
         // create an instrument with a column nobody is in.
         $withResult = false;
 
         foreach ($grid->students as $student) {
-            if ($student->scorePercent() !== null && ! $student->answeredNothing()) {
+            if ($scale->percentOf($student) !== null && ! $student->answeredNothing()) {
                 $withResult = true;
 
                 break;
@@ -762,6 +774,7 @@ class ImportCorrectionGrid
         [$itemId, $pointsPossible] = $target;
 
         $existing = $this->existingScores($instrument);
+        $scale = OverallSourceScale::of($grid);
         $cells = [];
 
         foreach ($grid->students as $student) {
@@ -771,7 +784,7 @@ class ImportCorrectionGrid
                 continue; // Row the teacher chose to leave out.
             }
 
-            $percent = $student->scorePercent();
+            $percent = $scale->percentOf($student);
 
             if ($percent === null || $student->answeredNothing()) {
                 continue;
@@ -1072,6 +1085,7 @@ class ImportCorrectionGrid
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
     {
         $rows = [];
+        $scale = OverallSourceScale::of($grid);
 
         foreach ($grid->students as $student) {
             $enrollmentId = $mapping->enrollmentFor($student->sourceKey);
@@ -1083,7 +1097,7 @@ class ImportCorrectionGrid
             $rows[] = [
                 'enrollment_id' => $enrollmentId,
                 'source_score' => $student->sourceScore,
-                'source_percent' => $student->scorePercent(),
+                'source_percent' => $scale->percentOf($student),
                 'source_correct' => $student->sourceCorrect,
                 'source_answered' => $student->sourceAnswered,
             ];

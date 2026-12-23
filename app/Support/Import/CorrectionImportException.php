@@ -105,6 +105,16 @@ class CorrectionImportException extends RuntimeException
      * The teacher asked to import a classification the platform never produced.
      * Refusing beats importing a column of dashes as a column of zeros.
      */
+    /**
+     * The file states each student's total in points, and its maximum is not
+     * known with confidence. The sentence comes from OverallSourceScale, which
+     * is the one place that decides it.
+     */
+    public static function overallScaleUnknown(string $reason): self
+    {
+        return new self($reason);
+    }
+
     public static function noOverallResults(): self
     {
         return new self(__('Este ficheiro não traz uma classificação por aluno. Importe o detalhe das perguntas.'));
