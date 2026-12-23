@@ -111,6 +111,12 @@ class GuardedProfileAssociationTest extends TestCase
         return $this->inTenant(fn () => AuditEvent::query()->where('event', 'class.updated')->count());
     }
 
+    /** Todos os registos de auditoria da organização, de qualquer tipo. */
+    private function allAuditCount(): int
+    {
+        return $this->inTenant(fn () => AuditEvent::query()->count());
+    }
+
     private function giveTheClass(AssessmentProfileVersion $version): void
     {
         $this->inTenant(fn () => $this->class->forceFill(['assessment_profile_version_id' => $version->id])->save());
@@ -136,6 +142,7 @@ class GuardedProfileAssociationTest extends TestCase
         $stale = $this->activeProfile('Matemática 7.º');
         $this->giveTheClass($otherTab);
         $auditBefore = $this->auditCount();
+        $allAuditBefore = $this->allAuditCount();
 
         $response = $this->associate(['assessment_profile_version_id' => $stale->id, 'expected_profile_version' => null])
             ->assertSessionHasErrors('expected_profile_version');
@@ -144,6 +151,7 @@ class GuardedProfileAssociationTest extends TestCase
         $response->assertRedirect("/classes/{$this->class->ulid}/instruments/create");
         $this->assertSame($otherTab->id, $this->currentVersionId());
         $this->assertSame($auditBefore, $this->auditCount());
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
     }
 
     #[Test]
