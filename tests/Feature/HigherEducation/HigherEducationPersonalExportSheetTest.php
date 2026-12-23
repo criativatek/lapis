@@ -2,8 +2,12 @@
 
 namespace Tests\Feature\HigherEducation;
 
+use App\Models\AcademicYear;
 use App\Models\DataExport;
+use App\Models\EducationLevel;
 use App\Models\Organization;
+use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -197,6 +201,107 @@ class HigherEducationPersonalExportSheetTest extends TestCase
 
         $this->assertStringNotContainsString('Estudante Fictício 1', $all);
         $this->assertStringNotContainsString('Unidade Fictícia', $all);
+    }
+
+    /**
+     * A mesma pessoa, com a sua área pessoal (já montada por `gradedUnit()`), passa a ser membro de
+     * uma instituição onde abre uma UC do superior e lança notas. O ano e a disciplina são do titular,
+     * como no modelo de acesso.
+     *
+     * @return array{0: Organization, 1: SchoolClass}
+     */
+    private function institutionalUnitFor(User $member): array
+    {
+        $head = User::factory()->create(['name' => 'Responsável Fictícia']);
+        $school = $this->institution($head, [$member]);
+        $this->overrideModule($school, 'higher_education', true);
+        app(Entitlements::class)->flush();
+
+        $this->actAs($head, $school)->post('/superior/anos', ['label' => '2026/2027 Institucional', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31', 'institution_name' => 'Instituição Fictícia'])->assertRedirect()->assertSessionHasNoErrors();
+        $year = $this->inTenant($school, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
+        $this->inTenant($school, fn () => Subject::create(['name' => 'Unidade Institucional', 'code' => 'UI01']));
+        $this->actAs($member, $school)->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Institucional', 'code' => 'UI01', 'label' => 'Turma Institucional'])->assertRedirect()->assertSessionHasNoErrors();
+        $class = $this->inTenant($school, fn () => SchoolClass::query()->where('academic_year_id', $year->id)->sole());
+        $this->actAs($member, $school)->post("/superior/unidades/{$class->ulid}/regime/modelo", ['template' => 'two_exams_minimums_improvement'])->assertSessionHasNoErrors();
+        $this->actAs($member, $school)->post("/superior/unidades/{$class->ulid}/estudantes", ['name' => 'Estudante Institucional Fictício', 'number' => 'I01'])->assertSessionHasNoErrors();
+
+        return [$school, $class];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function heSheetNames(Spreadsheet $workbook): array
+    {
+        return array_values(array_filter($workbook->getSheetNames(), fn (string $name): bool => str_starts_with($name, 'ES ')));
+    }
+
+    private function workbookText(Spreadsheet $workbook): string
+    {
+        $all = '';
+        foreach ($workbook->getAllSheets() as $sheet) {
+            $all .= json_encode($sheet->toArray(null, false, false, false), JSON_UNESCAPED_UNICODE);
+        }
+
+        return $all;
+    }
+
+    #[Test]
+    public function a_teacher_with_a_personal_area_and_an_institution_only_exports_the_organization_in_use_and_nothing_after_leaving(): void
+    {
+        $this->gradedUnit();
+        $teacher = $this->heTeacher;
+        $personal = $this->heOrganization;
+        [$school] = $this->institutionalUnitFor($teacher);
+
+        // Cada exportação é de UMA organização, a atual: a pessoal não leva a UC da instituição…
+        $fromPersonal = $this->personalWorkbook($teacher, $personal);
+        $this->assertCount(1, $this->heSheetNames($fromPersonal));
+        $this->assertStringNotContainsString('Estudante Institucional Fictício', $this->workbookText($fromPersonal));
+
+        // …e a da instituição leva a UC que a pessoa leciona lá, sem nada da área pessoal.
+        $fromSchool = $this->personalWorkbook($teacher, $school);
+        $this->assertCount(1, $this->heSheetNames($fromSchool));
+        $this->assertStringContainsString('Estudante Institucional Fictício', $this->workbookText($fromSchool));
+        $this->assertStringNotContainsString('Estudante Fictício 1', $this->workbookText($fromSchool));
+        $schoolExport = DataExport::withoutGlobalScope('organization')->where('organization_id', $school->id)->latest('id')->firstOrFail();
+
+        // A pessoa sai da instituição.
+        $this->actAs($teacher, $school)->post('/organizations/leave')->assertRedirect();
+
+        // A sessão a apontar para a instituição já não a resolve: cai na área pessoal, que não tem
+        // a UC institucional. Não há forma de exportar de novo o que deixou de lhe estar acessível.
+        $afterLeaving = $this->personalWorkbook($teacher, $school);
+        $this->assertStringNotContainsString('Estudante Institucional Fictício', $this->workbookText($afterLeaving));
+        $this->assertSame(
+            (int) $personal->id,
+            (int) DataExport::withoutGlobalScope('organization')->where('requested_by', $teacher->id)->latest('id')->value('organization_id'),
+        );
+
+        // E a exportação institucional feita antes de sair também já não se descarrega.
+        $this->assertNotSame(200, $this->actAs($teacher, $school)->get("/data-exports/{$schoolExport->getRouteKey()}")->getStatusCode());
+    }
+
+    #[Test]
+    public function the_commercial_end_of_the_module_is_not_the_end_of_institutional_permissions(): void
+    {
+        $this->gradedUnit();
+        $teacher = $this->heTeacher;
+        [$school] = $this->institutionalUnitFor($teacher);
+
+        // Fim COMERCIAL do módulo na instituição: a área fecha, a pessoa continua membro e a lecionar
+        // a UC — a pauta dela continua a sair na exportação, porque o direito de acesso é institucional.
+        $this->overrideModule($school, 'higher_education', false);
+        app(Entitlements::class)->flush();
+        $this->actAs($teacher, $school)->get('/superior')->assertForbidden();
+        $this->assertStringContainsString('Estudante Institucional Fictício', $this->workbookText($this->personalWorkbook($teacher, $school)));
+
+        // Fim das PERMISSÕES institucionais (a pessoa deixa de lecionar a UC, mas continua membro):
+        // a pauta deixa de sair, haja ou não o módulo.
+        $this->overrideModule($school, 'higher_education', true);
+        app(Entitlements::class)->flush();
+        $this->inTenant($school, fn () => DB::table('class_teachers')->where('user_id', $teacher->id)->delete());
+        $this->assertSame([], $this->heSheetNames($this->personalWorkbook($teacher, $school)));
     }
 
     #[Test]
