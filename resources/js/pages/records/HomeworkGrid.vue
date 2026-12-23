@@ -8,9 +8,10 @@ import { formatDay } from '@/lib/recordFollowup';
 
 /**
  * A grelha de TPC (0.165.0) — TODOS os alunos que estavam na turma nesse dia,
- * com ou sem marcação anterior, por número. Uma linha, três escolhas sempre à
+ * com ou sem marcação anterior, por número. Uma linha, quatro escolhas sempre à
  * vista; quem ainda não foi marcado fica «Não verificado» — nunca se presume
- * realização nem incumprimento.
+ * realização nem incumprimento. «N/A» (Fase 1) é uma escolha explícita: o TPC
+ * não se aplicava a esse aluno nesse dia — nunca incumprimento, nunca denominador.
  *
  * O modelo não tem um «TPC» como entidade: turma + dia é a identidade da
  * grelha (uma marcação por aluno e dia). Um aluno com dois registos de TPC no
@@ -27,7 +28,7 @@ import { formatDay } from '@/lib/recordFollowup';
  * atual». As outras linhas gravam-se normalmente, e o que ficou por gravar
  * diz-se — nunca um «guardado» total.
  */
-type HomeworkStatus = 'done' | 'partially_done' | 'not_done';
+type HomeworkStatus = 'done' | 'partially_done' | 'not_done' | 'not_applicable';
 type LockedReason = 'duplicate' | 'undetermined';
 
 type ServerRow = {
@@ -95,7 +96,8 @@ const emit = defineEmits<{
     saved: [];
 }>();
 
-const STATUSES: { value: HomeworkStatus; label: string; symbol: string; shortcut: string; selected: string; idle: string; row: string }[] = [
+/** `display`: o texto curto do botão quando o rótulo inteiro não cabe (N/A); o rótulo continua a ser o nome acessível. */
+const STATUSES: { value: HomeworkStatus; label: string; display?: string; symbol: string; shortcut: string; selected: string; idle: string; row: string }[] = [
     {
         value: 'done',
         label: 'Realizou',
@@ -122,6 +124,17 @@ const STATUSES: { value: HomeworkStatus; label: string; symbol: string; shortcut
         selected: 'border-orange-700 bg-orange-700 text-white dark:border-orange-500 dark:bg-orange-600',
         idle: 'text-orange-800 dark:text-orange-300',
         row: 'bg-orange-50/80 dark:bg-orange-950/30',
+    },
+    {
+        // Fase 1: sai visivelmente do ritmo das outras três (DESIGN.md, «não aplicável»), em tom neutro.
+        value: 'not_applicable',
+        label: 'Não aplicável',
+        display: 'N/A',
+        symbol: '',
+        shortcut: '4',
+        selected: 'border-slate-700 bg-slate-700 text-white dark:border-slate-400 dark:bg-slate-500',
+        idle: 'text-muted-foreground',
+        row: 'bg-muted/40',
     },
 ];
 
@@ -171,6 +184,7 @@ const counts = computed(() => {
         done: countable.filter((row) => row.status === 'done').length,
         partially_done: countable.filter((row) => row.status === 'partially_done').length,
         not_done: countable.filter((row) => row.status === 'not_done').length,
+        not_applicable: countable.filter((row) => row.status === 'not_applicable').length,
         unverified: countable.filter((row) => row.status === null).length,
     };
 });
@@ -683,10 +697,14 @@ function statusLabelOf(row: GridRow): string {
             <span class="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2.5 py-1 text-muted-foreground">
                 <span aria-hidden="true">—</span> Por verificar {{ counts.unverified }}
             </span>
+            <span class="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-muted-foreground" data-test="summary-not-applicable">
+                N/A {{ counts.not_applicable }}
+            </span>
         </div>
+        <p class="text-xs text-muted-foreground" data-test="not-applicable-legend">N/A — não aplicável (por exemplo, faltou quando o TPC foi marcado).</p>
 
         <p v-if="!readOnly" class="hidden text-xs text-muted-foreground lg:block">
-            Teclado: Tab muda de aluno, ← → ou 1, 2, 3 escolhem, 0 repõe em «Não verificado», ↑ ↓ sobem e descem na lista.
+            Teclado: Tab muda de aluno, ← → ou 1, 2, 3, 4 escolhem, 0 repõe em «Não verificado», ↑ ↓ sobem e descem na lista.
         </p>
 
         <p v-if="loading" class="py-8 text-center text-sm text-muted-foreground">A carregar alunos…</p>
@@ -697,8 +715,8 @@ function statusLabelOf(row: GridRow): string {
         <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-muted-foreground">Nenhum aluno integrava esta turma nesta data.</p>
 
         <div v-else class="space-y-2 lg:space-y-0 lg:overflow-hidden lg:rounded-md lg:border lg:border-border">
-            <div class="hidden grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_2.75rem_7rem] items-center gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:grid" aria-hidden="true">
-                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span></span><span></span>
+            <div class="hidden grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem] items-center gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:grid" aria-hidden="true">
+                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span class="text-center">N/A</span><span></span><span></span>
             </div>
             <div
                 v-for="(row, rowIndex) in rows"
@@ -708,7 +726,7 @@ function statusLabelOf(row: GridRow): string {
                 :data-test="`homework-row-${row.enrollment_id}`"
                 :data-status="row.status ?? 'unverified'"
             >
-                <div class="grid gap-2 lg:grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_2.75rem_7rem] lg:items-center lg:px-3 lg:py-1.5">
+                <div class="grid gap-2 lg:grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem] lg:items-center lg:px-3 lg:py-1.5">
                     <span class="hidden text-sm tabular-nums text-muted-foreground lg:block">{{ row.number ?? '—' }}</span>
                     <span class="min-w-0 text-sm">
                         <span class="font-medium"><span class="tabular-nums text-muted-foreground lg:hidden">{{ row.number === null ? '' : `n.º ${row.number} · ` }}</span>{{ row.name }}</span>
@@ -719,7 +737,7 @@ function statusLabelOf(row: GridRow): string {
                     </span>
 
                     <template v-if="row.editable && !readOnly">
-                        <div class="grid grid-cols-3 gap-1.5 lg:col-span-3 lg:gap-1" role="radiogroup" :aria-label="`Trabalho de casa — ${row.name}`" @keydown="onRowKeydown($event, rowIndex)">
+                        <div class="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-[repeat(3,minmax(0,1fr))_4.5rem] lg:col-span-4 lg:gap-1" role="radiogroup" :aria-label="`Trabalho de casa — ${row.name}`" @keydown="onRowKeydown($event, rowIndex)">
                             <button
                                 v-for="(status, option) in STATUSES"
                                 :key="status.value"
@@ -734,8 +752,8 @@ function statusLabelOf(row: GridRow): string {
                                 :data-option="option"
                                 @click="setStatus(row, status.value)"
                             >
-                                <span aria-hidden="true">{{ status.symbol }}</span>
-                                <span>{{ status.label }}</span>
+                                <span v-if="status.symbol" aria-hidden="true">{{ status.symbol }}</span>
+                                <span :aria-hidden="status.display ? 'true' : undefined">{{ status.display ?? status.label }}</span>
                             </button>
                         </div>
                         <button
@@ -760,8 +778,8 @@ function statusLabelOf(row: GridRow): string {
                         </button>
                     </template>
 
-                    <p v-else-if="row.editable" class="text-xs text-muted-foreground lg:col-span-5">{{ statusLabelOf(row) }}</p>
-                    <p v-else class="text-xs text-muted-foreground lg:col-span-5" data-test="row-locked">
+                    <p v-else-if="row.editable" class="text-xs text-muted-foreground lg:col-span-6">{{ statusLabelOf(row) }}</p>
+                    <p v-else class="text-xs text-muted-foreground lg:col-span-6" data-test="row-locked">
                         {{ lockedText(row) }}
                         <Link v-if="row.lockedReason === 'duplicate'" :href="duplicateSearchHref(row)" class="font-medium text-primary underline">Ver os registos</Link>
                         <Link v-else :href="`/classes/${classUlid}`" class="font-medium text-primary underline">Abrir a turma</Link>
@@ -790,7 +808,7 @@ function statusLabelOf(row: GridRow): string {
                             maxlength="1000"
                             class="mt-1 w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                             :disabled="row.status === null"
-                            :placeholder="row.status === null ? 'Escolha primeiro uma das três opções.' : 'Observação opcional'"
+                            :placeholder="row.status === null ? 'Escolha primeiro uma das opções.' : 'Observação opcional'"
                             @input="customizeDescription(row)"
                         ></textarea>
                     </label>

@@ -103,6 +103,7 @@ const HOMEWORK_STATUSES = [
     { value: 'done', label: 'Realizado' },
     { value: 'partially_done', label: 'Parcialmente realizado' },
     { value: 'not_done', label: 'Não realizado' },
+    { value: 'not_applicable', label: 'Não aplicável' },
 ];
 const PARTICIPATION_LEVELS = [
     { value: 'positive', label: 'Positiva' },
@@ -134,6 +135,9 @@ const KIND_META: Record<string, KindMeta> = {
     note: { descriptionLabel: 'Descrição', descriptionHint: 'Registe apenas a informação essencial.', descriptionPlaceholder: 'Ex.: Nota relevante para acompanhamento posterior.' },
     lateness: { descriptionLabel: 'Descrição', descriptionHint: 'Registe apenas a informação essencial.', descriptionPlaceholder: 'Ex.: Chegou atrasado ao início da aula.' },
     missing_material: { descriptionLabel: 'Descrição', descriptionHint: 'Registe apenas a informação essencial.', descriptionPlaceholder: 'Ex.: Não trouxe o manual nem o caderno.' },
+    behaviour_observation: { descriptionLabel: 'Descrição', descriptionHint: 'Descreva o que observou, sem juízos sobre o aluno.', descriptionPlaceholder: 'Escolha uma ou mais frases acima, ou escreva.' },
+    engagement: { descriptionLabel: 'Descrição', descriptionHint: 'Registe apenas a informação essencial.', descriptionPlaceholder: 'Escolha uma ou mais frases acima, ou escreva.' },
+    equipment_unavailable: { descriptionLabel: 'Descrição', descriptionHint: 'Registe apenas a informação essencial.', descriptionPlaceholder: 'Ex.: O computador não ligou no início da aula.' },
 };
 
 function metaFor(kind: string): KindMeta {
@@ -179,14 +183,23 @@ type FormData = {
     enrollment_id: number | null;
     enrollment_ids: number[];
     domain_id: number | null;
+    /** Fase 1 — as chaves das frases rápidas escolhidas, pela ordem em que foram escolhidas. */
+    quick_phrases: string[];
+    /** Fase 1 — as chaves dos materiais da situação (falta de material, equipamento indisponível). */
+    materials: string[];
+    unavailability_reason: string | null;
+    /** Fase 1 — a aula de onde o registo parte (lessonContext); numa edição, a que o registo já tinha. */
+    lesson_id: number | null;
     submission_key: string;
     conflict_resolution: ConflictChoice | null;
     submission_expected: string | null;
     recreate_removed: boolean;
 };
 
+const DEFAULT_KIND = 'note';
+
 const form = useForm<FormData>({
-    kind: 'note',
+    kind: DEFAULT_KIND,
     disciplinary_severity: null,
     homework_status: null,
     participation_level: null,
@@ -198,6 +211,10 @@ const form = useForm<FormData>({
     enrollment_id: null,
     enrollment_ids: [],
     domain_id: null,
+    quick_phrases: [],
+    materials: [],
+    unavailability_reason: null,
+    lesson_id: props.lessonContext?.id ?? null,
     submission_key: newSubmissionKey(),
     conflict_resolution: null,
     submission_expected: null,
@@ -236,9 +253,168 @@ function clearSelectedEnrollments(): void {
 // being saved as a whole-class record (the backend treats an empty list
 // exactly as "turma inteira" — correct for the toggle default, wrong here).
 /** Q2: o servidor diz, por tipo, quando a descrição é facultativa — a regra vive num só sítio. */
-const descriptionOptional = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.description_optional === true);
+const descriptionOptional = computed(
+    () =>
+        props.kinds.find((kind) => kind.value === form.kind)?.description_optional === true ||
+        // Fase 1: no progresso e na dificuldade, uma frase rápida escolhida já diz o quê (o servidor diz o mesmo).
+        ((form.kind === 'progress' || form.kind === 'difficulty') && form.quick_phrases.length > 0),
+);
 
-const canSubmitCreate = computed(() => createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0);
+const selectedKindLabel = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.label ?? form.kind);
+
+// ------------------------------------------------------- Fase 1: frases rápidas
+//
+// Registar sem teclado: as frases do tipo aparecem logo, como botões que se
+// ligam e desligam. A descrição acompanha-as enquanto o professor não lhe
+// mexer; depois de a editar, uma frase nova é ACRESCENTADA ao fim (nunca
+// substitui o que escreveu) e «Repor frases» volta ao texto das frases.
+
+const PHRASES_VISIBLE_PER_GROUP = 4;
+/** O servidor aceita no máximo dez (o texto composto cabe sempre nos 1000 carateres). */
+const MAX_QUICK_PHRASES = 10;
+
+const phraseGroups = computed<QuickPhraseGroup[]>(() => props.quickPhrases?.[form.kind] ?? []);
+const hasQuickPhrases = computed(() => phraseGroups.value.length > 0);
+
+const phraseTexts = computed(() => {
+    const texts = new Map<string, string>();
+
+    for (const groups of Object.values(props.quickPhrases ?? {})) {
+        for (const group of groups) {
+            for (const phrase of group.phrases) {
+                texts.set(phrase.key, phrase.text);
+            }
+        }
+    }
+
+    return texts;
+});
+
+function composePhrases(keys: string[]): string {
+    return keys
+        .map((key) => phraseTexts.value.get(key))
+        .filter((text): text is string => typeof text === 'string')
+        .join(' ');
+}
+
+const composedPhrases = computed(() => composePhrases(form.quick_phrases));
+
+/** O professor escreveu por cima: a descrição já não é só o texto das frases. */
+const descriptionEdited = computed(() => form.description.trim() !== '' && form.description !== composedPhrases.value);
+
+const expandedPhraseGroups = ref<string[]>([]);
+
+function groupExpanded(group: QuickPhraseGroup): boolean {
+    // Uma frase escolhida nunca fica escondida atrás de «Mais».
+    return (
+        expandedPhraseGroups.value.includes(`${form.kind}:${group.key}`) ||
+        group.phrases.slice(PHRASES_VISIBLE_PER_GROUP).some((phrase) => form.quick_phrases.includes(phrase.key))
+    );
+}
+
+function visiblePhrases(group: QuickPhraseGroup): QuickPhraseGroup['phrases'] {
+    return groupExpanded(group) ? group.phrases : group.phrases.slice(0, PHRASES_VISIBLE_PER_GROUP);
+}
+
+function expandPhraseGroup(group: QuickPhraseGroup): void {
+    expandedPhraseGroups.value = [...expandedPhraseGroups.value, `${form.kind}:${group.key}`];
+
+    // «Mais» desaparece: o foco passa para a primeira frase que acabou de aparecer, nunca para o fundo da página.
+    const firstRevealed = group.phrases[PHRASES_VISIBLE_PER_GROUP];
+
+    if (firstRevealed !== undefined) {
+        void nextTick(() => formElement.value?.querySelector<HTMLElement>(`[data-phrase="${firstRevealed.key}"]`)?.focus());
+    }
+}
+
+function togglePhrase(key: string): void {
+    const following = !descriptionEdited.value;
+    const text = phraseTexts.value.get(key) ?? '';
+    const selected = form.quick_phrases.includes(key);
+
+    if (!selected && form.quick_phrases.length >= MAX_QUICK_PHRASES) {
+        return;
+    }
+
+    form.quick_phrases = selected ? form.quick_phrases.filter((candidate) => candidate !== key) : [...form.quick_phrases, key];
+
+    if (following) {
+        form.description = composedPhrases.value;
+    } else if (!selected) {
+        // Editada: acrescenta, nunca substitui.
+        form.description = `${form.description.trimEnd()} ${text}`.trim();
+    } else if (text !== '' && form.description.includes(text)) {
+        // Editada e a frase desligada está lá tal e qual: sai só essa frase; o resto fica.
+        form.description = form.description.replace(text, '').replace(/\s{2,}/g, ' ').trim();
+    }
+
+    dismissSavedNotice();
+}
+
+function restorePhrases(): void {
+    form.description = composedPhrases.value;
+}
+
+// ------------------------------------------------------- Fase 1: materiais
+
+const materialOptions = computed<RecordMaterial[]>(() => {
+    const options: RecordMaterial[] = (props.materials ?? []).map((material) => ({ key: material.key, label: material.label }));
+
+    // Um registo antigo pode ter um material que entretanto se ocultou: continua visível para se corrigir.
+    for (const key of form.materials) {
+        if (!options.some((option) => option.key === key)) {
+            const saved = editingMaterialLabels.value.get(key);
+
+            if (saved !== undefined) {
+                options.push({ key, label: saved });
+            }
+        }
+    }
+
+    return options;
+});
+
+const editingMaterialLabels = ref(new Map<string, string>());
+
+const carriesMaterials = computed(() => form.kind === 'missing_material' || form.kind === 'equipment_unavailable');
+const isEquipmentUnavailable = computed(() => form.kind === 'equipment_unavailable');
+
+function toggleMaterial(key: string): void {
+    form.materials = form.materials.includes(key) ? form.materials.filter((candidate) => candidate !== key) : [...form.materials, key];
+    dismissSavedNotice();
+}
+
+/** O equipamento indisponível precisa de um motivo e de pelo menos um equipamento (o servidor exige o mesmo). */
+const equipmentComplete = computed(() => !isEquipmentUnavailable.value || (form.unavailability_reason !== null && form.materials.length > 0));
+
+const canSubmitCreate = computed(() => (createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0) && equipmentComplete.value);
+
+// Mudar de tipo nunca leva as frases, os materiais ou o motivo do tipo anterior.
+// Um registo aberto para editar já chega coerente com o seu tipo, por isso nada se perde.
+watch(
+    () => form.kind,
+    (kind) => {
+        const allowed = new Set((props.quickPhrases?.[kind] ?? []).flatMap((group) => group.phrases.map((phrase) => phrase.key)));
+        const kept = form.quick_phrases.filter((key) => allowed.has(key));
+
+        if (kept.length !== form.quick_phrases.length) {
+            const following = !descriptionEdited.value;
+            form.quick_phrases = kept;
+
+            if (following) {
+                form.description = composedPhrases.value;
+            }
+        }
+
+        if (kind !== 'missing_material' && kind !== 'equipment_unavailable' && form.materials.length > 0) {
+            form.materials = [];
+        }
+
+        if (kind !== 'equipment_unavailable') {
+            form.unavailability_reason = null;
+        }
+    },
+);
 
 // Q9: ao escolher Atividade, fica incluída nos relatórios; o professor só age para a excluir.
 watch(
@@ -287,6 +463,12 @@ function edit(record: EvidenceRecordRow): void {
     form.participation_level = record.participation_level;
     form.activity_evaluation = record.activity_evaluation;
     form.activity_include_in_report = record.activity_include_in_report;
+    form.quick_phrases = [...(record.quick_phrases ?? [])];
+    form.materials = (record.materials ?? []).map((material) => material.key);
+    editingMaterialLabels.value = new Map((record.materials ?? []).map((material) => [material.key, material.label]));
+    form.unavailability_reason = record.unavailability_reason ?? null;
+    // A aula do registo, tal como está: editar nunca muda a associação.
+    form.lesson_id = record.lesson_id ?? null;
 }
 
 function cancelEdit(): void {
@@ -317,7 +499,9 @@ const formTitle = computed(() => (editingUlid.value ? 'A editar registo' : 'Novo
  * são o que o professor compôs; o tipo e a data nascem preenchidos e não
  * contam como trabalho seu.
  */
-const createFormHasContent = computed(() => form.description.trim() !== '' || form.enrollment_ids.length > 0);
+const createFormHasContent = computed(
+    () => form.description.trim() !== '' || form.enrollment_ids.length > 0 || form.quick_phrases.length > 0 || form.materials.length > 0 || form.unavailability_reason !== null,
+);
 
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
@@ -332,6 +516,10 @@ function clearCreateForm(): void {
 
 function submit(): void {
     if (editingUlid.value) {
+        if (!equipmentComplete.value) {
+            return;
+        }
+
         form.put(`/records/${editingUlid.value}`, {
             preserveScroll: true,
             onSuccess: () => {
@@ -349,6 +537,9 @@ function submit(): void {
     if (!canSubmitCreate.value) {
         return;
     }
+
+    // Fase 1: um registo novo vindo de uma aula fica associado a ela.
+    form.lesson_id = props.lessonContext?.id ?? null;
 
     form.enrollment_ids = createTargetMode.value === 'whole_class' ? [] : form.enrollment_ids;
 
@@ -370,6 +561,9 @@ function submit(): void {
                 'homework_status',
                 'participation_level',
                 'activity_evaluation',
+                'quick_phrases',
+                'materials',
+                'unavailability_reason',
             );
             // Guardou: a próxima composição é outra submissão.
             form.submission_key = newSubmissionKey();
@@ -421,6 +615,22 @@ function refreshRecords(): void {
 }
 
 const formElement = ref<HTMLFormElement | null>(null);
+
+// O modo repetido (o mesmo tipo, registo após registo) acaba quando muda a
+// aula: chegar a esta turma a partir de outra aula volta ao tipo por omissão.
+// (Uma nova visita remonta normalmente a página; isto cobre a que a preserva.)
+watch(
+    () => props.lessonContext?.ulid ?? null,
+    (now, before) => {
+        if (now === before || editingUlid.value !== null) {
+            return;
+        }
+
+        form.kind = DEFAULT_KIND;
+        form.lesson_id = props.lessonContext?.id ?? null;
+        form.occurred_at = props.lessonContext && props.lessonContext.date <= today ? props.lessonContext.date : today;
+    },
+);
 
 // «Abrir» in the consultation lands here with the record already in the form.
 onMounted(() => {
@@ -753,11 +963,115 @@ watch(
                 </div>
             </div>
 
-            <label v-if="!isHomeworkGrid" class="block text-sm">
-                <span class="mb-1 block text-xs text-muted-foreground"
-                    >{{ metaFor(form.kind).descriptionLabel }}<template v-if="descriptionOptional"> — facultativa</template></span
-                >
+            <!-- Fase 1 — frases rápidas: registar sem teclado. Botões que se ligam e
+            desligam (aria-pressed); nenhum leva o foco para a descrição. -->
+            <fieldset v-if="!isHomeworkGrid && hasQuickPhrases" class="space-y-2" data-test="quick-phrases">
+                <legend class="text-xs text-muted-foreground">Frases rápidas — escolha uma ou várias</legend>
+                <div v-for="group in phraseGroups" :key="group.key" class="space-y-1.5" role="group" :aria-label="group.label ?? 'Frases rápidas'">
+                    <p v-if="group.label" class="text-xs font-semibold" aria-hidden="true">{{ group.label }}</p>
+                    <div class="flex flex-wrap gap-1.5">
+                        <button
+                            v-for="phrase in visiblePhrases(group)"
+                            :key="phrase.key"
+                            type="button"
+                            class="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none disabled:opacity-50"
+                            :class="form.quick_phrases.includes(phrase.key) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
+                            :aria-pressed="form.quick_phrases.includes(phrase.key)"
+                            :disabled="!form.quick_phrases.includes(phrase.key) && form.quick_phrases.length >= MAX_QUICK_PHRASES"
+                            :data-phrase="phrase.key"
+                            @click="togglePhrase(phrase.key)"
+                        >
+                            <Check v-if="form.quick_phrases.includes(phrase.key)" class="size-3.5 shrink-0" aria-hidden="true" />
+                            <span class="min-w-0 break-words">{{ phrase.text }}</span>
+                        </button>
+                        <button
+                            v-if="!groupExpanded(group) && group.phrases.length > PHRASES_VISIBLE_PER_GROUP"
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-primary hover:underline"
+                            :aria-label="`Mais frases${group.label ? ` — ${group.label}` : ''}`"
+                            :aria-expanded="false"
+                            @click="expandPhraseGroup(group)"
+                        >
+                            Mais ({{ group.phrases.length - PHRASES_VISIBLE_PER_GROUP }})
+                        </button>
+                    </div>
+                </div>
+                <p v-if="form.quick_phrases.length >= MAX_QUICK_PHRASES" class="text-xs text-muted-foreground">Pode escolher até {{ MAX_QUICK_PHRASES }} frases.</p>
+                <p v-if="form.errors.quick_phrases" class="text-xs text-red-600">{{ form.errors.quick_phrases }}</p>
+            </fieldset>
+
+            <!-- Fase 1 — materiais: uma situação por aluno e momento, com vários materiais.
+            Nada a configurar antes de usar: a lista é a efetiva do professor (catálogo do sistema). -->
+            <fieldset v-if="!isHomeworkGrid && carriesMaterials" class="space-y-1.5" data-test="materials">
+                <legend class="text-xs text-muted-foreground">
+                    {{ isEquipmentUnavailable ? 'Equipamento — escolha pelo menos um' : 'Materiais em falta — opcional, um ou vários' }}
+                </legend>
+                <div class="flex flex-wrap gap-1.5">
+                    <button
+                        v-for="material in materialOptions"
+                        :key="material.key"
+                        type="button"
+                        class="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border px-3 py-1.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:outline-none"
+                        :class="form.materials.includes(material.key) ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
+                        :aria-pressed="form.materials.includes(material.key)"
+                        :data-material="material.key"
+                        @click="toggleMaterial(material.key)"
+                    >
+                        <Check v-if="form.materials.includes(material.key)" class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0 break-words">{{ material.label }}</span>
+                    </button>
+                </div>
+                <!-- «Personalizar lista» (ocultar, acrescentar, reordenar) fica para quando existir
+                a rota no servidor — hoje não há nenhuma. -->
+                <p v-if="form.errors.materials" class="text-xs text-red-600">{{ form.errors.materials }}</p>
+            </fieldset>
+
+            <fieldset v-if="!isHomeworkGrid && isEquipmentUnavailable" class="space-y-1.5" data-test="unavailability-reason">
+                <legend class="text-xs text-muted-foreground">Motivo — obrigatório</legend>
+                <div class="flex flex-wrap gap-1.5">
+                    <label
+                        v-for="reason in unavailabilityReasons ?? []"
+                        :key="reason.value"
+                        class="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-1 rounded-full border px-3 py-1.5 text-sm has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-offset-1"
+                        :class="form.unavailability_reason === reason.value ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
+                    >
+                        <input v-model="form.unavailability_reason" type="radio" name="unavailability_reason" :value="reason.value" class="sr-only" />
+                        <Check v-if="form.unavailability_reason === reason.value" class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0 break-words">{{ reason.label }}</span>
+                    </label>
+                </div>
+                <p class="text-xs text-muted-foreground" data-test="equipment-hint">Não conta como incumprimento do aluno. Indique o motivo e pelo menos um equipamento.</p>
+                <p v-if="form.errors.unavailability_reason" class="text-xs text-red-600">{{ form.errors.unavailability_reason }}</p>
+            </fieldset>
+
+            <!-- SLOT G2 — «Aplicar advertência»: a caixa opcional para atraso
+            (lateness), falta de material (missing_material), TPC (homework) e
+            observação comportamental (behaviour_observation) entra AQUI. A regra
+            é do servidor (outro trabalho em curso) — não implementar neste ecrã
+            antes de existir. -->
+
+            <div v-if="!isHomeworkGrid" class="text-sm">
+                <!-- A linha do rótulo tem sempre a mesma altura: «Repor frases»
+                aparece e desaparece sem empurrar o botão «Guardar registo». -->
+                <div class="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+                    <label for="record-description" class="text-xs text-muted-foreground"
+                        >{{ metaFor(form.kind).descriptionLabel }}<template v-if="descriptionOptional"> — facultativa</template></label
+                    >
+                    <button
+                        v-if="hasQuickPhrases"
+                        type="button"
+                        class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
+                        :class="{ invisible: !(form.quick_phrases.length > 0 && descriptionEdited) }"
+                        :disabled="!(form.quick_phrases.length > 0 && descriptionEdited)"
+                        aria-label="Repor frases: substitui a descrição pelo texto das frases escolhidas"
+                        data-test="restore-phrases"
+                        @click="restorePhrases"
+                    >
+                        Repor frases
+                    </button>
+                </div>
                 <textarea
+                    id="record-description"
                     v-model="form.description"
                     rows="2"
                     maxlength="1000"
@@ -765,9 +1079,10 @@ watch(
                     :placeholder="metaFor(form.kind).descriptionPlaceholder"
                 ></textarea>
                 <p class="mt-1 text-xs text-muted-foreground">
-                    {{ descriptionOptional ? 'O tipo de registo já indica a situação. Escreva só se quiser acrescentar alguma coisa.' : metaFor(form.kind).descriptionHint }}
+                    <template v-if="hasQuickPhrases">As frases escolhidas preenchem a descrição, que pode editar. Depois de a editar, uma frase nova é acrescentada ao fim.</template>
+                    <template v-else>{{ descriptionOptional ? 'O tipo de registo já indica a situação. Escreva só se quiser acrescentar alguma coisa.' : metaFor(form.kind).descriptionHint }}</template>
                 </p>
-            </label>
+            </div>
             <p v-if="!isHomeworkGrid && form.errors.description" class="text-xs text-red-600">{{ form.errors.description }}</p>
             <div v-if="!editingUlid && submissionErrors.submission_conflict" class="space-y-2 rounded-md border border-amber-600/40 p-3" role="alert" data-test="submission-conflict">
                 <p class="text-sm">{{ submissionErrors.submission_conflict }}</p>
@@ -921,11 +1236,16 @@ watch(
             <!-- Cada modo com o seu par: sair sem gravar à esquerda, confirmar
             à direita. O verbo é o mesmo nos dois — «Guardar» —, porque o gesto
             é o mesmo; o que muda é o que se guarda. -->
-            <div v-if="!isHomeworkGrid" class="flex items-center justify-end gap-2">
+            <div v-if="!isHomeworkGrid" class="flex flex-wrap items-center justify-end gap-2">
+                <!-- O modo repetido: o tipo escolhido fica à vista junto do botão, para
+                nunca se guardar um «Atraso» a pensar que era outra coisa. -->
+                <p v-if="!editingUlid" class="basis-full text-sm sm:mr-auto sm:basis-auto" aria-live="polite" data-test="recording-kind">
+                    A registar: <strong class="rounded-full bg-primary/10 px-2.5 py-1 font-semibold text-primary">{{ selectedKindLabel }}</strong>
+                </p>
                 <button
                     v-if="editingUlid"
                     type="button"
-                    class="rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline"
+                    class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline"
                     @click="cancelEdit"
                 >
                     Cancelar
@@ -933,7 +1253,7 @@ watch(
                 <button
                     v-else
                     type="button"
-                    class="rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline disabled:opacity-50 disabled:hover:no-underline"
+                    class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline disabled:opacity-50 disabled:hover:no-underline"
                     :disabled="!createFormHasContent"
                     @click="clearCreateForm"
                 >
@@ -941,8 +1261,8 @@ watch(
                 </button>
                 <button
                     type="submit"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                    :disabled="form.processing || (!editingUlid && !canSubmitCreate)"
+                    class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    :disabled="form.processing || (editingUlid ? !equipmentComplete : !canSubmitCreate)"
                 >
                     {{ editingUlid ? 'Guardar alterações' : 'Guardar registo' }}
                 </button>
@@ -978,7 +1298,11 @@ watch(
                         <span class="text-sm font-medium">{{ record.student ?? 'Turma inteira' }}</span>
                         <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ when(record.occurred_at) }}</span>
                     </div>
-                    <p class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
+                    <p v-if="record.materials && record.materials.length > 0" class="mt-1 text-sm" data-test="record-materials">
+                        <span class="sr-only">{{ record.kind === 'equipment_unavailable' ? 'Equipamento: ' : 'Materiais: ' }}</span>{{ record.materials.map((material) => material.label).join(', ') }}<template v-if="record.unavailability_reason_label"> · <span class="text-muted-foreground">{{ record.unavailability_reason_label }}</span></template>
+                    </p>
+                    <p v-else-if="record.unavailability_reason_label" class="mt-1 text-sm text-muted-foreground" data-test="record-materials">{{ record.unavailability_reason_label }}</p>
+                    <p v-if="record.description" class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
                     <button
                         v-if="record.enrollment_id !== null"
                         type="button"
