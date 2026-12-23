@@ -39,7 +39,7 @@ class RecordsSummaryComposer implements SectionComposer
         $total = (int) $context->fact('total', 0);
 
         if ($total === 0) {
-            return ComposedSection::of(Absence::noRecords(), [ContentSource::Records]);
+            return ComposedSection::of(Absence::noRecords(window: $context->annualWindow()), [ContentSource::Records]);
         }
 
         return ComposedSection::of(

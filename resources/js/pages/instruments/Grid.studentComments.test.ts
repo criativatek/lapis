@@ -380,7 +380,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         build();
         const name = document.body.querySelector<HTMLElement>('span[title="Aluno 1"]')!;
 
-        expect(name.className).toContain('max-w-[8rem]');
+        expect(name.className).toContain('max-w-[7rem]');
         expect(name.className).toContain('truncate');
         expect(name.className).toContain('sm:max-w-none');
     });

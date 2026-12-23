@@ -36,7 +36,7 @@ class RecordsDistributionComposer implements SectionComposer
         $kinds = is_array($facts) ? array_values(array_filter($facts, 'is_array')) : [];
 
         if ($kinds === []) {
-            return ComposedSection::of(Absence::noRecords(), [ContentSource::Records]);
+            return ComposedSection::of(Absence::noRecords(window: $context->annualWindow()), [ContentSource::Records]);
         }
 
         return ComposedSection::of(

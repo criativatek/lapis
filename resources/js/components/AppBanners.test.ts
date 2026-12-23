@@ -6,7 +6,7 @@ import AppBanners from './AppBanners.vue';
 const mocks = vi.hoisted(() => ({ post: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
-    router: { post: mocks.post },
+    router: { post: mocks.post, on: () => () => undefined },
     usePage: () => ({ props: { impersonating: { name: 'Maria' } } }),
 }));
 
