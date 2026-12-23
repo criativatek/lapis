@@ -124,6 +124,19 @@ const props = withDefaults(defineProps<{
         completed_count: number;
         completed_at: string | null;
         pending_students: string[];
+        /**
+         * Estado da conclusão calculado pelo servidor (InstrumentCompleteness::completion): `blocked` — há
+         * questões obrigatórias por decidir; `bonus_only` — só faltam células de bónus, e «Concluir correção»
+         * abre a confirmação; `ready` — completo. Opcional para páginas que ainda não o enviam.
+         */
+        completion?: {
+            state: 'blocked' | 'bonus_only' | 'ready';
+            mandatory_pending_students: number;
+            bonus_pending_students: number;
+            bonus_pending_cells: number;
+            bonus_pending: { item_ulid: string; code: string; label: string | null; students: number; cells: number }[];
+            bonus_fingerprint: string | null;
+        };
         status: string;
         cancellation_reason: string | null;
         total_points: number | null;
@@ -1981,7 +1994,13 @@ const pendingNamesText = computed<string | null>(() => {
 
 const applicableIsZero = computed(() => props.instrument.applicable_count === 0 && dirtyCount.value === 0);
 
-const completeHint = computed(() => completeBlockedReason.value ?? 'Declarar a correção concluída.');
+const completeHint = computed(
+    () =>
+        completeBlockedReason.value ??
+        (props.instrument.completion?.state === 'bonus_only'
+            ? 'Só falta decidir o bónus: concluir pede confirmação de que não foi atribuído.'
+            : 'Declarar a correção concluída.'),
+);
 
 /** The other half of the same problem: a disabled Guardar that explains nothing. */
 const saveHint = computed(() => {
@@ -2020,8 +2039,73 @@ const completedAtLabel = computed(() => {
     }).format(new Date(props.instrument.completed_at));
 });
 
+/** Só faltam bónus: a conclusão pede a confirmação de que esses alunos não receberam bónus. */
+const bonusOnly = computed(() => props.instrument.completion?.state === 'bonus_only');
+
+/** Marcador escrito pelo servidor numa célula de bónus concluída sem bónus atribuído. */
+const BONUS_NOT_AWARDED = 'lapis:bonus_not_awarded';
+
+function isNoBonusCell(student: Student, item: Item): boolean {
+    const current = cell(student.enrollment_id, item.id);
+
+    return item.is_bonus && current.reason === BONUS_NOT_AWARDED && current.state === 'assessed' && current.points === 0;
+}
+
+const bonusDialogQuestion = computed(() => {
+    const completion = props.instrument.completion;
+
+    if (completion === undefined || completion.bonus_pending.length === 0) {
+        return null;
+    }
+
+    const students = completion.bonus_pending_students;
+    const subject = students === 1 ? 'Existe 1 aluno' : `Existem ${students} alunos`;
+    const names = completion.bonus_pending.map((entry) => `«${entry.label ?? entry.code}»`);
+    const itemsText =
+        names.length === 1
+            ? `no item de bónus ${names[0]}`
+            : `nos itens de bónus ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+
+    return `${subject} sem pontuação atribuída ${itemsText}. Pretende concluir a correção considerando que ${students === 1 ? 'este aluno não recebeu' : 'estes alunos não receberam'} bónus?`;
+});
+
+function bonusEntrySummary(entry: { students: number; cells: number }): string {
+    const students = entry.students === 1 ? '1 aluno' : `${entry.students} alunos`;
+    const cells = entry.cells === 1 ? '1 célula' : `${entry.cells} células`;
+
+    return `${students} · ${cells} por preencher`;
+}
+
+/** «Voltar à correção»: fecha o diálogo e leva o foco à primeira célula de bónus por preencher. */
+function backToCorrection(): void {
+    completeDialogOpen.value = false;
+
+    const pendingCodes = new Set((props.instrument.completion?.bonus_pending ?? []).map((entry) => entry.code));
+
+    for (const [rowIndex, student] of props.students.entries()) {
+        if (isRowLocked(student) || student.joined_after_instrument) {
+            continue;
+        }
+
+        for (const [columnIndex, item] of props.items.entries()) {
+            if (!item.is_bonus || (pendingCodes.size > 0 && !pendingCodes.has(item.code)) || !isPendingCell(student, item)) {
+                continue;
+            }
+
+            // Depois de o diálogo devolver o foco ao botão que o abriu.
+            window.setTimeout(() => document.querySelector<HTMLInputElement>(`[data-cell="${rowIndex}-${columnIndex}"]`)?.focus(), 50);
+
+            return;
+        }
+    }
+}
+
 function completeCorrection(): void {
-    router.post(`/instruments/${props.instrument.ulid}/complete`, {}, {
+    const payload = bonusOnly.value
+        ? { confirm_empty_bonus: true, bonus_fingerprint: props.instrument.completion?.bonus_fingerprint ?? null }
+        : {};
+
+    router.post(`/instruments/${props.instrument.ulid}/complete`, payload, {
         preserveScroll: true,
         onStart: () => (workflowBusy.value = true),
         onSuccess: () => (justCompleted.value = true),
@@ -2602,6 +2686,12 @@ function revertCancellation(): void {
                                     <CircleAlert class="size-3.5" aria-hidden="true" />
                                     excede {{ item.points_possible }} pts
                                 </span>
+                                <span
+                                    v-if="isNoBonusCell(student, item)"
+                                    class="text-xs text-muted-foreground"
+                                    title="0 · sem bónus atribuído na conclusão da correção."
+                                    data-testid="no-bonus-marker"
+                                >sem bónus</span>
                                 <div
                                     :class="[
                                         'relative inline-flex h-7 items-center rounded-md border bg-transparent text-xs focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
@@ -2764,7 +2854,31 @@ function revertCancellation(): void {
         </p>
 
         <Dialog v-model:open="completeDialogOpen">
-            <DialogContent>
+            <DialogContent v-if="bonusOnly" data-testid="bonus-completion-dialog">
+                <DialogHeader>
+                    <DialogTitle>Concluir sem atribuir bónus?</DialogTitle>
+                    <DialogDescription>{{ bonusDialogQuestion }}</DialogDescription>
+                </DialogHeader>
+                <ul class="space-y-1 text-sm" data-testid="bonus-pending-summary">
+                    <li v-for="entry in instrument.completion?.bonus_pending ?? []" :key="entry.item_ulid" class="flex justify-between gap-4">
+                        <span class="font-medium">{{ entry.label ?? entry.code }}</span>
+                        <span class="text-muted-foreground tabular-nums">{{ bonusEntrySummary(entry) }}</span>
+                    </li>
+                </ul>
+                <p class="text-xs text-muted-foreground">
+                    Só as células de bónus vazias recebem 0, marcadas como «sem bónus atribuído». As restantes
+                    pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
+                </p>
+                <DialogFooter>
+                    <Button type="button" variant="outline" @click="backToCorrection">
+                        Voltar à correção
+                    </Button>
+                    <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
+                        Concluir sem atribuir bónus
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+            <DialogContent v-else>
                 <DialogHeader>
                     <DialogTitle>Concluir a correção deste elemento de avaliação?</DialogTitle>
                     <DialogDescription>

@@ -21,6 +21,35 @@ class CorrectionWorkflowException extends RuntimeException
             : __('Ainda existem :count classificações por registar.', ['count' => $pending]));
     }
 
+    /**
+     * Mandatory questions still to decide. Counts STUDENTS, and says so — the
+     * old sentence said «classificações» while counting students (lapis-31).
+     */
+    public static function mandatoryPending(int $students, int $underReview = 0): self
+    {
+        $message = $students === 1
+            ? __('Ainda existe 1 aluno com questões obrigatórias por corrigir.')
+            : __('Ainda existem :count alunos com questões obrigatórias por corrigir.', ['count' => $students]);
+
+        return new self($underReview > 0
+            ? $message.' '.trans_choice('{1}1 aluno tem uma classificação em revisão.|[2,*]:count alunos têm classificações em revisão.', $underReview, ['count' => $underReview])
+            : $message);
+    }
+
+    public static function onlyBonusPending(int $students): self
+    {
+        return new self(trans_choice(
+            '{1}Falta decidir o bónus de 1 aluno. Confirme que conclui sem atribuir bónus.|[2,*]Falta decidir o bónus de :count alunos. Confirme que conclui sem atribuir bónus.',
+            $students,
+            ['count' => $students],
+        ));
+    }
+
+    public static function bonusChangedSinceConfirmation(): self
+    {
+        return new self(__('As células de bónus mudaram desde a confirmação. Reveja a correção e volte a concluir.'));
+    }
+
     public static function alreadyCompleted(): self
     {
         return new self(__('A correção deste elemento de avaliação já está concluída.'));

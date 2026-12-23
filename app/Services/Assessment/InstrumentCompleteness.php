@@ -211,6 +211,119 @@ class InstrumentCompleteness
         });
     }
 
+    /** Machine marker on a bonus cell zeroed by the assisted completion — never typed by a teacher. */
+    public const BONUS_NOT_AWARDED = 'lapis:bonus_not_awarded';
+
+    public const COMPLETION_BLOCKED = 'blocked';
+
+    public const COMPLETION_BONUS_ONLY = 'bonus_only';
+
+    public const COMPLETION_READY = 'ready';
+
+    /**
+     * The three states of the correction, as the product owner decided them
+     * (23/12/2026): mandatory questions still to decide; only bonus cells left;
+     * everything decided.
+     *
+     * A bonus cell nobody filled is not a mandatory decision the teacher forgot:
+     * «no bonus» is the natural answer, but it is still the TEACHER'S answer, so
+     * the conclusion asks for it explicitly (assisted completion) instead of the
+     * correction being blocked — or the cell being silently read as zero.
+     *
+     * Per student and per cell, over the students a decision is owed for (the
+     * same `owesDecision` as everywhere here). «Under review» anywhere blocks,
+     * as it always did. `bonus_fingerprint` identifies the exact set of empty
+     * bonus cells, so a confirmation given on an outdated screen is refused
+     * rather than applied to cells the teacher never saw.
+     *
+     * @return array{state: string, mandatory_pending_students: int, under_review_students: int, bonus_pending_students: int, bonus_pending_cells: int, bonus_pending: list<array{item_ulid: string, code: string, label: string|null, students: int, cells: int}>, bonus_fingerprint: string|null, empty_bonus_cells: list<array{enrollment_id: int, instrument_item_id: int}>, blocking_enrollment_ids: list<int>}
+     */
+    public function completion(Instrument $instrument): array
+    {
+        $items = $instrument->items()->get(['id', 'ulid', 'code', 'label', 'is_bonus', 'sequence'])->sortBy('sequence')->values();
+        $mandatory = $items->where('is_bonus', false)->pluck('id');
+        $bonusItems = $items->where('is_bonus', true);
+
+        $scores = StudentItemScore::query()
+            ->where('instrument_id', $instrument->getKey())
+            ->get(['instrument_item_id', 'enrollment_id', 'result_state'])
+            ->keyBy(fn (StudentItemScore $score): string => $score->enrollment_id.':'.$score->instrument_item_id);
+
+        $enrollments = Enrollment::query()
+            ->where('class_id', $instrument->class_id)
+            ->inClassOrder()
+            ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
+            ->filter(fn (Enrollment $enrollment): bool => $this->owesDecision($enrollment, $instrument));
+
+        $mandatoryPending = 0;
+        $underReview = 0;
+        $blockingIds = [];
+        $bonusStudents = 0;
+        $emptyCells = [];
+        $perItem = [];
+
+        foreach ($enrollments as $enrollment) {
+            $states = $items->mapWithKeys(fn ($item): array => [$item->id => $scores->get($enrollment->id.':'.$item->id)?->result_state]);
+
+            if ($states->contains(fn ($state): bool => $state === ResultState::UnderReview)) {
+                $underReview++;
+                $blockingIds[] = (int) $enrollment->getKey();
+
+                continue;
+            }
+
+            if ($this->unresolvedItems($enrollment, $mandatory, $scores) > 0) {
+                $mandatoryPending++;
+                $blockingIds[] = (int) $enrollment->getKey();
+
+                continue;
+            }
+
+            $missingBonus = false;
+
+            foreach ($bonusItems as $item) {
+                if (! in_array($states[$item->id], self::RESOLVED_STATES, true)) {
+                    $missingBonus = true;
+                    $emptyCells[] = ['enrollment_id' => (int) $enrollment->getKey(), 'instrument_item_id' => (int) $item->id];
+                    $perItem[$item->id] = ($perItem[$item->id] ?? 0) + 1;
+                }
+            }
+
+            if ($missingBonus) {
+                $bonusStudents++;
+            }
+        }
+
+        $state = match (true) {
+            $items->isEmpty() || $enrollments->isEmpty() || $mandatoryPending > 0 || $underReview > 0 => self::COMPLETION_BLOCKED,
+            $emptyCells !== [] => self::COMPLETION_BONUS_ONLY,
+            default => self::COMPLETION_READY,
+        };
+
+        $keys = array_map(fn (array $cell): string => $cell['enrollment_id'].':'.$cell['instrument_item_id'], $emptyCells);
+        sort($keys);
+
+        return [
+            'state' => $state,
+            'mandatory_pending_students' => $mandatoryPending,
+            'under_review_students' => $underReview,
+            'bonus_pending_students' => $bonusStudents,
+            'bonus_pending_cells' => count($emptyCells),
+            'bonus_pending' => array_values($bonusItems
+                ->filter(fn ($item): bool => isset($perItem[$item->id]))
+                ->map(fn ($item): array => [
+                    'item_ulid' => (string) $item->ulid,
+                    'code' => (string) $item->code,
+                    'label' => $item->label === null ? null : (string) $item->label,
+                    'students' => $perItem[$item->id],
+                    'cells' => $perItem[$item->id],
+                ])->all()),
+            'bonus_fingerprint' => $emptyCells === [] ? null : hash('sha256', implode(',', $keys)),
+            'empty_bonus_cells' => $emptyCells,
+            'blocking_enrollment_ids' => $blockingIds,
+        ];
+    }
+
     /**
      * Whether a decision is OWED for this student before the correction can be
      * concluded: the instrument applies to them AND the teacher may mark them.
