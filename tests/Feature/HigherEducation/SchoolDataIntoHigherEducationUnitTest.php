@@ -35,6 +35,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\StudentItemScore;
+use App\Models\StudentNotebookContext;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
@@ -316,6 +317,47 @@ class SchoolDataIntoHigherEducationUnitTest extends TestCase
         [$actor, $other] = $this->ownDestination('Docente Fictício Destino Designação Normal');
         $plain = $this->uploadBackup($file, $actor, $other, fn (array $json): array => $this->downgradeBackup($json, 55));
         $this->assertSame([], collect($this->planOf($plain, $actor, $other)['rows']['classes'])->pluck('notice')->filter()->values()->all());
+    }
+
+    #[Test]
+    public function a_notebook_entry_tied_to_a_unit_is_restored_without_the_tie_and_the_preview_says_so(): void
+    {
+        $file = $this->sourceWithBothRegimes();
+        $studentUlid = $this->inTenant($this->heOrganization, fn () => $this->heEnrollments[0]->student->ulid);
+        $entryUlid = strtolower((string) Str::ulid());
+
+        [$actor, $destination] = $this->ownDestination('Docente Fictício Destino Caderneta');
+        $import = $this->uploadBackup($file, $actor, $destination, function (array $json) use ($studentUlid, $entryUlid): array {
+            $json['student_notebook_entries'] = [[
+                'ulid' => $entryUlid,
+                'student_ulid' => $studentUlid,
+                'author_email' => $this->heTeacher->email,
+                'kind' => 'participation',
+                'body' => 'Registo fictício ligado à unidade.',
+                'occurred_on' => '2026-10-05',
+                'context' => StudentNotebookContext::SchoolClass->value,
+                'class_ulid' => $this->heClass->ulid,
+                'accompaniment_ulid' => null,
+                'scope' => 'private',
+                'created_at' => '2026-10-05T10:00:00+01:00',
+                'edited_at' => null,
+            ]];
+
+            return $json;
+        });
+        $plan = $this->planOf($import, $actor, $destination);
+
+        $row = collect($plan['rows']['student_notebook_entries'])->firstWhere('ulid', $entryUlid);
+        $this->assertIsArray($row);
+        $this->assertSame('new', $row['classification']);
+        $this->assertStringContainsString('unidade curricular do Ensino Superior', (string) ($row['notice'] ?? ''));
+
+        $this->confirmImport($import, $actor, $destination);
+
+        $restored = DB::table('student_notebook_entries')->where('organization_id', $destination->id)->where('ulid', $entryUlid)->first();
+        $this->assertNotNull($restored, 'O registo não se perde: restaura-se.');
+        $this->assertNull($restored->class_id, 'Sem a ligação à unidade.');
+        $this->assertSame(StudentNotebookContext::General->value, $restored->context);
     }
 
     #[Test]

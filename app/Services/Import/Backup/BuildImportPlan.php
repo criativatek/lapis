@@ -9,6 +9,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentNotebookContext;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
@@ -422,6 +423,14 @@ class BuildImportPlan
             $studentsByUlid,
             $canonical['accompaniments'] ?? [],
             $accompaniments['rows']['accompaniments'],
+        );
+
+        // O1 — nenhuma perda silenciosa: um registo da caderneta com contexto numa unidade do superior restaura-se,
+        // mas sem a turma (a escrita retira-a, ver `AssertNoSchoolDataInHigherEducation::schoolClasses()`). Avisa-se.
+        $studentNotebook['rows']['student_notebook_entries'] = $this->noticeNotebookEntriesInUnits(
+            $studentNotebook['rows']['student_notebook_entries'],
+            $canonical['student_notebook_entries'] ?? [],
+            $unitClassUlids,
         );
 
         // Schema v42 (E14) — the exporter's own external collaboration requests: after the
@@ -1457,5 +1466,29 @@ class BuildImportPlan
         }
 
         return $classUlids;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows  the notebook plan rows
+     * @param  array<int, array<string, mixed>>  $canonical  the file's notebook entries
+     * @param  array<string, true>  $unitClassUlids
+     * @return array<int, array<string, mixed>>
+     */
+    private function noticeNotebookEntriesInUnits(array $rows, array $canonical, array $unitClassUlids): array
+    {
+        if ($unitClassUlids === []) {
+            return $rows;
+        }
+
+        $unitContextUlids = [];
+        foreach ($canonical as $entry) {
+            if (($entry['context'] ?? null) === StudentNotebookContext::SchoolClass->value && isset($unitClassUlids[(string) ($entry['class_ulid'] ?? '')])) {
+                $unitContextUlids[(string) ($entry['ulid'] ?? '')] = true;
+            }
+        }
+
+        return array_map(fn (array $row): array => ($row['classification'] ?? null) === 'new' && isset($unitContextUlids[(string) $row['ulid']])
+            ? $row + ['notice' => $this->t('Este registo da caderneta pedagógica está ligado a uma unidade curricular do Ensino Superior: é restaurado, mas sem essa ligação (fica como registo geral do aluno).')]
+            : $row, $rows);
     }
 }
