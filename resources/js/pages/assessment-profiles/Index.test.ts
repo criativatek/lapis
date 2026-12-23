@@ -252,26 +252,27 @@ describe('Perfis de avaliação — vazio e erros com solução', () => {
         expect(wrapper.find('a[href="/assessment-profiles/create"]').exists()).toBe(false);
     });
 
-    it('mostra o erro de «Tornar disponível» com o passo que o resolve', () => {
-        mocks.errors.activation = 'A soma das ponderações dos domínios tem de ser 100%. Total atual: 90%.';
+    it('mostra o erro de «Tornar disponível» tal como o servidor o explica, sem dica genérica', () => {
+        mocks.errors.activation = 'Só uma versão em preparação pode ser tornada disponível.';
 
         const wrapper = mountIndex(true);
 
         const error = wrapper.get('[data-test="activation-error"]');
-        expect(error.text()).toContain('Total atual: 90%.');
-        expect(error.text()).toContain('Abra o perfil em «Editar»');
+        expect(error.text()).toBe('Só uma versão em preparação pode ser tornada disponível.');
+        expect(error.text()).not.toContain('Editar');
 
         delete mocks.errors.activation;
     });
 
-    it('mostra o erro de arquivar com o passo seguinte', () => {
-        mocks.errors.archive = 'Este perfil já está arquivado.';
+    it('nos erros de arquivar ou recuperar diz só o que é verdade em ambos', () => {
+        mocks.errors.archive = 'Este perfil já tem outra versão disponível. Só pode haver uma de cada vez: arquive essa primeiro, se quiser recuperar esta.';
 
         const wrapper = mountIndex(true);
 
         const error = wrapper.get('[data-test="archive-error"]');
-        expect(error.text()).toContain('Este perfil já está arquivado.');
-        expect(error.text()).toContain('Recarregue a página');
+        expect(error.text()).toContain('arquive essa primeiro');
+        expect(error.text()).toContain('Nada foi alterado.');
+        expect(error.text()).not.toContain('Recarregue');
 
         delete mocks.errors.archive;
     });

@@ -92,14 +92,14 @@ const emptyTitle = computed(() => {
 
 const emptyDescription = computed(() => {
     if (hasActiveFilters()) {
-        return 'Altere ou limpe os filtros para voltar a ver todas as grelhas.';
+        return 'Pode alterar ou limpar os filtros para voltar a ver todas as grelhas.';
     }
 
     if (props.classOptions.length === 0) {
-        return 'Cada grelha nasce de um elemento de avaliação de uma turma. Comece por criar a turma.';
+        return 'Cada grelha nasce de um elemento de avaliação de uma turma. O primeiro passo é criar a turma.';
     }
 
-    return 'Cada grelha nasce de um elemento de avaliação de uma turma. Use «Nova grelha», acima, e escolha a turma.';
+    return 'Cada grelha nasce de um elemento de avaliação de uma turma. Pode usar «Nova grelha», acima, e escolher a turma.';
 });
 
 function applyFilter(key: 'status' | 'purpose' | 'period', value: string): void {

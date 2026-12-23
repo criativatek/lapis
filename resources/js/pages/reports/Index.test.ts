@@ -77,6 +77,8 @@ describe('reports/Index.vue — o vazio primeiro, com o passo seguinte', () => {
         const empty = wrapper.get('[data-test="reports-filtered-empty"]');
         expect(empty.text()).toContain('Nenhum relatório corresponde a estes filtros.');
         expect(empty.get('button').text()).toBe('Limpar filtros');
+        // Um só «Limpar»: o da barra de filtros sai quando o vazio já o oferece.
+        expect(wrapper.findAll('button').filter((button) => button.text().startsWith('Limpar'))).toHaveLength(1);
         expect(wrapper.find('[data-test="reports-empty"]').exists()).toBe(false);
     });
 });

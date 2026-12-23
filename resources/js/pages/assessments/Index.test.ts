@@ -94,7 +94,7 @@ describe('assessments/Index — o vazio diz o passo seguinte', () => {
 
         const empty = wrapper.get('[data-test="assessments-empty"]');
         expect(empty.text()).toContain('Nenhuma grelha corresponde aos filtros escolhidos.');
-        expect(empty.text()).toContain('Altere ou limpe os filtros');
+        expect(empty.text()).toContain('Pode alterar ou limpar os filtros');
         expect(wrapper.get('[data-test="clear-filters"]').attributes('href')).toBe('/assessments?ano=todos');
     });
 
@@ -103,7 +103,7 @@ describe('assessments/Index — o vazio diz o passo seguinte', () => {
 
         const wrapper = mountPage(undefined);
 
-        expect(wrapper.get('[data-test="assessments-empty"]').text()).toContain('Comece por criar a turma.');
+        expect(wrapper.get('[data-test="assessments-empty"]').text()).toContain('O primeiro passo é criar a turma.');
         expect(wrapper.get('[data-test="create-class"]').attributes('href')).toBe('/classes/create');
 
         mocks.modules.splice(0);
@@ -114,7 +114,7 @@ describe('assessments/Index — o vazio diz o passo seguinte', () => {
 
         const empty = wrapper.get('[data-test="assessments-empty"]');
         expect(empty.text()).toContain('Ainda não tem grelhas de correção.');
-        expect(empty.text()).toContain('Use «Nova grelha», acima, e escolha a turma.');
+        expect(empty.text()).toContain('Pode usar «Nova grelha», acima, e escolher a turma.');
         expect(wrapper.find('[data-test="create-class"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="clear-filters"]').exists()).toBe(false);
     });

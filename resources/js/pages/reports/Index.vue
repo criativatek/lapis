@@ -213,13 +213,13 @@ function formatDate(value: string): string {
                 </NativeSelect>
             </label>
 
-            <Button v-if="hasFilters" variant="ghost" size="sm" class="min-h-11 md:min-h-8" @click="clearFilters">Limpar</Button>
+            <Button v-if="hasFilters && reports.length > 0" variant="ghost" size="sm" class="min-h-11 md:min-h-8" @click="clearFilters">Limpar</Button>
         </div>
 
         <EmptyState
             v-if="reports.length === 0 && hasFilters"
             title="Nenhum relatório corresponde a estes filtros."
-            description="Altere ou limpe os filtros para voltar a ver todos os relatórios."
+            description="Pode alterar ou limpar os filtros para voltar a ver todos os relatórios."
             :icon="FileText"
             data-test="reports-filtered-empty"
         >

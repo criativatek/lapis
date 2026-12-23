@@ -99,7 +99,7 @@ function continueToClass(): void {
     <div v-else class="mx-auto w-full max-w-lg space-y-6 p-4">
         <Heading
             title="Novo Elemento de Avaliação"
-            description="Escolha a turma do novo elemento de avaliação."
+            description="Pode escolher aqui a turma do novo elemento de avaliação."
         />
 
         <EmptyState

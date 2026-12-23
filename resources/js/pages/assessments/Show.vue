@@ -92,6 +92,9 @@ function resultLabelFor(student: StudentRow): string {
     return qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
 }
 
+// A mesma condição do botão do cabeçalho e do vazio.
+const canEditElement = computed(() => props.instrument.status !== 'cancelled' && props.instrument.can_edit !== false);
+
 const stateBadgeClass: Record<string, string> = {
     assessed: 'bg-emerald-100 text-emerald-800',
     pending: 'bg-muted text-muted-foreground',
@@ -133,7 +136,7 @@ const stateBadgeClass: Record<string, string> = {
             <Button as-child size="sm">
                 <Link :href="`/instruments/${instrument.ulid}?from=assessments`">Abrir grelha de correção</Link>
             </Button>
-            <Button v-if="instrument.status !== 'cancelled' && instrument.can_edit !== false" as-child variant="outline" size="sm">
+            <Button v-if="canEditElement" as-child variant="outline" size="sm">
                 <Link :href="`/instruments/${instrument.ulid}/edit`">Editar elemento de avaliação</Link>
             </Button>
         </div>
@@ -161,18 +164,27 @@ const stateBadgeClass: Record<string, string> = {
             </div>
         </div>
 
-        <!-- A ação que resolve já está no topo («Abrir grelha de correção»):
-             o vazio explica a causa e aponta para ela, sem segunda cor forte. -->
+        <!-- Com alunos na turma mas nenhum aplicável, a causa é a data do
+             elemento face às inscrições (§11.4), como diz a grelha: corrige-se
+             na edição do elemento, não na grelha. -->
         <EmptyState
             v-if="students.length === 0"
             title="Nenhum aluno aplicável a esta avaliação."
             :description="
                 nonApplicableStudents.length
-                    ? 'Os alunos da turma estão marcados como não aplicáveis (lista abaixo). Para corrigir algum deles, use «Abrir grelha de correção», acima.'
-                    : 'A turma não tem alunos inscritos para este elemento. Quando houver alunos inscritos na turma, aparecem aqui para corrigir.'
+                    ? canEditElement
+                        ? 'Nenhum aluno da turma estava inscrito na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
+                        : 'Nenhum aluno da turma estava inscrito na data da avaliação.'
+                    : 'A turma ainda não tem alunos inscritos. Quando houver, aparecem aqui para corrigir.'
             "
             data-test="students-empty"
-        />
+        >
+            <template v-if="nonApplicableStudents.length && canEditElement" #action>
+                <Button as-child variant="outline" class="min-h-11 md:min-h-9">
+                    <Link :href="`/instruments/${instrument.ulid}/edit`" data-test="empty-edit-element">Editar elemento de avaliação</Link>
+                </Button>
+            </template>
+        </EmptyState>
 
         <TableShell v-else>
             <template #head>

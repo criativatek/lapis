@@ -178,18 +178,12 @@ function destroy(profile: Profile): void {
             </Button>
         </div>
 
-        <!-- O erro diz o que falhou (servidor) e o passo que o resolve (aqui).
-             «activation» vinha do servidor mas não aparecia em lado nenhum. -->
-        <div
-            v-if="errors.activation"
-            class="space-y-1"
-            data-test="activation-error"
-        >
+        <!-- «activation» vinha do servidor mas não aparecia em lado nenhum.
+             A mensagem do servidor já traz a causa; o código do erro não chega
+             ao cliente, por isso não se acrescenta uma dica que só serviria a
+             alguns casos. -->
+        <div v-if="errors.activation" data-test="activation-error">
             <InputError :message="errors.activation" />
-            <p class="text-sm text-muted-foreground">
-                Abra o perfil em «Editar», corrija os domínios ou as ponderações
-                e volte a tentar «Tornar disponível».
-            </p>
         </div>
         <div
             v-if="errors.archive"
@@ -197,10 +191,8 @@ function destroy(profile: Profile): void {
             data-test="archive-error"
         >
             <InputError :message="errors.archive" />
-            <p class="text-sm text-muted-foreground">
-                Nada foi alterado. Recarregue a página para ver o estado atual
-                do perfil e tente novamente.
-            </p>
+            <!-- Serve ao arquivar e ao recuperar: só o que é verdade em ambos. -->
+            <p class="text-sm text-muted-foreground">Nada foi alterado.</p>
         </div>
 
         <ul
