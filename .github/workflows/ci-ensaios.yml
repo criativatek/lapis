@@ -1,7 +1,7 @@
 name: ci-ensaios
 
 # EXPERIMENTAL — só corre por push no ramo ci/otimizacao-ensaios. Não integrar.
-# Ensaio 2: ambiente igual ao tests.yml da main (incluindo os cinco opt-ins das
+# Ensaio 3 (após o ensaio 2 apanhar uma corrida nos testes de release): ambiente igual ao tests.yml da main (incluindo os cinco opt-ins das
 # garantias MySQL, que o ensaio 1 não ligou).
 #  - pareado: sequencial (linha de base) vs paralelo-4 na MESMA máquina, com o
 #    JUnit de cada um para provar que os testcases e os resultados coincidem.
@@ -79,9 +79,11 @@ jobs:
         continue-on-error: true
         run: |
           php artisan config:clear
-          S=$SECONDS; php artisan test --parallel --processes=4 --log-junit out/junit-par4.xml; rc=$?
+          S=$SECONDS; php artisan test --parallel --processes=4 --exclude-group=serial --log-junit out/junit-par4.xml; rc=$?
           echo "phpunit-par4 $((SECONDS-S)) rc=$rc" >> out/tempos.txt
-          exit $rc
+          S=$SECONDS; php artisan test --group=serial --log-junit out/junit-serial.xml; rc2=$?
+          echo "phpunit-serial $((SECONDS-S)) rc=$rc2" >> out/tempos.txt
+          [ $rc -eq 0 ] && [ $rc2 -eq 0 ]
       - name: Resumo
         if: always()
         run: cat out/maquina.txt out/tempos.txt | tee -a "$GITHUB_STEP_SUMMARY"

@@ -4,6 +4,7 @@ namespace Tests\Feature\Release;
 
 use App\Support\Release\BuildsSsrBundle;
 use App\Support\Release\BuildStamp;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
@@ -29,6 +30,7 @@ use Tests\TestCase;
  * invocation lets each scenario below be asserted deterministically, without
  * this suite needing Node to pass.
  */
+#[Group('serial')]
 class SsrBundleFreshnessTest extends TestCase
 {
     protected string $output = 'storage/framework/testing/ssr-freshness-test.tgz';
