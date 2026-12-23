@@ -194,8 +194,14 @@ class ClassController extends Controller
     {
         Gate::authorize('create', SchoolClass::class);
 
+        $options = $this->formOptions();
+        // Uma turma nova não nasce num ano encerrado ou arquivado (AcademicYearAcceptsNewClasses):
+        // o seletor da criação só oferece os anos abertos. Fica aqui, e não em formOptions().
+        $openYearIds = AcademicYear::query()->get(['id', 'status'])->filter(fn (AcademicYear $year) => $year->isEditable())->modelKeys();
+        $options['academicYears'] = $options['academicYears']->filter(fn (array $year) => in_array($year['id'], $openYearIds, true))->values();
+
         return Inertia::render('classes/Create', [
-            ...$this->formOptions(),
+            ...$options,
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.create'),
         ]);
     }
