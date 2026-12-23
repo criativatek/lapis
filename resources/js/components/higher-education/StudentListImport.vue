@@ -232,6 +232,17 @@ function firstError(
     );
 }
 
+/** Demasiados pedidos seguidos (429): a mensagem do servidor viria em inglês. */
+const TOO_MANY_REQUESTS_MESSAGE =
+    'Demasiados pedidos seguidos. Aguarde um momento e tente outra vez: a pré-visualização e as suas decisões mantêm-se.';
+
+function failureMessage(
+    status: number,
+    body: { message?: string; errors?: Record<string, string[]> } | null,
+): string {
+    return status === 429 ? TOO_MANY_REQUESTS_MESSAGE : firstError(body);
+}
+
 async function announceFailure(message: string): Promise<void> {
     failure.value = message;
     await nextTick();
@@ -244,7 +255,12 @@ function applyPreview(next: Preview): void {
     operation.value = newOperationId();
 }
 
-async function loadPreview(): Promise<void> {
+/**
+ * Pede a pré-visualização ao servidor. Devolve falso se falhar: aí a pré-visualização que já
+ * estava (a do mesmo texto — um texto novo anula-a em `onTextChanged`) e as decisões ficam,
+ * e quem chamou desfaz a alteração que a pediu.
+ */
+async function loadPreview(): Promise<boolean> {
     failure.value = null;
     notice.value = null;
     success.value = null;
@@ -253,7 +269,7 @@ async function loadPreview(): Promise<void> {
         preview.value = null;
         await announceFailure('Cole primeiro a lista de estudantes.');
 
-        return;
+        return false;
     }
 
     loading.value = true;
@@ -268,20 +284,47 @@ async function loadPreview(): Promise<void> {
         const body = await response.json().catch(() => null);
 
         if (!response.ok) {
-            preview.value = null;
-            await announceFailure(firstError(body));
+            await announceFailure(failureMessage(response.status, body));
 
-            return;
+            return false;
         }
 
         applyPreview(body as Preview);
+
+        return true;
     } catch {
         await announceFailure(
             'Não foi possível ler a lista. Verifique a ligação e tente outra vez.',
         );
+
+        return false;
     } finally {
         loading.value = false;
     }
+}
+
+/** Aplica uma alteração e pede a pré-visualização; se o pedido falhar, a alteração é desfeita. */
+async function changeAndPreview(change: () => void): Promise<boolean> {
+    const before = {
+        roles: [...roles.value],
+        confirmedRoles:
+            confirmedRoles.value === null ? null : [...confirmedRoles.value],
+        firstRowIsHeader: firstRowIsHeader.value,
+        decisions: { ...decisions.value },
+    };
+
+    change();
+
+    if (!(await loadPreview())) {
+        roles.value = before.roles;
+        confirmedRoles.value = before.confirmedRoles;
+        firstRowIsHeader.value = before.firstRowIsHeader;
+        decisions.value = before.decisions;
+
+        return false;
+    }
+
+    return true;
 }
 
 function onTextChanged(): void {
@@ -305,28 +348,48 @@ async function onPaste(): Promise<void> {
 }
 
 async function changeRole(index: number, role: string): Promise<void> {
-    const next = [...roles.value];
-    next[index] = role as ColumnRole;
-    roles.value = next;
-    confirmedRoles.value = next;
-    await loadPreview();
+    await changeAndPreview(() => {
+        const next = [...roles.value];
+        next[index] = role as ColumnRole;
+        roles.value = next;
+        confirmedRoles.value = next;
+    });
 }
 
 async function confirmColumns(): Promise<void> {
-    confirmedRoles.value = [...roles.value];
-    await loadPreview();
+    await changeAndPreview(() => {
+        confirmedRoles.value = [...roles.value];
+    });
 }
 
 async function changeHeader(event: Event): Promise<void> {
-    firstRowIsHeader.value = (event.target as HTMLInputElement).checked;
-    // Mudar o cabeçalho muda as colunas: as propostas voltam a ser as do servidor.
-    confirmedRoles.value = null;
-    await loadPreview();
+    const box = event.target as HTMLInputElement;
+    const checked = box.checked;
+    const applied = await changeAndPreview(() => {
+        firstRowIsHeader.value = checked;
+        // Mudar o cabeçalho muda as colunas: as propostas voltam a ser as do servidor.
+        confirmedRoles.value = null;
+    });
+
+    // A caixa nativa já mudou: desfeita a alteração, o ecrã tem de voltar ao valor anterior.
+    if (!applied) {
+        box.checked = !checked;
+    }
 }
 
-async function decide(line: number, decision: Decision): Promise<void> {
-    decisions.value = { ...decisions.value, [line]: decision };
-    await loadPreview();
+async function decide(
+    line: number,
+    decision: Decision,
+    event?: Event,
+): Promise<void> {
+    const applied = await changeAndPreview(() => {
+        decisions.value = { ...decisions.value, [line]: decision };
+    });
+
+    // O rádio nativo já ficou marcado: desfeita a decisão, o ecrã tem de o mostrar.
+    if (!applied && event?.target instanceof HTMLInputElement) {
+        event.target.checked = false;
+    }
 }
 
 async function confirm(): Promise<void> {
@@ -362,7 +425,7 @@ async function confirm(): Promise<void> {
         }
 
         if (!response.ok) {
-            await announceFailure(firstError(body));
+            await announceFailure(failureMessage(response.status, body));
 
             return;
         }
@@ -566,6 +629,7 @@ function columnExample(index: number): string {
                         type="checkbox"
                         class="size-4"
                         :checked="preview.columns.has_header"
+                        :disabled="loading"
                         data-test="student-list-header"
                         @change="changeHeader"
                     />
@@ -691,6 +755,7 @@ function columnExample(index: number): string {
                                                 decide(
                                                     row.line_number,
                                                     option.value,
+                                                    $event,
                                                 )
                                             "
                                         />
