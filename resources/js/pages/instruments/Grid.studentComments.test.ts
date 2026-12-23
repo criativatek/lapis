@@ -158,3 +158,153 @@ describe('instruments/Grid — comentário por aluno', () => {
         expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
     });
 });
+
+describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () => {
+    const inputOf = () => document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+    const typeInto = async (value: string) => {
+        inputOf().value = value;
+        inputOf().dispatchEvent(new Event('input'));
+        await flushPromises();
+    };
+    const draftKey = 'lapis:comment-draft:/instruments/i/students/enr-2/comment';
+
+    beforeEach(() => {
+        inertia.put.mockReset();
+        window.localStorage.clear();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('o ícone anuncia o atalho Alt+A e tem alvo de toque alargado', () => {
+        const wrapper = build();
+        const [, without] = triggers(wrapper);
+
+        expect(without.attributes('aria-keyshortcuts')).toBe('Alt+A');
+        expect(without.attributes('title')).toBe('Comentário sobre o aluno (Alt+A)');
+        expect(without.classes()).toContain('pointer-coarse:after:-inset-[15px]');
+    });
+
+    it('Alt+A numa célula abre o editor e, ao fechar com Esc, o foco volta à célula', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        cell.focus();
+        cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inputOf()).not.toBeNull();
+        expect(document.body.textContent).toContain('Comentário sobre Aluno 2');
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(inputOf()).toBeNull();
+        expect(document.activeElement).toBe(cell);
+        wrapper.unmount();
+    });
+
+    it('Alt+A não interfere com as outras teclas: Enter continua a descer de linha', async () => {
+        build();
+        const first = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
+        const second = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        first.focus();
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(document.activeElement).toBe(second);
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('Esc mantém o rascunho; ao reabrir é recuperado e o ícone fica cinzento-lápis', async () => {
+        const wrapper = build();
+        const [, without] = triggers(wrapper);
+
+        await without.trigger('click');
+        await flushPromises();
+        await typeInto('Chegou atrasado');
+
+        expect(JSON.parse(window.localStorage.getItem(draftKey)!).text).toBe('Chegou atrasado');
+        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent).toContain('15 / 2000');
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+
+        expect(window.localStorage.getItem(draftKey)).not.toBeNull();
+        expect(triggers(wrapper)[1].classes()).toContain('text-[#646C7E]');
+        expect(triggers(wrapper)[1].attributes('aria-label')).toBe('Aluno 2 — rascunho de comentário por guardar');
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(inputOf().value).toBe('Chegou atrasado');
+        expect(document.body.textContent).toContain('Rascunho por guardar recuperado.');
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-discard-draft"]')!.click();
+        await flushPromises();
+
+        expect(inputOf().value).toBe('');
+        expect(window.localStorage.getItem(draftKey)).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('guardar com sucesso limpa o rascunho', async () => {
+        inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess: () => void; onFinish: () => void }) => {
+            options.onSuccess();
+            options.onFinish();
+        });
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto('Nota nova');
+        expect(window.localStorage.getItem(draftKey)).not.toBeNull();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+
+        expect(window.localStorage.getItem(draftKey)).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('Ctrl+Enter guarda', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto('Rápido');
+        inputOf().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+        expect(inertia.put.mock.calls[0][1]).toMatchObject({ body: 'Rápido' });
+        expect(document.body.textContent).toContain('Ctrl+Enter guarda · Esc fecha sem perder o texto');
+        wrapper.unmount();
+    });
+
+    it('o contador muda para aviso acima de 90 %', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        const counter = () => document.body.querySelector('[data-testid="student-comment-counter"]')!;
+
+        await typeInto('a'.repeat(1800));
+        expect(counter().className).not.toContain('amber');
+        await typeInto('a'.repeat(1801));
+        expect(counter().className).toContain('amber');
+        wrapper.unmount();
+    });
+
+    it('o nome do aluno trunca em ecrãs pequenos e leva o nome completo no title', () => {
+        build();
+        const name = document.body.querySelector<HTMLElement>('span[title="Aluno 1"]')!;
+
+        expect(name.className).toContain('max-w-[8rem]');
+        expect(name.className).toContain('truncate');
+        expect(name.className).toContain('sm:max-w-none');
+    });
+});

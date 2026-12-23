@@ -720,6 +720,19 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         return;
     }
 
+    // Alt+A abre o comentário do aluno desta linha e devolve-lhe o foco ao fechar. Só esta
+    // combinação é tratada: nenhuma outra tecla da grelha muda.
+    if (event.altKey && event.code === 'KeyA' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        const commentButton = commentButtons.get(student.enrollment_id);
+
+        if (commentButton) {
+            event.preventDefault();
+            commentButton.openEditor(input);
+        }
+
+        return;
+    }
+
     if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
         return;
     }
@@ -781,6 +794,18 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     next.focus();
     next.select();
     next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+type CommentButtonHandle = { openEditor: (returnFocusTo?: HTMLElement) => void };
+
+const commentButtons = new Map<number, CommentButtonHandle>();
+
+function setCommentButton(enrollmentId: number, component: unknown): void {
+    if (component && typeof (component as CommentButtonHandle).openEditor === 'function') {
+        commentButtons.set(enrollmentId, component as CommentButtonHandle);
+    } else {
+        commentButtons.delete(enrollmentId);
+    }
 }
 
 /**
@@ -2283,7 +2308,7 @@ function revertCancellation(): void {
                                     size="xs"
                                     class="hidden sm:inline-flex"
                                 />
-                                <span class="font-medium">{{ student.name }}</span>
+                                <span class="max-w-[8rem] truncate font-medium sm:max-w-none" :title="student.name">{{ student.name }}</span>
                                 <AdaptationMarker
                                     v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
                                     :student-name="student.name"
@@ -2293,6 +2318,7 @@ function revertCancellation(): void {
                                 />
                                 <StudentCommentButton
                                     v-if="student.enrollment_ulid"
+                                    :ref="(component) => setCommentButton(student.enrollment_id, component)"
                                     :url="`/instruments/${instrument.ulid}/students/${student.enrollment_ulid}/comment`"
                                     :student-name="student.name"
                                     :comment="student.comment ?? null"

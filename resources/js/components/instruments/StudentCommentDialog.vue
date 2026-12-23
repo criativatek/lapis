@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
+import { useCommentDraft } from '@/composables/useCommentDraft';
+
+// Espelha InstrumentStudentComment::BODY_MAX_LENGTH (PHP).
+const BODY_MAX_LENGTH = 2000;
 
 /**
  * O editor do comentário privado sobre UM aluno num elemento de avaliação,
@@ -19,21 +23,71 @@ const props = defineProps<{
     studentName: string;
     body: string | null;
     lockVersion: number;
+    /** Elemento a que devolver o foco ao fechar (a célula da grelha, quando aberto por Alt+A). */
+    returnFocusTo?: HTMLElement | null;
 }>();
 
 const open = defineModel<boolean>('open', { required: true });
-const emit = defineEmits<{ saved: [value: { body: string | null; lock_version: number }] }>();
+const emit = defineEmits<{
+    saved: [value: { body: string | null; lock_version: number }];
+    'draft-change': [hasUnsaved: boolean];
+}>();
 
 const draft = ref(props.body ?? '');
 const busy = ref(false);
 const error = ref<string | null>(null);
+const recovered = ref(false);
+const storedDraft = useCommentDraft(() => props.url);
+
+const remaining = computed(() => draft.value.length);
+const nearLimit = computed(() => remaining.value > BODY_MAX_LENGTH * 0.9);
 
 watch(open, (value) => {
     if (value) {
-        draft.value = props.body ?? '';
         error.value = null;
+
+        // Um rascunho diferente do texto gravado ganha: foi o que o professor deixou a meio.
+        if (storedDraft.hasUnsaved(props.body)) {
+            draft.value = storedDraft.read() ?? '';
+            recovered.value = true;
+        } else {
+            storedDraft.clear();
+            draft.value = props.body ?? '';
+            recovered.value = false;
+        }
+
+        emit('draft-change', recovered.value);
     }
 });
+
+function onDraftInput(value: string | number): void {
+    const text = String(value);
+
+    draft.value = text;
+    storedDraft.write(text, props.body);
+    emit('draft-change', storedDraft.hasUnsaved(props.body));
+}
+
+function discardDraft(): void {
+    storedDraft.clear();
+    draft.value = props.body ?? '';
+    recovered.value = false;
+    emit('draft-change', false);
+}
+
+function onCloseAutoFocus(event: Event): void {
+    if (props.returnFocusTo) {
+        event.preventDefault();
+        props.returnFocusTo.focus();
+    }
+}
+
+function onTextareaKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        save(draft.value);
+    }
+}
 
 function save(value: string): void {
     if (busy.value) {
@@ -50,6 +104,10 @@ function save(value: string): void {
         preserveState: true,
         only: [],
         onSuccess: () => {
+            storedDraft.clear();
+            recovered.value = false;
+            emit('draft-change', false);
+
             const existed = props.body !== null;
             const lockVersion = trimmed === '' ? 0 : props.lockVersion + 1;
 
@@ -72,14 +130,38 @@ function save(value: string): void {
 
 <template>
     <Dialog v-model:open="open">
-        <DialogContent class="sm:max-w-md">
+        <DialogContent class="sm:max-w-md" @close-auto-focus="onCloseAutoFocus">
             <DialogHeader>
                 <DialogTitle>Comentário sobre {{ studentName }}</DialogTitle>
                 <DialogDescription>
                     Só o professor vê este comentário. Não acompanha a grelha quando a copia para outra turma.
                 </DialogDescription>
             </DialogHeader>
-            <Textarea v-model="draft" rows="5" maxlength="2000" :aria-label="`Comentário sobre ${studentName}`" data-testid="student-comment-input" />
+            <Textarea
+                :model-value="draft"
+                rows="5"
+                :maxlength="BODY_MAX_LENGTH"
+                :aria-label="`Comentário sobre ${studentName}`"
+                data-testid="student-comment-input"
+                @update:model-value="onDraftInput"
+                @keydown="onTextareaKeydown"
+            />
+            <div class="flex items-start justify-between gap-2 text-xs text-muted-foreground">
+                <p v-if="recovered" data-testid="student-comment-recovered">
+                    Rascunho por guardar recuperado.
+                    <button type="button" class="underline underline-offset-2 hover:text-foreground" data-testid="student-comment-discard-draft" @click="discardDraft">
+                        Descartar rascunho
+                    </button>
+                </p>
+                <span v-else />
+                <span
+                    class="shrink-0 tabular-nums"
+                    :class="nearLimit ? 'font-medium text-amber-700 dark:text-amber-400' : ''"
+                    data-testid="student-comment-counter"
+                >
+                    {{ remaining }} / {{ BODY_MAX_LENGTH }}
+                </span>
+            </div>
             <InputError :message="error ?? undefined" />
             <DialogFooter class="gap-2 sm:justify-between">
                 <Button
@@ -94,6 +176,7 @@ function save(value: string): void {
                 </Button>
                 <Button type="button" :disabled="busy" data-testid="student-comment-save" @click="save(draft)">Guardar</Button>
             </DialogFooter>
+            <p class="text-xs text-muted-foreground">Ctrl+Enter guarda · Esc fecha sem perder o texto</p>
         </DialogContent>
     </Dialog>
 </template>

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { MessageSquare } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { nextTick, onMounted, ref, watch } from 'vue';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useCommentDraft } from '@/composables/useCommentDraft';
 import StudentCommentDialog from './StudentCommentDialog.vue';
 
 /**
@@ -22,6 +23,43 @@ const props = defineProps<{
 const current = ref<{ body: string; lock_version: number } | null>(props.comment);
 const lockVersion = ref(props.comment?.lock_version ?? 0);
 const open = ref(false);
+const returnFocusTo = ref<HTMLElement | null>(null);
+const hasDraft = ref(false);
+const storedDraft = useCommentDraft(() => props.url);
+
+onMounted(() => {
+    hasDraft.value = props.editable && storedDraft.hasUnsaved(props.comment?.body ?? null);
+});
+
+/**
+ * Abre o editor (Alt+A numa célula da grelha). O foco volta a `returnFocus`
+ * ao fechar; sem ele, ao ícone — como quando se abre com o rato.
+ */
+function openEditor(returnFocus?: HTMLElement): void {
+    if (!props.editable) {
+        return;
+    }
+
+    returnFocusTo.value = returnFocus ?? null;
+    open.value = true;
+}
+
+function openFromIcon(): void {
+    if (props.editable) {
+        returnFocusTo.value = null;
+        open.value = true;
+    }
+}
+
+watch(open, (value) => {
+    if (!value) {
+        void nextTick(() => {
+            hasDraft.value = storedDraft.hasUnsaved(current.value?.body ?? null);
+        });
+    }
+});
+
+defineExpose({ openEditor });
 
 watch(() => props.comment, (value) => {
     current.value = value;
@@ -41,12 +79,21 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
                 <button
                     type="button"
                     class="inline-flex shrink-0 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    :class="current
-                        ? 'text-primary'
-                        : 'text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100'"
-                    :aria-label="current ? `${studentName} — com comentário` : `${studentName} — adicionar comentário`"
+                    :class="[
+                        'relative pointer-coarse:after:absolute pointer-coarse:after:-inset-[15px]',
+                        hasDraft
+                            ? 'text-[#646C7E]'
+                            : current
+                                ? 'text-primary'
+                                : 'text-muted-foreground opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 focus-visible:opacity-100',
+                    ]"
+                    :aria-label="hasDraft
+                        ? `${studentName} — rascunho de comentário por guardar`
+                        : current ? `${studentName} — com comentário` : `${studentName} — adicionar comentário`"
+                    :aria-keyshortcuts="editable ? 'Alt+A' : undefined"
+                    :title="editable ? 'Comentário sobre o aluno (Alt+A)' : undefined"
                     data-testid="student-comment-trigger"
-                    @click="editable ? (open = true) : undefined"
+                    @click="openFromIcon"
                 >
                     <MessageSquare class="size-3.5" :class="current ? 'fill-current' : ''" aria-hidden="true" />
                 </button>
@@ -64,6 +111,8 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
         :student-name="studentName"
         :body="current?.body ?? null"
         :lock-version="lockVersion"
+        :return-focus-to="returnFocusTo"
         @saved="onSaved"
+        @draft-change="hasDraft = $event"
     />
 </template>
