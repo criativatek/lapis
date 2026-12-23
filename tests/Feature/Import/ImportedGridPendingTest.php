@@ -349,7 +349,9 @@ class ImportedGridPendingTest extends CorrectionImportHttpTest
 
         // Preference A: the button is disabled AND the page says why. It was
         // already disabled; what was missing was anything explaining it.
-        $this->assertStringContainsString('Sem alterações por guardar.', $grid);
+        // D4 (23/12/2026): the hint of the disabled «Guardar» is «Nada por guardar.»;
+        // the save status itself is one of the five states, none when there is nothing.
+        $this->assertStringContainsString('Nada por guardar.', $grid);
         // The condition, not the attribute quoting: Prettier puts a long binding
         // value on its own line, which changes the punctuation and not the rule.
         $this->assertStringContainsString('dirtyCount === 0 || saving || hasOverMaxCell', $grid);
