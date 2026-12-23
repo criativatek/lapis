@@ -648,6 +648,9 @@ class ValidateBackupPayload
 
         $seen = [];
         $refused = [];
+        // A ficha recusada é identificada pelo código (pseudónimo) e pela unidade, nunca pelo nome nem pelo número.
+        $codes = array_column(array_filter($canonical['students'] ?? [], 'is_array'), 'pseudonym_code', 'ulid');
+        $unitLabels = array_column(array_filter($canonical['classes'] ?? [], 'is_array'), 'label', 'ulid');
 
         foreach ($canonical['enrollments'] ?? [] as $enrollment) {
             $key = $numbers[$enrollment['student_ulid'] ?? ''] ?? null;
@@ -660,7 +663,10 @@ class ValidateBackupPayload
 
             if (isset($seen[$slot]) && $seen[$slot] !== $enrollment['student_ulid']) {
                 $refused[$enrollment['student_ulid']] = true;
-                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($enrollment['student_ulid']) ? $enrollment['student_ulid'] : null, 'reason' => $this->t('Número de estudante repetido na mesma unidade curricular.')];
+                $rowIssues[] = ['domain' => 'students', 'ulid' => is_string($enrollment['student_ulid']) ? $enrollment['student_ulid'] : null, 'reason' => $this->t(
+                    'Número de estudante repetido na unidade curricular «:unit»: a ficha :code tem o mesmo número que outra ficha desta unidade e não é restaurada (fica a primeira).',
+                    ['unit' => (string) ($unitLabels[$enrollment['class_ulid']] ?? '—'), 'code' => (string) ($codes[$enrollment['student_ulid']] ?? '—')],
+                )];
 
                 continue;
             }

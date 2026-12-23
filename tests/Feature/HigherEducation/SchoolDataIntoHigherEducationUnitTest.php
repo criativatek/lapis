@@ -65,6 +65,8 @@ class SchoolDataIntoHigherEducationUnitTest extends TestCase
 
     private const YEAR_REASON = 'Este ano letivo é do Ensino Superior: os dados escolares (períodos, perfis, relatórios) não são restaurados nele.';
 
+    private const SCHOOL_CLASS_REASON = 'Esta turma é de um ano letivo da escola: o regime, as notas e o histórico do Ensino Superior não são restaurados nela.';
+
     /** Os domínios escolares de topo que o ficheiro forjado leva para a unidade. */
     private const SCHOOL_DOMAINS = ['evidence_records', 'interventions', 'instruments', 'classifications', 'reports', 'lessons', 'class_notebook_entries'];
 
@@ -243,6 +245,77 @@ class SchoolDataIntoHigherEducationUnitTest extends TestCase
                 }
             }
         });
+    }
+
+    #[Test]
+    public function a_new_regime_for_an_existing_school_class_is_refused_in_the_preview_exactly_as_the_writer_would(): void
+    {
+        $file = $this->sourceWithBothRegimes();
+
+        // Restauro na PRÓPRIA conta: a turma escolar é `existing` pelo ulid. O ficheiro forjado traz um regime
+        // novo (identidades novas) para ela.
+        [$actor, $destination] = [$this->heTeacher, $this->heOrganization];
+        $schoolClass = $this->schoolClass;
+
+        $import = $this->uploadBackup($file, $actor, $destination, function (array $json): array {
+            $map = [];
+            foreach (['higher_education_regimes', 'higher_education_components'] as $domain) {
+                foreach ($json[$domain] as $row) {
+                    $map[$row['ulid']] = strtolower((string) Str::ulid());
+                }
+            }
+            foreach (['higher_education_component_scores', 'higher_education_improvements', 'higher_education_exam_attempts', 'higher_education_score_events'] as $domain) {
+                $json[$domain] = [];
+            }
+            /** @var array<string, mixed> $json */
+            $json = json_decode(strtr((string) json_encode($json), $map), true);
+            foreach ($json['higher_education_regimes'] as $index => $regime) {
+                $json['higher_education_regimes'][$index]['class_ulid'] = $this->schoolClass->ulid;
+            }
+
+            return $json;
+        });
+        $plan = $this->planOf($import, $actor, $destination);
+        $this->assertSame('existing', collect($plan['rows']['classes'])->firstWhere('ulid', $this->schoolClass->ulid)['classification']);
+        $regimes = collect($plan['rows']['higher_education_regimes']);
+
+        // A pré-visualização diz o que a escrita faz: nenhum regime numa turma da escola, com a razão.
+        $this->assertSame(['invalid'], $regimes->pluck('classification')->unique()->values()->all());
+        $this->assertSame([self::SCHOOL_CLASS_REASON], $regimes->pluck('reason')->unique()->values()->all());
+        $this->confirmOrNothingNew($import, $actor, $destination);
+        $this->assertSame($regimes->where('classification', 'new')->count(), DB::table('higher_education_regimes')->where('class_id', $schoolClass->id)->count());
+        $this->assertSame(0, DB::table('higher_education_regimes')->where('class_id', $schoolClass->id)->count());
+    }
+
+    #[Test]
+    public function a_55_file_warns_when_a_present_year_reference_overrides_the_designation(): void
+    {
+        $file = $this->sourceWithBothRegimes();
+        $schoolYearUlid = $this->inTenant($this->heOrganization, fn () => $this->schoolClass->academicYear->ulid);
+
+        [$actor, $destination] = $this->ownDestination('Docente Fictício Destino Designação');
+        $import = $this->uploadBackup($file, $actor, $destination, function (array $json) use ($schoolYearUlid): array {
+            $json = $this->downgradeBackup($json, 55);
+            foreach ($json['classes'] as $index => $class) {
+                if ($class['ulid'] === $this->schoolClass->ulid) {
+                    $json['classes'][$index]['academic_year_ulid'] = $schoolYearUlid;
+                    $json['classes'][$index]['academic_year'] = 'Designação Fictícia Diferente';
+                }
+            }
+
+            return $json;
+        });
+        $row = collect($this->planOf($import, $actor, $destination)['rows']['classes'])->firstWhere('ulid', $this->schoolClass->ulid);
+
+        // Não bloqueia: a turma restaura-se pelo ano da referência, e o aviso diz que ela se sobrepôs à designação.
+        $this->assertSame('new', $row['classification']);
+        $this->assertStringContainsString('«2026/2027»', (string) ($row['notice'] ?? ''));
+        $this->assertStringContainsString('«Designação Fictícia Diferente»', (string) ($row['notice'] ?? ''));
+
+        // Sem referência (o ficheiro ≤55 normal), nenhum aviso.
+        [$actor, $other] = $this->ownDestination('Docente Fictício Destino Designação Normal');
+        $plain = $this->uploadBackup($file, $actor, $other, fn (array $json): array => $this->downgradeBackup($json, 55));
+        $this->assertSame([], collect($this->planOf($plain, $actor, $other)['rows']['classes'])->pluck('notice')->filter()->values()->all());
     }
 
     #[Test]

@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -171,6 +172,40 @@ class HigherEducationBackupStudentNumberTest extends TestCase
         $this->assertSame(3, $this->inTenant($destination, fn (): int => StudentIdentity::query()->count()));
         $this->assertSame(['Estudante Escolar' => null, 'Ivo Zero Inicial' => '00456'], collect($this->numbers($destination))->only(['Estudante Escolar', 'Ivo Zero Inicial'])->all());
         $this->assertSame(3, $this->inTenant($destination, fn (): int => Enrollment::query()->count()));
+    }
+
+    #[Test]
+    public function a_repeated_number_names_the_refused_record_and_its_unit_without_repeating_personal_data(): void
+    {
+        $this->higherUnitWithListAndASchoolStudent();
+        $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
+
+        [$actor, $destination] = $this->cleanDestination('Docente Fictício Repetido Claro');
+        $refusedCode = null;
+        $import = $this->uploadBackup($file, $actor, $destination, function (array $json) use (&$refusedCode): array {
+            foreach ($json['students'] as $index => $student) {
+                if (in_array($student['display_name'], ['Joana Alfanumérica', 'Ivo Zero Inicial'], true)) {
+                    $json['students'][$index]['school_number'] = '00456';
+                }
+            }
+
+            // A segunda ficha com o número, pela ordem das inscrições, é a recusada.
+            $byUlid = collect($json['students'])->keyBy('ulid');
+            $refusedCode = collect($json['enrollments'])->map(fn (array $enrollment): ?array => $byUlid->get($enrollment['student_ulid']))
+                ->filter(fn (?array $student): bool => $student !== null && ($student['school_number'] ?? null) === '00456')->values()->get(1)['pseudonym_code'];
+
+            return $json;
+        });
+        // A pré-visualização junta as recusas da validação às linhas, como a página da importação mostra.
+        $snapshot = $import->canonical_snapshot ?? [];
+        $plan = $this->inTenant($destination, fn (): array => app(BuildImportPlan::class)->build($snapshot, $destination, $actor, $snapshot['validation_issues'] ?? []));
+        $issue = collect($plan['rows']['students'])->where('classification', 'invalid')->sole();
+
+        $this->assertStringContainsString('«'.$this->heClass->label.'»', $issue['reason']);
+        $this->assertStringContainsString((string) $refusedCode, $issue['reason']);
+        foreach (['00456', 'Joana', 'Ivo'] as $personal) {
+            $this->assertStringNotContainsString($personal, $issue['reason']);
+        }
     }
 
     #[Test]
