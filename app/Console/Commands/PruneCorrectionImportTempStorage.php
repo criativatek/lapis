@@ -65,7 +65,7 @@ class PruneCorrectionImportTempStorage extends Command
             // recorded as cleaned up while the file is still on disk — an
             // unproven delete leaves the row exactly as it was, open, for the
             // next run to retry.
-            $outcome = $this->discard->discard($import, __('Importação abandonada; o ficheiro e os dados dos alunos foram descartados.'), onlyOnceTheFileIsGone: true);
+            $outcome = $this->discard->discard($import, __('Importação abandonada; o ficheiro e os dados dos alunos foram descartados.'), onlyOnceTheFileIsGone: true, untouchedBefore: $cutoff);
 
             if ($outcome === null) {
                 continue; // Confirmed in the meantime: not ours to touch.

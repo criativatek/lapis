@@ -75,10 +75,11 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
         $this->assertNull($row->original_filename);
         $this->assertNull($row->source_metadata);
 
+        // Only what kind of import it was. Not who each row was, not the
+        // conflict choices, not the instrument's title (pre-filled from the file).
         $mapping = json_decode((string) $row->mapping_snapshot, true);
         if (is_array($mapping)) {
-            $this->assertSame([], $mapping['students'] ?? []);
-            $this->assertSame([], $mapping['conflicts'] ?? []);
+            $this->assertSame([], array_diff(array_keys($mapping), ['mode', 'result_mode']));
         }
     }
 
@@ -163,10 +164,12 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
 
         $this->actingAs($this->teacher)->delete("/imports/correction/{$import->ulid}")->assertRedirect();
 
-        $mapping = json_decode((string) $this->row($import)->mapping_snapshot, true);
-        $this->assertSame([], $mapping['students']);
-        $this->assertSame([], $mapping['conflicts']);
+        $raw = (string) $this->row($import)->mapping_snapshot;
+        $mapping = json_decode($raw, true);
+        $this->assertSame(['mode', 'result_mode'], array_keys($mapping));
         $this->assertSame(ImportMapping::RESULT_PER_QUESTION, $mapping['result_mode'], 'O modo fica: não diz nada sobre ninguém.');
+        // The title the teacher (or the wizard, from the file) wrote is gone too.
+        $this->assertStringNotContainsString('Grelha importada', $raw);
     }
 
     #[Test]
@@ -218,6 +221,12 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
         Storage::disk('local')->assertExists($path);
     }
 
+    /**
+     * The two requests run one after the other here, so this proves the
+     * re-check under the lock — a cancel holding an import that is no longer
+     * open changes nothing — not real concurrency, which a single PHP process
+     * cannot reproduce.
+     */
     #[Test]
     public function a_cancel_that_loses_the_race_to_a_confirmation_changes_nothing(): void
     {
@@ -235,5 +244,19 @@ class DiscardedImportSnapshotTest extends CorrectionImportHttpTest
 
         $this->assertNull($outcome);
         $this->assertSame($confirmed, (array) $this->row($import), 'A proveniência de uma importação confirmada nunca é apagada.');
+    }
+
+    #[Test]
+    public function the_prune_leaves_an_import_the_teacher_came_back_to_after_its_query(): void
+    {
+        // Old enough when the prune read it; touched again before the lock.
+        $import = $this->upload();
+        $stale = app(CurrentOrganization::class)->runFor($this->organization, fn () => $import->fresh());
+        $before = (array) $this->row($import);
+
+        $outcome = app(DiscardCorrectionImport::class)->discard($stale, untouchedBefore: now()->subDay());
+
+        $this->assertNull($outcome);
+        $this->assertSame($before, (array) $this->row($import));
     }
 }

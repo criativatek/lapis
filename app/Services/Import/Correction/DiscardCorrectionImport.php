@@ -5,6 +5,7 @@ namespace App\Services\Import\Correction;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Support\Import\CorrectionImportTempStorage;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -17,8 +18,9 @@ use Illuminate\Support\Facades\DB;
  *    (CanonicalCorrectionGridSnapshot::discarded);
  *  - the source's own metadata and the original file name go — a file called
  *    «Teste 8.º F - Ana Silva.xlsx» names a student;
- *  - the mapping forgets who each row was and the conflict choices, keeping
- *    only the mode the teacher was working in;
+ *  - the mapping keeps only the mode the teacher was working in — not who
+ *    each row was, the conflict choices or the instrument's attributes (its
+ *    title is pre-filled from the file);
  *  - the uploaded file is deleted, and the pointer to it cleared only once
  *    that is proven.
  *
@@ -44,9 +46,13 @@ class DiscardCorrectionImport
      * @return DiscardOutcome|null null when the import was no longer open (a
      *                             confirmation won the race) — nothing changed
      */
-    public function discard(CorrectionImport $import, ?string $failureReason = null, bool $onlyOnceTheFileIsGone = false): ?DiscardOutcome
-    {
-        return DB::transaction(function () use ($import, $failureReason, $onlyOnceTheFileIsGone): ?DiscardOutcome {
+    public function discard(
+        CorrectionImport $import,
+        ?string $failureReason = null,
+        bool $onlyOnceTheFileIsGone = false,
+        ?CarbonInterface $untouchedBefore = null,
+    ): ?DiscardOutcome {
+        return DB::transaction(function () use ($import, $failureReason, $onlyOnceTheFileIsGone, $untouchedBefore): ?DiscardOutcome {
             $locked = CorrectionImport::query()
                 ->withoutGlobalScope('organization')
                 ->whereKey($import->getKey())
@@ -54,6 +60,12 @@ class DiscardCorrectionImport
                 ->first();
 
             if ($locked === null || ! $locked->status->isOpen()) {
+                return null;
+            }
+
+            // The prune's own condition, re-read under the lock: a teacher who
+            // came back to the wizard since the query is no longer abandoning it.
+            if ($untouchedBefore !== null && $locked->updated_at !== null && $locked->updated_at->greaterThanOrEqualTo($untouchedBefore)) {
                 return null;
             }
 
@@ -96,6 +108,13 @@ class DiscardCorrectionImport
     }
 
     /**
+     * Only the two words that say what kind of import it was. Everything else
+     * in the mapping is the teacher's work on THIS file — who each row was,
+     * the conflict choices, and the instrument's attributes, whose title the
+     * wizard pre-fills from the file name (Intuitivo) or the first cell
+     * (Plickers), either of which can name a student. A whitelist, so a key
+     * added later is forgotten by default.
+     *
      * @param  array<string, mixed>|null  $mapping
      * @return array<string, mixed>|null
      */
@@ -105,6 +124,6 @@ class DiscardCorrectionImport
             return null;
         }
 
-        return [...$mapping, 'students' => [], 'conflicts' => []];
+        return array_intersect_key($mapping, array_flip(['mode', 'result_mode']));
     }
 }
