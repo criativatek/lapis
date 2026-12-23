@@ -237,6 +237,8 @@ class InstrumentStudentCommentsTest extends TestCase
             ['enrollments' => [$foreign]] = $this->scenario('prepared', '7.º B');
 
             $this->saveComment($instrument, $foreign, 'Outra turma')->assertNotFound();
+            // Mesmo com um corpo inválido: a turma decide-se antes da validação (404, nunca 422).
+            $this->saveComment($instrument, $foreign, str_repeat('a', InstrumentStudentComment::BODY_MAX_LENGTH + 1))->assertNotFound();
             $this->assertSame(0, InstrumentStudentComment::count());
         });
     }
@@ -447,15 +449,16 @@ class InstrumentStudentCommentsTest extends TestCase
     /**
      * @return array<string, string>
      */
+    /** @return array<string, array{0: string}> */
     public static function preservedTexts(): array
     {
         return [
-            'paragraphs' => "Primeiro parágrafo.\n\n\nSegundo, depois de duas linhas em branco.\n\nTerceiro.",
-            'lists' => "1. Rever a Q2\n2. Falar com o encarregado de educação\n\n- Sublinhou os erros\n• Marcador unicode\n* Asterisco",
-            'accents' => 'Ação, coração, à, ü, ñ, ç, ê, Õ, ão, ÃO',
-            'typography' => '«citação» “aspas” ‘simples’ – travessão — longo … º ª €',
-            'nbsp_and_tabs' => "Valor\u{00A0}12\u{00A0}%\tcoluna\tdois\t\u{00A0}fim",
-            'pasted_mix' => "1.\u{00A0}«Copiou» na Q2 – “duas vezes”:\n\n\t• 1.ª vez: 12 min\n\t• 2.ª vez: ação à vista\n\nCombinado — falar com o EE.",
+            'paragraphs' => ["Primeiro parágrafo.\n\n\nSegundo, depois de duas linhas em branco.\n\nTerceiro."],
+            'lists' => ["1. Rever a Q2\n2. Falar com o encarregado de educação\n\n- Sublinhou os erros\n• Marcador unicode\n* Asterisco"],
+            'accents' => ['Ação, coração, à, ü, ñ, ç, ê, Õ, ão, ÃO'],
+            'typography' => ['«citação» “aspas” ‘simples’ – travessão — longo … º ª €'],
+            'nbsp_and_tabs' => ["Valor\u{00A0}12\u{00A0}%\tcoluna\tdois\t\u{00A0}fim"],
+            'pasted_mix' => ["1.\u{00A0}«Copiou» na Q2 – “duas vezes”:\n\n\t• 1.ª vez: 12 min\n\t• 2.ª vez: ação à vista\n\nCombinado — falar com o EE."],
         ];
     }
 
@@ -588,8 +591,6 @@ class InstrumentStudentCommentsTest extends TestCase
 
             $this->saveComment($instrument, $one, str_repeat('😀', $longest + 1), 2)->assertSessionHasErrors('body');
             $this->assertSame(str_repeat('😀', $longest - 1).'a', $this->readComment()->body);
-
-            fwrite(STDERR, "\n[F1-G] maior texto de 4 bytes que passa: {$longest} caracteres\n");
         });
     }
 

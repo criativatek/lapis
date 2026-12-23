@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Gate;
  */
 class UpdateInstrumentItemNotesRequest extends FormRequest
 {
-    public const int NOTE_MAX_LENGTH = 10000;
+    public const int NOTE_MAX_LENGTH = InstrumentItem::NOTE_MAX_LENGTH;
 
     public function authorize(): bool|Response
     {

@@ -36,6 +36,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class InstrumentItem extends Model
 {
+    /**
+     * The teacher's note on a question (`criterion_note`, TEXT in clear): up to 10 000
+     * characters since 0.33x (2 000 before). 10 000 × 4 bytes still fits the column.
+     * The backup reader and the form requests read this one constant.
+     */
+    public const int NOTE_MAX_LENGTH = 10000;
+
     /** @use HasFactory<InstrumentItemFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
 

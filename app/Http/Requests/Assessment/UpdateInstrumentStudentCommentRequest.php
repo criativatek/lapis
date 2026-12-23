@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Assessment;
 
+use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStudentComment;
 use App\Rules\FitsStoredColumn;
@@ -19,6 +20,14 @@ class UpdateInstrumentStudentCommentRequest extends FormRequest
     public function authorize(): bool|Response
     {
         $instrument = $this->route('instrument');
+        $enrollment = $this->route('enrollment');
+
+        // A inscrição tem de ser DESTA turma, e isso decide-se ANTES de validar o corpo:
+        // um ulid de outra turma é sempre um 404, seja qual for o que vem no pedido.
+        abort_if(
+            $instrument instanceof Instrument && $enrollment instanceof Enrollment && $enrollment->class_id !== $instrument->class_id,
+            404,
+        );
 
         // `inspect`, não `allows`: a política explica porque recusa (turma arquivada, etc.).
         return $instrument instanceof Instrument
