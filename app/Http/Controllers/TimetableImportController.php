@@ -159,7 +159,7 @@ class TimetableImportController extends Controller implements HasMiddleware
                     // from the database rather than from the preview: what the
                     // schedule looks like NOW is the only thing worth checking
                     // against.
-                    $schoolClass = SchoolClass::query()->find($classId);
+                    $schoolClass = SchoolClass::query()->inSchool()->find($classId);
 
                     if ($schoolClass === null) {
                         continue;

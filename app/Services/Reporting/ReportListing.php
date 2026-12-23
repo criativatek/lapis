@@ -89,6 +89,7 @@ class ReportListing
                     $others->where('status', ReportStatus::Finalized->value)->where(function (Builder $readable) use ($user, $ownsOrganization): void {
                         // Reports about a class this user teaches, whoever wrote them.
                         $readable->whereIn('class_id', SchoolClass::query()
+                            ->inSchool()
                             ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
                             ->select('id'));
 

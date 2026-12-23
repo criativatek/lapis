@@ -21,7 +21,7 @@ class RecurringLessonSlotRequest extends FormRequest
     public function authorize(): bool|Response
     {
         $user = $this->user();
-        $schoolClass = SchoolClass::query()->find($this->integer('class_id'));
+        $schoolClass = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
 
         if ($user === null || $schoolClass === null) {
             return false;
@@ -313,7 +313,7 @@ class RecurringLessonSlotRequest extends FormRequest
             return;
         }
 
-        $schoolClass = SchoolClass::query()->find($this->integer('class_id'));
+        $schoolClass = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
 
         if ($schoolClass === null) {
             return;
@@ -389,8 +389,8 @@ class RecurringLessonSlotRequest extends FormRequest
             return;
         }
 
-        $target = SchoolClass::query()->find($this->integer('class_id'));
-        $origin = SchoolClass::query()->find($recurringLessonSlot->class_id);
+        $target = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
+        $origin = SchoolClass::query()->inSchool()->find($recurringLessonSlot->class_id);
 
         if ($target === null || $origin === null) {
             return;

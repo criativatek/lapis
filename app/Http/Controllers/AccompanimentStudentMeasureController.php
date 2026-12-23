@@ -123,7 +123,7 @@ class AccompanimentStudentMeasureController extends Controller
                     'store' => route('accompaniment.students.measures.store', $fromTab ? [$student->ulid, 'voltar' => self::RETURN_TO_TAB] : [$student->ulid]),
                     'measure' => url('acompanhamento/medidas'),
                 ],
-                'subjects' => Subject::query()->orderBy('name')->get(['id', 'name'])
+                'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                     ->map(fn (Subject $subject): array => ['id' => (int) $subject->getKey(), 'name' => $subject->name])->values()->all(),
                 'professionals' => $this->eligibleResponsibles($student)
                     ->reject(fn (User $professional): bool => (int) $professional->getKey() === (int) $user->getKey())
@@ -469,7 +469,7 @@ class AccompanimentStudentMeasureController extends Controller
             // simples — o que os professores da turma leem primeiro.
             'class_guidance' => ['nullable', 'string', 'max:300'],
             'subject_ids' => ['sometimes', 'array', 'max:30'],
-            'subject_ids.*' => ['integer', 'distinct', new BelongsToCurrentOrganization(Subject::class)],
+            'subject_ids.*' => ['integer', 'distinct', new BelongsToCurrentOrganization(Subject::class, 'id', fn ($query) => $query->forSchool())],
             'responsible_ids' => ['sometimes', 'array', 'max:20'],
             'responsible_ids.*' => ['integer', 'distinct'],
         ]);

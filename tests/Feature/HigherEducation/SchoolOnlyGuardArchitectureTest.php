@@ -30,6 +30,17 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
     /**
      * @var array<string, string>
      */
+    private const KEY_LOOKUP_EXCEPTIONS = [
+        'Actions/DataExports/GenerateDataExport.php' => 'exporta os dados do próprio utilizador (também os do superior, que lhe pertencem).',
+        'Actions/Lessons/ReconcileLessonsWithCalendarExceptions.php' => 'o âmbito já vem de aulas e turmas escolares selecionadas pelo calendário da escola.',
+        'Actions/Organizations/LeaveOrganization.php' => 'sai da organização inteira: tem de ver todas as turmas, de qualquer regime.',
+        'Actions/Organizations/RemoveOrganizationMember.php' => 'idem: remover um membro afeta as turmas de todos os regimes.',
+        'Services/Lessons/ShiftLessonPlanning.php' => 'a turma deriva de uma aula já fechada (registo existente, não de um id do pedido).',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
     private const TAUGHT_BY_EXCEPTIONS = [
         'Models/SchoolClass.php' => 'a definição do scope `taughtBy`.',
         'Services/Accompaniment/StudentWeekSchedule.php' => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
@@ -92,6 +103,67 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
         }
 
         $this->assertSame([], $offenders, 'Acrescente ->inSchool() à cadeia de taughtBy().');
+    }
+
+    /**
+     * Instruções (do `;` anterior ao `;` seguinte) que apanham turmas por chave, por docente ou pela
+     * pivot sem `inSchool(`: o tipo de falha do R1 (`findSchoolClass`), do R2 (`where('ulid' …)`) e das
+     * listas do docente. Padrões simples sobre o texto, com exceções justificadas (`KEY_LOOKUP_EXCEPTIONS`).
+     *
+     * @return list<string>
+     */
+    private function unguardedClassLookups(): array
+    {
+        $patterns = [
+            "SchoolClass::(?:query\\(\\)->)?(?:where\\(\\s*'(?:ulid|id)'|find\\(|findOrFail\\()",
+            '->writtenBy\\(',
+            "SchoolClass::query\\(\\)(?:(?!;).)*whereHas\\(\\s*'teachers'",
+        ];
+        $offenders = [];
+
+        foreach ($this->appFiles() as $path => $rawCode) {
+            $code = $this->withoutComments($rawCode);
+
+            if (isset(self::KEY_LOOKUP_EXCEPTIONS[$path]) || str_starts_with($path, 'Http/Controllers/HigherEducation') || str_starts_with($path, 'Services/HigherEducation') || str_starts_with($path, 'Actions/HigherEducation')) {
+                continue;
+            }
+
+            foreach ($patterns as $pattern) {
+                preg_match_all('/'.$pattern.'/s', $code, $matches, PREG_OFFSET_CAPTURE);
+
+                foreach ($matches[0] as [, $offset]) {
+                    $before = substr($code, 0, $offset);
+                    $start = max((int) strrpos($before, ';'), (int) strrpos($before, '{'), (int) strrpos($before, '}'));
+                    $end = strpos($code, ';', $offset);
+                    $statement = substr($code, $start, ($end === false ? strlen($code) : $end) - $start);
+
+                    if (! str_contains($statement, 'inSchool(')) {
+                        $offenders[$path.' @'.(substr_count($before, "\n") + 1)] = true;
+                    }
+                }
+            }
+        }
+
+        return array_keys($offenders);
+    }
+
+    private function withoutComments(string $code): string
+    {
+        $clean = '';
+
+        foreach (token_get_all($code) as $token) {
+            $clean .= is_array($token)
+                ? (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true) ? str_repeat("\n", substr_count($token[1], "\n")) : $token[1])
+                : $token;
+        }
+
+        return $clean;
+    }
+
+    #[Test]
+    public function classes_looked_up_by_key_or_by_teacher_are_always_the_school_ones(): void
+    {
+        $this->assertSame([], $this->unguardedClassLookups(), 'Acrescente ->inSchool() à cadeia, ou justifique a exceção em KEY_LOOKUP_EXCEPTIONS.');
     }
 
     #[Test]

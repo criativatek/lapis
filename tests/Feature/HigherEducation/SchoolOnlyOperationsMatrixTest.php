@@ -2,13 +2,22 @@
 
 namespace Tests\Feature\HigherEducation;
 
+use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\ClassGroup;
 use App\Models\EducationLevel;
 use App\Models\Enrollment;
+use App\Models\Instrument;
+use App\Models\Lesson;
+use App\Models\LessonStatus;
 use App\Models\Organization;
+use App\Models\RecurringLessonSlot;
+use App\Models\Report;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use Illuminate\Contracts\Routing\UrlRoutable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\RedirectController;
 use Illuminate\Routing\Route;
@@ -101,6 +110,88 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
         return $counts;
     }
 
+    /**
+     * Dados «forjados ou importados» ligados a uma turma, criados diretamente na base de dados.
+     *
+     * @return array<string, Model> parâmetro da rota → modelo
+     */
+    private function forgedFor(SchoolClass $class): array
+    {
+        return $this->inTenant($this->organization, function () use ($class): array {
+            $enrollment = Enrollment::query()->where('class_id', $class->id)->firstOrFail();
+
+            return [
+                'enrollment' => $enrollment,
+                'instrument' => Instrument::factory()->recycle($this->organization)->create([
+                    'class_id' => $class->id,
+                    'academic_period_id' => AcademicPeriod::factory()->recycle($this->organization)->create(['academic_year_id' => $class->academic_year_id])->id,
+                ]),
+                'lesson' => Lesson::create(['class_id' => $class->id, 'starts_at' => '2026-10-20 10:00:00', 'ends_at' => '2026-10-20 10:50:00', 'status' => LessonStatus::Preparation, 'created_by' => $this->teacher->id]),
+                'classGroup' => ClassGroup::factory()->recycle($this->organization)->create(['class_id' => $class->id]),
+                'recurringLessonSlot' => RecurringLessonSlot::create(['class_id' => $class->id, 'day_of_week' => 2, 'starts_at' => '10:00', 'ends_at' => '10:50']),
+                'intervention' => $this->measureFor($this->organization, $class, $enrollment->student, $this->teacher),
+            ];
+        });
+    }
+
+    /**
+     * @return list<string> falhas
+     */
+    private function sweepForged(SchoolClass $class, bool $expectRefusal): array
+    {
+        $forged = $this->forgedFor($class);
+        $routesByParameter = $this->ownedModelRoutes();
+        $failures = [];
+        $covered = 0;
+
+        foreach ($forged as $parameter => $model) {
+            // Na escola, as consultas de medidas respondem 404 por regras próprias (medida ancorada, sem revisões…): só a recusa por regime interessa aqui.
+            if (! $expectRefusal && $parameter === 'intervention') {
+                continue;
+            }
+
+            foreach ($routesByParameter[$parameter] ?? [] as $route) {
+                $others = array_diff($route->parameterNames(), [$parameter, 'class']);
+
+                if ($others !== [] || ltrim($route->getActionName(), '\\') === RedirectController::class) {
+                    continue;
+                }
+
+                foreach (array_intersect($route->methods(), $expectRefusal ? ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] : ['GET']) as $method) {
+                    Inertia::flushShared();
+                    $uri = '/'.str_replace(['{class}', '{'.$parameter.'}'], [$class->ulid, (string) $model->getRouteKey()], $route->uri());
+                    $before = $this->snapshot();
+                    $status = $this->actAs($this->teacher, $this->organization)->call($method, $uri)->getStatusCode();
+                    $covered++;
+
+                    if ($expectRefusal && (! in_array($status, [403, 404], true) || $before !== $this->snapshot())) {
+                        $failures[] = "{$method} {$uri} → {$status}".($before !== $this->snapshot() ? ' (gravou)' : '');
+                    }
+
+                    if (! $expectRefusal && $status === 404) {
+                        $failures[] = "{$method} {$uri} → 404 numa turma da escola";
+                    }
+                }
+            }
+        }
+
+        $this->assertGreaterThan($expectRefusal ? 30 : 15, $covered, 'A matriz de modelos ligados a turmas devia cobrir dezenas de operações.');
+
+        return $failures;
+    }
+
+    #[Test]
+    public function forged_data_of_a_higher_education_unit_is_refused_on_every_school_route_and_nothing_is_saved(): void
+    {
+        $this->assertSame([], $this->sweepForged($this->unit, true));
+    }
+
+    #[Test]
+    public function the_same_models_on_a_school_class_are_not_refused_by_the_regime(): void
+    {
+        $this->assertSame([], $this->sweepForged($this->schoolClass, false));
+    }
+
     #[Test]
     public function every_school_route_with_a_class_parameter_sits_behind_the_school_class_guard(): void
     {
@@ -116,6 +207,56 @@ class SchoolOnlyOperationsMatrixTest extends TestCase
         }
 
         $this->assertSame([], $unguarded, 'Uma rota com {class} sem o middleware school-class aceitaria uma UC do superior.');
+    }
+
+    /**
+     * As rotas escolares cujos parâmetros são modelos que PERTENCEM a uma turma (têm `class_id` ou `enrollment_id`),
+     * agrupadas por parâmetro: `[nome do parâmetro => [rotas…]]`.
+     *
+     * @return array<string, list<Route>>
+     */
+    private function ownedModelRoutes(): array
+    {
+        $byParameter = [];
+
+        foreach (RouteFacade::getRoutes() as $route) {
+            if (str_starts_with((string) $route->getName(), 'higher-education.') || str_starts_with($route->uri(), 'superior')) {
+                continue;
+            }
+
+            foreach ($route->signatureParameters([UrlRoutable::class]) as $parameter) {
+                $type = $parameter->getType();
+                $modelClass = $type instanceof \ReflectionNamedType ? $type->getName() : null;
+
+                if ($modelClass === null || ! is_subclass_of($modelClass, Model::class) || $modelClass === SchoolClass::class || $modelClass === Report::class) {
+                    continue;
+                }
+
+                $table = (new $modelClass)->getTable();
+
+                if (Schema::hasColumn($table, 'class_id') || Schema::hasColumn($table, 'enrollment_id')) {
+                    $byParameter[$parameter->getName()][] = $route;
+                }
+            }
+        }
+
+        return $byParameter;
+    }
+
+    #[Test]
+    public function every_school_route_with_a_model_that_belongs_to_a_class_sits_behind_the_school_class_guard(): void
+    {
+        $unguarded = [];
+
+        foreach ($this->ownedModelRoutes() as $parameter => $routes) {
+            foreach ($routes as $route) {
+                if (! in_array('school-class', $route->gatherMiddleware(), true) && ltrim($route->getActionName(), '\\') !== RedirectController::class) {
+                    $unguarded[] = "{$parameter}: ".implode('|', array_diff($route->methods(), ['HEAD', 'OPTIONS'])).' '.$route->uri();
+                }
+            }
+        }
+
+        $this->assertSame([], $unguarded);
     }
 
     #[Test]

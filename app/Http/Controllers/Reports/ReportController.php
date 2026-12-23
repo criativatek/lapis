@@ -217,7 +217,7 @@ class ReportController extends Controller
     {
         $classUlid = $request->query('class');
         $class = is_string($classUlid) && $classUlid !== ''
-            ? SchoolClass::where('ulid', $classUlid)->first()
+            ? SchoolClass::query()->inSchool()->where('ulid', $classUlid)->first()
             : null;
 
         if ($class === null || ! Gate::allows('view', $class)) {
@@ -367,7 +367,7 @@ class ReportController extends Controller
         // which is a different (and unauthorised) thing to hand a policy.
         $class = ($data['class_id'] ?? null) === null
             ? null
-            : SchoolClass::findOrFail((int) $data['class_id']);
+            : SchoolClass::query()->inSchool()->findOrFail((int) $data['class_id']);
 
         if ($class !== null) {
             Gate::authorize('view', $class);

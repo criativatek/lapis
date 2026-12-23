@@ -44,7 +44,7 @@ class TimetableImportConfirmRequest extends FormRequest
         }
 
         foreach ($this->classIds($rows) as $classId) {
-            $schoolClass = SchoolClass::query()->find($classId);
+            $schoolClass = SchoolClass::query()->inSchool()->find($classId);
 
             if ($schoolClass === null || ! $user->can('create', [RecurringLessonSlot::class, $schoolClass])) {
                 return false;

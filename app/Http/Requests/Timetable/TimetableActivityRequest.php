@@ -185,7 +185,7 @@ class TimetableActivityRequest extends FormRequest
         $ulid = $this->input('class_ulid');
 
         return is_string($ulid) && $ulid !== ''
-            ? SchoolClass::query()->where('ulid', $ulid)->first()
+            ? SchoolClass::query()->inSchool()->where('ulid', $ulid)->first()
             : null;
     }
 

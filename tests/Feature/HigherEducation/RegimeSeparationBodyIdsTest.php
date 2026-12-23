@@ -100,11 +100,31 @@ class RegimeSeparationBodyIdsTest extends TestCase
     private function bothWays(string $method, string $uri, string $key, array $unitBody, array $schoolBody): void
     {
         $before = $this->snapshot();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
         $refused = $this->actAs($this->teacher, $this->organization)->{$method}($uri, $unitBody);
+        $writes = $this->writesSince();
+        DB::disableQueryLog();
         in_array($refused->getStatusCode(), [403, 404], true) ? $this->addToAssertionCount(1) : $refused->assertInvalid([$key]);
         $this->assertSame($before, $this->snapshot(), "Nada pode ser gravado quando {$uri} recusa a UC.");
+        $this->assertSame([], $writes, "{$uri} executou escritas ao recusar a UC (um UPDATE não muda contagens).");
 
         $this->actAs($this->teacher, $this->organization)->{$method}($uri, $schoolBody)->assertValid([$key]);
+    }
+
+    /**
+     * As escritas (INSERT/UPDATE/DELETE) feitas durante o pedido, sem as tabelas técnicas da sessão e da cache.
+     *
+     * @return list<string>
+     */
+    private function writesSince(): array
+    {
+        $ignored = ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs'];
+
+        return array_values(array_filter(
+            array_column(DB::getQueryLog(), 'query'),
+            fn (string $sql): bool => preg_match('/^\s*(insert into|update|delete from)\s+[`"]?(\w+)[`"]?/i', $sql, $match) === 1 && ! in_array(strtolower($match[2]), $ignored, true),
+        ));
     }
 
     private function sequence(): LessonSequence
