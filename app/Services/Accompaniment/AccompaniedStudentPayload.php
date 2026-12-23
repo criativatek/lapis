@@ -42,7 +42,7 @@ class AccompaniedStudentPayload
     {
         $student->loadMissing('identity');
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
+        $taught = SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
 
         $enrollments = Enrollment::query()
             ->inSchool()
@@ -130,6 +130,7 @@ class AccompaniedStudentPayload
         $service = app(StudentEnrollmentService::class);
 
         $rows = SchoolClass::query()
+            ->inSchool()
             ->writtenBy($viewer)
             ->whereNull('archived_at')
             ->whereDoesntHave('activeEnrollments', fn ($enrollments) => $enrollments->where('student_id', $student->getKey()))

@@ -98,7 +98,7 @@ final class ClassLessonsView
             }
         }
 
-        $schoolClass = SchoolClass::query()->where('ulid', $selected['ulid'])->firstOrFail();
+        $schoolClass = SchoolClass::query()->inSchool()->where('ulid', $selected['ulid'])->firstOrFail();
 
         /** @var array<int, string> $groupLabels todos os grupos da turma, arquivados incluídos */
         $groupLabels = ClassGroup::query()

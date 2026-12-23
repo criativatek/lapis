@@ -215,15 +215,24 @@ class HigherEducationController extends Controller
         $code = $request->validated('code');
         $subject = filled($code) ? Subject::query()->where('code', $code)->first() : null;
 
-        if ($subject !== null) {
+        // Uma UC nunca reutiliza uma disciplina que a ESCOLA usa: renomear ou eliminar uma alteraria a outra.
+        $usedBySchool = $subject !== null && SchoolClass::query()->inSchool()->where('subject_id', $subject->getKey())->exists();
+
+        if ($subject !== null && ! $usedBySchool) {
             return $subject;
         }
 
         Gate::authorize('create', Subject::class);
 
+        $assigned = (filled($code) && ! $usedBySchool) ? $code : $codes->for($request->validated('name'), null);
+
+        if ($usedBySchool) {
+            Inertia::flash('toast', ['type' => 'info', 'message' => __('O código :code já é usado por uma disciplina da escola; foi atribuído o código :assigned.', ['code' => $code, 'assigned' => $assigned])]);
+        }
+
         return Subject::create([
             'name' => $request->validated('name'),
-            'code' => filled($code) ? $code : $codes->for($request->validated('name'), null),
+            'code' => $assigned,
         ]);
     }
 

@@ -328,14 +328,14 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('academic-years', [AcademicYearController::class, 'index'])->name('academic-years.index');
     Route::get('academic-years/create', [AcademicYearController::class, 'create'])->name('academic-years.create');
     // «Preparar o ano letivo»: reutilizar perfis de outros anos. Opcional, sem passos.
-    Route::get('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'show'])
+    Route::get('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'show'])->middleware('school-year')
         ->middleware('module:assessment_profiles')->name('academic-years.prepare');
-    Route::post('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'store'])
+    Route::post('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'store'])->middleware('school-year')
         ->middleware('module:assessment_profiles')->name('academic-years.prepare.store');
     Route::post('academic-years', [AcademicYearController::class, 'store'])->name('academic-years.store');
-    Route::get('academic-years/{academic_year}/edit', [AcademicYearController::class, 'edit'])->name('academic-years.edit');
-    Route::put('academic-years/{academic_year}', [AcademicYearController::class, 'update'])->name('academic-years.update');
-    Route::delete('academic-years/{academic_year}', [AcademicYearController::class, 'destroy'])->name('academic-years.destroy');
+    Route::get('academic-years/{academic_year}/edit', [AcademicYearController::class, 'edit'])->middleware('school-year')->name('academic-years.edit');
+    Route::put('academic-years/{academic_year}', [AcademicYearController::class, 'update'])->middleware('school-year')->name('academic-years.update');
+    Route::delete('academic-years/{academic_year}', [AcademicYearController::class, 'destroy'])->middleware('school-year')->name('academic-years.destroy');
 
     // AS EXCEÇÕES LETIVAS DO ANO — feriados, interrupções letivas e dias não
     // letivos, uma de cada vez.
@@ -356,14 +356,14 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // `exceptions/{exception}`, que só responde a PUT e DELETE. Com throttle,
     // como as outras pré-visualizações: simula a retirada das aulas vazias da
     // organização inteira numa transação revertida, e não guarda nada.
-    Route::post('academic-years/{academic_year}/exceptions/impact', [AcademicCalendarExceptionController::class, 'impact'])
+    Route::post('academic-years/{academic_year}/exceptions/impact', [AcademicCalendarExceptionController::class, 'impact'])->middleware('school-year')
         ->middleware('throttle:30,1')
         ->name('academic-years.exceptions.impact');
-    Route::post('academic-years/{academic_year}/exceptions', [AcademicCalendarExceptionController::class, 'store'])
+    Route::post('academic-years/{academic_year}/exceptions', [AcademicCalendarExceptionController::class, 'store'])->middleware('school-year')
         ->name('academic-years.exceptions.store');
-    Route::put('academic-years/{academic_year}/exceptions/{exception}', [AcademicCalendarExceptionController::class, 'update'])
+    Route::put('academic-years/{academic_year}/exceptions/{exception}', [AcademicCalendarExceptionController::class, 'update'])->middleware('school-year')
         ->name('academic-years.exceptions.update');
-    Route::delete('academic-years/{academic_year}/exceptions/{exception}', [AcademicCalendarExceptionController::class, 'destroy'])
+    Route::delete('academic-years/{academic_year}/exceptions/{exception}', [AcademicCalendarExceptionController::class, 'destroy'])->middleware('school-year')
         ->name('academic-years.exceptions.destroy');
 
     // «Sugerir feriados nacionais» (§17) — os feriados oficiais do país DESTE ano
@@ -379,9 +379,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // dentro de «Editar ano letivo», e não um endereço onde alguém aterre. A mesma
     // forma de `reports.context` e de `lessons.previous-summary`. E não escreve
     // nada — só o POST escreve, e volta a verificar tudo quando o faz.
-    Route::get('academic-years/{academic_year}/holiday-suggestions', [NationalHolidaySuggestionController::class, 'index'])
+    Route::get('academic-years/{academic_year}/holiday-suggestions', [NationalHolidaySuggestionController::class, 'index'])->middleware('school-year')
         ->name('academic-years.holiday-suggestions.index');
-    Route::post('academic-years/{academic_year}/holiday-suggestions', [NationalHolidaySuggestionController::class, 'store'])
+    Route::post('academic-years/{academic_year}/holiday-suggestions', [NationalHolidaySuggestionController::class, 'store'])->middleware('school-year')
         ->name('academic-years.holiday-suggestions.store');
 
     // «Calendário do Ano Letivo» (Fase 5.2) — the year's own structure and its
@@ -811,7 +811,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });
 
-    Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
+    Route::middleware(['module:accompaniment', 'school-class'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
         // A porta da área é a «Visão geral» (incremento E); a lista dos alunos
         // acompanhados é o seu próprio separador, em `alunos`.
         Route::get('/', [AccompanimentOverviewController::class, 'index'])->name('index');
@@ -1172,7 +1172,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Avaliações — a read-only view of instruments-as-applications. Creating
     // and correcting hand off to the existing instruments routes above;
     // nothing here writes an Instrument.
-    Route::middleware(['module:assessments', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:assessments', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('assessments', [AssessmentController::class, 'index'])->name('assessments.index');
         Route::get('assessments/{instrument}', [AssessmentController::class, 'show'])->name('assessments.show');
     });
@@ -1182,7 +1182,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // middleware is the access control, and a Base organization cannot reach any
     // of these by typing a URL. Every route also runs the policy, because the
     // plan says "may your organization", not "is this yours".
-    Route::middleware(['module:correction_grid_import', 'usage:assessment'])->group(function () {
+    Route::middleware(['module:correction_grid_import', 'usage:assessment', 'school-class'])->group(function () {
         Route::get('imports/correction/create', [CorrectionImportController::class, 'create'])->name('correction-imports.create');
         Route::post('imports/correction', [CorrectionImportController::class, 'store'])->name('correction-imports.store');
         Route::get('imports/correction/{import}', [CorrectionImportController::class, 'edit'])->name('correction-imports.edit');

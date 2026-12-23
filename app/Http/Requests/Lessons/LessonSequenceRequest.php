@@ -63,7 +63,7 @@ class LessonSequenceRequest extends FormRequest
     {
         return [
             'name' => ['required', 'string', 'max:160'],
-            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class)],
+            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class, 'id', fn ($query) => $query->forSchool())],
             'academic_year_id' => ['required', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
             'grade_level' => ['nullable', 'string', 'max:16'],
 

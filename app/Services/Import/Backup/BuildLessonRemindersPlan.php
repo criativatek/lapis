@@ -111,7 +111,7 @@ class BuildLessonRemindersPlan
             ? collect()
             : Lesson::query()->where('organization_id', $destination->getKey())
                 ->whereIn('id', $lessonIds)
-                ->whereIn('class_id', SchoolClass::query()->taughtBy($actor)->select('id'))
+                ->whereIn('class_id', SchoolClass::query()->inSchool()->taughtBy($actor)->select('id'))
                 ->pluck('id')
                 ->flip();
 

@@ -2,11 +2,10 @@
 
 namespace App\Http\Requests\SubjectParticipation;
 
-use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SubjectParticipation;
 use App\Models\SubjectParticipationReason;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -40,7 +39,7 @@ class MarkNotAttendingSubjectRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolEnrollment],
             'effective_from' => ['required', 'date_format:Y-m-d'],
             'reason' => ['required', Rule::enum(SubjectParticipationReason::class)],
             'reason_detail' => ['nullable', 'string', 'max:64'],

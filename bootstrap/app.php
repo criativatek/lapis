@@ -3,6 +3,7 @@
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnsureAccountIsOperational;
 use App\Http\Middleware\EnsurePlatformAdmin;
+use App\Http\Middleware\EnsureSchoolAcademicYear;
 use App\Http\Middleware\EnsureSchoolClass;
 use App\Http\Middleware\EnsureSupportTechnician;
 use App\Http\Middleware\EnsureUsageCollectionControl;
@@ -52,6 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'organization' => RequireOrganization::class,
             'school-class' => EnsureSchoolClass::class,
+            'school-year' => EnsureSchoolAcademicYear::class,
             'module' => RequireModule::class,
             'platform-admin' => EnsurePlatformAdmin::class,
             'support-technician' => EnsureSupportTechnician::class,
@@ -71,6 +73,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->appendToPriorityList(ResolveOrganization::class, RequireOrganization::class);
         // A guarda das turmas da escola lê a turma JÁ resolvida: depois dos bindings.
         $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolClass::class);
+        $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolAcademicYear::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

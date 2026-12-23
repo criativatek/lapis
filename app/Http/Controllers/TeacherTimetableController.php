@@ -93,7 +93,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         );
 
         // As turmas em que só observa: vê-se o horário, e o servidor recusa qualquer alteração.
-        $writable = array_fill_keys(SchoolClass::query()->writtenBy($teacher)->pluck('id')->all(), true);
+        $writable = array_fill_keys(SchoolClass::query()->inSchool()->writtenBy($teacher)->pluck('id')->all(), true);
 
         $timezone = $this->currentOrganization->get()->timezone;
         $today = CarbonImmutable::now($timezone)->startOfDay();
