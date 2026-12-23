@@ -18,15 +18,18 @@ use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
 use App\Models\EducationLevel;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationRegime;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Services\ClassService;
 use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\HigherEducation\HigherEducationYearsOverview;
+use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -115,21 +118,30 @@ class HigherEducationController extends Controller
         return back();
     }
 
-    public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service): RedirectResponse
+    public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service, StudentListNormalizer $normalizer): RedirectResponse
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
-        $number = trim((string) $request->validated('number'));
+        // A mesma normalização da importação por lista (espaços, NBSP e BOM nas pontas; sem distinguir maiúsculas).
+        $number = $normalizer->trim((string) $request->validated('number'));
+        $numberKey = $normalizer->numberKey($number);
 
-        // O mesmo número já inscrito nesta UC é o mesmo estudante ou um conflito: nunca uma ficha nova.
-        if ($number !== '') {
-            $taken = $class->enrollments()->with('student.identity')->get()
-                ->contains(fn ($enrollment): bool => mb_strtolower(trim((string) $enrollment->student?->identity?->school_number)) === mb_strtolower($number));
-            if ($taken) {
-                throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use a ficha do estudante.', ['number' => $number])]);
+        // A verificação e a inscrição correm sob o mesmo bloqueio da UC que a importação por lista usa (regime e
+        // depois turma, pela mesma ordem): duas inscrições simultâneas, ou uma durante um lote, nunca duplicam o número.
+        DB::transaction(function () use ($class, $service, $normalizer, $number, $numberKey, $request): void {
+            HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->first();
+            SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
+
+            // O mesmo número já inscrito nesta UC é o mesmo estudante ou um conflito: nunca uma ficha nova.
+            if ($number !== '') {
+                $taken = $class->enrollments()->with('student.identity')->get()
+                    ->contains(fn ($enrollment): bool => $normalizer->numberKey($enrollment->student?->identity?->school_number) === $numberKey);
+                if ($taken) {
+                    throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use a ficha do estudante.', ['number' => $number])]);
+                }
             }
-        }
 
-        $service->enrollNew($class, ['name' => $request->validated('name'), 'school_number' => $number === '' ? null : $number]);
+            $service->enrollNew($class, ['name' => $normalizer->trim((string) $request->validated('name')), 'school_number' => $number === '' ? null : $number]);
+        });
 
         return back();
     }
