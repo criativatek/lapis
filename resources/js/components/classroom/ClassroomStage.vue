@@ -39,6 +39,13 @@ import {
 } from '@/classroom/instructions';
 import { closingFor, pickPhrase, quoted } from '@/classroom/phrases';
 import type { ClassroomStore } from '@/classroom/preferences';
+import {
+    configNeedsProjectionCheck,
+    confirmConfigForProjection,
+    privacyHintMessage,
+    privacyHints,
+    projectedTextOf,
+} from '@/classroom/privacy';
 import { audioReady, playSound, unlockAudio } from '@/classroom/sound';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import AppLogoWordmark from '@/components/AppLogoWordmark.vue';
@@ -80,6 +87,14 @@ const instanceId = useId() ?? 'stage';
 const menu = ref<'none' | 'more' | 'other'>('none');
 const showMoreAmbients = ref(false);
 const helpOpen = ref(false);
+// Um sumário ou TPC com o que parece um dado pessoal espera aqui pela confirmação.
+const pendingText = ref<StageConfig | null>(null);
+const pendingTextBox = ref<HTMLElement | null>(null);
+const pendingTextMessage = computed(() =>
+    pendingText.value
+        ? privacyHintMessage(privacyHints(projectedTextOf(pendingText.value)))
+        : '',
+);
 const idle = ref(false);
 const fading = ref(false);
 const liveMessage = ref('');
@@ -323,7 +338,16 @@ function scheduleAfterEnd(ended: StageSession): void {
         }
 
         if (behaviour === 'sumario' && hasSummary.value) {
-            startConfig(summaryConfig(props.context));
+            const summary = summaryConfig(props.context);
+
+            // Sozinho, o ecrã nunca projeta um texto que ainda pede confirmação:
+            // fica neutro, e o professor projeta-o quando quiser.
+            if (configNeedsProjectionCheck(summary)) {
+                startConfig(neutralConfig());
+                showToast('O sumário fica por projetar: pede confirmação.');
+            } else {
+                startConfig(summary);
+            }
         } else if (behaviour === 'neutro') {
             startConfig(neutralConfig());
         }
@@ -370,6 +394,44 @@ function tick(): void {
 }
 
 // ── Ações do professor ──────────────────────────────────
+/**
+ * Projeta um texto da aula (sumário, TPC). Se parecer conter um dado pessoal e
+ * ainda não tiver sido confirmado nesta página, pergunta primeiro — dizendo só a
+ * categoria, nunca o trecho, porque esta pergunta também pode estar a ser vista.
+ */
+function startText(cfg: StageConfig): void {
+    if (configNeedsProjectionCheck(cfg)) {
+        closeMenus();
+        pendingText.value = cfg;
+        void nextTick(() =>
+            pendingTextBox.value
+                ?.querySelector<HTMLButtonElement>('button.close')
+                ?.focus(),
+        );
+
+        return;
+    }
+
+    startConfig(cfg);
+}
+
+function confirmPendingText(): void {
+    const cfg = pendingText.value;
+
+    pendingText.value = null;
+
+    if (cfg) {
+        confirmConfigForProjection(cfg);
+        startConfig(cfg);
+        void nextTick(() => root.value?.focus({ preventScroll: true }));
+    }
+}
+
+function cancelPendingText(): void {
+    pendingText.value = null;
+    void nextTick(() => root.value?.focus({ preventScroll: true }));
+}
+
 function startConfig(cfg: StageConfig): void {
     clearAfterEnd();
 
@@ -661,12 +723,16 @@ function closeHelp(): void {
 
 /** Prende o Tab dentro do diálogo de atalhos. */
 function trapHelpFocus(event: KeyboardEvent): void {
-    if (event.key !== 'Tab' || !helpBox.value) {
+    trapFocusIn(helpBox.value, event);
+}
+
+function trapFocusIn(box: HTMLElement | null, event: KeyboardEvent): void {
+    if (event.key !== 'Tab' || !box) {
         return;
     }
 
     const focusable = [
-        ...helpBox.value.querySelectorAll<HTMLElement>(
+        ...box.querySelectorAll<HTMLElement>(
             'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
         ),
     ];
@@ -681,16 +747,10 @@ function trapHelpFocus(event: KeyboardEvent): void {
     const last = focusable[focusable.length - 1];
     const active = document.activeElement;
 
-    if (
-        event.shiftKey &&
-        (active === first || !helpBox.value.contains(active))
-    ) {
+    if (event.shiftKey && (active === first || !box.contains(active))) {
         event.preventDefault();
         last.focus();
-    } else if (
-        !event.shiftKey &&
-        (active === last || !helpBox.value.contains(active))
-    ) {
+    } else if (!event.shiftKey && (active === last || !box.contains(active))) {
         event.preventDefault();
         first.focus();
     }
@@ -720,6 +780,7 @@ function wakeControls(): void {
         const busy =
             menu.value !== 'none' ||
             helpOpen.value ||
+            pendingText.value !== null ||
             session.value?.state === 'paused';
 
         if (!busy) {
@@ -884,7 +945,9 @@ function onKeydown(event: KeyboardEvent): void {
     }
 
     if (event.key === 'Escape') {
-        if (helpOpen.value) {
+        if (pendingText.value) {
+            cancelPendingText();
+        } else if (helpOpen.value) {
             closeHelp();
         } else if (menu.value !== 'none') {
             closeMenus();
@@ -893,7 +956,7 @@ function onKeydown(event: KeyboardEvent): void {
         return;
     }
 
-    if (helpOpen.value || typing) {
+    if (helpOpen.value || pendingText.value || typing) {
         return;
     }
 
@@ -1300,7 +1363,8 @@ defineExpose({ tick });
                         v-if="hasSummary"
                         type="button"
                         title="Projetar o sumário da aula"
-                        @click="startConfig(summaryConfig(context))"
+                        data-test="stage-bar-summary"
+                        @click="startText(summaryConfig(context))"
                     >
                         Sumário
                     </button>
@@ -1662,14 +1726,15 @@ defineExpose({ tick });
                     <button
                         type="button"
                         role="menuitem"
-                        @click="startConfig(summaryConfig(context))"
+                        data-test="stage-menu-summary"
+                        @click="startText(summaryConfig(context))"
                     >
                         <span>Sumário da aula</span>
                     </button>
                     <button
                         type="button"
                         role="menuitem"
-                        @click="startConfig(homeworkConfig(context))"
+                        @click="startText(homeworkConfig(context))"
                     >
                         <span>Trabalho de casa</span>
                     </button>
@@ -1743,6 +1808,51 @@ defineExpose({ tick });
                     >
                         Fechar
                     </button>
+                </div>
+            </div>
+
+            <!-- Confirmação antes de projetar um texto com o que parece um dado pessoal -->
+            <div
+                v-if="pendingText"
+                class="st-help"
+                @click.self="cancelPendingText"
+            >
+                <div
+                    ref="pendingTextBox"
+                    class="box"
+                    role="alertdialog"
+                    aria-modal="true"
+                    aria-labelledby="stage-check-title"
+                    aria-describedby="stage-check-text"
+                    data-test="stage-projection-check"
+                    @keydown="trapFocusIn(pendingTextBox, $event)"
+                >
+                    <h2 id="stage-check-title">Antes de projetar</h2>
+                    <p id="stage-check-text" class="lead">
+                        {{ pendingTextMessage }}
+                    </p>
+                    <p class="note">
+                        A verificação é feita só neste computador e pode
+                        enganar-se. A decisão é sua.
+                    </p>
+                    <div class="actions">
+                        <button
+                            type="button"
+                            class="close"
+                            data-test="stage-projection-cancel"
+                            @click="cancelPendingText"
+                        >
+                            Não projetar
+                        </button>
+                        <button
+                            type="button"
+                            class="close"
+                            data-test="stage-projection-confirm"
+                            @click="confirmPendingText"
+                        >
+                            Projetar assim
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -2447,6 +2557,17 @@ defineExpose({ tick });
     font-size: 13px;
     color: #5c6577;
     margin: 12px 0;
+}
+.st-help .lead {
+    font-size: 17px;
+    line-height: 1.45;
+    margin: 12px 0;
+}
+.st-help .actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
 }
 .st-help .close {
     min-height: 44px;

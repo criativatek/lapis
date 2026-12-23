@@ -27,8 +27,17 @@ import {
     MAX_MINUTES,
     parseMinutes,
 } from '@/classroom/preferences';
+import {
+    confirmForProjection,
+    configNeedsProjectionCheck,
+    confirmConfigForProjection,
+    privacyHintMessage,
+    privacyHints,
+    projectedTextOf,
+} from '@/classroom/privacy';
 import { SOUNDS, unlockAudio } from '@/classroom/sound';
 import ClassroomPreferences from '@/components/classroom/ClassroomPreferences.vue';
+import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
 import ClassroomStage from '@/components/classroom/ClassroomStage.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -243,7 +252,39 @@ function projectMessage(): void {
     }
 
     messageOpen.value = false;
+    // O aviso esteve à vista enquanto escrevia: projetar é a confirmação.
+    confirmForProjection(text);
     start(messageConfig(text));
+}
+
+// Sumário e TPC vêm escritos de antes: se parecerem conter um dado pessoal,
+// pergunta-se uma vez, dizendo só a categoria (este ecrã pode estar duplicado).
+const pendingText = ref<StageConfig | null>(null);
+const pendingTextMessage = computed(() =>
+    pendingText.value
+        ? privacyHintMessage(privacyHints(projectedTextOf(pendingText.value)))
+        : '',
+);
+
+function startText(cfg: StageConfig): void {
+    if (configNeedsProjectionCheck(cfg)) {
+        pendingText.value = cfg;
+
+        return;
+    }
+
+    start(cfg);
+}
+
+function confirmPendingText(): void {
+    const cfg = pendingText.value;
+
+    pendingText.value = null;
+
+    if (cfg) {
+        confirmConfigForProjection(cfg);
+        start(cfg);
+    }
 }
 
 function projectCurtain(): void {
@@ -576,6 +617,9 @@ function previewAmbient(ambient: string): void {
                         alunos. Se forem muitas, passam a páginas — nenhuma
                         linha se perde.
                     </p>
+                    <ClassroomPrivacyNote
+                        :text="`${activityForm.nome}\n${activityForm.instr}`"
+                    />
                 </div>
                 <p
                     v-if="activityError"
@@ -682,7 +726,7 @@ function previewAmbient(ambient: string): void {
                         variant="outline"
                         class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
                         data-test="classroom-project-summary"
-                        @click="start(summaryConfig(context))"
+                        @click="startText(summaryConfig(context))"
                     >
                         <span class="font-semibold">Sumário</span>
                         <span
@@ -697,7 +741,7 @@ function previewAmbient(ambient: string): void {
                     <Button
                         variant="outline"
                         class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
-                        @click="start(homeworkConfig(context))"
+                        @click="startText(homeworkConfig(context))"
                     >
                         <span class="font-semibold">Trabalho de casa</span>
                         <span
@@ -776,6 +820,7 @@ function previewAmbient(ambient: string): void {
                     Não escrever nomes de alunos: o texto é projetado para a
                     turma.
                 </p>
+                <ClassroomPrivacyNote :text="messageText" />
             </div>
             <DialogFooter>
                 <Button variant="outline" @click="messageOpen = false">
@@ -787,6 +832,47 @@ function previewAmbient(ambient: string): void {
                     @click="projectMessage"
                 >
                     Projetar
+                </Button>
+            </DialogFooter>
+        </DialogScrollContent>
+    </Dialog>
+
+    <!-- Antes de projetar um sumário ou TPC -->
+    <Dialog
+        :open="pendingText !== null"
+        @update:open="(open) => !open && (pendingText = null)"
+    >
+        <DialogScrollContent
+            class="sm:max-w-lg"
+            data-test="classroom-projection-check"
+        >
+            <DialogHeader>
+                <DialogTitle>Antes de projetar</DialogTitle>
+                <DialogDescription class="text-base text-foreground">
+                    {{ pendingTextMessage }}
+                </DialogDescription>
+            </DialogHeader>
+            <p class="text-sm text-muted-foreground">
+                A verificação é feita só neste computador e pode enganar-se. A
+                decisão é sua; se quiser alterar o texto, faça-o na página da
+                aula.
+            </p>
+            <DialogFooter class="gap-2">
+                <Button v-if="context?.lesson_url" as-child variant="ghost">
+                    <Link :href="context.lesson_url">Abrir a aula</Link>
+                </Button>
+                <Button
+                    variant="outline"
+                    data-test="classroom-projection-cancel"
+                    @click="pendingText = null"
+                >
+                    Não projetar
+                </Button>
+                <Button
+                    data-test="classroom-projection-confirm"
+                    @click="confirmPendingText"
+                >
+                    Projetar assim
                 </Button>
             </DialogFooter>
         </DialogScrollContent>

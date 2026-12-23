@@ -27,7 +27,11 @@ use Inertia\Response;
  *    sem `?aula=` não lê dados de nenhum módulo e funciona sem eles;
  *  - o sumário previsto passa pelo mesmo filtro da página da aula
  *    (LessonPreparationContext::publicPlan), que tira as notas privadas;
- *  - os lembretes pessoais da aula nunca vêm.
+ *  - os lembretes pessoais da aula nunca vêm;
+ *  - uma aula de uma unidade curricular do Ensino Superior não existe aqui (404),
+ *    tal como a guarda `school-class` faz às rotas `lessons.*`: a Sala de Aula é
+ *    do básico/secundário. A guarda não serve, porque a aula chega por `?aula=` e
+ *    não por um parâmetro da rota, por isso a regra repete-se aqui, explícita.
  *
  * Não grava nada: as preferências ficam no navegador, numa chave própria de cada
  * pessoa em cada organização (`storage_scope`), porque o computador da sala é
@@ -66,10 +70,11 @@ class ClassroomController extends Controller
 
         $lesson = Lesson::query()
             ->where('ulid', $ulid)
-            ->with(['schoolClass.subject', 'classGroup', 'summary', 'plan'])
+            ->with(['schoolClass.subject', 'schoolClass.academicYear', 'classGroup', 'summary', 'plan'])
             ->first();
 
         abort_if($lesson === null || Gate::denies('view', $lesson), 404);
+        abort_unless($this->isSchoolLesson($lesson), 404);
 
         $content = trim((string) $lesson->summary?->content);
         $homework = trim((string) $lesson->summary?->homework);
@@ -86,5 +91,17 @@ class ClassroomController extends Controller
             'homework' => $homework !== '' ? $homework : null,
             'lesson_url' => route('lessons.show', $lesson),
         ];
+    }
+
+    /**
+     * Uma aula cuja turma é de um ano do superior, ou cuja turma não está em
+     * nenhum ano da escola (dados importados ou forjados): fica de fora. Só uma
+     * turma num ano do básico/secundário abre aqui — a regra é a do `forSchool`.
+     */
+    protected function isSchoolLesson(Lesson $lesson): bool
+    {
+        $year = $lesson->schoolClass?->academicYear;
+
+        return $year !== null && ! $year->isHigherEducation();
     }
 }

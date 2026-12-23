@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import { storageKey } from '@/classroom/preferences';
+import { resetProjectionConfirmations } from '@/classroom/privacy';
 import Index from './Index.vue';
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -33,37 +34,44 @@ afterEach(() => {
 });
 
 describe('classroom/Index', () => {
-    it('shows the lesson context and the summary only with a context', async () => {
-        const withContext = mount(Index, {
-            props: { context, storage_scope: 'scope' },
-            attachTo: document.body,
-        });
+    // O primeiro mount arranca a frio (o palco e os diálogos): com a suite em paralelo passa dos 5 s.
+    it(
+        'shows the lesson context and the summary only with a context',
+        { timeout: 20_000 },
+        async () => {
+            const withContext = mount(Index, {
+                props: { context, storage_scope: 'scope' },
+                attachTo: document.body,
+            });
 
-        await nextTick();
-        expect(withContext.find('[data-test="classroom-context"]').text()).toBe(
-            '7.º B · Português · Aula n.º 42 · hoje',
-        );
-        expect(
-            withContext
-                .find('[data-test="classroom-project-summary"]')
-                .exists(),
-        ).toBe(true);
-        withContext.unmount();
+            await nextTick();
+            expect(
+                withContext.find('[data-test="classroom-context"]').text(),
+            ).toBe('7.º B · Português · Aula n.º 42 · hoje');
+            expect(
+                withContext
+                    .find('[data-test="classroom-project-summary"]')
+                    .exists(),
+            ).toBe(true);
+            withContext.unmount();
 
-        const without = mount(Index, {
-            props: { context: null, storage_scope: 'scope' },
-            attachTo: document.body,
-        });
+            const without = mount(Index, {
+                props: { context: null, storage_scope: 'scope' },
+                attachTo: document.body,
+            });
 
-        await nextTick();
-        expect(without.find('[data-test="classroom-context"]').exists()).toBe(
-            false,
-        );
-        expect(
-            without.find('[data-test="classroom-project-summary"]').exists(),
-        ).toBe(false);
-        without.unmount();
-    });
+            await nextTick();
+            expect(
+                without.find('[data-test="classroom-context"]').exists(),
+            ).toBe(false);
+            expect(
+                without
+                    .find('[data-test="classroom-project-summary"]')
+                    .exists(),
+            ).toBe(false);
+            without.unmount();
+        },
+    );
 
     it('starts a timer from the hub and persists it in the scoped key', async () => {
         const wrapper = mount(Index, {
@@ -79,6 +87,145 @@ describe('classroom/Index', () => {
             document.querySelector('[data-test="classroom-stage"]'),
         ).not.toBeNull();
         expect(localStorage.getItem(storageKey('scope-x'))).toContain('"run"');
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — texto livre com o que parece um dado pessoal', () => {
+    afterEach(() => resetProjectionConfirmations());
+
+    const flush = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+
+    it('o sumário com um contacto pergunta antes; recusar não projeta nada', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context: {
+                    ...context,
+                    summary: 'Falar com o encarregado de educação.',
+                },
+                storage_scope: 'scope',
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-project-summary"]')
+            .trigger('click');
+        await flush();
+
+        const check = document.querySelector(
+            '[data-test="classroom-projection-check"]',
+        );
+
+        expect(check).not.toBeNull();
+        expect(check?.textContent).toContain('um contacto ou dado da família');
+        expect(check?.textContent).not.toContain('Falar com');
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+
+        (
+            document.querySelector(
+                '[data-test="classroom-projection-cancel"]',
+            ) as HTMLElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+
+        await wrapper
+            .find('[data-test="classroom-project-summary"]')
+            .trigger('click');
+        await flush();
+        (
+            document.querySelector(
+                '[data-test="classroom-projection-confirm"]',
+            ) as HTMLElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it('um sumário normal projeta-se sem pergunta', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-project-summary"]')
+            .trigger('click');
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-projection-check"]'),
+        ).toBeNull();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it('as instruções de uma atividade mostram o aviso enquanto se escreve, sem impedir', async () => {
+        const wrapper = mount(Index, {
+            props: { context: null, storage_scope: 'scope' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-privacy-note"]').exists(),
+        ).toBe(false);
+        await wrapper
+            .find('#classroom-activity-instructions')
+            .setValue('O aluno Rui lê primeiro.');
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-privacy-note"]').text(),
+        ).toContain('o que parece o nome de um aluno');
+        await wrapper
+            .find('[data-test="classroom-activity-name"]')
+            .setValue('Leitura');
+        await wrapper
+            .find('[data-test="classroom-activity-once"]')
+            .trigger('click');
+        await wrapper.find('form').trigger('submit');
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — nada começa sozinho', () => {
+    it('abrir a página não inicia nenhuma atividade; «Nenhuma» tira o destaque', async () => {
+        localStorage.setItem(
+            storageKey('scope-n'),
+            JSON.stringify({ v: 1, prefs: { inicial: 'nenhuma' } }),
+        );
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-n' },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+        await nextTick();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+        expect(wrapper.find('[data-test="classroom-initial"]').exists()).toBe(
+            false,
+        );
         wrapper.unmount();
     });
 });

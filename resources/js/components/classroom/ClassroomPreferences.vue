@@ -19,6 +19,7 @@ import type {
 import { parseMinutes } from '@/classroom/preferences';
 import type { SoundPreference } from '@/classroom/sound';
 import { playSound, SOUNDS, unlockAudio } from '@/classroom/sound';
+import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -550,6 +551,10 @@ function removePhrase(id: string): void {
                                 )
                         "
                     />
+                    <ClassroomPrivacyNote
+                        v-if="prefs.genero === 'propria'"
+                        :text="prefs.agradecimentoProprio"
+                    />
                 </div>
             </section>
 
@@ -808,6 +813,7 @@ function removePhrase(id: string): void {
                         v-model="newPhrase"
                         maxlength="300"
                     />
+                    <ClassroomPrivacyNote :text="newPhrase" />
                 </div>
                 <div class="space-y-1.5">
                     <Label for="pref-phrase-new-category">Categoria</Label>

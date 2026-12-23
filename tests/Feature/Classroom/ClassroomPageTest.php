@@ -2,7 +2,11 @@
 
 namespace Tests\Feature\Classroom;
 
+use App\Models\AttendanceStatus;
+use App\Models\EvidenceKind;
+use App\Models\EvidenceRecord;
 use App\Models\Lesson;
+use App\Models\LessonAttendance;
 use App\Models\LessonPlan;
 use App\Models\LessonReminder;
 use App\Models\LessonStatus;
@@ -150,6 +154,39 @@ class ClassroomPageTest extends TestCase
         $payload = json_encode($response->viewData('page')['props'], JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString('Aluna Exemplo', $payload);
         $this->assertStringNotContainsString('Lembrete privado', $payload);
+    }
+
+    #[Test]
+    public function nothing_individual_reaches_the_page_even_when_the_lesson_has_it(): void
+    {
+        // A aula e a turma cheias do que nunca se projeta: assiduidade, um registo com
+        // texto sensível (saúde, contacto, morada) e o número de aluno. Tudo com marcas
+        // únicas, procuradas em TODAS as props da página — as partilhadas também.
+        $this->enable();
+        $lesson = $this->makeLesson();
+        $present = $this->enroll('Beatriz Marcadora');
+        $absent = $this->enroll('Duarte Marcador');
+        $this->inTenant($this->organization, function () use ($lesson, $present, $absent): void {
+            $present->student->identity->update(['school_number' => '20269990001']);
+            LessonAttendance::create(['lesson_id' => $lesson->id, 'enrollment_id' => $present->id, 'student_id' => $present->student_id, 'status' => AttendanceStatus::Present, 'updated_by' => $this->teacher->id]);
+            LessonAttendance::create(['lesson_id' => $lesson->id, 'enrollment_id' => $absent->id, 'student_id' => $absent->student_id, 'status' => AttendanceStatus::Absent, 'updated_by' => $this->teacher->id]);
+            EvidenceRecord::create([
+                'class_id' => $this->schoolClass->id,
+                'enrollment_id' => $absent->id,
+                'kind' => EvidenceKind::Difficulty,
+                'occurred_at' => '2026-10-08',
+                'description' => 'Observação privada MARCA-OBS: acompanhamento médico, contacto 912000111.',
+                'created_by' => $this->teacher->id,
+            ]);
+            LessonSummary::create(['lesson_id' => $lesson->id, 'content' => 'Leitura orientada.', 'homework' => null]);
+        });
+
+        $props = $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertOk()->viewData('page')['props'];
+        $json = json_encode($props, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
+        foreach (['Beatriz', 'Duarte', 'Marcador', '20269990001', 'MARCA-OBS', '912000111', 'médico', $present->ulid, $absent->ulid, $present->student->ulid] as $marker) {
+            $this->assertStringNotContainsString($marker, $json, "«{$marker}» chegou à página da Sala de Aula.");
+        }
     }
 
     #[Test]

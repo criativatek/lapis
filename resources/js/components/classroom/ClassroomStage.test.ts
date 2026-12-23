@@ -8,7 +8,9 @@ import {
     summaryConfig,
 } from '@/classroom/activities';
 import type { StageConfig } from '@/classroom/engine';
+import { remaining } from '@/classroom/engine';
 import { createClassroomStore } from '@/classroom/preferences';
+import { resetProjectionConfirmations } from '@/classroom/privacy';
 import ClassroomStage from './ClassroomStage.vue';
 
 const NINE_LINES = Array.from(
@@ -426,6 +428,237 @@ describe('ClassroomStage — review fixes', () => {
         expect(collected.join(' ').split(/\s+/)).toEqual(
             long.trim().split(/\s+/),
         );
+        wrapper.unmount();
+    });
+});
+
+describe('ClassroomStage — texto livre com o que parece um dado pessoal', () => {
+    const flagged = {
+        ...lessonContext,
+        summary:
+            'Leitura orientada. Ligar ao encarregado de educação: 912 345 678.',
+    };
+
+    function mountWith(context: typeof lessonContext) {
+        const store = createClassroomStore('test-scope');
+
+        store.setRun(
+            beginSession(
+                quickTimerConfig(store.state, 10),
+                store.state,
+                Date.now(),
+                null,
+            ).session,
+        );
+
+        const wrapper = mount(ClassroomStage, {
+            props: { store, context },
+            attachTo: document.body,
+        });
+
+        return { store, wrapper };
+    }
+
+    afterEach(() => resetProjectionConfirmations());
+
+    async function openSummary(wrapper: ReturnType<typeof mount>) {
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+        await wrapper.find('[data-test="stage-menu-summary"]').trigger('click');
+    }
+
+    it('pergunta antes de projetar, diz só a categoria e deixa recusar', async () => {
+        const { store, wrapper } = mountWith(flagged);
+
+        await openSummary(wrapper);
+        const check = wrapper.find('[data-test="stage-projection-check"]');
+
+        expect(check.exists()).toBe(true);
+        expect(check.text()).toContain('um número de telefone');
+        expect(check.text()).not.toContain('912');
+        expect(check.text()).not.toContain('Leitura orientada');
+        expect(store.state.run?.kind).toBe('timer');
+
+        await wrapper
+            .find('[data-test="stage-projection-cancel"]')
+            .trigger('click');
+        expect(
+            wrapper.find('[data-test="stage-projection-check"]').exists(),
+        ).toBe(false);
+        expect(store.state.run?.kind).toBe('timer');
+        wrapper.unmount();
+    });
+
+    it('«Projetar assim» projeta e não volta a perguntar pelo mesmo texto', async () => {
+        const { store, wrapper } = mountWith(flagged);
+
+        await openSummary(wrapper);
+        await wrapper
+            .find('[data-test="stage-projection-confirm"]')
+            .trigger('click');
+        expect(store.state.run?.kind).toBe('text');
+
+        store.setRun(
+            beginSession(
+                quickTimerConfig(store.state, 5),
+                store.state,
+                Date.now(),
+                store.state.run,
+            ).session,
+        );
+        await nextTick();
+        await openSummary(wrapper);
+        expect(
+            wrapper.find('[data-test="stage-projection-check"]').exists(),
+        ).toBe(false);
+        expect(store.state.run?.kind).toBe('text');
+        wrapper.unmount();
+    });
+
+    it('um sumário sem nada a assinalar projeta-se logo, sem perguntas', async () => {
+        const { store, wrapper } = mountWith(lessonContext);
+
+        await openSummary(wrapper);
+        expect(
+            wrapper.find('[data-test="stage-projection-check"]').exists(),
+        ).toBe(false);
+        expect(store.state.run?.kind).toBe('text');
+        wrapper.unmount();
+    });
+
+    it('depois do fim, sozinho, nunca projeta um texto por confirmar: fica neutro', async () => {
+        const { store, wrapper } = mountWith(flagged);
+
+        store.updatePrefs({ depoisDoFim: 'sumario' });
+        vi.advanceTimersByTime(10 * 60_000 + 500);
+        await nextTick();
+        vi.advanceTimersByTime(13_000);
+        await nextTick();
+
+        expect(store.state.run?.kind).toBe('neutral');
+        expect(document.body.textContent).not.toContain('912 345 678');
+        wrapper.unmount();
+    });
+
+    it('depois do fim, um sumário sem nada a assinalar projeta-se (controlo)', async () => {
+        const { store, wrapper } = mountWith(lessonContext);
+
+        store.updatePrefs({ depoisDoFim: 'sumario' });
+        vi.advanceTimersByTime(10 * 60_000 + 500);
+        await nextTick();
+        vi.advanceTimersByTime(13_000);
+        await nextTick();
+
+        expect(store.state.run?.kind).toBe('text');
+        wrapper.unmount();
+    });
+
+    it('com a pergunta aberta, Esc cancela e os atalhos não atuam', async () => {
+        const { store, wrapper } = mountWith(flagged);
+
+        await openSummary(wrapper);
+        expect(
+            wrapper.find('[data-test="stage-projection-check"]').exists(),
+        ).toBe(true);
+        await press(' ');
+        await press('ArrowUp');
+        expect(store.state.run?.state).toBe('running');
+        expect(
+            Math.round(remaining(store.state.run!, Date.now()) / 60_000),
+        ).toBe(10);
+        await press('Escape');
+        expect(
+            wrapper.find('[data-test="stage-projection-check"]').exists(),
+        ).toBe(false);
+        expect(store.state.run?.kind).toBe('timer');
+        wrapper.unmount();
+    });
+});
+
+/**
+ * O professor decide: cada momento pode ser alterado, interrompido, prolongado,
+ * substituído ou dispensado a qualquer altura, com um gesto, sem justificação,
+ * sem confirmação e sem nada a ficar registado como «incumprido».
+ */
+describe('ClassroomStage — liberdade do professor', () => {
+    const minutesLeft = (store: ReturnType<typeof setup>['store']) =>
+        Math.round(remaining(store.state.run!, Date.now()) / 60_000);
+    const button = (
+        wrapper: ReturnType<typeof setup>['wrapper'],
+        label: string,
+    ) =>
+        wrapper
+            .findAll('button')
+            .find((candidate) => candidate.text() === label)!;
+
+    it('altera e prolonga: −1, +1, +5, +10 e uma nova duração, a meio', async () => {
+        const { store, wrapper } = setup();
+
+        vi.advanceTimersByTime(3 * 60_000);
+        await nextTick();
+        expect(minutesLeft(store)).toBe(7);
+
+        await wrapper.find('[data-test="stage-sub1"]').trigger('click');
+        expect(minutesLeft(store)).toBe(6);
+        await wrapper.find('[data-test="stage-add1"]').trigger('click');
+        await button(wrapper, '+5 min').trigger('click');
+        await button(wrapper, '+10 min').trigger('click');
+        expect(minutesLeft(store)).toBe(22);
+
+        await wrapper.find('[data-test="stage-more"]').trigger('click');
+        await wrapper.find('[data-test="stage-duration-15"]').trigger('click');
+        expect(minutesLeft(store)).toBe(15);
+        expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('interrompe e retoma; passa a sem limite; termina antes do tempo', async () => {
+        const { store, wrapper } = setup();
+
+        await wrapper.find('[data-test="stage-toggle"]').trigger('click');
+        expect(store.state.run?.state).toBe('paused');
+        vi.advanceTimersByTime(5 * 60_000);
+        await nextTick();
+        expect(minutesLeft(store)).toBe(10);
+        await wrapper.find('[data-test="stage-toggle"]').trigger('click');
+        expect(store.state.run?.state).toBe('running');
+
+        await wrapper.find('[data-test="stage-nolimit"]').trigger('click');
+        expect(store.state.run?.kind).toBe('open');
+
+        const { store: other, wrapper: second } = setup();
+
+        wrapper.unmount();
+        await second.find('[data-test="stage-more"]').trigger('click');
+        await second.find('[data-test="stage-menu-endnow"]').trigger('click');
+        expect(other.state.run?.state).toBe('ended');
+        second.unmount();
+    });
+
+    it('substitui a atividade a meio, sem perguntar nada', async () => {
+        const { store, wrapper } = setup('instructions');
+
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+        await wrapper
+            .find('[data-test="stage-other-reading"]')
+            .trigger('click');
+        expect(store.state.run?.cfg.name).not.toBe('Atividade experimental');
+
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+        await wrapper
+            .find('[data-test="stage-other-neutral"]')
+            .trigger('click');
+        expect(store.state.run?.kind).toBe('neutral');
+        expect(wrapper.find('[role="alertdialog"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('dispensa: sai a qualquer momento, mesmo com o tempo a correr', async () => {
+        const { wrapper } = setup();
+
+        vi.advanceTimersByTime(60_000);
+        await wrapper.find('[data-test="stage-more"]').trigger('click');
+        await wrapper.find('[data-test="stage-exit"]').trigger('click');
+        expect(wrapper.emitted('exit')).toHaveLength(1);
         wrapper.unmount();
     });
 });
