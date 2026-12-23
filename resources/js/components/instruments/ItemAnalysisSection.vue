@@ -183,7 +183,7 @@ function coverage(assessed: number, covered: number): string {
                     </tr>
                 </template>
                 <template #body>
-                    <tr v-for="row in aggregates" :key="row.label" data-testid="item-analysis-aggregate">
+                    <tr v-for="(row, index) in aggregates" :key="row.key ?? index" data-testid="item-analysis-aggregate">
                         <th scope="row" class="sticky left-0 z-10 bg-background px-3 py-1.5 text-left font-medium">{{ row.label }}</th>
                         <td class="px-3 py-1.5 text-right tabular-nums">{{ row.questions }}</td>
                         <td class="px-3 py-1.5 text-right whitespace-nowrap tabular-nums">{{ coverage(row.assessed, row.cells) }}</td>

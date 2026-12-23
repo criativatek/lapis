@@ -1,5 +1,5 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ItemAnalysis, ItemAnalysisQuestion } from '@/types/resultsAnalysis';
 import ItemAnalysisSection from './ItemAnalysisSection.vue';
 
@@ -30,8 +30,8 @@ function analysis(overrides: Partial<ItemAnalysis> = {}): ItemAnalysis {
     };
 }
 
-const aggregate = (label: string, mean: string | null) => ({
-    label, questions: 2, cells: 48, assessed: 40, mean_percent: mean,
+const aggregate = (label: string, mean: string | null, key: string = label) => ({
+    key, label, questions: 2, cells: 48, assessed: 40, mean_percent: mean,
     pending: 2, absent: 4, exempt: 2, not_applicable: 0, other: 0,
 });
 
@@ -110,5 +110,18 @@ describe('ItemAnalysisSection', () => {
 
         const noStudents = mount(ItemAnalysisSection, { props: { analysis: analysis({ covered: 0 }) } });
         expect(noStudents.get('[data-testid="item-analysis-empty"]').text()).toContain('Não há alunos');
+    });
+
+    it('não duplica chaves quando dois grupos têm o mesmo rótulo', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const wrapper = mount(ItemAnalysisSection, {
+            props: { analysis: analysis({ groups: [aggregate('Grupo', '50.0', '10'), aggregate('Grupo', '60.0', '11')] }) },
+        });
+
+        await wrapper.findAll('button')[1].trigger('click');
+
+        expect(wrapper.findAll('[data-testid="item-analysis-aggregate"]')).toHaveLength(2);
+        expect(warn.mock.calls.flat().join(' ')).not.toMatch(/duplicate keys/i);
+        warn.mockRestore();
     });
 });

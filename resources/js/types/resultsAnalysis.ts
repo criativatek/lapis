@@ -172,6 +172,7 @@ export type ItemAnalysisQuestion = {
 };
 
 export type ItemAnalysisAggregate = {
+    key: string;
     label: string;
     questions: number;
     cells: number;

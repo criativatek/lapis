@@ -15,8 +15,10 @@ use App\Models\StudentItemScore;
  * each CONTENT of it asked of the students who were assessed on it. Descriptive and
  * nothing else: plain decimal arithmetic over the cells, never the engine's, and
  * never read by it. THE SINGLE SOURCE of the «média por questão» both the Resultados
- * screen and the grid's PDF show (`InstrumentGridCharts::questions()` reads this
- * class), so the two cannot disagree.
+ * screen and the grid's PDF chart show: `InstrumentGridCharts::questions()` reads this
+ * class AND `InstrumentGrid` hands that chart `rosterFor()`, so the screen and the
+ * chart share the calculation and the roster. The PRINTED ROWS of the grid follow
+ * the grid's own roster (the engine's `out_of_scope`), which is not this one.
  *
  * WHAT COUNTS. Only a cell marked `assessed` WITH points enters a mean. An absence
  * (justified or not), an exemption, a «não aplicável» and a mark still to give are
@@ -312,12 +314,13 @@ final class InstrumentItemAnalysis
 
         $rows = [];
 
-        foreach ($buckets as $bucket) {
+        foreach ($buckets as $key => $bucket) {
             $mean = Bc::isZero($bucket['denominator'])
                 ? null
                 : Bc::round(Bc::mul(Bc::div($bucket['numerator'], $bucket['denominator']), '100'), 1, 'half_up');
 
             $rows[] = [
+                'key' => (string) $key,
                 'label' => $bucket['label'],
                 'questions' => $bucket['questions'],
                 'cells' => $bucket['cells'],

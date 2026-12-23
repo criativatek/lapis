@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Assessment;
 
+use App\Actions\SubjectParticipation\MarkNotAttendingSubject;
 use App\Models\AcademicYear;
 use App\Models\Domain;
+use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
 use App\Models\InstrumentType;
@@ -12,6 +14,7 @@ use App\Models\ResultState;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\Subject;
+use App\Models\SubjectParticipationReason;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\CompleteCorrection;
@@ -26,6 +29,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\InstrumentTypesSeeder;
 use Database\Seeders\SystemScalesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -177,6 +181,89 @@ class InstrumentItemAnalysisTest extends TestCase
 
             return Instrument::findOrFail($instrument->id);
         });
+    }
+
+    /**
+     * A class WITHOUT an assessment profile, with `$students` attending from the start
+     * (#1…) — the engine has no domain there and so no `out_of_scope` of its own.
+     *
+     * @return array{0: SchoolClass, 1: Instrument}
+     */
+    private function profilelessInstrument(int $students): array
+    {
+        return $this->asTenant(function () use ($students): array {
+            $year = AcademicYear::create([
+                'label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30',
+                'status' => 'active', 'country_code' => 'PT',
+            ]);
+            $year->periods()->create([
+                'label' => '1.º Período', 'kind' => 'term', 'sequence' => 1,
+                'starts_on' => '2026-09-14', 'ends_on' => '2026-12-19', 'status' => 'open',
+            ]);
+            $subject = Subject::factory()->recycle($this->organization)->create(['name' => 'Matemática']);
+            $class = SchoolClass::create([
+                'academic_year_id' => $year->id, 'subject_id' => $subject->id,
+                'label' => '8.º B', 'grade_level' => '8.º', 'status' => 'active',
+            ]);
+            $class->teachers()->attach($this->teacher, ['role' => 'owner']);
+
+            $service = app(StudentEnrollmentService::class);
+            foreach (range(1, $students) as $number) {
+                $service->enrollNew($class, ['name' => "Aluno {$number}", 'class_number' => $number, 'enrolled_on' => '2026-09-14']);
+            }
+
+            $instrument = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => $year->periods()->firstOrFail()->id,
+                'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+                'title' => 'Teste sem perfil', 'applied_on' => '2026-10-15', 'status' => 'in_correction',
+                'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 10,
+            ], [['code' => 'Q1', 'label' => 'Frações', 'points_possible' => 10]]);
+
+            return [$class, Instrument::findOrFail($instrument->id)];
+        });
+    }
+
+    /**
+     * @param  array<int, array{0: ResultState, 1: float|null}>  $marks  by class number, for Q1
+     */
+    private function markQ1(SchoolClass $class, Instrument $instrument, array $marks): void
+    {
+        $this->asTenant(function () use ($class, $instrument, $marks): void {
+            $byNumber = $class->enrollments()->get()->keyBy('class_number');
+            $item = $instrument->items()->firstOrFail();
+            $cells = [];
+
+            foreach ($marks as $number => [$state, $points]) {
+                $cells[] = [
+                    'enrollment_id' => $byNumber[$number]->id,
+                    'instrument_item_id' => $item->id,
+                    'result_state' => $state->value,
+                    ...($points === null ? [] : ['points_earned' => $points]),
+                ];
+            }
+
+            app(RecordScores::class)->save($instrument, $cells, $this->teacher);
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function pdfDocument(Instrument $instrument): array
+    {
+        // The charts exist only for a concluded correction.
+        $this->asTenant(fn () => Instrument::whereKey($instrument->id)->update(['status' => 'completed']));
+
+        return $this->asTenant(fn (): array => app(InstrumentGrid::class)->build(
+            Instrument::findOrFail($instrument->id),
+            InstrumentGridOptions::fromQuery(['graficos' => '1']),
+        ));
+    }
+
+    /** @param  array<string, mixed>  $document */
+    private function printedRows(array $document): int
+    {
+        return count($document['blocks'][0]['rows']);
     }
 
     /**
@@ -374,6 +461,149 @@ class InstrumentItemAnalysisTest extends TestCase
             $this->assertSame(str_replace('.', ',', $question['mean_percent']).' %', $bars[$question['code']]['value_text']);
             $this->assertStringStartsWith($question['assessed'].' de '.$question['covered'].' avaliad', $bars[$question['code']]['detail']);
         }
+    }
+
+    // ================================================== roster: ecrã × gráfico do PDF
+
+    #[Test]
+    public function without_a_profile_the_screen_and_the_pdf_chart_share_the_roster_and_the_late_entrant_stays_in_the_printed_rows(): void
+    {
+        [$class, $instrument] = $this->profilelessInstrument(2);
+
+        // #3 enrols after the test was applied.
+        $this->asTenant(fn () => app(StudentEnrollmentService::class)->enrollNew($class, ['name' => 'Aluno 3', 'class_number' => 3, 'enrolled_on' => '2026-12-01']));
+        $this->markQ1($class, $instrument, [1 => [ResultState::Assessed, 10.0], 2 => [ResultState::Assessed, 0.0], 3 => [ResultState::Assessed, 10.0]]);
+
+        $analysis = $this->analysis($instrument);
+        $document = $this->pdfDocument($instrument);
+        $bar = $document['charts']['questions']['bars'][0];
+
+        $this->assertSame(2, $analysis['covered']);
+        $this->assertSame('50.0', $this->question($analysis, 'Q1')['mean_percent']);
+        $this->assertSame('50,0 %', $bar['value_text']);
+        $this->assertStringStartsWith('2 de 2 avaliad', $bar['detail']);
+        // The printed rows follow the grid's own roster, as before: the late entrant is on it.
+        $this->assertSame(3, $this->printedRows($document));
+    }
+
+    #[Test]
+    public function a_leaver_and_a_non_attendance_window_are_off_the_screen_and_the_pdf_chart_alike(): void
+    {
+        [$class, $instrument] = $this->profilelessInstrument(4);
+
+        $this->asTenant(function () use ($class): void {
+            $byNumber = $class->enrollments()->get()->keyBy('class_number');
+            // #3 left before the test; #4 stopped attending the subject before it.
+            Enrollment::whereKey($byNumber[3]->id)->update(['left_on' => '2026-10-01']);
+            app(MarkNotAttendingSubject::class)->execute($byNumber[4], SubjectParticipationReason::AlternativeSubject, '2026-10-01');
+        });
+        $this->markQ1($class, $instrument, [
+            1 => [ResultState::Assessed, 10.0], 2 => [ResultState::Assessed, 0.0],
+            3 => [ResultState::Assessed, 10.0], 4 => [ResultState::Assessed, 10.0],
+        ]);
+
+        $analysis = $this->analysis($instrument);
+        $bar = $this->pdfDocument($instrument)['charts']['questions']['bars'][0];
+
+        $this->assertSame(2, $analysis['covered']);
+        $this->assertSame('50.0', $this->question($analysis, 'Q1')['mean_percent']);
+        $this->assertSame('50,0 %', $bar['value_text']);
+        $this->assertStringStartsWith('2 de 2 avaliad', $bar['detail']);
+    }
+
+    #[Test]
+    public function justified_absence_counts_as_absent_and_review_annulled_and_pointless_cells_count_as_other_never_in_the_mean(): void
+    {
+        [$class, $instrument] = $this->profilelessInstrument(6);
+
+        $this->markQ1($class, $instrument, [
+            1 => [ResultState::Assessed, 10.0],
+            2 => [ResultState::Assessed, 5.0],
+            3 => [ResultState::AbsentJustified, null],
+            4 => [ResultState::UnderReview, null],
+            5 => [ResultState::Annulled, null],
+            6 => [ResultState::Assessed, 10.0],
+        ]);
+        // A cell marked assessed that carries no points to measure.
+        $this->asTenant(fn () => DB::table('student_item_scores')
+            ->where('instrument_id', $instrument->id)
+            ->where('enrollment_id', $class->enrollments()->where('class_number', 6)->value('id'))
+            ->update(['points_earned' => null]));
+
+        $q1 = $this->question($this->analysis($instrument), 'Q1');
+
+        $this->assertSame(6, $q1['covered']);
+        $this->assertSame(2, $q1['assessed']);
+        $this->assertSame('75.0', $q1['mean_percent']);
+        $this->assertSame(1, $q1['absent']);
+        $this->assertSame(3, $q1['other']);
+        $this->assertSame(0, $q1['pending']);
+    }
+
+    #[Test]
+    public function a_shared_question_weighs_each_domain_by_its_allocation_percent(): void
+    {
+        [$class, $numbers, $geometry] = $this->classWithStudents();
+
+        $instrument = $this->asTenant(function () use ($class, $numbers, $geometry): Instrument {
+            $instrument = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => $class->academicYear->periods()->firstOrFail()->id,
+                'instrument_type_id' => InstrumentType::where('code', 'TEST')->firstOrFail()->id,
+                'title' => 'Partilhada', 'applied_on' => '2026-10-15', 'status' => 'in_correction',
+                'counts_toward_classification' => true, 'purpose' => 'summative', 'total_points' => 20,
+            ], [
+                ['code' => 'Q1', 'label' => 'Frações', 'points_possible' => 10, 'domains' => [
+                    ['domain_id' => $numbers->id, 'allocation_percent' => 60],
+                    ['domain_id' => $geometry->id, 'allocation_percent' => 40],
+                ]],
+                ['code' => 'Q2', 'label' => 'Triângulos', 'points_possible' => 10, 'domains' => [['domain_id' => $geometry->id, 'allocation_percent' => 100]]],
+            ]);
+
+            $byNumber = $class->enrollments()->get()->keyBy('class_number');
+            $items = $instrument->items()->get()->keyBy('code');
+            $cells = [];
+            foreach ([1 => 10, 2 => 5, 3 => 0] as $number => $points) {
+                $cells[] = ['enrollment_id' => $byNumber[$number]->id, 'instrument_item_id' => $items['Q1']->id, 'result_state' => 'assessed', 'points_earned' => $points];
+                $cells[] = ['enrollment_id' => $byNumber[$number]->id, 'instrument_item_id' => $items['Q2']->id, 'result_state' => 'assessed', 'points_earned' => 10];
+            }
+            app(RecordScores::class)->save($instrument, $cells, $this->teacher);
+
+            return Instrument::findOrFail($instrument->id);
+        });
+
+        $domains = array_column($this->analysis($instrument)['domains'], null, 'label');
+
+        // Números: Q1 only, 15 earned × 0.6 over 3 × 10 × 0.6 → 9 / 18 = 50.0 %.
+        $this->assertSame('50.0', $domains['Números']['mean_percent']);
+        // Geometria: Q1 at 0.4 and Q2 at 1 → (15 × 0.4 + 30) / (3 × 10 × 0.4 + 30) = 36 / 42 = 85.7 %.
+        $this->assertSame('85.7', $domains['Geometria']['mean_percent']);
+    }
+
+    #[Test]
+    public function aggregate_rows_carry_a_stable_key(): void
+    {
+        $analysis = $this->analysis($this->scenario());
+
+        foreach (['groups', 'domains', 'contents'] as $kind) {
+            $keys = array_column($analysis[$kind], 'key');
+            $this->assertCount(count($analysis[$kind]), array_unique($keys));
+        }
+    }
+
+    #[Test]
+    public function a_class_observer_sees_the_block_on_the_results_page(): void
+    {
+        $instrument = $this->scenario();
+        $observer = User::factory()->create();
+        $this->organization->members()->attach($observer, ['joined_at' => now()]);
+        $this->asTenant(fn () => $instrument->schoolClass->teachers()->attach($observer, ['role' => 'observer']));
+
+        $this->actingAs($observer)->withSession(['organization_id' => $this->organization->id])
+            ->get("/instruments/{$instrument->ulid}/resultados")
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page
+                ->component('instruments/Results')
+                ->where('item_analysis.covered', 7));
     }
 
     // ==================================================================== página
