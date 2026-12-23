@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\Help\Ai\HelpAssistant;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
+use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -79,10 +80,14 @@ class HelpController extends Controller
      */
     protected function assistantProps(Request $request): array
     {
+        // No contexto do Ensino Superior o assistente não se oferece (decisão de 23/12) — e o
+        // `HelpAssistantController` recusa-o na mesma, no servidor.
+        $inHigherEducation = app(HigherEducationContext::class)->isHigherEducationRequest($request);
+
         return [
             'ai' => [
-                'available' => $this->assistant->isAvailable(),
-                'reason' => $this->assistant->unavailableReason(),
+                'available' => ! $inHigherEducation && $this->assistant->isAvailable(),
+                'reason' => $inHigherEducation ? HelpAssistantController::HIGHER_EDUCATION_REASON : $this->assistant->unavailableReason(),
             ],
             'helpAnswer' => $request->session()->get('helpAnswer'),
             'helpAnswerError' => $request->session()->get('helpAnswerError'),
