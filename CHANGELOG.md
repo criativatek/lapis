@@ -34,6 +34,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Cada questão das fontes leva só a indicação de que tem nota. O texto lê-se a pedido ao importar, com a autorização
   da página de criar; uma fonte fora de âmbito dá 404 uniforme. Antes, 10 fontes de 20 questões podiam pesar cerca
   de 422 KB, e o peso crescia com o histórico do professor.
+- Recarregar ou sair da página enquanto as notas importadas estão a ser lidas já não guarda um rascunho sem
+  elas: fica o rascunho anterior, e o novo grava-se quando a leitura termina (com o aviso, se a leitura falhar).
 
 ## [0.333.6] — 2026-12-24
 
