@@ -2,6 +2,7 @@
 
 namespace App\Support\Demo;
 
+use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -50,9 +51,23 @@ class DemoGeneratorConnection
     }
 
     /**
+     * As DUAS camadas, sempre juntas: a configuração e a ligação já aberta.
+     *
      * @throws DemoGeneratorRefused quando a ligação não é a SQLite em memória criada por `open()`
      */
     public static function assertIsolated(?string $connection): void
+    {
+        self::assertConfiguredInMemory($connection);
+        self::assertOpenedInMemory(DB::connection(self::NAME));
+    }
+
+    /**
+     * Camada 1 — a configuração: o nome desta ligação, e esse nome configurado
+     * como SQLite `:memory:`. Não abre ligação nenhuma.
+     *
+     * @throws DemoGeneratorRefused
+     */
+    public static function assertConfiguredInMemory(?string $connection): void
     {
         if ($connection !== self::NAME) {
             throw DemoGeneratorRefused::notTheGeneratorConnection((string) $connection);
@@ -65,11 +80,21 @@ class DemoGeneratorConnection
             || ($configuration['database'] ?? null) !== ':memory:') {
             throw DemoGeneratorRefused::notInMemory($connection);
         }
+    }
 
-        $opened = DB::connection(self::NAME);
-
-        if ($opened->getDriverName() !== 'sqlite' || $opened->getDatabaseName() !== ':memory:') {
-            throw DemoGeneratorRefused::notInMemory($connection);
+    /**
+     * Camada 2 — a ligação realmente aberta: o driver e a base de dados que ela
+     * diz ter, qualquer que seja a configuração de agora (uma ligação aberta
+     * antes de a configuração mudar continua a apontar para onde apontava).
+     *
+     * @throws DemoGeneratorRefused
+     */
+    public static function assertOpenedInMemory(Connection $opened): void
+    {
+        if ($opened->getName() !== self::NAME
+            || $opened->getDriverName() !== 'sqlite'
+            || $opened->getDatabaseName() !== ':memory:') {
+            throw DemoGeneratorRefused::notInMemory((string) $opened->getName());
         }
     }
 }

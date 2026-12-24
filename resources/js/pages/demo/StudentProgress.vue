@@ -86,7 +86,7 @@ function differenceText(difference: string): string {
                         :href="demoStudentHref(option.key)"
                         :aria-current="option.key === progress.key ? 'page' : undefined"
                         preserve-scroll
-                        class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                        class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                         :class="option.key === progress.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
                         :data-testid="`demo-student-${option.key}`"
                     >
