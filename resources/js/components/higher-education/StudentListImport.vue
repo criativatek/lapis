@@ -7,6 +7,7 @@
  * classifica nada, só mostra a pré-visualização e envia as escolhas do docente.
  * A confirmação é reclassificada pelo servidor; se o estado mudou entretanto,
  * recusa (409) e devolve a pré-visualização atual, que passa a ser a mostrada.
+ * As decisões sobre linhas que mudaram são retiradas: o docente volta a decidi-las.
  *
  * O TEXTO COLADO vive só neste componente e é reenviado em cada pedido: o
  * servidor não o guarda em lado nenhum.
@@ -114,6 +115,8 @@ const loading = ref(false);
 const confirming = ref(false);
 const failure = ref<string | null>(null);
 const notice = ref<string | null>(null);
+/** Linhas que mudaram entre a pré-visualização e a confirmação: a escolha foi retirada. */
+const linesToRedecide = ref<number[]>([]);
 const success = ref<StudentListImportResult | null>(null);
 
 /** Só vai no pedido depois de o docente mexer nas colunas. */
@@ -270,6 +273,44 @@ async function announceFailure(message: string): Promise<void> {
     failureRegion.value?.focus();
 }
 
+/**
+ * Depois de um 409: uma escolha feita sobre uma linha que entretanto mudou (categoria, ficha ou
+ * inequivocidade) deixa de valer. Sem isto, uma confirmação coletiva continuaria a associar um
+ * número que passou a ser de duas fichas. Devolve as linhas cuja escolha foi retirada.
+ */
+function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
+    const state = (row: PreviewRow | undefined): string =>
+        JSON.stringify([
+            row?.category,
+            row?.match?.reference,
+            row?.unambiguous_association,
+        ]);
+    const changed = before.rows
+        .filter(
+            (row) =>
+                (decisions.value[row.line_number] ?? '') !== '' &&
+                state(row) !==
+                    state(
+                        after.rows.find(
+                            (next) => next.line_number === row.line_number,
+                        ),
+                    ),
+        )
+        .map((row) => row.line_number);
+
+    if (changed.length > 0) {
+        const next = { ...decisions.value };
+
+        for (const line of changed) {
+            delete next[line];
+        }
+
+        decisions.value = next;
+    }
+
+    return changed;
+}
+
 function applyPreview(next: Preview): void {
     preview.value = next;
     roles.value = [...next.columns.roles];
@@ -284,6 +325,7 @@ function applyPreview(next: Preview): void {
 async function loadPreview(): Promise<boolean> {
     failure.value = null;
     notice.value = null;
+    linesToRedecide.value = [];
     success.value = null;
 
     if (text.value.trim() === '') {
@@ -454,10 +496,21 @@ async function confirm(): Promise<void> {
         const body = await response.json().catch(() => null);
 
         if (response.status === 409 && body?.preview) {
+            const dropped = dropDecisionsOnChangedRows(
+                preview.value,
+                body.preview as Preview,
+            );
             applyPreview(body.preview as Preview);
+
+            // Sem as escolhas retiradas, as contagens e a impressão são outras: pede-as de novo.
+            if (dropped.length > 0) {
+                await loadPreview();
+            }
+
+            linesToRedecide.value = dropped;
             notice.value =
                 body.message ??
-                'A situação mudou. Reveja a pré-visualização atualizada.';
+                'A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.';
             await nextTick();
             statusRegion.value?.focus();
 
@@ -472,6 +525,8 @@ async function confirm(): Promise<void> {
 
         const result = body as StudentListImportResult;
         success.value = result;
+        notice.value = null;
+        linesToRedecide.value = [];
         preview.value = null;
         text.value = '';
         decisions.value = {};
@@ -645,6 +700,19 @@ function columnExample(index: number): string {
                     data-test="student-list-notice"
                 >
                     {{ notice }}
+                    <span
+                        v-if="linesToRedecide.length > 0"
+                        class="mt-1 block"
+                        data-test="student-list-redecide"
+                    >
+                        A sua escolha foi retirada porque a informação mudou:
+                        decida de novo
+                        {{
+                            linesToRedecide.length === 1
+                                ? `a linha ${linesToRedecide[0]}`
+                                : `as linhas ${linesToRedecide.join(', ')}`
+                        }}.
+                    </span>
                 </p>
                 <p class="text-sm font-medium">{{ summary }}</p>
             </div>

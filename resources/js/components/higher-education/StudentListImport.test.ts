@@ -200,6 +200,91 @@ describe('StudentListImport', () => {
         expect(wrapper.emitted('imported')).toBeUndefined();
     });
 
+    it('asks again for a collective association that stopped being unambiguous before confirming', async () => {
+        const pending = (overrides: Record<string, unknown>) =>
+            row({
+                category: 'association_pending',
+                action: 'associate_existing',
+                unambiguous_association: true,
+                match: {
+                    source: 'record',
+                    reference: 'S1',
+                    name: 'Ana Fictícia',
+                    number: 'A1',
+                },
+                ...overrides,
+            });
+        const undecided = (unambiguous: boolean) =>
+            pending({
+                action: 'pending_decision',
+                needs_decision: true,
+                unambiguous_association: unambiguous,
+            });
+        fetchMock
+            .mockResolvedValueOnce(
+                response(
+                    200,
+                    preview({
+                        rows: [undecided(true)],
+                        to_enroll_count: 0,
+                        pending_decision_count: 1,
+                    }),
+                ),
+            )
+            .mockResolvedValueOnce(
+                response(200, preview({ rows: [pending({})] })),
+            )
+            .mockResolvedValueOnce(
+                response(409, {
+                    message: 'A situação mudou.',
+                    preview: preview({
+                        rows: [pending({ unambiguous_association: false })],
+                        fingerprint: 'e'.repeat(64),
+                    }),
+                }),
+            )
+            .mockResolvedValueOnce(
+                response(
+                    200,
+                    preview({
+                        rows: [undecided(false)],
+                        to_enroll_count: 0,
+                        pending_decision_count: 1,
+                        fingerprint: 'd'.repeat(64),
+                    }),
+                ),
+            );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+        await wrapper
+            .find('[data-test="student-list-associate-all"]')
+            .trigger('click');
+        await flushPromises();
+        await wrapper
+            .find('[data-test="student-list-confirm"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(JSON.parse(fetchMock.mock.calls[3][1].body).decisions).toEqual(
+            {},
+        );
+        expect(
+            wrapper.find('[data-test="student-list-notice"]').text(),
+        ).toContain('A situação mudou.');
+        expect(
+            wrapper.find('[data-test="student-list-redecide"]').text(),
+        ).toContain('linha 2');
+        expect(
+            wrapper.find('[data-test="student-list-associate-all"]').exists(),
+        ).toBe(false);
+        expect(wrapper.find('[data-test="student-list-confirm"]').text()).toBe(
+            'Inscrever 0',
+        );
+    });
+
     it('re-previews with the teacher decision on a possible duplicate', async () => {
         const duplicate = row({
             category: 'possible_duplicate',
