@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.5] — 2026-12-24
+
+> **Grelhas: o comentário da questão sai do caminho e passa a ser lido a pedido (#441).** Sem migrações. A leitura
+> tem a mesma autorização da grelha.
+
+### Alterado
+- Acaba o «+» em todos os cabeçalhos. Só as questões com comentário mostram o indicador. Um comentário novo
+  escreve-se no separador «Comentários» ou na edição do elemento.
+- O texto deixa de vir com a grelha e lê-se ao abrir, com «A carregar o comentário…» e, em caso de erro, «Tentar de
+  novo». Quem pode editar só vê o campo depois de o texto chegar, para nunca gravar por cima de um texto que não viu.
+
 ## [0.333.4] — 2026-12-24
 
 > **Leveza: seguimentos da 0.332.5 (#439).** Só textos e interface, sem migrações e sem mudar regras de avaliação.
