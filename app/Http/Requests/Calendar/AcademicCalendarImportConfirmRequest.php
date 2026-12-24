@@ -101,7 +101,7 @@ class AcademicCalendarImportConfirmRequest extends FormRequest
         return [
             'academic_year_ulid' => [
                 'required', 'string',
-                new BelongsToCurrentOrganization(AcademicYear::class, 'ulid'),
+                new BelongsToCurrentOrganization(AcademicYear::class, 'ulid', fn ($query) => $query->forSchool()),
             ],
 
             // As três listas são `sometimes`: uma importação em que o professor só
@@ -260,7 +260,7 @@ class AcademicCalendarImportConfirmRequest extends FormRequest
             return null;
         }
 
-        return AcademicYear::query()->where('ulid', $ulid)->first();
+        return AcademicYear::query()->forSchool()->where('ulid', $ulid)->first();
     }
 
     /**

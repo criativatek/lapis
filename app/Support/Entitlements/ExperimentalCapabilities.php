@@ -20,6 +20,7 @@ final class ExperimentalCapabilities
      */
     public const KEYS = [
         'accompaniment',
+        'higher_education',
     ];
 
     /** A duração indicativa de uma concessão experimental, e de cada renovação. */
