@@ -25,7 +25,9 @@ type StudentRow = {
     action_label: string;
 };
 
-function mountPage(status = 'in_correction', students: StudentRow[] = []) {
+type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
+
+function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApplicableStudents: NonApplicableRow[] = [], canEdit?: boolean) {
     const wrapper = mount(Show, {
         props: {
             instrument: {
@@ -38,10 +40,11 @@ function mountPage(status = 'in_correction', students: StudentRow[] = []) {
                 counts_toward_classification: true,
                 state_label: 'Em correção',
                 status,
+                ...(canEdit === undefined ? {} : { can_edit: canEdit }),
             },
             summary: { applicable: students.length, completed: 0, pending: students.length, absent: 0, under_review: 0 },
             students,
-            nonApplicableStudents: [],
+            nonApplicableStudents,
             items: [],
             scores: [],
             scaleBands: [],
@@ -90,5 +93,36 @@ describe('assessments/Show — ações do cabeçalho', () => {
         expect(wrapper.find('a[href="/instruments/01INSTRUMENT/edit"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Editar elemento de avaliação');
         expect(wrapper.find('a[href="/instruments/01INSTRUMENT?from=assessments"]').exists()).toBe(true);
+    });
+});
+
+describe('assessments/Show — o vazio explica a causa', () => {
+    const lateStudent = { enrollment_id: 9, name: 'Aluno Fictício', photo_url: null, class_number: 3 };
+
+    it('sem alunos na turma, diz que aparecem quando houver inscrições', () => {
+        const wrapper = mountPage();
+
+        const empty = wrapper.get('[data-test="students-empty"]');
+        expect(empty.text()).toContain('A turma ainda não tem alunos inscritos.');
+        expect(wrapper.find('[data-test="empty-edit-element"]').exists()).toBe(false);
+    });
+
+    it('com alunos inscritos depois da data, diz a causa e oferece editar o elemento', () => {
+        const wrapper = mountPage('in_correction', [], [lateStudent]);
+
+        const empty = wrapper.get('[data-test="students-empty"]');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).toContain('Pode corrigir a data em «Editar elemento de avaliação».');
+        expect(wrapper.get('[data-test="empty-edit-element"]').attributes('href')).toBe('/instruments/01INSTRUMENT/edit');
+        expect(empty.text()).not.toContain('Abrir grelha de correção');
+    });
+
+    it('sem permissão de edição, mostra só a causa', () => {
+        const wrapper = mountPage('in_correction', [], [lateStudent], false);
+
+        const empty = wrapper.get('[data-test="students-empty"]');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).not.toContain('Pode corrigir');
+        expect(wrapper.find('[data-test="empty-edit-element"]').exists()).toBe(false);
     });
 });
