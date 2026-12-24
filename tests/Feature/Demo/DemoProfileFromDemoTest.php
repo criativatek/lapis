@@ -15,6 +15,8 @@ use App\Models\ProfileVersionStatus;
 use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
+use App\Services\Assessment\ProfileBuilder;
+use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -199,6 +201,54 @@ class DemoProfileFromDemoTest extends TestCase
             $this->assertSame($this->destination['subject'], $row->domain->subject_id);
         }
         $this->assertSame(0, Subject::withoutGlobalScope('organization')->where('code', 'PT7DEMO')->count());
+    }
+
+    #[Test]
+    public function decimal_weights_reach_the_decimal_column_as_strings_never_as_float(): void
+    {
+        // O cenário só tem inteiros: a mesma Action, com uma estrutura de ponderações
+        // decimais. O ProfileBuilder real escreve; o espião só regista o que recebeu.
+        $spy = new class extends ProfileBuilder
+        {
+            /** @var list<list<array{name: string, weight: float|string}>> */
+            public array $received = [];
+
+            public function create(array $attributes, int $scaleId, array $domains, array $gradeLevels = []): AssessmentProfile
+            {
+                $this->received[] = $domains;
+
+                return parent::create($attributes, $scaleId, $domains, $gradeLevels);
+            }
+        };
+        $this->app->instance(ProfileBuilder::class, $spy);
+        $this->app->bind(CreateProfileFromDemo::class, fn ($app) => new class($app->make(ProfileBuilder::class), $app->make(AuditLog::class), $app->make(Entitlements::class)) extends CreateProfileFromDemo
+        {
+            public function structure(): array
+            {
+                return [
+                    'domains' => [
+                        ['name' => 'Oralidade', 'weight' => '12.5'],
+                        ['name' => 'Leitura', 'weight' => '37.5'],
+                        ['name' => 'Escrita', 'weight' => '33.3333'],
+                        ['name' => 'Gramática', 'weight' => '16.6667'],
+                    ],
+                    'scale' => 'Escala 1 a 5',
+                    'subject' => 'Português',
+                    'grade_level' => '7.º',
+                ];
+            }
+        });
+
+        $this->actingAs($this->teacher)->post('/demonstracao/perfil', $this->payload())->assertRedirect();
+
+        // Chegam ao construtor como as strings do cenário, sem passar por float.
+        $this->assertCount(1, $spy->received);
+        $this->assertSame(['12.5', '37.5', '33.3333', '16.6667'], array_column($spy->received[0], 'weight'));
+
+        // E ficam na coluna DECIMAL exatamente assim.
+        $profile = AssessmentProfile::withoutGlobalScope('organization')->firstOrFail();
+        $weights = $profile->versions()->firstOrFail()->domains()->orderBy('sequence')->pluck('weight_percent')->all();
+        $this->assertSame(['12.5000', '37.5000', '33.3333', '16.6667'], $weights);
     }
 
     #[Test]

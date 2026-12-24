@@ -166,8 +166,10 @@ class CreateProfileFromDemo
     {
         $structure = $this->structure();
         $scale = Scale::query()->whereNull('organization_id')->where('name', $structure['scale'])->firstOrFail();
+        // As ponderações seguem como STRING até à coluna DECIMAL (regra §24.4):
+        // nunca passam por float, para «12.5» chegar a 12.5000 sem arredondamentos.
         $domains = array_map(
-            fn (array $domain): array => ['name' => $domain['name'], 'weight' => floatval($domain['weight'])],
+            fn (array $domain): array => ['name' => $domain['name'], 'weight' => $domain['weight']],
             $structure['domains'],
         );
         $gradeLevels = $gradeLevel === null || trim($gradeLevel) === '' ? [] : [trim($gradeLevel)];

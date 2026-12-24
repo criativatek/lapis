@@ -59,3 +59,18 @@ pedagógicos.
 - **B3 — modelos Eloquent em memória** passados aos serviços reais: inviável sobre os
   adaptadores, que leem da BD logo nas ponderações. Um nível abaixo, sobre o núcleo puro,
   é o que a C usa.
+
+## Atualização (#438)
+
+A #438 («Turma de demonstração: recálculo livre (D-C3)») muda duas frases deste ADR; o resto
+mantém-se.
+
+- **O D-C3 deixou de ser «trabalho posterior».** O recálculo livre existe: `POST
+  /demonstracao/recalcular` volta a calcular a pauta sobre o cenário fictício, em memória, com 0
+  consultas e sem organização resolvida, e não guarda nada. A decisão deste ADR (a demonstração
+  não persiste dados pedagógicos) continua a valer para ele.
+- **A B3 não é inviável em todos os níveis.** Continua rejeitada como alternativa à C — modelos
+  em memória passados aos adaptadores que leem da BD. Mas a #438 mostra que, um nível abaixo, os
+  serviços reais aceitam modelos em memória: o `scoreInputsFor()` do `ClassResultsCalculator`
+  corre sobre subclasses dos modelos reais (`InMemory/FrozenAttributes`), com o que a BD diria
+  congelado no snapshot pelo gerador. É a C a usar o núcleo real, não a B3 a substituí-la.
