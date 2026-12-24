@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.2] — 2026-12-24
+
+> **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
+> testes: nenhum comportamento da aplicação muda.
+
+### Alterado
+- `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
+  serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
+  operacional privado, fora do repositório.
+- Os comentários de código e os testes que citavam caminhos do servidor passam a usar descrições genéricas.
+
 ## [0.333.1] — 2026-12-24
 
 > **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
