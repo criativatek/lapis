@@ -53,12 +53,15 @@ const props = withDefaults(
         groups?: Group[];
         sequenceGroups?: SequenceGroup[];
         classGroups?: ClassGroup[];
+        /** Ano encerrado ou arquivado: a razão por que não recebe turmas novas (o servidor recusa-as). */
+        classesBlocked?: string | null;
     }>(),
     {
         can: () => ({ profiles: true, sequences: false, classes: false }),
         groups: () => [],
         sequenceGroups: () => [],
         classGroups: () => [],
+        classesBlocked: null,
     },
 );
 
@@ -302,7 +305,15 @@ function submit(): void {
                 <h2 class="text-lg font-semibold">Turmas</h2>
 
                 <p
-                    v-if="!hasClasses"
+                    v-if="classesBlocked"
+                    class="text-sm text-muted-foreground"
+                    data-test="classes-blocked"
+                >
+                    {{ classesBlocked }}
+                </p>
+
+                <p
+                    v-else-if="!hasClasses"
                     class="text-sm text-muted-foreground"
                     data-test="no-classes"
                 >

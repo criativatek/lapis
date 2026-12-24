@@ -13,20 +13,30 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => ({ props: { auth: { user: { id: 17 }, organization: { ulid: 'organization-a' } } } }),
 }));
 
-// reka-ui mede o gatilho do tooltip com um ResizeObserver, que o jsdom não tem.
-vi.stubGlobal(
-    'ResizeObserver',
-    class {
-        observe = vi.fn();
-        unobserve = vi.fn();
-        disconnect = vi.fn();
-    },
-);
+// reka-ui mede o gatilho do tooltip com um ResizeObserver, que o jsdom não tem. Volta a pôr-se em
+// cada teste porque o afterEach limpa os globais (o fetch de cada caso).
+function stubResizeObserver(): void {
+    vi.stubGlobal(
+        'ResizeObserver',
+        class {
+            observe = vi.fn();
+            unobserve = vi.fn();
+            disconnect = vi.fn();
+        },
+    );
+}
 
 const items = [
-    { id: 100, group_index: 0, code: 'Q1', label: null, criterion_note: null, points_possible: 5, is_bonus: false, domains: [] },
-    { id: 101, group_index: 0, code: 'Q2', label: null, criterion_note: 'Audibilidade 5 + dicção 10', points_possible: 5, is_bonus: false, domains: [] },
+    { id: 100, ulid: 'item-q1', group_index: 0, code: 'Q1', label: null, has_criterion_note: false, points_possible: 5, is_bonus: false, domains: [] },
+    { id: 101, ulid: 'item-q2', group_index: 0, code: 'Q2', label: null, has_criterion_note: true, points_possible: 5, is_bonus: false, domains: [] },
 ];
+
+// A grelha só sabe se a questão tem comentário: o texto chega por `GET …/items/{ulid}/note` ao abrir.
+function replyWith(note: string | null) {
+    return vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(
+        async () => new Response(JSON.stringify({ note }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+    );
+}
 
 function build(instrument: Record<string, unknown> = {}, overrides: Record<string, unknown> = {}) {
     return mount(Grid, {
@@ -56,59 +66,62 @@ function build(instrument: Record<string, unknown> = {}, overrides: Record<strin
 describe('instruments/Grid — comentário por questão', () => {
     beforeEach(() => {
         inertia.put.mockReset();
+        stubResizeObserver();
     });
 
     afterEach(() => {
         document.body.innerHTML = '';
+        vi.unstubAllGlobals();
     });
 
-    it('só a questão com comentário tem o indicador; sem comentário e sem edição é só o código', () => {
-        const wrapper = build({}, { can_edit: false });
+    it('só a questão com comentário tem indicador; as outras são só o código, mesmo para quem edita (sem «+» em todos os cabeçalhos)', () => {
+        for (const canEdit of [true, false]) {
+            const wrapper = build({}, { can_edit: canEdit });
 
-        expect(wrapper.findAll('[data-testid="criterion-note-trigger"]')).toHaveLength(1);
-        expect(wrapper.get('[data-testid="criterion-note-trigger"]').text()).toBe('Q2');
-        expect(wrapper.text()).toContain('Q1');
+            expect(wrapper.findAll('[data-testid="criterion-note-trigger"]')).toHaveLength(1);
+            expect(wrapper.get('[data-testid="criterion-note-trigger"]').text()).toBe('Q2');
+            expect(wrapper.get('[data-testid="criterion-note-trigger"]').attributes('aria-label')).toBe('Q2 — com comentário da questão');
+            expect(wrapper.find('[data-testid="criterion-note-icon-add"]').exists()).toBe(false);
+            expect(wrapper.text()).toContain('Q1');
+            wrapper.unmount();
+        }
     });
 
-    it('quem pode editar vê sempre um ícone: «+» sem comentário, balão destacado com comentário', () => {
-        const wrapper = build();
-        const [empty, commented] = wrapper.findAll('[data-testid="criterion-note-trigger"]');
-
-        expect(empty.find('[data-testid="criterion-note-icon-add"]').exists()).toBe(true);
-        expect(empty.find('[data-testid="criterion-note-icon-filled"]').exists()).toBe(false);
-        expect(empty.attributes('title')).toBe('Adicionar comentário a Q1');
-        expect(empty.attributes('aria-label')).toBe('Adicionar comentário a Q1');
-
-        expect(commented.find('[data-testid="criterion-note-icon-filled"]').exists()).toBe(true);
-        expect(commented.find('[data-testid="criterion-note-icon-add"]').exists()).toBe(false);
-        expect(commented.classes()).toContain('underline');
-    });
-
-    it('sem edição e sem comentário não há ícone nem botão', () => {
-        const wrapper = build({}, { can_edit: false });
-
-        expect(wrapper.find('[data-testid="criterion-note-icon-add"]').exists()).toBe(false);
-        expect(wrapper.findAll('[data-testid="criterion-note-trigger"]')).toHaveLength(1);
-    });
-
-    it('mostra o comentário quando o código recebe o foco do teclado', async () => {
+    it('a grelha não traz o texto: o comentário lê-se ao abrir, no endpoint da questão', async () => {
+        const fetchMock = replyWith('Audibilidade 5 + dicção 10');
+        vi.stubGlobal('fetch', fetchMock);
         const wrapper = build({}, { can_edit: false });
 
         await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('focus');
         await flushPromises();
+        expect(document.body.textContent).not.toContain('Audibilidade');
+        expect(fetchMock).not.toHaveBeenCalled();
 
-        expect(document.body.textContent).toContain('Audibilidade 5 + dicção 10');
+        await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe('/instruments/i/items/item-q2/note');
+        expect(document.body.querySelector('[data-testid="criterion-note-text"]')?.textContent).toBe('Audibilidade 5 + dicção 10');
+        expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
     });
 
-    it('quem pode editar abre o editor ao clicar e grava com o PUT certo', async () => {
+    it('quem pode editar só grava depois de o texto chegar, e grava com o PUT certo', async () => {
+        let release: (reply: Response) => void = () => undefined;
+        vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => (release = resolve))));
         const wrapper = build();
-        const triggers = wrapper.findAll('[data-testid="criterion-note-trigger"]');
 
-        expect(triggers).toHaveLength(2);
-        await triggers[0].trigger('click');
+        await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('click');
+        await flushPromises();
+        expect(document.body.querySelector('[data-testid="criterion-note-loading"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="criterion-note-save"]')).toBeNull();
+
+        release(new Response(JSON.stringify({ note: 'Audibilidade 5 + dicção 10' }), { status: 200 }));
         await flushPromises();
 
         const input = document.body.querySelector<HTMLTextAreaElement>('[data-testid="criterion-note-input"]')!;
+        expect(input.value).toBe('Audibilidade 5 + dicção 10');
         input.value = '  Nível 4 exige contacto visual  ';
         input.dispatchEvent(new Event('input'));
         await flushPromises();
@@ -117,32 +130,64 @@ describe('instruments/Grid — comentário por questão', () => {
 
         expect(inertia.put).toHaveBeenCalledTimes(1);
         expect(inertia.put.mock.calls[0][0]).toBe('/instruments/i/items/notes');
-        expect(inertia.put.mock.calls[0][1]).toEqual({ notes: { 100: 'Nível 4 exige contacto visual' } });
+        expect(inertia.put.mock.calls[0][1]).toEqual({ notes: { 101: 'Nível 4 exige contacto visual' } });
         expect(inertia.put.mock.calls[0][2]).toMatchObject({ preserveScroll: true, preserveState: true, only: [] });
     });
 
-    it('«Apagar comentário» envia o texto vazio', async () => {
+    it('«Apagar comentário» envia o texto vazio e a questão volta a ser só o código', async () => {
+        vi.stubGlobal('fetch', replyWith('Audibilidade 5 + dicção 10'));
+        inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {
+            options.onSuccess?.();
+            options.onFinish?.();
+        });
         const wrapper = build();
 
-        await wrapper.findAll('[data-testid="criterion-note-trigger"]')[1].trigger('click');
+        await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('click');
         await flushPromises();
         document.body.querySelector<HTMLButtonElement>('[data-testid="criterion-note-delete"]')!.click();
         await flushPromises();
 
         expect(inertia.put.mock.calls[0][1]).toEqual({ notes: { 101: '' } });
+        expect(wrapper.find('[data-testid="criterion-note-trigger"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Q2');
     });
 
-    it('sem can_edit, ou com o elemento anulado, o clique não abre editor', async () => {
+    it('se a leitura falhar, diz-o e deixa tentar de novo, sem campo para gravar', async () => {
+        const fetchMock = vi
+            .fn<(url: string, init?: RequestInit) => Promise<Response>>()
+            .mockResolvedValueOnce(new Response('', { status: 500 }))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ note: 'Segunda tentativa' }), { status: 200 }));
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = build();
+
+        await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('click');
+        await flushPromises();
+
+        expect(document.body.querySelector('[data-testid="criterion-note-load-failed"]')?.textContent).toContain('Não foi possível ler o comentário.');
+        expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="criterion-note-save"]')).toBeNull();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="criterion-note-retry"]')!.click();
+        await flushPromises();
+
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="criterion-note-input"]')?.value).toBe('Segunda tentativa');
+    });
+
+    it('sem can_edit, ou com o elemento anulado, abre só para ler', async () => {
+        vi.stubGlobal('fetch', replyWith('Audibilidade 5 + dicção 10'));
         const readOnly = build({}, { can_edit: false });
         await readOnly.get('[data-testid="criterion-note-trigger"]').trigger('click');
         await flushPromises();
         expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="criterion-note-text"]')).not.toBeNull();
         readOnly.unmount();
+        document.body.innerHTML = '';
 
         const cancelled = build({ status: 'cancelled' });
         await cancelled.get('[data-testid="criterion-note-trigger"]').trigger('click');
         await flushPromises();
         expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="criterion-note-save"]')).toBeNull();
         expect(cancelled.findAll('[data-testid="criterion-note-trigger"]')).toHaveLength(1);
     });
 });

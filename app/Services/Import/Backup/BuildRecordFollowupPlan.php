@@ -121,7 +121,7 @@ final class BuildRecordFollowupPlan
                 return $invalid('O aluno deste acompanhamento não pertence à turma indicada.');
             }
 
-            if ($canonicalClass === null || $canonicalPeriod === null || ($canonicalClass['academic_year'] ?? null) !== ($canonicalPeriod['academic_year'] ?? null)) {
+            if ($canonicalClass === null || $canonicalPeriod === null || ! YearReference::same($canonicalClass, $canonicalPeriod)) {
                 return $invalid('O período deste acompanhamento não é do ano letivo da turma.');
             }
 

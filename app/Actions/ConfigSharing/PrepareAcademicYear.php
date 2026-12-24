@@ -42,6 +42,7 @@ final class PrepareAcademicYear
         $profiles = AssessmentProfile::query()
             ->suggestible()
             ->where('academic_year_id', '!=', $target->id)
+            ->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'))
             ->with(['academicYear', 'subject', 'gradeLevels'])
             ->get()
             ->sortBy([
@@ -76,6 +77,7 @@ final class PrepareAcademicYear
                 $profile = AssessmentProfile::query()
                     ->suggestible()
                     ->where('academic_year_id', '!=', $target->id)
+                    ->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'))
                     ->where('ulid', $ulid)
                     ->firstOrFail();
 

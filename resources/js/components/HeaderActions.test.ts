@@ -64,6 +64,20 @@ describe('HeaderActions', () => {
         expect(actions({ modules: [], readOnlyModules: ['lessons'] }).find('[data-testid="header-search"]').exists()).toBe(true);
     });
 
+    it('não oferece a pesquisa nos sumários no contexto do ensino superior (decisão de 23/12)', () => {
+        const higher = actions({ higherEducation: { active: true, common: false, href: '/superior' } });
+
+        expect(higher.find('[data-testid="header-search"]').exists()).toBe(false);
+        // O resto da barra fica.
+        expect(higher.find('[data-testid="header-support"]').exists()).toBe(true);
+    });
+
+    it('oferece-a na escola, mesmo para quem tem a capacidade do superior', () => {
+        const school = actions({ higherEducation: { active: false, common: false, href: '/superior' } });
+
+        expect(school.find('[data-testid="header-search"]').exists()).toBe(true);
+    });
+
     it('o sino diz quantas respostas do suporte esperam, e só marca quando há alguma', () => {
         const quiet = actions().find('[data-testid="header-support"]');
 

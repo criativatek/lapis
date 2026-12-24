@@ -15,13 +15,17 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Navigation\ClassSwitcher;
+use App\Support\Navigation\HigherEducationContext;
 use App\Support\Navigation\NavigationBuilder;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -45,6 +49,24 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
+     * Limpa as props partilhadas antes de partilhar as deste pedido.
+     *
+     * O `Inertia\ResponseFactory` é um singleton e `Inertia::share()` junta com `array_merge`:
+     * uma chave CONDICIONAL de `share()` (`classAccess`, só numa página de turma;
+     * `higherEducation`, só com a capacidade; as da colaboração) que este pedido não escreve
+     * ficava a do pedido anterior — com o utilizador e a turma desse pedido. Em PHP-FPM cada
+     * pedido arranca uma aplicação nova e isto não acontece; acontece em qualquer processo que
+     * sirva vários pedidos com o mesmo container (testes com vários pedidos, um servidor
+     * persistente). Nada mais na aplicação chama `Inertia::share()`, por isso não se perde nada.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        Inertia::flushShared();
+
+        return parent::handle($request, $next);
+    }
+
+    /**
      * Define the props that are shared by default.
      *
      * @see https://inertiajs.com/shared-data
@@ -57,10 +79,32 @@ class HandleInertiaRequests extends Middleware
         $hasOrganization = $currentOrganization->isResolved();
         $user = $request->user();
         $closureStatus = app(ClosureStatusPresenter::class);
-        $academicYears = $hasOrganization
-            ? AcademicYear::query()->orderByDesc('starts_on')->get()
-            : collect();
-        $selectedAcademicYear = app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request);
+        // O contexto (escola ou superior) e os anos, lidos SÓ quando uma prop os pede e uma vez
+        // por pedido (M8): `share()` corre em todos os pedidos — também nos POST e nos JSON, que
+        // não desenham nada —, e os anos letivos vêm de uma só consulta, partida por nível.
+        // O contexto é o da página (decisão de 23/12, ver HigherEducationContext). Sem a
+        // capacidade `higher_education` nada do superior corre: as props partilhadas de uma conta
+        // só da escola ficam byte a byte como eram.
+        $higherEducation = app(HigherEducationContext::class);
+        $higherEducationAvailable = $user !== null && $hasOrganization && $higherEducation->isAvailable();
+        $yearContext = null;
+        $context = function () use (&$yearContext, $request, $hasOrganization, $higherEducation, $higherEducationAvailable): array {
+            if ($yearContext !== null) {
+                return $yearContext;
+            }
+
+            $academicYears = $hasOrganization ? $higherEducation->schoolYears($request) : collect();
+            $higherEducationYears = $higherEducationAvailable ? $higherEducation->years($request) : null;
+            $resolved = $higherEducationYears === null ? null : $higherEducation->resolve($request, $higherEducationYears);
+
+            return $yearContext = [
+                'schoolYears' => $academicYears,
+                'selectedSchoolYear' => app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request),
+                'higherYears' => $higherEducationYears,
+                'higherYear' => $resolved['year'] ?? null,
+                'inHigher' => $resolved !== null && $resolved['active'],
+            ];
+        };
 
         // The class genuinely in view, when the matched route already bound
         // one — never re-resolved from a raw id, and never shown before the
@@ -198,7 +242,7 @@ class HandleInertiaRequests extends Middleware
             // Menu already filtered by entitlements, and the module keys the org
             // holds, so the client can gate presentation without re-deriving it.
             'nav' => fn () => $hasOrganization
-                ? app(NavigationBuilder::class)->forCurrentOrganization()
+                ? app(NavigationBuilder::class)->forCurrentOrganization($context()['inHigher'])
                 : ['sections' => [], 'footer' => []],
             // The two lists say different things and must stay apart: `modules`
             // is ALLOWED — full use, writes included — and every component
@@ -225,16 +269,30 @@ class HandleInertiaRequests extends Middleware
             // already sends its own `scope` (the period/accumulated toggle).
             // Under the old name the header silently lost its context on
             // exactly the page where switching class matters most.
-            'selectableAcademicYears' => fn () => $hasOrganization
-                ? $academicYears
+            'selectableAcademicYears' => fn () => $context()['inHigher'] && $context()['higherYears'] !== null
+                // No contexto do superior o seletor lista os anos do superior — e só esses —, com a
+                // instituição ao lado (o nome do ano pode repetir-se entre instituições).
+                ? $higherEducation->selectorOptions($context()['higherYears'], $context()['higherYear'])
+                : ($hasOrganization
+                ? $context()['schoolYears']
                     ->take(4)
                     ->map(fn (AcademicYear $academicYear): array => [
                         'ulid' => $academicYear->ulid,
                         'label' => $academicYear->label,
-                        'is_current' => $selectedAcademicYear !== null && $academicYear->is($selectedAcademicYear),
+                        'is_current' => $context()['selectedSchoolYear'] !== null && $academicYear->is($context()['selectedSchoolYear']),
                     ])
                     ->values()
-                : [],
+                : []),
+            // O contexto do superior, só para quem tem a capacidade: sem ela a chave não existe.
+            // `common` diz ao cliente se a página é comum aos dois níveis (preserva a origem do
+            // separador, `resources/js/lib/workContext.ts`).
+            ...(! $higherEducationAvailable ? [] : [
+                'higherEducation' => fn (): array => [
+                    'active' => $context()['inHigher'],
+                    'common' => $higherEducation->isCommonPage($request),
+                    'href' => route('higher-education.index'),
+                ],
+            ]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):
             // a interface esconde o que o servidor recusaria. Só apresentação.
             // Só existe numa página de uma turma: as outras não ganham uma chave nova.
@@ -242,7 +300,7 @@ class HandleInertiaRequests extends Middleware
                 ? []
                 : ['classAccess' => fn (): ?array => ClassAccess::for($user, $viewedClass)]),
             'workContext' => fn () => [
-                'academicYear' => $selectedAcademicYear?->label,
+                'academicYear' => $context()['inHigher'] ? $context()['higherYear']?->label : $context()['selectedSchoolYear']?->label,
                 'class' => $scopedClass === null ? null : [
                     'ulid' => $scopedClass->ulid,
                     'label' => $scopedClass->label,

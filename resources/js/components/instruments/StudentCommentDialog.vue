@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Textarea } from '@/components/ui/textarea';
 
 /**
- * O editor do comentário privado sobre UM aluno num elemento de avaliação,
+ * O editor do comentário pedagógico sobre UM aluno num elemento de avaliação,
  * partilhado pela grelha e pelo separador «Comentários». Grava com
  * `PUT …/students/{inscrição}/comment` `{ body, lock_version }`; corpo vazio
  * apaga. Com `only: []` a página não recarrega, por isso a versão nova (que o
@@ -76,7 +76,7 @@ function save(value: string): void {
             <DialogHeader>
                 <DialogTitle>Comentário sobre {{ studentName }}</DialogTitle>
                 <DialogDescription>
-                    Só o professor vê este comentário. Não acompanha a grelha quando a copia para outra turma.
+                    Este comentário é de natureza pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. Não acompanha a grelha quando a copia para outra turma.
                 </DialogDescription>
             </DialogHeader>
             <Textarea v-model="draft" rows="5" maxlength="2000" :aria-label="`Comentário sobre ${studentName}`" data-testid="student-comment-input" />

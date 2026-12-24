@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { Building2, Check, CircleHelp, LogOut, Settings, ShieldCheck } from '@lucide/vue';
+import {
+    Building2,
+    Check,
+    CircleHelp,
+    LogOut,
+    School,
+    Settings,
+    ShieldCheck,
+    University,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import {
     DropdownMenuGroup,
@@ -10,6 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
+import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
 import { index as helpIndex } from '@/routes/help';
@@ -28,7 +39,9 @@ const auth = computed(() => page.props.auth as Auth);
 // Nothing extra to show — and nothing to click — for the person who has only
 // ever had the one organization everybody starts with (§17 of the multi-user
 // brief): no switcher, no current-organization line, exactly today's menu.
-const hasMultipleOrganizations = computed(() => auth.value.organizations.length > 1);
+const hasMultipleOrganizations = computed(
+    () => auth.value.organizations.length > 1,
+);
 
 // The SaaS operator's way back into the backoffice, and the only entry point
 // the application offers — before this, /admin was reachable only by typing the
@@ -37,12 +50,23 @@ const hasMultipleOrganizations = computed(() => auth.value.organizations.length 
 // never see this. Hiding it is presentation; `EnsurePlatformAdmin` is the gate.
 const isPlatformAdmin = computed(() => auth.value.is_platform_admin === true);
 
+// Descoberta discreta do ensino superior (D12): só para quem tem a capacidade — sem ela a chave
+// `higherEducation` não existe e o menu da conta é exatamente o de sempre.
+const higherEducation = computed(() => page.props.higherEducation ?? null);
+
+function leaveHigherEducation(): void {
+    router.post('/academic-years/contexto/escola');
+}
+
 function switchTo(ulid: string): void {
     if (ulid === auth.value.organization?.ulid) {
         return;
     }
 
-    router.post('/organizations/switch', { organization: ulid });
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro.
+    guardOrganizationSwitch(() =>
+        router.post('/organizations/switch', { organization: ulid }),
+    );
 }
 
 const handleLogout = () => {
@@ -50,6 +74,8 @@ const handleLogout = () => {
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();
+    // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
+    forgetProfileTasks();
 };
 </script>
 
@@ -62,7 +88,10 @@ const handleLogout = () => {
 
     <template v-if="hasMultipleOrganizations">
         <DropdownMenuSeparator />
-        <DropdownMenuLabel class="px-2 py-1 text-xs font-normal text-muted-foreground">Organização</DropdownMenuLabel>
+        <DropdownMenuLabel
+            class="px-2 py-1 text-xs font-normal text-muted-foreground"
+            >Organização</DropdownMenuLabel
+        >
         <DropdownMenuGroup>
             <DropdownMenuItem
                 v-for="organization in auth.organizations"
@@ -72,7 +101,35 @@ const handleLogout = () => {
             >
                 <Building2 class="h-4 w-4 shrink-0 text-muted-foreground" />
                 <span class="flex-1 truncate">{{ organization.name }}</span>
-                <Check v-if="organization.ulid === auth.organization?.ulid" class="h-4 w-4 shrink-0" />
+                <Check
+                    v-if="organization.ulid === auth.organization?.ulid"
+                    class="h-4 w-4 shrink-0"
+                />
+            </DropdownMenuItem>
+        </DropdownMenuGroup>
+    </template>
+
+    <template v-if="higherEducation">
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+            <DropdownMenuItem
+                v-if="higherEducation.active"
+                class="cursor-pointer gap-2"
+                data-test="leave-higher-education"
+                @click="leaveHigherEducation"
+            >
+                <School class="h-4 w-4" />
+                Ensino básico e secundário
+            </DropdownMenuItem>
+            <DropdownMenuItem v-else :as-child="true">
+                <Link
+                    class="block w-full cursor-pointer"
+                    :href="higherEducation.href"
+                    data-test="enter-higher-education"
+                >
+                    <University class="mr-2 h-4 w-4" />
+                    Ensino superior
+                </Link>
             </DropdownMenuItem>
         </DropdownMenuGroup>
     </template>
@@ -93,7 +150,12 @@ const handleLogout = () => {
     <DropdownMenuSeparator />
     <DropdownMenuGroup>
         <DropdownMenuItem :as-child="true">
-            <Link class="block w-full cursor-pointer" :href="helpIndex()" data-test="help-link" prefetch>
+            <Link
+                class="block w-full cursor-pointer"
+                :href="helpIndex()"
+                data-test="help-link"
+                prefetch
+            >
                 <CircleHelp class="mr-2 h-4 w-4" />
                 Central de Ajuda
             </Link>

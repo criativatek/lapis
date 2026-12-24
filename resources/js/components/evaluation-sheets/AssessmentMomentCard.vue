@@ -269,6 +269,17 @@ function submit(): void {
                 Avaliação contínua (Quadro Síntese)
             </Link>
         </p>
+        <!-- O relatório do fim do ano abre na página de criação que já existe, já com este momento
+             como base e com as secções do ano preselecionadas: não há um segundo fluxo. -->
+        <p v-if="valid.has_synthesis && valid.kind === 'year_final'" class="mt-1 text-sm">
+            <Link
+                :href="`/reports/novo?type=class&class=${classUlid}&momento=${valid.ulid}`"
+                class="inline-flex min-h-11 items-center font-medium hover:underline md:min-h-0"
+                data-testid="moment-year-end-report-link"
+            >
+                Relatório de fim de ano
+            </Link>
+        </p>
         <p v-else-if="valid.kind === 'year_final'" class="mt-2 text-xs text-muted-foreground" data-testid="moment-no-synthesis">
             A avaliação contínua não ficou registada neste momento.
         </p>

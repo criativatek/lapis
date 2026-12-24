@@ -36,6 +36,10 @@ class IntuitivoWorkbookBuilder
 
     protected ?float $declaredMaximum = null;
 
+    protected bool $totalDeclaresMaximum = true;
+
+    protected ?string $totalHeader = null;
+
     /** @var array<int, float|null> student index => total that overrides the computed one */
     protected array $overriddenTotals = [];
 
@@ -218,6 +222,22 @@ class IntuitivoWorkbookBuilder
         return $this;
     }
 
+    /** The «Total» header exactly as given — spacing, case, a decimal comma. */
+    public function totalHeaderReading(string $header): self
+    {
+        $this->totalHeader = $header;
+
+        return $this;
+    }
+
+    /** A «Total» header with no «(Máximo: X)» in it. */
+    public function totalWithoutDeclaredMaximum(): self
+    {
+        $this->totalDeclaresMaximum = false;
+
+        return $this;
+    }
+
     /** A declared maximum that disagrees with the sum of the questions. */
     public function declaringMaximum(float $maximum): self
     {
@@ -270,6 +290,8 @@ class IntuitivoWorkbookBuilder
             $this->withTotalColumn,
             $this->withPercentageColumn,
             $this->declaredMaximum,
+            $this->totalDeclaresMaximum,
+            $this->totalHeader,
             $this->overriddenTotals,
             $this->formulaInCell,
             $this->mergeGroupHeaders,
@@ -359,7 +381,7 @@ class IntuitivoWorkbookBuilder
 
         if ($this->withTotalColumn) {
             $letter = $this->letter($column);
-            $sheet->setCellValue($letter.'1', sprintf('Total (Máximo: %d)', $maximum));
+            $sheet->setCellValue($letter.'1', $this->totalHeader ?? ($this->totalDeclaresMaximum ? sprintf('Total (Máximo: %d)', $maximum) : 'Total'));
             $sheet->mergeCells($letter.'1:'.$letter.'2');
             $totalColumn = $column;
             $column++;

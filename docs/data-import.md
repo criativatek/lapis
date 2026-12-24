@@ -366,8 +366,42 @@ de hora a hora junto dos restantes comandos de limpeza do produto, fecha
 (`cancelled`) qualquer importação ainda aberta passado esse prazo e remove o
 ficheiro do disco; numa segunda passagem, remove também qualquer ficheiro
 órfão com mais de um dia sem nenhuma linha `data_imports` a apontar para
-ele. O `canonical_snapshot` em si nunca é apagado — é o registo do que o
-backup dizia, e é o que torna seguro apagar o ficheiro bruto.
+ele.
+
+### A análise do ficheiro (`canonical_snapshot`) — cifrada e com prazo (0.332.2, B-3)
+
+Até à 0.332.2 o `canonical_snapshot` nunca era apagado e ficava em JSON em
+claro: uma segunda cópia, sem prazo, de tudo o que o backup trazia — nomes e
+números dos alunos e dos estudantes do superior, observações, justificações,
+emails de autores. Passou a ser:
+
+- **cifrado em repouso** (`App\Casts\ProtectedImportSnapshot`): a coluna
+  continua JSON, sem migração, e guarda uma string `"lapis-enc:gz1:…"` — o JSON
+  comprimido e cifrado com a chave da aplicação. A leitura tolera a forma antiga
+  em claro, para que uma sessão validada antes da atualização continue
+  confirmável dentro do prazo. Uma forma que esta instalação não consegue abrir
+  lê-se como nula, é registada só pelo id, e o restauro é **recusado** (passa a
+  `failed`) — nunca «restaurado» com nada;
+- **temporário**, por estado:
+
+| Estado | O que fica | Até quando | Como se apaga |
+|---|---|---|---|
+| `validated` dentro do prazo | ficheiro + análise cifrada | `expires_at` (24h) | — continua a servir o `ExecuteDataImport` |
+| `validated` fora do prazo (abandonado) | nada | próxima passagem do prune | passagem 1 (com o ficheiro) ou 3 (ficheiro já ausente) → `cancelled`; se o ficheiro não sair, a análise sai na mesma e o estado espera pela nova tentativa |
+| interrompido a meio da escrita | igual a `validated` | — | a transação desfaz-se; segue a linha acima |
+| `imported` | resumo (contagens e a indicação das pautas omitidas), auditoria, impressão digital | — | análise apagada **na mesma escrita** que fecha a sessão (`ExecuteDataImport`) |
+| `failed` | idem, sem resumo | — | análise apagada no `catch` do `confirm()`, sem depender do ficheiro |
+| `cancelled` | idem | — | análise apagada no `destroy()`, sem depender do ficheiro |
+| qualquer final que ainda tenha análise cifrada | — | — | passagem 3 do prune, em qualquer idade |
+| **análises anteriores à 0.332.2 (em claro)** | ficam como estavam | — | **só** com `php artisan data-imports:prune --retroactive`, corrido à mão, uma vez, com autorização expressa do responsável: é eliminar dados históricos (CLAUDE.md §31). O prune agendado reconhece-as pela forma e não lhes toca |
+
+A consequência assumida: o «registo do que o backup dizia» deixa de existir
+depois da sessão — incluindo os emails de autores que não foi possível mapear
+(ver `2026_09_22_000100_let_an_imported_record_keep_an_unresolved_author`). A
+proveniência que fica é o resumo, a impressão digital e a auditoria.
+
+As grelhas de correção (`correction_imports.canonical_snapshot`) têm o mesmo
+padrão antigo e **não** são tratadas aqui.
 
 Confirmar ou cancelar uma importação apaga o ficheiro imediatamente,
 independentemente do prazo — não há razão para manter um backup em disco

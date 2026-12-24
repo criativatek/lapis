@@ -52,6 +52,7 @@ class RetentionStatus extends Command
                 'academic_years' => collect($academicYears)->flatMap(fn (array $entry): array => collect($entry['years'])->map(fn (array $classified): array => [
                     'organization' => $entry['organization']->name,
                     'year' => $classified['year']->label,
+                    'regime' => $classified['year']->education_level->value,
                     'within_retention' => $classified['within_retention'],
                 ])->all())->all(),
                 'audit_events_outside_retention' => $auditEventsOutsideRetention,
@@ -93,7 +94,8 @@ class RetentionStatus extends Command
             $organization = $entry['organization'];
             foreach ($entry['years'] as $classified) {
                 if (! $classified['within_retention']) {
-                    $this->components->twoColumnDetail("{$organization->name} — {$classified['year']->label}", 'fora da retenção');
+                    $regime = $classified['year']->isHigherEducation() ? ' (Ensino Superior)' : '';
+                    $this->components->twoColumnDetail("{$organization->name} — {$classified['year']->label}{$regime}", 'fora da retenção');
                 }
             }
         }
