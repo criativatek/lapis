@@ -25,6 +25,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.5] — 2026-12-24
+
+> **Leveza: estados vazios com o passo seguinte e erros com solução (#419).** Só interface; sem migrações.
+
+### Alterado
+- **Estados vazios** de perfis de avaliação, grelhas, pauta, relatórios e ajuda passam a dizer o passo seguinte,
+  com a ação certa quando o utilizador a pode fazer: criar a turma, criar o perfil, novo relatório, pedir ajuda ao
+  suporte. Nenhuma ação nova leva a uma página recusada.
+- **Elemento de avaliação sem alunos aplicáveis:** diz que nenhum aluno da turma estava inscrito na data da avaliação
+  e, a quem pode editar, que pode corrigir a data em «Editar elemento de avaliação».
+- **Erros** de ativação e de arquivo de perfis mostram a causa vinda do servidor, sem dicas genéricas que não se
+  aplicavam a todos os casos.
+- Textos na 3.ª pessoa, um só «Limpar» nos filtros dos relatórios, rótulos acessíveis e alvos de 44 px no telemóvel.
+- Na ajuda, o assistente continua oculto no contexto do Ensino Superior.
+
 ## [0.332.4] — 2026-12-24
 
 > **Interface: os dados partilhados das páginas deixam de passar de um pedido para o seguinte (#431).** Sem migrações.
