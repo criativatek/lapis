@@ -509,6 +509,22 @@ describe('Estratégias e Medidas — modo simples e detalhado', () => {
         expect(toggle?.attributes('disabled')).toBeDefined();
     });
 
+    /**
+     * O que a opção desligada faz tem de estar escrito junto dela: sai dos
+     * relatórios e da ficha impressa, mas continua no ecrã do professor.
+     */
+    it('explains what turning the reports flag off does', async () => {
+        const wrapper = render({ interventions: [intervention({ available_for_reports: false })] });
+
+        await wrapper.findAll('button').find((button) => button.attributes('title') === 'Editar')?.trigger('click');
+        await wrapper.vm.$nextTick();
+
+        const help = wrapper.find('#available-for-reports-help');
+        expect(help.exists()).toBe(true);
+        expect(help.text()).toContain('não sai nos relatórios nem na ficha impressa do aluno');
+        expect(wrapper.find('input[aria-describedby="available-for-reports-help"]').exists()).toBe(true);
+    });
+
     it('will not hide a validation error the server sent back', async () => {
         const wrapper = render();
         const form = mainForm();
