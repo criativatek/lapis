@@ -548,6 +548,15 @@ class StudentProgressController extends Controller
         if ($allowsAdvancedAnalytics) {
             $previousAlerts = $this->previousPeriodAlerts($class, $enrollment, $progress, $period, forDocument: true);
             $pro = $this->insights->for($progress, $factualAlerts, $previousAlerts, $strengths);
+
+            // «Não existem intervenções registadas» seria falso no papel quando há medidas e
+            // todas ficaram de fora: a dimensão sai sem nada em seu lugar.
+            if ($progress['interventions']['total'] === 0 && $this->progress->hasMeasuresWithheldFromDocument($class, $enrollment)) {
+                $pro['estado360']['dimensions'] = array_values(array_filter(
+                    $pro['estado360']['dimensions'],
+                    fn (array $dimension): bool => $dimension['key'] !== 'acompanhamento',
+                ));
+            }
         }
 
         $document = $this->printDocument->for($progress, $factualAlerts, $strengths, $pro, $allowsAdvancedAnalytics);

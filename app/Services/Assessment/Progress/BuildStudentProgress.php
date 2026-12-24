@@ -1052,6 +1052,19 @@ class BuildStudentProgress
     }
 
     /**
+     * Se há medidas que chegam a este aluno e que ficam fora do papel. Só para o documento não
+     * afirmar que não existem: a resposta fica no servidor e nunca segue para a página.
+     */
+    public function hasMeasuresWithheldFromDocument(SchoolClass $class, Enrollment $enrollment): bool
+    {
+        return Intervention::query()
+            ->where('class_id', $class->getKey())
+            ->forEnrollment((int) $enrollment->getKey())
+            ->where('available_for_reports', false)
+            ->exists();
+    }
+
+    /**
      * The class's own recent avaliações, with one student's own result
      * resolved through ClassResultsCalculator. The arithmetic stays in the
      * same CalculationEngine and frozen profile rules used everywhere else;
