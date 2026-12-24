@@ -596,11 +596,47 @@ class StudentProgressPrintTest extends TestCase
             $this->assertStringNotContainsString('EXCLUIDA', json_encode($after));
 
             foreach (['document', 'interventions', 'factualAlerts', 'strengths', 'narrative', 'pro'] as $key) {
-                $this->assertSame($before[$key] ?? null, $after[$key] ?? null, "{$plan}: «{$key}» denuncia a medida excluída");
+                // A única diferença admitida: a dimensão «Acompanhamento» sai, em vez de
+                // afirmar que não existem intervenções.
+                $this->assertSame(
+                    $this->withoutTracking($before[$key] ?? null),
+                    $this->withoutTracking($after[$key] ?? null),
+                    "{$plan}: «{$key}» denuncia a medida excluída",
+                );
             }
 
             $this->asTenant(fn () => Intervention::query()->where('class_id', $enrollment->class_id)->get()->each->delete());
         }
+    }
+
+    private function withoutTracking(mixed $value): mixed
+    {
+        if (isset($value['estado360'])) {
+            $value['estado360']['dimensions'] = array_values(array_filter(
+                $value['estado360']['dimensions'],
+                fn (array $dimension): bool => $dimension['key'] !== 'acompanhamento',
+            ));
+        }
+
+        return $value;
+    }
+
+    #[Test]
+    public function the_document_never_states_there_are_no_interventions_when_all_are_excluded(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $tracking = fn (): ?array => collect($this->printedProps($enrollment)['pro']['estado360']['dimensions'])
+            ->firstWhere('key', 'acompanhamento');
+
+        // Sem medida nenhuma, o texto de sempre continua verdadeiro.
+        $this->assertSame([], $this->printedProps($enrollment)['interventions']['rows']);
+        $this->assertSame('sem_intervencao', $tracking()['state'] ?? null);
+
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+
+        $this->assertNull($tracking());
+        $this->assertStringNotContainsString('Não existem intervenções', $this->propsJson($this->visitPrint($enrollment)));
     }
 
     #[Test]
