@@ -63,4 +63,6 @@ echo "env_hash=${hash}" >> "$GITHUB_OUTPUT"
   echo "env_hash=${hash}"
   echo '```'
 } >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
+# Também no log, para se poder auditar qualquer decisão de equivalência.
+printf '%s\n' "$details"
 echo "env_hash=${hash}"
