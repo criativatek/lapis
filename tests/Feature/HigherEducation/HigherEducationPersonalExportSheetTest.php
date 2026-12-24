@@ -160,15 +160,15 @@ class HigherEducationPersonalExportSheetTest extends TestCase
         $this->gradedUnit();
         $expected = $this->cells($this->unitWorkbook()->getSheet(0));
 
-        // Expirada: a concessão acabou ontem.
-        DB::table('capability_grants')->where('organization_id', $this->heOrganization->id)->update(['expires_at' => now()->subDay()]);
+        // Expirada: a concessão começou há 10 dias e acabou ontem (o MySQL exige starts_at < expires_at).
+        DB::table('capability_grants')->where('organization_id', $this->heOrganization->id)->update(['starts_at' => now()->subDays(10), 'expires_at' => now()->subDay()]);
         app(Entitlements::class)->flush();
         $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}")->assertForbidden();
         $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}/exportar")->assertForbidden();
         $this->assertSame($expected, $this->cells($this->heSheet($this->personalWorkbook($this->heTeacher, $this->heOrganization))));
 
         // Revogada.
-        DB::table('capability_grants')->where('organization_id', $this->heOrganization->id)->update(['expires_at' => now()->addDays(30), 'revoked_at' => now()]);
+        DB::table('capability_grants')->where('organization_id', $this->heOrganization->id)->update(['starts_at' => now()->subDays(10), 'expires_at' => now()->addDays(30), 'revoked_at' => now()]);
         app(Entitlements::class)->flush();
         $this->heAct()->get("/superior/unidades/{$this->heClass->ulid}")->assertForbidden();
         $this->assertSame($expected, $this->cells($this->heSheet($this->personalWorkbook($this->heTeacher, $this->heOrganization))));
