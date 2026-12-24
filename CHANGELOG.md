@@ -25,6 +25,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.0] — 2026-12-24
+
+> **Versão corretiva de privacidade, publicada a partir da 0.333.0 só com esta correção (#447).** A ficha e a síntese
+> impressas do aluno passam a respeitar a escolha do professor de deixar medidas e atividades fora dos relatórios.
+> Sem migrações. As versões 0.333.1 a 0.333.8 da main não estão incluídas.
+
+### Corrigido
+- «Imprimir ficha» e «Imprimir síntese» deixam de incluir as medidas com «Disponível para relatórios» desligado e as
+  atividades marcadas com «Não», nas secções, contagens, alertas, leitura analítica e narrativa. O ecrã do professor
+  continua a mostrar tudo.
+- Quando todas as medidas de um aluno ficam de fora, a ficha impressa deixa de afirmar que não existem intervenções;
+  um domínio cujo único registo foi excluído deixa de ser dado como «sem registo».
+
+### Alterado
+- Junto de «Disponível para relatórios», um texto de ajuda: «Desligada, a medida não sai nos relatórios nem na ficha
+  impressa do aluno. Continua visível para si no ecrã e nos documentos de trabalho da avaliação.»
+
 ## [0.333.0] — 2026-12-24
 
 > **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
