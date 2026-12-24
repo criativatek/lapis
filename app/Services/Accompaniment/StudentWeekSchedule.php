@@ -99,6 +99,7 @@ final class StudentWeekSchedule
 
         /** @var Collection<int, Enrollment> $enrollments */
         $enrollments = Enrollment::query()
+            ->inSchool()
             ->where('student_id', $student->getKey())
             ->with(['schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('enrolled_on')
@@ -171,6 +172,7 @@ final class StudentWeekSchedule
         // turmas, com as suas exceções — duas consultas para a semana inteira.
         /** @var Collection<int, AcademicYear> $years */
         $years = AcademicYear::query()
+            ->forSchool()
             ->whereDate('starts_on', '<=', $to)
             ->whereDate('ends_on', '>=', $from)
             ->orderByDesc('starts_on')

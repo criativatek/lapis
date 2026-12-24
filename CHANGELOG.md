@@ -25,6 +25,81 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.2] — 2026-12-24
+
+> **Restauros: a análise guardada fica cifrada e com prazo (B-3, #426).** Sem migrações. Vale para todos os regimes.
+> Não apaga nem altera dados históricos: as análises anteriores ficam como estavam.
+
+### Segurança
+- **A análise de uma cópia de segurança em restauro** (`data_imports.canonical_snapshot`) passa a ficar **cifrada em
+  repouso**, comprimida e com a chave da aplicação. Uma sessão validada continua a poder ser confirmada dentro do
+  prazo de 24 horas.
+- **Prazo:** a análise é apagada quando o restauro termina (concluído, falhado ou cancelado). Uma sessão que expire
+  sem ser confirmada é fechada e perde a análise na limpeza horária.
+- Uma análise que não se consiga ler (por exemplo, cifrada com outra chave) faz o restauro ser recusado, com a sessão
+  dada como falhada, e nunca como concluída.
+
+### Não muda
+- **As análises guardadas antes desta versão, em claro, ficam exatamente como estavam.** A limpeza normal reconhece-as
+  e não lhes toca. Só seriam apagadas com `php artisan data-imports:prune --retroactive`, corrido à mão e só com
+  autorização expressa. Esta versão não o corre.
+- Depois de um restauro terminar, deixa de ser possível rever a proveniência dos emails de autores que não foi possível
+  mapear.
+
+## [0.332.1] — 2026-12-23
+
+> **Ensino Superior: o encerramento da conta apaga os textos livres (B-1, #424).** Sem migrações. A IA continua suspensa.
+
+### Corrigido
+- **Encerramento de uma conta pessoal com Ensino Superior:** a anonimização passa a tratar também os textos livres
+  do Ensino Superior, como já fazia com os da escola. As justificações das melhorias ficam com um marcador cifrado
+  fixo, e as justificações e os motivos do histórico de notas ficam vazios. Notas, faltas, exames, valores e estados
+  mantêm-se. A contagem fica na auditoria da execução.
+- Os dados do Ensino Superior de uma **instituição** onde o titular é membro não são tocados pelo encerramento da
+  sua conta pessoal.
+
+## [0.332.0] — 2026-12-23
+
+> **Ensino Superior: piloto privado, só por atribuição direta (#365).** Sete migrações aditivas. A IA continua suspensa
+> e o Ensino Superior não depende dela.
+
+### Acrescentado
+- **Módulo «Ensino Superior»**, fora de todos os planos: só fica disponível a uma conta por atribuição direta no
+  Backoffice. Sem a atribuição, nada muda para ninguém.
+- **Ano letivo por designação** («2026/2027»), por instituição, e **unidades curriculares** com o seu regime de
+  avaliação (componentes, critérios e regras), estudantes por lista (colar ou adicionar), associação às fichas já
+  existentes na instituição, notas e faltas, **melhorias** e o seu fecho, exames, e **histórico** de cada alteração de nota.
+- **Pauta** em PDF e em Excel («Pauta de avaliação — Ensino Superior»), com o aviso «Documento de apoio à avaliação.
+  Não substitui a pauta oficial da instituição.».
+- **Cópia de segurança e restauro** do Ensino Superior (esquema 56): o restauro nunca associa anos de regimes diferentes.
+- **Navegação com o contexto de cada separador:** uma página da escola mostra o ambiente da escola e uma página do
+  Ensino Superior o do Ensino Superior; as páginas comuns preservam o contexto de origem. O último ano de cada nível é
+  lembrado. A pesquisa nos sumários não aparece no Ensino Superior.
+- **Confirmação das associações de estudantes** com taxa de pedidos própria: a pré-visualização aguenta uma lista
+  inteira sem perder as decisões.
+
+### Segurança e privacidade
+- **Separação total entre regimes, verificada no servidor:** a escola nunca vê nem altera unidades curriculares, e o
+  Ensino Superior nunca vê turmas da escola. As rotas, as regras de validação, as consultas e o restauro recusam o que
+  pertence ao outro regime, e testes de arquitetura impedem que uma consulta nova o esqueça.
+- **O assistente de ajuda não funciona no Ensino Superior** (bloqueio no servidor, antes de qualquer pedido a um
+  fornecedor). Nenhum dado do Ensino Superior chega à IA da escola.
+- Nome, número e justificações dos estudantes ficam cifrados; as justificações das melhorias convertem-se na migração.
+- **Durante o piloto, as unidades curriculares não consomem o limite de turmas.** É uma decisão só do piloto, não
+  comercial; os planos e os preços não mudam.
+
+### Migrações
+- Sete, todas aditivas: campos do ano letivo, tabelas do Ensino Superior, o módulo no catálogo, o histórico de notas, a
+  revisão do regime, a chave da instituição e a cifra das justificações. Seis delas recusam a reversão quando já
+  existem dados; a da revisão do regime só remove o contador de concorrência. Repor só o código anterior é seguro
+  enquanto não houver dados do Ensino Superior; depois disso, ver `docs/backup-schema.md`.
+
+### Corrigido
+- **Importação de classificações do Intuitivo no modo «resultado global»:** o total da ficha, em pontos, era tratado
+  como percentagem (40/50 gravava 40 em vez de 80). Agora converte com o máximo declarado no «Total»; se o máximo
+  falta ou contradiz as cotações, a importação recusa-se com uma explicação, em vez de gravar em silêncio. Os modos por
+  pergunta e por grupos não mudam. Em produção não havia nenhuma importação neste modo.
+
 ## [0.331.0] — 2026-12-23
 
 > **Relatório de fim de ano: a avaliação contínua do ano, congelada no encerramento (#379).** Sem migrações.
@@ -48,6 +123,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
     «n/d» com uma nota. O «—» continua a querer dizer zero.
 - A média, as positivas e os alunos sem resultado usam o mesmo âmbito temporal. Isto aplica-se também aos
   relatórios de turma não anuais que mostram o acumulado.
+
+### Alterado
+- **Os relatórios sobre o encerramento do ano (`year_final`) leem o ano letivo inteiro** — registos, medidas,
+  assiduidade e aulas —, desde o início até à data de referência, em vez de só o último período. Os rascunhos desse
+  tipo que já existiam (desde a 0.274.0) passam a ler o ano inteiro **quando forem regenerados**; abrir um rascunho
+  não o altera, e «Regenerar tudo» não toca nas secções que o professor reescreveu. As secções anuais dizem «no ano
+  letivo», e um relatório derivado ganha os títulos automáticos do novo âmbito, mantendo os que o professor escreveu.
+- **Textos dos comentários e do caderno da turma (#402):** o aviso passa a dizer que o comentário é de natureza
+  pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. O caderno da turma orienta para
+  os Registos ou o Caderno do aluno nas observações individuais. Sem alterações de permissões.
 
 ### Não muda
 - **Os relatórios finalizados ficam como foram emitidos:** o mesmo texto, o mesmo hash e isIntact.

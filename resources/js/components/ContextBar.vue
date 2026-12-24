@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { CalendarRange, Check, ChevronDown, LayoutList, Settings, Users } from '@lucide/vue';
+import {
+    CalendarRange,
+    Check,
+    ChevronDown,
+    LayoutList,
+    Settings,
+    Users,
+} from '@lucide/vue';
 import { computed } from 'vue';
 import {
     DropdownMenu,
@@ -24,15 +31,40 @@ import {
  */
 const page = usePage();
 const scope = computed(() => page.props.workContext);
-const selectableAcademicYears = computed(() => page.props.selectableAcademicYears);
-const hasAcademicYears = computed(() => selectableAcademicYears.value.length > 0);
+const selectableAcademicYears = computed(
+    () => page.props.selectableAcademicYears,
+);
+const hasAcademicYears = computed(
+    () => selectableAcademicYears.value.length > 0,
+);
+// No contexto do ensino superior o seletor lista os anos do superior (com a instituição) e a
+// «gestão» é o painel do superior; na escola, nada disto muda.
+const inHigherEducation = computed(
+    () => page.props.higherEducation?.active === true,
+);
 const academicYearChipText = computed(() => {
     if (!hasAcademicYears.value) {
-        return 'Sem anos letivos configurados';
+        return inHigherEducation.value
+            ? 'Sem anos letivos do ensino superior'
+            : 'Sem anos letivos configurados';
     }
 
     return scope.value.academicYear ?? 'Selecionar ano letivo';
 });
+const currentInstitution = computed(() =>
+    inHigherEducation.value
+        ? (selectableAcademicYears.value.find((year) => year.is_current)
+              ?.institution ?? null)
+        : null,
+);
+const manageHref = computed(() =>
+    inHigherEducation.value ? '/superior?vista=anos' : '/academic-years',
+);
+const manageLabel = computed(() =>
+    inHigherEducation.value
+        ? 'Anos letivos do ensino superior'
+        : 'Gerir anos letivos',
+);
 
 const currentClass = computed(() => scope.value.class);
 const classOptions = computed(() => scope.value.classes);
@@ -43,7 +75,8 @@ const classOptions = computed(() => scope.value.classes);
  * a aparência de um chip clicável sem nada escolhido ainda.
  */
 // 44px no telemóvel, 36px de `md` para cima — como os restantes alvos da barra.
-const chipBase = 'flex min-h-11 items-center gap-1.5 rounded-md border px-2 text-sm md:min-h-9 md:px-2.5';
+const chipBase =
+    'flex min-h-11 items-center gap-1.5 rounded-md border px-2 text-sm md:min-h-9 md:px-2.5';
 
 const chipNeutral = `${chipBase} border-border bg-background text-muted-foreground`;
 
@@ -65,13 +98,30 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                 <button
                     type="button"
                     title="Ano letivo"
-                    :class="[chipSelected, 'shrink-0 transition-colors hover:border-primary/40']"
+                    :class="[
+                        chipSelected,
+                        'shrink-0 transition-colors hover:border-primary/40',
+                    ]"
                     data-testid="academic-year-chip"
                 >
-                    <CalendarRange class="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <CalendarRange
+                        class="size-3.5 shrink-0 opacity-70"
+                        aria-hidden="true"
+                    />
                     <span class="sr-only">Ano letivo:</span>
-                    <span class="whitespace-nowrap">{{ academicYearChipText }}</span>
-                    <ChevronDown class="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <span class="whitespace-nowrap">{{
+                        academicYearChipText
+                    }}</span>
+                    <span
+                        v-if="currentInstitution"
+                        class="hidden text-xs whitespace-nowrap opacity-80 sm:inline"
+                        data-testid="institution-chip"
+                        >· {{ currentInstitution }}</span
+                    >
+                    <ChevronDown
+                        class="size-3.5 shrink-0 opacity-70"
+                        aria-hidden="true"
+                    />
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" class="min-w-56">
@@ -79,30 +129,59 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                     v-for="academicYear in selectableAcademicYears"
                     :key="academicYear.ulid"
                     class="cursor-pointer gap-2"
-                    @click="selectAcademicYear(academicYear.ulid, academicYear.is_current)"
+                    @click="
+                        selectAcademicYear(
+                            academicYear.ulid,
+                            academicYear.is_current,
+                        )
+                    "
                 >
-                    <Check v-if="academicYear.is_current" class="size-4 shrink-0" aria-hidden="true" />
+                    <Check
+                        v-if="academicYear.is_current"
+                        class="size-4 shrink-0"
+                        aria-hidden="true"
+                    />
                     <span v-else class="size-4 shrink-0" aria-hidden="true" />
-                    <span class="flex-1">{{ academicYear.label }}</span>
-                    <span v-if="academicYear.is_current" class="text-xs text-muted-foreground">(atual)</span>
+                    <span class="flex-1">
+                        {{ academicYear.label }}
+                        <span
+                            v-if="academicYear.institution"
+                            class="block text-xs text-muted-foreground"
+                            >{{ academicYear.institution }}</span
+                        >
+                    </span>
+                    <span
+                        v-if="academicYear.is_current"
+                        class="text-xs text-muted-foreground"
+                        >(atual)</span
+                    >
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem :as-child="true">
-                    <Link href="/academic-years" class="flex w-full cursor-pointer items-center gap-2">
+                    <Link
+                        :href="manageHref"
+                        class="flex w-full cursor-pointer items-center gap-2"
+                    >
                         <Settings class="size-4 shrink-0" aria-hidden="true" />
-                        Gerir anos letivos
+                        {{ manageLabel }}
                     </Link>
                 </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
         <Link
             v-else
-            href="/academic-years"
+            :href="manageHref"
             title="Ano letivo"
-            :class="[chipNeutral, 'shrink-0 transition-colors hover:border-primary/40 hover:text-foreground']"
+            :class="[
+                chipNeutral,
+                'shrink-0 transition-colors hover:border-primary/40 hover:text-foreground',
+            ]"
             data-testid="academic-year-chip"
         >
-            <CalendarRange class="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+            <CalendarRange
+                class="size-3.5 shrink-0 opacity-70"
+                aria-hidden="true"
+            />
             <span class="sr-only">Ano letivo:</span>
             <span class="whitespace-nowrap">{{ academicYearChipText }}</span>
         </Link>
@@ -115,35 +194,71 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                 <button
                     type="button"
                     title="Turma"
-                    :class="[chipSelected, 'min-w-0 transition-colors hover:border-primary/40']"
+                    :class="[
+                        chipSelected,
+                        'min-w-0 transition-colors hover:border-primary/40',
+                    ]"
                     data-testid="class-chip"
                 >
-                    <Users class="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <Users
+                        class="size-3.5 shrink-0 opacity-70"
+                        aria-hidden="true"
+                    />
                     <span class="sr-only">Turma:</span>
                     <span class="truncate whitespace-nowrap">
-                        <span class="font-medium">{{ currentClass.label }}</span>
-                        <span class="hidden sm:inline"> · {{ currentClass.subject }}</span>
+                        <span class="font-medium">{{
+                            currentClass.label
+                        }}</span>
+                        <span class="hidden sm:inline">
+                            · {{ currentClass.subject }}</span
+                        >
                     </span>
-                    <ChevronDown class="size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                    <ChevronDown
+                        class="size-3.5 shrink-0 opacity-70"
+                        aria-hidden="true"
+                    />
                 </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" class="min-w-64">
-                <DropdownMenuItem v-for="option in classOptions" :key="option.ulid" :as-child="true">
+                <DropdownMenuItem
+                    v-for="option in classOptions"
+                    :key="option.ulid"
+                    :as-child="true"
+                >
                     <Link
                         :href="option.href"
                         class="flex w-full cursor-pointer items-center gap-2"
                         :aria-current="option.is_current ? 'true' : undefined"
                         data-testid="class-option"
                     >
-                        <Check v-if="option.is_current" class="size-4 shrink-0" aria-hidden="true" />
-                        <span v-else class="size-4 shrink-0" aria-hidden="true" />
-                        <span class="flex-1 truncate">{{ option.label }} <span class="text-muted-foreground">· {{ option.subject }}</span></span>
+                        <Check
+                            v-if="option.is_current"
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            v-else
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="flex-1 truncate"
+                            >{{ option.label }}
+                            <span class="text-muted-foreground"
+                                >· {{ option.subject }}</span
+                            ></span
+                        >
                     </Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem :as-child="true">
-                    <Link href="/classes" class="flex w-full cursor-pointer items-center gap-2">
-                        <LayoutList class="size-4 shrink-0" aria-hidden="true" />
+                    <Link
+                        href="/classes"
+                        class="flex w-full cursor-pointer items-center gap-2"
+                    >
+                        <LayoutList
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
                         Todas as turmas
                     </Link>
                 </DropdownMenuItem>

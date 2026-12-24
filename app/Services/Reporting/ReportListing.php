@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\AcademicYear;
 use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
@@ -75,24 +76,29 @@ class ReportListing
 
         // A síntese de avaliação (E13) nunca entra em Relatórios: lê-se na área do
         // acompanhamento, pela regra própria (ReportPolicy::accompaniesStudentOf).
-        return Report::query()->where('type', '!=', ReportType::AccompanimentSynthesis->value)->where(function (Builder $query) use ($user, $ownsOrganization): void {
-            $query->where('created_by', $user->getKey());
+        return Report::query()->where('type', '!=', ReportType::AccompanimentSynthesis->value)
+            // Um relatório sobre uma UC do superior nunca aparece na lista da escola (importado ou forjado).
+            ->where(fn (Builder $regime) => $regime->where(fn (Builder $byClass) => $byClass->whereNull('class_id')->orWhereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))
+                ->where(fn (Builder $byYear) => $byYear->whereNull('academic_year_id')->orWhereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id'))))
+            ->where(function (Builder $query) use ($user, $ownsOrganization): void {
+                $query->where('created_by', $user->getKey());
 
-            // De outros autores, só o que está FINALIZADO: o rascunho de outra pessoa é
-            // privado (ReportPolicy::view), e não aparece na lista nem nas contagens.
-            $query->orWhere(function (Builder $others) use ($user, $ownsOrganization): void {
-                $others->where('status', ReportStatus::Finalized->value)->where(function (Builder $readable) use ($user, $ownsOrganization): void {
-                    // Reports about a class this user teaches, whoever wrote them.
-                    $readable->whereIn('class_id', SchoolClass::query()
-                        ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
-                        ->select('id'));
+                // De outros autores, só o que está FINALIZADO: o rascunho de outra pessoa é
+                // privado (ReportPolicy::view), e não aparece na lista nem nas contagens.
+                $query->orWhere(function (Builder $others) use ($user, $ownsOrganization): void {
+                    $others->where('status', ReportStatus::Finalized->value)->where(function (Builder $readable) use ($user, $ownsOrganization): void {
+                        // Reports about a class this user teaches, whoever wrote them.
+                        $readable->whereIn('class_id', SchoolClass::query()
+                            ->inSchool()
+                            ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
+                            ->select('id'));
 
-                    if ($ownsOrganization) {
-                        $readable->orWhere('type', ReportType::School);
-                    }
+                        if ($ownsOrganization) {
+                            $readable->orWhere('type', ReportType::School);
+                        }
+                    });
                 });
             });
-        });
     }
 
     /**

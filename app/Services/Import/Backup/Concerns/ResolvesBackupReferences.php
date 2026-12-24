@@ -57,6 +57,22 @@ trait ResolvesBackupReferences
         return $this->t('Foi eliminado nesta conta depois da exportação. Continua eliminado, salvo se escolher recuperá-lo.');
     }
 
+    /**
+     * O1 — a turma de destino é uma unidade curricular do Ensino Superior: os dados de modelo escolar não entram.
+     */
+    private function higherEducationUnitReason(): string
+    {
+        return $this->t('Esta turma é uma unidade curricular do Ensino Superior: os dados escolares (registos, medidas, avaliação, classificações, relatórios, aulas) não são restaurados nela.');
+    }
+
+    /**
+     * O1 — o ano de destino é do Ensino Superior: períodos, perfis e relatórios da escola não entram nele.
+     */
+    private function higherEducationYearReason(): string
+    {
+        return $this->t('Este ano letivo é do Ensino Superior: os dados escolares (períodos, perfis, relatórios) não são restaurados nele.');
+    }
+
     private function inheritedDeletedReason(): string
     {
         return $this->t('Pertence a um registo eliminado nesta conta depois da exportação.');

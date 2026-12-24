@@ -28,6 +28,8 @@ use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use App\Services\Audit\AuditLog;
 use App\Services\Documents\DocumentIdentity;
 use App\Services\Documents\SchoolLogoService;
@@ -164,6 +166,7 @@ class ReportController extends Controller
             // A school-wide report has no class to take its year from, so the
             // year is chosen directly (§24).
             'academicYears' => array_values(AcademicYear::query()
+                ->forSchool()
                 ->orderByDesc('starts_on')
                 ->get()
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label])
@@ -214,7 +217,7 @@ class ReportController extends Controller
     {
         $classUlid = $request->query('class');
         $class = is_string($classUlid) && $classUlid !== ''
-            ? SchoolClass::where('ulid', $classUlid)->first()
+            ? SchoolClass::query()->inSchool()->where('ulid', $classUlid)->first()
             : null;
 
         if ($class === null || ! Gate::allows('view', $class)) {
@@ -322,9 +325,9 @@ class ReportController extends Controller
                     strict: true,
                 )),
                 'nullable',
-                new BelongsToCurrentOrganization(SchoolClass::class),
+                new BelongsToCurrentOrganizationSchoolClass,
             ],
-            'academic_year_id' => ['nullable', new BelongsToCurrentOrganization(AcademicYear::class)],
+            'academic_year_id' => ['nullable', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
             // §21: the filters a Registos report is built with.
             'kinds' => ['nullable', 'array'],
             'kinds.*' => [Rule::enum(EvidenceKind::class)],
@@ -335,9 +338,9 @@ class ReportController extends Controller
             // teacher may actually use, so a ulid from elsewhere is ignored
             // rather than trusted.
             'template' => ['nullable', 'string', 'max:40'],
-            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
-            'enrollment_id' => ['nullable', new BelongsToCurrentOrganization(Enrollment::class)],
-            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class, 'id', fn ($query) => $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id')))],
+            'enrollment_id' => ['nullable', new BelongsToCurrentOrganizationSchoolEnrollment],
+            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class, 'id', fn ($query) => $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))],
             // M5: a versão de um momento consolidado em que o relatório se apoia (o `ulid`).
             'moment' => ['nullable', 'string', 'max:40'],
             'tone' => ['nullable', Rule::enum(ReportTone::class)],
@@ -364,7 +367,7 @@ class ReportController extends Controller
         // which is a different (and unauthorised) thing to hand a policy.
         $class = ($data['class_id'] ?? null) === null
             ? null
-            : SchoolClass::findOrFail((int) $data['class_id']);
+            : SchoolClass::query()->inSchool()->findOrFail((int) $data['class_id']);
 
         if ($class !== null) {
             Gate::authorize('view', $class);
@@ -814,7 +817,7 @@ class ReportController extends Controller
             // §57: the students the teacher flagged. Listing them is one
             // decision; letting the document name them is a separate one.
             'teacher_input.students_requiring_attention' => ['nullable', 'array'],
-            'teacher_input.students_requiring_attention.*.enrollment_id' => ['required', new BelongsToCurrentOrganization(Enrollment::class)],
+            'teacher_input.students_requiring_attention.*.enrollment_id' => ['required', new BelongsToCurrentOrganizationSchoolEnrollment],
             'teacher_input.students_requiring_attention.*.note' => ['nullable', 'string', 'max:500'],
             'name_students' => ['sometimes', 'boolean'],
             // §50: revisable while the report is a draft. The policy above
@@ -963,8 +966,8 @@ class ReportController extends Controller
         Gate::authorize('derive', $report);
 
         $data = $request->validate([
-            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
-            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class, 'id', fn ($query) => $query->whereIn('academic_year_id', AcademicYear::query()->forSchool()->select('academic_years.id')))],
+            'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class, 'id', fn ($query) => $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id')))],
             'moment' => ['nullable', 'string', 'max:40'],
         ]);
 
@@ -1234,12 +1237,12 @@ class ReportController extends Controller
     protected function yearFor(?SchoolClass $class, mixed $yearId): AcademicYear
     {
         if ($class !== null) {
-            return AcademicYear::findOrFail((int) $class->academic_year_id);
+            return AcademicYear::query()->forSchool()->findOrFail((int) $class->academic_year_id);
         }
 
         abort_if($yearId === null, 422, 'Um relatório por registos precisa de um ano letivo.');
 
-        return AcademicYear::findOrFail((int) $yearId);
+        return AcademicYear::query()->forSchool()->findOrFail((int) $yearId);
     }
 
     protected function requireClass(?SchoolClass $class): SchoolClass
@@ -1279,7 +1282,7 @@ class ReportController extends Controller
      */
     protected function teachingClasses(): array
     {
-        return array_values(SchoolClass::query()
+        return array_values(SchoolClass::query()->inSchool()
             ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->withExists(['teachers as writable' => fn ($teachers) => $teachers
                 ->whereKey($this->user()->getKey())

@@ -137,7 +137,7 @@ class StudentProgressController extends Controller
     {
         Gate::authorize('viewAny', SchoolClass::class);
 
-        $classes = SchoolClass::query()
+        $classes = SchoolClass::query()->inSchool()
             ->with(['subject', 'academicYear'])
             ->withCount(['enrollments as active_enrollments_count' => fn ($query) => $query->active()])
             ->get()
