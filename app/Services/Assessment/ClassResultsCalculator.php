@@ -5,6 +5,7 @@ namespace App\Services\Assessment;
 use App\Domain\Assessment\CalculationEngine;
 use App\Domain\Assessment\CalculationOutcome;
 use App\Domain\Assessment\CalculationRule;
+use App\Domain\Assessment\ElementEligibility;
 use App\Domain\Assessment\ScaleBand;
 use App\Domain\Assessment\ScoreInput;
 use App\Models\AcademicPeriod;
@@ -93,7 +94,7 @@ class ClassResultsCalculator
         // outubro só porque uma janela de não-frequência abriu em janeiro.
         // Todas as matrículas entram (`all()`); é `scoreInputsFor()` que
         // decide, elemento a elemento, a elegibilidade real
-        // (`ClassCohort::wasAttendingOn()`).
+        // (`ElementEligibility::appliesTo()`).
         $enrollments = ClassCohort::enrollmentsFor($class)->values();
         $windows = ClassCohort::windowsFor($enrollments->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
 
@@ -415,6 +416,7 @@ class ClassResultsCalculator
     protected function scoreInputsFor(Enrollment $enrollment, $instruments, $scores, Collection $windows): array
     {
         $inputs = [];
+        $nonAttendanceWindows = self::plainNonAttendanceWindows($windows, (int) $enrollment->getKey());
 
         foreach ($instruments as $instrument) {
             // Derived late-entry rule (§11.4): an instrument applied before the
@@ -427,9 +429,15 @@ class ClassResultsCalculator
             // SUBJECT remains theirs even if a non-attendance window opened
             // later; one applied after that window opened is not theirs, even
             // while the enrolment itself stays open.
-            $applicable = $enrollment->enrolled_on->lessThanOrEqualTo($instrument->applied_on)
-                && ($enrollment->left_on === null || $enrollment->left_on->greaterThanOrEqualTo($instrument->applied_on))
-                && ClassCohort::wasAttendingOn($windows, (int) $enrollment->getKey(), $instrument->applied_on->toDateString());
+            //
+            // The rule itself lives in `ElementEligibility::appliesTo()`, a pure
+            // function; this adapter only hands it the dates.
+            $applicable = ElementEligibility::appliesTo(
+                $enrollment->enrolled_on,
+                $enrollment->left_on,
+                $nonAttendanceWindows,
+                $instrument->applied_on,
+            );
 
             foreach ($instrument->items as $item) {
                 $score = $scores->get($enrollment->id.':'.$item->id);
@@ -458,5 +466,27 @@ class ClassResultsCalculator
         }
 
         return $inputs;
+    }
+
+    /**
+     * The non-attendance windows of ONE enrollment, taken from the result of
+     * `ClassCohort::windowsFor()` and turned into the plain dates
+     * `ElementEligibility` reads. Same order; no window = an empty list.
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows
+     * @return list<array{from: string, until: ?string}>
+     */
+    protected static function plainNonAttendanceWindows(Collection $windows, int $enrollmentId): array
+    {
+        $plain = [];
+
+        foreach ($windows->get($enrollmentId) ?? [] as $window) {
+            $plain[] = [
+                'from' => $window->effective_from->toDateString(),
+                'until' => $window->effective_until?->toDateString(),
+            ];
+        }
+
+        return $plain;
     }
 }

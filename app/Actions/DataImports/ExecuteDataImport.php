@@ -129,7 +129,11 @@ class ExecuteDataImport
             }
 
             $organization = Organization::query()->whereKey($lockedImport->organization_id)->lockForUpdate()->firstOrFail();
-            $canonical = $lockedImport->canonical_snapshot ?? [];
+            // A validated session always has its snapshot. One that is missing (erased,
+            // or unreadable with this installation's key) is refused, never restored as
+            // "nothing to write" and recorded as done.
+            $canonical = $lockedImport->canonical_snapshot
+                ?? throw new RuntimeException('Esta importação já não tem a análise do ficheiro; carregue-o de novo.');
             // The BASE plan (no selection) is what the teacher's preview showed: if the
             // destination changed since — something deleted or edited — the choice they
             // confirmed no longer describes it, and nothing is written.
@@ -461,11 +465,16 @@ class ExecuteDataImport
                     ->count(),
             ];
 
+            // The snapshot goes in the same write that makes the session final: once
+            // the records live where they belong, a second copy of the backup — names,
+            // numbers, observations — has no reason to stay (ProtectedImportSnapshot).
+            // The one thing the done page still reads from it is kept in the summary.
             $lockedImport->forceFill([
                 'status' => DataImportStatus::Imported,
                 'confirmed_by' => $actor->getKey(),
                 'confirmed_at' => now(),
-                'summary' => $summary,
+                'summary' => $summary + ['evaluation_sheets_omitted' => ($canonical['evaluation_sheets_omitted'] ?? false) === true],
+                'canonical_snapshot' => null,
             ])->save();
 
             $this->currentOrganization->runFor($organization, fn () => $this->audit->record(

@@ -5,6 +5,8 @@ on:
     branches:
       - main
   pull_request:
+    # ready_for_review: marcar um rascunho como pronto dispara a bateria completa.
+    types: [opened, synchronize, reopened, ready_for_review]
 
 permissions:
   contents: read
@@ -17,25 +19,84 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# CI progressiva (docs/ci-progressiva.md). As verificações obrigatórias são os
+# jobs `ci` e `static`. Só ficam verdes quando:
+#   - a bateria completa correu nesta execução; ou
+#   - o modo é «docs» (só modificações de docs/**/*.md, guarda ligada); ou
+#   - só na main: o mesmo código, nas mesmas condições, já passou a bateria
+#     completa numa execução de confiança (equivalência comprovada).
+# Num rascunho, `ci` falha de propósito; `ci-rapida` é um auxílio e NUNCA pode
+# ser verificação obrigatória (um job saltado conta como sucesso).
+# `ci` e `static` correm mesmo que `classify` falhe (!cancelled()), e nesse
+# caso em modo completo: um job saltado também contaria como sucesso.
+# Reverter tudo sem tocar no código: variável de repositório CI_OTIMIZACAO=off.
+env:
+  CI_OTIMIZACAO: ${{ vars.CI_OTIMIZACAO || 'on' }}
+
 jobs:
-  # ESLint, vue-tsc, Vitest (que até aqui não corria em nenhum workflow), Pint e
-  # Larastan. Não precisam de MySQL; o build gera as rotas do Wayfinder de que o
-  # vue-tsc e o Vitest dependem.
-  static:
+  classify:
     runs-on: ubuntu-latest
-
-    env:
-      DB_CONNECTION: sqlite
-      CACHE_STORE: array
-      SESSION_DRIVER: array
-
+    outputs:
+      mode: ${{ steps.classify.outputs.mode }}
+      code_hash: ${{ steps.classify.outputs.code_hash }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
+
+      - name: Classificar a execução
+        id: classify
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_DRAFT: ${{ github.event.pull_request.draft }}
+          BASE_REF: ${{ github.base_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/scripts/ci_classify.py
+
+  # ESLint, vue-tsc, Vitest, Pint e Larastan. Não precisam de MySQL; o build
+  # gera as rotas do Wayfinder de que o vue-tsc e o Vitest dependem. Corre por
+  # completo também nos rascunhos (é a bateria estática completa).
+  static:
+    needs: classify
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+
+    env:
+      DB_CONNECTION: sqlite
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      # Só se confia nas saídas de um classify que terminou com sucesso.
+      MODE: ${{ needs.classify.result == 'success' && needs.classify.outputs.mode || 'full' }}
+      CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
+
+    steps:
+      - name: Validar o modo
+        # Um modo desconhecido, ou «docs» fora de um PR, deixaria o job verde sem
+        # correr nada: falha em vez disso.
+        run: |
+          case "$MODE:$GITHUB_EVENT_NAME" in
+            full:*|draft:pull_request|docs:pull_request) echo "modo $MODE" ;;
+            *) echo "::error::modo inesperado «$MODE» no evento $GITHUB_EVENT_NAME"; exit 1 ;;
+          esac
+
+      - name: Alteração exclusivamente documental
+        if: env.MODE == 'docs'
+        run: echo "Só docs/**/*.md modificados (ver o job classify) — estáticos dispensados." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout code
+        if: env.MODE != 'docs'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
 
       - name: Setup PHP
+        if: env.MODE != 'docs'
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
           php-version: '8.4'
@@ -43,11 +104,26 @@ jobs:
           coverage: none
 
       - name: Setup Node
+        if: env.MODE != 'docs'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
 
+      - name: Condições de execução
+        id: env
+        if: env.MODE != 'docs'
+        run: bash .github/scripts/ci_env_fingerprint.sh static
+
+      - name: Equivalência com uma bateria já validada (só main)
+        id: equivalence
+        if: env.MODE != 'docs' && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENV_HASH: ${{ steps.env.outputs.env_hash }}
+        run: python3 .github/scripts/ci_equivalence.py static "$CODE_HASH" "$ENV_HASH" "$(git rev-parse HEAD^1)"
+
       - name: Setup Application (sem base de dados)
+        if: env.MODE != 'docs' && steps.equivalence.outputs.equivalent != 'true'
         run: |
           composer install
           cp .env.example .env
@@ -56,10 +132,29 @@ jobs:
           npm run build
 
       - name: Run Static Checks
+        if: env.MODE != 'docs' && steps.equivalence.outputs.equivalent != 'true'
         run: composer ci:static
 
+      - name: Registar a bateria validada
+        id: record
+        if: success() && env.MODE != 'docs' && steps.equivalence.outputs.equivalent != 'true' && env.CI_OTIMIZACAO != 'off' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        run: printf '%s\n' "$GITHUB_SHA" > validado.txt
+
+      - name: Publicar o registo da bateria validada
+        if: success() && steps.record.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validado-static-${{ env.CODE_HASH }}-${{ steps.env.outputs.env_hash }}
+          path: validado.txt
+          retention-days: 7
+
   ci:
+    needs: classify
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
 
     # The local suite runs on SQLite in-memory for speed, so CI is the only place
     # engine-specific behaviour is actually exercised — generated columns, CHECK
@@ -94,12 +189,140 @@ jobs:
       VOUCHER_MYSQL_SCRATCH: '1'
       RECTIFICATION_MYSQL_SCRATCH: '1'
       CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
+      # Só se confia nas saídas de um classify que terminou com sucesso.
+      MODE: ${{ needs.classify.result == 'success' && needs.classify.outputs.mode || 'full' }}
+      CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
+
+    steps:
+      - name: Validar o modo
+        # Um modo desconhecido, ou «docs» fora de um PR, deixaria o job verde sem
+        # correr nada: falha em vez disso.
+        run: |
+          case "$MODE:$GITHUB_EVENT_NAME" in
+            full:*|draft:pull_request|docs:pull_request) echo "modo $MODE" ;;
+            *) echo "::error::modo inesperado «$MODE» no evento $GITHUB_EVENT_NAME"; exit 1 ;;
+          esac
+
+      - name: Bateria completa por correr (PR em rascunho)
+        if: env.MODE == 'draft'
+        # Falha DE PROPÓSITO: um rascunho nunca pode deixar `ci` verde sem a
+        # bateria completa. Os testes da área correm no job `ci-rapida`.
+        run: |
+          echo "PR em rascunho: a bateria completa corre ao marcar «Ready for review». Ver o job ci-rapida." | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1
+
+      - name: Alteração exclusivamente documental
+        if: env.MODE == 'docs'
+        run: echo "Só docs/**/*.md modificados (ver o job classify) — suíte PHPUnit dispensada." | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Checkout code
+        if: env.MODE == 'full'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Setup PHP
+        if: env.MODE == 'full'
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        if: env.MODE == 'full'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Condições de execução
+        id: env
+        if: env.MODE == 'full'
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: bash .github/scripts/ci_env_fingerprint.sh ci "$MYSQL_CONTAINER"
+
+      - name: Equivalência com uma bateria já validada (só main)
+        id: equivalence
+        if: env.MODE == 'full' && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENV_HASH: ${{ steps.env.outputs.env_hash }}
+        run: python3 .github/scripts/ci_equivalence.py ci "$CODE_HASH" "$ENV_HASH" "$(git rev-parse HEAD^1)"
+
+      - name: Setup Application
+        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
+        run: composer setup
+
+      - name: Run Tests
+        # PHPUnit em 4 processos (paratest; cada processo tem a sua base
+        # lapis_testing_test_N), seguido do grupo «serial» — as classes que
+        # escrevem na raiz do repositório — em sequência. Os ensaios emparelhados
+        # deram os mesmos testcases, com os mesmos resultados, que a execução
+        # sequencial. Os estáticos e o Vitest correm no job «static», em paralelo.
+        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
+        run: composer test:parallel
+
+      - name: Assert migrations roll back cleanly
+        # §30 requires migrations to be reversible or the limitation documented.
+        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
+        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
+
+      - name: Registar a bateria validada
+        id: record
+        if: success() && env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true' && env.CI_OTIMIZACAO != 'off' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        run: printf '%s\n' "$GITHUB_SHA" > validado.txt
+
+      - name: Publicar o registo da bateria validada
+        if: success() && steps.record.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: validado-ci-${{ env.CODE_HASH }}-${{ steps.env.outputs.env_hash }}
+          path: validado.txt
+          retention-days: 7
+
+  # Auxílio para rascunhos: os testes das áreas alteradas, em MySQL, mais o
+  # isolamento entre organizações. NÃO é verificação obrigatória e não pode
+  # passar a sê-lo.
+  ci-rapida:
+    needs: classify
+    if: needs.classify.outputs.mode == 'draft'
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:9.7
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: lapis_testing
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: lapis_testing
+      DB_USERNAME: root
+      DB_PASSWORD: ''
+      FOUNDER_MYSQL_SCRATCH: '1'
+      SUPPORT_MYSQL_SCRATCH: '1'
+      VOUCHER_MYSQL_SCRATCH: '1'
+      RECTIFICATION_MYSQL_SCRATCH: '1'
+      CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 2
 
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
@@ -113,17 +336,24 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Escolher os testes
+        run: python3 .github/scripts/ci_select_tests.py
+
       - name: Setup Application
         run: composer setup
 
-      - name: Run Tests
-        # PHPUnit em 4 processos (paratest; cada processo tem a sua base
-        # lapis_testing_test_N), seguido do grupo «serial» — as classes que
-        # escrevem na raiz do repositório — em sequência. Os ensaios emparelhados
-        # deram os mesmos testcases, com os mesmos resultados, que a execução
-        # sequencial. Os estáticos e o Vitest correm no job «static», em paralelo.
-        run: composer test:parallel
-
-      - name: Assert migrations roll back cleanly
-        # §30 requires migrations to be reversible or the limitation documented.
-        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
+      - name: Testes das áreas alteradas
+        run: |
+          php artisan config:clear --ansi
+          # Em paralelo, o `artisan test` passa ao ParaTest o seu próprio
+          # --configuration=phpunit.xml antes do nosso; o ParaTest lê-os com o
+          # ArgvInput da Symfony, onde prevalece o último, que é este.
+          php artisan test --parallel --processes=4 --configuration=phpunit.rapida.xml --exclude-group=serial
+          # O grupo «serial» só corre se a seleção tiver testes dele.
+          vendor/bin/phpunit --configuration=phpunit.rapida.xml --group=serial --list-tests > lista-serial.txt
+          if grep -q '::' lista-serial.txt; then
+            # Sem --parallel, o `artisan test` passaria ao PHPUnit dois
+            # --configuration, que ele recusa («cannot be used more than
+            # once», exit 1). Chama-se o PHPUnit diretamente.
+            vendor/bin/phpunit --configuration=phpunit.rapida.xml --group=serial
+          fi

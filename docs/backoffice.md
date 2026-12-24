@@ -23,9 +23,9 @@ php artisan lapis:make-admin pedro@exemplo.com --revoke   # revoga
 Em produção corre-se via plink (ver [deployment.md](deployment.md)):
 
 ```bash
-plink -ssh -hostkey SHA256:5a6uWUkxyqr3DhZCwveJEviWXDAOVQ72ndMgqDYpjHs -batch \
-  -pw '<pw-deploy>' deploy@161.97.80.63 \
-  'cd /home/lapis/htdocs/lapis.criativatek.com && php artisan lapis:make-admin <email>'
+plink -ssh -hostkey <SERVER_HOSTKEY> -batch \
+  -pw '<pw-deploy>' <utilizador>@<SERVER_IP> \
+  'cd <APP_DIR> && php artisan lapis:make-admin <email>'
 ```
 
 `is_platform_admin` **nunca** é mass-assignable (não está em `#[Fillable]`) — só se muda
@@ -237,19 +237,19 @@ O formulário tem `Encriptação` (Nenhuma/TLS/SSL). O mapeamento para o Symfony
 Escolher `SSL` mas apontar a uma porta que só faz STARTTLS (ou vice-versa) → `Connection
 refused`. O toast diz qual é o caso.
 
-### criativatek.com (o mailserver de produção)
+### Servidor de correio de produção
 
-Sondado a partir do VPS (2026-07-27): `mail.criativatek.com` (→ 164.68.96.200, o MX do
-domínio) **só escuta 587**. 465/25/2525 estão fechados. Config correta:
+Sondado a partir do VPS (2026-07-27): `<SMTP_HOST>` (o MX do
+domínio do remetente) só aceita **STARTTLS** na porta de submissão; as portas abertas estão no runbook operacional privado. Config correta:
 
-- **Host:** `mail.criativatek.com`
-- **Porta:** **587**
+- **Host:** `<SMTP_HOST>`
+- **Porta:** a de submissão com STARTTLS (ver o runbook privado)
 - **Encriptação:** **TLS**
-- **Utilizador:** `lapis@criativatek.com` (+ password do webmail)
-- **Remetente:** `lapis@criativatek.com`
+- **Utilizador:** `<SMTP_ACCOUNT>` (palavra-passe no gestor de palavras-passe; valores concretos no runbook operacional privado)
+- **Remetente:** `<SMTP_ACCOUNT>`
 
-> O outbound 465 do VPS **não** está bloqueado (a 465 do Gmail abre) — é mesmo o host
-> `mail.criativatek.com` que não corre SSL implícito. Por isso 587/TLS, não 465/SSL.
+> O tráfego de saída do VPS para SSL implícito **não** está bloqueado — é mesmo o host
+> `<SMTP_HOST>` que não corre SSL implícito. Por isso TLS (STARTTLS), não SSL.
 
 ## Inteligência Artificial (`/admin/ai`)
 
@@ -316,7 +316,7 @@ Para um piloto, o caminho suportado é um override por organização.
 1. `lapis:make-admin <email>` → login → dropdown da conta → «Administração da
    plataforma» → `/admin` → «Voltar ao Lapispro» → `/dashboard`. Com um professor
    normal, a entrada não existe e `/admin` escrito à mão dá 403.
-2. Configurar SMTP (587/TLS acima) → «Enviar email de teste» para um inbox real → toast verde + email chega.
+2. Configurar SMTP (TLS acima) → «Enviar email de teste» para um inbox real → toast verde + email chega.
 3. Registar um professor em `/register` com email real → recebe o email de verificação.
 4. `/admin/ai` → fornecedor «Simulado», modelo qualquer, IA ativa → «Testar ligação»
    → toast verde. Recarregar: a credencial continua a dizer só «configurada».

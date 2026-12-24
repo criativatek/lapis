@@ -10,8 +10,17 @@ import {
 import AppLayout from './AppLayout.vue';
 import ClassroomLayout from './ClassroomLayout.vue';
 
+const { teacher } = vi.hoisted(() => ({
+    teacher: {
+        name: 'Docente Fictício',
+        email: 'docente.ficticio@example.test',
+    },
+}));
+
 vi.mock('@inertiajs/vue3', async (original) => ({
     ...((await original()) as Record<string, unknown>),
+    // Sessão iniciada: o nome e o email estão nas props, e não podem aparecer.
+    usePage: () => ({ props: { auth: { user: teacher } } }),
     Link: defineComponent({
         inheritAttrs: false,
         setup:
@@ -57,6 +66,14 @@ describe('ClassroomLayout — a projeção sem nada do que é só do professor',
 
         expect(html).not.toContain('Reportar');
         expect(html).not.toContain('Acesso técnico');
+        wrapper.unmount();
+    });
+
+    it('com sessão iniciada, não mostra o nome nem o email do docente', () => {
+        const wrapper = mount(ClassroomLayout, { attachTo: document.body });
+
+        expect(document.body.innerHTML).not.toContain(teacher.name);
+        expect(document.body.innerHTML).not.toContain(teacher.email);
         wrapper.unmount();
     });
 

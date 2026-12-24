@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
@@ -62,7 +63,10 @@ function switchTo(ulid: string): void {
         return;
     }
 
-    router.post('/organizations/switch', { organization: ulid });
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro.
+    guardOrganizationSwitch(() =>
+        router.post('/organizations/switch', { organization: ulid }),
+    );
 }
 
 const handleLogout = () => {

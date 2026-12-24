@@ -53,8 +53,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
 /**
- * Sala de Aula — o que projetar agora. Este ecrã não mostra dados de alunos:
- * pode ficar projetado enquanto o professor escolhe.
+ * Sala de Aula — o que projetar agora. A aplicação não traz dados de alunos para
+ * este ecrã, mas o que o professor escrever (atividades, mensagem) fica à vista
+ * de quem o vir.
  */
 const props = defineProps<{
     context: ClassroomContext;
@@ -377,8 +378,9 @@ function previewAmbient(ambient: string): void {
                     {{ contextLine }}
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    O que projetar agora. Este ecrã não mostra dados de alunos:
-                    pode ficar projetado enquanto se escolhe.
+                    O que projetar agora. O Lapispro não traz dados de alunos
+                    para este ecrã. O que escrever aqui fica visível a quem o
+                    vir.
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
