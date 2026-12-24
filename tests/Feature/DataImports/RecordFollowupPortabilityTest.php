@@ -120,6 +120,34 @@ class RecordFollowupPortabilityTest extends TestCase
         });
     }
 
+    #[Test]
+    public function a_restored_activity_without_a_choice_is_included_in_reports(): void
+    {
+        [$activity, $note] = $this->inTenant($this->organization, fn (): array => [
+            $this->record($this->ana, 'activity', '2025-10-20'),
+            $this->record($this->ana, 'note', '2025-10-21'),
+        ]);
+        $file = $this->rewriteBackup($this->backupUpload(), function (array $json): array {
+            $json['evidence_records'] = array_map(function (array $row): array {
+                unset($row['activity_include_in_report']);
+
+                return $row;
+            }, $json['evidence_records']);
+
+            return $json;
+        });
+        $this->inTenant($this->organization, function () use ($activity, $note): void {
+            $activity->forceDelete();
+            $note->forceDelete();
+        });
+
+        $import = $this->uploadInto($file, $this->teacher, $this->organization);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        $this->assertTrue($this->planRow($plan, 'evidence_records', $activity->ulid)['activity_include_in_report']);
+        $this->assertNull($this->planRow($plan, 'evidence_records', $note->ulid)['activity_include_in_report']);
+    }
+
     // --- Fixtures ----------------------------------------------------------------
 
     private function inTenant(Organization $organization, callable $callback): mixed

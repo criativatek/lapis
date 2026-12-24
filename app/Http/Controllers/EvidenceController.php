@@ -210,6 +210,8 @@ class EvidenceController extends Controller
     {
         Gate::authorize('writeRecords', $class);
 
+        $this->discardInclusionOutsideActivities($request);
+
         $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
             'enrollment_ids' => ['present', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
             'enrollment_ids.*' => ['integer'],
@@ -502,6 +504,19 @@ class EvidenceController extends Controller
             'date' => $start->format('Y-m-d'),
             'label' => $number.$start->format('d/m').', '.$start->format('H:i'),
         ];
+    }
+
+    /**
+     * Um `false` fora de uma atividade não é uma escolha: há registos restaurados que o trazem
+     * gravado, e o formulário devolve-o ao editar. Ignora-se, em vez de recusar a edição. Um
+     * `true` continua a ser recusado pelas regras.
+     */
+    protected function discardInclusionOutsideActivities(Request $request): void
+    {
+        if ($request->input('kind') !== EvidenceKind::Activity->value
+            && in_array($request->input('activity_include_in_report'), [false, 0, '0'], true)) {
+            $request->merge(['activity_include_in_report' => null]);
+        }
     }
 
     /**
@@ -871,6 +886,7 @@ class EvidenceController extends Controller
         // antigo que já tinha data futura continua a poder ser corrigido (a descrição, por exemplo).
         $dateUnchanged = is_string($request->input('occurred_at'))
             && $this->sameDay($request->input('occurred_at'), $record->occurred_at);
+        $this->discardInclusionOutsideActivities($request);
         $validated = $request->validate($this->rulesFor($request->input('kind'), $record, checkFuture: ! $dateUnchanged), $this->dateMessages());
 
         $this->guardCrossReferences($class, $validated);

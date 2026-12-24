@@ -1759,7 +1759,10 @@ class ValidateBackupPayload
             'occurred_at' => $row['occurred_at'],
             'kind' => $row['kind'],
             'description' => $row['description'],
-            'activity_include_in_report' => $this->nullableBool($row['activity_include_in_report'] ?? null) ?? false,
+            // Q9: numa atividade sem escolha, o omisso é INCLUIR; nos outros tipos o campo não existe.
+            'activity_include_in_report' => $kind === EvidenceKind::Activity
+                ? ($this->nullableBool($row['activity_include_in_report'] ?? null) ?? true)
+                : null,
             'homework_status' => HomeworkStatus::tryFrom((string) $homeworkStatus)?->value,
             'participation_level' => ParticipationLevel::tryFrom((string) $participationLevel)?->value,
             'activity_evaluation' => ActivityEvaluation::tryFrom((string) $activityEvaluation)?->value,
