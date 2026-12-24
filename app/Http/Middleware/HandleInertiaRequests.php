@@ -20,9 +20,12 @@ use App\Support\Navigation\NavigationBuilder;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -43,6 +46,24 @@ class HandleInertiaRequests extends Middleware
     public function version(Request $request): ?string
     {
         return parent::version($request);
+    }
+
+    /**
+     * Limpa as props partilhadas antes de partilhar as deste pedido.
+     *
+     * O `Inertia\ResponseFactory` é um singleton e `Inertia::share()` junta com `array_merge`:
+     * uma chave CONDICIONAL de `share()` (`classAccess`, só numa página de turma;
+     * `higherEducation`, só com a capacidade; as da colaboração) que este pedido não escreve
+     * ficava a do pedido anterior — com o utilizador e a turma desse pedido. Em PHP-FPM cada
+     * pedido arranca uma aplicação nova e isto não acontece; acontece em qualquer processo que
+     * sirva vários pedidos com o mesmo container (testes com vários pedidos, um servidor
+     * persistente). Nada mais na aplicação chama `Inertia::share()`, por isso não se perde nada.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        Inertia::flushShared();
+
+        return parent::handle($request, $next);
     }
 
     /**
