@@ -23,8 +23,11 @@ import { useInitials } from '@/composables/useInitials';
 const page = usePage();
 const user = computed(() => page.props.auth.user);
 
+// No contexto do ensino superior não há sumários: a pesquisa não aparece (decisão de 23/12, M8).
 const canReadLessons = computed(
-    () => page.props.modules.includes('lessons') || page.props.readOnlyModules.includes('lessons'),
+    () =>
+        page.props.higherEducation?.active !== true &&
+        (page.props.modules.includes('lessons') || page.props.readOnlyModules.includes('lessons')),
 );
 
 const awaiting = computed(() => Number(page.props.supportAwaitingReply ?? 0));

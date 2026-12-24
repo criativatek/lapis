@@ -80,7 +80,7 @@ class LessonCalendarConflictController extends Controller implements HasMiddlewa
         $classes = SchoolClass::query()
             ->where('academic_year_id', $year->getKey())
             ->notArchived()
-            ->writtenBy($user)
+            ->writtenBy($user)->inSchool()
             ->orderBy('id')
             ->get();
 
@@ -260,10 +260,10 @@ class LessonCalendarConflictController extends Controller implements HasMiddlewa
         $ulid = $request->input('academic_year');
 
         if (is_string($ulid) && $ulid !== '') {
-            return AcademicYear::query()->where('ulid', $ulid)->firstOrFail();
+            return AcademicYear::query()->forSchool()->where('ulid', $ulid)->firstOrFail();
         }
 
-        $years = AcademicYear::query()->orderByDesc('starts_on')->get();
+        $years = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get();
         $selectedId = $request->session()->get('academic_year_id');
 
         return $this->resolveAcademicYear->for($years, is_int($selectedId) ? $selectedId : null);

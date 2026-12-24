@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Help;
 
+use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
 use App\Models\Module;
@@ -557,5 +558,63 @@ class HelpAssistantTest extends TestCase
     {
         $this->post('/help/assistente', ['question' => 'Como crio uma turma?'])
             ->assertRedirect('/login');
+    }
+
+    // ─────────────────── decisão de 23/12: sem assistente no contexto do Ensino Superior
+
+    protected function grantHigherEducation(): void
+    {
+        $this->teacher->forceFill(['is_platform_admin' => true])->save();
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->teacher, ['higher_education'], 90, 'Piloto fictício');
+        $this->teacher->forceFill(['is_platform_admin' => false])->save();
+        app(Entitlements::class)->flush();
+    }
+
+    #[Test]
+    public function in_the_higher_education_context_the_server_refuses_before_any_engine_is_called(): void
+    {
+        $this->grantHigherEducation();
+        $engine = $this->answering();
+
+        // Pelo cabeçalho do separador (a IA está ligada e o assistente concedido).
+        $this->actingAs($this->teacher)
+            ->from('/help')
+            ->post('/help/assistente', ['question' => 'Como crio uma turma?'], ['X-Lapis-Context' => 'higher'])
+            ->assertRedirect('/help')
+            ->assertSessionMissing('helpAnswer')
+            ->assertSessionHas('helpAnswerError', fn (array $error): bool => str_contains($error['message'], 'Ensino Superior'));
+        $this->assertNull($engine->lastRequest());
+
+        // Sem cabeçalho: vale o último contexto da sessão (o superior).
+        $this->actingAs($this->teacher)
+            ->withSession(['interface_context' => 'higher'])
+            ->from('/help')
+            ->post('/help/assistente', ['question' => 'Como crio uma turma?'])
+            ->assertSessionHas('helpAnswerError', fn (array $error): bool => str_contains($error['message'], 'Ensino Superior'));
+        $this->assertNull($engine->lastRequest());
+        $this->assertSame(0, AiUsageEvent::withoutGlobalScope('organization')->count());
+
+        // E a página da Ajuda não o oferece nesse contexto.
+        $props = $this->actingAs($this->teacher)->get('/help', ['X-Lapis-Context' => 'higher'])->assertOk()->viewData('page')['props'];
+        $this->assertFalse($props['ai']['available']);
+        $this->assertSame('higher_education', $props['ai']['reason']);
+    }
+
+    #[Test]
+    public function in_the_school_context_the_assistant_still_answers_with_the_higher_education_capability(): void
+    {
+        $this->grantHigherEducation();
+        $engine = $this->answering();
+
+        // Separador da escola, mesmo com o último contexto da sessão no superior (o outro separador).
+        $this->actingAs($this->teacher)
+            ->withSession(['interface_context' => 'higher'])
+            ->from('/help')
+            ->post('/help/assistente', ['question' => 'Como crio uma turma?'], ['X-Lapis-Context' => 'school'])
+            ->assertSessionHas('helpAnswer');
+        $this->assertNotNull($engine->lastRequest());
+
+        $props = $this->actingAs($this->teacher)->get('/help', ['X-Lapis-Context' => 'school'])->assertOk()->viewData('page')['props'];
+        $this->assertTrue($props['ai']['available']);
     }
 }

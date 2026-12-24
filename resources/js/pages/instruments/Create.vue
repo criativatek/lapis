@@ -30,7 +30,7 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
-    items: ItemRow[];
+    items: (Omit<ItemRow, 'ulid'> & { ulid: string; has_criterion_note: boolean })[];
 };
 
 type ClassOption = { ulid: string; label: string };
@@ -99,16 +99,18 @@ function continueToClass(): void {
     <div v-else class="mx-auto w-full max-w-lg space-y-6 p-4">
         <Heading
             title="Novo Elemento de Avaliação"
-            description="Escolha a turma para a qual quer criar o elemento de avaliação."
+            description="Pode escolher aqui a turma do novo elemento de avaliação."
         />
 
         <EmptyState
             v-if="!classes || classes.length === 0"
-            title="Precisa de ter pelo menos uma turma sua para criar um elemento de avaliação."
+            title="Ainda não tem nenhuma turma sua."
+            description="Cada elemento de avaliação pertence a uma turma. Depois de criar a turma, pode voltar aqui e escolhê-la."
             :icon="ClipboardList"
+            data-test="picker-empty"
         >
             <template #action>
-                <Button as-child>
+                <Button as-child class="min-h-11 md:min-h-9">
                     <Link href="/classes/create">Criar turma</Link>
                 </Button>
             </template>
@@ -120,12 +122,12 @@ function continueToClass(): void {
                 <select
                     id="picker-class"
                     v-model="selectedClassUlid"
-                    class="h-10 rounded-md border border-input bg-transparent px-3 text-sm"
+                    class="h-11 rounded-md border border-input bg-transparent px-3 text-sm md:h-10"
                 >
                     <option v-for="option in classes" :key="option.ulid" :value="option.ulid">{{ option.label }}</option>
                 </select>
             </div>
-            <Button type="submit" :disabled="!selectedClassUlid">Continuar</Button>
+            <Button type="submit" class="min-h-11 md:min-h-9" :disabled="!selectedClassUlid">Continuar</Button>
         </form>
     </div>
 </template>

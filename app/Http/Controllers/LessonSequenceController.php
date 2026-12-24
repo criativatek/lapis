@@ -63,9 +63,9 @@ class LessonSequenceController extends Controller implements HasMiddleware
 
         return Inertia::render('lessons/sequences/Index', [
             'sequences' => $sequences,
-            'subjects' => Subject::orderBy('name')->get(['id', 'name'])
+            'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
-            'academicYears' => AcademicYear::orderByDesc('starts_on')->get(['id', 'label'])
+            'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
         ]);
     }
@@ -137,7 +137,7 @@ class LessonSequenceController extends Controller implements HasMiddleware
         LessonSequence $lessonSequence,
         ApplyLessonSequence $applyLessonSequence,
     ): JsonResponse {
-        $class = SchoolClass::query()->findOrFail($request->integer('class_id'));
+        $class = SchoolClass::query()->inSchool()->findOrFail($request->integer('class_id'));
 
         try {
             $preview = $applyLessonSequence->preview(
@@ -164,7 +164,7 @@ class LessonSequenceController extends Controller implements HasMiddleware
     ): RedirectResponse {
         $this->refuseDuringImpersonation($request);
 
-        $class = SchoolClass::query()->findOrFail($request->integer('class_id'));
+        $class = SchoolClass::query()->inSchool()->findOrFail($request->integer('class_id'));
 
         try {
             $result = $applyLessonSequence->execute(
@@ -263,7 +263,7 @@ class LessonSequenceController extends Controller implements HasMiddleware
      */
     protected function applicableClassesFor(User $user, LessonSequence $sequence): array
     {
-        return array_values(SchoolClass::query()
+        return array_values(SchoolClass::query()->inSchool()
             ->notArchived()
             ->where('subject_id', $sequence->subject_id)
             ->when($sequence->grade_level !== null, fn ($query) => $query->where('grade_level', $sequence->grade_level))

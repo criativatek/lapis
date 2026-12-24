@@ -38,7 +38,7 @@ class DashboardController extends Controller
     ): Response {
         $teacher = $this->user();
 
-        $academicYears = AcademicYear::query()->get();
+        $academicYears = AcademicYear::query()->forSchool()->get();
         // O ANO DO PAINEL é o escolhido na barra superior (a sessão, resolvida
         // aqui UMA vez e passada ao compositor): a prontidão, os primeiros
         // passos e todos os blocos do ano leem o mesmo que o chip mostra. O ano
@@ -50,6 +50,7 @@ class DashboardController extends Controller
         // professor (uma turma arquivada já foi criada); o painel do dia lê
         // as não arquivadas, no DashboardComposer.
         $classes = SchoolClass::query()
+            ->inSchool()
             ->whereHas('teachers', fn ($query) => $query->whereKey($teacher->getKey()))
             ->with(['subject', 'academicYear'])
             ->orderByDesc('created_at')
@@ -350,18 +351,16 @@ class DashboardController extends Controller
         // professor: um aluno, um elemento ou um resultado de um colega não
         // contam. Na conta pessoal só há um professor, e a leitura fica como
         // era (toda a organização).
-        $taughtClassIds = app(CurrentOrganization::class)->get()->isPersonal()
-            ? null
-            : SchoolClass::query()->taughtBy($teacher)->select('classes.id');
-        $enrollments = Enrollment::query()->active()
-            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn('class_id', $taughtClassIds));
-        $instruments = Instrument::query()
-            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn('class_id', $taughtClassIds));
-        $scores = StudentItemScore::query()
-            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn(
-                'enrollment_id',
-                Enrollment::query()->select('enrollments.id')->whereIn('class_id', $taughtClassIds),
-            ));
+        // Só turmas da escola: uma unidade curricular do ensino superior não é «começar» no Painel.
+        $taughtClassIds = SchoolClass::query()->inSchool()
+            ->when(! app(CurrentOrganization::class)->get()->isPersonal(), fn ($query) => $query->taughtBy($teacher))
+            ->select('classes.id');
+        $enrollments = Enrollment::query()->active()->whereIn('class_id', $taughtClassIds);
+        $instruments = Instrument::query()->whereIn('class_id', $taughtClassIds);
+        $scores = StudentItemScore::query()->whereIn(
+            'enrollment_id',
+            Enrollment::query()->select('enrollments.id')->whereIn('class_id', $taughtClassIds),
+        );
 
         $hasStudent = $enrollments->exists();
         $hasInstrument = $instruments->exists();

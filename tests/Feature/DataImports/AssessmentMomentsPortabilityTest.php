@@ -238,8 +238,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(54, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(54, $json['schema_version']);
+        $this->assertSame(56, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(56, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 
         // v1 (2 pautas) + v2 (2 pautas) + a solta.
@@ -583,7 +583,9 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $import = $this->restore($file, $this->other);
         $this->assertSame(0, $this->counts($this->other)['moments']);
         $this->assertSame(0, $this->counts($this->other)['sheets']);
-        $this->assertTrue($import->canonical_snapshot['evaluation_sheets_omitted']);
+        // B-3 (0.332.2): the snapshot is erased once the restore is done; the flag lives on in the summary.
+        $this->assertNull($import->canonical_snapshot);
+        $this->assertTrue($import->summary['evaluation_sheets_omitted']);
         $this->assertGreaterThan(0, $this->inTenant($this->org($this->other), fn (): int => SchoolClass::query()->count()));
 
         $page = $this->actingAs($this->other)->withSession(['organization_id' => $this->org($this->other)->id])
@@ -660,7 +662,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->yearFinalWorld();
         $json = $this->sourceJson();
 
-        $this->assertSame(54, $json['schema_version']);
+        $this->assertSame(56, $json['schema_version']);
         $row = $this->yearFinalRow($json);
         $this->assertNotNull($row['synthesis']);
         $this->assertSame(CanonicalPayload::hash($row['synthesis']), $row['synthesis_hash']);
@@ -773,7 +775,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $before = $this->history($this->teacher);
         $json = $this->sourceJson();
 
-        $this->assertSame(54, $json['schema_version']);
+        $this->assertSame(56, $json['schema_version']);
         $annulled = array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['status'] === 'annulled'));
         $this->assertCount(1, $annulled);
         $this->assertSame('Pauta guardada por engano.', $annulled[0]['annulment_reason']);
@@ -926,7 +928,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->historicalReport();
         $json = $this->sourceJson();
 
-        $this->assertSame(54, $json['schema_version']);
+        $this->assertSame(56, $json['schema_version']);
         $valid = collect($json['assessment_moments'])->firstWhere('status', 'valid');
         $this->assertNotNull($valid['statistics']);
         $this->assertSame(CanonicalPayload::hash($valid['statistics']), $valid['statistics_hash']);

@@ -20,6 +20,11 @@ import { dashboard } from '@/routes';
 // is allowed to see. A footer section (Configurações) is styled like any other.
 const page = usePage();
 const nav = computed(() => page.props.nav);
+// O contexto do ensino superior (D10): identidade própria nas páginas do superior e nas comuns
+// abertas a partir dele (decisão de 23/12, ver HigherEducationContext). Para quem não tem a capacidade, a chave nem existe e o cabeçalho é o de sempre.
+const higherEducation = computed(
+    () => page.props.higherEducation?.active === true,
+);
 const footerSection = computed(() => ({
     label: null,
     items: nav.value.footer,
@@ -29,7 +34,9 @@ const footerSection = computed(() => ({
 // capacidade; sem ela, nada muda.
 const badges = computed<Record<string, number>>(() => ({
     // + a colaboração direta entre contas pessoais (só com a chave ligada; senão, a chave não vem).
-    collaboration: Number(page.props.collaborationRequestsAwaiting ?? 0) + Number(page.props.personalCollaborationAwaiting ?? 0),
+    collaboration:
+        Number(page.props.collaborationRequestsAwaiting ?? 0) +
+        Number(page.props.personalCollaborationAwaiting ?? 0),
 }));
 </script>
 
@@ -47,10 +54,28 @@ const badges = computed<Record<string, number>>(() => ({
                         class="h-auto min-h-12"
                         as-child
                     >
-                        <Link :href="dashboard()">
+                        <Link
+                            :href="
+                                higherEducation
+                                    ? page.props.higherEducation!.href
+                                    : dashboard()
+                            "
+                            :aria-label="
+                                higherEducation
+                                    ? 'Lapispro — Ensino Superior'
+                                    : undefined
+                            "
+                        >
                             <AppLogo variant="sidebar" />
                         </Link>
                     </SidebarMenuButton>
+                    <p
+                        v-if="higherEducation"
+                        class="px-2 pt-1 text-[11px] font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
+                        data-testid="regime-tag"
+                    >
+                        ENSINO SUPERIOR
+                    </p>
                 </SidebarMenuItem>
             </SidebarMenu>
         </SidebarHeader>
