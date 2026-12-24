@@ -137,11 +137,11 @@ watch(ready, refreshDraftFlag);
 const label = computed(() => {
     if (hasDraft.value) {
         return exists.value
-            ? `${props.studentName} — com comentário e rascunho por guardar`
-            : `${props.studentName} — rascunho de comentário por guardar`;
+            ? `${props.studentName} — com observação e rascunho por guardar`
+            : `${props.studentName} — rascunho de observação por guardar`;
     }
 
-    return exists.value ? `${props.studentName} — com comentário` : `${props.studentName} — adicionar comentário`;
+    return exists.value ? `${props.studentName} — com observação` : `${props.studentName} — adicionar observação`;
 });
 
 defineExpose({ openEditor });

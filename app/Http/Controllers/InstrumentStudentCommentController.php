@@ -151,7 +151,7 @@ class InstrumentStudentCommentController extends Controller
                 'instrument.student_comment_'.$action,
                 $instrument,
                 $user,
-                "Comentário sobre um aluno em «{$instrument->title}» ({$action}) — {$instrument->schoolClass->label}.",
+                "Observação sobre um aluno em «{$instrument->title}» ({$action}) — {$instrument->schoolClass->label}.",
                 [
                     'class_id' => $instrument->class_id,
                     'instrument_id' => $instrument->id,
