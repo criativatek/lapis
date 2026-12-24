@@ -196,6 +196,7 @@ class StudentReportSource extends ClassReportSource
         $window = $this->momentWindow($report);
 
         $records = EvidenceRecord::query()
+            ->reportable()
             ->forClass($class->id)
             ->where('enrollment_id', $report->enrollment_id)
             ->when($window !== null,

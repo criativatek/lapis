@@ -5,6 +5,7 @@ namespace Tests\Feature\Evidence;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\Lesson;
+use App\Services\Evidence\EvidenceRecordLabels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -133,6 +134,47 @@ class RecordEntrySimplificationTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertFalse($this->sole()->activity_include_in_report);
+    }
+
+    #[Test]
+    public function a_record_that_is_not_an_activity_and_carries_a_stored_false_can_be_edited(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        // Como o restauro de uma cópia o gravava.
+        $record = $this->inTenant($this->organization, fn (): EvidenceRecord => EvidenceRecord::create([
+            'class_id' => $this->schoolClass->id,
+            'enrollment_id' => $ana->id,
+            'occurred_at' => '2026-10-05',
+            'kind' => EvidenceKind::Note,
+            'activity_include_in_report' => false,
+            'description' => 'Observação restaurada.',
+            'created_by' => $this->teacher->id,
+        ]));
+
+        $this->putRecord($record, ['kind' => 'note', 'description' => 'Observação corrigida.', 'activity_include_in_report' => false, 'enrollment_id' => $ana->id, 'occurred_at' => '2026-10-05'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertNull($this->sole()->activity_include_in_report);
+        $this->assertSame('Observação corrigida.', $this->sole()->description);
+    }
+
+    #[Test]
+    public function a_new_record_that_is_not_an_activity_ignores_a_false_and_refuses_a_true(): void
+    {
+        $this->postRecord(['kind' => 'note', 'description' => 'Nota.', 'activity_include_in_report' => true])
+            ->assertStatus(422)->assertJsonValidationErrors(['activity_include_in_report']);
+        $this->postRecord(['kind' => 'note', 'description' => 'Nota.', 'activity_include_in_report' => false])
+            ->assertSessionHasNoErrors();
+
+        $this->assertNull($this->sole()->activity_include_in_report);
+    }
+
+    #[Test]
+    public function the_listing_says_that_an_activity_is_included_in_reports(): void
+    {
+        $this->postRecord(['kind' => 'activity', 'activity_evaluation' => 'positive', 'description' => 'Debate.']);
+
+        $this->assertStringEndsWith('— Incluída nos relatórios', (string) EvidenceRecordLabels::detail($this->sole()));
     }
 
     // ---------------------------------------------------------------- Q6

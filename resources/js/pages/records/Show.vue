@@ -213,8 +213,7 @@ const descriptionOptional = computed(() => props.kinds.find((kind) => kind.value
 
 const canSubmitCreate = computed(() => createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0);
 
-// "Incluir no relatório" defaults to Sim the moment the teacher picks
-// Atividade — a suggestion, not a silent assumption; still fully editable.
+// Q9: ao escolher Atividade, fica incluída nos relatórios; o professor só age para a excluir.
 watch(
     () => form.kind,
     (kind) => {

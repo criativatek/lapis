@@ -619,7 +619,7 @@ class ClassReportSource implements ReportSource
      */
     protected function recordFacts(Report $report, SchoolClass $class): array
     {
-        $query = EvidenceRecord::query()->forClass($class->id);
+        $query = EvidenceRecord::query()->reportable()->forClass($class->id);
 
         $window = $this->momentWindow($report);
 
