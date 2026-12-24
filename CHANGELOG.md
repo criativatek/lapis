@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.2] — 2026-12-24
+
+> **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
+> testes: nenhum comportamento da aplicação muda.
+
+### Alterado
+- `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
+  serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
+  operacional privado, fora do repositório.
+- Os comentários de código e os testes que citavam caminhos do servidor passam a usar descrições genéricas.
+
+## [0.333.1] — 2026-12-24
+
+> **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
+> comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
+
+### Alterado
+- **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
+  testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
+  obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
+- **PRs só de documentação:** são os PRs contra a main que só *modificam o conteúdo* de ficheiros `docs/**/*.md` já
+  existentes. Uma guarda confirma que nenhum código lê `docs/`: as ocorrências estão aprovadas pelo hash da linha.
+  Dispensam a suíte. Qualquer outro ficheiro, qualquer ficheiro novo, apagado ou renomeado, ou uma base que não seja
+  a main, leva à bateria completa.
+- **Main:** um push dispensa a bateria só com equivalência comprovada. São precisos o mesmo código, as mesmas
+  condições de execução (imagem do runner, PHP, Composer, Node, MySQL e a data em Lisboa) e uma execução anterior de
+  confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
+- **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
+  Detalhe em `docs/ci-progressiva.md`.
+
 ## [0.333.0] — 2026-12-24
 
 > **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
