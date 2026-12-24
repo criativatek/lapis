@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.332.3] — 2026-12-24
+## [0.333.1] — 2026-12-24
 
 > **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
 > comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
@@ -43,6 +43,90 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
 - **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
   Detalhe em `docs/ci-progressiva.md`.
+
+## [0.333.0] — 2026-12-24
+
+> **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
+> e sem mudança de permissões.
+
+### Acrescentado
+- **«Exportar os meus dados» → Excel:** uma folha por unidade curricular do Ensino Superior que o exportador leciona,
+  com a mesma pauta do Excel da unidade. O Resumo indica quantas unidades curriculares foram incluídas.
+- A folha sai **mesmo depois de o acesso ao módulo terminar** (expirado ou revogado). A área do Ensino Superior fecha,
+  mas a pauta legível continua exportável com os dados, como já acontecia com a cópia de segurança.
+- Sem texto livre: justificações e histórico não entram na folha.
+
+### Garantias verificadas por testes
+- A exportação é sempre da organização atual e só das turmas que o exportador leciona nessa organização. Não permite
+  recuperar dados de uma instituição a que o utilizador deixou de ter acesso, também quando tem área pessoal e
+  vínculos institucionais ao mesmo tempo.
+- O fim do acesso comercial ao módulo não é o fim das permissões institucionais. Quem continua a lecionar a unidade
+  curricular continua a exportar a pauta, e quem deixou de lecionar deixa de a exportar.
+
+### Oportunidade registada
+- Menos consultas por unidade curricular e sem decifrar textos que a folha não usa (só pesa com muitas UC).
+
+## [0.332.6] — 2026-12-24
+
+> **Elemento de avaliação sem perfil: o rascunho fica protegido até guardar (#418).** Só interface; sem migrações.
+
+### Corrigido
+- Ao sair para criar o perfil em falta, o que o professor escreveu fica guardado e é oferecido no regresso.
+- **Recuperar** um rascunho com texto já escrito no ecrã pede confirmação («Manter o que escrevi» ou «Recuperar e
+  substituir»). Com o formulário em branco, recupera sem perguntar.
+- A recuperação automática só acontece no regresso da tarefa em espera desta turma ou num recarregamento real da
+  mesma página; nos outros casos o rascunho é só oferecido.
+- Rascunhos sem data ou com mais de 24 horas são apagados. Depois de o rascunho ser esquecido, deixam de se gravar
+  rascunhos em segundo plano até haver um gesto do professor. O rascunho nunca é gravado na chave de outra turma.
+- O rascunho é guardado no navegador por utilizador e organização, e expira em 24 horas.
+
+## [0.332.5] — 2026-12-24
+
+> **Leveza: estados vazios com o passo seguinte e erros com solução (#419).** Só interface; sem migrações.
+
+### Alterado
+- **Estados vazios** de perfis de avaliação, grelhas, pauta, relatórios e ajuda passam a dizer o passo seguinte,
+  com a ação certa quando o utilizador a pode fazer: criar a turma, criar o perfil, novo relatório, pedir ajuda ao
+  suporte. Nenhuma ação nova leva a uma página recusada.
+- **Elemento de avaliação sem alunos aplicáveis:** diz que nenhum aluno da turma estava inscrito na data da avaliação
+  e, a quem pode editar, que pode corrigir a data em «Editar elemento de avaliação».
+- **Erros** de ativação e de arquivo de perfis mostram a causa vinda do servidor, sem dicas genéricas que não se
+  aplicavam a todos os casos.
+- Textos na 3.ª pessoa, um só «Limpar» nos filtros dos relatórios, rótulos acessíveis e alvos de 44 px no telemóvel.
+- Na ajuda, o assistente continua oculto no contexto do Ensino Superior.
+
+## [0.332.4] — 2026-12-24
+
+> **Interface: os dados partilhados das páginas deixam de passar de um pedido para o seguinte (#431).** Sem migrações.
+
+### Corrigido
+- No início de cada pedido, os dados partilhados pela interface (Inertia) passam a ser limpos. Antes, num processo que
+  servisse vários pedidos seguidos, uma chave só escrita nas páginas de uma turma (`classAccess`) podia ficar com o
+  valor do pedido anterior. Em produção, cada pedido corre num processo novo (PHP-FPM), por isso não havia efeito
+  visível. Afetava os testes, onde podia esconder regressões, e seria uma fuga entre utilizadores com um servidor
+  persistente.
+- Dois retratos da verificação das superfícies de base foram regenerados, porque guardavam o valor herdado.
+
+### Limitação registada
+- As páginas de erro (`Inertia\ExceptionResponse`) voltam a partilhar os dados sem passar por este ponto. Não tem efeito
+  com PHP-FPM e tem de ficar resolvido antes de qualquer mudança para um servidor persistente.
+
+## [0.332.3] — 2026-12-24
+
+> **Avaliação: a regra de elegibilidade por data passa a uma função partilhada (D-C2, #422).** Sem migrações e sem
+> mudança de resultados.
+
+### Alterado
+- A regra que decide se um elemento de avaliação se aplica a um aluno na data em que foi aplicado (inscrição, saída e
+  janelas de frequência da turma) passa a estar numa função própria, `ElementEligibility`, usada pelo cálculo dos
+  resultados da turma. O motor de cálculo não muda (versão 1.1).
+- Equivalência provada: o resultado completo da pauta, dos elementos, do período e do acumulado fica igual byte a byte
+  antes e depois, em SQLite e em MySQL, e a regra antiga e a nova coincidem em todos os casos de fronteira testados.
+
+### Dívida técnica registada
+- A mesma regra continua repetida em `ClassCohort::wasAttendingOn` e em `BuildClassElements`, e
+  `AssessmentSummaryQuery::isApplicable` só considera a janela de inscrição. A uniformização fica para uma proposta
+  própria, preservando os resultados.
 
 ## [0.332.2] — 2026-12-24
 
