@@ -470,7 +470,28 @@ class BonusRuleTest extends TestCase
         ]);
 
         $this->assertSame('80.000000', $outcome->normalizedValue);
-        $this->assertSame([['item' => 'B', 'instrument_id' => 1]], $outcome->explanation['bonus_without_domain']);
+        $entry = $outcome->explanation['bonus_without_domain'][0];
+        $this->assertSame(['item' => 'B', 'instrument_id' => 1, 'reason' => 'no_domain'], array_intersect_key($entry, array_flip(['item', 'instrument_id', 'reason'])));
+        $this->assertSame(0, bccomp($entry['unrouted'], '2', 10));
+    }
+
+    #[Test]
+    public function um_desconto_sem_dominio_e_um_bonus_num_dominio_fora_do_perfil_tambem_ficam_identificados(): void
+    {
+        $outcome = $this->calculate([
+            $this->item('Q1', '10', '8'),
+            new ScoreInput(instrumentId: 1, itemCode: 'PEN', pointsPossible: '0', state: ResultState::Assessed, pointsEarned: '-3', isBonus: true, eligible: true, allocations: []),
+            $this->item('B', '2', '2', bonus: true, allocations: [['domain_id' => 99, 'allocation_percent' => '50'], ['domain_id' => self::ESCRITA, 'allocation_percent' => '50']]),
+        ]);
+
+        $entries = collect($outcome->explanation['bonus_without_domain'])->keyBy('item');
+        $this->assertSame('no_domain', $entries['PEN']['reason']);
+        $this->assertSame(0, bccomp($entries['PEN']['unrouted'], '-3', 10));
+        // Metade do bónus vai para um domínio que o perfil não pesa: é essa metade que não chega.
+        $this->assertSame('domain_not_in_profile', $entries['B']['reason']);
+        $this->assertSame(0, bccomp($entries['B']['unrouted'], '1', 10));
+        // O resultado é o mesmo de antes: o que não chega não conta.
+        $this->assertSame('90.000000', $outcome->normalizedValue);
     }
 
     #[Test]
