@@ -620,6 +620,7 @@ class PersonalCollaborationController extends Controller
         }
 
         $classes = SchoolClass::query()
+            ->inSchool()
             ->whereNull('archived_at')
             ->whereHas('teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->with(['enrollments' => fn ($query) => $query->where('status', EnrollmentStatus::Active)->inClassOrder()->with('student.identity')])

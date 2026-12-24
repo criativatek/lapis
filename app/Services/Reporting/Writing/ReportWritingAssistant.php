@@ -143,6 +143,10 @@ class ReportWritingAssistant
      */
     public function mayRewrite(Report $report, ReportSection $section): bool
     {
+        if ($report->isHigherEducation()) {
+            return false;
+        }
+
         if (! $report->isDraft()) {
             return false;
         }

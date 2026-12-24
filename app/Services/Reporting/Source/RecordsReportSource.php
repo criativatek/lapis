@@ -100,6 +100,7 @@ class RecordsReportSource implements ReportSource
             // CLAUDE.md), and a records report is the one place where dropping
             // a filter could otherwise widen it silently.
             $query->whereIn('class_id', SchoolClass::query()
+                ->inSchool()
                 ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($report->created_by))
                 ->select('id'));
         }

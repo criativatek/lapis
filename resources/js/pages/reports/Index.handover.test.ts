@@ -15,11 +15,28 @@ vi.mock('@inertiajs/vue3', () => ({
 
 const wrappers: VueWrapper[] = [];
 
+const report = {
+    ulid: '01REPORT',
+    title: 'Relatório de turma',
+    type: 'class',
+    type_label: 'Relatório de turma',
+    status: 'draft',
+    status_label: 'Rascunho',
+    subject_label: 'Português',
+    scope_label: '1.º Período',
+    author: null,
+    created_at: '2026-10-01T10:00:00Z',
+    updated_at: '2026-10-01T10:00:00Z',
+    finalized_at: null,
+    based_on: null,
+};
+
+// Com pelo menos um relatório: sem nenhum, a lista não mostra filtros.
 function mountIndex(availableTypes: { value: string; label: string }[]) {
     const wrapper = mount(Index, {
         props: {
-            reports: [],
-            total: 0,
+            reports: [report],
+            total: 1,
             filters: { type: null, status: null, class_id: null },
             availableTypes,
             statuses: [],

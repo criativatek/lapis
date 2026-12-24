@@ -423,6 +423,10 @@ class PublicSelfAssessmentController extends Controller
         $class = SchoolClass::withoutGlobalScope('organization')->where('ulid', $classUlid)->firstOrFail();
 
         return app(CurrentOrganization::class)->runFor($class->organization, function () use ($class, $periodUlid, $enrollmentUlid, $callback) {
+            // A autoavaliação é da escola: uma unidade do Ensino Superior dá o mesmo 404 de uma ligação errada,
+            // mesmo com uma assinatura válida. Só aqui, já dentro da organização (o regime lê-se pelo ano).
+            abort_unless(SchoolClass::query()->inSchool()->whereKey($class->getKey())->exists(), 404);
+
             // Re-checked here, not just on the teacher's page: a plan
             // downgrade or a removed override must stop an already-shared
             // link from working, not just future ones from being generated.

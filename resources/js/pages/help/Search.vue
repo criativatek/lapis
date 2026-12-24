@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { Search as SearchIcon } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import HelpAssistantPanel from '@/components/ai/HelpAssistantPanel.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -24,6 +24,11 @@ const props = defineProps<{
 }>();
 
 const term = ref(props.query);
+
+// Decisão de 23/12: no contexto do Ensino Superior o assistente não aparece (e o servidor recusa-o).
+const inHigherEducation = computed(
+    () => usePage().props.higherEducation?.active === true,
+);
 
 function doSearch(): void {
     router.get(search().url, { q: term.value }, { preserveState: true, replace: true });
@@ -79,6 +84,7 @@ function doSearch(): void {
              grounds itself in that same search — so when the documentation
              does not cover it, it says so rather than inventing a feature. -->
         <HelpAssistantPanel
+            v-if="!inHigherEducation"
             :ai="ai"
             :answer="helpAnswer"
             :error="helpAnswerError"
