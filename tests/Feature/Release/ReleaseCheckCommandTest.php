@@ -16,7 +16,6 @@ use Tests\TestCase;
  * wrong commit, and — the one that caused this whole mechanism — no evidence at
  * all, which must be reported as a failure rather than waved through.
  */
-// Ensaio da #xxx: toque temporário para obrigar o ci-rapida a correr o grupo serial; retirado antes da revisão.
 #[Group('serial')]
 class ReleaseCheckCommandTest extends TestCase
 {
