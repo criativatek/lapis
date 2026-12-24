@@ -41,7 +41,7 @@ function readingText(value: DemoReading): string {
                 </p>
             </li>
         </ul>
-        <div v-if="comparison.length" class="mt-2 hidden overflow-x-auto sm:block" tabindex="0" role="region" :aria-label="caption">
+        <div v-if="comparison.length" class="mt-2 hidden overflow-x-auto rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none sm:block" tabindex="0" role="region" :aria-label="caption">
             <table class="w-full min-w-[34rem] text-sm tabular-nums" :data-testid="testid">
                 <caption class="sr-only">{{ caption }}</caption>
                 <thead>
