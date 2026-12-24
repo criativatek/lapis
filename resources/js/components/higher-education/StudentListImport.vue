@@ -7,7 +7,8 @@
  * classifica nada, só mostra a pré-visualização e envia as escolhas do docente.
  * A confirmação é reclassificada pelo servidor; se o estado mudou entretanto,
  * recusa (409) e devolve a pré-visualização atual, que passa a ser a mostrada.
- * As decisões sobre linhas que mudaram são retiradas: o docente volta a decidi-las.
+ * Em QUALQUER pré-visualização nova, as decisões sobre linhas que mudaram são retiradas: o docente
+ * volta a decidi-las.
  *
  * O TEXTO COLADO vive só neste componente e é reenviado em cada pedido: o
  * servidor não o guarda em lado nenhum.
@@ -115,8 +116,10 @@ const loading = ref(false);
 const confirming = ref(false);
 const failure = ref<string | null>(null);
 const notice = ref<string | null>(null);
-/** Linhas que mudaram entre a pré-visualização e a confirmação: a escolha foi retirada. */
+/** Linhas que mudaram desde que o docente as decidiu: a escolha foi retirada. */
 const linesToRedecide = ref<number[]>([]);
+/** O que está no ecrã foi calculado com escolhas entretanto retiradas: não serve para confirmar. */
+const outdated = ref(false);
 const success = ref<StudentListImportResult | null>(null);
 
 /** Só vai no pedido depois de o docente mexer nas colunas. */
@@ -137,6 +140,7 @@ const canConfirm = computed(
         preview.value.can_confirm &&
         !loading.value &&
         !confirming.value &&
+        !outdated.value &&
         toEnroll.value > 0,
 );
 /**
@@ -274,8 +278,8 @@ async function announceFailure(message: string): Promise<void> {
 }
 
 /**
- * Depois de um 409: uma escolha feita sobre uma linha que entretanto mudou (categoria, ficha ou
- * inequivocidade) deixa de valer. Sem isto, uma confirmação coletiva continuaria a associar um
+ * Uma escolha feita sobre uma linha que entretanto mudou (categoria, ficha ou inequivocidade)
+ * deixa de valer. Nada disto depende das decisões, por isso a comparação é segura sempre. Sem isto, uma confirmação coletiva continuaria a associar um
  * número que passou a ser de duas fichas. Devolve as linhas cuja escolha foi retirada.
  */
 function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
@@ -311,10 +315,29 @@ function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
     return changed;
 }
 
-function applyPreview(next: Preview): void {
+/** Mostra a pré-visualização e devolve as linhas cuja escolha teve de ser retirada. */
+function applyPreview(next: Preview): number[] {
+    const dropped =
+        preview.value === null
+            ? []
+            : dropDecisionsOnChangedRows(preview.value, next);
     preview.value = next;
     roles.value = [...next.columns.roles];
     operation.value = newOperationId();
+    outdated.value = dropped.length > 0;
+
+    return dropped;
+}
+
+/** Só se pede para decidir de novo onde ainda há algo para decidir. */
+function askAgain(lines: number[]): void {
+    linesToRedecide.value = (preview.value?.rows ?? [])
+        .filter(
+            (row) =>
+                lines.includes(row.line_number) &&
+                decisionOptions(row).length > 0,
+        )
+        .map((row) => row.line_number);
 }
 
 /**
@@ -337,31 +360,44 @@ async function loadPreview(): Promise<boolean> {
 
     loading.value = true;
 
+    let applied = false;
+    const dropped: number[] = [];
+
     try {
-        const response = await fetch(`${baseUrl()}/pre-visualizar`, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: headers(),
-            body: JSON.stringify(payload()),
-        });
-        const body = await response.json().catch(() => null);
+        // Se houver escolhas retiradas, pede de novo: as contagens e a impressão são outras.
+        for (;;) {
+            const response = await fetch(`${baseUrl()}/pre-visualizar`, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: headers(),
+                body: JSON.stringify(payload()),
+            });
+            const body = await response.json().catch(() => null);
 
-        if (!response.ok) {
-            await announceFailure(failureMessage(response.status, body));
+            if (!response.ok) {
+                await announceFailure(failureMessage(response.status, body));
 
-            return false;
+                // Já há uma pré-visualização nova no ecrã: quem pediu não desfaz nada.
+                return applied;
+            }
+
+            const lines = applyPreview(body as Preview);
+            applied = true;
+
+            if (lines.length === 0) {
+                return true;
+            }
+
+            dropped.push(...lines);
         }
-
-        applyPreview(body as Preview);
-
-        return true;
     } catch {
         await announceFailure(
             'Não foi possível ler a lista. Verifique a ligação e tente outra vez.',
         );
 
-        return false;
+        return applied;
     } finally {
+        askAgain(dropped);
         loading.value = false;
     }
 }
@@ -496,18 +532,13 @@ async function confirm(): Promise<void> {
         const body = await response.json().catch(() => null);
 
         if (response.status === 409 && body?.preview) {
-            const dropped = dropDecisionsOnChangedRows(
-                preview.value,
-                body.preview as Preview,
-            );
-            applyPreview(body.preview as Preview);
+            const dropped = applyPreview(body.preview as Preview);
 
-            // Sem as escolhas retiradas, as contagens e a impressão são outras: pede-as de novo.
             if (dropped.length > 0) {
                 await loadPreview();
             }
 
-            linesToRedecide.value = dropped;
+            askAgain([...dropped, ...linesToRedecide.value]);
             notice.value =
                 body.message ??
                 'A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.';
@@ -624,6 +655,7 @@ function columnExample(index: number): string {
                 :aria-invalid="
                     failure !== null && preview === null ? 'true' : undefined
                 "
+                :disabled="confirming"
                 data-test="student-list-text"
                 @input="onTextChanged"
                 @paste="onPaste"
@@ -631,13 +663,17 @@ function columnExample(index: number): string {
             <div class="flex flex-wrap gap-2">
                 <Button
                     type="button"
-                    :disabled="loading || text.trim() === ''"
+                    :disabled="loading || confirming || text.trim() === ''"
                     data-test="student-list-preview"
                     @click="loadPreview"
                 >
                     {{ loading ? 'A ler…' : 'Pré-visualizar' }}
                 </Button>
-                <Button type="button" variant="ghost" @click="emit('cancel')"
+                <Button
+                    type="button"
+                    variant="ghost"
+                    :disabled="confirming"
+                    @click="emit('cancel')"
                     >Cancelar</Button
                 >
             </div>
@@ -695,7 +731,7 @@ function columnExample(index: number): string {
                 data-test="student-list-summary"
             >
                 <p
-                    v-if="notice"
+                    v-if="notice || linesToRedecide.length > 0"
                     class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
                     data-test="student-list-notice"
                 >
@@ -737,7 +773,7 @@ function columnExample(index: number): string {
                         type="checkbox"
                         class="size-4"
                         :checked="preview.columns.has_header"
-                        :disabled="loading"
+                        :disabled="loading || confirming"
                         data-test="student-list-header"
                         @change="changeHeader"
                     />
@@ -760,7 +796,7 @@ function columnExample(index: number): string {
                         <NativeSelect
                             :id="`${idPrefix}-col-${index}`"
                             :model-value="role"
-                            :disabled="loading"
+                            :disabled="loading || confirming"
                             :data-test="`student-list-col-${index}`"
                             @update:model-value="
                                 (value) => changeRole(index, String(value))
@@ -780,7 +816,7 @@ function columnExample(index: number): string {
                     v-if="needsColumnConfirmation"
                     type="button"
                     variant="secondary"
-                    :disabled="loading"
+                    :disabled="loading || confirming"
                     data-test="student-list-confirm-columns"
                     @click="confirmColumns"
                 >
@@ -799,7 +835,7 @@ function columnExample(index: number): string {
                 <Button
                     type="button"
                     variant="secondary"
-                    :disabled="loading"
+                    :disabled="loading || confirming"
                     :aria-describedby="`${idPrefix}-associate-all-help`"
                     data-test="student-list-associate-all"
                     @click="associateAllUnambiguous"
@@ -886,7 +922,7 @@ function columnExample(index: number): string {
                                                 (decisions[row.line_number] ??
                                                     '') === option.value
                                             "
-                                            :disabled="loading"
+                                            :disabled="loading || confirming"
                                             @change="
                                                 decide(
                                                     row.line_number,
@@ -904,6 +940,7 @@ function columnExample(index: number): string {
                                         "
                                         type="button"
                                         class="text-xs underline"
+                                        :disabled="loading || confirming"
                                         @click="decide(row.line_number, '')"
                                     >
                                         Limpar decisão

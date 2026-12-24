@@ -200,89 +200,117 @@ describe('StudentListImport', () => {
         expect(wrapper.emitted('imported')).toBeUndefined();
     });
 
-    it('asks again for a collective association that stopped being unambiguous before confirming', async () => {
-        const pending = (overrides: Record<string, unknown>) =>
-            row({
-                category: 'association_pending',
-                action: 'associate_existing',
-                unambiguous_association: true,
-                match: {
-                    source: 'record',
-                    reference: 'S1',
-                    name: 'Ana Fictícia',
-                    number: 'A1',
-                },
-                ...overrides,
-            });
-        const undecided = (unambiguous: boolean) =>
-            pending({
-                action: 'pending_decision',
-                needs_decision: true,
-                unambiguous_association: unambiguous,
-            });
-        fetchMock
-            .mockResolvedValueOnce(
-                response(
-                    200,
-                    preview({
-                        rows: [undecided(true)],
-                        to_enroll_count: 0,
-                        pending_decision_count: 1,
-                    }),
-                ),
-            )
-            .mockResolvedValueOnce(
-                response(200, preview({ rows: [pending({})] })),
-            )
-            .mockResolvedValueOnce(
-                response(409, {
-                    message: 'A situação mudou.',
-                    preview: preview({
-                        rows: [pending({ unambiguous_association: false })],
-                        fingerprint: 'e'.repeat(64),
-                    }),
-                }),
-            )
-            .mockResolvedValueOnce(
-                response(
-                    200,
-                    preview({
-                        rows: [undecided(false)],
-                        to_enroll_count: 0,
-                        pending_decision_count: 1,
-                        fingerprint: 'd'.repeat(64),
-                    }),
-                ),
-            );
+    /** Duas fichas existentes; `shared` diz se o número da linha 3 passou a ser de duas. */
+    const associations = (
+        decided: boolean,
+        shared: boolean,
+        keptDecision = decided,
+    ) =>
+        preview({
+            rows: [2, 3].map((line) => {
+                const isDecided = line === 2 ? keptDecision : decided;
+
+                return row({
+                    line_number: line,
+                    category: 'association_pending',
+                    action: isDecided
+                        ? 'associate_existing'
+                        : 'pending_decision',
+                    needs_decision: !isDecided,
+                    unambiguous_association: !(shared && line === 3),
+                    match: {
+                        source: 'record',
+                        reference: `S${line}`,
+                        name: 'Ana Fictícia',
+                        number: `A${line}`,
+                    },
+                });
+            }),
+            to_enroll_count: [keptDecision, decided].filter(Boolean).length,
+        });
+
+    async function associateAll() {
         const wrapper = mount(StudentListImport, {
             props: { classUlid: 'U1' },
         });
-
         await paste(wrapper);
         await wrapper
             .find('[data-test="student-list-associate-all"]')
             .trigger('click');
         await flushPromises();
+
+        return wrapper;
+    }
+
+    const sentDecisions = (call: number) =>
+        JSON.parse(fetchMock.mock.calls[call][1].body).decisions;
+    const onlyLineTwo = { '2': { confirm_association: true } };
+
+    it('drops a collective choice on the changed line only, when the confirmation is refused', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, associations(false, false)))
+            .mockResolvedValueOnce(response(200, associations(true, false)))
+            .mockResolvedValueOnce(
+                response(409, {
+                    message: 'A situação mudou.',
+                    preview: associations(true, true),
+                }),
+            )
+            .mockResolvedValueOnce(
+                response(200, associations(false, true, true)),
+            );
+        const wrapper = await associateAll();
+
         await wrapper
             .find('[data-test="student-list-confirm"]')
             .trigger('click');
         await flushPromises();
 
-        expect(JSON.parse(fetchMock.mock.calls[3][1].body).decisions).toEqual(
-            {},
-        );
+        expect(sentDecisions(3)).toEqual(onlyLineTwo);
         expect(
             wrapper.find('[data-test="student-list-notice"]').text(),
         ).toContain('A situação mudou.');
         expect(
             wrapper.find('[data-test="student-list-redecide"]').text(),
-        ).toContain('linha 2');
-        expect(
-            wrapper.find('[data-test="student-list-associate-all"]').exists(),
-        ).toBe(false);
+        ).toContain('a linha 3');
         expect(wrapper.find('[data-test="student-list-confirm"]').text()).toBe(
-            'Inscrever 0',
+            'Inscrever 1',
         );
+    });
+
+    it('drops a collective choice when the line changed before the collective preview came back', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, associations(false, false)))
+            .mockResolvedValueOnce(response(200, associations(true, true)))
+            .mockResolvedValueOnce(
+                response(200, associations(false, true, true)),
+            );
+        const wrapper = await associateAll();
+
+        expect(sentDecisions(2)).toEqual(onlyLineTwo);
+        expect(
+            wrapper.find('[data-test="student-list-redecide"]').text(),
+        ).toContain('a linha 3');
+        expect(wrapper.find('[data-test="student-list-confirm"]').text()).toBe(
+            'Inscrever 1',
+        );
+    });
+
+    it('does not allow confirming a preview computed with dropped choices if it cannot be read again', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, associations(false, false)))
+            .mockResolvedValueOnce(response(200, associations(true, true)))
+            .mockResolvedValueOnce(response(429, { message: 'Too Many' }));
+        const wrapper = await associateAll();
+
+        expect(
+            wrapper
+                .find('[data-test="student-list-confirm"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+        expect(
+            wrapper.find('[data-test="student-list-failure"]').exists(),
+        ).toBe(true);
     });
 
     it('re-previews with the teacher decision on a possible duplicate', async () => {
