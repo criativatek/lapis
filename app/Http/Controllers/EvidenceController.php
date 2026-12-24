@@ -205,7 +205,8 @@ class EvidenceController extends Controller
 
         $targets = $validated['enrollment_ids'] === [] ? [null] : $validated['enrollment_ids'];
 
-        [$submissionState, $submissionKey] = $this->claimSubmission($validated['submission_key'] ?? null);
+        $fingerprint = $this->submissionFingerprint($class, $validated);
+        [$submissionState, $submissionKey] = $this->claimSubmission($validated['submission_key'] ?? null, $fingerprint);
 
         if ($submissionState === 'done') {
             // O mesmo pedido outra vez, e o primeiro já gravou: não se cria nada nem se repete o aviso.
@@ -270,7 +271,7 @@ class EvidenceController extends Controller
         }
 
         // Só agora, depois do commit, a chave passa a «concluída».
-        $this->completeSubmission($submissionKey, $createdUlids);
+        $this->completeSubmission($submissionKey, $fingerprint, $createdUlids);
 
         // Um evento por pedido, nunca um por aluno: o grelha multi-aluno é um
         // atalho de autoria, não vários registos partilhados — os ids das
@@ -361,9 +362,14 @@ class EvidenceController extends Controller
      * - `none`: o pedido não trouxe chave (uma página antiga grava como antes).
      * Por utilizador: a chave de um não colide com a de outro.
      *
+     * A mesma chave com OUTRO conteúdo não é o mesmo pedido: a resposta do primeiro perdeu-se e o
+     * professor alterou o formulário antes de voltar a guardar. Responder «já guardado» limpava o
+     * formulário e perdia o que ele acrescentou. Grava-se como uma submissão própria (um eventual
+     * duplicado vê-se na lista e elimina-se; um registo perdido não se vê).
+     *
      * @return array{0: 'new'|'pending'|'done'|'none', 1: string|null}
      */
-    protected function claimSubmission(?string $key): array
+    protected function claimSubmission(?string $key, string $fingerprint): array
     {
         if ($key === null || $key === '') {
             return ['none', null];
@@ -371,22 +377,51 @@ class EvidenceController extends Controller
 
         $cacheKey = 'records.submission.'.$this->user()->getKey().'.'.$key;
 
-        if (Cache::add($cacheKey, ['state' => 'pending'], now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
+        $pending = ['state' => 'pending', 'fingerprint' => $fingerprint];
+
+        if (Cache::add($cacheKey, $pending, now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
             return ['new', $cacheKey];
         }
 
         $stored = Cache::get($cacheKey);
 
+        if (is_array($stored) && isset($stored['fingerprint']) && $stored['fingerprint'] !== $fingerprint) {
+            $cacheKey .= '.'.$fingerprint;
+
+            if (Cache::add($cacheKey, $pending, now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
+                return ['new', $cacheKey];
+            }
+
+            $stored = Cache::get($cacheKey);
+        }
+
         return [is_array($stored) && ($stored['state'] ?? null) === 'done' ? 'done' : 'pending', $cacheKey];
+    }
+
+    /**
+     * O que a submissão grava, sem a chave. A ordem em que os alunos foram assinalados não conta.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function submissionFingerprint(SchoolClass $class, array $validated): string
+    {
+        unset($validated['submission_key']);
+
+        $enrollmentIds = array_map('intval', $validated['enrollment_ids']);
+        sort($enrollmentIds);
+        $validated['enrollment_ids'] = $enrollmentIds;
+        ksort($validated);
+
+        return sha1($class->id.'|'.json_encode($validated));
     }
 
     /**
      * @param  list<string>  $recordUlids
      */
-    protected function completeSubmission(?string $cacheKey, array $recordUlids): void
+    protected function completeSubmission(?string $cacheKey, string $fingerprint, array $recordUlids): void
     {
         if ($cacheKey !== null) {
-            Cache::put($cacheKey, ['state' => 'done', 'records' => $recordUlids], now()->addMinutes(self::SUBMISSION_MINUTES));
+            Cache::put($cacheKey, ['state' => 'done', 'fingerprint' => $fingerprint, 'records' => $recordUlids], now()->addMinutes(self::SUBMISSION_MINUTES));
         }
     }
 
