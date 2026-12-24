@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\ProtectedImportSnapshot;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -17,6 +18,11 @@ use Illuminate\Support\Carbon;
  * data itself. After confirmation the restored records live where records
  * of that kind always live; this row remains as provenance: which backup,
  * requested by whom, confirmed by whom and when.
+ *
+ * `canonical_snapshot` is the one exception, and it is temporary: the parsed
+ * backup the preview and the restore work from. Encrypted at rest, and erased
+ * the moment the session becomes final (imported, failed, cancelled) or its
+ * window passes — see ProtectedImportSnapshot and PruneDataImports.
  *
  * `organization_id` is not fillable: stamped from the resolved tenant,
  * never accepted from a request.
@@ -70,7 +76,8 @@ class DataImport extends Model
             'status' => DataImportStatus::class,
             'source_generated_at' => 'datetime',
             'source_organization' => 'array',
-            'canonical_snapshot' => 'array',
+            // Encrypted at rest, and gone once the session ends (ProtectedImportSnapshot).
+            'canonical_snapshot' => ProtectedImportSnapshot::class,
             'summary' => 'array',
             'confirmed_at' => 'datetime',
             'expires_at' => 'datetime',
