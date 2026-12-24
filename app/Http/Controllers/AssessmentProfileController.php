@@ -15,6 +15,7 @@ use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\ArchiveAssessmentProfile;
 use App\Services\Assessment\ProfileBuilder;
@@ -28,6 +29,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -73,7 +75,7 @@ class AssessmentProfileController extends Controller
         ]);
     }
 
-    public function create(): Response
+    public function create(Request $request): Response
     {
         Gate::authorize('create', AssessmentProfile::class);
 
@@ -83,6 +85,8 @@ class AssessmentProfileController extends Controller
             // mexer fica com ela. Não é obrigação — é o que evita a pauta só
             // com percentagens de quem criou o perfil sem reparar na escala.
             'defaultScaleId' => $this->defaultScaleId(),
+            // A turma a partir da qual se abriu o formulário (?class=), ou null.
+            'classContext' => $this->classContext($request),
             // "Precisa de ajuda?" (A2, Onboarding & Help) — critérios, domínios
             // e pesos are the one place in this flow a first-time teacher is
             // most likely to get stuck, per the brief's own explicit choice.
@@ -91,6 +95,38 @@ class AssessmentProfileController extends Controller
                 ->values()
                 ->all(),
         ]);
+    }
+
+    /**
+     * A disciplina da turma a partir da qual se abriu «Novo perfil», para o
+     * formulário a pré-preencher (DT-17, O1). Só uma turma da escola, desta
+     * organização e que o professor veja; qualquer outro valor é ignorado, sem
+     * erro, porque é uma sugestão e não um pedido. Uma turma tem uma só
+     * disciplina, por isso o contexto é inequívoco.
+     *
+     * @return array{class_label: string, subject_id: int}|null
+     */
+    protected function classContext(Request $request): ?array
+    {
+        $ulid = $request->query('class');
+
+        $validator = Validator::make(['class' => $ulid], [
+            'class' => ['bail', 'required', 'string', new BelongsToCurrentOrganization(SchoolClass::class, 'ulid')],
+        ]);
+
+        if ($validator->fails()) {
+            return null;
+        }
+
+        $class = SchoolClass::query()->inSchool()->where('ulid', $ulid)->first();
+
+        if ($class === null) {
+            return null;
+        }
+
+        return Gate::allows('view', $class)
+            ? ['class_label' => $class->label, 'subject_id' => (int) $class->subject_id]
+            : null;
     }
 
     public function store(AssessmentProfileRequest $request): RedirectResponse
