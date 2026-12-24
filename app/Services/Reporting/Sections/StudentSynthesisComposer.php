@@ -47,7 +47,7 @@ class StudentSynthesisComposer implements SectionComposer
 
         if (! is_array($student)) {
             return ComposedSection::of(
-                Absence::noData('os resultados deste aluno'),
+                Absence::noData('os resultados deste aluno', $context->periodWindow()),
                 [ContentSource::Results],
             );
         }
@@ -57,7 +57,7 @@ class StudentSynthesisComposer implements SectionComposer
         if ($value === null) {
             return ComposedSection::of(
                 Phrase::body([
-                    'Não existem resultados apurados para este aluno no período analisado.',
+                    'Não existem resultados apurados para este aluno no '.$context->periodWindow().'.',
                     'A ausência de resultado não corresponde a um resultado negativo: significa que não existe informação suficiente para o apurar.',
                 ]),
                 [ContentSource::Results],
@@ -94,7 +94,7 @@ class StudentSynthesisComposer implements SectionComposer
         $label = $context->fact('primary.label');
 
         return Phrase::sentence(
-            'No período analisado, a',
+            'No '.$context->periodWindow().', a',
             is_string($label) ? $label : 'Média Ponderada',
             'foi de',
             $value,

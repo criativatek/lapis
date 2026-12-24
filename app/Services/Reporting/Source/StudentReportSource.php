@@ -104,7 +104,7 @@ class StudentReportSource extends ClassReportSource
         $exceptions = $this->exceptions->forReport($author, array_values($measures->modelKeys()), [(int) $report->enrollment_id], $from, $to, (bool) $report->option('exception_notes', false));
 
         // Quem escreveu pode já não lecionar a turma: então diz-se que não lê, não que não há.
-        $teaches = SchoolClass::query()->taughtBy($author)->whereKey($report->class_id)->exists();
+        $teaches = SchoolClass::query()->inSchool()->taughtBy($author)->whereKey($report->class_id)->exists();
 
         return array_values($measures->map(fn (Intervention $measure): array => [
             'exceptions_withheld' => ! $teaches,

@@ -549,7 +549,9 @@ class IntuitivoXlsxParser implements CorrectionGridParser
         // («GRUPO V (Máximo: 24.00)- Expressão escrita»). Exactly ONE token is
         // accepted wherever it sits; two would be two statements of the cotação
         // and nothing here chooses between them.
-        $token = '/\s*\(\s*Máximo\s*:\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*/u';
+        // «Máximo», «máximo», «MÁXIMO», «Maximo»: the same word, however the
+        // export (or whoever retouched it) spelt it.
+        $token = '/\s*\(\s*m[aá]ximo\s*:\s*([0-9]+(?:[.,][0-9]+)?)\s*\)\s*/iu';
 
         if (preg_match_all($token, $header, $matches) === 1) {
             $label = trim((string) preg_replace('/\s{2,}/u', ' ', (string) preg_replace($token, ' ', $header, 1)));

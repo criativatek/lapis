@@ -45,7 +45,7 @@ class StudentRecordsComposer implements SectionComposer
 
         if ($recordTotal === 0 && $interventionTotal === 0 && $classWide === 0) {
             return ComposedSection::of(
-                Phrase::body([Absence::noRecords(), Absence::noInterventions()]),
+                Phrase::body([Absence::noRecords(window: $context->annualWindow()), Absence::noInterventions($context->annualWindow())]),
                 [ContentSource::Records, ContentSource::Interventions],
             );
         }
@@ -56,13 +56,13 @@ class StudentRecordsComposer implements SectionComposer
             Phrase::body([
                 Phrase::paragraph([
                     $recordTotal === 0
-                        ? Absence::noRecords()
-                        : Phrase::sentence('No período analisado foram registados', Phrase::records($recordTotal)),
+                        ? Absence::noRecords(window: $context->annualWindow())
+                        : Phrase::sentence('No '.$context->annualWindow().' foram registados', Phrase::records($recordTotal)),
                     $this->kindsSentence($kinds),
                     $this->homeworkSentence($records),
                 ]),
                 Phrase::paragraph([
-                    $this->interventionSentence($interventionTotal, $classWide),
+                    $this->interventionSentence($interventionTotal, $classWide, $context->annualWindow()),
                     $this->highlightedLines($interventions),
                 ]),
             ]),
@@ -110,10 +110,10 @@ class StudentRecordsComposer implements SectionComposer
         );
     }
 
-    protected function interventionSentence(int $total, int $classWide): ?string
+    protected function interventionSentence(int $total, int $classWide, string $window): ?string
     {
         if ($total === 0 && $classWide === 0) {
-            return Absence::noInterventions();
+            return Absence::noInterventions($window);
         }
 
         $parts = [];

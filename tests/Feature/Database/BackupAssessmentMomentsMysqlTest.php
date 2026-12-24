@@ -29,6 +29,7 @@ use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\BuildsAssessmentMomentBackups;
 use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\Concerns\WithoutLegacyConversionOnRestore;
 use Tests\TestCase;
@@ -61,6 +62,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
 {
     use BuildsAssessmentMomentBackups;
     use ConnectsToMysqlServer;
+    use KeepsScratchSchemaCurrent;
     use SubscribesOrganizations;
     use WithoutLegacyConversionOnRestore;
 
@@ -499,7 +501,9 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     {
         $schema = $this->scratch()->getSchemaBuilder();
 
-        $ready = $schema->hasTable('assessment_moments')
+        // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se, mesmo que as tabelas existam.
+        $ready = $this->scratchSchemaIsCurrent($this->scratch())
+            && $schema->hasTable('assessment_moments')
             && $schema->hasColumn('assessment_moments', 'confirmed_by')
             && $schema->hasColumn('assessment_moments', 'annulled_at')
             && $schema->hasColumn('assessment_moments', 'synthesis')
@@ -515,7 +519,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
             return;
         }
 
-        $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => self::CONNECTION, '--force' => true]), Artisan::output());
+        $this->freshenScratchSchema(self::CONNECTION, 'RECTIFICATION_MYSQL_SCRATCH');
         $this->seed(ReferenceDataSeeder::class);
     }
 }

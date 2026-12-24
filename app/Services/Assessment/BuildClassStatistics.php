@@ -1974,6 +1974,12 @@ class BuildClassStatistics
                 'evolution_average' => $this->mean($changes),
                 'students_with_result' => count($period),
                 'students_without_result' => $covered - count($period),
+                // QUANTOS ALUNOS ENTRAM NA MÉDIA ACUMULADA DESTE DOMÍNIO — sobre as MESMAS linhas que a
+                // média (`$rows`, a progressão completa, H1: quem já não frequenta mas tem evidência
+                // conta). Só uma contagem do que a média já usa: nenhuma fórmula, nenhum valor muda.
+                // Serve a quem cita a média acumulada e tem de dizer de quantos alunos ela é
+                // (com resultado = isto; sem resultado = `$covered` − isto).
+                'accumulated_students_with_result' => count($accumulated),
                 'partial_coverage_count' => $partial,
                 // Success within this domain — «5 de 6» — so a teacher can see
                 // which domain is carrying the class and which is holding it

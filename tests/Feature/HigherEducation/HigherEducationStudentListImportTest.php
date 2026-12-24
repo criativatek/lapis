@@ -1,0 +1,360 @@
+<?php
+
+namespace Tests\Feature\HigherEducation;
+
+use App\Models\AcademicYear;
+use App\Models\Enrollment;
+use App\Models\Student;
+use App\Models\StudentIdentity;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
+use Tests\TestCase;
+
+/**
+ * Importar estudantes por colar uma lista, pelo percurso HTTP que o docente usa.
+ * Todos os nomes e números são fictícios.
+ */
+class HigherEducationStudentListImportTest extends TestCase
+{
+    use BuildsHigherEducationUnits;
+    use RefreshDatabase;
+
+    private function numberedList(int $count, int $from = 1): string
+    {
+        $lines = ["Número\tNome"];
+        for ($index = $from; $index < $from + $count; $index++) {
+            $lines[] = sprintf("A%04d\tEstudante Lista %d", $index, $index);
+        }
+
+        return implode("\n", $lines);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function preview(string $text, array $extra = [], ?string $classUlid = null): TestResponse
+    {
+        return $this->heAct()->postJson('/superior/unidades/'.($classUlid ?? $this->heClass->ulid).'/estudantes/lista/pre-visualizar', ['text' => $text] + $extra);
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function confirm(string $text, string $fingerprint, ?string $operation = null, array $extra = [], ?string $classUlid = null): TestResponse
+    {
+        return $this->heAct()->postJson('/superior/unidades/'.($classUlid ?? $this->heClass->ulid).'/estudantes/lista', [
+            'text' => $text, 'operation' => $operation ?? (string) Str::ulid(), 'fingerprint' => $fingerprint,
+        ] + $extra);
+    }
+
+    /** Pré-visualiza e confirma, como faz o ecrã. */
+    private function previewAndConfirm(string $text, array $extra = [], ?string $classUlid = null): TestResponse
+    {
+        $fingerprint = $this->preview($text, $extra, $classUlid)->assertOk()->json('fingerprint');
+
+        return $this->confirm($text, $fingerprint, null, $extra, $classUlid);
+    }
+
+    /** @return array{students: int, identities: int, enrollments: int} */
+    private function counts(): array
+    {
+        return $this->inTenant($this->heOrganization, fn () => [
+            'students' => Student::query()->count(),
+            'identities' => StudentIdentity::query()->count(),
+            'enrollments' => Enrollment::query()->count(),
+        ]);
+    }
+
+    private function secondUnit(string $institution, string $yearLabel = '2027/2028 Fictício'): string
+    {
+        $this->heAct()->post('/superior/anos', ['label' => $yearLabel, 'starts_on' => '2027-09-01', 'ends_on' => '2028-07-31', 'institution_name' => $institution])->assertSessionHasNoErrors();
+        $year = $this->inTenant($this->heOrganization, fn () => AcademicYear::query()->where('label', $yearLabel)->firstOrFail());
+        $this->heAct()->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Outra Unidade '.$yearLabel, 'code' => 'UX'.random_int(10, 99), 'label' => 'Turma B'])->assertSessionHasNoErrors();
+
+        return $this->inTenant($this->heOrganization, fn () => $year->classes()->sole()->ulid);
+    }
+
+    /** @return array<string, array{int}> */
+    public static function listSizes(): array
+    {
+        return ['10' => [10], '30' => [30], '60' => [60], '100' => [100], '200' => [200]];
+    }
+
+    #[Test]
+    #[DataProvider('listSizes')]
+    public function the_preview_writes_nothing_and_shows_every_row(int $size): void
+    {
+        $this->higherUnit(0);
+        $before = $this->counts();
+        $text = $this->numberedList($size);
+
+        $response = $this->preview($text)->assertOk();
+
+        $response->assertJsonPath('to_enroll_count', $size)->assertJsonPath('can_confirm', true)->assertJsonPath('columns.requires_confirmation', false);
+        $this->assertCount($size, $response->json('rows'));
+        $this->assertSame($before, $this->counts());
+        $this->assertStringNotContainsString('Estudante Lista', json_encode(session()->all()));
+    }
+
+    #[Test]
+    #[DataProvider('listSizes')]
+    public function confirming_enrolls_everyone_and_reimporting_gives_zero(int $size): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList($size);
+
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('enrolled', $size)->assertJsonPath('created', $size)->assertJsonPath('already_applied', false);
+        $this->assertSame($size, $this->counts()['enrollments']);
+
+        $again = $this->preview($text)->assertOk();
+        $again->assertJsonPath('to_enroll_count', 0)->assertJsonPath('counts_by_category.already_enrolled', $size);
+        $this->confirm($text, $again->json('fingerprint'))->assertOk()->assertJsonPath('enrolled', 0);
+        $this->assertSame($size, $this->counts()['enrollments']);
+    }
+
+    #[Test]
+    public function alphanumeric_numbers_and_leading_zeros_are_kept_and_emails_are_never_used(): void
+    {
+        $this->higherUnit(0);
+        $text = implode("\n", [
+            "Número\tNome\tEmail",
+            "00456\tIvo Zero Inicial\tivo@exemplo.test",
+            "B12-x\tJoana Alfanumérica\tjoana@exemplo.test",
+            "A0001\tana.fake@exemplo.test\t",
+            "joao@exemplo.test\tJoão Número Errado\t",
+        ]);
+
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('enrolled', 2);
+
+        // O nome é cifrado: a ordem da base de dados não é a alfabética (no MySQL da CI veio ao contrário).
+        $numbers = $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->get()->pluck('school_number', 'display_name')->all());
+        ksort($numbers);
+        $this->assertSame(['Ivo Zero Inicial' => '00456', 'Joana Alfanumérica' => 'B12-x'], $numbers);
+    }
+
+    #[Test]
+    public function a_conflict_never_creates_a_record(): void
+    {
+        $this->higherUnit(0);
+        $text = "Número\tNome\nC001\tEstudante Um\nC001\tEstudante Dois\nC002\tEstudante Três";
+
+        $preview = $this->preview($text)->assertOk();
+        $preview->assertJsonPath('counts_by_category.conflict', 2)->assertJsonPath('to_enroll_count', 1);
+        $this->confirm($text, $preview->json('fingerprint'))->assertOk()->assertJsonPath('enrolled', 1);
+
+        $names = $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->get()->pluck('display_name')->all());
+        $this->assertSame(['Estudante Três'], $names);
+    }
+
+    #[Test]
+    public function an_existing_record_is_associated_only_within_the_same_institution_and_only_with_confirmation(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nM001\tMaria Associada")->assertOk();
+        $original = $this->inTenant($this->heOrganization, fn () => Student::query()->sole()->id);
+
+        $otherUnit = $this->secondUnit('INSTITUICAO ficticia ');
+        $text = "Número\tNome\nM001\tMaria Associada";
+        $preview = $this->preview($text, [], $otherUnit)->assertOk();
+        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.action', 'pending_decision')->assertJsonPath('to_enroll_count', 0);
+
+        $decisions = ['decisions' => [2 => ['confirm_association' => true]]];
+        $decided = $this->preview($text, $decisions, $otherUnit)->assertOk();
+        $decided->assertJsonPath('rows.0.action', 'associate_existing')->assertJsonPath('to_enroll_count', 1);
+        $this->confirm($text, $decided->json('fingerprint'), null, $decisions, $otherUnit)->assertOk()->assertJsonPath('associated', 1)->assertJsonPath('created', 0);
+
+        $this->assertSame(1, $this->inTenant($this->heOrganization, fn () => Student::query()->count()));
+        $this->assertSame(2, $this->counts()['enrollments']);
+        $this->assertSame($original, $this->inTenant($this->heOrganization, fn () => Enrollment::query()->latest('id')->firstOrFail()->student_id));
+    }
+
+    #[Test]
+    public function records_are_never_offered_across_institutions_or_from_a_school(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nM001\tMaria Noutra Instituição")->assertOk();
+        $otherInstitution = $this->secondUnit('Outra Instituição Fictícia');
+
+        $preview = $this->preview("Número\tNome\nM001\tMaria Noutra Instituição", [], $otherInstitution)->assertOk();
+        $preview->assertJsonPath('rows.0.category', 'new')->assertJsonPath('rows.0.action', 'create_student');
+
+        // Ficha da escola com os mesmos dados: também nunca aparece.
+        $school = $this->makeClass($this->heOrganization, 'Turma Escolar Fictícia', [$this->heTeacher->id => 'owner']);
+        $this->enrolled($this->heOrganization, $school, 'Silvia Escolar');
+        $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->where('display_name_index', '!=', null)->get());
+        $this->preview("Número\tNome\nS001\tSilvia Escolar")->assertOk()->assertJsonPath('rows.0.category', 'new');
+    }
+
+    #[Test]
+    public function the_same_operation_never_duplicates(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(12);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+        $operation = (string) Str::ulid();
+
+        $this->confirm($text, $fingerprint, $operation)->assertOk()->assertJsonPath('enrolled', 12)->assertJsonPath('already_applied', false);
+        $this->confirm($text, $fingerprint, $operation)->assertOk()->assertJsonPath('enrolled', 12)->assertJsonPath('already_applied', true);
+
+        $this->assertSame(12, $this->counts()['enrollments']);
+        $this->assertSame(12, $this->counts()['students']);
+    }
+
+    #[Test]
+    public function the_server_reclassifies_and_refuses_when_the_state_changed_since_the_preview(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(5);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+
+        // Outra janela inscreve um dos estudantes da lista.
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Estudante Lista 3', 'number' => 'A0003'])->assertSessionHasNoErrors();
+        $before = $this->counts();
+
+        $response = $this->confirm($text, $fingerprint)->assertStatus(409);
+
+        $response->assertJsonPath('preview.to_enroll_count', 4)->assertJsonPath('preview.counts_by_category.already_enrolled', 1);
+        $this->assertStringContainsString('mudou', $response->json('message'));
+        $this->assertSame($before, $this->counts());
+
+        // Com a pré-visualização atualizada, confirma.
+        $this->confirm($text, $response->json('preview.fingerprint'))->assertOk()->assertJsonPath('enrolled', 4);
+    }
+
+    #[Test]
+    public function a_forged_fingerprint_enrolls_nothing(): void
+    {
+        $this->higherUnit(0);
+        $before = $this->counts();
+
+        $this->confirm($this->numberedList(3), str_repeat('a', 64))->assertStatus(409);
+        $this->assertSame($before, $this->counts());
+    }
+
+    #[Test]
+    public function a_list_without_a_header_needs_confirmed_columns_before_it_can_be_confirmed(): void
+    {
+        $this->higherUnit(0);
+        $text = "Rui Sem Titulo\tC789\nSofia Sem Titulo\t000321";
+        $preview = $this->preview($text)->assertOk();
+        $preview->assertJsonPath('columns.requires_confirmation', true)->assertJsonPath('can_confirm', false);
+
+        $this->confirm($text, $preview->json('fingerprint'))->assertUnprocessable()->assertJsonValidationErrors('text');
+        $this->assertSame(0, $this->counts()['enrollments']);
+
+        $roles = ['column_roles' => ['name', 'number'], 'first_row_is_header' => false];
+        $confirmed = $this->preview($text, $roles)->assertOk()->assertJsonPath('can_confirm', true)->assertJsonPath('rows.1.number', '000321');
+        $this->confirm($text, $confirmed->json('fingerprint'), null, $roles)->assertOk()->assertJsonPath('enrolled', 2);
+
+        $this->preview($text, ['column_roles' => ['name', 'name']])->assertUnprocessable()->assertJsonValidationErrors('text');
+    }
+
+    #[Test]
+    public function a_possible_duplicate_waits_for_the_teachers_decision(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nD001\tDuarte Repetido")->assertOk();
+        $text = "Número\tNome\n\tDuarte Repetido";
+
+        $preview = $this->preview($text)->assertOk();
+        $preview->assertJsonPath('rows.0.action', 'pending_decision')->assertJsonPath('pending_decision_count', 1)->assertJsonPath('to_enroll_count', 0);
+
+        $decisions = ['decisions' => [2 => ['is_other_person' => true]]];
+        $decided = $this->preview($text, $decisions)->assertOk();
+        $this->confirm($text, $decided->json('fingerprint'), null, $decisions)->assertOk()->assertJsonPath('created', 1);
+        $this->assertSame(2, $this->counts()['enrollments']);
+    }
+
+    #[Test]
+    public function more_than_five_hundred_rows_are_refused_with_a_clear_message(): void
+    {
+        $this->higherUnit(0);
+
+        $this->preview($this->numberedList(500))->assertOk()->assertJsonPath('to_enroll_count', 500);
+        $response = $this->preview($this->numberedList(501))->assertUnprocessable()->assertJsonValidationErrors('text');
+        $this->assertStringContainsString('500', $response->json('errors.text.0'));
+        $this->confirm($this->numberedList(501), str_repeat('a', 64))->assertUnprocessable();
+        $this->assertSame(0, $this->counts()['enrollments']);
+    }
+
+    #[Test]
+    public function the_request_is_validated_in_portuguese(): void
+    {
+        $this->higherUnit(0);
+
+        $this->preview('')->assertUnprocessable()->assertJsonValidationErrors('text');
+        $this->confirm($this->numberedList(2), 'curto', 'não-é-ulid')->assertUnprocessable()->assertJsonValidationErrors(['operation', 'fingerprint']);
+        $this->preview($this->numberedList(2), ['column_roles' => ['name', 'segredo']])->assertUnprocessable()->assertJsonValidationErrors('column_roles.1');
+    }
+
+    #[Test]
+    public function only_the_teacher_of_a_higher_education_unit_of_the_organization_may_import(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(2);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+
+        // Membro da mesma organização que não leciona a unidade.
+        $outsider = User::factory()->create(['name' => 'Docente Exterior Fictício']);
+        $this->heOrganization->members()->attach($outsider, ['joined_at' => now()]);
+        $base = "/superior/unidades/{$this->heClass->ulid}/estudantes/lista";
+        $this->actAs($outsider, $this->heOrganization)->postJson("{$base}/pre-visualizar", ['text' => $text])->assertForbidden();
+        $this->actAs($outsider, $this->heOrganization)->postJson($base, ['text' => $text, 'operation' => (string) Str::ulid(), 'fingerprint' => $fingerprint])->assertForbidden();
+
+        // Docente de outra organização: a unidade nem existe para ele.
+        [$stranger, $otherOrganization] = $this->personalAccount('Docente Outra Organização');
+        $this->actAs($stranger, $otherOrganization)->postJson("{$base}/pre-visualizar", ['text' => $text])->assertNotFound();
+        $this->actAs($stranger, $otherOrganization)->postJson($base, ['text' => $text, 'operation' => (string) Str::ulid(), 'fingerprint' => $fingerprint])->assertNotFound();
+
+        // Turma da escola: 404.
+        $school = $this->makeClass($this->heOrganization, 'Turma Escolar Fictícia', [$this->heTeacher->id => 'owner']);
+        $this->preview($text, [], $school->ulid)->assertNotFound();
+        $this->confirm($text, $fingerprint, null, [], $school->ulid)->assertNotFound();
+
+        $this->assertSame(0, $this->counts()['enrollments']);
+    }
+
+    #[Test]
+    public function timings_for_two_hundred_rows(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(200);
+
+        $start = microtime(true);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+        $previewMilliseconds = (microtime(true) - $start) * 1000;
+        $start = microtime(true);
+        $this->confirm($text, $fingerprint)->assertOk()->assertJsonPath('enrolled', 200);
+        $confirmMilliseconds = (microtime(true) - $start) * 1000;
+
+        fwrite(STDERR, sprintf("\n[tempos 200 linhas, SQLite] pré-visualização %.0f ms; confirmação %.0f ms\n", $previewMilliseconds, $confirmMilliseconds));
+        $this->assertLessThan(30_000, $confirmMilliseconds);
+    }
+
+    /**
+     * Ensaio do piloto: na 2.ª UC, os mesmos 60 estudantes já têm ficha e cada decisão da docente
+     * pede de novo a pré-visualização. Com 30/min a 30.ª decisão dava 429 e a lista não se inscrevia.
+     */
+    #[Test]
+    public function sixty_one_previews_in_a_minute_are_allowed_and_the_confirmation_still_goes_through_on_its_own_limit(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(3);
+
+        for ($request = 1; $request <= 61; $request++) {
+            $this->preview($text)->assertOk();
+        }
+
+        // E a confirmação, a seguir, passa: tem o seu próprio contador (as pré-visualizações não o gastam).
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('enrolled', 3);
+
+        $middleware = fn (string $name): array => app('router')->getRoutes()->getByName($name)?->gatherMiddleware() ?? [];
+        $this->assertContains('throttle:120,1,he-list-preview', $middleware('higher-education.students.import.preview'));
+        $this->assertContains('throttle:30,1,he-list-confirm', $middleware('higher-education.students.import.confirm'));
+    }
+}

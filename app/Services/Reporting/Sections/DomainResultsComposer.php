@@ -40,7 +40,7 @@ class DomainResultsComposer implements SectionComposer
 
         if ($domains === []) {
             return ComposedSection::of(
-                Absence::noData('os resultados por domínio'),
+                Absence::noData('os resultados por domínio', $context->periodWindow()),
                 [ContentSource::Statistics],
             );
         }
@@ -50,7 +50,7 @@ class DomainResultsComposer implements SectionComposer
 
         if ($withValue === []) {
             return ComposedSection::of(
-                Absence::noData('os resultados por domínio'),
+                Absence::noData('os resultados por domínio', $context->periodWindow()),
                 [ContentSource::Statistics],
                 ['domains' => $rows],
             );
@@ -66,6 +66,7 @@ class DomainResultsComposer implements SectionComposer
                     $this->successSentence($withValue),
                 ]),
                 $this->coverageSentence($rows),
+                $this->unknownCoverageSentence($rows),
                 // «Esta análise por domínio não inclui N alunos...» (req 3) —
                 // a análise por domínio é sempre `AttendingOnly`
                 // (`BuildClassStatistics::domainStatistics()`), qualquer que
@@ -102,8 +103,11 @@ class DomainResultsComposer implements SectionComposer
                 'value' => $value,
                 'period_average' => $domain['period_average'] ?? null,
                 'accumulated_average' => $domain['accumulated_average'] ?? null,
-                'students_with_result' => (int) ($domain['students_with_result'] ?? 0),
-                'students_without_result' => (int) ($domain['students_without_result'] ?? 0),
+                // null quando a contagem não se pode determinar com rigor (um momento antigo, ver
+                // ClassReportSource::domainCoverageOnPrimaryScope): «n/d», nunca um zero inventado.
+                'students_with_result' => ($domain['coverage_unknown'] ?? false) === true ? null : (int) ($domain['students_with_result'] ?? 0),
+                'students_without_result' => ($domain['coverage_unknown'] ?? false) === true ? null : (int) ($domain['students_without_result'] ?? 0),
+                'coverage_unknown' => ($domain['coverage_unknown'] ?? false) === true,
                 'succeeded' => (int) ($domain['succeeded'] ?? 0),
                 'placed' => (int) ($domain['placed'] ?? 0),
                 'success_rate' => $domain['success_rate'] ?? null,
@@ -223,6 +227,25 @@ class DomainResultsComposer implements SectionComposer
     }
 
     /**
+     * Domínios cuja contagem «sem resultado» não se pode determinar com rigor (um momento congelado
+     * antes da contagem existir, com alunos que saíram e têm evidência): diz-se porquê, sem inventar.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    protected function unknownCoverageSentence(array $rows): ?string
+    {
+        $unknown = array_values(array_filter($rows, fn (array $row): bool => ($row['coverage_unknown'] ?? false) === true));
+
+        if ($unknown === []) {
+            return null;
+        }
+
+        return 'Em '.Phrase::items(array_map(fn (array $row): string => '«'.$row['label'].'»', $unknown))
+            .', o número de alunos sem resultado não se pode indicar com rigor (n/d): a média inclui alunos que já não frequentam a turma, '
+            .'e o registo deste momento não guarda quantos entraram nela.';
+    }
+
+    /**
      * Domains where part of the class has no result at all.
      *
      * Said as a count of students without evidence, never as a low average: a
@@ -232,7 +255,7 @@ class DomainResultsComposer implements SectionComposer
      */
     protected function coverageSentence(array $rows): ?string
     {
-        $gaps = array_values(array_filter($rows, fn (array $row) => $row['students_without_result'] > 0));
+        $gaps = array_values(array_filter($rows, fn (array $row) => ($row['students_without_result'] ?? 0) > 0));
 
         if ($gaps === []) {
             return null;

@@ -16,14 +16,17 @@ use App\Support\Assessment\ClassificationDecisionException;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\TestCase;
 
 /**
@@ -54,6 +57,7 @@ use Tests\TestCase;
 class RectifyClassificationMysqlTest extends TestCase
 {
     use ConnectsToMysqlServer;
+    use KeepsScratchSchemaCurrent;
 
     private const DATABASE = 'lapis_rectification_service_scratch';
 
@@ -443,19 +447,42 @@ PHP);
      * reused. A run that died halfway leaves no demo class behind, and the next
      * one starts the world again from an empty database rather than patching it.
      */
+    /**
+     * Um mundo semeado noutro ambiente (outra APP_KEY) tem os nomes cifrados com outra chave: ler um
+     * dava «The MAC is invalid». Só se reutiliza o que esta chave consegue decifrar.
+     */
+    private function seededWithThisKey(): bool
+    {
+        $cipher = $this->scratch()->table('student_identities')->value('display_name');
+
+        if (! is_string($cipher)) {
+            return false;
+        }
+
+        try {
+            Crypt::decryptString($cipher);
+
+            return true;
+        } catch (DecryptException) {
+            return false;
+        }
+    }
+
     private function ensureWorld(): void
     {
         $schema = $this->scratch()->getSchemaBuilder();
 
-        $seeded = $schema->hasTable('classes')
+        $seeded = $this->scratchSchemaIsCurrent($this->scratch())
+            && $schema->hasTable('classes')
             && $schema->hasColumn('classifications', 'rectified_at')
-            && $this->scratch()->table('classes')->where('label', '7.º A')->exists();
+            && $this->scratch()->table('classes')->where('label', '7.º A')->exists()
+            && $this->seededWithThisKey();
 
         if ($seeded) {
             return;
         }
 
-        $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => self::CONNECTION, '--force' => true]), Artisan::output());
+        $this->freshenScratchSchema(self::CONNECTION, 'RECTIFICATION_MYSQL_SCRATCH');
 
         // What `RefreshDatabase` + `$seed` give every other test: the reference
         // data (plans, system scales), then the teacher and her demo class.
