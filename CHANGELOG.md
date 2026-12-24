@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.0] — 2026-12-24
+
+> **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
+> e sem mudança de permissões.
+
+### Acrescentado
+- **«Exportar os meus dados» → Excel:** uma folha por unidade curricular do Ensino Superior que o exportador leciona,
+  com a mesma pauta do Excel da unidade. O Resumo indica quantas unidades curriculares foram incluídas.
+- A folha sai **mesmo depois de o acesso ao módulo terminar** (expirado ou revogado). A área do Ensino Superior fecha,
+  mas a pauta legível continua exportável com os dados, como já acontecia com a cópia de segurança.
+- Sem texto livre: justificações e histórico não entram na folha.
+
+### Garantias verificadas por testes
+- A exportação é sempre da organização atual e só das turmas que o exportador leciona nessa organização. Não permite
+  recuperar dados de uma instituição a que o utilizador deixou de ter acesso, também quando tem área pessoal e
+  vínculos institucionais ao mesmo tempo.
+- O fim do acesso comercial ao módulo não é o fim das permissões institucionais. Quem continua a lecionar a unidade
+  curricular continua a exportar a pauta, e quem deixou de lecionar deixa de a exportar.
+
+### Oportunidade registada
+- Menos consultas por unidade curricular e sem decifrar textos que a folha não usa (só pesa com muitas UC).
+
 ## [0.332.6] — 2026-12-24
 
 > **Elemento de avaliação sem perfil: o rascunho fica protegido até guardar (#418).** Só interface; sem migrações.
