@@ -185,7 +185,7 @@ function removeStudentComment(student: CommentStudent): void {
             student.comment = null;
         },
         onError: (received) => {
-            deleteError.value = Object.values(received)[0] ?? 'Não foi possível apagar o comentário.';
+            deleteError.value = Object.values(received)[0] ?? 'Não foi possível apagar a observação.';
         },
         onFinish: () => {
             deleteBusy.value = null;
