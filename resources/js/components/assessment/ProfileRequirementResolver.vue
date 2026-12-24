@@ -38,6 +38,10 @@ const props = withDefaults(
         preservesInput?: boolean;
         // Guarda o que foi escrito antes de sair; devolve se ficou mesmo guardado.
         stash?: (() => boolean) | null;
+        // Antes de sair: o formulário pode precisar de uma decisão primeiro
+        // (há um texto oferecido que o que está no ecrã substituiria). Devolve
+        // true se ficou a perguntar; chama `proceed` quando o professor decidir.
+        confirmLeave?: ((proceed: () => void) => boolean) | null;
     }>(),
     {
         requirement: undefined,
@@ -45,13 +49,18 @@ const props = withDefaults(
         classLabel: undefined,
         preservesInput: false,
         stash: null,
+        confirmLeave: null,
     },
 );
 
 const emit = defineEmits<{
-    // A visita para o perfil acabou sem sair daqui (erro, 403, cancelada) ou
-    // terminou: quem guardou o rascunho volta a proteger o formulário.
-    (event: 'leave-ended'): void;
+    // A visita para o perfil arrancou mesmo (o «sair sem guardar?» deixou-a
+    // passar): o rascunho passa a ser o de uma tarefa em espera.
+    (event: 'leave-started'): void;
+    // A visita para o perfil acabou. `arrived` false: ficou-se aqui (erro,
+    // 403, cancelada) — quem guardou o rascunho volta a proteger o formulário
+    // e o rascunho deixa de ser recuperado sozinho (só se oferece).
+    (event: 'leave-ended', arrived: boolean): void;
 }>();
 
 const page = usePage();
@@ -176,10 +185,14 @@ function associate(): void {
 // e o «sair sem guardar?» do formulário continua de guarda.
 const draftNotSaved = ref(false);
 
-function leaveFor(url: string): void {
+function leaveFor(url: string, decided = false): void {
     const requirement = current.value;
 
     if (!requirement) {
+        return;
+    }
+
+    if (!decided && props.confirmLeave?.(() => leaveFor(url, true))) {
         return;
     }
 
@@ -202,6 +215,7 @@ function leaveFor(url: string): void {
     router.visit(url, {
         onStart: () => {
             rememberPendingTask(task, owner.value);
+            emit('leave-started');
         },
         onSuccess: () => {
             arrived = true;
@@ -211,7 +225,7 @@ function leaveFor(url: string): void {
                 forgetPendingTask();
             }
 
-            emit('leave-ended');
+            emit('leave-ended', arrived);
         },
     });
 }

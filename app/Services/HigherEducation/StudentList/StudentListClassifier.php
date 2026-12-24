@@ -123,7 +123,23 @@ final class StudentListClassifier
             $related,
             $match,
             $warnings,
+            $category === RowCategory::AssociationPending && $this->isTheOnlyRecordWithThisNumber($entry, $index),
         );
+    }
+
+    /**
+     * Inequívoca: o número identifica UMA só ficha da instituição, seja qual for o nome dos outros. A categoria
+     * AssociationPending já garante que essa ficha tem o mesmo nome; se o número estiver partilhado por duas
+     * fichas (mesmo nome ou nomes diferentes), continua pendente, mas só com decisão linha a linha.
+     */
+    private function isTheOnlyRecordWithThisNumber(ListEntry $entry, ClassificationIndex $index): bool
+    {
+        $records = array_filter(
+            $index->knownByNumber[$entry->numberKey] ?? [],
+            static fn (KnownStudent $known): bool => $known->match->isRecord(),
+        );
+
+        return count($records) === 1;
     }
 
     /** @return array{0: RowCategory, 1: string, 2: list<int>, 3: RowMatch|null} */

@@ -216,7 +216,7 @@ final class StudentListImport
     private function fingerprint(ClassificationResult $classification): string
     {
         $summary = array_map(static fn (ClassifiedRow $row): array => [
-            $row->lineNumber, $row->name, $row->number, $row->category->value, $row->action->value, $row->match?->source, $row->match?->reference,
+            $row->lineNumber, $row->name, $row->number, $row->category->value, $row->action->value, $row->match?->source, $row->match?->reference, $row->unambiguousAssociation,
         ], $classification->rows);
 
         return hash('sha256', (string) json_encode($summary, JSON_UNESCAPED_UNICODE));

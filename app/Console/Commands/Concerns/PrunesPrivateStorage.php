@@ -15,7 +15,7 @@ use League\Flysystem\FilesystemException;
  * so a directory the process cannot read throws `UnableToListContents`
  * straight out of the command. On 2026-08-30 that killed `data-imports:prune`
  * every hour for 22 hours, because `storage/app/private/data-imports` had been
- * created 0700 by php-fpm while the scheduler runs as `lapis-deploy`.
+ * created 0700 by php-fpm while the scheduler runs as `<DEPLOY_USER>`.
  *
  * The four other prunes had the identical exposure and were only spared by
  * accident: their directories either predate the last group-permission fix or

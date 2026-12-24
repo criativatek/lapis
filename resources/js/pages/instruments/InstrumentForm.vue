@@ -5,11 +5,23 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { forgetInstrumentDraft, saveInstrumentDraft, storageOwner, takeInstrumentDraft } from '@/lib/profileRequirement';
+import {
+    currentPath,
+    forgetInstrumentDraft,
+    forgetPendingTask,
+    isReloadOfCurrentPage,
+    pendingTask,
+    samePath,
+    saveInstrumentDraft,
+    storageOwner,
+    storedInstrumentDraft,
+} from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
+import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -92,6 +104,14 @@ type InstrumentData = Omit<WireInstrumentData, 'items' | 'groups'> & {
     groups: GroupRow[];
 };
 
+// A question of an importable instrument. Its note is not in the page (it can be 10 000 characters,
+// times every question of every source): only whether it has one. The text is read on import, and
+// tied back to the question by its ulid — never by position.
+type ImportableItemRow = Omit<WireItemRow, 'ulid' | 'criterion_note'> & {
+    ulid: string;
+    has_criterion_note: boolean;
+};
+
 type ImportableInstrument = {
     ulid: string;
     title: string;
@@ -99,7 +119,7 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
-    items: WireItemRow[];
+    items: ImportableItemRow[];
 };
 
 const props = defineProps<{
@@ -487,6 +507,88 @@ const canSubmit = computed(
 const selectedImportUlid = ref<string | null>(null);
 // Why the import left the short form (or null) — shown next to the import box.
 const importNote = ref<string | null>(null);
+// The questions' notes arrive after the rest of the import (importImportedNotes).
+const importNotesStatus = ref<'loading' | 'failed' | null>(null);
+const importBoxNote = computed<string | null>(() => {
+    const notes =
+        importNotesStatus.value === 'loading'
+            ? 'A copiar os comentários das questões…'
+            : importNotesStatus.value === 'failed'
+              ? 'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.'
+              : null;
+
+    return [importNote.value, notes].filter((text): text is string => text !== null).join(' ') || null;
+});
+let importNotesController: AbortController | null = null;
+const IMPORT_NOTES_TIMEOUT_MS = 15_000;
+
+onBeforeUnmount(() => importNotesController?.abort());
+
+/**
+ * Reads the notes of the imported questions and puts each one in its own question, matched by the
+ * source question's ulid. A question the teacher has touched since the import — written in, or
+ * written in and cleared again on purpose — or removed is left alone: the teacher's last word wins,
+ * and an empty field is not proof that nobody touched it. A newer import abandons this one.
+ */
+async function importImportedNotes(sourceUlid: string, targets: Array<[string, ItemRow]>): Promise<void> {
+    importNotesController?.abort();
+    const request = new AbortController();
+    importNotesController = request;
+    importNotesStatus.value = 'loading';
+    // Saving waits for this read, so it must end: a server that never answers becomes a failure the
+    // import box reports, never a form that cannot be saved.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        request.abort();
+    }, IMPORT_NOTES_TIMEOUT_MS);
+
+    const touched = new Set<ItemRow>();
+    const stopWatching = targets.map(([, item]) =>
+        watch(
+            () => item.criterion_note,
+            () => touched.add(item),
+            { flush: 'sync' },
+        ),
+    );
+
+    try {
+        const reply = await fetch(sourceNotes.url({ class: props.schoolClass.ulid, instrument: sourceUlid }), {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            signal: request.signal,
+        });
+
+        if (!reply.ok) {
+            throw new Error(String(reply.status));
+        }
+
+        const { notes } = (await reply.json()) as { notes: Record<string, string> };
+
+        stopWatching.forEach((stop) => stop());
+
+        if (importNotesController !== request || request.signal.aborted) {
+            return;
+        }
+
+        for (const [questionUlid, item] of targets) {
+            const note = notes[questionUlid];
+
+            if (note !== undefined && !touched.has(item) && form.items.includes(item)) {
+                item.criterion_note = note;
+            }
+        }
+
+        importNotesStatus.value = null;
+    } catch {
+        if (importNotesController === request && (timedOut || !request.signal.aborted)) {
+            importNotesStatus.value = 'failed';
+        }
+    } finally {
+        clearTimeout(timer);
+        stopWatching.forEach((stop) => stop());
+    }
+}
 
 function applyImportedTemplate(): void {
     const source = props.importableInstruments?.find(
@@ -504,10 +606,21 @@ function applyImportedTemplate(): void {
     // keep exactly one unnamed group rather than leaving orphans behind.
     form.groups = [{ label: '' }];
     form.items = source.items.map((item) => {
-        const uiItem = wireToUiItem(item);
+        const uiItem = wireToUiItem({ ...item, criterion_note: '' });
 
         return { ...uiItem, ulid: undefined, has_scores: undefined, group_index: 0 };
     });
+
+    // A previous import's notes must never land in this one.
+    importNotesController?.abort();
+    importNotesStatus.value = null;
+    const noteTargets = source.items
+        .map((item, index): [string, ItemRow] | null => (item.has_criterion_note ? [item.ulid, form.items[index]] : null))
+        .filter((target): target is [string, ItemRow] => target !== null);
+
+    if (noteTargets.length > 0) {
+        void importImportedNotes(source.ulid, noteTargets);
+    }
 
     // The domains ticked must be the domains the imported questions use (in
     // order of first appearance). `previousSelectedDomainIds` moves first so
@@ -860,6 +973,11 @@ const domainTotals = computed(() => {
     return totals;
 });
 
+// O4: uma estrutura incompleta só se apresenta como erro depois de o professor
+// mexer nos domínios ou tentar guardar; antes, é uma indicação neutra do que
+// falta — está legitimamente a preencher.
+const structureAttempted = ref(false);
+
 const quickStructureValid = computed(() => {
     if (creationMode.value !== 'quick') {
         return true;
@@ -947,7 +1065,15 @@ const codeProblems = computed(() => {
 });
 
 // What stops saving, whatever the intent.
-const saveBlockers = computed<string[]>(() => Array.from(codeProblems.value.values()));
+// While an import's question notes are still on their way, saving would send the questions without
+// them and the late reply would land in a page already gone: lost without a word. Saving waits, and
+// says why. A failed read does not block — the import box says the notes were not copied.
+const notesPendingReason = 'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.';
+
+const saveBlockers = computed<string[]>(() => [
+    ...codeProblems.value.values(),
+    ...(importNotesStatus.value === 'loading' ? [notesPendingReason] : []),
+]);
 
 const prepareBlockers = computed<string[]>(() => {
     const reasons: string[] = [];
@@ -1153,11 +1279,14 @@ let initialChanged = false;
 //
 // Sem perfil não há domínios. O professor pode ir criar ou tornar disponível o
 // perfil e voltar: o que já escreveu vai para o sessionStorage do separador,
-// por turma, e é recuperado ao regressar (ver lib/profileRequirement.ts).
+// por turma, e é recuperado ao regressar (ver lib/profileRequirement.ts). Fica
+// lá, atualizado, até ser guardado, descartado ou expirar; depois de uma saída
+// falhada ou de sair sem guardar, ao reabrir só se OFERECE.
 // Associar um perfil já disponível acontece AQUI, sem sair da página: o
 // formulário não é tocado e só os domínios chegam com a página recarregada.
 
-type InstrumentDraft = { version: 1; creation_mode: CreationMode; form: Omit<InstrumentData, 'submission_intent'> };
+// `class_label`: só para nomear a turma no aviso antes de mudar de organização.
+type InstrumentDraft = { version: 1; creation_mode: CreationMode; class_label?: string; form: Omit<InstrumentData, 'submission_intent'> };
 
 // A saída para o perfil é deliberada e o rascunho já ficou guardado: não se
 // pergunta «sair sem guardar?».
@@ -1165,21 +1294,27 @@ let leavingForProfile = false;
 
 const restoredDraft = ref(false);
 const profileJustResolved = ref(false);
+// Um rascunho desta turma que não é para recuperar sozinho: só se oferece.
+const offeredDraft = ref<{ savedAt: number | null } | null>(null);
 
 // O rascunho é de quem o escreveu, nesta organização (lib/profileRequirement.ts).
 const page = usePage();
 const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth));
 
-/**
- * Guarda o que foi escrito antes de sair para o perfil. Só se ficou MESMO
- * guardado se dispensa o «sair sem guardar?»; se o sessionStorage falhar,
- * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
- */
-function stashDraft(): boolean {
+// Este formulário mantém o rascunho guardado em dia (depois de sair para o
+// perfil, de o recuperar ou de o oferecer e aceitar). `linkedOwner` e
+// `linkedClassUlid` fixam o dono e a turma de então: se a conta, a organização
+// ou a turma mudarem (um componente reaproveitado), deixa de se gravar.
+let draftLinked = false;
+let linkedOwner = '';
+let linkedClassUlid = '';
+let draftResume = false;
 
-    const draft: InstrumentDraft = {
+function buildDraft(): InstrumentDraft {
+    return {
         version: 1,
         creation_mode: creationMode.value,
+        class_label: props.schoolClass.label,
         form: {
             groups: form.groups.map((group) => ({ ...group })),
             title: form.title,
@@ -1194,32 +1329,132 @@ function stashDraft(): boolean {
             items: form.items.map((item) => ({ ...item, domains: item.domains.map((allocation) => ({ ...allocation })) })),
         },
     };
+}
 
-    const saved = saveInstrumentDraft(props.schoolClass.ulid, draft, draftOwner.value);
+function linkDraft(resume: boolean): void {
+    draftLinked = true;
+    linkedOwner = draftOwner.value;
+    linkedClassUlid = props.schoolClass.ulid;
+    draftResume = resume;
+}
+
+function unlinkDraft(): void {
+    draftLinked = false;
+    linkedOwner = '';
+    linkedClassUlid = '';
+    draftResume = false;
+}
+
+/**
+ * Grava o rascunho ligado. Outro dono entretanto: esquece-o, nunca o passa.
+ * Outra turma no mesmo componente: deixa de gravar (nunca na chave errada).
+ * `background`: gravação que o professor não pediu agora (sincronização,
+ * desmontar) — recusada depois de «Terminar sessão».
+ */
+function persistDraft(background = true): boolean {
+    if (!draftLinked) {
+        return false;
+    }
+
+    if (draftOwner.value !== linkedOwner) {
+        forgetInstrumentDraft(linkedClassUlid);
+        unlinkDraft();
+
+        return false;
+    }
+
+    if (props.schoolClass.ulid !== linkedClassUlid) {
+        unlinkDraft();
+
+        return false;
+    }
+
+    // While the imported questions' notes are still being read, the form holds those questions
+    // without their notes, and a reload or leaving aborts the read: a draft taken now would bring
+    // them back without notes and without a word. The draft already stored stays as it was; the
+    // watch below writes the complete one as soon as the read ends, with the notes or with the
+    // failure the import box reports.
+    if (background && importNotesStatus.value === 'loading') {
+        return false;
+    }
+
+    return saveInstrumentDraft(linkedClassUlid, buildDraft(), linkedOwner, { resume: draftResume, background });
+}
+
+function setDraftResume(resume: boolean): void {
+    if (!draftLinked) {
+        return;
+    }
+
+    draftResume = resume;
+    persistDraft();
+}
+
+/**
+ * Guarda o que foi escrito antes de sair para o perfil. Só se ficou MESMO
+ * guardado se dispensa o «sair sem guardar?»; se o sessionStorage falhar,
+ * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
+ * Fica como «só oferecer» até a visita arrancar mesmo (leave-started).
+ */
+function stashDraft(): boolean {
+    // A draft taken now would hold the imported questions without their notes, and leaving aborts
+    // the read: the notes would be lost without a word. «Not saved» keeps the resolver's warning and
+    // the leave-without-saving guard in place instead.
+    if (importNotesStatus.value === 'loading') {
+        return false;
+    }
+
+    linkDraft(false);
+    const saved = persistDraft(false);
+
+    if (!saved) {
+        unlinkDraft();
+    }
+
+    // O que estava oferecido foi substituído pelo que está no ecrã.
+    offeredDraft.value = null;
     leavingForProfile = saved;
 
     return saved;
 }
 
-// A visita para o perfil acabou: se ainda se está aqui (403, rede, Voltar),
-// o formulário volta a perguntar antes de sair.
-function onLeaveEnded(): void {
-    leavingForProfile = false;
+// A visita para o perfil arrancou: ao voltar, o rascunho recupera-se sozinho.
+function onLeaveStarted(): void {
+    setDraftResume(true);
 }
 
-function restoreDraft(): void {
-    // Só ao criar: um elemento que já existe tem a sua versão no servidor.
-    if (props.initial || props.method !== 'post') {
+// A visita para o perfil acabou sem sair daqui (403, rede, Voltar): o
+// formulário volta a perguntar antes de sair, e o rascunho — que continua
+// guardado, porque é trabalho do professor — deixa de se recuperar sozinho.
+function onLeaveEnded(arrived: boolean): void {
+    if (arrived) {
         return;
     }
 
-    // Consumido: recuperado uma vez, não volta a aparecer noutra abertura.
-    const draft = takeInstrumentDraft<InstrumentDraft>(props.schoolClass.ulid, draftOwner.value);
+    leavingForProfile = false;
+    setDraftResume(false);
+}
 
-    if (draft === null || draft.version !== 1 || !draft.form || !Array.isArray(draft.form.items)) {
-        return;
+/** O rascunho desta turma, se for válido; um inválido é esquecido. */
+function readDraft(): { draft: InstrumentDraft; savedAt: number | null; resume: boolean } | null {
+    const stored = storedInstrumentDraft<InstrumentDraft>(props.schoolClass.ulid, draftOwner.value);
+
+    if (stored === null) {
+        return null;
     }
 
+    const draft = stored.draft;
+
+    if (!draft || draft.version !== 1 || !draft.form || !Array.isArray(draft.form.items)) {
+        forgetInstrumentDraft(props.schoolClass.ulid);
+
+        return null;
+    }
+
+    return stored;
+}
+
+function applyDraft(draft: InstrumentDraft): void {
     const knownDomainIds = new Set(props.domains.map((domain) => domain.id));
     const { items, groups, ...fields } = draft.form;
 
@@ -1240,8 +1475,141 @@ function restoreDraft(): void {
     restoredDraft.value = true;
 }
 
+/** A tarefa em espera é desta turma e regressa a esta página? */
+function returningToTask(): boolean {
+    const task = pendingTask(draftOwner.value);
+
+    return task !== null && task.class_ulid === props.schoolClass.ulid && samePath(task.return_url, currentPath());
+}
+
+function restoreDraft(): void {
+    // Só ao criar: um elemento que já existe tem a sua versão no servidor.
+    if (props.initial || props.method !== 'post') {
+        return;
+    }
+
+    const stored = readDraft();
+
+    if (stored === null) {
+        return;
+    }
+
+    // `resume` só conta com a tarefa em espera desta turma (o regresso) ou
+    // num recarregamento desta página. Sem isso — tarefa cancelada, expirada,
+    // ou chegou-se aqui por outro caminho —, oferece-se.
+    const returning = stored.resume && returningToTask();
+
+    if (!stored.resume || !(returning || isReloadOfCurrentPage())) {
+        // Não é o regresso de uma tarefa: nada se preenche sem o professor pedir.
+        offeredDraft.value = { savedAt: stored.savedAt };
+
+        return;
+    }
+
+    // De volta da tarefa (ou recarregado a meio): recupera-se, e o rascunho
+    // continua guardado — e em dia — até ser guardado ou descartado.
+    applyDraft(stored.draft);
+    linkDraft(true);
+
+    // De volta à tarefa: cumpriu-se (a faixa faria o mesmo ao chegar aqui).
+    if (returning) {
+        forgetPendingTask();
+    }
+}
+
+// M1: recuperar substitui tudo; com algo já escrito, pergunta-se primeiro.
+// O mesmo diálogo serve a saída para o perfil com um texto oferecido (ver
+// confirmLeaveForProfile): `leaveForProfile` é a saída que ficou à espera.
+const confirmRecoverOpen = ref(false);
+const confirmRecoverMode = ref<'recover' | 'leave'>('recover');
+let leaveForProfile: (() => void) | null = null;
+
+watch(confirmRecoverOpen, (open) => {
+    if (!open) {
+        leaveForProfile = null;
+    }
+});
+
+function recoverOfferedDraft(): void {
+    if (hasUnsavedChanges.value) {
+        confirmRecoverMode.value = 'recover';
+        confirmRecoverOpen.value = true;
+
+        return;
+    }
+
+    applyOfferedDraft();
+}
+
+function applyOfferedDraft(): void {
+    confirmRecoverOpen.value = false;
+    const stored = readDraft();
+    offeredDraft.value = null;
+
+    // Entretanto expirou, foi descartado ou terminou a sessão: nada a recuperar.
+    if (stored === null) {
+        return;
+    }
+
+    applyDraft(stored.draft);
+    linkDraft(true);
+    persistDraft(false);
+}
+
+/**
+ * Sair para o perfil com um texto OFERECIDO (pendente, não recuperado): gravar
+ * o que está no ecrã substituía-o sem perguntar. Com algo escrito, pergunta-se
+ * («Substituir e continuar» ou «Recuperar o anterior»). Com o formulário em
+ * branco não há nada a substituir: recupera-se o texto oferecido, que segue
+ * com a tarefa — nada se perde. Devolve true se ficou a perguntar.
+ */
+function confirmLeaveForProfile(proceed: () => void): boolean {
+    if (offeredDraft.value === null) {
+        return false;
+    }
+
+    if (!hasUnsavedChanges.value) {
+        applyOfferedDraft();
+
+        return false;
+    }
+
+    leaveForProfile = proceed;
+    confirmRecoverMode.value = 'leave';
+    confirmRecoverOpen.value = true;
+
+    return true;
+}
+
+function replaceOfferedAndLeave(): void {
+    const proceed = leaveForProfile;
+    confirmRecoverOpen.value = false;
+    leaveForProfile = null;
+    proceed?.();
+}
+
+function discardOfferedDraft(): void {
+    forgetInstrumentDraft(props.schoolClass.ulid);
+    offeredDraft.value = null;
+}
+
+// «de 14:32» (hoje) ou «de ontem, 14:32» — a validade é de 24 h.
+const offeredDraftTime = computed(() => {
+    const savedAt = offeredDraft.value?.savedAt;
+
+    if (savedAt === null || savedAt === undefined) {
+        return null;
+    }
+
+    const saved = new Date(savedAt);
+    const time = saved.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
+    return saved.toDateString() === new Date().toDateString() ? time : `ontem, ${time}`;
+});
+
 function discardRestoredDraft(): void {
     forgetInstrumentDraft(props.schoolClass.ulid);
+    unlinkDraft();
     // De volta ao formulário em branco desta página (os valores com que nasceu).
     previousSelectedDomainIds = [];
     selectedDomainIds.value = [];
@@ -1253,6 +1621,15 @@ function discardRestoredDraft(): void {
 // Depois do baseline: o que se recupera não está no servidor, por isso conta
 // como «por guardar».
 restoreDraft();
+
+// O rascunho ligado acompanha o que se escreve: um recarregamento acidental
+// não perde nada do que veio depois da recuperação.
+watch(
+    () => [currentSnapshot(), creationMode.value, importNotesStatus.value],
+    () => {
+        persistDraft();
+    },
+);
 
 watch(
     () => props.profileRequirement,
@@ -1296,6 +1673,13 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    // Saiu do formulário sem guardar (e não para o perfil): o rascunho fica,
+    // mas ao reabrir só se oferece. Um recarregamento não passa por aqui, por
+    // isso continua a recuperar-se sozinho.
+    if (!leavingForProfile) {
+        setDraftResume(false);
+    }
+
     window.removeEventListener('beforeunload', onBeforeUnload);
     stopRouterListener?.();
     stopRouterListener = null;
@@ -1315,6 +1699,7 @@ function onSaveAccepted(): void {
     if (!props.initial) {
         markSaved(currentSnapshot());
         // Concluído: o rascunho de quando faltava o perfil já não é preciso.
+        unlinkDraft();
         forgetInstrumentDraft(props.schoolClass.ulid);
 
         return;
@@ -1416,6 +1801,12 @@ function syncWithServer(): void {
 }
 
 function submit(intent: 'save' | 'prepare'): void {
+    // The buttons are disabled meanwhile (saveBlockers); this covers Enter in a field.
+    if (importNotesStatus.value === 'loading') {
+        return;
+    }
+
+    structureAttempted.value = true;
     form.submission_intent = intent;
     submitting = true;
     awaitingInitial = false;
@@ -1487,6 +1878,8 @@ function submit(intent: 'save' | 'prepare'): void {
             :return-label="`Voltar a criar o elemento de avaliação de ${schoolClass.label}`"
             preserves-input
             :stash="stashDraft"
+            :confirm-leave="confirmLeaveForProfile"
+            @leave-started="onLeaveStarted"
             @leave-ended="onLeaveEnded"
         />
 
@@ -1509,6 +1902,33 @@ function submit(intent: 'save' | 'prepare'): void {
             <button type="button" class="font-medium text-primary underline-offset-4 hover:underline" @click="discardRestoredDraft">
                 Descartar e começar de novo
             </button>
+        </div>
+
+        <div
+            v-else-if="offeredDraft"
+            role="status"
+            data-test="offered-draft-notice"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+        >
+            <span>{{ offeredDraftTime ? `Há um texto por guardar de ${offeredDraftTime}.` : 'Há um texto por guardar neste separador.' }}</span>
+            <span class="flex items-center gap-3">
+                <button
+                    type="button"
+                    data-test="offered-draft-recover"
+                    class="min-h-6 font-medium text-primary underline-offset-4 hover:underline"
+                    @click="recoverOfferedDraft"
+                >
+                    Recuperar
+                </button>
+                <button
+                    type="button"
+                    data-test="offered-draft-discard"
+                    class="min-h-6 font-medium text-muted-foreground underline-offset-4 hover:underline"
+                    @click="discardOfferedDraft"
+                >
+                    Descartar
+                </button>
+            </span>
         </div>
 
         <div v-if="!initial" class="grid grid-cols-2 rounded-lg border border-border bg-muted/30 p-1" aria-label="Modo de criação">
@@ -1546,7 +1966,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 v-if="importableInstruments && importableInstruments.length"
                 v-model="selectedImportUlid"
                 :instruments="importableInstruments"
-                :note="importNote"
+                :note="importBoxNote"
                 @import="applyImportedTemplate"
             />
 
@@ -1628,7 +2048,7 @@ function submit(intent: 'save' | 'prepare'): void {
                         :key="domain.id"
                         class="flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm"
                     >
-                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" />
+                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" @change="structureAttempted = true" />
                         {{ domain.label }}
                     </label>
                 </div>
@@ -1745,8 +2165,16 @@ function submit(intent: 'save' | 'prepare'): void {
             <p v-if="!quickStructureValid && domains.length === 0" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
                 «Preparar grelha de correção» fica disponível quando a turma tiver perfil de avaliação, porque os domínios vêm dele. Guardar e continuar depois continua possível.
             </p>
-            <p v-else-if="!quickStructureValid" class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p
+                v-else-if="!quickStructureValid && structureAttempted"
+                role="alert"
+                data-test="quick-structure-error"
+                class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            >
                 Selecione pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
+            </p>
+            <p v-else-if="!quickStructureValid" data-test="quick-structure-hint" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                Para preparar a grelha de correção, escolha pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
             </p>
 
             <p class="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -1766,7 +2194,7 @@ function submit(intent: 'save' | 'prepare'): void {
             v-if="creationMode === 'detailed' && importableInstruments && importableInstruments.length"
             v-model="selectedImportUlid"
             :instruments="importableInstruments"
-            :note="importNote"
+            :note="importBoxNote"
             @import="applyImportedTemplate"
         />
 
@@ -2281,5 +2709,41 @@ function submit(intent: 'save' | 'prepare'): void {
                 Preparar grelha de correção
             </Button>
         </div>
+
+        <Dialog v-model:open="confirmRecoverOpen">
+            <DialogContent v-if="confirmRecoverMode === 'leave'">
+                <DialogHeader>
+                    <DialogTitle>Substituir o texto por guardar?</DialogTitle>
+                    <DialogDescription data-test="offered-draft-leave-message">
+                        {{ offeredDraftTime ? `Já existe um texto por guardar de ${offeredDraftTime}.` : 'Já existe um texto por guardar neste separador.' }}
+                        Guardar o que escreveu agora substitui-o.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-recover" @click="applyOfferedDraft">
+                        Recuperar o anterior
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-replace" @click="replaceOfferedAndLeave">
+                        Substituir e continuar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+            <DialogContent v-else>
+                <DialogHeader>
+                    <DialogTitle>Recuperar o texto por guardar?</DialogTitle>
+                    <DialogDescription>
+                        Recuperar substitui o que escreveu agora. Continuar?
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-keep" @click="confirmRecoverOpen = false">
+                        Manter o que escrevi
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-replace" @click="applyOfferedDraft">
+                        Recuperar e substituir
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </form>
 </template>
