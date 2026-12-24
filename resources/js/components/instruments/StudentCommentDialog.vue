@@ -170,7 +170,7 @@ function save(value: string): void {
             open.value = false;
         },
         onError: (errors) => {
-            error.value = Object.values(errors)[0] ?? 'Não foi possível guardar o comentário.';
+            error.value = Object.values(errors)[0] ?? 'Não foi possível guardar a observação.';
         },
         onFinish: () => {
             busy.value = false;
@@ -187,9 +187,9 @@ function save(value: string): void {
             @interact-outside="blockWhileBusy"
         >
             <DialogHeader>
-                <DialogTitle>Comentário sobre {{ studentName }}</DialogTitle>
+                <DialogTitle>Observações sobre {{ studentName }}</DialogTitle>
                 <DialogDescription>
-                    Este comentário é de natureza pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. Não acompanha a grelha quando a copia para outra turma.
+                    Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma. Não acompanha a grelha quando a copia para outra turma.
                 </DialogDescription>
             </DialogHeader>
             <Textarea
@@ -198,14 +198,14 @@ function save(value: string): void {
                 :maxlength="BODY_MAX_LENGTH"
                 :readonly="busy"
                 :aria-busy="busy ? 'true' : undefined"
-                :aria-label="`Comentário sobre ${studentName}`"
+                :aria-label="`Observações sobre ${studentName}`"
                 data-testid="student-comment-input"
                 @update:model-value="onDraftInput"
                 @keydown="onTextareaKeydown"
             />
             <div class="flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <p v-if="staleDraft !== null" role="status" data-testid="student-comment-stale">
-                    O comentário foi alterado depois deste rascunho.
+                    A observação foi alterada depois deste rascunho.
                     <button type="button" class="underline underline-offset-2 hover:text-foreground" data-testid="student-comment-use-draft" @click="useMyDraft">
                         Usar o rascunho
                     </button>
@@ -240,7 +240,7 @@ function save(value: string): void {
                     data-testid="student-comment-delete"
                     @click="save('')"
                 >
-                    Apagar comentário
+                    Apagar observação
                 </Button>
                 <Button type="button" :disabled="busy" data-testid="student-comment-save" @click="save(draft)">Guardar</Button>
             </DialogFooter>

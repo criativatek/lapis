@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import HelpAssistantPanel from '@/components/ai/HelpAssistantPanel.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import { search, show } from '@/routes/help';
 
 type Article = {
@@ -69,13 +70,14 @@ const inHigherEducation = computed(
                 <input
                     v-model="term"
                     type="search"
+                    aria-label="Pesquisar na ajuda"
                     placeholder="Pesquisar na ajuda…"
-                    class="h-10 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm"
+                    class="h-11 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm md:h-10"
                 />
             </div>
             <button
                 type="submit"
-                class="h-10 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                class="h-11 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 md:h-10"
             >
                 Pesquisar
             </button>
@@ -94,7 +96,15 @@ const inHigherEducation = computed(
         <EmptyState
             v-if="categories.length === 0"
             title="Ainda não há artigos de ajuda."
-        />
+            description="Enquanto os artigos não estão disponíveis, a equipa do Lapispro responde pelo suporte."
+            data-test="help-empty"
+        >
+            <template #action>
+                <Button as-child variant="outline" class="min-h-11 md:min-h-9">
+                    <Link href="/support/novo">Pedir ajuda ao suporte</Link>
+                </Button>
+            </template>
+        </EmptyState>
 
         <div v-else class="space-y-8">
             <section
