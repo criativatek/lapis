@@ -246,7 +246,7 @@ pior do que um texto que não diz prazo nenhum.
 
 | Fornecedor | Papel | Prova | Constituição |
 |---|---|---|---|
-| Contabo GmbH | VPS onde correm aplicação, base de dados, ficheiros e cópias | `docs/deployment.md` §1 (`161.97.80.63`, CloudPanel) | Alemanha |
+| Contabo GmbH | VPS onde correm aplicação, base de dados, ficheiros e cópias | `docs/deployment.md` §1 (VPS com CloudPanel) | Alemanha |
 | Cloudflare, Inc. | DNS, entrega de rede, terminação TLS | `docs/deployment.md` §«Cloudflare / TLS» | EUA |
 
 **Não publicados:**
@@ -609,7 +609,7 @@ limpar, e continua testado.
 documentos** — há teste a garanti-lo.
 
 > **Nota técnica, fora do âmbito desta fatia:** o remetente do email
-> transacional em produção continua a ser `lapis@criativatek.com`. O
+> transacional em produção continua a ser um endereço de outro domínio, e não `@lapispro.com`. O
 > alinhamento com `contas@lapispro.com` é uma fatia própria — e é a mesma que
 > permitirá nomear o fornecedor de correio nos subcontratantes.
 

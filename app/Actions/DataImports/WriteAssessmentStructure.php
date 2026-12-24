@@ -107,7 +107,9 @@ class WriteAssessmentStructure
             if ($row['classification'] === 'new') {
                 $year = new AcademicYear;
                 $year->forceFill(['ulid' => $this->writableUlid($row), 'label' => $row['label'], 'starts_on' => $row['starts_on'],
-                    'ends_on' => $row['ends_on'], 'status' => $row['status'], 'country_code' => $row['country_code'], 'region_code' => $row['region_code']]);
+                    'ends_on' => $row['ends_on'], 'status' => $row['status'], 'country_code' => $row['country_code'], 'region_code' => $row['region_code'],
+                    // Schema v55: a higher education year comes back as one; a backup ≤54 is a school year.
+                    'education_level' => $row['education_level'] ?? 'school', 'institution_name' => $row['institution_name'] ?? null]);
                 $year->save();
                 $byUlid[$row['ulid']] = $year->getKey();
             } elseif ($row['classification'] === 'existing' && isset($row['existing_id'], $row['ulid'])) {

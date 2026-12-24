@@ -1,0 +1,1362 @@
+{
+    "personal /dashboard": {
+        "nav": {
+            "sections": [
+                {
+                    "label": null,
+                    "items": [
+                        {
+                            "key": "dashboard",
+                            "label": "Painel do Professor",
+                            "description": null,
+                            "match": [],
+                            "icon": "LayoutGrid",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/dashboard",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Turmas e alunos",
+                    "items": [
+                        {
+                            "key": "accompaniment",
+                            "label": "EE/Inclusão",
+                            "description": "Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.",
+                            "match": [
+                                "/acompanhamento"
+                            ],
+                            "icon": "HandHeart",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/acompanhamento",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Organização do Ano Letivo",
+                    "items": [
+                        {
+                            "key": "academic-structure",
+                            "label": "Ano letivo e disciplinas",
+                            "description": "Definir anos letivos, disciplinas e períodos.",
+                            "match": [
+                                "/subjects"
+                            ],
+                            "icon": "CalendarRange",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/academic-years",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Configuração",
+                    "items": [
+                        {
+                            "key": "settings",
+                            "label": "Configurações",
+                            "description": "Configurar a aplicação e a escola.",
+                            "match": [
+                                "/settings"
+                            ],
+                            "icon": "Settings",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/settings/profile",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ajuda",
+                    "items": [
+                        {
+                            "key": "help",
+                            "label": "Centro de Ajuda",
+                            "description": "Consultar artigos de ajuda e pesquisar dúvidas.",
+                            "match": [
+                                "/help/"
+                            ],
+                            "icon": "CircleHelp",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/help",
+                            "built": true
+                        },
+                        {
+                            "key": "support",
+                            "label": "Suporte",
+                            "description": "Falar com a equipa e acompanhar os seus pedidos.",
+                            "match": [
+                                "/support/"
+                            ],
+                            "icon": "LifeBuoy",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/support",
+                            "built": true
+                        }
+                    ]
+                }
+            ],
+            "footer": []
+        },
+        "selectableAcademicYears": [
+            {
+                "label": "2026/2027",
+                "is_current": true
+            },
+            {
+                "label": "2025/2026",
+                "is_current": false
+            }
+        ],
+        "workContextYear": "2026/2027",
+        "modules": [
+            "accompaniment"
+        ],
+        "readOnlyModules": []
+    },
+    "personal /academic-years": {
+        "nav": {
+            "sections": [
+                {
+                    "label": null,
+                    "items": [
+                        {
+                            "key": "dashboard",
+                            "label": "Painel do Professor",
+                            "description": null,
+                            "match": [],
+                            "icon": "LayoutGrid",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/dashboard",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Turmas e alunos",
+                    "items": [
+                        {
+                            "key": "accompaniment",
+                            "label": "EE/Inclusão",
+                            "description": "Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.",
+                            "match": [
+                                "/acompanhamento"
+                            ],
+                            "icon": "HandHeart",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/acompanhamento",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Organização do Ano Letivo",
+                    "items": [
+                        {
+                            "key": "academic-structure",
+                            "label": "Ano letivo e disciplinas",
+                            "description": "Definir anos letivos, disciplinas e períodos.",
+                            "match": [
+                                "/subjects"
+                            ],
+                            "icon": "CalendarRange",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/academic-years",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Configuração",
+                    "items": [
+                        {
+                            "key": "settings",
+                            "label": "Configurações",
+                            "description": "Configurar a aplicação e a escola.",
+                            "match": [
+                                "/settings"
+                            ],
+                            "icon": "Settings",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/settings/profile",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ajuda",
+                    "items": [
+                        {
+                            "key": "help",
+                            "label": "Centro de Ajuda",
+                            "description": "Consultar artigos de ajuda e pesquisar dúvidas.",
+                            "match": [
+                                "/help/"
+                            ],
+                            "icon": "CircleHelp",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/help",
+                            "built": true
+                        },
+                        {
+                            "key": "support",
+                            "label": "Suporte",
+                            "description": "Falar com a equipa e acompanhar os seus pedidos.",
+                            "match": [
+                                "/support/"
+                            ],
+                            "icon": "LifeBuoy",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/support",
+                            "built": true
+                        }
+                    ]
+                }
+            ],
+            "footer": []
+        },
+        "selectableAcademicYears": [
+            {
+                "label": "2026/2027",
+                "is_current": true
+            },
+            {
+                "label": "2025/2026",
+                "is_current": false
+            }
+        ],
+        "workContextYear": "2026/2027",
+        "modules": [
+            "accompaniment"
+        ],
+        "readOnlyModules": []
+    },
+    "pro /dashboard": {
+        "nav": {
+            "sections": [
+                {
+                    "label": null,
+                    "items": [
+                        {
+                            "key": "dashboard",
+                            "label": "Painel do Professor",
+                            "description": null,
+                            "match": [],
+                            "icon": "LayoutGrid",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/dashboard",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Turmas e alunos",
+                    "items": [
+                        {
+                            "key": "classes",
+                            "label": "Turmas",
+                            "description": "Gerir e aceder às suas turmas.",
+                            "match": [],
+                            "icon": "Users",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/classes",
+                            "built": true
+                        },
+                        {
+                            "key": "students",
+                            "label": "Alunos",
+                            "description": "Consultar os alunos.",
+                            "match": [],
+                            "icon": "GraduationCap",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/students",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Avaliação",
+                    "items": [
+                        {
+                            "key": "instruments",
+                            "label": "Elementos de Avaliação",
+                            "description": "Criar e gerir elementos usados na avaliação.",
+                            "match": [],
+                            "icon": "ClipboardList",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/instruments",
+                            "built": true
+                        },
+                        {
+                            "key": "assessments",
+                            "label": "Grelhas de correção",
+                            "description": "Registar avaliações dos alunos.",
+                            "match": [
+                                "/classifications"
+                            ],
+                            "icon": "PenLine",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "self-assessments",
+                            "label": "Autoavaliações",
+                            "description": "Gerir as autoavaliações.",
+                            "match": [],
+                            "icon": "UserCheck",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/self-assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "evaluation-sheets",
+                            "label": "Pautas de Avaliação",
+                            "description": "Consultar, guardar e rever a situação avaliativa da turma.",
+                            "match": [],
+                            "icon": "Table2",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/avaliacao/pautas",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Acompanhamento",
+                    "items": [
+                        {
+                            "key": "class-analysis",
+                            "label": "Turma",
+                            "description": "Desempenho e evolução da turma.",
+                            "match": [
+                                "/results"
+                            ],
+                            "icon": "PieChart",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/results",
+                            "built": true
+                        },
+                        {
+                            "key": "student-progress",
+                            "label": "Aluno",
+                            "description": "Percurso individual ao longo do ano.",
+                            "match": [
+                                "/evolucao"
+                            ],
+                            "icon": "Footprints",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/evolucao",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ação pedagógica",
+                    "items": [
+                        {
+                            "key": "interventions",
+                            "label": "Estratégias e Medidas",
+                            "description": "Registar estratégias, medidas e ações pedagógicas.",
+                            "match": [],
+                            "icon": "HeartHandshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/interventions",
+                            "built": true
+                        },
+                        {
+                            "key": "records",
+                            "label": "Registos",
+                            "description": "Observações e ocorrências.",
+                            "match": [],
+                            "icon": "NotebookPen",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/records",
+                            "built": true
+                        },
+                        {
+                            "key": "collaboration",
+                            "label": "Colaboração",
+                            "description": "Pedidos de colaboração entre profissionais.",
+                            "match": [
+                                "/colaboracao"
+                            ],
+                            "icon": "Handshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/colaboracao/pedidos",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Documentos",
+                    "items": [
+                        {
+                            "key": "reports",
+                            "label": "Relatórios",
+                            "description": "Criar, finalizar e exportar documentos.",
+                            "match": [],
+                            "icon": "FileText",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/reports",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Organização do Ano Letivo",
+                    "items": [
+                        {
+                            "key": "calendar",
+                            "label": "Calendário do Ano Letivo",
+                            "description": "Organizar o ano letivo.",
+                            "match": [
+                                "/calendar/ano"
+                            ],
+                            "icon": "CalendarDays",
+                            "priority": false,
+                            "phase": 5,
+                            "href": "http://lapis.test/calendar",
+                            "built": true
+                        },
+                        {
+                            "key": "academic-structure",
+                            "label": "Ano letivo e disciplinas",
+                            "description": "Definir anos letivos, disciplinas e períodos.",
+                            "match": [
+                                "/subjects"
+                            ],
+                            "icon": "CalendarRange",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/academic-years",
+                            "built": true
+                        },
+                        {
+                            "key": "teacher-timetable",
+                            "label": "Horário do Professor",
+                            "description": "Ver o horário semanal e configurá-lo.",
+                            "match": [],
+                            "icon": "CalendarClock",
+                            "priority": false,
+                            "phase": 5,
+                            "href": "http://lapis.test/timetable",
+                            "built": true
+                        },
+                        {
+                            "key": "lessons",
+                            "label": "Aulas e Sumários",
+                            "description": "Registar aulas e sumários.",
+                            "match": [],
+                            "icon": "Presentation",
+                            "priority": true,
+                            "phase": 5,
+                            "href": "http://lapis.test/lessons",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Configuração",
+                    "items": [
+                        {
+                            "key": "assessment-profiles",
+                            "label": "Perfis de Avaliação",
+                            "description": "Definir critérios, domínios, pesos e escalas.",
+                            "match": [],
+                            "icon": "SlidersHorizontal",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/assessment-profiles",
+                            "built": true
+                        },
+                        {
+                            "key": "configuration-sharing",
+                            "label": "Partilhar configuração",
+                            "description": "Partilhar apenas estrutura e configurações.",
+                            "match": [],
+                            "icon": "Share2",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/configuracao/partilhar",
+                            "built": true
+                        },
+                        {
+                            "key": "configuration-import",
+                            "label": "Importar configuração",
+                            "description": "Pré-visualizar e importar configurações partilhadas.",
+                            "match": [],
+                            "icon": "Download",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/configuracao/importar",
+                            "built": true
+                        },
+                        {
+                            "key": "settings",
+                            "label": "Configurações",
+                            "description": "Configurar a aplicação e a escola.",
+                            "match": [
+                                "/settings"
+                            ],
+                            "icon": "Settings",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/settings/profile",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ajuda",
+                    "items": [
+                        {
+                            "key": "help",
+                            "label": "Centro de Ajuda",
+                            "description": "Consultar artigos de ajuda e pesquisar dúvidas.",
+                            "match": [
+                                "/help/"
+                            ],
+                            "icon": "CircleHelp",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/help",
+                            "built": true
+                        },
+                        {
+                            "key": "support",
+                            "label": "Suporte",
+                            "description": "Falar com a equipa e acompanhar os seus pedidos.",
+                            "match": [
+                                "/support/"
+                            ],
+                            "icon": "LifeBuoy",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/support",
+                            "built": true
+                        }
+                    ]
+                }
+            ],
+            "footer": []
+        },
+        "selectableAcademicYears": [
+            {
+                "label": "2026/2027",
+                "is_current": true
+            },
+            {
+                "label": "2025/2026",
+                "is_current": false
+            }
+        ],
+        "workContextYear": "2026/2027",
+        "modules": [
+            "collaboration",
+            "collaboration_initiate",
+            "assessment_profiles",
+            "classes",
+            "students",
+            "instruments",
+            "assessments",
+            "results",
+            "self_assessments",
+            "records",
+            "interventions",
+            "student_progress",
+            "reports",
+            "calendar",
+            "calendar_import",
+            "lessons",
+            "data_backup_restore",
+            "report_pedagogical_analysis",
+            "ai_assistance",
+            "advanced_analytics",
+            "template_sharing",
+            "self_assessment_links",
+            "correction_grid_import",
+            "inovar_export",
+            "help_assistant",
+            "ai_pedagogical_analysis",
+            "ai_assessment",
+            "ai_followup",
+            "ai_strategies",
+            "ai_reports"
+        ],
+        "readOnlyModules": []
+    },
+    "institution /dashboard": {
+        "nav": {
+            "sections": [
+                {
+                    "label": null,
+                    "items": [
+                        {
+                            "key": "dashboard",
+                            "label": "Painel do Professor",
+                            "description": null,
+                            "match": [],
+                            "icon": "LayoutGrid",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/dashboard",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Turmas e alunos",
+                    "items": [
+                        {
+                            "key": "classes",
+                            "label": "Turmas",
+                            "description": "Gerir e aceder às suas turmas.",
+                            "match": [],
+                            "icon": "Users",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/classes",
+                            "built": true
+                        },
+                        {
+                            "key": "students",
+                            "label": "Alunos",
+                            "description": "Consultar os alunos.",
+                            "match": [],
+                            "icon": "GraduationCap",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/students",
+                            "built": true
+                        },
+                        {
+                            "key": "accompaniment",
+                            "label": "EE/Inclusão",
+                            "description": "Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.",
+                            "match": [
+                                "/acompanhamento"
+                            ],
+                            "icon": "HandHeart",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/acompanhamento",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Avaliação",
+                    "items": [
+                        {
+                            "key": "instruments",
+                            "label": "Elementos de Avaliação",
+                            "description": "Criar e gerir elementos usados na avaliação.",
+                            "match": [],
+                            "icon": "ClipboardList",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/instruments",
+                            "built": true
+                        },
+                        {
+                            "key": "assessments",
+                            "label": "Grelhas de correção",
+                            "description": "Registar avaliações dos alunos.",
+                            "match": [
+                                "/classifications"
+                            ],
+                            "icon": "PenLine",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "self-assessments",
+                            "label": "Autoavaliações",
+                            "description": "Gerir as autoavaliações.",
+                            "match": [],
+                            "icon": "UserCheck",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/self-assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "evaluation-sheets",
+                            "label": "Pautas de Avaliação",
+                            "description": "Consultar, guardar e rever a situação avaliativa da turma.",
+                            "match": [],
+                            "icon": "Table2",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/avaliacao/pautas",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Acompanhamento",
+                    "items": [
+                        {
+                            "key": "class-analysis",
+                            "label": "Turma",
+                            "description": "Desempenho e evolução da turma.",
+                            "match": [
+                                "/results"
+                            ],
+                            "icon": "PieChart",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/results",
+                            "built": true
+                        },
+                        {
+                            "key": "student-progress",
+                            "label": "Aluno",
+                            "description": "Percurso individual ao longo do ano.",
+                            "match": [
+                                "/evolucao"
+                            ],
+                            "icon": "Footprints",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/evolucao",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ação pedagógica",
+                    "items": [
+                        {
+                            "key": "interventions",
+                            "label": "Estratégias e Medidas",
+                            "description": "Registar estratégias, medidas e ações pedagógicas.",
+                            "match": [],
+                            "icon": "HeartHandshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/interventions",
+                            "built": true
+                        },
+                        {
+                            "key": "records",
+                            "label": "Registos",
+                            "description": "Observações e ocorrências.",
+                            "match": [],
+                            "icon": "NotebookPen",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/records",
+                            "built": true
+                        },
+                        {
+                            "key": "collaboration",
+                            "label": "Colaboração",
+                            "description": "Pedidos de colaboração entre profissionais.",
+                            "match": [
+                                "/colaboracao"
+                            ],
+                            "icon": "Handshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/colaboracao/pedidos",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Documentos",
+                    "items": [
+                        {
+                            "key": "reports",
+                            "label": "Relatórios",
+                            "description": "Criar, finalizar e exportar documentos.",
+                            "match": [],
+                            "icon": "FileText",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/reports",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Organização do Ano Letivo",
+                    "items": [
+                        {
+                            "key": "calendar",
+                            "label": "Calendário do Ano Letivo",
+                            "description": "Organizar o ano letivo.",
+                            "match": [
+                                "/calendar/ano"
+                            ],
+                            "icon": "CalendarDays",
+                            "priority": false,
+                            "phase": 5,
+                            "href": "http://lapis.test/calendar",
+                            "built": true
+                        },
+                        {
+                            "key": "academic-structure",
+                            "label": "Ano letivo e disciplinas",
+                            "description": "Definir anos letivos, disciplinas e períodos.",
+                            "match": [
+                                "/subjects"
+                            ],
+                            "icon": "CalendarRange",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/academic-years",
+                            "built": true
+                        },
+                        {
+                            "key": "teacher-timetable",
+                            "label": "Horário do Professor",
+                            "description": "Ver o horário semanal e configurá-lo.",
+                            "match": [],
+                            "icon": "CalendarClock",
+                            "priority": false,
+                            "phase": 5,
+                            "href": "http://lapis.test/timetable",
+                            "built": true
+                        },
+                        {
+                            "key": "lessons",
+                            "label": "Aulas e Sumários",
+                            "description": "Registar aulas e sumários.",
+                            "match": [],
+                            "icon": "Presentation",
+                            "priority": true,
+                            "phase": 5,
+                            "href": "http://lapis.test/lessons",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Instituição",
+                    "items": [
+                        {
+                            "key": "team",
+                            "label": "Equipa",
+                            "description": "Convidar e gerir os membros da organização.",
+                            "match": [],
+                            "icon": "Users",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/team",
+                            "built": true
+                        },
+                        {
+                            "key": "class-reassignment",
+                            "label": "Turmas a Reatribuir",
+                            "description": "Atribuir um novo professor a turmas que ficaram sem nenhum.",
+                            "match": [],
+                            "icon": "Shuffle",
+                            "priority": false,
+                            "phase": 4,
+                            "href": "http://lapis.test/classes/reassignment",
+                            "built": true
+                        },
+                        {
+                            "key": "rectifications",
+                            "label": "Retificações",
+                            "description": "Retificar classificações publicadas de períodos encerrados.",
+                            "match": [
+                                "/retificacoes"
+                            ],
+                            "icon": "FilePenLine",
+                            "priority": false,
+                            "phase": 4,
+                            "href": "http://lapis.test/retificacoes",
+                            "built": true
+                        },
+                        {
+                            "key": "organization-audit",
+                            "label": "Auditoria da organização",
+                            "description": "Consultar a atividade registada de todos os membros.",
+                            "match": [],
+                            "icon": "ShieldCheck",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/activity/organization",
+                            "built": true
+                        },
+                        {
+                            "key": "institution",
+                            "label": "Administração Institucional",
+                            "description": "Gerir a instituição.",
+                            "match": [],
+                            "icon": "Building2",
+                            "priority": false,
+                            "phase": 7,
+                            "href": "http://lapis.test/institution",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Configuração",
+                    "items": [
+                        {
+                            "key": "assessment-profiles",
+                            "label": "Perfis de Avaliação",
+                            "description": "Definir critérios, domínios, pesos e escalas.",
+                            "match": [],
+                            "icon": "SlidersHorizontal",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/assessment-profiles",
+                            "built": true
+                        },
+                        {
+                            "key": "configuration-sharing",
+                            "label": "Partilhar configuração",
+                            "description": "Partilhar apenas estrutura e configurações.",
+                            "match": [],
+                            "icon": "Share2",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/configuracao/partilhar",
+                            "built": true
+                        },
+                        {
+                            "key": "configuration-import",
+                            "label": "Importar configuração",
+                            "description": "Pré-visualizar e importar configurações partilhadas.",
+                            "match": [],
+                            "icon": "Download",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/configuracao/importar",
+                            "built": true
+                        },
+                        {
+                            "key": "settings",
+                            "label": "Configurações",
+                            "description": "Configurar a aplicação e a escola.",
+                            "match": [
+                                "/settings"
+                            ],
+                            "icon": "Settings",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/settings/profile",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ajuda",
+                    "items": [
+                        {
+                            "key": "help",
+                            "label": "Centro de Ajuda",
+                            "description": "Consultar artigos de ajuda e pesquisar dúvidas.",
+                            "match": [
+                                "/help/"
+                            ],
+                            "icon": "CircleHelp",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/help",
+                            "built": true
+                        },
+                        {
+                            "key": "support",
+                            "label": "Suporte",
+                            "description": "Falar com a equipa e acompanhar os seus pedidos.",
+                            "match": [
+                                "/support/"
+                            ],
+                            "icon": "LifeBuoy",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/support",
+                            "built": true
+                        }
+                    ]
+                }
+            ],
+            "footer": []
+        },
+        "selectableAcademicYears": [
+            {
+                "label": "2026/2027",
+                "is_current": true
+            },
+            {
+                "label": "2025/2026",
+                "is_current": false
+            }
+        ],
+        "workContextYear": "2026/2027",
+        "modules": [
+            "collaboration",
+            "collaboration_initiate",
+            "assessment_profiles",
+            "classes",
+            "students",
+            "instruments",
+            "assessments",
+            "results",
+            "self_assessments",
+            "records",
+            "interventions",
+            "student_progress",
+            "reports",
+            "calendar",
+            "calendar_import",
+            "lessons",
+            "data_backup_restore",
+            "report_pedagogical_analysis",
+            "ai_assistance",
+            "advanced_analytics",
+            "template_sharing",
+            "self_assessment_links",
+            "correction_grid_import",
+            "inovar_export",
+            "institution_admin",
+            "institution_library",
+            "institution_reports",
+            "audit_log",
+            "help_assistant",
+            "ai_pedagogical_analysis",
+            "ai_assessment",
+            "ai_followup",
+            "ai_strategies",
+            "ai_reports",
+            "ai_governance",
+            "ai_institutional_pool",
+            "accompaniment"
+        ],
+        "readOnlyModules": []
+    },
+    "empty /dashboard": {
+        "nav": {
+            "sections": [
+                {
+                    "label": null,
+                    "items": [
+                        {
+                            "key": "dashboard",
+                            "label": "Painel do Professor",
+                            "description": null,
+                            "match": [],
+                            "icon": "LayoutGrid",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/dashboard",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Turmas e alunos",
+                    "items": [
+                        {
+                            "key": "classes",
+                            "label": "Turmas",
+                            "description": "Gerir e aceder às suas turmas.",
+                            "match": [],
+                            "icon": "Users",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/classes",
+                            "built": true
+                        },
+                        {
+                            "key": "students",
+                            "label": "Alunos",
+                            "description": "Consultar os alunos.",
+                            "match": [],
+                            "icon": "GraduationCap",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/students",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Avaliação",
+                    "items": [
+                        {
+                            "key": "instruments",
+                            "label": "Elementos de Avaliação",
+                            "description": "Criar e gerir elementos usados na avaliação.",
+                            "match": [],
+                            "icon": "ClipboardList",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/instruments",
+                            "built": true
+                        },
+                        {
+                            "key": "assessments",
+                            "label": "Grelhas de correção",
+                            "description": "Registar avaliações dos alunos.",
+                            "match": [
+                                "/classifications"
+                            ],
+                            "icon": "PenLine",
+                            "priority": false,
+                            "phase": 2,
+                            "href": "http://lapis.test/assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "self-assessments",
+                            "label": "Autoavaliações",
+                            "description": "Gerir as autoavaliações.",
+                            "match": [],
+                            "icon": "UserCheck",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/self-assessments",
+                            "built": true
+                        },
+                        {
+                            "key": "evaluation-sheets",
+                            "label": "Pautas de Avaliação",
+                            "description": "Consultar, guardar e rever a situação avaliativa da turma.",
+                            "match": [],
+                            "icon": "Table2",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/avaliacao/pautas",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Acompanhamento",
+                    "items": [
+                        {
+                            "key": "class-analysis",
+                            "label": "Turma",
+                            "description": "Desempenho e evolução da turma.",
+                            "match": [
+                                "/results"
+                            ],
+                            "icon": "PieChart",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/results",
+                            "built": true
+                        },
+                        {
+                            "key": "student-progress",
+                            "label": "Aluno",
+                            "description": "Percurso individual ao longo do ano.",
+                            "match": [
+                                "/evolucao"
+                            ],
+                            "icon": "Footprints",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/evolucao",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ação pedagógica",
+                    "items": [
+                        {
+                            "key": "interventions",
+                            "label": "Estratégias e Medidas",
+                            "description": "Registar estratégias, medidas e ações pedagógicas.",
+                            "match": [],
+                            "icon": "HeartHandshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/interventions",
+                            "built": true
+                        },
+                        {
+                            "key": "records",
+                            "label": "Registos",
+                            "description": "Observações e ocorrências.",
+                            "match": [],
+                            "icon": "NotebookPen",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/records",
+                            "built": true
+                        },
+                        {
+                            "key": "collaboration",
+                            "label": "Colaboração",
+                            "description": "Pedidos de colaboração entre profissionais.",
+                            "match": [
+                                "/colaboracao"
+                            ],
+                            "icon": "Handshake",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/colaboracao/pedidos",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Documentos",
+                    "items": [
+                        {
+                            "key": "reports",
+                            "label": "Relatórios",
+                            "description": "Criar, finalizar e exportar documentos.",
+                            "match": [],
+                            "icon": "FileText",
+                            "priority": false,
+                            "phase": 3,
+                            "href": "http://lapis.test/reports",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Organização do Ano Letivo",
+                    "items": [
+                        {
+                            "key": "calendar",
+                            "label": "Calendário do Ano Letivo",
+                            "description": "Organizar o ano letivo.",
+                            "match": [
+                                "/calendar/ano"
+                            ],
+                            "icon": "CalendarDays",
+                            "priority": false,
+                            "phase": 5,
+                            "href": "http://lapis.test/calendar",
+                            "built": true
+                        },
+                        {
+                            "key": "academic-structure",
+                            "label": "Ano letivo e disciplinas",
+                            "description": "Definir anos letivos, disciplinas e períodos.",
+                            "match": [
+                                "/subjects"
+                            ],
+                            "icon": "CalendarRange",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/academic-years",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Configuração",
+                    "items": [
+                        {
+                            "key": "assessment-profiles",
+                            "label": "Perfis de Avaliação",
+                            "description": "Definir critérios, domínios, pesos e escalas.",
+                            "match": [],
+                            "icon": "SlidersHorizontal",
+                            "priority": false,
+                            "phase": 1,
+                            "href": "http://lapis.test/assessment-profiles",
+                            "built": true
+                        },
+                        {
+                            "key": "settings",
+                            "label": "Configurações",
+                            "description": "Configurar a aplicação e a escola.",
+                            "match": [
+                                "/settings"
+                            ],
+                            "icon": "Settings",
+                            "priority": false,
+                            "phase": 0,
+                            "href": "http://lapis.test/settings/profile",
+                            "built": true
+                        }
+                    ]
+                },
+                {
+                    "label": "Ajuda",
+                    "items": [
+                        {
+                            "key": "help",
+                            "label": "Centro de Ajuda",
+                            "description": "Consultar artigos de ajuda e pesquisar dúvidas.",
+                            "match": [
+                                "/help/"
+                            ],
+                            "icon": "CircleHelp",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/help",
+                            "built": true
+                        },
+                        {
+                            "key": "support",
+                            "label": "Suporte",
+                            "description": "Falar com a equipa e acompanhar os seus pedidos.",
+                            "match": [
+                                "/support/"
+                            ],
+                            "icon": "LifeBuoy",
+                            "priority": false,
+                            "phase": 8,
+                            "href": "http://lapis.test/support",
+                            "built": true
+                        }
+                    ]
+                }
+            ],
+            "footer": []
+        },
+        "selectableAcademicYears": [],
+        "workContextYear": null,
+        "modules": [
+            "collaboration",
+            "assessment_profiles",
+            "classes",
+            "students",
+            "instruments",
+            "assessments",
+            "results",
+            "self_assessments",
+            "records",
+            "interventions",
+            "student_progress",
+            "reports",
+            "calendar",
+            "help_assistant"
+        ],
+        "readOnlyModules": []
+    }
+}

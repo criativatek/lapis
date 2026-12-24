@@ -21,7 +21,13 @@ import type { SharedNavItem } from '@/types';
  * «MENU» ABRE A SIDEBAR, não outra lista: tudo o que não cabe em quatro botões
  * continua onde sempre esteve, com os mesmos grupos e a mesma ordem.
  */
-type Slot = { key: string; label: string; icon: LucideIcon; href: string; match: string[] };
+type Slot = {
+    key: string;
+    label: string;
+    icon: LucideIcon;
+    href: string;
+    match: string[];
+};
 
 const page = usePage();
 const { setOpenMobile } = useSidebar();
@@ -45,7 +51,13 @@ function slot(candidates: Array<[key: string, label: string]>): Slot | null {
         const item = byKey.value.get(key);
 
         if (item?.href) {
-            return { key: item.key, label, icon: navIcon(item.icon), href: item.href, match: item.match };
+            return {
+                key: item.key,
+                label,
+                icon: navIcon(item.icon),
+                href: item.href,
+                match: item.match,
+            };
         }
     }
 
@@ -54,25 +66,55 @@ function slot(candidates: Array<[key: string, label: string]>): Slot | null {
 
 const slots = computed(() =>
     [
-        slot([['dashboard', 'Painel']]),
+        slot([
+            ['dashboard', 'Painel'],
+            ['he-dashboard', 'Painel'],
+        ]),
         slot([
             ['lessons', 'Aulas'],
             ['calendar', 'Calendário'],
         ]),
         slot([['classes', 'Turmas']]),
         slot([['assessments', 'Grelhas']]),
+        // O contexto do ensino superior: as mesmas quatro posições, com as entradas do superior.
+        slot([['he-units', 'Unidades']]),
+        slot([['he-years', 'Anos']]),
+        slot([['he-settings', 'Conta']]),
     ].filter((entry): entry is Slot => entry !== null),
 );
 
 function isActive(entry: Slot): boolean {
-    return isCurrentUrl(entry.href) || entry.match.some((fragment) => currentUrl.value.includes(fragment));
+    // Vistas do mesmo painel (`/superior?vista=anos`): só com o mesmo parâmetro; o painel sem `vista`.
+    const search = new URL(page.url ?? '/', 'http://localhost').search;
+
+    if (entry.href.includes('?')) {
+        return (
+            isCurrentUrl(entry.href) &&
+            search === new URL(entry.href, 'http://localhost').search
+        );
+    }
+
+    if (isCurrentUrl(entry.href) && new URLSearchParams(search).has('vista')) {
+        return false;
+    }
+
+    return (
+        isCurrentUrl(entry.href) ||
+        entry.match.some((fragment) => currentUrl.value.includes(fragment))
+    );
 }
 
-const columns = computed(() => `repeat(${slots.value.length + 1}, minmax(0, 1fr))`);
+const columns = computed(
+    () => `repeat(${slots.value.length + 1}, minmax(0, 1fr))`,
+);
 
 // Pedidos de colaboração à espera de uma ação de quem lê (E14): só a contagem. O «Menu»
 // leva um ponto, porque a entrada «Colaboração» (com o número) está dentro dele.
-const awaiting = computed(() => Number(page.props.collaborationRequestsAwaiting ?? 0) + Number(page.props.personalCollaborationAwaiting ?? 0));
+const awaiting = computed(
+    () =>
+        Number(page.props.collaborationRequestsAwaiting ?? 0) +
+        Number(page.props.personalCollaborationAwaiting ?? 0),
+);
 </script>
 
 <template>
@@ -87,11 +129,19 @@ const awaiting = computed(() => Number(page.props.collaborationRequestsAwaiting 
                 <Link
                     :href="entry.href"
                     class="flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-                    :class="isActive(entry) ? 'text-primary' : 'text-muted-foreground hover:text-foreground'"
+                    :class="
+                        isActive(entry)
+                            ? 'text-primary'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
                     :aria-current="isActive(entry) ? 'page' : undefined"
                     :data-nav-key="entry.key"
                 >
-                    <component :is="entry.icon" class="size-5" aria-hidden="true" />
+                    <component
+                        :is="entry.icon"
+                        class="size-5"
+                        aria-hidden="true"
+                    />
                     <span class="max-w-full truncate">{{ entry.label }}</span>
                 </Link>
             </li>
@@ -104,10 +154,21 @@ const awaiting = computed(() => Number(page.props.collaborationRequestsAwaiting 
                 >
                     <span class="relative">
                         <Menu class="size-5" aria-hidden="true" />
-                        <span v-if="awaiting > 0" class="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background" aria-hidden="true" data-testid="mobile-nav-awaiting" />
+                        <span
+                            v-if="awaiting > 0"
+                            class="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background"
+                            aria-hidden="true"
+                            data-testid="mobile-nav-awaiting"
+                        />
                     </span>
                     <span>Menu</span>
-                    <span v-if="awaiting > 0" class="sr-only">({{ awaiting === 1 ? '1 pedido à espera de ação sua' : `${awaiting} pedidos à espera de ação sua` }})</span>
+                    <span v-if="awaiting > 0" class="sr-only"
+                        >({{
+                            awaiting === 1
+                                ? '1 pedido à espera de ação sua'
+                                : `${awaiting} pedidos à espera de ação sua`
+                        }})</span
+                    >
                 </button>
             </li>
         </ul>

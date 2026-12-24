@@ -39,8 +39,8 @@ class AssessmentProfileRequest extends FormRequest
                     ->where('subject_id', $this->input('subject_id'))
                     ->ignore($profileId),
             ],
-            'academic_year_id' => ['required', new BelongsToCurrentOrganization(AcademicYear::class)],
-            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class)],
+            'academic_year_id' => ['required', new BelongsToCurrentOrganization(AcademicYear::class, 'id', fn ($query) => $query->forSchool())],
+            'subject_id' => ['required', new BelongsToCurrentOrganization(Subject::class, 'id', fn ($query) => $query->forSchool())],
             'grade_levels' => ['sometimes', 'array'],
             'grade_levels.*' => ['string', 'max:16', 'distinct'],
             'description' => ['nullable', 'string'],

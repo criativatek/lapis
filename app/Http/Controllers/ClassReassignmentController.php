@@ -35,6 +35,7 @@ class ClassReassignmentController extends Controller
         // Já filtradas pela organização (filtro global): é a partir delas, e só delas, que o
         // histórico é lido.
         $classes = SchoolClass::query()
+            ->inSchool()
             ->needingReassignment()
             ->with(['subject', 'academicYear'])
             ->get();

@@ -33,7 +33,7 @@ final class ActivitySessionHistory
     public function defaultPeriod(CarbonImmutable $today): array
     {
         $year = AcademicYear::containing($today->toDateString())
-            ?? AcademicYear::query()->whereDate('starts_on', '<=', $today->toDateString())->orderByDesc('starts_on')->first();
+            ?? AcademicYear::query()->forSchool()->whereDate('starts_on', '<=', $today->toDateString())->orderByDesc('starts_on')->first();
 
         return $year === null
             ? [null, null]

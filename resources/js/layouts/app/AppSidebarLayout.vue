@@ -8,6 +8,7 @@ import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import ClassAccessNotice from '@/components/ClassAccessNotice.vue';
 import MobileNav from '@/components/MobileNav.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useWorkContextSync } from '@/composables/useWorkContextSync';
 import type { BreadcrumbItem } from '@/types';
 
 type Props = {
@@ -17,6 +18,9 @@ type Props = {
 withDefaults(defineProps<Props>(), {
     breadcrumbs: () => [],
 });
+
+// O contexto (escola/superior) deste separador: regista-o e corrige uma página comum.
+useWorkContextSync();
 </script>
 
 <template>

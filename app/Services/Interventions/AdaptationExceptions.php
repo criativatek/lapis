@@ -182,7 +182,7 @@ final class AdaptationExceptions
                 ->where('status', '!=', InstrumentStatus::Cancelled->value)
                 ->when($from !== null, fn ($query) => $query->whereDate('applied_on', '>=', $from))
                 ->when($to !== null, fn ($query) => $query->whereDate('applied_on', '<=', $to))
-                ->whereIn('class_id', SchoolClass::query()->taughtBy($author)->select('id')))
+                ->whereIn('class_id', SchoolClass::query()->inSchool()->taughtBy($author)->select('id')))
             ->with('instrument:id,title,applied_on')
             ->get()
             ->sortBy(fn (AssessmentAdaptationException $row): string => $row->instrument?->applied_on->toDateString().'|'.str_pad((string) $row->getKey(), 12, '0', STR_PAD_LEFT));

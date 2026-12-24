@@ -498,7 +498,9 @@ class EnrollmentRemovalTest extends TestCase
         // Uma query pelos ids da turma, mais uma por relação. NUNCA uma por
         // aluno: doze alunos ou trinta, o custo é o mesmo — que é a condição
         // sob a qual esta antecipação pode viver no ecrã da turma.
-        // 16, MEDIDO E NÃO DEDUZIDO — 1 + 14 + 1.
+        // 20, MEDIDO E NÃO DEDUZIDO — 1 + 18 + 1 (as três tabelas do ensino superior
+        // experimental — provas, melhorias e exames — passaram a ser relações, e o
+        // histórico das classificações do superior é a quarta).
         //
         // `idsWithHistoryIn()` custa uma query pelos ids da turma mais uma
         // por entrada de `EnrollmentHistory::RELATIONS` (são catorze, agora
@@ -515,7 +517,7 @@ class EnrollmentRemovalTest extends TestCase
         // O QUE ESTE CASO GUARDA NÃO É O NÚMERO: é que ele acompanha as
         // RELAÇÕES e nunca os ALUNOS. São doze alunos aqui de propósito, e
         // o custo teria de ser exatamente o mesmo com trinta.
-        $this->assertLessThanOrEqual(16, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
+        $this->assertLessThanOrEqual(20, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
     }
 
     #[Test]
