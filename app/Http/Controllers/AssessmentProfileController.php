@@ -194,13 +194,17 @@ class AssessmentProfileController extends Controller
         $draft = $assessmentProfile->draftVersion();
 
         if ($draft === null) {
-            return back()->withErrors(['activation' => __('Não há nenhuma versão em preparação para tornar disponível.')]);
+            return back()->withErrors([
+                'activation' => __('Não há nenhuma versão em preparação para tornar disponível.'),
+                // Só para o cliente escolher a dica; a mensagem é a mesma.
+                'activation_code' => 'no_preparation_version',
+            ]);
         }
 
         try {
             $activate->activate($draft, $this->requestUser());
         } catch (ProfileActivationException $exception) {
-            return back()->withErrors(['activation' => $exception->getMessage()]);
+            return back()->withErrors(['activation' => $exception->getMessage(), 'activation_code' => $exception->reason]);
         }
 
         return to_route('assessment-profiles.index');

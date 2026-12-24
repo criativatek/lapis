@@ -18,6 +18,7 @@ import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { KindOption } from '@/lib/collaborationRequests';
 import { kindDisplayLabel, momentSentence, shortDate } from '@/lib/collaborationRequests';
+import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 
 /**
  * Pedir colaboração sobre um aluno (E14). Rápido no telemóvel: o tipo, a quem, a
@@ -130,8 +131,12 @@ const momentLabel = computed(() => momentSentence(form.moment_on, form.moment_st
 
 /** Muda para a instituição em comum e abre o pedido interno (a preferência institucional). */
 function institutional(ulid: string): void {
-    forgetCommentDrafts();
-    router.post('/organizations/switch', { organization: ulid }, { onSuccess: () => router.visit('/colaboracao/pedidos/novo') });
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro. Os rascunhos de
+    // comentários só se esquecem se mudar mesmo de organização.
+    guardOrganizationSwitch(() => {
+        forgetCommentDrafts();
+        router.post('/organizations/switch', { organization: ulid }, { onSuccess: () => router.visit('/colaboracao/pedidos/novo') });
+    });
 }
 
 function submit(): void {

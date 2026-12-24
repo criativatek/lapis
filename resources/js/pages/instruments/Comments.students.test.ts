@@ -45,7 +45,7 @@ describe('instruments/Comments — Por aluno', () => {
     it('lista só os alunos com comentário e oferece os restantes no seletor', () => {
         const wrapper = mount(Comments, { props: baseProps(), attachTo: document.body });
 
-        expect(wrapper.text()).toContain('Por aluno');
+        expect(wrapper.text()).toContain('Observações sobre o aluno');
         expect(wrapper.get('[data-testid="comment-student-e1"]').text()).toContain('Apanhado a copiar na Q2');
         expect(wrapper.find('[data-testid="comment-student-e2"]').exists()).toBe(false);
 
@@ -83,7 +83,7 @@ describe('instruments/Comments — Por aluno', () => {
             options.onFinish?.();
         });
 
-        await wrapper.get('button[aria-label="Apagar comentário sobre Aluno Um"]').trigger('click');
+        await wrapper.get('button[aria-label="Apagar observações sobre Aluno Um"]').trigger('click');
         await flushPromises();
 
         expect(mocks.put.mock.calls[0][1]).toEqual({ body: '', lock_version: 1 });
@@ -95,10 +95,10 @@ describe('instruments/Comments — Por aluno', () => {
         const readOnly = mount(Comments, { props: baseProps({ can_edit: false }) });
         expect(readOnly.text()).toContain('Apanhado a copiar na Q2');
         expect(readOnly.find('[data-testid="student-picker"]').exists()).toBe(false);
-        expect(readOnly.find('button[aria-label="Editar comentário sobre Aluno Um"]').exists()).toBe(false);
+        expect(readOnly.find('button[aria-label="Editar observações sobre Aluno Um"]').exists()).toBe(false);
 
         const cancelled = mount(Comments, { props: baseProps({ cancelled: true }) });
         expect(cancelled.find('[data-testid="student-picker"]').exists()).toBe(false);
-        expect(cancelled.find('button[aria-label="Apagar comentário sobre Aluno Um"]').exists()).toBe(false);
+        expect(cancelled.find('button[aria-label="Apagar observações sobre Aluno Um"]').exists()).toBe(false);
     });
 });

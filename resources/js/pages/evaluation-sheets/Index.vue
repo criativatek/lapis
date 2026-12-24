@@ -39,9 +39,15 @@ const canCreateClass = computed(() => usePage().props.modules.includes('classes'
             description="Consultar, guardar e rever a situação avaliativa da turma. Escolha a turma."
         />
 
-        <EmptyState v-if="classes.length === 0" title="Ainda não tem turmas." :icon="Table2">
+        <EmptyState
+            v-if="classes.length === 0"
+            title="Ainda não tem turmas."
+            description="A pauta reúne, por período, a situação avaliativa de cada turma. Depois de criar a turma, a pauta aparece aqui."
+            :icon="Table2"
+            data-test="sheets-empty"
+        >
             <template v-if="canCreateClass" #action>
-                <Button as-child>
+                <Button as-child class="min-h-11 md:min-h-9">
                     <Link href="/classes/create"><Plus class="size-4" /> Criar a primeira turma</Link>
                 </Button>
             </template>

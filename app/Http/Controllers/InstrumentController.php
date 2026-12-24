@@ -39,6 +39,8 @@ use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
 use App\Support\Usage\UsageSnapshots;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -683,10 +685,14 @@ class InstrumentController extends Controller
             'contentSuggestions' => $this->contentSuggestions($instrument),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
+                'ulid' => $item->ulid,
                 'group_index' => $groupIndexById[$item->instrument_group_id] ?? 0,
                 'code' => $item->code,
                 'label' => $item->label,
-                'criterion_note' => $item->criterion_note,
+                // O comentário da questão não vai na grelha (até 10 000 caracteres por questão,
+                // e a grelha é a página mais aberta): só se existe. O texto lê-se ao abrir
+                // (showItemNote), como o comentário do aluno (F1-B).
+                'has_criterion_note' => $item->criterion_note !== null && $item->criterion_note !== '',
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
                 'is_bonus' => $item->is_bonus,
                 'domains' => $item->domainAllocations->map(fn ($allocation) => [
@@ -883,6 +889,27 @@ class InstrumentController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Conteúdo das perguntas guardado.']);
 
         return back();
+    }
+
+    /**
+     * O comentário de UMA questão, lido quando o professor o abre na grelha (a grelha só sabe
+     * se existe). Quem vê a grelha vê o comentário, como antes: a mesma autorização (`view` na
+     * turma) e nada mais. A questão tem de ser deste elemento; outra dá 404. É texto do
+     * professor que não deve ficar em cache.
+     */
+    public function showItemNote(Instrument $instrument, string $item): JsonResponse
+    {
+        Gate::authorize('view', $instrument->schoolClass);
+
+        $question = $instrument->items()->where('ulid', $item)->first();
+
+        abort_if($question === null, 404);
+
+        $note = $question->criterion_note;
+
+        return response()
+            ->json(['note' => $note === null || $note === '' ? null : $note])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     /**
@@ -1149,10 +1176,17 @@ class InstrumentController extends Controller
     {
         $validDomainIds = $this->builder->domainsFor($class)->pluck('id')->all();
 
-        $sources = Instrument::query()
-            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
-            ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id))
-            ->with(['schoolClass', 'items.domainAllocations'])
+        $sources = $this->importableSourcesQuery($class)
+            ->with([
+                'schoolClass',
+                // Só as colunas que esta lista usa: o texto das notas (até 10 000 caracteres por
+                // questão, em todas as fontes) nem sai da base de dados — basta saber se existe.
+                // Uma coluna nova que a lista precise de mostrar tem de entrar aqui.
+                'items' => fn ($query) => $query
+                    ->select(['id', 'instrument_id', 'ulid', 'code', 'label', 'points_possible', 'is_bonus', 'sequence'])
+                    ->selectRaw("CASE WHEN criterion_note IS NOT NULL AND criterion_note <> '' THEN 1 ELSE 0 END AS has_criterion_note"),
+                'items.domainAllocations',
+            ])
             ->orderByDesc('applied_on')
             ->get();
 
@@ -1164,9 +1198,14 @@ class InstrumentController extends Controller
             'total_points' => $source->total_points === null ? null : (float) $source->total_points,
             'allow_bonus' => $source->allow_bonus,
             'items' => array_map(fn (InstrumentItem $item) => [
+                // A nota da questão não vai aqui: com até 10 000 caracteres por questão e todas as
+                // fontes da disciplina, de todos os anos, a página de criar chegava a vários
+                // megabytes. Vai só a indicação de que existe; o texto lê-se ao importar
+                // (importableSourceNotes), ligado à questão pela ulid — nunca pela posição.
+                'ulid' => $item->ulid,
                 'code' => $item->code,
                 'label' => $item->label,
-                'criterion_note' => $item->criterion_note,
+                'has_criterion_note' => (int) $item->getAttribute('has_criterion_note') === 1,
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
                 'is_bonus' => $item->is_bonus,
                 'domains' => array_values(array_filter(array_map(
@@ -1178,6 +1217,52 @@ class InstrumentController extends Controller
                 ))),
             ], $source->items->all()),
         ], $sources->all());
+    }
+
+    /**
+     * Os elementos que a página de criar oferece para importar: os do próprio professor, em turmas
+     * da MESMA disciplina. Uma só definição para a lista e para a leitura das notas, para que a
+     * leitura nunca aceite uma fonte que a lista não ofereceria.
+     *
+     * @return Builder<Instrument>
+     */
+    protected function importableSourcesQuery(SchoolClass $class): Builder
+    {
+        return Instrument::query()
+            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id));
+    }
+
+    /**
+     * As notas das questões de UMA fonte de importação, lidas só quando o professor importa.
+     *
+     * A autorização é a da página de criar (assess na turma de destino) e a fonte tem de ser uma das
+     * que essa página oferece: outra disciplina, a turma de um colega ou outra organização dão 404,
+     * sem distinguir «não existe» de «não é tua». Só saem as notas não vazias, por ulid da questão.
+     * É texto do professor que não deve ficar em cache, como o comentário lido a pedido (F1-B).
+     */
+    public function importableSourceNotes(SchoolClass $class, string $instrument): JsonResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $source = $this->importableSourcesQuery($class)
+            ->where('ulid', $instrument)
+            ->with('items')
+            ->first();
+
+        abort_if($source === null, 404);
+
+        $notes = [];
+
+        foreach ($source->items as $item) {
+            if ($item->criterion_note !== null && $item->criterion_note !== '') {
+                $notes[$item->ulid] = $item->criterion_note;
+            }
+        }
+
+        return response()
+            ->json(['notes' => (object) $notes])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     /**
