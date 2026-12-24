@@ -137,6 +137,34 @@ class RecordEntrySimplificationTest extends TestCase
     }
 
     #[Test]
+    public function an_edit_that_omits_the_field_keeps_the_exclusion(): void
+    {
+        $this->postRecord(['kind' => 'activity', 'activity_evaluation' => 'positive', 'description' => 'Debate.', 'activity_include_in_report' => false]);
+        $record = $this->sole();
+
+        // Sem a chave no pedido: `putRecord` só envia o que aqui está.
+        $this->asTeacher()->putJson('/records/'.$record->ulid, [
+            'kind' => 'activity', 'activity_evaluation' => 'very_positive', 'description' => 'Debate alargado.', 'occurred_at' => '2026-10-12',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        $this->assertSame('Debate alargado.', $this->sole()->description);
+        $this->assertFalse($this->sole()->activity_include_in_report);
+    }
+
+    #[Test]
+    public function the_listing_marks_an_excluded_activity_and_reads_no_choice_as_included(): void
+    {
+        $this->postRecord(['kind' => 'activity', 'activity_evaluation' => 'positive', 'description' => 'Debate.', 'activity_include_in_report' => false]);
+
+        $this->assertStringEndsWith('— Excluída dos relatórios', (string) EvidenceRecordLabels::detail($this->sole()));
+
+        $record = $this->sole();
+        $record->activity_include_in_report = null;
+
+        $this->assertStringEndsWith('— Incluída nos relatórios', (string) EvidenceRecordLabels::detail($record));
+    }
+
+    #[Test]
     public function a_record_that_is_not_an_activity_and_carries_a_stored_false_can_be_edited(): void
     {
         $ana = $this->enroll('Ana Costa');

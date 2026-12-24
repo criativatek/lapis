@@ -511,17 +511,22 @@ class EvidenceController extends Controller
      * Q9 — «Excluir dos relatórios» desmarcado por omissão: uma atividade sem escolha explícita
      * fica incluída. Os outros tipos não têm este campo.
      *
+     * Numa edição que não traga o campo, fica o que a atividade já tinha: omitir não volta a
+     * incluir o que o professor excluiu.
+     *
      * @param  array<string, mixed>  $validated
      */
-    protected function includeInReports(array $validated): ?bool
+    protected function includeInReports(array $validated, ?EvidenceRecord $editing = null): ?bool
     {
         if (($validated['kind'] ?? null) !== EvidenceKind::Activity->value) {
             return null;
         }
 
-        return array_key_exists('activity_include_in_report', $validated) && $validated['activity_include_in_report'] !== null
-            ? (bool) $validated['activity_include_in_report']
-            : true;
+        if (($validated['activity_include_in_report'] ?? null) !== null) {
+            return (bool) $validated['activity_include_in_report'];
+        }
+
+        return $editing?->kind === EvidenceKind::Activity ? $editing->activity_include_in_report : true;
     }
 
     /**
@@ -901,7 +906,7 @@ class EvidenceController extends Controller
                 'homework_status' => $validated['homework_status'] ?? null,
                 'participation_level' => $validated['participation_level'] ?? null,
                 'activity_evaluation' => $validated['activity_evaluation'] ?? null,
-                'activity_include_in_report' => $this->includeInReports($validated),
+                'activity_include_in_report' => $this->includeInReports($validated, $record),
                 // The DB column is NOT NULL — an omitted, optional description (§4.4)
                 // is stored as empty, never as a null that would fail the insert.
                 'description' => $validated['description'] ?? '',
