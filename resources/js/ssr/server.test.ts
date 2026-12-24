@@ -368,12 +368,12 @@ describe('sourceLocation', () => {
     it("names the application's own frame, not the renderer's", () => {
         const stack = [
             "TypeError: Cannot read properties of undefined (reading 'sections')",
-            '    at file:///home/lapis/htdocs/app/bootstrap/ssr/assets/server-renderer-BTxsnJ54.js:22993:11',
-            '    at file:///home/lapis/htdocs/app/bootstrap/ssr/ssr.js:6455:63',
-            '    at renderComponentSubTree (file:///home/lapis/htdocs/app/bootstrap/ssr/assets/server-renderer-BTxsnJ54.js:29723:6)',
+            '    at file:///home/site/htdocs/app/bootstrap/ssr/assets/server-renderer-BTxsnJ54.js:22993:11',
+            '    at file:///home/site/htdocs/app/bootstrap/ssr/ssr.js:6455:63',
+            '    at renderComponentSubTree (file:///home/site/htdocs/app/bootstrap/ssr/assets/server-renderer-BTxsnJ54.js:29723:6)',
         ].join('\n');
 
-        expect(sourceLocation(stack)).toBe('/home/lapis/htdocs/app/bootstrap/ssr/ssr.js:6455:63');
+        expect(sourceLocation(stack)).toBe('/home/site/htdocs/app/bootstrap/ssr/ssr.js:6455:63');
     });
 
     it('is undefined when there is no stack or no frame of our own', () => {

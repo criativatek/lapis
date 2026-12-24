@@ -192,6 +192,43 @@ class AssessmentProfileTest extends TestCase
     }
 
     #[Test]
+    public function a_refused_activation_sends_a_stable_code_and_keeps_the_same_message(): void
+    {
+        $payload = $this->payload(['domains' => [
+            ['name' => 'Oralidade', 'weight' => 50],
+            ['name' => 'Leitura', 'weight' => 35],
+        ]]); // 85
+
+        $this->actingAs($this->user)->post('/assessment-profiles', $payload);
+        $profile = AssessmentProfile::withoutGlobalScope('organization')->firstOrFail();
+
+        // A mensagem é exatamente a de antes: o código só escolhe a dica no cliente.
+        $this->actingAs($this->user)->from('/assessment-profiles')->post("/assessment-profiles/{$profile->ulid}/activate")
+            ->assertRedirect('/assessment-profiles')
+            ->assertSessionHasErrors([
+                'activation' => 'A soma das ponderações dos domínios tem de ser 100%. Total atual: 85%.',
+                'activation_code' => 'weights_must_total_100',
+            ]);
+
+        $this->assertNull($profile->refresh()->current_version_id);
+    }
+
+    #[Test]
+    public function activating_without_a_version_in_preparation_sends_its_own_code(): void
+    {
+        $this->actingAs($this->user)->post('/assessment-profiles', $this->payload());
+        $profile = AssessmentProfile::withoutGlobalScope('organization')->firstOrFail();
+        $this->actingAs($this->user)->post("/assessment-profiles/{$profile->ulid}/activate")->assertSessionHasNoErrors();
+
+        $this->actingAs($this->user)->from('/assessment-profiles')->post("/assessment-profiles/{$profile->ulid}/activate")
+            ->assertRedirect('/assessment-profiles')
+            ->assertSessionHasErrors([
+                'activation' => 'Não há nenhuma versão em preparação para tornar disponível.',
+                'activation_code' => 'no_preparation_version',
+            ]);
+    }
+
+    #[Test]
     public function editing_an_active_profile_opens_a_new_draft_version(): void
     {
         $this->actingAs($this->user)->post('/assessment-profiles', $this->payload());

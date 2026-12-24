@@ -57,3 +57,31 @@ describe('Centro de Ajuda e o assistente de IA', () => {
         ).toBe(false);
     });
 });
+
+describe('Centro de Ajuda — pesquisa e vazio', () => {
+    const ai = { available: false, reason: null };
+
+    function mountWith(categories: unknown[]) {
+        mocks.props = {};
+
+        return mount(HelpIndex, { props: { categories, ai } as never });
+    }
+
+    it('a caixa de pesquisa tem um nome acessível', () => {
+        expect(mountWith([]).get('input[type="search"]').attributes('aria-label')).toBe('Pesquisar na ajuda');
+    });
+
+    it('sem artigos, oferece o suporte como passo seguinte', () => {
+        const empty = mountWith([]).get('[data-test="help-empty"]');
+
+        expect(empty.text()).toContain('Ainda não há artigos de ajuda.');
+        expect(empty.get('a[href="/support/novo"]').text()).toBe('Pedir ajuda ao suporte');
+    });
+
+    it('com artigos, lista-os sem o vazio', () => {
+        const wrapper = mountWith([{ category: 'Primeiros passos', articles: [{ id: 'turmas', title: 'Criar turmas', summary: 'Resumo.' }] }]);
+
+        expect(wrapper.find('[data-test="help-empty"]').exists()).toBe(false);
+        expect(wrapper.get('a[href="/help/turmas"]').text()).toContain('Criar turmas');
+    });
+});
