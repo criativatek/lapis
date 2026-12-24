@@ -67,6 +67,8 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Evidence\Followup\RecordFollowupExport;
+use App\Services\HigherEducation\Export\HigherEducationXlsxWriter;
+use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Lessons\LessonPreparationContext;
 use App\Services\Reporting\Export\PdfRenderer;
@@ -76,6 +78,7 @@ use App\Support\Assessment\DecisionScale;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Lessons\LessonOutcomeDetails;
 use App\Support\Retention\RetentionPolicy;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -540,7 +543,13 @@ class GenerateDataExport
             // The backup keeps the whole chain.
             $liveClassifications = $classifications->reject(fn (Classification $classification): bool => ! $classification->isLive())->values();
 
-            $this->addResumoSheet($spreadsheet, $organization, $user, $classes, $students, $instruments, $liveClassifications, $evidenceRecords, $reports, $resultsAnalysisNotes, $classNotebookEntries, count($followupSheetRows), $timetableActivitySessions->count());
+            // As unidades curriculares do Ensino Superior que o exportador leciona: a pauta de cada
+            // uma vai em folha própria, a mesma do Excel da unidade (HigherEducationXlsxWriter). SEMPRE,
+            // haja ou não a capacidade `higher_education` — como no backup: a área fecha, a pauta legível
+            // continua a sair com os dados (§20, portabilidade).
+            $higherEducationClasses = $this->higherEducationClasses($classes);
+
+            $this->addResumoSheet($spreadsheet, $organization, $user, $classes, $students, $instruments, $liveClassifications, $evidenceRecords, $reports, $resultsAnalysisNotes, $classNotebookEntries, count($followupSheetRows), $timetableActivitySessions->count(), $higherEducationClasses->count());
 
             if ($classes->isNotEmpty()) {
                 $this->addTurmasSheet($spreadsheet, $classes);
@@ -576,6 +585,10 @@ class GenerateDataExport
 
             if ($liveClassifications->isNotEmpty()) {
                 $this->addClassificacoesSheet($spreadsheet, $liveClassifications, $classes, $progressionByClass);
+            }
+
+            if ($higherEducationClasses->isNotEmpty()) {
+                $this->addHigherEducationSheets($spreadsheet, $higherEducationClasses);
             }
 
             if ($selfAssessments->isNotEmpty()) {
@@ -718,6 +731,7 @@ class GenerateDataExport
         Collection $classNotebookEntries,
         int $followupCaseCount = 0,
         int $activitySessionCount = 0,
+        int $higherEducationUnitCount = 0,
     ): void {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Resumo');
@@ -741,6 +755,7 @@ class GenerateDataExport
             ['Nº de casos de acompanhamento (TPC, atrasos, material)', $followupCaseCount],
             ['Nº de sessões de outras atividades com registos', $activitySessionCount],
             ['Nº de relatórios', $reports->count()],
+            ['Nº de unidades curriculares do ensino superior (pautas)', $higherEducationUnitCount],
         ];
 
         $sheet->setCellValue('A1', 'Campo');
@@ -763,6 +778,47 @@ class GenerateDataExport
         $sheet->getColumnDimension('B')->setWidth(40);
         $this->styleHeaderRow($sheet, 1, 2);
         $sheet->freezePane('A2');
+    }
+
+    /**
+     * As turmas do exportador que são unidades curriculares do Ensino Superior, pela ordem do
+     * ano letivo, da unidade e da turma — a ordem estável das folhas.
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     * @return Collection<int, SchoolClass>
+     */
+    protected function higherEducationClasses(Collection $classes): Collection
+    {
+        return $classes
+            ->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)
+            ->sortBy([
+                fn (SchoolClass $a, SchoolClass $b): int => [$a->academicYear->starts_on->toDateString(), $a->academicYear->label] <=> [$b->academicYear->starts_on->toDateString(), $b->academicYear->label],
+                fn (SchoolClass $a, SchoolClass $b): int => [$a->subject->name, $a->label, $a->id] <=> [$b->subject->name, $b->label, $b->id],
+            ])
+            ->values();
+    }
+
+    /**
+     * Uma folha por unidade curricular do Ensino Superior, com o prefixo «ES » no título para não
+     * se confundir com as folhas do básico e do secundário. As props são as da página da unidade
+     * (`HigherEducationUnitView::propsFor`) e o gerador é o do Excel da unidade: o ficheiro, o ecrã
+     * e a exportação da unidade dizem sempre o mesmo. Sem texto livre: o gerador não escreve
+     * justificações nem o histórico (esses vão no backup técnico).
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     */
+    protected function addHigherEducationSheets(Spreadsheet $spreadsheet, Collection $classes): void
+    {
+        $taken = [];
+
+        foreach ($spreadsheet->getSheetNames() as $name) {
+            $taken[mb_strtolower($name)] = true;
+        }
+
+        $view = app(HigherEducationUnitView::class);
+        $units = array_values(array_map(fn (SchoolClass $class): array => $view->propsFor($class), $classes->all()));
+
+        app(HigherEducationXlsxWriter::class)->appendUnits($spreadsheet, $units, CarbonImmutable::now(config('app.timezone')), $taken, 'ES ');
     }
 
     /**

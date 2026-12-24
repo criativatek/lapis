@@ -17,6 +17,7 @@ import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { KindOption } from '@/lib/collaborationRequests';
 import { kindDisplayLabel, momentSentence } from '@/lib/collaborationRequests';
+import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 
 /**
  * Um PEDIDO DIRETO a um colega com quem tem uma relação de colaboração (conta pessoal; docs/
@@ -119,10 +120,13 @@ function submit(): void {
 
 /** Muda para a instituição e abre o pedido interno (a preferência institucional). */
 function institutional(ulid: string): void {
-    router.post(
-        '/organizations/switch',
-        { organization: ulid },
-        { onSuccess: () => router.visit('/colaboracao/pedidos/novo') },
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro.
+    guardOrganizationSwitch(() =>
+        router.post(
+            '/organizations/switch',
+            { organization: ulid },
+            { onSuccess: () => router.visit('/colaboracao/pedidos/novo') },
+        ),
     );
 }
 

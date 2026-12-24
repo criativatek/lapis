@@ -154,6 +154,57 @@ class AssessmentsListAcademicYearTest extends TestCase
     }
 
     #[Test]
+    public function without_classes_in_view_the_empty_list_knows_they_are_in_another_year(): void
+    {
+        $this->year(2026, AcademicYearStatus::Active);
+        $this->element($this->year(2025), '8.º B', 'Teste antigo');
+
+        $this->actingAs($this->teacher)->get('/assessments')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classOptions', 0)
+            ->where('hasClassesInOtherYears', true)
+            ->where('hasOnlyObservedClasses', false));
+
+        // Com todos os anos em vista a turma aparece: não há causa a dizer.
+        $this->get('/assessments?ano=todos')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classOptions', 1)
+            ->where('hasClassesInOtherYears', false)
+            ->where('hasOnlyObservedClasses', false));
+    }
+
+    #[Test]
+    public function a_class_only_observed_is_named_as_the_cause_and_not_as_another_year(): void
+    {
+        $year = $this->year(2026, AcademicYearStatus::Active);
+        $this->element($year, '7.º A', 'Teste observado', 'observer');
+        // Uma turma observada noutro ano não conta como «turma noutro ano»: lá também não se escreve.
+        $this->element($this->year(2025), '8.º B', 'Teste antigo observado', 'observer');
+
+        $this->actingAs($this->teacher)->get('/assessments')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classOptions', 0)
+            ->where('hasClassesInOtherYears', false)
+            ->where('hasOnlyObservedClasses', true));
+    }
+
+    #[Test]
+    public function with_classes_to_choose_or_with_none_at_all_there_is_no_cause_to_name(): void
+    {
+        $year = $this->year(2026, AcademicYearStatus::Active);
+
+        $this->actingAs($this->teacher)->get('/assessments')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classOptions', 0)
+            ->where('hasClassesInOtherYears', false)
+            ->where('hasOnlyObservedClasses', false));
+
+        $this->element($year, '7.º A', 'Teste atual');
+        $this->element($this->year(2025), '8.º B', 'Teste antigo');
+
+        $this->get('/assessments')->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classOptions', 1)
+            ->where('hasClassesInOtherYears', false)
+            ->where('hasOnlyObservedClasses', false));
+    }
+
+    #[Test]
     public function the_instruments_list_of_a_class_page_is_not_affected_by_the_year(): void
     {
         $this->element($this->year(2026, AcademicYearStatus::Active), '7.º A', 'Teste atual');
