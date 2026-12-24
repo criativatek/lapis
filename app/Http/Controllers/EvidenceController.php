@@ -25,11 +25,11 @@ use App\Services\Evidence\Followup\RecordFollowupOutcome;
 use App\Services\Evidence\HomeworkGridRoster;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -46,15 +46,6 @@ class EvidenceController extends Controller
 {
     /** Quanto tempo um registo acabado de criar pode ser desfeito pelo aviso. */
     public const int UNDO_MINUTES = 15;
-
-    /** Quanto tempo uma chave de submissão concluída é lembrada. */
-    public const int SUBMISSION_MINUTES = 30;
-
-    /**
-     * Quanto tempo uma chave fica «em curso». Se o processo morrer entre a reserva e o commit, a
-     * reserva expira sozinha e o reenvio grava — nunca «já guardado» sem nada gravado (revisão #414).
-     */
-    public const int SUBMISSION_PENDING_SECONDS = 30;
 
     /** O teto de alunos num só registo — o mesmo do «Desfazer». */
     public const int MAX_STUDENTS_PER_SAVE = 60;
@@ -209,108 +200,313 @@ class EvidenceController extends Controller
 
         $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
             'enrollment_ids' => ['present', 'array', 'max:'.self::MAX_STUDENTS_PER_SAVE],
-            'enrollment_ids.*' => ['integer'],
+            'enrollment_ids.*' => ['integer', 'distinct'],
             // Uma chave por composição do formulário (o browser gera-a e só a renova depois de
-            // guardar): o duplo toque e o reenvio depois de uma falha de ligação chegam com a mesma.
+            // guardar): identifica a OPERAÇÃO. Cada item dela é a chave mais o aluno.
             'submission_key' => ['nullable', 'string', 'max:64'],
+            // Só depois de o professor ver o conflito: o que escolheu, e a versão do que viu.
+            'conflict_resolution' => ['nullable', Rule::in(['update', 'new', 'missing'])],
+            'submission_expected' => ['nullable', 'string', 'max:40'],
+            // Recriar um registo eliminado é sempre uma escolha à parte, nunca uma consequência.
+            'recreate_removed' => ['nullable', 'boolean'],
         ]), $this->dateMessages());
 
-        $this->guardCrossReferences($class, $validated, isNew: true);
+        $targets = $validated['enrollment_ids'] === []
+            ? [null]
+            : array_map(intval(...), array_values($validated['enrollment_ids']));
+        $key = ($validated['submission_key'] ?? null) ?: null;
 
-        $targets = $validated['enrollment_ids'] === [] ? [null] : $validated['enrollment_ids'];
+        // Um aluno que já tem registo desta submissão não é um «registo novo»: se entretanto saiu
+        // da turma, o pedido não pode ser recusado por causa dele.
+        $alreadySaved = $key === null ? [] : $this->savedBySubmission($class, $key)
+            ->flatMap(fn (EvidenceRecord $record): array => [(int) $record->enrollment_id, (int) $record->submission_slot])
+            ->all();
+        $this->guardCrossReferences($class, [
+            ...$validated,
+            'enrollment_ids' => array_values(array_diff($validated['enrollment_ids'], $alreadySaved)),
+        ], isNew: true);
 
-        $fingerprint = $this->submissionFingerprint($class, $validated);
-        [$submissionState, $submissionKey] = $this->claimSubmission($validated['submission_key'] ?? null, $fingerprint);
+        $attributes = $this->submissionAttributes($validated);
+        $resolution = $validated['conflict_resolution'] ?? null;
+        $recreate = (bool) ($validated['recreate_removed'] ?? false);
+        $expected = $validated['submission_expected'] ?? null;
 
-        if ($submissionState === 'done') {
-            // O mesmo pedido outra vez, e o primeiro já gravou: não se cria nada nem se repete o aviso.
-            Inertia::flash('toast', ['type' => 'info', 'message' => __('Este registo já tinha sido guardado.')]);
+        /** @var list<EvidenceRecord> $created */
+        $created = [];
+        /** @var list<EvidenceRecord> $corrected */
+        $corrected = [];
+        /** @var list<EvidenceRecord> $recognised */
+        $recognised = [];
+        $tally = ['removed' => 0, 'unchanged' => 0, 'superseded' => 0, 'left' => 0, 'outside' => 0, 'moved' => 0];
+        $hadConflict = false;
 
-            return back();
-        }
+        $followup = DB::transaction(function () use ($class, $validated, $targets, $key, $resolution, $recreate, $expected, $attributes, &$created, &$corrected, &$recognised, &$tally, &$hadConflict): RecordFollowupOutcome {
+            // Serialises saves on this class: the follow-up's «before» count belongs with the
+            // write it is compared against, AND two requests with the same key (double tap)
+            // run one after the other, so the second one sees what the first one wrote.
+            SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
 
-        if ($submissionState === 'pending') {
-            // O primeiro ainda não terminou (ou morreu a meio: a reserva expira sozinha). Nada se
-            // grava agora, e o formulário fica como está para tentar daqui a pouco.
-            throw ValidationException::withMessages([
-                'submission_key' => __('Este registo ainda está a ser gravado. Tente novamente daqui a pouco.'),
-            ]);
-        }
+            $saved = $key === null ? new Collection : $this->savedBySubmission($class, $key);
 
-        $createdEnrollmentIds = [];
-        $createdUlids = [];
-        $firstRecord = null;
+            // 1. A que registo corresponde cada aluno: primeiro pelo aluno que o registo tem HOJE
+            //    (pode ter sido trocado na lista), só depois pelo slot com que nasceu.
+            $matches = [];
+            $taken = [];
 
-        try {
-            $followup = DB::transaction(function () use ($class, $validated, $targets, &$createdEnrollmentIds, &$createdUlids, &$firstRecord): RecordFollowupOutcome {
-                // Serialises saves on this class, so the follow-up's «before»
-                // count and the write it compares against belong together.
-                SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+            foreach ($targets as $index => $enrollmentId) {
+                $matches[$index] = $saved->filter(fn (EvidenceRecord $record): bool => $record->enrollment_id === $enrollmentId)->values();
+                $taken = [...$taken, ...$matches[$index]->modelKeys()];
+            }
 
-                $snapshot = $this->followupAlerts->before($class, array_map(fn ($enrollmentId): array => [
-                    'enrollment_id' => $enrollmentId === null ? null : (int) $enrollmentId,
-                    'category' => RecordFollowupCategory::fromRecord(EvidenceKind::from($validated['kind']), HomeworkStatus::tryFrom((string) ($validated['homework_status'] ?? ''))),
-                    'date' => Carbon::parse($validated['occurred_at']),
-                ], $targets));
+            foreach ($targets as $index => $enrollmentId) {
+                if ($matches[$index]->isEmpty()) {
+                    $matches[$index] = $saved->filter(fn (EvidenceRecord $record): bool => $record->submission_slot !== null
+                        && (int) $record->submission_slot === ($enrollmentId ?? 0)
+                        && ! in_array($record->id, $taken, true))->values();
+                    $taken = [...$taken, ...$matches[$index]->modelKeys()];
+                }
+            }
 
-                foreach ($targets as $enrollmentId) {
-                    $record = EvidenceRecord::create([
-                        'class_id' => $class->id,
-                        'enrollment_id' => $enrollmentId,
-                        'domain_id' => $validated['domain_id'] ?? null,
-                        'occurred_at' => $validated['occurred_at'],
-                        'kind' => $validated['kind'],
-                        'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
-                        'homework_status' => $validated['homework_status'] ?? null,
-                        'participation_level' => $validated['participation_level'] ?? null,
-                        'activity_evaluation' => $validated['activity_evaluation'] ?? null,
-                        'activity_include_in_report' => $this->includeInReports($validated),
-                        // The DB column is NOT NULL — an omitted, optional description (§4.4)
-                        // is stored as empty, never as a null that would fail the insert.
-                        'description' => $validated['description'] ?? '',
-                        'created_by' => $this->user()->getKey(),
-                    ]);
-                    $firstRecord ??= $record;
-                    $createdEnrollmentIds[] = $enrollmentId;
-                    $createdUlids[] = $record->ulid;
+            // 2. Item a item: falta, está igual, difere, foi eliminado, ou passou para outro aluno.
+            //    Um registo SUBSTITUÍDO (sem slot) só serve para reconhecer um igual: nunca se
+            //    corrige, e não faz esquecer que o que o substituiu foi eliminado ou mudou de aluno.
+            $missing = [];
+            $differing = [];
+            $removed = [];
+            $fields = [];
+
+            foreach ($targets as $index => $enrollmentId) {
+                $equal = $matches[$index]->first(fn (EvidenceRecord $record): bool => ! $record->trashed()
+                    && $this->submissionDifferences($record, $enrollmentId, $attributes) === []);
+
+                if ($equal !== null) {
+                    $recognised[] = $equal;
+
+                    continue;
                 }
 
-                return $this->followupAlerts->after($snapshot);
-            });
-        } catch (\Throwable $exception) {
-            // Nada ficou gravado: a mesma chave tem de poder tentar outra vez.
-            $this->releaseSubmission($submissionKey);
+                $current = $matches[$index]->filter(fn (EvidenceRecord $record): bool => $record->submission_slot !== null);
+                // O registo que este aluno tinha está agora noutro aluno selecionado (mudado na
+                // lista): não se recria um acontecimento que o professor tirou daqui.
+                $moved = $current->isEmpty() && $saved->contains(fn (EvidenceRecord $record): bool => $record->submission_slot !== null
+                    && (int) $record->submission_slot === ($enrollmentId ?? 0)
+                    && $record->enrollment_id !== $enrollmentId);
 
-            throw $exception;
+                if ($moved) {
+                    $tally['moved']++;
+
+                    continue;
+                }
+
+                if ($matches[$index]->isEmpty()) {
+                    $missing[] = $enrollmentId;
+
+                    continue;
+                }
+
+                $live = $current->reject(fn (EvidenceRecord $record): bool => $record->trashed());
+                $record = $live->last() ?? ($current->isEmpty() ? $matches[$index]->reject(fn (EvidenceRecord $record): bool => $record->trashed())->last() : null);
+
+                if ($record === null) {
+                    $removed[] = $enrollmentId;
+
+                    continue;
+                }
+
+                $differing[] = [
+                    'record' => $record,
+                    'enrollment_id' => $enrollmentId,
+                    // Alterado depois de nascer (na lista, por outra pessoa), ou já substituído:
+                    // não se sobrepõe a partir de um formulário antigo.
+                    'correctable' => $record->submission_slot !== null && $record->updated_at?->gt($record->created_at) !== true,
+                ];
+                $fields = array_values(array_unique([...$fields, ...$this->submissionDifferences($record, $enrollmentId, $attributes)]));
+            }
+
+            // 3. O que cada escolha escreve. A mesma conta serve para perguntar e para aplicar.
+            //    Ninguém que já saiu da turma recebe um registo novo, e um registo eliminado só
+            //    se recria por escolha própria.
+            $active = $class->activeEnrollments()->pluck('id')->all();
+            $plan = function (?string $choice, bool $recreating) use ($missing, $differing, $removed, $active): array {
+                $correct = $choice === 'update' ? array_values(array_filter($differing, fn (array $item): bool => $item['correctable'])) : [];
+                $anew = $choice === 'new' ? array_column($differing, 'enrollment_id') : [];
+                $wanted = [...$missing, ...$anew, ...($recreating ? $removed : [])];
+                $create = array_values(array_filter($wanted, fn (?int $enrollmentId): bool => $enrollmentId === null || in_array($enrollmentId, $active, true)));
+
+                return [
+                    'correct' => $correct,
+                    'create' => $create,
+                    'superseded' => count($anew),
+                    'unchanged' => $choice === 'new' ? 0 : count($differing) - count($correct),
+                    'removed' => $recreating ? 0 : count($removed),
+                    'left' => count($wanted) - count($create),
+                ];
+            };
+
+            $hadConflict = $differing !== [] || $removed !== [];
+
+            if ($hadConflict) {
+                $correctable = count(array_filter($differing, fn (array $item): bool => $item['correctable']));
+                $options = array_keys(array_filter([
+                    'update' => $correctable > 0,
+                    'new' => $differing !== [],
+                    'missing' => $removed !== [] || $correctable < count($differing),
+                ]));
+                $version = $this->submissionVersion($saved, $targets, $attributes);
+
+                if (! in_array($resolution, $options, true) || $expected !== $version) {
+                    throw $this->submissionConflict(
+                        $version,
+                        $options,
+                        array_combine($options, array_map(fn (string $option): array => $plan($option, false), $options)),
+                        differing: count($differing),
+                        uncorrectable: count($differing) - $correctable,
+                        removed: count($removed),
+                        moved: $tally['moved'],
+                        fields: $fields,
+                        stale: $resolution !== null && $expected !== $version,
+                    );
+                }
+            }
+
+            $chosen = $plan($hadConflict ? $resolution : null, $hadConflict && $recreate);
+            $toCorrect = $chosen['correct'];
+            $allowed = $chosen['create'];
+            $tally = [...$tally, ...array_diff_key($chosen, ['correct' => true, 'create' => true])];
+
+            // O que a tentativa anterior gravou e já não está selecionado fica: informa-se.
+            $tally['outside'] = $saved
+                ->reject(fn (EvidenceRecord $record): bool => $record->trashed()
+                    || in_array($record->id, $taken, true)
+                    || in_array($record->enrollment_id, $targets, true))
+                ->count();
+
+            $category = RecordFollowupCategory::fromRecord(EvidenceKind::from($attributes['kind']), HomeworkStatus::tryFrom((string) ($attributes['homework_status'] ?? '')));
+            $snapshot = $this->followupAlerts->before($class, array_map(fn (?int $enrollmentId): array => [
+                'enrollment_id' => $enrollmentId,
+                'category' => $category,
+                'date' => Carbon::parse($attributes['occurred_at']),
+            ], [...$allowed, ...array_column($toCorrect, 'enrollment_id')]));
+
+            foreach ($toCorrect as $item) {
+                // Corrigir é uma edição: omitir «Excluir dos relatórios» não volta a incluir.
+                $item['record']->update([
+                    ...$attributes,
+                    'activity_include_in_report' => $this->includeInReports($validated, $item['record']),
+                    'enrollment_id' => $item['enrollment_id'],
+                ]);
+                $corrected[] = $item['record'];
+            }
+
+            foreach ($allowed as $enrollmentId) {
+                $slot = $key === null ? null : ($enrollmentId ?? 0);
+
+                // O registo anterior fica, na mesma operação, mas deixa de ocupar o lugar deste
+                // aluno. Pela query base: não conta como uma alteração do registo.
+                $holders = $saved->filter(fn (EvidenceRecord $record): bool => $record->submission_slot !== null && (int) $record->submission_slot === $slot)->modelKeys();
+
+                if ($holders !== []) {
+                    EvidenceRecord::withTrashed()->whereKey($holders)->toBase()->update(['submission_slot' => null]);
+                }
+
+                $created[] = EvidenceRecord::create([
+                    ...$attributes,
+                    'class_id' => $class->id,
+                    'enrollment_id' => $enrollmentId,
+                    'created_by' => $this->user()->getKey(),
+                    'submission_key' => $key,
+                    'submission_slot' => $slot,
+                ]);
+            }
+
+            // A auditoria vai na mesma transação: um registo nunca existe sem o seu evento.
+            // Um evento por pedido, nunca um por aluno; os ids das inscrições, nunca nomes.
+            if ($created !== []) {
+                $this->audit->record(
+                    'record.created',
+                    $class,
+                    $this->user(),
+                    count($created) === 1 ? 'Registo criado.' : count($created).' registos criados.',
+                    ['class_id' => $class->id, 'kind' => $attributes['kind'], 'count' => count($created), 'enrollment_ids' => array_map(fn (EvidenceRecord $record): ?int => $record->enrollment_id, $created)],
+                );
+            }
+
+            foreach ($corrected as $record) {
+                $this->audit->record(
+                    'record.updated',
+                    $record,
+                    $this->user(),
+                    'Registo atualizado.',
+                    ['class_id' => $class->id, 'evidence_record_id' => $record->id, 'kind' => $record->kind->value],
+                );
+            }
+
+            return $this->followupAlerts->after($snapshot);
+        });
+
+        // Uma ação com N alunos abrangidos, nunca N ações. Só o que este pedido criou.
+        if ($created !== []) {
+            $usage->action(UsageEventType::RecordCreated, $created[0], count($created));
         }
 
-        // Só agora, depois do commit, a chave passa a «concluída».
-        $this->completeSubmission($submissionKey, $fingerprint, $createdUlids);
+        $sentences = [];
+        $count = fn (string $message, int $number): string => trans_choice($message, $number, ['count' => $number]);
 
-        // Um evento por pedido, nunca um por aluno: o grelha multi-aluno é um
-        // atalho de autoria, não vários registos partilhados — os ids das
-        // inscrições (nunca nomes) identificam quem foi visado.
-        $this->audit->record(
-            'record.created',
-            $class,
-            $this->user(),
-            count($targets) === 1 ? 'Registo criado.' : count($targets).' registos criados.',
-            ['class_id' => $class->id, 'kind' => $validated['kind'], 'count' => count($targets), 'enrollment_ids' => $createdEnrollmentIds],
-        );
+        if ($corrected !== []) {
+            $sentences[] = $count(':count registo corrigido.|:count registos corrigidos.', count($corrected));
+        }
 
-        // Uma ação com N alunos abrangidos, nunca N ações.
-        $usage->action(UsageEventType::RecordCreated, $firstRecord, count($targets));
+        if ($created !== []) {
+            $sentences[] = count($created) === 1
+                ? __('Registo guardado.')
+                : __(':count registos guardados.', ['count' => count($created)]);
+        }
 
-        $message = count($targets) === 1
-            ? __('Registo guardado.')
-            : __(':count registos guardados.', ['count' => count($targets)]);
+        if ($recognised !== []) {
+            $sentences[] = $created === [] && $corrected === [] && ! $hadConflict
+                ? $count('Este registo já tinha sido guardado.|Estes registos já tinham sido guardados.', count($recognised))
+                : $count(':count já estava guardado de uma tentativa anterior.|:count já estavam guardados de uma tentativa anterior.', count($recognised));
+        }
 
-        $this->flashWithFollowup($message, $followup, undo: [
+        if ($tally['superseded'] > 0) {
+            $sentences[] = __('Os registos anteriores mantêm-se.');
+        }
+
+        if ($tally['unchanged'] > 0) {
+            $sentences[] = $count(':count registo ficou como estava, sem o que está no formulário. Pode corrigi-lo na lista.|:count registos ficaram como estavam, sem o que está no formulário. Pode corrigi-los na lista.', $tally['unchanged']);
+        }
+
+        if ($tally['removed'] > 0) {
+            $sentences[] = $count(':count registo eliminado não foi recriado.|:count registos eliminados não foram recriados.', $tally['removed']);
+        }
+
+        if ($tally['left'] > 0) {
+            $sentences[] = $count(':count aluno já não integra a turma e não recebeu um registo novo.|:count alunos já não integram a turma e não receberam um registo novo.', $tally['left']);
+        }
+
+        if ($tally['moved'] > 0) {
+            $sentences[] = $count(':count registo passou entretanto para outro aluno e não foi recriado.|:count registos passaram entretanto para outro aluno e não foram recriados.', $tally['moved']);
+            $sentences[] = __('Se houver um facto novo para o aluno de onde saiu, registe-o de novo, escolhendo apenas esse aluno.');
+        }
+
+        if ($tally['outside'] > 0) {
+            $sentences[] = $count(':count registo de uma tentativa anterior não está na seleção atual e foi mantido. Pode eliminá-lo na lista.|:count registos de uma tentativa anterior não estão na seleção atual e foram mantidos. Pode eliminá-los na lista.', $tally['outside']);
+        }
+
+        // Desfazer só o que este pedido criou. Num reenvio simples (o professor nunca viu o
+        // botão), também o reconhecido — mas só dentro do prazo em que o servidor o aceita.
+        $undoable = $created;
+
+        if ($undoable === [] && $corrected === [] && ! $hadConflict && $tally['outside'] === 0 && $tally['moved'] === 0) {
+            $undoable = array_values(array_filter($recognised, fn (EvidenceRecord $record): bool => $record->created_at?->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)) === true));
+        }
+
+        $this->flashWithFollowup(implode(' ', $sentences), $followup, undo: $undoable === [] ? null : [
             'label' => __('Desfazer'),
             'href' => "/classes/{$class->ulid}/records/desfazer",
             'method' => 'post',
-            'data' => ['records' => $createdUlids],
-        ]);
+            'data' => ['records' => array_map(fn (EvidenceRecord $record): string => $record->ulid, $undoable)],
+        ], persistent: $tally['outside'] > 0 || $tally['moved'] > 0);
 
         return back();
     }
@@ -369,81 +565,178 @@ class EvidenceController extends Controller
     }
 
     /**
-     * Reserva a chave de uma submissão, com estado. Devolve [estado, chave da cache]:
-     * - `new`: primeira vez — fica «em curso» por poucos segundos;
-     * - `pending`: outro pedido com a mesma chave ainda não terminou (ou morreu a meio);
-     * - `done`: o mesmo pedido já gravou;
-     * - `none`: o pedido não trouxe chave (uma página antiga grava como antes).
-     * Por utilizador: a chave de um não colide com a de outro.
-     *
-     * A mesma chave com OUTRO conteúdo não é o mesmo pedido: a resposta do primeiro perdeu-se e o
-     * professor alterou o formulário antes de voltar a guardar. Responder «já guardado» limpava o
-     * formulário e perdia o que ele acrescentou. Grava-se como uma submissão própria (um eventual
-     * duplicado vê-se na lista e elimina-se; um registo perdido não se vê).
-     *
-     * @return array{0: 'new'|'pending'|'done'|'none', 1: string|null}
-     */
-    protected function claimSubmission(?string $key, string $fingerprint): array
-    {
-        if ($key === null || $key === '') {
-            return ['none', null];
-        }
-
-        $cacheKey = 'records.submission.'.$this->user()->getKey().'.'.$key;
-
-        $pending = ['state' => 'pending', 'fingerprint' => $fingerprint];
-
-        if (Cache::add($cacheKey, $pending, now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
-            return ['new', $cacheKey];
-        }
-
-        $stored = Cache::get($cacheKey);
-
-        if (is_array($stored) && isset($stored['fingerprint']) && $stored['fingerprint'] !== $fingerprint) {
-            $cacheKey .= '.'.$fingerprint;
-
-            if (Cache::add($cacheKey, $pending, now()->addSeconds(self::SUBMISSION_PENDING_SECONDS))) {
-                return ['new', $cacheKey];
-            }
-
-            $stored = Cache::get($cacheKey);
-        }
-
-        return [is_array($stored) && ($stored['state'] ?? null) === 'done' ? 'done' : 'pending', $cacheKey];
-    }
-
-    /**
-     * O que a submissão grava, sem a chave. A ordem em que os alunos foram assinalados não conta.
+     * O que a submissão grava em cada registo, além da identidade (turma, aluno, autor, chave).
+     * É ESTA lista que se compara num reenvio: um campo novo do registo tem de entrar aqui e em
+     * submissionFieldLabels() — RecordSubmissionReconciliationTest falha se ficar de fora.
      *
      * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
      */
-    protected function submissionFingerprint(SchoolClass $class, array $validated): string
+    protected function submissionAttributes(array $validated): array
     {
-        unset($validated['submission_key']);
+        return [
+            'kind' => $validated['kind'],
+            // The DB column is NOT NULL — an omitted, optional description (§4.4)
+            // is stored as empty, never as a null that would fail the insert.
+            'description' => $validated['description'] ?? '',
+            'occurred_at' => $validated['occurred_at'],
+            'disciplinary_severity' => $validated['disciplinary_severity'] ?? null,
+            'homework_status' => $validated['homework_status'] ?? null,
+            'participation_level' => $validated['participation_level'] ?? null,
+            'activity_evaluation' => $validated['activity_evaluation'] ?? null,
+            // Q9: o mesmo valor que se grava — sem o campo, uma atividade fica incluída.
+            'activity_include_in_report' => $this->includeInReports($validated),
+            'domain_id' => $validated['domain_id'] ?? null,
+        ];
+    }
 
-        $enrollmentIds = array_map('intval', $validated['enrollment_ids']);
-        sort($enrollmentIds);
-        $validated['enrollment_ids'] = $enrollmentIds;
-        ksort($validated);
-
-        return sha1($class->id.'|'.json_encode($validated));
+    /** @return array<string, string> */
+    protected function submissionFieldLabels(): array
+    {
+        return [
+            'kind' => __('tipo'),
+            'description' => __('descrição'),
+            'occurred_at' => __('data'),
+            'disciplinary_severity' => __('gravidade'),
+            'homework_status' => __('situação'),
+            'participation_level' => __('participação'),
+            'activity_evaluation' => __('avaliação'),
+            'activity_include_in_report' => __('inclusão no relatório'),
+            'domain_id' => __('domínio'),
+        ];
     }
 
     /**
-     * @param  list<string>  $recordUlids
+     * O QUE DIFERE entre um registo gravado por esta submissão e o que o formulário traz agora.
+     * Vazio = é o mesmo registo. Os dois lados passam pelas mesmas conversões do modelo (um
+     * «0» é o mesmo que false); da data conta só o dia.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return list<string> nomes dos campos, para o professor — nunca valores nem alunos
      */
-    protected function completeSubmission(?string $cacheKey, string $fingerprint, array $recordUlids): void
+    protected function submissionDifferences(EvidenceRecord $record, ?int $enrollmentId, array $attributes): array
     {
-        if ($cacheKey !== null) {
-            Cache::put($cacheKey, ['state' => 'done', 'fingerprint' => $fingerprint, 'records' => $recordUlids], now()->addMinutes(self::SUBMISSION_MINUTES));
+        $sent = (new EvidenceRecord)->fill($attributes);
+        $comparable = fn (mixed $value): ?string => match (true) {
+            $value === null => null,
+            $value instanceof \BackedEnum => (string) $value->value,
+            $value instanceof \DateTimeInterface => Carbon::instance($value)->timezone((string) config('app.timezone'))->toDateString(),
+            is_bool($value) => $value ? '1' : '0',
+            default => (string) $value,
+        };
+        $labels = $this->submissionFieldLabels();
+        $differences = [];
+
+        foreach (array_keys($attributes) as $field) {
+            if ($comparable($record->getAttribute($field)) !== $comparable($sent->getAttribute($field))) {
+                $differences[] = $labels[$field] ?? $field;
+            }
         }
+
+        // O registo pode ter sido entretanto corrigido na lista para outro aluno.
+        if ($record->enrollment_id !== $enrollmentId) {
+            $differences[] = __('aluno');
+        }
+
+        return $differences;
     }
 
-    protected function releaseSubmission(?string $cacheKey): void
+    /**
+     * Os registos desta submissão, DESTE autor e nesta turma, incluindo os eliminados.
+     *
+     * @return Collection<int, EvidenceRecord>
+     */
+    protected function savedBySubmission(SchoolClass $class, string $key): Collection
     {
-        if ($cacheKey !== null) {
-            Cache::forget($cacheKey);
+        return EvidenceRecord::withTrashed()
+            ->forClass($class->id)
+            ->where('created_by', $this->user()->getKey())
+            ->where('submission_key', $key)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * A versão do que o professor viu quando se lhe perguntou: o formulário e cada registo tal
+     * como está. Se qualquer um mudar até à resposta, volta a perguntar-se.
+     *
+     * @param  Collection<int, EvidenceRecord>  $saved
+     * @param  list<int|null>  $targets
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function submissionVersion(Collection $saved, array $targets, array $attributes): string
+    {
+        sort($targets);
+
+        return sha1((string) json_encode([
+            $targets,
+            $attributes,
+            $saved->map(fn (EvidenceRecord $record): array => $record->getRawOriginal())->all(),
+        ]));
+    }
+
+    /**
+     * A pergunta ao professor. Nada se escreveu. Sem nomes: só contagens e nomes de campos.
+     * Diz, por opção oferecida, quantos registos são criados e quantos alterados.
+     *
+     * @param  list<string>  $options
+     * @param  array<string, array{correct: list<mixed>, create: list<int|null>, superseded: int, unchanged: int, removed: int, left: int}>  $plans
+     * @param  list<string>  $fields
+     */
+    protected function submissionConflict(string $version, array $options, array $plans, int $differing, int $uncorrectable, int $removed, int $moved, array $fields, bool $stale): ValidationException
+    {
+        $count = fn (string $message, int $number): string => trans_choice($message, $number, ['count' => $number, 'fields' => implode(', ', $fields)]);
+        $creates = fn (int $number): string => $number === 0
+            ? __('não cria registos')
+            : $count('cria :count registo|cria :count registos', $number);
+        $sentences = $stale ? [__('Os dados mudaram entretanto; confirme novamente.')] : [];
+
+        if ($differing > 0) {
+            $sentences[] = $count('Uma tentativa anterior já tinha guardado :count registo deste formulário, com dados diferentes (:fields).|Uma tentativa anterior já tinha guardado :count registos deste formulário, com dados diferentes (:fields).', $differing);
         }
+
+        if ($uncorrectable > 0) {
+            $sentences[] = $count(':count desses registos foi alterado depois de gravado e não é substituído a partir daqui. Depois de responder, corrija-o na lista.|:count desses registos foram alterados depois de gravados e não são substituídos a partir daqui. Depois de responder, corrija-os na lista.', $uncorrectable);
+        }
+
+        if ($removed > 0) {
+            $sentences[] = $count('Uma tentativa anterior tinha guardado :count registo deste formulário que entretanto foi eliminado.|Uma tentativa anterior tinha guardado :count registos deste formulário que entretanto foram eliminados.', $removed);
+            $sentences[] = __('O que foi eliminado não volta a ser gravado. Depois de responder, registe de novo apenas o aluno em causa.');
+        }
+
+        if ($moved > 0) {
+            $sentences[] = $count(':count registo passou entretanto para outro aluno e não é recriado.|:count registos passaram entretanto para outro aluno e não são recriados.', $moved);
+            $sentences[] = __('Se houver um facto novo para o aluno de onde saiu, depois de responder registe-o de novo, escolhendo apenas esse aluno.');
+        }
+
+        $sentences[] = __('Nada foi gravado agora.');
+        $effects = [];
+        $missing = 0;
+
+        foreach ($options as $option) {
+            $plan = $plans[$option];
+            $created = count($plan['create']);
+
+            if ($option === 'update') {
+                $label = $uncorrectable > 0 ? __('Corrigir os restantes') : __('Corrigir o que ficou guardado');
+                $effects[] = $label.': '.$count('altera :count registo|altera :count registos', count($plan['correct'])).'; '.$creates($created).'.';
+            } elseif ($option === 'new') {
+                $effects[] = __('Guardar como novo registo').': '.$creates($created).'; '.__('os registos anteriores mantêm-se.');
+            } else {
+                $missing = $created;
+                $label = $created === 0 ? __('Manter como está') : __('Gravar só o que falta');
+                $effects[] = $label.': '.$creates($created).($differing + $removed > 0 ? '; '.__('o que está no formulário não substitui o que já está guardado e o formulário é limpo') : '').'.';
+            }
+        }
+
+        return ValidationException::withMessages([
+            'submission_conflict' => implode(' ', $sentences),
+            'submission_conflict_effects' => implode("\n", $effects),
+            'submission_conflict_options' => implode('|', [...$options, ...($removed > 0 ? ['recreate'] : [])]),
+            'submission_conflict_missing' => (string) $missing,
+            'submission_conflict_uncorrectable' => (string) $uncorrectable,
+            'submission_version' => $version,
+        ]);
     }
 
     /**
@@ -549,15 +842,20 @@ class EvidenceController extends Controller
      *
      * @param  array{label: string, href: string, method?: string, data?: array<string, mixed>}|null  $undo
      */
-    protected function flashWithFollowup(string $message, RecordFollowupOutcome $followup, ?array $undo = null): void
+    protected function flashWithFollowup(string $message, RecordFollowupOutcome $followup, ?array $undo = null, bool $persistent = false): void
     {
         $sentences = $followup->toastSentences();
         $consult = $followup->consultHref();
 
         $toast = [
-            'type' => $followup->hasAlerts() ? 'warning' : ($sentences === [] ? 'success' : 'info'),
+            'type' => $followup->hasAlerts() || $persistent ? 'warning' : ($sentences === [] ? 'success' : 'info'),
             'message' => trim($message.' '.implode(' ', $sentences)),
         ];
+
+        // Um aviso que pede atenção não desaparece sozinho.
+        if ($persistent) {
+            $toast['persistent'] = true;
+        }
 
         // Desfazer é a ação principal: um toque acidental corrige-se ali. «Consultar» leva ao
         // alerta, que é onde está o detalhe que o aviso não mostra (Q11).

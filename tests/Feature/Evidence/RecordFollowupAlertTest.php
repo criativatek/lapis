@@ -81,19 +81,16 @@ class RecordFollowupAlertTest extends TestCase
     }
 
     #[Test]
-    public function one_operation_that_goes_from_two_to_four_raises_a_single_alert_with_the_real_count(): void
+    public function a_request_naming_the_same_student_twice_is_refused_and_raises_no_alert(): void
     {
         $ana = $this->enroll('Ana Costa');
         $this->record($ana, EvidenceKind::MissingMaterial, '2026-10-01');
         $this->record($ana, EvidenceKind::MissingMaterial, '2026-10-02');
 
-        // The multi-student grid sends the same student twice: two rows, one
-        // operation.
-        $this->postRecord(['kind' => 'missing_material', 'enrollment_ids' => [$ana->id, $ana->id], 'occurred_at' => '2026-10-05'])->assertRedirect();
+        // Um pedido forjado [ana, ana] criava duas linhas para uma só ocorrência.
+        $this->postRecord(['kind' => 'missing_material', 'enrollment_ids' => [$ana->id, $ana->id], 'occurred_at' => '2026-10-05'])->assertStatus(422);
 
-        $this->assertSame(1, $this->alertCount());
-        $this->assertSame(4, $this->caseFor($ana, 'missing_material')?->alerted_count);
-        $this->assertStringContainsString('Existe informação para consultar em Registos.', $this->toast()['message']);
+        $this->assertSame(0, $this->alertCount());
     }
 
     #[Test]
