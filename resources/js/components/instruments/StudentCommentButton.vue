@@ -73,11 +73,11 @@ watch(open, (value) => {
 const label = computed(() => {
     if (hasDraft.value) {
         return current.value
-            ? `${props.studentName} — com comentário e rascunho por guardar`
-            : `${props.studentName} — rascunho de comentário por guardar`;
+            ? `${props.studentName} — com observação e rascunho por guardar`
+            : `${props.studentName} — rascunho de observação por guardar`;
     }
 
-    return current.value ? `${props.studentName} — com comentário` : `${props.studentName} — adicionar comentário`;
+    return current.value ? `${props.studentName} — com observação` : `${props.studentName} — adicionar observação`;
 });
 
 defineExpose({ openEditor });
@@ -117,7 +117,7 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
                 </button>
             </TooltipTrigger>
             <TooltipContent v-if="!current && !open && !hasDraft && editable" class="max-w-xs text-left" data-testid="student-comment-hint">
-                Adicionar comentário (Alt+A numa célula da linha)
+                Adicionar observação (Alt+A numa célula da linha)
             </TooltipContent>
             <TooltipContent v-else-if="current && !open" class="max-w-xs text-left whitespace-pre-line" data-testid="student-comment-tooltip">
                 {{ current.body }}

@@ -53,17 +53,17 @@ describe('instruments/Comments', () => {
         const wrapper = mount(Comments, { props: baseProps() });
 
         expect(wrapper.get('[aria-current="page"]').text()).toBe('Comentários');
-        expect(wrapper.text()).toContain('Geral');
+        expect(wrapper.text()).toContain('Observações gerais');
         expect(wrapper.text()).toContain('Por questão / critério');
-        expect((wrapper.get('textarea[aria-label="Observações do professor"]').element as HTMLTextAreaElement).value).toBe('Observação inicial.');
+        expect((wrapper.get('textarea[aria-label="Observações gerais"]').element as HTMLTextAreaElement).value).toBe('Observação inicial.');
         expect((wrapper.get('textarea[aria-label="Comentário de Q2"]').element as HTMLTextAreaElement).value).toBe('Audibilidade 5 + dicção 10');
         expect(wrapper.text()).toContain('Oralidade');
     });
 
     it('põe «Guardar observações» imediatamente depois do campo a que diz respeito', () => {
         const wrapper = mount(Comments, { props: baseProps() });
-        const textarea = wrapper.get('textarea[aria-label="Observações do professor"]').element;
-        const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Guardar observações')!.element;
+        const textarea = wrapper.get('textarea[aria-label="Observações gerais"]').element;
+        const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Guardar observações gerais')!.element;
 
         expect(textarea.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
@@ -77,7 +77,7 @@ describe('instruments/Comments', () => {
         const wrapper = mount(Comments, { props: baseProps() });
         const form = mocks.forms.find((candidate) => 'lock_version' in candidate)!;
 
-        await wrapper.findAll('button').find((button) => button.text() === 'Guardar observações')!.trigger('click');
+        await wrapper.findAll('button').find((button) => button.text() === 'Guardar observações gerais')!.trigger('click');
 
         expect(form.put).toHaveBeenCalledTimes(1);
         expect((form.put as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe('/instruments/inst/resultados/observacoes');
@@ -92,7 +92,7 @@ describe('instruments/Comments', () => {
         expect(form.lock_version).toBe(1);
 
         (form.put as ReturnType<typeof vi.fn>).mockImplementation((_url: string, options: { onSuccess?: () => void }) => options.onSuccess?.());
-        await wrapper.findAll('button').find((button) => button.text() === 'Guardar observações')!.trigger('click');
+        await wrapper.findAll('button').find((button) => button.text() === 'Guardar observações gerais')!.trigger('click');
         expect(form.lock_version).toBe(5);
     });
 
@@ -114,7 +114,7 @@ describe('instruments/Comments', () => {
     it('sem can_edit tudo fica só de leitura', () => {
         const wrapper = mount(Comments, { props: baseProps({ can_edit: false }) });
 
-        expect(wrapper.get('textarea[aria-label="Observações do professor"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('textarea[aria-label="Observações gerais"]').attributes('disabled')).toBeDefined();
         expect(wrapper.get('textarea[aria-label="Comentário de Q1"]').attributes('disabled')).toBeDefined();
         expect(wrapper.text()).not.toContain('Guardar');
     });
