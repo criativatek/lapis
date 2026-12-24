@@ -40,7 +40,7 @@ Não se retirou, filtrou nem reordenou nenhum teste.
    - o checkout é um commit de merge com **dois pais**, e o primeiro é a base indicada pelo GitHub. Se não for, não há diff fiável;
    - **todas** as alterações face à base são *modificações de conteúdo* (estado `M`, mesmo modo de ficheiro, sem deteção de renomeações) de ficheiros `docs/**/*.md` que já existiam. Um ficheiro novo, apagado ou renomeado, uma mudança de modo, ou qualquer ficheiro fora de `docs/`, leva à bateria completa;
    - **e** a guarda de documentação está ligada. A guarda procura, em todo o código versionado e fora de linhas que sejam só comentário, qualquer menção a um caminho `docs/`. Isto inclui literais, interpolações e `../docs`, e também enumerações da raiz (`ls-files`, `base_path()`, `getcwd()`, `dirname(__DIR__…)`, `allFiles(`).
-     - As 54 ocorrências de hoje foram revistas uma a uma e estão aprovadas pelo **hash do texto da linha** (`GUARD_ALLOWED`; a lista gera-se com `python3 .github/scripts/ci_classify.py --guard-report`).
+     - As 63 ocorrências de hoje foram revistas uma a uma e estão aprovadas pelo **hash do texto da linha** (`GUARD_ALLOWED`; a lista gera-se com `python3 .github/scripts/ci_classify.py --guard-report`).
      - Uma linha nova ou alterada desliga a guarda, e tudo volta a correr por completo.
    - Os `.md` da raiz (README, CLAUDE, CHANGELOG e outros) **não** contam como documentação: há testes e código que os leem.
    - **Na prática, isto raramente dispara.** Cada PR do projeto também altera `config/app.php` e o `CHANGELOG.md`, e com isso deixa de ser só documentação. A poupança vem sobretudo da equivalência na main e dos rascunhos.

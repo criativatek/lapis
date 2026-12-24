@@ -50,16 +50,19 @@ GUARD_PATTERNS = [
     # ('docs/x.md', "docs"), interpolações ("{$root}/docs/x", `${dir}/docs`),
     # subidas ('../docs').
     r"(^|[^A-Za-z0-9_-])docs([/\\\"'`]|$)",
-    # Quem enumera a raiz inteira do repositório (e portanto também docs/).
+    # Quem chega à raiz inteira do repositório (e portanto também a docs/):
+    # base_path() sem argumento, em qualquer forma, e os equivalentes.
     r"ls-files"
-    r"|base_path\(\s*(''|\"\")?\s*\)\s*[,)]"
+    r"|base_path\(\s*(''|\"\")?\s*\)"
     r"|getcwd\("
     r"|dirname\(\s*__DIR__"
     r"|allFiles\("
     r"|->in\(\s*base_path\(",
+    # O mesmo do lado JavaScript.
+    r"process\.cwd|readdirSync|import\.meta\.glob\([^)]*\*\*",
 ]
 
-# Ocorrências revistas à mão em 2026-12-23, identificadas pelo HASH DO TEXTO da
+# Ocorrências revistas à mão em 2026-12-24 (63), identificadas pelo HASH DO TEXTO da
 # linha (sha256 de «caminho:linha sem espaços nas pontas», 16 caracteres): se a
 # linha mudar, ou aparecer outra, a guarda desliga-se até nova revisão.
 # Gerar a lista: python3 .github/scripts/ci_classify.py --guard-report
@@ -68,64 +71,76 @@ GUARD_PATTERNS = [
 # trabalho de processos, e iterações sobre app/, routes/, database/seeders,
 # resources/privacy e resources/js/pages — nenhuma chega a docs/.
 GUARD_ALLOWED: set[str] = {
-    "01760698876016ab",
-    "07373cf757401482",
-    "12a8d602629fa1a8",
-    "1c5b2b5bfd53d970",
-    "1cdd673e14903bd4",
-    "1ebde3d14bb2a22f",
-    "22b2bd4dc730f98c",
-    "278c5b7e28798d75",
-    "2a1c6dc9a56308cc",
-    "317e87e9dd9b9575",
-    "31b355cbba3e087e",
-    "31bace76a5b62f50",
-    "32c55faafae991ae",
-    "3e36fc64940be977",
-    "415e7cd2f62ce4b9",
-    "43df0d3cc3cad106",
-    "4720ce18aac83738",
-    "4a8c697b5ff8e094",
-    "4cb51fcfd06a5c91",
-    "52001ca122122234",
-    "532c62c6c8cd0f1f",
-    "540487f04ac4ea25",
-    "571cb2a242af8f7a",
-    "59494c8e5030d68b",
-    "59604c9bebe64a65",
-    "5a8e932b3fa83e26",
-    "5bbc454447d6d381",
-    "5c329ef948afaad7",
-    "5c54178c97087653",
-    "67d024bd6f709640",
-    "6a9e10cc199c2124",
-    "7192cbe6e706801f",
-    "71d742bc786e31dc",
-    "73ca244e000ec9ea",
-    "7e85cad4bf620306",
-    "81497ee68ef04fa4",
-    "818a522b444b1929",
-    "83bec04559d9b539",
-    "8c523cdc0293182a",
-    "a7d9d80f8d94724c",
-    "b45d994ac48e81c5",
-    "b4b50061826f74a7",
-    "b5bb7dfb87b262fe",
-    "b8bf293dce33047b",
-    "be1ba40b4d41c6f4",
-    "c26e770e64894ff3",
-    "c9818ccb127447b4",
-    "cfd9ec20f567431d",
-    "d9709c887af8edbb",
-    "dfe2e08d670ab37f",
-    "e39d4f284121cbc5",
-    "f4df155eca05c371",
-    "f9106f6e685099d4",
-    "fc4be62945a1210e",
+    "00efd9326741ad6f",
+    "07f17946ef3495d2",
+    "1290dc711d1391c7",
+    "152e52c990da1bbe",
+    "18e0e07f2bc59e21",
+    "1907c6d78cce4b6c",
+    "19618027ad1bbef5",
+    "1ad9c9cadf0ec8ad",
+    "1f69ce28b1b93d40",
+    "23aba6c86820ae02",
+    "28e4c60e6f23e31b",
+    "2947a90d80ea2c29",
+    "2becd1bdb28d36e2",
+    "306472e09ac80303",
+    "33a1e9eed78a8479",
+    "37116619a0a91ba9",
+    "37f8d2c549fae8cf",
+    "3878d94625a0ce8b",
+    "387d4c48f64a9e45",
+    "3a0dd30c133f8456",
+    "3a103285ad245cd5",
+    "3a92f6972aa5730e",
+    "3f04d18eea103dc4",
+    "407bdca2acd7369f",
+    "477b31ab3b3f3b5d",
+    "4fba9e034b45cf80",
+    "5089b1201b870e22",
+    "5518e990d2fd4e2c",
+    "5e567afedec31e17",
+    "5ebe2149b3abc0e3",
+    "5f20def3793c890a",
+    "658ae93f23f6348d",
+    "6686c00e3b876c6b",
+    "6803fb3e8fdc1eea",
+    "68528a410998dcad",
+    "6d05542b1392e2db",
+    "6f342e20d67387e2",
+    "80e416407273a491",
+    "8211bc8d226d41bb",
+    "85ff6211dd319a16",
+    "89dedade2c9d7b8c",
+    "9fcb34716f95ebdd",
+    "a4590de1d67787ef",
+    "ad32cfeae863330d",
+    "af8a6e6ba4382f6b",
+    "b9431e127cfa95ae",
+    "bce5519e112ba9d3",
+    "bd6a883c8a12a196",
+    "c06f0e274eed818a",
+    "c355a4dbd09db914",
+    "c914c354bfeb9f58",
+    "cbd65c56d48ecce6",
+    "d688d6a64a90731b",
+    "da5481e4820df94b",
+    "dbe49a934baa78a0",
+    "dfad909513ad6406",
+    "e5fea97765ae4828",
+    "f213e617e6ec7199",
+    "f2c5530000ca3a49",
+    "f7a91baa69982a42",
+    "f84b63cb3f3cbaed",
+    "fbe0d0c14b4643d2",
+    "fce0ca1983082072",
 }
 
 GUARD_EXCLUDES = [":!docs", ":!*.md", ":!*.lock", ":!package-lock.json", ":!.github"]
-COMMENT_LINE = re.compile(r"^\s*(\*|/\*|//|#)")
+# Só é comentário a linha que é SÓ comentário: «* texto», «// texto», «# texto»
+# (mas não «#[Atributo]», que é código PHP), «/**» sozinho, ou «/* … */» fechado
+# sem nada depois. «/* x */ código» e «#[Test] function …» contam como código.
+COMMENT_LINE = re.compile(r"^\s*(\*(\s|/|$)|//|#(?!\[)|/\*\*?\s*$|/\*.*\*/\s*$)")
 
 
 def git(*args: str) -> str:
@@ -135,8 +150,13 @@ def git(*args: str) -> str:
 
 
 def guard_hits() -> list[tuple[str, str]]:
-    """(identificador, «caminho:linha») de cada ocorrência que não é comentário."""
-    hits: dict[str, str] = {}
+    """(identificador, «caminho:linha») de cada ocorrência que não é comentário.
+
+    O identificador é o hash de «caminho:texto:n», em que n conta as linhas
+    com o MESMO texto no mesmo ficheiro: uma cópia nova de uma linha aprovada
+    tem outro identificador e desliga a guarda.
+    """
+    found: dict[tuple[str, int], tuple[str, str]] = {}
     for pattern in GUARD_PATTERNS:
         result = subprocess.run(
             ["git", "grep", "-nIE", pattern, "--", ".", *GUARD_EXCLUDES],
@@ -147,13 +167,22 @@ def guard_hits() -> list[tuple[str, str]]:
         )
         if result.returncode not in (0, 1):  # 1 = sem ocorrências
             raise RuntimeError(f"git grep falhou: {result.stderr.strip()}")
-        for line in result.stdout.splitlines():
-            path, _number, text = line.split(":", 2)
+        for line in result.stdout.split("\n"):
+            fields = line.split(":", 2)
+            if len(fields) != 3 or not fields[1].isdigit():
+                continue
+            path, number, text = fields
             if COMMENT_LINE.match(text):
                 continue
-            key = hashlib.sha256(f"{path}:{text.strip()}".encode()).hexdigest()[:16]
-            hits[key] = f"{path}:{_number}: {text.strip()[:120]}"
-    return sorted(hits.items())
+            found[(path, int(number))] = (path, text.strip())
+    seen: dict[tuple[str, str], int] = {}
+    hits: list[tuple[str, str]] = []
+    for (path, number), (_, text) in sorted(found.items()):
+        ordinal = seen.get((path, text), 0) + 1
+        seen[(path, text)] = ordinal
+        key = hashlib.sha256(f"{path}:{text}:{ordinal}".encode()).hexdigest()[:16]
+        hits.append((key, f"{path}:{number}: {text[:120]}"))
+    return sorted(hits)
 
 
 def docs_guard() -> tuple[bool, list[str]]:
@@ -172,7 +201,9 @@ def changed_entries(base_sha: str) -> list[tuple[str, str, str, str]]:
     parents = git("rev-list", "--parents", "-n", "1", "HEAD").split()
     if len(parents) != 3:
         raise RuntimeError(f"HEAD não é um commit de merge ({len(parents) - 1} pai(s))")
-    if base_sha and parents[1] != base_sha:
+    if not base_sha:
+        raise RuntimeError("sem base.sha no evento")
+    if parents[1] != base_sha:
         raise RuntimeError(f"1.º pai {parents[1][:10]} não é a base {base_sha[:10]}")
     out = git("diff", "--raw", "--no-renames", "--no-abbrev", "-z", "HEAD^1", "HEAD")
     parts = [p for p in out.split("\0") if p]
@@ -242,7 +273,7 @@ def main() -> int:
             base_ref == "main"
             and guard_ok
             and bool(entries)
-            and all(status == "M" and old == new and DOCS_FILE.fullmatch(path)
+            and all(status == "M" and old == new == "100644" and DOCS_FILE.fullmatch(path)
                     for status, old, new, path in entries)
         )
         if docs_only:

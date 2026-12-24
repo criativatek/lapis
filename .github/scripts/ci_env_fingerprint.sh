@@ -24,7 +24,8 @@ value() { local out; out="$("$@" 2>/dev/null)" && [ -n "$out" ] && printf '%s' "
 digest() { local out; out="$(value "$@")"; [ "$out" = "$unique" ] && printf '%s' "$unique" || printf '%s' "$out" | sha256sum | cut -c1-16; }
 php_modules() { php -m | LC_ALL=C sort; }
 php_extension_versions() { php -r 'foreach (get_loaded_extensions() as $e) { echo $e, "=", phpversion($e), "\n"; }' | LC_ALL=C sort; }
-mem_gib() { awk '/^MemTotal:/ { printf "%d", ($2 / 1048576) + 0.5 }' /proc/meminfo; }
+# Escalões e não arredondamento: máquinas da mesma classe variam umas centenas de MB.
+mem_class() { awk '/^MemTotal:/ { g = $2 / 1048576; print (g < 6 ? "<6" : g < 12 ? "6-12" : g < 24 ? "12-24" : g < 48 ? "24-48" : ">=48") "GiB" }' /proc/meminfo; }
 
 details="$(
   echo "job=${job}"
@@ -46,9 +47,9 @@ details="$(
     fi
   fi
   echo "cpus=$(value nproc)"
-  echo "memoria-gib=$(value mem_gib)"
+  echo "memoria=$(value mem_class)"
   echo "git=$(value git --version)"
-  echo "clone=$(value git rev-parse --is-shallow-repository)/$(value git rev-list --count HEAD)"
+  echo "clone-raso=$(value git rev-parse --is-shallow-repository)"
   echo "data-lisboa=$(TZ=Europe/Lisbon date +%F)"
   echo "data-utc=$(TZ=UTC date +%F)"
 )"
