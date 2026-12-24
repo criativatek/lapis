@@ -123,9 +123,12 @@ final class RecordCommunicationDraft
      */
     private static function otherText(EvidenceRecord $record, array $context, string $who): string
     {
+        $fact = self::namedFact($record, $who, $context['subject'], $context['date'], $context['own'], $context['description'] !== null);
+
         return self::paragraphs([
             'Bom dia,',
-            'Informo que '.self::namedFact($record, $who, $context['subject'], $context['date'], $context['own'], $context['description'] !== null),
+            // Quando a frase começa pelo lugar («na aula de …, o aluno …»), a vírgula abre o inciso.
+            (str_starts_with($fact, 'na aula ') ? 'Informo que, ' : 'Informo que ').$fact,
             $context['description'],
             $context['positive'] ? null : 'Fico ao dispor para qualquer esclarecimento.',
             "Com os melhores cumprimentos,\n".$context['teacher'],

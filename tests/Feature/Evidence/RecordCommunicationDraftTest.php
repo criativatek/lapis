@@ -256,6 +256,25 @@ class RecordCommunicationDraftTest extends TestCase
     }
 
     #[Test]
+    public function a_homework_sentence_that_opens_with_the_lesson_is_set_off_by_commas(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $subject = $this->subjectName();
+
+        foreach ([
+            [HomeworkStatus::Done, 'apresentou o trabalho de casa'],
+            [HomeworkStatus::PartiallyDone, 'apresentou o trabalho de casa incompleto'],
+            [HomeworkStatus::NotDone, 'não apresentou o trabalho de casa'],
+        ] as [$status, $fact]) {
+            $texts = $this->texts($this->draft($this->makeRecord($ana, EvidenceKind::Homework, ['homework_status' => $status->value])));
+            $sentence = "na aula de {$subject} de 12 de outubro, Ana Costa {$fact}.";
+
+            $this->assertStringContainsString("Informo que, {$sentence}", $texts['other']);
+            $this->assertStringContainsString("Para teu conhecimento, {$sentence}", $texts['class_director']);
+        }
+    }
+
+    #[Test]
     public function the_author_of_the_record_reads_it_in_the_first_person(): void
     {
         $record = $this->makeRecord($this->enroll('Ana Costa'), EvidenceKind::Lateness);
