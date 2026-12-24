@@ -391,6 +391,7 @@ class AccompanimentSynthesisSource implements ReportSource
         }
 
         $years = AcademicYear::query()
+            ->forSchool()
             ->whereDate('starts_on', '<=', $to)
             ->whereDate('ends_on', '>=', $from)
             ->orderByDesc('starts_on')
@@ -551,8 +552,8 @@ class AccompanimentSynthesisSource implements ReportSource
             ->orderBy('id')
             ->get();
 
-        $enrollments = Enrollment::query()->where('student_id', $student->getKey())->get(['id', 'class_id', 'status']);
-        $taught = $enrollments->isEmpty() ? [] : SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $enrollments = Enrollment::query()->inSchool()->where('student_id', $student->getKey())->get(['id', 'class_id', 'status']);
+        $taught = $enrollments->isEmpty() ? [] : SchoolClass::query()->inSchool()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
         // Há hoje uma turma do aluno que quem escreve não leciona: o que lá se registou sobre a
         // aplicação não se lê, e diz-se — exista ou não alguma exceção.
         $untaught = $enrollments->contains(fn (Enrollment $enrollment): bool => $enrollment->status === EnrollmentStatus::Active && ! in_array((int) $enrollment->class_id, $taught, true));

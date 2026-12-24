@@ -2,12 +2,12 @@
 
 namespace App\Http\Requests\SubjectParticipation;
 
-use App\Models\Enrollment;
 use App\Models\ProfileVersionPeriod;
 use App\Models\ScaleLevel;
 use App\Models\SchoolClass;
 use App\Models\SubjectParticipation;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
@@ -59,7 +59,7 @@ class RecordExternalSubjectResultRequest extends FormRequest
         $versionId = $schoolClass instanceof SchoolClass ? $schoolClass->assessment_profile_version_id : null;
 
         return [
-            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolEnrollment],
             'origin' => ['required', 'string', 'max:64'],
             'recorded_on' => ['required', 'date_format:Y-m-d'],
             'period_id' => [

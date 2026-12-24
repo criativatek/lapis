@@ -30,6 +30,16 @@ use Illuminate\Validation\Validator;
 class AcademicYearRequest extends FormRequest
 {
     /**
+     * Os estados com que um ano letivo pode NASCER. «Encerrado» e «Arquivado»
+     * ficam de fora: encerrar é um gesto sobre um ano que já existiu (e não se
+     * desfaz pela interface), nunca uma opção de criação. O formulário de criação
+     * (`AcademicYearController::create`) oferece exatamente esta lista.
+     *
+     * @var list<AcademicYearStatus>
+     */
+    public const CREATION_STATUSES = [AcademicYearStatus::Draft, AcademicYearStatus::Active];
+
+    /**
      * @return array<string, mixed>
      */
     public function rules(): array
@@ -43,11 +53,15 @@ class AcademicYearRequest extends FormRequest
                 'required', 'string', 'max:32',
                 Rule::unique('academic_years', 'label')
                     ->where('organization_id', $organizationId)
+                    // Só entre os anos da escola: o Ensino Superior tem a sua própria unicidade.
+                    ->where('education_level', 'school')
                     ->ignore($yearId),
             ],
             'starts_on' => ['required', 'date'],
             'ends_on' => ['required', 'date', 'after:starts_on'],
-            'status' => ['required', Rule::enum(AcademicYearStatus::class)],
+            // Na criação só rascunho ou ativo (CREATION_STATUSES): um ano não nasce
+            // encerrado nem arquivado. A edição e a mudança de estado não mudam.
+            'status' => ['required', Rule::enum(AcademicYearStatus::class), Rule::when($yearId === null, [Rule::in(self::CREATION_STATUSES)])],
             'country_code' => ['required', 'string', 'size:2'],
             'region_code' => ['nullable', 'string', 'max:8'],
 
@@ -62,6 +76,16 @@ class AcademicYearRequest extends FormRequest
             'periods.*.sequence' => ['required', 'integer', 'min:1', 'max:255'],
             'periods.*.starts_on' => ['required', 'date'],
             'periods.*.ends_on' => ['required', 'date', 'after:periods.*.starts_on'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'status.in' => __('Um ano letivo novo só pode ser criado como rascunho ou ativo. Encerre-o mais tarde, a partir da página do ano, quando terminar.'),
         ];
     }
 

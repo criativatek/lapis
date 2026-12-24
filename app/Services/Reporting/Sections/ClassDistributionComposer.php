@@ -46,7 +46,7 @@ class ClassDistributionComposer implements SectionComposer
             return ComposedSection::of(
                 $context->readsSnapshot()
                     ? 'A distribuição das classificações atribuídas não foi registada '.($context->fact('origin') === 'moment' ? 'neste momento consolidado.' : 'nesta avaliação intercalar.')
-                    : Absence::noClassifications(),
+                    : Absence::noClassifications($context->periodWindow()),
                 [ContentSource::Classification],
             );
         }
@@ -54,7 +54,7 @@ class ClassDistributionComposer implements SectionComposer
         $classified = (int) ($distribution['classified'] ?? 0);
 
         if ($classified === 0) {
-            return ComposedSection::of(Absence::noClassifications(), [ContentSource::Classification]);
+            return ComposedSection::of(Absence::noClassifications($context->periodWindow()), [ContentSource::Classification]);
         }
 
         $rows = $this->rows($distribution);

@@ -9,6 +9,7 @@ use App\Domain\Import\Correction\CanonicalItem;
 use App\Domain\Import\Correction\GroupResultItem;
 use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\OverallResultItem;
+use App\Domain\Import\Correction\OverallSourceScale;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Models\Instrument;
@@ -308,12 +309,23 @@ class ImportCorrectionGrid
      */
     protected function guardOverall(CanonicalCorrectionGrid $grid, ImportMapping $mapping): void
     {
+        // Points out of a maximum the file does not state, or states in two
+        // contradictory ways: there is no safe percentage to write, and writing
+        // the points as if they were one records a classification the student
+        // did not have. Refused, with the reason — never guessed (§5).
+        $scale = OverallSourceScale::of($grid, $mapping);
+        $refusal = $scale->refusal();
+
+        if ($refusal !== null) {
+            throw CorrectionImportException::overallScaleUnknown($refusal);
+        }
+
         // Not one student in the file has a classification. Importing would
         // create an instrument with a column nobody is in.
         $withResult = false;
 
         foreach ($grid->students as $student) {
-            if ($student->scorePercent() !== null && ! $student->answeredNothing()) {
+            if ($scale->percentOf($student) !== null && ! $student->answeredNothing()) {
                 $withResult = true;
 
                 break;
@@ -762,6 +774,7 @@ class ImportCorrectionGrid
         [$itemId, $pointsPossible] = $target;
 
         $existing = $this->existingScores($instrument);
+        $scale = OverallSourceScale::of($grid, $mapping);
         $cells = [];
 
         foreach ($grid->students as $student) {
@@ -771,7 +784,7 @@ class ImportCorrectionGrid
                 continue; // Row the teacher chose to leave out.
             }
 
-            $percent = $student->scorePercent();
+            $percent = $scale->percentOf($student);
 
             if ($percent === null || $student->answeredNothing()) {
                 continue;
@@ -1040,6 +1053,10 @@ class ImportCorrectionGrid
             // answerable long after the file is gone — and in the simple mode it
             // is the very number the mark was derived from (§5).
             'student_results' => $this->sourceResults($grid, $mapping),
+            // In the simple mode, what the source's total was out of — so a
+            // mark of 80 can be traced back to «40 of 50» and not mistaken for
+            // «40 %». Absent in the other modes, which never read it.
+            'overall_scale' => $mapping->importsOverallResult() ? $this->overallScale($grid, $mapping) : null,
             'source_metadata' => $grid->sourceMetadata,
             // Names removed on purpose; the mapping already says who is who.
             'students_minimised' => true,
@@ -1067,11 +1084,22 @@ class ImportCorrectionGrid
     }
 
     /**
+     * @return array{kind: string, maximum: string|null}
+     */
+    protected function overallScale(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
+    {
+        $scale = OverallSourceScale::of($grid, $mapping);
+
+        return ['kind' => $scale->kind, 'maximum' => $scale->maximum];
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
     {
         $rows = [];
+        $scale = $mapping->importsOverallResult() ? OverallSourceScale::of($grid, $mapping) : null;
 
         foreach ($grid->students as $student) {
             $enrollmentId = $mapping->enrollmentFor($student->sourceKey);
@@ -1083,7 +1111,9 @@ class ImportCorrectionGrid
             $rows[] = [
                 'enrollment_id' => $enrollmentId,
                 'source_score' => $student->sourceScore,
-                'source_percent' => $student->scorePercent(),
+                // Converted only where the conversion was used. In the other
+                // modes this stays exactly what it always was.
+                'source_percent' => $scale === null ? $student->scorePercent() : $scale->percentOf($student),
                 'source_correct' => $student->sourceCorrect,
                 'source_answered' => $student->sourceAnswered,
             ];

@@ -4,8 +4,7 @@ namespace App\Http\Requests\Lessons;
 
 use App\Models\ClassGroup;
 use App\Models\LessonSequence;
-use App\Models\SchoolClass;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -36,7 +35,7 @@ class LessonSequenceApplyRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolClass],
             'class_group_id' => ['nullable', 'integer'],
             // Um dia do calendário, no fuso da aplicação — nunca um instante.
             'from' => ['required', 'date_format:Y-m-d'],

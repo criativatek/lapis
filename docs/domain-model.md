@@ -1164,6 +1164,15 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   e `FinalizeReport` recusa; um finalizado mostra a nota «entretanto retificada» ou
   «entretanto anulada» e a ação «Criar relatório sobre a versão em vigor»
   (`DeriveReport`). Nada se reemite. Sem regras de permissão novas.
+  **Contagem da média acumulada por domínio** (#379, M1): `domain_statistics[]`
+  ganhou `accumulated_students_with_result`, o número de alunos que entram na média
+  acumulada do domínio, contado nas mesmas linhas da média (a progressão completa, H1).
+  É uma **intervenção aditiva no motor, autorizada a título excecional pelo
+  responsável**: nenhuma fórmula, ponderação, classificação ou arredondamento muda
+  (`BasePagesCharacterizationTest` prova o payload igual sem o campo). Os momentos
+  anteriores não o têm e não se reescrevem: o relatório conta nos alunos da leitura
+  só quando são toda a população da média; senão mostra «n/d» com uma nota
+  (`ClassReportSource::domainCoverageOnPrimaryScope`).
 - **Relatório individual, «Medidas: previsto, aplicação e apreciação»**
   (0.269.0, EE21; `student_measures`): secção opcional, desligada por omissão,
   com os três blocos de §10.17. Só medidas com `available_for_reports` e que

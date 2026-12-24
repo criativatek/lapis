@@ -43,7 +43,7 @@ class ClassSelfAssessmentComposer implements SectionComposer
         $students = $context->fact('students');
 
         if (! is_array($students) || $students === []) {
-            return ComposedSection::of(Absence::noSelfAssessment(), [ContentSource::SelfAssessment]);
+            return ComposedSection::of(Absence::noSelfAssessment($context->periodWindow()), [ContentSource::SelfAssessment]);
         }
 
         $total = count($students);
@@ -100,7 +100,7 @@ class ClassSelfAssessmentComposer implements SectionComposer
         }
 
         if ($answered === 0 && $withoutNewGlobal === 0) {
-            return ComposedSection::of(Absence::noSelfAssessment(), [ContentSource::SelfAssessment]);
+            return ComposedSection::of(Absence::noSelfAssessment($context->periodWindow()), [ContentSource::SelfAssessment]);
         }
 
         return ComposedSection::of(

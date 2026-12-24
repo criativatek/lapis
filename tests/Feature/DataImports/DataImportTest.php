@@ -417,7 +417,8 @@ class DataImportTest extends TestCase
         $this->actingAs($otherUser)->withSession(['organization_id' => $otherOrg->id])
             ->get("/data-imports/{$import->ulid}")
             ->assertInertia(fn ($page) => $page
-                ->where('plan.counts.academic_years.invalid', 1)
+                // Esquema ≥56: a turma aponta para o ano pelo ulid, e o ulid não existe no ficheiro — a linha da turma é
+                // inválida (sem procurar por designação) e não nasce nenhuma linha de ano «fantasma».
                 ->where('plan.counts.academic_years.new', 0)
                 ->where('plan.counts.classes.invalid', 1)
                 ->where('plan.counts.students.new', 1)

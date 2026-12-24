@@ -8,6 +8,7 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Services\Audit\AuditLog;
 use App\Services\ClassService;
 use App\Support\Usage\UsageEventType;
@@ -59,6 +60,7 @@ final class PrepareYearClasses
     public function candidates(AcademicYear $target, User $user): array
     {
         $sources = SchoolClass::query()
+            ->inSchool()
             ->where('academic_year_id', '!=', $target->id)
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->with(['subject', 'academicYear'])
@@ -92,12 +94,18 @@ final class PrepareYearClasses
      */
     public function handle(AcademicYear $target, array $rows, User $actor): int
     {
+        // Defesa em profundidade: o controlador já recusa, mas nenhuma turma nova nasce num ano fechado.
+        if (($refusal = AcademicYearAcceptsNewClasses::refusalFor($target)) !== null) {
+            throw new PrepareYearConflictException('classes', $refusal);
+        }
+
         return DB::transaction(function () use ($target, $rows, $actor): int {
             $created = 0;
             $seen = [];
 
             foreach ($rows as $row) {
                 $source = SchoolClass::query()
+                    ->inSchool()
                     ->where('academic_year_id', '!=', $target->id)
                     ->whereHas('teachers', fn ($query) => $query->whereKey($actor->getKey())->where('class_teachers.role', '!=', 'observer'))
                     ->where('ulid', $row['source'])

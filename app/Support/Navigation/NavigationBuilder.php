@@ -39,11 +39,16 @@ class NavigationBuilder
     /**
      * @return array{sections: list<array{label: ?string, items: list<array<string, mixed>>}>, footer: list<array<string, mixed>>}
      */
-    public function forCurrentOrganization(): array
+    public function forCurrentOrganization(bool $higherEducation = false): array
     {
         $sections = [];
 
-        foreach (config('navigation.sections') as $section) {
+        // O contexto do ensino superior (o ano selecionado é do superior) tem o seu próprio menu
+        // de cinco entradas; sem a capacidade `higher_education` nenhuma entrada passa o filtro
+        // e quem chama já só o pede com a capacidade. A escola nunca vê este ramo.
+        $configured = $higherEducation ? config('navigation.higher_education') : config('navigation.sections');
+
+        foreach ($configured as $section) {
             $items = $this->visibleItems($section['items']);
 
             if ($items !== []) {
@@ -53,7 +58,7 @@ class NavigationBuilder
 
         return [
             'sections' => $sections,
-            'footer' => $this->visibleItems(config('navigation.footer')),
+            'footer' => $higherEducation ? [] : $this->visibleItems(config('navigation.footer')),
         ];
     }
 
@@ -100,7 +105,7 @@ class NavigationBuilder
                 'phase' => $item['phase'],
                 // Not-yet-built pages still resolve — routes/app.php registers a
                 // placeholder route per item — so the menu never links to a 404.
-                'href' => Route::has($routeName) ? route($routeName) : null,
+                'href' => Route::has($routeName) ? route($routeName, $item['query'] ?? []) : null,
                 'built' => $item['phase'] === 0 || ! empty($item['built']),
             ];
         }
