@@ -54,3 +54,32 @@ describe('reports/Index.vue — Documentos da turma', () => {
         expect(wrapper.find('a[href="/reports/turma/mapa-de-medidas"]').exists()).toBe(false);
     });
 });
+
+describe('reports/Index.vue — o vazio primeiro, com o passo seguinte', () => {
+    afterEach(() => {
+        wrappers.forEach((wrapper) => wrapper.unmount());
+        wrappers.length = 0;
+    });
+
+    it('sem relatórios, mostra o vazio com «Novo relatório» e não repete a ação nem os filtros', () => {
+        const wrapper = mountIndex({ availableTypes: [{ value: 'class_period', label: 'Relatório de turma' }] });
+
+        const empty = wrapper.get('[data-test="reports-empty"]');
+        expect(empty.text()).toContain('Ainda não criou nenhum relatório.');
+        expect(empty.get('a[href="/reports/novo"]').text()).toContain('Novo relatório');
+        expect(wrapper.findAll('a[href="/reports/novo"]')).toHaveLength(1);
+        expect(wrapper.find('select').exists()).toBe(false);
+    });
+
+    it('com filtros sem resultados, oferece «Limpar filtros»', () => {
+        const wrapper = mountIndex({ filters: { type: null, status: 'draft', class_id: null }, statuses: [{ value: 'draft', label: 'Rascunho' }] });
+
+        const empty = wrapper.get('[data-test="reports-filtered-empty"]');
+        expect(empty.text()).toContain('Nenhum relatório corresponde a estes filtros.');
+        expect(empty.get('button').text()).toBe('Limpar filtros');
+        // Um só «Limpar»: o da barra de filtros sai quando o vazio já o oferece.
+        expect(wrapper.findAll('button').filter((button) => button.text().startsWith('Limpar'))).toHaveLength(1);
+        expect(wrapper.find('[data-test="reports-empty"]').exists()).toBe(false);
+    });
+});
+

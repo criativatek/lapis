@@ -1,14 +1,15 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     destinationOf,
     forgetProfileTasks,
     instrumentDraft,
     isInternalPath,
     pendingTask,
+    PROFILE_TASK_TTL_MS,
     rememberPendingTask,
     saveInstrumentDraft,
     storageOwner,
-    takeInstrumentDraft,
+    storedInstrumentDraft,
 } from './profileRequirement';
 
 const OWNER = storageOwner({
@@ -24,6 +25,7 @@ const TASK = {
 };
 
 beforeEach(() => window.sessionStorage.clear());
+afterEach(() => vi.useRealTimers());
 
 describe('profileRequirement', () => {
     it('só aceita caminhos internos desta origem', () => {
@@ -71,11 +73,77 @@ describe('profileRequirement', () => {
         expect(instrumentDraft('class-b', OWNER)).toBeNull();
     });
 
-    it('o rascunho recuperado é consumido', () => {
+    it('ler o rascunho não o consome: só sai ao guardar, descartar ou expirar (H)', () => {
+        saveInstrumentDraft('class-b', { title: 'T' }, OWNER, { resume: true });
+
+        expect(instrumentDraft('class-b', OWNER)).toEqual({ title: 'T' });
+        expect(storedInstrumentDraft('class-b', OWNER)).toMatchObject({
+            draft: { title: 'T' },
+            resume: true,
+        });
+        expect(instrumentDraft('class-b', OWNER)).toEqual({ title: 'T' });
+    });
+
+    it('sem indicação, um rascunho é só para oferecer, nunca para recuperar sozinho', () => {
         saveInstrumentDraft('class-b', { title: 'T' }, OWNER);
 
-        expect(takeInstrumentDraft('class-b', OWNER)).toEqual({ title: 'T' });
-        expect(takeInstrumentDraft('class-b', OWNER)).toBeNull();
+        expect(storedInstrumentDraft('class-b', OWNER)?.resume).toBe(false);
+    });
+
+    it('a tarefa e o rascunho expiram 24 h depois da última gravação', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date('2026-12-23T08:00:00Z'));
+        rememberPendingTask(TASK, OWNER);
+        saveInstrumentDraft('class-b', { title: 'T' }, OWNER);
+
+        vi.setSystemTime(Date.now() + PROFILE_TASK_TTL_MS - 1000);
+        expect(pendingTask(OWNER)).not.toBeNull();
+        expect(storedInstrumentDraft('class-b', OWNER)?.savedAt).toBe(
+            new Date('2026-12-23T08:00:00Z').getTime(),
+        );
+
+        vi.setSystemTime(Date.now() + 2000);
+        expect(pendingTask(OWNER)).toBeNull();
+        expect(instrumentDraft('class-b', OWNER)).toBeNull();
+        // Expirado é apagado, não fica no separador.
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('B1: um rascunho gravado sem data (antes da validade) conta como expirado e é apagado', () => {
+        window.sessionStorage.setItem(
+            'lapispro:perfil-em-falta:elemento:class-b',
+            JSON.stringify({ owner: OWNER, value: { title: 'Antigo' } }),
+        );
+
+        expect(storedInstrumentDraft('class-b', OWNER)).toBeNull();
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('P1: depois de terminar a sessão, as gravações em segundo plano são recusadas até um gesto do professor', () => {
+        forgetProfileTasks();
+
+        expect(
+            saveInstrumentDraft('class-b', { title: 'T' }, OWNER, {
+                background: true,
+            }),
+        ).toBe(false);
+        expect(window.sessionStorage.length).toBe(0);
+
+        expect(saveInstrumentDraft('class-b', { title: 'T' }, OWNER)).toBe(
+            true,
+        );
+        expect(
+            saveInstrumentDraft('class-b', { title: 'U' }, OWNER, {
+                background: true,
+            }),
+        ).toBe(true);
+    });
+
+    it('cada turma tem o seu rascunho', () => {
+        saveInstrumentDraft('class-b', { title: 'B' }, OWNER);
+
+        expect(instrumentDraft('class-c', OWNER)).toBeNull();
+        expect(instrumentDraft('class-b', OWNER)).toEqual({ title: 'B' });
     });
 
     it('terminar a sessão apaga a tarefa e todos os rascunhos, e nada mais', () => {

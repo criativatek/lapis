@@ -232,3 +232,48 @@ describe('Perfis de avaliação — lista', () => {
         );
     });
 });
+
+describe('Perfis de avaliação — vazio e erros com solução', () => {
+    it('sem perfis, diz o que são e oferece «Criar perfil» como única ação principal', () => {
+        const wrapper = mountIndex(true, []);
+
+        const empty = wrapper.get('[data-test="profiles-empty"]');
+        expect(empty.text()).toContain('Ainda não criou nenhum perfil de avaliação.');
+        expect(empty.text()).toContain('domínios e as ponderações usados nas turmas');
+        expect(empty.get('a[href="/assessment-profiles/create"]').text()).toContain('Criar perfil');
+        expect(wrapper.findAll('a[href="/assessment-profiles/create"]')).toHaveLength(1);
+    });
+
+    it('sem perfis e só a consultar, explica quem os cria e não oferece a ação', () => {
+        const wrapper = mountIndex(false, []);
+
+        const empty = wrapper.get('[data-test="profiles-empty"]');
+        expect(empty.text()).toContain('São criados por quem gere a organização.');
+        expect(wrapper.find('a[href="/assessment-profiles/create"]').exists()).toBe(false);
+    });
+
+    it('mostra o erro de «Tornar disponível» tal como o servidor o explica, sem dica genérica', () => {
+        mocks.errors.activation = 'Só uma versão em preparação pode ser tornada disponível.';
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="activation-error"]');
+        expect(error.text()).toBe('Só uma versão em preparação pode ser tornada disponível.');
+        expect(error.text()).not.toContain('Editar');
+
+        delete mocks.errors.activation;
+    });
+
+    it('nos erros de arquivar ou recuperar diz só o que é verdade em ambos', () => {
+        mocks.errors.archive = 'Este perfil já tem outra versão disponível. Só pode haver uma de cada vez: arquive essa primeiro, se quiser recuperar esta.';
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="archive-error"]');
+        expect(error.text()).toContain('arquive essa primeiro');
+        expect(error.text()).toContain('Nada foi alterado.');
+        expect(error.text()).not.toContain('Recarregue');
+
+        delete mocks.errors.archive;
+    });
+});
