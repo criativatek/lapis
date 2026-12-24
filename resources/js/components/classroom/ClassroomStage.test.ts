@@ -13,6 +13,15 @@ import { createClassroomStore } from '@/classroom/preferences';
 import { resetProjectionConfirmations } from '@/classroom/privacy';
 import ClassroomStage from './ClassroomStage.vue';
 
+const { playSound } = vi.hoisted(() => ({
+    playSound: vi.fn(() => Promise.resolve(true)),
+}));
+
+vi.mock('@/classroom/sound', async (original) => ({
+    ...((await original()) as Record<string, unknown>),
+    playSound,
+}));
+
 const NINE_LINES = Array.from(
     { length: 9 },
     (_, index) => `${index + 1}. Passo número ${index + 1}`,
@@ -52,6 +61,7 @@ const press = async (key: string, init: KeyboardEventInit = {}) => {
 
 beforeEach(() => {
     localStorage.clear();
+    playSound.mockClear();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-23T09:00:00Z'));
 });
@@ -659,6 +669,59 @@ describe('ClassroomStage — liberdade do professor', () => {
         await wrapper.find('[data-test="stage-more"]').trigger('click');
         await wrapper.find('[data-test="stage-exit"]').trigger('click');
         expect(wrapper.emitted('exit')).toHaveLength(1);
+        wrapper.unmount();
+    });
+});
+
+describe('ClassroomStage — silêncio inicial', () => {
+    it('abrir o palco não toca; o sinal só soa quando o tempo acaba à vista', async () => {
+        const { wrapper } = setup();
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(playSound).not.toHaveBeenCalled();
+
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(playSound).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+    });
+
+    it('recarregar depois de o tempo ter acabado não toca', async () => {
+        const store = createClassroomStore('test-scope');
+
+        store.setRun(
+            beginSession(
+                quickTimerConfig(store.state, 1),
+                store.state,
+                Date.now(),
+                null,
+            ).session,
+        );
+        vi.advanceTimersByTime(5 * 60_000);
+
+        const wrapper = mount(ClassroomStage, {
+            props: { store, context: null },
+            attachTo: document.body,
+        });
+
+        await vi.advanceTimersByTimeAsync(2_000);
+        expect(store.state.run?.state).toBe('ended');
+        expect(playSound).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+});
+
+describe('ClassroomStage — Esc sem cortina', () => {
+    it('não sai da apresentação nem mexe na contagem', async () => {
+        const { store, wrapper } = setup();
+
+        await press('Escape');
+        await press('Escape');
+        expect(wrapper.emitted('exit')).toBeUndefined();
+        expect(store.state.run?.state).toBe('running');
+        expect(store.state.run?.curtain).toBe(false);
+        expect(wrapper.find('[data-test="stage-curtain"]').exists()).toBe(
+            false,
+        );
         wrapper.unmount();
     });
 });

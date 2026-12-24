@@ -5,7 +5,22 @@ import { storageKey } from '@/classroom/preferences';
 import { resetProjectionConfirmations } from '@/classroom/privacy';
 import Index from './Index.vue';
 
+const { playSound, teacher } = vi.hoisted(() => ({
+    playSound: vi.fn(() => Promise.resolve(true)),
+    teacher: {
+        name: 'Docente Fictício',
+        email: 'docente.ficticio@example.test',
+    },
+}));
+
+vi.mock('@/classroom/sound', async (original) => ({
+    ...((await original()) as Record<string, unknown>),
+    playSound,
+}));
+
 vi.mock('@inertiajs/vue3', () => ({
+    // Sessão iniciada: nada disto pode chegar ao ecrã projetado.
+    usePage: () => ({ props: { auth: { user: teacher } } }),
     Head: defineComponent({ setup: () => () => null }),
     Link: defineComponent({
         inheritAttrs: false,
@@ -28,7 +43,10 @@ const context = {
     lesson_url: '/lessons/01JTEST',
 };
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+    localStorage.clear();
+    playSound.mockClear();
+});
 afterEach(() => {
     document.body.innerHTML = '';
 });
@@ -227,5 +245,64 @@ describe('classroom/Index — nada começa sozinho', () => {
             false,
         );
         wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — o que o ecrã projetado não mostra nem faz', () => {
+    const mountHub = async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope' },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+
+        return wrapper;
+    };
+    const stage = () => document.querySelector('[data-test="classroom-stage"]');
+    const assertNoTeacherIdentity = () => {
+        expect(document.body.innerHTML).not.toContain(teacher.name);
+        expect(document.body.innerHTML).not.toContain(teacher.email);
+    };
+
+    it('diz só o que é verdade sobre dados de alunos', async () => {
+        const wrapper = await mountHub();
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).not.toContain('não mostra dados de alunos');
+        expect(text).toContain(
+            'O Lapispro não traz dados de alunos para este ecrã. O que escrever aqui fica visível a quem o vir.',
+        );
+        wrapper.unmount();
+    });
+
+    it('nem o hub nem o palco mostram o nome ou o email do docente', async () => {
+        const wrapper = await mountHub();
+
+        assertNoTeacherIdentity();
+        await wrapper.find('[data-test="classroom-quick-5"]').trigger('click');
+        await nextTick();
+        expect(stage()).not.toBeNull();
+        assertNoTeacherIdentity();
+        wrapper.unmount();
+    });
+
+    it('iniciar e recarregar não tocam som', async () => {
+        const first = await mountHub();
+
+        await first.find('[data-test="classroom-quick-5"]').trigger('click');
+        await nextTick();
+        expect(stage()).not.toBeNull();
+        expect(playSound).not.toHaveBeenCalled();
+        first.unmount();
+        document.body.innerHTML = '';
+
+        const reloaded = await mountHub();
+
+        expect(playSound).not.toHaveBeenCalled();
+        await nextTick();
+        expect(stage()).not.toBeNull();
+        expect(playSound).not.toHaveBeenCalled();
+        reloaded.unmount();
     });
 });

@@ -190,6 +190,24 @@ class ClassroomPageTest extends TestCase
     }
 
     #[Test]
+    public function the_classrooms_own_props_never_carry_the_teachers_name_or_email(): void
+    {
+        // As props partilhadas trazem a sessão (`auth.user`), como em toda a aplicação:
+        // o que se fixa aqui é o que a Sala pede para o ecrã. O que o ecrã mostra está
+        // fixado no Vitest.
+        $this->enable();
+        $lesson = $this->makeLesson();
+        $this->teacher->forceFill(['name' => 'Docente Marcadora', 'email' => 'docente.marcadora@example.test'])->save();
+
+        $props = $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertOk()->viewData('page')['props'];
+        $json = json_encode([$props['context'], $props['storage_scope']], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+
+        $this->assertNotNull($props['context']);
+        $this->assertStringNotContainsString('Marcadora', $json);
+        $this->assertStringNotContainsString('docente.marcadora@example.test', $json);
+    }
+
+    #[Test]
     public function the_planned_summary_is_used_without_its_private_notes(): void
     {
         $this->enable();
