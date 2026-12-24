@@ -26,7 +26,12 @@ type Filters = { status: string | null; purpose: string | null; period: number |
 function mountPage(
     yearFilter: YearFilter | undefined,
     assessments: unknown[] = [],
-    { filters = { status: null, purpose: null, period: null }, classOptions = [] }: { filters?: Filters; classOptions?: { ulid: string; label: string }[] } = {},
+    {
+        filters = { status: null, purpose: null, period: null },
+        classOptions = [],
+        hasClassesInOtherYears = false,
+        hasOnlyObservedClasses = false,
+    }: { filters?: Filters; classOptions?: { ulid: string; label: string }[]; hasClassesInOtherYears?: boolean; hasOnlyObservedClasses?: boolean } = {},
 ) {
     return mount(Index, {
         props: {
@@ -37,6 +42,8 @@ function mountPage(
             periodOptions: [],
             classOptions,
             yearFilter,
+            hasClassesInOtherYears,
+            hasOnlyObservedClasses,
         } as never,
     });
 }
@@ -107,6 +114,43 @@ describe('assessments/Index — o vazio diz o passo seguinte', () => {
         expect(wrapper.get('[data-test="create-class"]').attributes('href')).toBe('/classes/create');
 
         mocks.modules.splice(0);
+    });
+
+    it('com as turmas noutro ano letivo, aponta para o seletor e não oferece criar outra', () => {
+        mocks.modules.splice(0, mocks.modules.length, 'classes');
+
+        const wrapper = mountPage({ label: '2026/2027', showingAll: false, otherYearsCount: 0 }, [], { hasClassesInOtherYears: true, hasOnlyObservedClasses: true });
+
+        const empty = wrapper.get('[data-test="assessments-empty"]');
+        expect(empty.text()).toContain('As turmas existentes são de outro ano letivo: pode mudar de ano no seletor da barra superior.');
+        expect(empty.text()).not.toContain('O primeiro passo');
+        expect(empty.text()).not.toContain('observador');
+        expect(wrapper.find('[data-test="create-class"]').exists()).toBe(false);
+
+        mocks.modules.splice(0);
+    });
+
+    it('só com turmas observadas, diz porque não aparecem e mantém «Criar turma»', () => {
+        mocks.modules.splice(0, mocks.modules.length, 'classes');
+
+        const wrapper = mountPage(undefined, [], { hasOnlyObservedClasses: true });
+
+        const empty = wrapper.get('[data-test="assessments-empty"]');
+        expect(empty.text()).toContain('As turmas que acompanha como observador não aparecem aqui.');
+        expect(empty.text()).not.toContain('O primeiro passo');
+        expect(wrapper.get('[data-test="create-class"]').attributes('href')).toBe('/classes/create');
+
+        mocks.modules.splice(0);
+    });
+
+    it('sem o módulo de turmas, diz só a causa e não promete um passo', () => {
+        const wrapper = mountPage(undefined);
+
+        const empty = wrapper.get('[data-test="assessments-empty"]');
+        expect(empty.text()).toContain('A gestão de turmas não está incluída no plano desta organização.');
+        expect(empty.text()).not.toContain('O primeiro passo');
+        expect(empty.find('a').exists()).toBe(false);
+        expect(empty.find('button').exists()).toBe(false);
     });
 
     it('com turmas e sem grelhas, aponta para a «Nova grelha» do topo sem repetir a ação', () => {
