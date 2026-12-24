@@ -25,6 +25,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.3] — 2026-12-24
+
+> **Avaliação: a regra de elegibilidade por data passa a uma função partilhada (D-C2, #422).** Sem migrações e sem
+> mudança de resultados.
+
+### Alterado
+- A regra que decide se um elemento de avaliação se aplica a um aluno na data em que foi aplicado (inscrição, saída e
+  janelas de frequência da turma) passa a estar numa função própria, `ElementEligibility`, usada pelo cálculo dos
+  resultados da turma. O motor de cálculo não muda (versão 1.1).
+- Equivalência provada: o resultado completo da pauta, dos elementos, do período e do acumulado fica igual byte a byte
+  antes e depois, em SQLite e em MySQL, e a regra antiga e a nova coincidem em todos os casos de fronteira testados.
+
+### Dívida técnica registada
+- A mesma regra continua repetida em `ClassCohort::wasAttendingOn` e em `BuildClassElements`, e
+  `AssessmentSummaryQuery::isApplicable` só considera a janela de inscrição. A uniformização fica para uma proposta
+  própria, preservando os resultados.
+
 ## [0.332.2] — 2026-12-24
 
 > **Restauros: a análise guardada fica cifrada e com prazo (B-3, #426).** Sem migrações. Vale para todos os regimes.
