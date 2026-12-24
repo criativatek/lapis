@@ -522,7 +522,9 @@ class StudentProgressController extends Controller
         // Same tenancy guard as the panel — no shortcuts for the print route.
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
-        $progress = $this->progress->for($class, $enrollment);
+        // `forDocument`: excluded measures are dropped at the read, before the
+        // alerts, the insights, the narrative and the section list see them.
+        $progress = $this->progress->for($class, $enrollment, forDocument: true);
 
         $period = ($progress['selectedPeriod']['id'] ?? null) === null
             ? null
