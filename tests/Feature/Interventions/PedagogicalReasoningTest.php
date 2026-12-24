@@ -676,8 +676,10 @@ class PedagogicalReasoningTest extends TestCase
         // A ceiling, not a target. Participants, domains and follow-ups are
         // eager-loaded, so twelve interventions cost what two would; a query
         // per row would go straight through this (§78). The reading anchors (E17,
-        // 0.287.0) add ONE query for the whole list.
-        $this->assertLessThan(41, $queries);
+        // 0.287.0) add ONE query for the whole list, and the `school-class` guard
+        // (a unit of the higher-education area is not a school class) adds ONE
+        // more, for the class's year.
+        $this->assertLessThan(42, $queries);
     }
 
     // -------------------------------------------------------------- suporte

@@ -194,13 +194,17 @@ class AssessmentProfileController extends Controller
         $draft = $assessmentProfile->draftVersion();
 
         if ($draft === null) {
-            return back()->withErrors(['activation' => __('Não há nenhuma versão em preparação para tornar disponível.')]);
+            return back()->withErrors([
+                'activation' => __('Não há nenhuma versão em preparação para tornar disponível.'),
+                // Só para o cliente escolher a dica; a mensagem é a mesma.
+                'activation_code' => 'no_preparation_version',
+            ]);
         }
 
         try {
             $activate->activate($draft, $this->requestUser());
         } catch (ProfileActivationException $exception) {
-            return back()->withErrors(['activation' => $exception->getMessage()]);
+            return back()->withErrors(['activation' => $exception->getMessage(), 'activation_code' => $exception->reason]);
         }
 
         return to_route('assessment-profiles.index');
@@ -251,6 +255,7 @@ class AssessmentProfileController extends Controller
         return Inertia::render('assessment-profiles/Reuse', [
             'profile' => $this->reuseProfile($assessmentProfile),
             'academicYears' => AcademicYear::query()
+                ->forSchool()
                 ->where('id', '!=', $assessmentProfile->academic_year_id)
                 ->orderByDesc('starts_on')
                 ->get(['ulid', 'label']),
@@ -266,7 +271,7 @@ class AssessmentProfileController extends Controller
         Gate::authorize('update', $assessmentProfile);
 
         $validated = $request->validate(['target_academic_year' => ['required', 'string']]);
-        $target = AcademicYear::query()->where('ulid', $validated['target_academic_year'])->firstOrFail();
+        $target = AcademicYear::query()->forSchool()->where('ulid', $validated['target_academic_year'])->firstOrFail();
         $package = $buildPackage->handle($assessmentProfile, $target);
 
         return Inertia::render('assessment-profiles/ReusePreview', [
@@ -306,7 +311,7 @@ class AssessmentProfileController extends Controller
         /** @var array<string, mixed> $package */
         /** @var string $targetLabel */
         $targetLabel = $package['payload']['assessment_profiles'][0]['academic_year_label'];
-        $target = AcademicYear::query()->where('label', $targetLabel)->firstOrFail();
+        $target = AcademicYear::query()->forSchool()->where('label', $targetLabel)->firstOrFail();
         $canonicalPackage = $buildPackage->handle($assessmentProfile, $target);
 
         if (
@@ -397,7 +402,7 @@ class AssessmentProfileController extends Controller
             return null;
         }
 
-        $year = AcademicYear::query()->orderByDesc('starts_on')->first();
+        $year = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->first();
 
         if ($year === null
             || AssessmentProfile::query()->where('academic_year_id', $year->id)->exists()
@@ -431,9 +436,9 @@ class AssessmentProfileController extends Controller
         $organizationScaleId = $this->organizationScaleId();
 
         return [
-            'academicYears' => AcademicYear::orderByDesc('starts_on')->get(['ulid', 'id', 'label'])
+            'academicYears' => AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['ulid', 'id', 'label'])
                 ->map(fn (AcademicYear $year) => ['id' => $year->id, 'label' => $year->label]),
-            'subjects' => Subject::orderBy('name')->get(['id', 'name'])
+            'subjects' => Subject::query()->forSchool()->orderBy('name')->get(['id', 'name'])
                 ->map(fn (Subject $subject) => ['id' => $subject->id, 'label' => $subject->name]),
             'scales' => Scale::with('levels')->orderByRaw('organization_id IS NOT NULL, name')->get()
                 ->sortBy(fn (Scale $scale): int => $scale->id === $organizationScaleId ? 0 : 1)

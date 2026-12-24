@@ -78,6 +78,17 @@ class Enrollment extends Model
     }
 
     /**
+     * Só as inscrições em turmas da escola: uma inscrição numa unidade curricular do Ensino
+     * Superior não entra nas leituras de apresentação da escola (horário, listas, sínteses).
+     *
+     * @param  Builder<Enrollment>  $query
+     */
+    public function scopeInSchool(Builder $query): void
+    {
+        $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id'));
+    }
+
+    /**
      * The enrolments that are part of the class today.
      *
      * The one place the rule is written. `EnrollmentStatus::isCurrent()` is its

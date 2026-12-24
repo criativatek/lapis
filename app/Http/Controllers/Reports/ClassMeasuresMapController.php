@@ -184,7 +184,7 @@ class ClassMeasuresMapController extends Controller
         /** @var User $user */
         $user = request()->user();
 
-        return array_values(SchoolClass::query()
+        return array_values(SchoolClass::query()->inSchool()
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
             ->with(['subject', 'academicYear'])
             ->get()

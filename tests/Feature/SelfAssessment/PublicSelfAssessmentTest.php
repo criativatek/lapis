@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\SelfAssessment;
 
+use App\Models\EducationLevel;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\SchoolClass;
@@ -17,6 +18,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\UsesSignedSelfAssessmentLinks;
@@ -93,6 +95,22 @@ class PublicSelfAssessmentTest extends TestCase
                 ->component('self-assessments/Links')
                 ->where('rows', fn ($rows) => count($rows) > 0 && ! str_contains((string) json_encode($rows), 'signature='))
         );
+    }
+
+    #[Test]
+    public function a_signed_link_to_a_higher_education_unit_is_not_available(): void
+    {
+        [$classUlid, $periodUlid, $enrollmentUlid] = $this->seedContext();
+        $this->subscribeToPro(User::where('email', 'ana.martins@lapis.test')->firstOrFail());
+        $url = $this->signedEditUrl($classUlid, $periodUlid, $enrollmentUlid);
+
+        // A mesma turma, com o ano passado para o superior (forjado ou importado): a assinatura continua válida,
+        // mas a autoavaliação da escola não abre numa unidade do superior.
+        $yearId = SchoolClass::withoutGlobalScope('organization')->where('ulid', $classUlid)->value('academic_year_id');
+        DB::table('academic_years')->where('id', $yearId)->update(['education_level' => EducationLevel::Higher->value]);
+
+        $this->openSignedLink($url)->assertNotFound();
+        $this->assertSame(0, SelfAssessment::withoutGlobalScope('organization')->count());
     }
 
     #[Test]

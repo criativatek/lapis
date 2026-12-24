@@ -1,13 +1,16 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import { organizationSwitchPrompt } from '@/lib/organizationSwitchGuard';
+import { rememberPendingTask, storageOwner } from '@/lib/profileRequirement';
 import RequestForm from './RequestForm.vue';
 import type { Props } from './RequestForm.vue';
 
-const mocks = vi.hoisted(() => ({ forms: [] as Record<string, unknown>[] }));
+const mocks = vi.hoisted(() => ({ forms: [] as Record<string, unknown>[], post: vi.fn() }));
 
 vi.mock('@inertiajs/vue3', () => ({
-    router: { post: vi.fn(), visit: vi.fn() },
+    router: { post: mocks.post, visit: vi.fn() },
+    usePage: () => ({ props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } } }),
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({
         inheritAttrs: false,
@@ -286,6 +289,33 @@ describe('collaboration/RequestForm', () => {
         const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague([{ ulid: 'rel-1', name: 'Colega Fictícia', shared_institutions: [{ ulid: 'org-1', name: 'Escola Fictícia' }] }]) }) });
 
         expect(wrapper.get('[data-testid="institutional-preference"]').text()).toContain('«Escola Fictícia»');
+    });
+
+    it('G: com a tarefa do perfil em espera, «Fazer o pedido em» pergunta antes de mudar; sem ela, muda logo', async () => {
+        const institutional = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('button').find((button) => button.text().includes('Fazer o pedido em «Escola Fictícia»'))!;
+        const withSchool = () => personalProps({ colleague: colleague([{ ulid: 'rel-1', name: 'Colega Fictícia', shared_institutions: [{ ulid: 'org-1', name: 'Escola Fictícia' }] }]) });
+        mocks.post.mockClear();
+        organizationSwitchPrompt.hosts = 1;
+
+        await institutional(mount(RequestForm, { props: withSchool() })).trigger('click');
+        expect(mocks.post).toHaveBeenCalledOnce();
+        expect(organizationSwitchPrompt.open).toBe(false);
+
+        mocks.post.mockClear();
+        rememberPendingTask(
+            { class_ulid: 'class-b', class_label: '7.º B', return_label: 'Voltar a criar o elemento de avaliação de 7.º B', return_url: '/classes/class-b/instruments/create', has_draft: true },
+            storageOwner({ user: { id: 7 }, organization: { ulid: 'org-a' } }),
+        );
+        await institutional(mount(RequestForm, { props: withSchool() })).trigger('click');
+
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(organizationSwitchPrompt.classLabel).toBe('7.º B');
+
+        organizationSwitchPrompt.open = false;
+        organizationSwitchPrompt.proceed = null;
+        organizationSwitchPrompt.hosts = 0;
+        window.sessionStorage.clear();
     });
 
     it('keeps the recipient choices at least 44 px tall', () => {

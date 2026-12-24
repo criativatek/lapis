@@ -78,6 +78,10 @@ class ReportPolicy
 
     public function view(User $user, Report $report): bool
     {
+        if ($report->isHigherEducation()) {
+            return false;
+        }
+
         if ($report->isAccompanimentSynthesis()) {
             if ($this->untransferredDraft($user, $report)) {
                 return false;
@@ -119,11 +123,19 @@ class ReportPolicy
      */
     public function update(User $user, Report $report): bool
     {
+        if ($report->isHigherEducation()) {
+            return false;
+        }
+
         return $report->isDraft() && $this->authored($user, $report) && $this->anchorStillCurrentIfSynthesis($user, $report);
     }
 
     public function finalize(User $user, Report $report): bool
     {
+        if ($report->isHigherEducation()) {
+            return false;
+        }
+
         return $report->isDraft() && $this->authored($user, $report) && $this->anchorStillCurrentIfSynthesis($user, $report);
     }
 

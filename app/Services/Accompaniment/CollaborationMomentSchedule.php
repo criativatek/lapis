@@ -99,6 +99,7 @@ final class CollaborationMomentSchedule
     private function lessonsOn(User $user, string $date): array
     {
         $classes = SchoolClass::query()
+            ->inSchool()
             ->notArchived()
             ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->orderBy('label')

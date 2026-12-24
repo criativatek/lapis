@@ -308,16 +308,28 @@ class InstrumentItemNotesTest extends TestCase
         $this->inTenant(function (): void {
             ['instrument' => $instrument, 'class' => $class] = $this->scenarioWithClass();
 
+            // A grelha diz só se a questão tem comentário; o texto lê-se ao abrir
+            // (InstrumentItemNoteShowTest cobre essa leitura).
             $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
                 ->assertInertia(fn (AssertableInertia $page) => $page
                     ->where('can_edit', true)
-                    ->where('items.0.criterion_note', null)
-                    ->where('items.1.criterion_note', 'Audibilidade 5 + dicção 10'));
+                    ->where('items.0.has_criterion_note', false)
+                    ->where('items.1.has_criterion_note', true)
+                    ->missing('items.1.criterion_note'));
 
+            // A página de criar diz só que a questão tem nota; o texto lê-se ao importar
+            // (InstrumentImportSourceNotesTest cobre essa leitura).
             $this->actingAs($this->user)->get("/classes/{$class->ulid}/instruments/create")
                 ->assertInertia(fn (AssertableInertia $page) => $page
-                    ->where('importableInstruments.0.items.1.criterion_note', 'Audibilidade 5 + dicção 10')
-                    ->where('importableInstruments.0.items.0.criterion_note', null));
+                    ->where('importableInstruments.0.items.1.has_criterion_note', true)
+                    ->where('importableInstruments.0.items.0.has_criterion_note', false)
+                    ->missing('importableInstruments.0.items.1.criterion_note'));
+
+            $q2 = $instrument->items()->orderBy('id')->get()->last();
+            $this->actingAs($this->user)
+                ->getJson("/classes/{$class->ulid}/instruments/create/sources/{$instrument->ulid}/notes")
+                ->assertOk()
+                ->assertExactJson(['notes' => [$q2->ulid => 'Audibilidade 5 + dicção 10']]);
         });
     }
 
