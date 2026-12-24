@@ -57,19 +57,23 @@ GUARD_PATTERNS = [
     r"|getcwd\("
     r"|dirname\(\s*__DIR__"
     r"|allFiles\("
-    r"|->in\(\s*base_path\(",
+    r"|->in\(\s*base_path\("
+    r"|basePath\(\s*\)"
+    r"|__DIR__\s*\.\s*['\"](/\.\.)+",
     # O mesmo do lado JavaScript.
     r"process\.cwd|readdirSync|import\.meta\.glob\([^)]*\*\*",
 ]
 
-# Ocorrências revistas à mão em 2026-12-24 (63), identificadas pelo HASH DO TEXTO da
+# Ocorrências revistas à mão em 2026-12-24 (77), identificadas pelo HASH DO TEXTO da
 # linha (sha256 de «caminho:linha sem espaços nas pontas», 16 caracteres): se a
 # linha mudar, ou aparecer outra, a guarda desliga-se até nova revisão.
 # Gerar a lista: python3 .github/scripts/ci_classify.py --guard-report
 # Revistas uma a uma: comentários de config/ e de migrações, URLs de
 # documentação externa, textos de interface, base_path() como diretório de
-# trabalho de processos, e iterações sobre app/, routes/, database/seeders,
-# resources/privacy e resources/js/pages — nenhuma chega a docs/.
+# trabalho de processos, iterações sobre app/, routes/, database/seeders,
+# resources/privacy e resources/js/pages, o helper de URL basePath() do
+# frontend e caminhos __DIR__ para routes/, vendor/, storage/, bootstrap/ e
+# tests/Fixtures — nenhuma chega a docs/.
 GUARD_ALLOWED: set[str] = {
     "00efd9326741ad6f",
     "07f17946ef3495d2",
@@ -95,10 +99,12 @@ GUARD_ALLOWED: set[str] = {
     "3a92f6972aa5730e",
     "3f04d18eea103dc4",
     "407bdca2acd7369f",
+    "4370b8cf022e8496",
     "477b31ab3b3f3b5d",
     "4fba9e034b45cf80",
     "5089b1201b870e22",
     "5518e990d2fd4e2c",
+    "57c444f6187012b2",
     "5e567afedec31e17",
     "5ebe2149b3abc0e3",
     "5f20def3793c890a",
@@ -108,14 +114,21 @@ GUARD_ALLOWED: set[str] = {
     "68528a410998dcad",
     "6d05542b1392e2db",
     "6f342e20d67387e2",
+    "761950ac1124edd9",
     "80e416407273a491",
     "8211bc8d226d41bb",
+    "82530b6eaac70824",
     "85ff6211dd319a16",
+    "87161dc29a0e2e26",
     "89dedade2c9d7b8c",
+    "8a3a3e15456c2e64",
+    "977704294b960ab5",
+    "99e64b6f8afdecbc",
     "9fcb34716f95ebdd",
     "a4590de1d67787ef",
     "ad32cfeae863330d",
     "af8a6e6ba4382f6b",
+    "b76f15005a2c2ee4",
     "b9431e127cfa95ae",
     "bce5519e112ba9d3",
     "bd6a883c8a12a196",
@@ -123,12 +136,17 @@ GUARD_ALLOWED: set[str] = {
     "c355a4dbd09db914",
     "c914c354bfeb9f58",
     "cbd65c56d48ecce6",
+    "cecbf4b46e59c257",
+    "d388e74e15503ef2",
     "d688d6a64a90731b",
     "da5481e4820df94b",
     "dbe49a934baa78a0",
     "dfad909513ad6406",
     "e5fea97765ae4828",
+    "e90d9499d56426c4",
+    "e98b3afed326a41f",
     "f213e617e6ec7199",
+    "f28e6e0d1691ade2",
     "f2c5530000ca3a49",
     "f7a91baa69982a42",
     "f84b63cb3f3cbaed",
@@ -140,7 +158,7 @@ GUARD_EXCLUDES = [":!docs", ":!*.md", ":!*.lock", ":!package-lock.json", ":!.git
 # Só é comentário a linha que é SÓ comentário: «* texto», «// texto», «# texto»
 # (mas não «#[Atributo]», que é código PHP), «/**» sozinho, ou «/* … */» fechado
 # sem nada depois. «/* x */ código» e «#[Test] function …» contam como código.
-COMMENT_LINE = re.compile(r"^\s*(\*(\s|/|$)|//|#(?!\[)|/\*\*?\s*$|/\*.*\*/\s*$)")
+COMMENT_LINE = re.compile(r"^\s*(\*/?\s*$|\*\s|//|#(?!\[)|/\*\*?\s*$|/\*(?:(?!\*/).)*\*/\s*$)")
 
 
 def git(*args: str) -> str:
