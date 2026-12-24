@@ -345,9 +345,15 @@ jobs:
       - name: Testes das áreas alteradas
         run: |
           php artisan config:clear --ansi
+          # Em paralelo, o `artisan test` passa ao ParaTest o seu próprio
+          # --configuration=phpunit.xml antes do nosso; o ParaTest lê-os com o
+          # ArgvInput da Symfony, onde prevalece o último, que é este.
           php artisan test --parallel --processes=4 --configuration=phpunit.rapida.xml --exclude-group=serial
           # O grupo «serial» só corre se a seleção tiver testes dele.
           vendor/bin/phpunit --configuration=phpunit.rapida.xml --group=serial --list-tests > lista-serial.txt
           if grep -q '::' lista-serial.txt; then
-            php artisan test --configuration=phpunit.rapida.xml --group=serial
+            # Sem --parallel, o `artisan test` passaria ao PHPUnit dois
+            # --configuration, que ele recusa («cannot be used more than
+            # once», exit 1). Chama-se o PHPUnit diretamente.
+            vendor/bin/phpunit --configuration=phpunit.rapida.xml --group=serial
           fi
