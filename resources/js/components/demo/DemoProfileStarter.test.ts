@@ -231,6 +231,30 @@ describe('DemoProfileStarter — «Usar este perfil como ponto de partida» (D13
         expect((wrapper.get('#demo-profile-name').element as HTMLInputElement).value).toBe('O meu nome');
     });
 
+    it('quando o formulário chega, o foco vai para o nome do perfil', async () => {
+        const wrapper = await opened();
+
+        expect(document.activeElement).toBe(wrapper.get('#demo-profile-name').element);
+    });
+
+    it('ao reabrir com a oferta já carregada, o foco vai logo para o nome', async () => {
+        const wrapper = await opened();
+
+        await wrapper.get('[data-testid="demo-profile-starter-cancel"]').trigger('click');
+        (document.body as HTMLElement).focus();
+        await wrapper.get('[data-testid="demo-profile-starter-open"]').trigger('click');
+        await flushPromises();
+
+        expect(document.activeElement).toBe(wrapper.get('#demo-profile-name').element);
+    });
+
+    it('sem poder criar, o foco não é desviado para um campo que não existe', async () => {
+        const wrapper = await opened({}, starter({ reason: 'permission', message: 'Só quem gere a organização pode criar perfis de avaliação.', academicYears: [], subjects: [], existingProfiles: [] }));
+
+        expect(wrapper.find('#demo-profile-name').exists()).toBe(false);
+        expect(document.activeElement?.id ?? '').not.toBe('demo-profile-name');
+    });
+
     it('mostra os erros do servidor junto do campo', async () => {
         const wrapper = await opened();
         const vm = wrapper.vm as unknown as { $: { setupState: { form: { errors: Record<string, string> } } } };

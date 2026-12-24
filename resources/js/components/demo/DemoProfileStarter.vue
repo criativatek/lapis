@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -81,6 +81,25 @@ function applyDefaults(starter: DemoProfileStarter): void {
     form.clearErrors();
 }
 
+/**
+ * O foco vai para o nome do perfil, o primeiro campo do destino, assim que o
+ * formulário existe. O diálogo continua a prender o foco, e o Escape devolve-o
+ * ao botão que o abriu (comportamento do Dialog).
+ */
+function focusName(): void {
+    void nextTick(() => document.getElementById('demo-profile-name')?.focus());
+}
+
+/** Ao abrir com a oferta já carregada, o foco inicial é o nome e não o primeiro botão. */
+function onOpenAutoFocus(event: Event): void {
+    const name = document.getElementById('demo-profile-name');
+
+    if (name !== null) {
+        event.preventDefault();
+        name.focus();
+    }
+}
+
 watch(
     () => props.starter,
     (starter) => {
@@ -94,6 +113,10 @@ watch(
         // Só na primeira chegada: uma recarga posterior (para os duplicados) não apaga o que já se escreveu.
         if (open.value && firstArrival) {
             applyDefaults(starter);
+
+            if (starter.reason === null) {
+                focusName();
+            }
         }
     },
 );
@@ -104,6 +127,10 @@ function openDialog(): void {
 
     if (loaded.value !== undefined) {
         applyDefaults(loaded.value);
+
+        if (loaded.value.reason === null) {
+            focusName();
+        }
     }
 
     // Sempre de novo: um perfil criado entretanto noutro separador conta para os duplicados.
@@ -153,7 +180,7 @@ const setupLink = computed((): { href: string; label: string } | null => {
         </Button>
 
         <Dialog :open="open" @update:open="(value: boolean) => (open = value)">
-            <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-xl" data-testid="demo-profile-starter-dialog">
+            <DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-xl" data-testid="demo-profile-starter-dialog" @open-auto-focus="onOpenAutoFocus">
                 <DialogHeader>
                     <DialogTitle>Usar este perfil como ponto de partida</DialogTitle>
                     <DialogDescription>
