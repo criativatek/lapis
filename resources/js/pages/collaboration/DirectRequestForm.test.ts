@@ -1,6 +1,8 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import { organizationSwitchPrompt } from '@/lib/organizationSwitchGuard';
+import { saveInstrumentDraft, storageOwner } from '@/lib/profileRequirement';
 import DirectRequestForm from './DirectRequestForm.vue';
 import type { Props } from './DirectRequestForm.vue';
 
@@ -27,6 +29,9 @@ vi.mock('@inertiajs/vue3', () => ({
                 h('a', attrs, slots.default?.()),
     }),
     router: mocks.router,
+    usePage: () => ({
+        props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
+    }),
     useForm: (data: Record<string, unknown>) => {
         const form: Record<string, unknown> = reactive({
             ...data,
@@ -187,6 +192,37 @@ describe('collaboration/DirectRequestForm', () => {
         expect(
             other.find('[data-testid="institutional-preference"]').exists(),
         ).toBe(false);
+    });
+
+    it('G: com um rascunho do elemento de avaliação por guardar, pergunta antes de mudar para a instituição', async () => {
+        mocks.router.post.mockClear();
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft(
+            'class-b',
+            { class_label: '7.º B' },
+            storageOwner({ user: { id: 7 }, organization: { ulid: 'org-a' } }),
+        );
+
+        const wrapper = mount(DirectRequestForm, {
+            props: props({ selected: 'rel-2' }),
+        });
+        await wrapper.get('[data-testid="go-institutional"]').trigger('click');
+
+        expect(mocks.router.post).not.toHaveBeenCalled();
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(organizationSwitchPrompt.classLabel).toBe('7.º B');
+
+        organizationSwitchPrompt.proceed?.();
+        expect(mocks.router.post).toHaveBeenCalledWith(
+            '/organizations/switch',
+            { organization: 'org-9' },
+            expect.anything(),
+        );
+
+        organizationSwitchPrompt.open = false;
+        organizationSwitchPrompt.proceed = null;
+        organizationSwitchPrompt.hosts = 0;
+        window.sessionStorage.clear();
     });
 
     it('points to «Colegas» when there is nobody to ask yet', () => {

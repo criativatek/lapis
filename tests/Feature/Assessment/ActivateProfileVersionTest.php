@@ -17,6 +17,7 @@ use App\Support\Assessment\ProfileActivationException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -133,6 +134,7 @@ class ActivateProfileVersionTest extends TestCase
                     $this->fail("Ativou com {$column} = {$value}, uma regra que o motor não cumpre.");
                 } catch (ProfileActivationException $exception) {
                     $this->assertStringContainsString($value, $exception->getMessage());
+                    $this->assertSame('unsupported_rule', $exception->reason);
                     $this->assertSame(
                         ProfileVersionStatus::Draft,
                         $version->refresh()->status,
@@ -170,10 +172,85 @@ class ActivateProfileVersionTest extends TestCase
                 $this->activate($version);
                 $this->fail('Expected ProfileActivationException.');
             } catch (ProfileActivationException $e) {
-                $this->assertStringContainsString('100', $e->getMessage());
+                $this->assertSame('A soma das ponderações dos domínios tem de ser 100%. Total atual: 85%.', $e->getMessage());
+                $this->assertSame('weights_must_total_100', $e->reason);
             }
 
             $this->assertSame(ProfileVersionStatus::Draft, $version->refresh()->status);
+        });
+    }
+
+    /**
+     * O total chega da soma na BD: sem casas decimais em SQLite («80»), com elas
+     * em MySQL («80.00»). Só a forma escrita muda; a regra (100, tolerância
+     * de 0,0001) não.
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function writtenTotals(): array
+    {
+        return [
+            'exatamente 80, sem casas decimais' => ['80', '80'],
+            '80.00' => ['80.00', '80'],
+            '85.5' => ['85.5', '85.5'],
+            '99.99' => ['99.99', '99.99'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('writtenTotals')]
+    public function the_refusal_writes_the_total_without_cutting_significant_zeros(string $summedTotal, string $writtenTotal): void
+    {
+        $this->inTenant(function () use ($summedTotal, $writtenTotal): void {
+            $stored = $this->draftWithWeights([50, 30]);
+
+            // A mesma versão, com a soma tal como um motor de BD a devolveria.
+            $version = new class extends AssessmentProfileVersion
+            {
+                public string $summedTotal = '0';
+
+                public function getTable(): string
+                {
+                    return 'assessment_profile_versions';
+                }
+
+                public function getForeignKey(): string
+                {
+                    return 'assessment_profile_version_id';
+                }
+
+                public function totalDomainWeight(): string
+                {
+                    return $this->summedTotal;
+                }
+            };
+            $version->setRawAttributes($stored->getAttributes(), true);
+            $version->exists = true;
+            $version->summedTotal = $summedTotal;
+
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame("A soma das ponderações dos domínios tem de ser 100%. Total atual: {$writtenTotal}%.", $exception->getMessage());
+            }
+
+            $this->assertSame(ProfileVersionStatus::Draft, $stored->refresh()->status);
+        });
+    }
+
+    #[Test]
+    public function a_real_total_of_80_is_written_as_80_on_any_database(): void
+    {
+        $this->inTenant(function (): void {
+            $version = $this->draftWithWeights([50, 30]);
+
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame('A soma das ponderações dos domínios tem de ser 100%. Total atual: 80%.', $exception->getMessage());
+            }
         });
     }
 
@@ -183,8 +260,15 @@ class ActivateProfileVersionTest extends TestCase
         $this->inTenant(function (): void {
             $version = $this->draftWithWeights([]);
 
-            $this->expectException(ProfileActivationException::class);
-            $this->activate($version);
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame('O perfil precisa de pelo menos um domínio para ser disponibilizado.', $exception->getMessage());
+                $this->assertSame('no_domains', $exception->reason);
+            }
+
+            $this->assertSame(ProfileVersionStatus::Draft, $version->refresh()->status);
         });
     }
 
@@ -194,8 +278,13 @@ class ActivateProfileVersionTest extends TestCase
         $this->inTenant(function (): void {
             $version = $this->activate($this->draftWithWeights([100]));
 
-            $this->expectException(ProfileActivationException::class);
-            $this->activate($version);
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame('Só uma versão em preparação pode ser tornada disponível.', $exception->getMessage());
+                $this->assertSame('not_a_draft', $exception->reason);
+            }
         });
     }
 

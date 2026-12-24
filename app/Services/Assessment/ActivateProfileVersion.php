@@ -112,7 +112,8 @@ class ActivateProfileVersion
 
             // DECIMAL sum compared with tolerance for the 4th decimal place.
             if (abs((float) $total - 100.0) > 0.0001) {
-                throw ProfileActivationException::weightsMustTotal100(rtrim(rtrim($total, '0'), '.') ?: '0');
+                // Só se cortam zeros à direita das casas decimais: «80» (sem ponto) fica «80», não «8».
+                throw ProfileActivationException::weightsMustTotal100(str_contains($total, '.') ? (rtrim(rtrim($total, '0'), '.') ?: '0') : $total);
             }
         }
     }

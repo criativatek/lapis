@@ -2,12 +2,14 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { organizationSwitchPrompt } from '@/lib/organizationSwitchGuard';
 import { instrumentDraft, pendingTask, rememberPendingTask, saveInstrumentDraft, storageOwner } from '@/lib/profileRequirement';
 import type { Auth, Organization, User } from '@/types';
 import UserMenuContent from './UserMenuContent.vue';
 
 const mocks = vi.hoisted(() => ({
     auth: null as unknown as Auth,
+    post: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -26,7 +28,7 @@ vi.mock('@inertiajs/vue3', () => ({
             );
         },
     }),
-    router: { post: vi.fn(), flushAll: vi.fn() },
+    router: { post: mocks.post, flushAll: vi.fn() },
     usePage: () => ({ props: mocks }),
 }));
 
@@ -35,7 +37,8 @@ vi.mock('@inertiajs/vue3', () => ({
 // which entries exist and where they point, not about menu mechanics.
 vi.mock('@/components/ui/dropdown-menu', () => {
     const passthrough = (tag: string) =>
-        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, { onClick: attrs.onClick as undefined }, slots.default?.()) });
+        // Only the click goes through: the organization entries switch on it.
+        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, { onClick: attrs.onClick }, slots.default?.()) });
 
     return {
         DropdownMenuGroup: passthrough('div'),
@@ -236,5 +239,77 @@ describe('UserMenuContent — terminar sessão', () => {
         expect(instrumentDraft('class-b', owner)).toBeNull();
         expect(window.sessionStorage.getItem('outra-chave')).toBe('1');
         window.sessionStorage.clear();
+    });
+});
+
+describe('UserMenuContent — mudar de organização (G)', () => {
+    const owner = storageOwner({ user: { id: 1 }, organization: { ulid: 'ORG1' } });
+
+    function institutionEntry(wrapper: VueWrapper) {
+        return wrapper.findAll('div').find((element) => element.text() === 'Escola Secundária X')!;
+    }
+
+    afterEach(() => {
+        mocks.post.mockClear();
+        organizationSwitchPrompt.open = false;
+        organizationSwitchPrompt.proceed = null;
+        organizationSwitchPrompt.hosts = 0;
+        window.sessionStorage.clear();
+    });
+
+    it('sem trabalho por guardar, muda logo, como sempre', async () => {
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+
+        await institutionEntry(wrapper).trigger('click');
+
+        expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
+    });
+
+    it('com um rascunho do elemento de avaliação por guardar, pergunta primeiro e só muda com «Mudar na mesma»', async () => {
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, owner);
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+
+        await institutionEntry(wrapper).trigger('click');
+
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(organizationSwitchPrompt.classLabel).toBe('7.º B');
+
+        organizationSwitchPrompt.proceed?.();
+        expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
+        // O rascunho não passa para a outra organização: fica do seu dono.
+        expect(instrumentDraft('class-b', storageOwner({ user: { id: 1 }, organization: { ulid: 'ORG2' } }))).toBeNull();
+    });
+
+    it('os rascunhos de comentários só se apagam se mudar mesmo: «Ficar» mantém-nos, «Mudar na mesma» apaga-os', async () => {
+        const commentKey = 'lapis:comment-draft:/instruments/i/students/e/comment';
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, owner);
+        window.sessionStorage.setItem(commentKey, '{"owner":"1:ORG1","text":"x","savedAt":""}');
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+
+        await institutionEntry(wrapper).trigger('click');
+
+        // A pergunta está aberta e o professor ainda não respondeu (ou escolheu ficar).
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem(commentKey)).not.toBeNull();
+
+        organizationSwitchPrompt.proceed?.();
+
+        expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
+        expect(window.sessionStorage.getItem(commentKey)).toBeNull();
+    });
+
+    it('a organização atual não pergunta nem muda', async () => {
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, owner);
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+
+        await wrapper.findAll('div').find((element) => element.text() === 'A minha conta')!.trigger('click');
+
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(organizationSwitchPrompt.open).toBe(false);
     });
 });

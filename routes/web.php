@@ -1180,6 +1180,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('instruments/{instrument}/scores', [InstrumentController::class, 'saveScores'])->name('instruments.scores.save');
         Route::put('instruments/{instrument}/items/labels', [InstrumentController::class, 'updateItemLabels'])->name('instruments.items.labels');
         Route::put('instruments/{instrument}/items/notes', [InstrumentController::class, 'updateItemNotes'])->name('instruments.items.notes');
+        // O comentário de uma questão, lido ao abrir na grelha (a grelha só leva has_criterion_note).
+        Route::get('instruments/{instrument}/items/{item}/note', [InstrumentController::class, 'showItemNote'])->name('instruments.items.note.show');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
         Route::get('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'show'])->name('instruments.students.comment.show');
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');

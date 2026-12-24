@@ -685,10 +685,14 @@ class InstrumentController extends Controller
             ])->all(),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
+                'ulid' => $item->ulid,
                 'group_index' => $groupIndexById[$item->instrument_group_id] ?? 0,
                 'code' => $item->code,
                 'label' => $item->label,
-                'criterion_note' => $item->criterion_note,
+                // O comentário da questão não vai na grelha (até 10 000 caracteres por questão,
+                // e a grelha é a página mais aberta): só se existe. O texto lê-se ao abrir
+                // (showItemNote), como o comentário do aluno (F1-B).
+                'has_criterion_note' => $item->criterion_note !== null && $item->criterion_note !== '',
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
                 'is_bonus' => $item->is_bonus,
                 'domains' => $item->domainAllocations->map(fn ($allocation) => [
@@ -885,6 +889,27 @@ class InstrumentController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Conteúdo das perguntas guardado.']);
 
         return back();
+    }
+
+    /**
+     * O comentário de UMA questão, lido quando o professor o abre na grelha (a grelha só sabe
+     * se existe). Quem vê a grelha vê o comentário, como antes: a mesma autorização (`view` na
+     * turma) e nada mais. A questão tem de ser deste elemento; outra dá 404. É texto do
+     * professor que não deve ficar em cache.
+     */
+    public function showItemNote(Instrument $instrument, string $item): JsonResponse
+    {
+        Gate::authorize('view', $instrument->schoolClass);
+
+        $question = $instrument->items()->where('ulid', $item)->first();
+
+        abort_if($question === null, 404);
+
+        $note = $question->criterion_note;
+
+        return response()
+            ->json(['note' => $note === null || $note === '' ? null : $note])
+            ->header('Cache-Control', 'no-store, private');
     }
 
     /**

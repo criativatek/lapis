@@ -1,49 +1,72 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { MessageSquarePlus, MessageSquareText } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { MessageSquareText } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { useLazyJson } from '@/composables/useLazyJson';
 
 /**
- * O código de uma pergunta/critério (Q3) com o comentário pedagógico do professor:
- * um ícone sempre visível (`+` discreto quando não há comentário, destacado
- * quando há), o texto ao passar o rato e ao
- * receber foco do teclado (tooltip), e — só quem pode editar — um editor que
- * grava com `PUT …/items/notes`, como o «Conteúdo» grava com `…/items/labels`.
- * Sem comentário e sem edição, é só o código.
+ * O código de uma pergunta/critério (Q3) com o comentário da questão (instrument_items.criterion_note).
+ *
+ *  - Sem comentário, é só o código: nenhum `+` em todos os cabeçalhos (F1-F). Escreve-se um comentário
+ *    novo no separador «Comentários» ou na edição do elemento.
+ *  - Com comentário, um indicador destacado; o texto NÃO vem na grelha (só `hasNote`) e lê-se ao abrir,
+ *    em `GET …/items/{ulid}/note`, como o comentário do aluno (F1-B).
+ *  - Quem pode editar altera-o ou apaga-o ali; quem só vê, lê-o. Gravar só depois de o texto chegar:
+ *    nunca se grava por cima de um texto que não se viu.
  */
 const props = defineProps<{
     itemId: number;
     code: string;
-    note: string | null;
+    hasNote: boolean;
+    /** `GET` do texto do comentário desta questão. */
+    noteUrl: string;
+    /** `PUT …/items/notes`, que grava o comentário. */
     url: string;
     editable: boolean;
 }>();
 
 const emit = defineEmits<{ saved: [value: string | null] }>();
 
-const current = ref<string | null>(props.note);
-const draft = ref(props.note ?? '');
+const exists = ref(props.hasNote);
 const open = ref(false);
+const draft = ref('');
 const busy = ref(false);
 const error = ref<string | null>(null);
+// O texto guardado aqui depois de gravar, para reabrir sem voltar a pedir.
+const saved = ref<string | null | undefined>(undefined);
 
-watch(() => props.note, (value) => {
-    current.value = value;
+const lazy = useLazyJson<{ note: string | null }>(() => props.noteUrl);
+
+const text = computed<string | null | undefined>(() => (saved.value !== undefined ? saved.value : lazy.data.value?.note));
+const ready = computed(() => text.value !== undefined);
+
+watch(() => props.hasNote, (value) => {
+    exists.value = value;
 });
 
-function openEditor(): void {
-    draft.value = current.value ?? '';
+watch(text, (value) => {
+    if (open.value && value !== undefined && !busy.value) {
+        draft.value = value ?? '';
+    }
+});
+
+function openNote(): void {
     error.value = null;
+    draft.value = text.value ?? '';
     open.value = true;
+
+    if (!ready.value) {
+        void lazy.load();
+    }
 }
 
 function save(value: string): void {
-    if (busy.value) {
+    if (busy.value || !ready.value) {
         return;
     }
 
@@ -57,9 +80,11 @@ function save(value: string): void {
         preserveState: true,
         only: [],
         onSuccess: () => {
-            current.value = trimmed === '' ? null : trimmed;
+            const stored = trimmed === '' ? null : trimmed;
+            saved.value = stored;
+            exists.value = stored !== null;
             open.value = false;
-            emit('saved', current.value);
+            emit('saved', stored);
         },
         onError: (errors) => {
             error.value = Object.values(errors)[0] ?? 'Não foi possível guardar o comentário.';
@@ -72,32 +97,28 @@ function save(value: string): void {
 </script>
 
 <template>
-    <TooltipProvider :delay-duration="150">
+    <TooltipProvider v-if="exists" :delay-duration="150">
         <Tooltip>
             <TooltipTrigger as-child>
                 <button
-                    v-if="editable || current"
                     type="button"
-                    class="inline-flex items-center gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    :class="current ? 'underline decoration-dotted decoration-2 underline-offset-4' : 'hover:underline hover:decoration-dotted'"
-                    :title="current ? undefined : `Adicionar comentário a ${code}`"
-                    :aria-label="current ? `${code} — com comentário` : `Adicionar comentário a ${code}`"
+                    class="inline-flex items-center gap-1 rounded-sm underline decoration-dotted decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    :aria-label="`${code} — com comentário da questão`"
                     data-testid="criterion-note-trigger"
-                    @click="editable ? openEditor() : undefined"
+                    @click="openNote"
                 >
                     <span>{{ code }}</span>
-                    <MessageSquareText v-if="current" class="size-3.5 text-primary" aria-hidden="true" data-testid="criterion-note-icon-filled" />
-                    <MessageSquarePlus v-else class="size-3.5 text-muted-foreground" aria-hidden="true" data-testid="criterion-note-icon-add" />
+                    <MessageSquareText class="size-3.5 text-primary" aria-hidden="true" data-testid="criterion-note-icon-filled" />
                 </button>
-                <span v-else>{{ code }}</span>
             </TooltipTrigger>
-            <TooltipContent v-if="current && !open" class="max-w-xs text-left whitespace-pre-line" data-testid="criterion-note-tooltip">
-                {{ current }}
+            <TooltipContent v-if="!open" data-testid="criterion-note-tooltip">
+                {{ editable ? 'Ver ou alterar o comentário da questão' : 'Ver o comentário da questão' }}
             </TooltipContent>
         </Tooltip>
     </TooltipProvider>
+    <span v-else>{{ code }}</span>
 
-    <Dialog v-if="editable" v-model:open="open">
+    <Dialog v-model:open="open">
         <DialogContent class="sm:max-w-md">
             <DialogHeader>
                 <DialogTitle>Comentário de {{ code }}</DialogTitle>
@@ -105,11 +126,21 @@ function save(value: string): void {
                     Este comentário é de natureza pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. Fica na grelha e acompanha-a quando a copia para outra.
                 </DialogDescription>
             </DialogHeader>
-            <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />
-            <InputError :message="error ?? undefined" />
-            <DialogFooter class="gap-2 sm:justify-between">
+
+            <p v-if="lazy.failed.value && !ready" class="text-sm" role="alert" data-testid="criterion-note-load-failed">
+                Não foi possível ler o comentário.
+                <Button type="button" variant="link" class="h-auto p-0" data-testid="criterion-note-retry" @click="lazy.load()">Tentar de novo</Button>
+            </p>
+            <p v-else-if="!ready" class="text-sm text-muted-foreground" role="status" data-testid="criterion-note-loading">A carregar o comentário…</p>
+            <template v-else-if="editable">
+                <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />
+                <InputError :message="error ?? undefined" />
+            </template>
+            <p v-else class="text-sm whitespace-pre-line" data-testid="criterion-note-text">{{ text }}</p>
+
+            <DialogFooter v-if="editable && ready" class="gap-2 sm:justify-between">
                 <Button
-                    v-if="current"
+                    v-if="text"
                     type="button"
                     variant="outline"
                     :disabled="busy"

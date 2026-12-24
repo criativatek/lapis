@@ -2,12 +2,14 @@
 
 namespace App\Console\Commands;
 
+use App\Casts\ProtectedImportSnapshot;
 use App\Console\Commands\Concerns\PrunesPrivateStorage;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Support\Import\DataImportTempStorage;
 use Carbon\CarbonInterface;
 use Illuminate\Console\Command;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,7 +24,7 @@ use Illuminate\Support\Facades\Storage;
  * because this runs from the scheduler, where no tenant is ever resolved
  * (§16 of the lifecycle brief already documents why that matters here).
  *
- * THREE passes, and the third one is a net under the other two:
+ * FOUR passes, and the last two are nets under the first two:
  *
  *   1. an import still open past its `expires_at` — cancelled, file removed;
  *   2. an import already in a terminal state that is STILL holding a file
@@ -30,8 +32,29 @@ use Illuminate\Support\Facades\Storage;
  *      wizard's own delete failed; `Failed` used to get here always, because
  *      DataImportController::confirm() marked the row and walked away from
  *      the upload. Terminal history is not rewritten — only the file goes;
- *   3. a file on disk with no row pointing at it at all, old enough that no
+ *   3. a row still holding its parsed backup (`canonical_snapshot`) when it
+ *      no longer may: any terminal row, of any age — and the rows written
+ *      before 0.332.2 only with `--retroactive` (see below) — and any open row
+ *      past its window whose file was already gone (passes 1–2 only look at
+ *      rows that still point at a file). An open one is cancelled with it;
+ *   4. a file on disk with no row pointing at it at all, old enough that no
  *      wizard could still be using it.
+ *
+ * THE SNAPSHOT'S LIFETIME (0.332.2). It exists so the preview and the restore
+ * can work without re-reading the upload, and for nothing else: an open
+ * session keeps it, encrypted, until it ends or its window
+ * (`retention.data_export_availability_hours`) passes; a session that ends
+ * erases it in the same write (ExecuteDataImport, DataImportController); and
+ * passes 1 and 3 erase whatever is left. Unlike the file, erasing a column
+ * cannot half-fail, so it never waits on the file's outcome.
+ *
+ * WHAT IS NOT ERASED BY DEFAULT: the snapshots written before 0.332.2, still
+ * in plain JSON. Erasing them is deleting historical data, which needs the
+ * product owner's express decision (CLAUDE.md §31), so the scheduled run never
+ * touches them: they are recognised by their form (a plain object, not the
+ * sealed string) and skipped by every pass. `--retroactive` — run by hand,
+ * once, with that authorisation — erases them too. Without it they stay
+ * exactly as they were, readable as before.
  *
  * THE RULE, learned the hard way in production on 2026-08-30: never clear
  * `stored_path` before the file is confirmed gone. The pointer is the only
@@ -45,9 +68,13 @@ class PruneDataImports extends Command
 {
     use PrunesPrivateStorage;
 
-    protected $signature = 'data-imports:prune';
+    protected $signature = 'data-imports:prune
+        {--retroactive : Apaga também as análises anteriores à 0.332.2 (guardadas em claro). Só com autorização expressa — é eliminar dados históricos.}';
 
     protected $description = 'Delete abandoned backup uploads and close the imports that owned them';
+
+    /** Whether this run may erase the snapshots written before 0.332.2 (see the class docblock). */
+    protected bool $retroactive = false;
 
     public function __construct(protected DataImportTempStorage $storage)
     {
@@ -57,13 +84,15 @@ class PruneDataImports extends Command
     public function handle(): int
     {
         $this->pruneFailures = 0;
+        $this->retroactive = (bool) $this->option('retroactive');
         $now = now();
 
         $cancelled = $this->cancelAbandonedImports($now);
         $swept = $this->sweepTerminalLeftovers($now);
+        $snapshots = $this->eraseLeftoverSnapshots($now);
         $orphans = $this->pruneOrphanFiles($now->copy()->subDay()->getTimestamp());
 
-        $this->info("{$cancelled} importação(ões) abandonada(s) encerrada(s); {$swept} ficheiro(s) residual(is) de importações terminadas removido(s); {$orphans} ficheiro(s) órfão(s) removido(s).");
+        $this->info("{$cancelled} importação(ões) abandonada(s) encerrada(s); {$swept} ficheiro(s) residual(is) de importações terminadas removido(s); {$snapshots} análise(s) de restauro apagada(s); {$orphans} ficheiro(s) órfão(s) removido(s).");
 
         if ($this->pruneFailed()) {
             $this->error("{$this->pruneFailures} operação(ões) de limpeza falhou/falharam — nada foi dado como removido sem prova. Ver o registo para o motivo.");
@@ -75,9 +104,11 @@ class PruneDataImports extends Command
     }
 
     /**
-     * Pass 1 — still open, past the window. The canonical snapshot stays: it
-     * is the record of what the backup said, and it is what makes deleting
-     * the file safe. Only the route back to the raw upload is closed.
+     * Pass 1 — still open, past the window. The session is cancelled, and
+     * both copies of the backup go: the upload and the parsed snapshot. Until
+     * 0.332.2 the snapshot stayed here as "the record of what the backup
+     * said"; that record is the summary, the fingerprint and the audit log —
+     * never a second, indefinite copy of every student's name.
      */
     protected function cancelAbandonedImports(CarbonInterface $now): int
     {
@@ -92,7 +123,7 @@ class PruneDataImports extends Command
                 'stored_path' => null,
                 'status' => DataImportStatus::Cancelled,
                 'failure_reason' => __('Importação abandonada; o ficheiro carregado foi removido.'),
-            ])->save();
+            ] + $this->snapshotErasureFor($import))->save();
 
             $cancelled++;
         }
@@ -122,12 +153,104 @@ class PruneDataImports extends Command
                 continue;
             }
 
-            $import->forceFill(['stored_path' => null])->save();
+            $import->forceFill(['stored_path' => null] + $this->snapshotErasureFor($import))->save();
 
             $swept++;
         }
 
         return $swept;
+    }
+
+    /**
+     * Pass 3 — the parsed backup outliving its session. A terminal row loses
+     * it whatever its age (the window governs the file, not this); an open row
+     * loses it only past its window, and is cancelled with it — it can no
+     * longer be confirmed without one — unless pass 1 could not remove its
+     * file: then only the snapshot goes, and pass 1 closes it once the file is
+     * proven gone. A terminal row loses its snapshot even when its file would
+     * not delete. This pass never touches `stored_path`, so the pointer the
+     * next run needs is kept either way.
+     *
+     * Updated in place, without loading the rows: the snapshot is the
+     * largest value in the table and nothing here needs to read it.
+     */
+    protected function eraseLeftoverSnapshots(CarbonInterface $now): int
+    {
+        $final = array_map(
+            fn (DataImportStatus $status): string => $status->value,
+            array_values(array_filter(DataImportStatus::cases(), fn (DataImportStatus $status): bool => $status->isFinal())),
+        );
+        $open = array_map(
+            fn (DataImportStatus $status): string => $status->value,
+            array_values(array_filter(DataImportStatus::cases(), fn (DataImportStatus $status): bool => $status->isOpen())),
+        );
+
+        $erased = $this->erasableSnapshots()
+            ->whereIn('status', $final)
+            ->update(['canonical_snapshot' => null, 'updated_at' => $now]);
+
+        $openPastWindow = fn () => $this->erasableSnapshots()
+            ->whereIn('status', $open)
+            ->where(function ($query) use ($now) {
+                $query->where('expires_at', '<', $now)->orWhereNull('expires_at');
+            });
+
+        // No file left: nothing else will ever close it, so it is closed here.
+        $erased += $openPastWindow()->whereNull('stored_path')->update([
+            'canonical_snapshot' => null,
+            'status' => DataImportStatus::Cancelled->value,
+            'failure_reason' => __('Importação abandonada; a análise do ficheiro foi apagada.'),
+            'updated_at' => $now,
+        ]);
+
+        // A file pass 1 could not remove: the snapshot still goes (a stuck file is
+        // no reason to keep a second copy), the state and the pointer stay for the
+        // retry. Confirming it now is refused by ExecuteDataImport.
+        $erased += $openPastWindow()->whereNotNull('stored_path')->update([
+            'canonical_snapshot' => null,
+            'updated_at' => $now,
+        ]);
+
+        return $erased;
+    }
+
+    /**
+     * The rows whose snapshot this run may erase: every one when retroactive,
+     * otherwise only the sealed form — written since 0.332.2. The stored form of
+     * a sealed snapshot is the JSON string `"lapis-enc:gz1:…"`, so a prefix match
+     * on the column tells the two apart without reading any content (MySQL
+     * compares a JSON column through its text form, quotes included).
+     *
+     * @return Builder<DataImport>
+     */
+    protected function erasableSnapshots(): Builder
+    {
+        $query = DataImport::query()
+            ->withoutGlobalScope('organization')
+            ->whereNotNull('canonical_snapshot');
+
+        return $this->retroactive
+            ? $query
+            : $query->where('canonical_snapshot', 'like', '"'.ProtectedImportSnapshot::PREFIX.'%');
+    }
+
+    /**
+     * The attribute that erases one loaded row's snapshot, or nothing when this
+     * run may not (a pre-0.332.2 plain snapshot, without `--retroactive`).
+     *
+     * @return array<string, null>
+     */
+    protected function snapshotErasureFor(DataImport $import): array
+    {
+        $raw = $import->getRawOriginal('canonical_snapshot');
+
+        if ($raw === null) {
+            return [];
+        }
+
+        $sealed = ProtectedImportSnapshot::isSealed(json_decode((string) $raw, true));
+
+        return $sealed || $this->retroactive ? ['canonical_snapshot' => null] : [];
     }
 
     /**

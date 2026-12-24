@@ -82,11 +82,11 @@ describe('instruments/Grid — comentário por aluno', () => {
         const [withComment, without] = triggers(wrapper);
 
         expect(triggers(wrapper)).toHaveLength(2);
-        expect(withComment.attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(withComment.attributes('aria-label')).toBe('Aluno 1 — com observação');
         expect(withComment.classes()).toContain('text-primary');
         expect(withComment.classes()).not.toContain('opacity-0');
 
-        expect(without.attributes('aria-label')).toBe('Aluno 2 — adicionar comentário');
+        expect(without.attributes('aria-label')).toBe('Aluno 2 — adicionar observação');
         expect(without.classes()).toContain('opacity-0');
         expect(without.classes()).toContain('pointer-events-none');
         expect(without.classes()).toContain('group-hover/row:pointer-events-auto');
@@ -100,7 +100,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         const wrapper = build({}, { can_edit: false });
 
         expect(triggers(wrapper)).toHaveLength(1);
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
     });
 
     it('a grelha não traz o texto: só o pede quando o tooltip vai abrir', async () => {
@@ -142,7 +142,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await triggers(wrapper)[0].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Não foi possível ler o comentário. Tente de novo.');
+        expect(document.body.textContent).toContain('Não foi possível ler a observação. Tente de novo.');
     });
 
     it('o editor abre com o texto lido e grava com a versão lida', async () => {
@@ -191,7 +191,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(document.body.querySelector('[data-testid="student-comment-load-error"]')!.textContent).toContain(
-            'Não foi possível ler o comentário. Tente de novo.',
+            'Não foi possível ler a observação. Tente de novo.',
         );
         expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(true);
 
@@ -222,11 +222,11 @@ describe('instruments/Grid — comentário por aluno', () => {
 
         // Com o rascunho local, o texto gravado é lido já ao montar, para o comparar.
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
 
         resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Apanhado a copiar na Q2', lock_version: 2 }) });
         await flushPromises();
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário e rascunho por guardar');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação e rascunho por guardar');
 
         await triggers(wrapper)[0].trigger('click');
         await flushPromises();
@@ -243,7 +243,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         const wrapper = build();
         await flushPromises();
 
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
         window.sessionStorage.clear();
     });
 
@@ -275,7 +275,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         expect(inertia.put.mock.calls[0][2]).toMatchObject({ preserveScroll: true, preserveState: true, only: [] });
     });
 
-    it('«Apagar comentário» envia o texto vazio com a versão do comentário e o ícone volta ao estado sem comentário', async () => {
+    it('«Apagar observação» envia o texto vazio com a versão do comentário e o ícone volta ao estado sem comentário', async () => {
         const wrapper = build();
         inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {
             options.onSuccess?.();
@@ -288,7 +288,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(inertia.put.mock.calls[0][1]).toEqual({ body: '', lock_version: 2 });
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — adicionar comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — adicionar observação');
     });
 
     it('um erro do servidor aparece no editor e o comentário não muda', async () => {
@@ -304,7 +304,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(document.body.textContent).toContain('O comentário foi alterado noutra janela.');
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
     });
 });
 
@@ -400,7 +400,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await flushPromises();
 
         expect(inputOf()).not.toBeNull();
-        expect(document.body.textContent).toContain('Comentário sobre Aluno 2');
+        expect(document.body.textContent).toContain('Observações sobre Aluno 2');
 
         document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flushPromises();
@@ -459,7 +459,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
 
         expect(window.sessionStorage.getItem(draftKey)).not.toBeNull();
         expect(triggers(wrapper)[1].classes()).toContain('text-[#646C7E]');
-        expect(triggers(wrapper)[1].attributes('aria-label')).toBe('Aluno 2 — rascunho de comentário por guardar');
+        expect(triggers(wrapper)[1].attributes('aria-label')).toBe('Aluno 2 — rascunho de observação por guardar');
         // Outro ícone, não só outra cor.
         expect(triggers(wrapper)[1].find('svg').classes().join(' ')).toContain('message-square-dashed');
 
@@ -563,7 +563,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         const wrapper = build();
         await flushPromises();
 
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário e rascunho por guardar');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação e rascunho por guardar');
         wrapper.unmount();
     });
 
@@ -573,7 +573,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await triggers(wrapper)[1].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Adicionar comentário (Alt+A numa célula da linha)');
+        expect(document.body.textContent).toContain('Adicionar observação (Alt+A numa célula da linha)');
         wrapper.unmount();
     });
 
@@ -605,7 +605,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
             expect(inputOf().value).toBe('Apanhado a copiar na Q2');
             const notice = document.body.querySelector('[data-testid="student-comment-stale"]')!;
             expect(notice.getAttribute('role')).toBe('status');
-            expect(notice.textContent).toContain('Este comentário mudou depois do seu rascunho.');
+            expect(notice.textContent).toContain('Esta observação mudou depois do seu rascunho.');
             expect(document.body.querySelector('[data-testid="student-comment-use-draft"]')!.textContent).toContain('Usar o meu rascunho');
 
             // Guardar sem escolher envia o texto gravado, não o rascunho.

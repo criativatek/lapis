@@ -137,11 +137,11 @@ watch(ready, refreshDraftFlag);
 const label = computed(() => {
     if (hasDraft.value) {
         return exists.value
-            ? `${props.studentName} — com comentário e rascunho por guardar`
-            : `${props.studentName} — rascunho de comentário por guardar`;
+            ? `${props.studentName} — com observação e rascunho por guardar`
+            : `${props.studentName} — rascunho de observação por guardar`;
     }
 
-    return exists.value ? `${props.studentName} — com comentário` : `${props.studentName} — adicionar comentário`;
+    return exists.value ? `${props.studentName} — com observação` : `${props.studentName} — adicionar observação`;
 });
 
 defineExpose({ openEditor });
@@ -187,7 +187,7 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
                 </button>
             </TooltipTrigger>
             <TooltipContent v-if="!exists && !open && !hasDraft && editable" class="max-w-xs text-left" data-testid="student-comment-hint">
-                Adicionar comentário (Alt+A numa célula da linha)
+                Adicionar observação (Alt+A numa célula da linha)
             </TooltipContent>
             <TooltipContent
                 v-else-if="exists && !open"
@@ -196,7 +196,7 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
                 data-testid="student-comment-tooltip"
             >
                 <template v-if="known">{{ known.body }}</template>
-                <template v-else-if="loadFailed">Não foi possível ler o comentário. Tente de novo.</template>
+                <template v-else-if="loadFailed">Não foi possível ler a observação. Tente de novo.</template>
                 <template v-else>A carregar…</template>
             </TooltipContent>
         </Tooltip>
