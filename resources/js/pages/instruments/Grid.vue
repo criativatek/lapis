@@ -174,7 +174,7 @@ const props = withDefaults(defineProps<{
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
         students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
-}>(), { can_edit: undefined, points: () => ({}) });
+}>(), { can_edit: undefined });
 
 /**
  * A data da avaliação como se escreve em Portugal — «13/09/2026», e não o
@@ -1012,7 +1012,7 @@ function subtotalPercentExact(student: Student, section: Section): number | null
         return null;
     }
 
-    return exactPercentFor(props.points[String(student.enrollment_id)]?.groups[String(section.index)]);
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)]);
 }
 
 /**
@@ -1027,12 +1027,13 @@ function totalPercentExact(student: Student): number | null {
         return null;
     }
 
-    return exactPercentFor(props.points[String(student.enrollment_id)]);
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
 }
 
 /** Porque é que um total completo não tem percentagem; null quando a tem (ou a linha está parcial). */
 function missingPercentText(student: Student): string | null {
-    if (isPartial(student) || totalPercentExact(student) !== null) {
+    // Sem total, ou com o total já à espera da gravação (bónus), a célula já diz o estado.
+    if (totalFor(student) === null || totalAwaitsSave(student) || isPartial(student) || totalPercentExact(student) !== null) {
         return null;
     }
 
@@ -2614,18 +2615,18 @@ function revertCancellation(): void {
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
                                 > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template></span>
-                                <span
-                                    v-if="missingPercentText(student)"
-                                    class="text-xs font-normal text-muted-foreground"
-                                    title="A percentagem é calculada pelo servidor a partir do que está guardado."
-                                    data-testid="total-percent-missing"
-                                > · {{ missingPercentText(student) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <span v-if="isPartial(student)" class="ml-1 text-xs font-normal text-amber-600" title="Ainda há questões por avaliar.">parcial</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
                                     {{ bonusLine(student) }}
                                 </div>
                             </template>
+                            <span
+                                v-if="missingPercentText(student)"
+                                class="text-xs font-normal text-muted-foreground"
+                                title="A percentagem é calculada pelo servidor a partir do que está guardado."
+                                data-testid="total-percent-missing"
+                            > · {{ missingPercentText(student) }}</span>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha
                              («Educação Literária 15,83/20 79,2 % Bom») em duas ou três e cada aluno passava a ocupar 300 px. -->
