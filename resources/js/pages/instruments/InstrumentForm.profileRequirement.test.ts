@@ -845,4 +845,157 @@ describe('InstrumentForm sem perfil de avaliação', () => {
             wrapper.find('[data-test="restored-draft-notice"]').exists(),
         ).toBe(false);
     });
+
+    it('BAIXA: um «reload» de outro URL não recupera sozinho um rascunho marcado para regressar', () => {
+        // Sem a tarefa em espera; o documento foi recarregado noutra página e
+        // o formulário chegou depois, por uma visita Inertia.
+        saveInstrumentDraft('class-b', DRAFT, OWNER, { resume: true });
+        vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+            {
+                type: 'reload',
+                name: `${window.location.origin}/assessment-profiles`,
+            },
+        ] as unknown as PerformanceEntryList);
+
+        const wrapper = mountForm({ profileRequirement: null });
+
+        expect(title(wrapper)).toBe('');
+        expect(
+            wrapper.find('[data-test="restored-draft-notice"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(true);
+    });
+
+    it('MÉDIA: com um texto oferecido e outro escrito agora, «Criar o perfil» pergunta antes de o substituir', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 23, 14, 32));
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+        vi.setSystemTime(new Date(2026, 11, 23, 15, 10));
+
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Escrito agora');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        // Ainda não saiu, e o texto oferecido continua como estava.
+        expect(inertia.visit).not.toHaveBeenCalled();
+        expect(
+            wrapper.get('[data-test="offered-draft-leave-message"]').text(),
+        ).toBe(
+            'Já existe um texto por guardar de 14:32. Guardar o que escreveu agora substitui-o.',
+        );
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Teste 1');
+
+        await wrapper
+            .get('[data-test="offered-draft-leave-replace"]')
+            .trigger('click');
+
+        expect(inertia.visit).toHaveBeenCalledWith(
+            '/assessment-profiles/create',
+            expect.any(Object),
+        );
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Escrito agora');
+        expect(
+            wrapper.find('[data-test="offered-draft-leave-message"]').exists(),
+        ).toBe(false);
+    });
+
+    it('MÉDIA: «Recuperar o anterior» traz o texto oferecido, não sai, e a saída seguinte já não pergunta', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Escrito agora');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        await wrapper
+            .get('[data-test="offered-draft-leave-recover"]')
+            .trigger('click');
+
+        expect(inertia.visit).not.toHaveBeenCalled();
+        expect(title(wrapper)).toBe('Teste 1');
+        expect(
+            wrapper.find('[data-test="offered-draft-leave-message"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.find('[data-test="offered-draft-notice"]').exists(),
+        ).toBe(false);
+
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(
+            wrapper.find('[data-test="offered-draft-leave-message"]').exists(),
+        ).toBe(false);
+        expect(inertia.visit).toHaveBeenCalledOnce();
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Teste 1');
+    });
+
+    it('MÉDIA: fechar a pergunta (Esc, fora) não sai nem substitui nada', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Escrito agora');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+        (
+            wrapper.vm as unknown as {
+                $: { setupState: { confirmRecoverOpen: boolean } };
+            }
+        ).$.setupState.confirmRecoverOpen = false;
+        await nextTick();
+
+        expect(inertia.visit).not.toHaveBeenCalled();
+        expect(title(wrapper)).toBe('Escrito agora');
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Teste 1');
+    });
+
+    it('MÉDIA: com um texto oferecido e o formulário em branco, sair não pergunta e o texto oferecido segue com a tarefa', async () => {
+        saveInstrumentDraft('class-b', DRAFT, OWNER);
+
+        const wrapper = mountForm();
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(
+            wrapper.find('[data-test="offered-draft-leave-message"]').exists(),
+        ).toBe(false);
+        expect(inertia.visit).toHaveBeenCalledOnce();
+        // Nada se perdeu: o que estava oferecido é o rascunho da tarefa.
+        expect(
+            instrumentDraft<{ form: { title: string } }>('class-b', OWNER)?.form
+                .title,
+        ).toBe('Teste 1');
+    });
+
+    it('G: o rascunho leva o nome da turma, para o aviso antes de mudar de organização', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Teste 1');
+        await wrapper
+            .get('[data-test="profile-requirement-create"]')
+            .trigger('click');
+
+        expect(
+            instrumentDraft<{ class_label: string }>('class-b', OWNER)
+                ?.class_label,
+        ).toBe('7.º B');
+    });
 });

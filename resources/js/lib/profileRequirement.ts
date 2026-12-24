@@ -379,3 +379,64 @@ export function samePath(a: string, b: string): boolean {
         b.split('?')[0].replace(/\/+$/, '')
     );
 }
+
+/**
+ * Há trabalho do F1 por guardar NESTE separador, deste dono: a tarefa em espera
+ * ou um rascunho de elemento de avaliação (oferecido ou recuperado)? Usado
+ * antes de mudar de organização: o dono muda e esse texto deixa de estar
+ * disponível aqui (nunca passa para a outra organização).
+ *
+ * Não apaga nada ao ler: os rascunhos de outro dono ficam como estão (são
+ * descartados, como sempre, quando o formulário os tenta ler).
+ */
+export function unsavedProfileWork(
+    owner: string,
+): { class_label: string | null } | null {
+    const task = pendingTask(owner);
+
+    if (task !== null) {
+        return { class_label: task.class_label };
+    }
+
+    const target = storage();
+
+    if (target === null) {
+        return null;
+    }
+
+    for (let index = 0; index < target.length; index++) {
+        const key = target.key(index);
+
+        if (key === null || !key.startsWith(DRAFT_PREFIX)) {
+            continue;
+        }
+
+        try {
+            const stored = JSON.parse(target.getItem(key) ?? 'null') as Owned<{
+                class_label?: unknown;
+            }> | null;
+            const savedAt =
+                typeof stored?.saved_at === 'number' ? stored.saved_at : null;
+
+            if (
+                stored?.owner === owner &&
+                stored.value !== undefined &&
+                savedAt !== null &&
+                Date.now() - savedAt <= PROFILE_TASK_TTL_MS
+            ) {
+                const label = stored.value?.class_label;
+
+                return {
+                    class_label:
+                        typeof label === 'string' && label !== ''
+                            ? label
+                            : null,
+                };
+            }
+        } catch {
+            // Ilegível: não é trabalho de ninguém.
+        }
+    }
+
+    return null;
+}
