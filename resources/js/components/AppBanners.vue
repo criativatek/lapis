@@ -3,6 +3,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import ProfileReturnBanner from '@/components/assessment/ProfileReturnBanner.vue';
 import ClosureBanners from '@/components/ClosureBanners.vue';
+import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
 
@@ -44,4 +45,5 @@ function stopImpersonating(): void {
     <SupportReplyBanner />
     <!-- Tarefa em espera enquanto se trata do perfil de avaliação (F1). -->
     <ProfileReturnBanner />
+    <OrganizationSwitchGuard />
 </template>

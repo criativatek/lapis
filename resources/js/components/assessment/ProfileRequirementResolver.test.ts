@@ -250,7 +250,9 @@ describe('ProfileRequirementResolver', () => {
             .trigger('click');
 
         expect(pendingTask(OWNER)).toBeNull();
-        expect(wrapper.emitted('leave-ended')).toHaveLength(1);
+        expect(wrapper.emitted('leave-started')).toHaveLength(1);
+        // Ficou-se aqui: o formulário sabe que o rascunho já não é de uma tarefa.
+        expect(wrapper.emitted('leave-ended')).toEqual([[false]]);
     });
 
     it('se a visita chegar ao destino, a tarefa fica em espera', async () => {
@@ -270,6 +272,7 @@ describe('ProfileRequirementResolver', () => {
             .trigger('click');
 
         expect(pendingTask(OWNER)?.class_ulid).toBe('class-b');
+        expect(wrapper.emitted('leave-ended')).toEqual([[true]]);
     });
 
     it('com um perfil em preparação, leva a torná-lo disponível', async () => {
