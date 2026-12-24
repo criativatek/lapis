@@ -46,7 +46,7 @@ class UpdateInstrumentItemNotesRequest extends FormRequest
     {
         return [
             'notes' => ['required', 'array', 'min:1'],
-            'notes.*' => ['nullable', 'string', 'max:'.self::NOTE_MAX_LENGTH, new FitsStoredColumn('O comentário desta questão')],
+            'notes.*' => ['nullable', 'string', 'max:'.self::NOTE_MAX_LENGTH, new FitsStoredColumn('O texto dos critérios de correção desta questão')],
         ];
     }
 
@@ -56,7 +56,7 @@ class UpdateInstrumentItemNotesRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'notes.*.max' => 'O comentário de uma questão não pode ter mais de 10 000 caracteres.',
+            'notes.*.max' => 'Os critérios de correção de uma questão não podem ter mais de 10 000 caracteres.',
         ];
     }
 }

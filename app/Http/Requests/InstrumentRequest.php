@@ -140,7 +140,7 @@ class InstrumentRequest extends FormRequest
                 'max:16',
             ],
             'items.*.label' => ['nullable', 'string', 'max:500'],
-            'items.*.criterion_note' => ['nullable', 'string', 'max:'.UpdateInstrumentItemNotesRequest::NOTE_MAX_LENGTH, new FitsStoredColumn('O critério ou comentário da questão')],
+            'items.*.criterion_note' => ['nullable', 'string', 'max:'.UpdateInstrumentItemNotesRequest::NOTE_MAX_LENGTH, new FitsStoredColumn('O texto dos critérios de correção da questão')],
             'items.*.points_possible' => [
                 Rule::when($this->isPreparing(), 'required', 'nullable'),
                 'numeric',
@@ -185,7 +185,7 @@ class InstrumentRequest extends FormRequest
             'groups.*.label' => 'nome do grupo',
             'items.*.code' => 'código da questão',
             'items.*.label' => 'enunciado da questão',
-            'items.*.criterion_note' => 'critério / comentário da questão',
+            'items.*.criterion_note' => 'critérios de correção da questão',
             'items.*.points_possible' => 'cotação da questão',
             'items.*.domains' => 'domínios da questão',
             'items.*.domains.*.domain_id' => 'domínio',

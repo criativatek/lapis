@@ -54,9 +54,9 @@ describe('instruments/Comments', () => {
 
         expect(wrapper.get('[aria-current="page"]').text()).toBe('Comentários');
         expect(wrapper.text()).toContain('Observações gerais');
-        expect(wrapper.text()).toContain('Por questão / critério');
+        expect(wrapper.text()).toContain('Critérios de correção');
         expect((wrapper.get('textarea[aria-label="Observações gerais"]').element as HTMLTextAreaElement).value).toBe('Observação inicial.');
-        expect((wrapper.get('textarea[aria-label="Comentário de Q2"]').element as HTMLTextAreaElement).value).toBe('Audibilidade 5 + dicção 10');
+        expect((wrapper.get('textarea[aria-label="Critérios de correção de Q2"]').element as HTMLTextAreaElement).value).toBe('Audibilidade 5 + dicção 10');
         expect(wrapper.text()).toContain('Oralidade');
     });
 
@@ -98,11 +98,11 @@ describe('instruments/Comments', () => {
 
     it('guarda o comentário de uma questão com o PUT certo e só depois de alterado', async () => {
         const wrapper = mount(Comments, { props: baseProps() });
-        const save = wrapper.get('button[aria-label="Guardar comentário de Q1"]');
+        const save = wrapper.get('button[aria-label="Guardar critérios de correção de Q1"]');
 
         expect(save.attributes('disabled')).toBeDefined();
 
-        await wrapper.get('textarea[aria-label="Comentário de Q1"]').setValue('  Nível 4 exige contacto visual ');
+        await wrapper.get('textarea[aria-label="Critérios de correção de Q1"]').setValue('  Nível 4 exige contacto visual ');
         expect(save.attributes('disabled')).toBeUndefined();
         await save.trigger('click');
 
@@ -115,15 +115,15 @@ describe('instruments/Comments', () => {
         const wrapper = mount(Comments, { props: baseProps({ can_edit: false }) });
 
         expect(wrapper.get('textarea[aria-label="Observações gerais"]').attributes('disabled')).toBeDefined();
-        expect(wrapper.get('textarea[aria-label="Comentário de Q1"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.get('textarea[aria-label="Critérios de correção de Q1"]').attributes('disabled')).toBeDefined();
         expect(wrapper.text()).not.toContain('Guardar');
     });
 
     it('um elemento anulado deixa as questões só de leitura e não oferece «Imprimir / PDF»', () => {
         const wrapper = mount(Comments, { props: baseProps({ cancelled: true }) });
 
-        expect(wrapper.get('textarea[aria-label="Comentário de Q1"]').attributes('disabled')).toBeDefined();
-        expect(wrapper.find('button[aria-label="Guardar comentário de Q1"]').exists()).toBe(false);
+        expect(wrapper.get('textarea[aria-label="Critérios de correção de Q1"]').attributes('disabled')).toBeDefined();
+        expect(wrapper.find('button[aria-label="Guardar critérios de correção de Q1"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Imprimir / PDF');
     });
 });

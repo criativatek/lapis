@@ -87,7 +87,7 @@ function save(value: string): void {
             emit('saved', stored);
         },
         onError: (errors) => {
-            error.value = Object.values(errors)[0] ?? 'Não foi possível guardar o comentário.';
+            error.value = Object.values(errors)[0] ?? 'Não foi possível guardar os critérios de correção.';
         },
         onFinish: () => {
             busy.value = false;
@@ -103,7 +103,7 @@ function save(value: string): void {
                 <button
                     type="button"
                     class="inline-flex items-center gap-1 rounded-sm underline decoration-dotted decoration-2 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    :aria-label="`${code} — com comentário da questão`"
+                    :aria-label="`${code} — com critérios de correção`"
                     data-testid="criterion-note-trigger"
                     @click="openNote"
                 >
@@ -112,7 +112,7 @@ function save(value: string): void {
                 </button>
             </TooltipTrigger>
             <TooltipContent v-if="!open" data-testid="criterion-note-tooltip">
-                {{ editable ? 'Ver ou alterar o comentário da questão' : 'Ver o comentário da questão' }}
+                {{ editable ? 'Ver ou alterar os critérios de correção' : 'Ver os critérios de correção' }}
             </TooltipContent>
         </Tooltip>
     </TooltipProvider>
@@ -121,19 +121,19 @@ function save(value: string): void {
     <Dialog v-model:open="open">
         <DialogContent class="sm:max-w-md">
             <DialogHeader>
-                <DialogTitle>Comentário de {{ code }}</DialogTitle>
+                <DialogTitle>Critérios de correção de {{ code }}</DialogTitle>
                 <DialogDescription>
-                    Este comentário é de natureza pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. Fica na grelha e acompanha-a quando a copia para outra.
+                    Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma. Fica na grelha e acompanha-a quando a copia para outra.
                 </DialogDescription>
             </DialogHeader>
 
             <p v-if="lazy.failed.value && !ready" class="text-sm" role="alert" data-testid="criterion-note-load-failed">
-                Não foi possível ler o comentário.
+                Não foi possível ler os critérios de correção.
                 <Button type="button" variant="link" class="h-auto p-0" data-testid="criterion-note-retry" @click="lazy.load()">Tentar de novo</Button>
             </p>
-            <p v-else-if="!ready" class="text-sm text-muted-foreground" role="status" data-testid="criterion-note-loading">A carregar o comentário…</p>
+            <p v-else-if="!ready" class="text-sm text-muted-foreground" role="status" data-testid="criterion-note-loading">A carregar os critérios de correção…</p>
             <template v-else-if="editable">
-                <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Comentário de ${code}`" data-testid="criterion-note-input" />
+                <Textarea v-model="draft" rows="5" maxlength="10000" :aria-label="`Critérios de correção de ${code}`" placeholder="Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção." data-testid="criterion-note-input" />
                 <InputError :message="error ?? undefined" />
             </template>
             <p v-else class="text-sm whitespace-pre-line" data-testid="criterion-note-text">{{ text }}</p>
@@ -147,7 +147,7 @@ function save(value: string): void {
                     data-testid="criterion-note-delete"
                     @click="save('')"
                 >
-                    Apagar comentário
+                    Apagar critérios
                 </Button>
                 <Button type="button" :disabled="busy" data-testid="criterion-note-save" @click="save(draft)">Guardar</Button>
             </DialogFooter>
