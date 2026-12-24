@@ -38,6 +38,10 @@ const props = withDefaults(
         preservesInput?: boolean;
         // Guarda o que foi escrito antes de sair; devolve se ficou mesmo guardado.
         stash?: (() => boolean) | null;
+        // Antes de sair: o formulário pode precisar de uma decisão primeiro
+        // (há um texto oferecido que o que está no ecrã substituiria). Devolve
+        // true se ficou a perguntar; chama `proceed` quando o professor decidir.
+        confirmLeave?: ((proceed: () => void) => boolean) | null;
     }>(),
     {
         requirement: undefined,
@@ -45,6 +49,7 @@ const props = withDefaults(
         classLabel: undefined,
         preservesInput: false,
         stash: null,
+        confirmLeave: null,
     },
 );
 
@@ -180,10 +185,14 @@ function associate(): void {
 // e o «sair sem guardar?» do formulário continua de guarda.
 const draftNotSaved = ref(false);
 
-function leaveFor(url: string): void {
+function leaveFor(url: string, decided = false): void {
     const requirement = current.value;
 
     if (!requirement) {
+        return;
+    }
+
+    if (!decided && props.confirmLeave?.(() => leaveFor(url, true))) {
         return;
     }
 
