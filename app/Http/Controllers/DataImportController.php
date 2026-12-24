@@ -191,7 +191,8 @@ class DataImportController extends Controller
                 'source_app_version' => $dataImport->source_app_version,
                 'source_generated_at' => $dataImport->source_generated_at?->toIso8601String(),
                 'source_organization' => $dataImport->source_organization,
-                'evaluation_sheets_omitted' => ($dataImport->canonical_snapshot['evaluation_sheets_omitted'] ?? false) === true,
+                // After the restore the snapshot is gone: the flag is then read from the summary.
+                'evaluation_sheets_omitted' => ($dataImport->summary['evaluation_sheets_omitted'] ?? $dataImport->canonical_snapshot['evaluation_sheets_omitted'] ?? false) === true,
                 'summary' => $dataImport->summary,
                 'failure_reason' => $dataImport->failure_reason,
             ],
@@ -257,9 +258,13 @@ class DataImportController extends Controller
             // every cleanup pass. Removed here, at the moment the state
             // becomes terminal; and if the delete cannot be proven, the
             // pointer stays so data-imports:prune can retry it later.
+            // The snapshot goes with the state: a failed session is never confirmed
+            // again (only a fresh upload moves forward), so the parsed backup it held
+            // has no use left. Unlike the file, erasing it cannot half-fail.
             $attributes = [
                 'status' => DataImportStatus::Failed->value,
                 'failure_reason' => __('A importação falhou. Tente novamente ou contacte o suporte.'),
+                'canonical_snapshot' => null,
             ];
 
             if ($this->storage->delete($dataImport->stored_path)->pointerMayBeCleared()) {
@@ -323,7 +328,7 @@ class DataImportController extends Controller
         Gate::authorize('cancel', $dataImport);
         $this->refuseDuringImpersonation($request);
 
-        $attributes = ['status' => DataImportStatus::Cancelled->value];
+        $attributes = ['status' => DataImportStatus::Cancelled->value, 'canonical_snapshot' => null];
 
         if ($this->storage->delete($dataImport->stored_path)->pointerMayBeCleared()) {
             $attributes['stored_path'] = null;
