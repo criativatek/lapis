@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { qualitativeToneClasses } from '@/lib/qualitativeTone';
 import {
     appreciationClasses,
     appreciationTitle,
@@ -51,15 +52,15 @@ function appreciation(code: string, bands: ScaleBand[], origin: AppreciationValu
 
 describe('a cor de uma apreciação', () => {
     it('vem da posição do nível na escala e nunca do número que ele tem', () => {
-        // Numa escala de 1 a 5 o topo é verde e o fundo é vermelho.
+        // Numa escala de 1 a 5 o topo é verde e o fundo é neutro, nunca vermelho (D6).
         expect(appreciationClasses(appreciation('5', NUMERIC), NUMERIC)).toContain('emerald');
-        expect(appreciationClasses(appreciation('1', NUMERIC), NUMERIC)).toContain('red');
+        expect(appreciationClasses(appreciation('1', NUMERIC), NUMERIC)).toBe(qualitativeToneClasses.neutral);
 
         // E numa escala QUALITATIVA, sem número nenhum, exatamente a mesma
         // leitura: «SB» é o topo, e é verde, sem que nada tenha de saber o que
         // «SB» quer dizer (§24).
         expect(appreciationClasses(appreciation('SB', QUALITATIVE), QUALITATIVE)).toContain('emerald');
-        expect(appreciationClasses(appreciation('NS', QUALITATIVE), QUALITATIVE)).toContain('red');
+        expect(appreciationClasses(appreciation('NS', QUALITATIVE), QUALITATIVE)).toBe(qualitativeToneClasses.neutral);
     });
 
     it('não pinta o que não consegue colocar na escala', () => {
