@@ -49,9 +49,13 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    // A visita para o perfil acabou sem sair daqui (erro, 403, cancelada) ou
-    // terminou: quem guardou o rascunho volta a proteger o formulário.
-    (event: 'leave-ended'): void;
+    // A visita para o perfil arrancou mesmo (o «sair sem guardar?» deixou-a
+    // passar): o rascunho passa a ser o de uma tarefa em espera.
+    (event: 'leave-started'): void;
+    // A visita para o perfil acabou. `arrived` false: ficou-se aqui (erro,
+    // 403, cancelada) — quem guardou o rascunho volta a proteger o formulário
+    // e o rascunho deixa de ser recuperado sozinho (só se oferece).
+    (event: 'leave-ended', arrived: boolean): void;
 }>();
 
 const page = usePage();
@@ -202,6 +206,7 @@ function leaveFor(url: string): void {
     router.visit(url, {
         onStart: () => {
             rememberPendingTask(task, owner.value);
+            emit('leave-started');
         },
         onSuccess: () => {
             arrived = true;
@@ -211,7 +216,7 @@ function leaveFor(url: string): void {
                 forgetPendingTask();
             }
 
-            emit('leave-ended');
+            emit('leave-ended', arrived);
         },
     });
 }
