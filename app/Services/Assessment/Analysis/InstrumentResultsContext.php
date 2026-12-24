@@ -10,6 +10,7 @@ use App\Domain\Assessment\CalculationOutcome;
 use App\Models\AssessmentProfileVersion;
 use App\Models\Domain;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
 use App\Models\ResultState;
 use App\Models\Scale;
 use App\Models\StudentItemScore;
@@ -418,6 +419,27 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
+     * A ausência integral de UM aluno, sobre as células deste elemento (a regra é
+     * InstrumentCompleteness::isFullAbsence, sobre as questões sem bónus). Também a lê o documento
+     * da grelha, para não marcar como parcial uma linha em que só falta um bónus que não se aplica.
+     *
+     * @param  iterable<int, InstrumentItem>  $items
+     * @param  array<int, StudentItemScore>  $scoresByItemId
+     */
+    public static function isFullAbsence(iterable $items, array $scoresByItemId): bool
+    {
+        $normalStates = [];
+
+        foreach ($items as $item) {
+            if (! $item->is_bonus) {
+                $normalStates[] = ($scoresByItemId[(int) $item->getKey()] ?? null)->result_state ?? ResultState::Pending;
+            }
+        }
+
+        return InstrumentCompleteness::isFullAbsence($normalStates);
+    }
+
+    /**
      * Só há o que procurar quando o elemento tem questões de bónus (sem elas, uma ausência
      * integral já não tem nada «por avaliar»); só então se leem as células.
      *
@@ -442,17 +464,16 @@ class InstrumentResultsContext implements ResultsContext
             ->groupBy('enrollment_id');
 
         foreach ($byEnrollment as $enrollmentId => $scores) {
-            $states = $scores->keyBy('instrument_item_id');
-            $stateOf = fn ($item): ResultState => $states->get($item->id)->result_state ?? ResultState::Pending;
-            $normalStates = array_values($normalItems->map($stateOf)->all());
+            $states = $scores->keyBy('instrument_item_id')->all();
 
-            if (! InstrumentCompleteness::isFullAbsence($normalStates)) {
+            if (! self::isFullAbsence($this->instrument->items, $states)) {
                 continue;
             }
 
-            $this->fullAbsences[(int) $enrollmentId] = in_array(ResultState::Absent, $normalStates, true)
-                ? ObservationStatus::Absent
-                : ObservationStatus::AbsentJustified;
+            $unjustified = collect($states)->contains(fn (StudentItemScore $score): bool => $score->result_state === ResultState::Absent
+                && $normalItems->contains('id', $score->instrument_item_id));
+
+            $this->fullAbsences[(int) $enrollmentId] = $unjustified ? ObservationStatus::Absent : ObservationStatus::AbsentJustified;
         }
 
         return $this->fullAbsences;
