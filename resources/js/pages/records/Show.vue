@@ -546,7 +546,7 @@ watch(
         </p>
 
         <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
-            <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. A data do registo é a da aula.</p>
+            <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. {{ lessonContext.date <= today ? 'A data do registo é a da aula.' : 'A aula ainda não aconteceu: o registo fica com a data de hoje.' }}</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
             confirmar — que era exactamente o que falhava (SUP-B7K823). -->
