@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.332.1] — 2026-12-23
+## [0.332.3] — 2026-12-24
 
 > **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
 > comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
@@ -43,6 +43,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
 - **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
   Detalhe em `docs/ci-progressiva.md`.
+
+## [0.332.2] — 2026-12-24
+
+> **Restauros: a análise guardada fica cifrada e com prazo (B-3, #426).** Sem migrações. Vale para todos os regimes.
+> Não apaga nem altera dados históricos: as análises anteriores ficam como estavam.
+
+### Segurança
+- **A análise de uma cópia de segurança em restauro** (`data_imports.canonical_snapshot`) passa a ficar **cifrada em
+  repouso**, comprimida e com a chave da aplicação. Uma sessão validada continua a poder ser confirmada dentro do
+  prazo de 24 horas.
+- **Prazo:** a análise é apagada quando o restauro termina (concluído, falhado ou cancelado). Uma sessão que expire
+  sem ser confirmada é fechada e perde a análise na limpeza horária.
+- Uma análise que não se consiga ler (por exemplo, cifrada com outra chave) faz o restauro ser recusado, com a sessão
+  dada como falhada, e nunca como concluída.
+
+### Não muda
+- **As análises guardadas antes desta versão, em claro, ficam exatamente como estavam.** A limpeza normal reconhece-as
+  e não lhes toca. Só seriam apagadas com `php artisan data-imports:prune --retroactive`, corrido à mão e só com
+  autorização expressa. Esta versão não o corre.
+- Depois de um restauro terminar, deixa de ser possível rever a proveniência dos emails de autores que não foi possível
+  mapear.
+
+## [0.332.1] — 2026-12-23
+
+> **Ensino Superior: o encerramento da conta apaga os textos livres (B-1, #424).** Sem migrações. A IA continua suspensa.
+
+### Corrigido
+- **Encerramento de uma conta pessoal com Ensino Superior:** a anonimização passa a tratar também os textos livres
+  do Ensino Superior, como já fazia com os da escola. As justificações das melhorias ficam com um marcador cifrado
+  fixo, e as justificações e os motivos do histórico de notas ficam vazios. Notas, faltas, exames, valores e estados
+  mantêm-se. A contagem fica na auditoria da execução.
+- Os dados do Ensino Superior de uma **instituição** onde o titular é membro não são tocados pelo encerramento da
+  sua conta pessoal.
 
 ## [0.332.0] — 2026-12-23
 

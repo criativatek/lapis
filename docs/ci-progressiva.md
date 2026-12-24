@@ -1,6 +1,6 @@
 # CI progressiva (Fase 0 da otimização da CI)
 
-Desde a 0.332.1, o workflow `tests` deixa de repetir trabalho já provado, sem
+Desde a 0.332.3, o workflow `tests` deixa de repetir trabalho já provado, sem
 retirar nenhum teste da bateria que é obrigatória antes de integrar. Este
 documento explica o mecanismo, as garantias e a reversão. O estudo que o
 fundamenta está fora do repositório
@@ -82,9 +82,9 @@ Não se retirou, filtrou nem reordenou nenhum teste.
 
 - **Sem tocar no código:**
   - um administrador cria a variável de repositório `CI_OTIMIZACAO` com o valor `off` (Settings → Secrets and variables → Actions → Variables);
-  - a partir da execução seguinte, tudo corre por completo, como antes da 0.332.1: rascunhos, documentação e main. Só fica o job `classify` (segundos), que já não dispensa nada;
+  - a partir da execução seguinte, tudo corre por completo, como antes da 0.332.3: rascunhos, documentação e main. Só fica o job `classify` (segundos), que já não dispensa nada;
   - para voltar a ligar, apaga-se a variável.
-- **Reversão total:** `git revert` do commit de merge deste PR, num PR normal. O `tests.yml` volta ao da 0.332.0.
+- **Reversão total:** `git revert` do commit de merge deste PR, num PR normal. O `tests.yml` volta ao anterior.
 
 ## Medir
 
