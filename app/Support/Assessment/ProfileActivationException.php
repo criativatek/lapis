@@ -10,19 +10,36 @@ use RuntimeException;
  */
 class ProfileActivationException extends RuntimeException
 {
+    /**
+     * Código estável da causa, para o cliente escolher a dica certa sem ler a
+     * mensagem (que é texto e pode mudar). Não altera a mensagem nem o fluxo.
+     */
+    public const NO_DOMAINS = 'no_domains';
+
+    public const WEIGHTS_MUST_TOTAL_100 = 'weights_must_total_100';
+
+    public const NOT_A_DRAFT = 'not_a_draft';
+
+    public const UNSUPPORTED_RULE = 'unsupported_rule';
+
+    final public function __construct(string $message, public readonly string $reason)
+    {
+        parent::__construct($message);
+    }
+
     public static function noDomains(): self
     {
-        return new self(__('O perfil precisa de pelo menos um domínio para ser disponibilizado.'));
+        return new self(__('O perfil precisa de pelo menos um domínio para ser disponibilizado.'), self::NO_DOMAINS);
     }
 
     public static function weightsMustTotal100(string $actual): self
     {
-        return new self(__('A soma das ponderações dos domínios tem de ser 100%. Total atual: :total%.', ['total' => $actual]));
+        return new self(__('A soma das ponderações dos domínios tem de ser 100%. Total atual: :total%.', ['total' => $actual]), self::WEIGHTS_MUST_TOTAL_100);
     }
 
     public static function notADraft(): self
     {
-        return new self(__('Só uma versão em preparação pode ser tornada disponível.'));
+        return new self(__('Só uma versão em preparação pode ser tornada disponível.'), self::NOT_A_DRAFT);
     }
 
     /**
@@ -37,6 +54,6 @@ class ProfileActivationException extends RuntimeException
         return new self(__(
             'A regra «:field = :value» ainda não está implementada no cálculo, por isso o perfil não pode ser disponibilizado com ela. Neste momento o motor só cumpre «:supported». Fale connosco se precisa desta regra.',
             ['field' => $field, 'value' => $value, 'supported' => $supported],
-        ));
+        ), self::UNSUPPORTED_RULE);
     }
 }
