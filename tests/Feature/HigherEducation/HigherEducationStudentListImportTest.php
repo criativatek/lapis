@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Services\Classes\StudentAlreadyEnrolled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -173,6 +174,96 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->assertSame($original, $this->inTenant($this->heOrganization, fn () => Enrollment::query()->latest('id')->firstOrFail()->student_id));
     }
 
+    /** Confirmação coletiva: na 2.ª UC da mesma instituição, todas as fichas iguais são inequívocas. */
+    #[Test]
+    public function a_second_unit_with_the_same_list_marks_every_row_as_an_unambiguous_association(): void
+    {
+        $size = 12;
+        $this->higherUnit(0);
+        $text = $this->numberedList($size);
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('created', $size);
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+
+        $preview = $this->preview($text, [], $otherUnit)->assertOk();
+        $preview->assertJsonPath('counts_by_category.association_pending', $size)->assertJsonPath('to_enroll_count', 0);
+        foreach ($preview->json('rows') as $row) {
+            $this->assertSame('association_pending', $row['category']);
+            $this->assertTrue($row['unambiguous_association'], "Linha {$row['line_number']}");
+        }
+
+        $decisions = ['decisions' => array_fill_keys(range(2, $size + 1), ['confirm_association' => true])];
+        $decided = $this->preview($text, $decisions, $otherUnit)->assertOk();
+        $decided->assertJsonPath('can_confirm', true)->assertJsonPath('to_enroll_count', $size)->assertJsonPath('pending_decision_count', 0);
+
+        $before = $this->counts();
+        $this->confirm($text, $decided->json('fingerprint'), null, $decisions, $otherUnit)->assertOk()
+            ->assertJsonPath('enrolled', $size)->assertJsonPath('associated', $size)->assertJsonPath('created', 0);
+        $after = $this->counts();
+        $this->assertSame($before['students'], $after['students']);
+        $this->assertSame($before['identities'], $after['identities']);
+        $this->assertSame($before['enrollments'] + $size, $after['enrollments']);
+    }
+
+    /** Duas fichas com o mesmo número e nome: continua pendente, mas só linha a linha. */
+    #[Test]
+    public function two_records_with_the_same_number_and_name_are_never_an_unambiguous_association(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nM001\tMaria Repetida\nM002\tMaria Única")->assertOk()->assertJsonPath('created', 2);
+        // Na 2.ª UC da mesma instituição, outra ficha com os mesmos dados (inscrição individual).
+        $secondUnit = $this->secondUnit('Instituição Fictícia');
+        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Maria Repetida', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $this->assertSame(3, $this->counts()['students']);
+
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+        $preview = $this->preview("Número\tNome\nM001\tMaria Repetida\nM002\tMaria Única", [], $thirdUnit)->assertOk();
+
+        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.unambiguous_association', false)
+            ->assertJsonPath('rows.1.category', 'association_pending')->assertJsonPath('rows.1.unambiguous_association', true);
+
+        // A decisão individual continua possível.
+        $decided = $this->preview("Número\tNome\nM001\tMaria Repetida\nM002\tMaria Única", ['decisions' => [2 => ['confirm_association' => true]]], $thirdUnit)->assertOk();
+        $decided->assertJsonPath('rows.0.action', 'associate_existing');
+    }
+
+    /** O número partilhado por duas pessoas é ambíguo, mesmo que só uma tenha o nome da linha. */
+    #[Test]
+    public function a_number_shared_by_two_records_with_different_names_is_never_an_unambiguous_association(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nM001\tMaria Sonda")->assertOk()->assertJsonPath('created', 1);
+        $secondUnit = $this->secondUnit('Instituição Fictícia');
+        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Joana Outra', 'number' => 'M001']);
+        $this->assertSame(2, $this->counts()['students']);
+
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+        $preview = $this->preview("Número\tNome\nM001\tMaria Sonda", [], $thirdUnit)->assertOk();
+
+        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.unambiguous_association', false);
+    }
+
+    /** Se a inequivocidade mudar depois da pré-visualização, a confirmação é recusada como qualquer outra mudança. */
+    #[Test]
+    public function the_server_refuses_when_the_unambiguity_changed_since_the_preview(): void
+    {
+        $this->higherUnit(0);
+        $text = "Número\tNome\nM001\tMaria Sonda";
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('created', 1);
+        $secondUnit = $this->secondUnit('Instituição Fictícia');
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+
+        $decisions = ['decisions' => [2 => ['confirm_association' => true]]];
+        $preview = $this->preview($text, $decisions, $thirdUnit)->assertOk()->assertJsonPath('rows.0.unambiguous_association', true);
+
+        // Outra janela cria uma segunda ficha com o mesmo número e nome.
+        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Maria Sonda', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $before = $this->counts();
+
+        $this->confirm($text, $preview->json('fingerprint'), null, $decisions, $thirdUnit)->assertStatus(409)
+            ->assertJsonPath('preview.rows.0.unambiguous_association', false);
+        $this->assertSame($before, $this->counts());
+    }
+
     #[Test]
     public function records_are_never_offered_across_institutions_or_from_a_school(): void
     {
@@ -219,11 +310,58 @@ class HigherEducationStudentListImportTest extends TestCase
         $response = $this->confirm($text, $fingerprint)->assertStatus(409);
 
         $response->assertJsonPath('preview.to_enroll_count', 4)->assertJsonPath('preview.counts_by_category.already_enrolled', 1);
-        $this->assertStringContainsString('mudou', $response->json('message'));
+        $this->assertSame('A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.', $response->json('message'));
         $this->assertSame($before, $this->counts());
 
         // Com a pré-visualização atualizada, confirma.
         $this->confirm($text, $response->json('preview.fingerprint'))->assertOk()->assertJsonPath('enrolled', 4);
+    }
+
+    /** A pré-verificação não é a única defesa: se a gravação falhar a meio, a transação desfaz o que já gravou. */
+    #[Test]
+    public function a_failure_halfway_through_the_writes_leaves_nothing_behind(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(5);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+        $before = $this->counts();
+
+        $attempts = 0;
+        Enrollment::creating(function () use (&$attempts): void {
+            if (++$attempts === 3) {
+                throw StudentAlreadyEnrolled::inThisClass();
+            }
+        });
+
+        $this->confirm($text, $fingerprint)->assertStatus(409);
+
+        $this->assertSame(3, $attempts);
+        $this->assertSame($before, $this->counts());
+    }
+
+    /** O mesmo no ramo que associa fichas existentes: à 3.ª associação falha e nada fica gravado. */
+    #[Test]
+    public function a_failure_halfway_through_the_associations_leaves_nothing_behind(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(5);
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('created', 5);
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+        $decisions = ['decisions' => array_fill_keys(range(2, 6), ['confirm_association' => true])];
+        $fingerprint = $this->preview($text, $decisions, $otherUnit)->assertOk()->assertJsonPath('to_enroll_count', 5)->json('fingerprint');
+        $before = $this->counts();
+
+        $attempts = 0;
+        Enrollment::creating(function () use (&$attempts): void {
+            if (++$attempts === 3) {
+                throw StudentAlreadyEnrolled::inThisClass();
+            }
+        });
+
+        $this->confirm($text, $fingerprint, null, $decisions, $otherUnit)->assertStatus(409);
+
+        $this->assertSame(3, $attempts);
+        $this->assertSame($before, $this->counts());
     }
 
     #[Test]

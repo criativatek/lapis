@@ -25,6 +25,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.9] — 2026-12-24
+
+> **Ensino Superior: confirmação coletiva das associações inequívocas na importação de listas (#398).** Sem migrações.
+> Integrada na main; não publicada em produção.
+
+### Adicionado
+- Na importação da lista de estudantes de uma UC, as linhas com **uma única** ficha da instituição com o mesmo número
+  e o mesmo nome podem ser confirmadas de uma só vez, sempre com pré-visualização e confirmação explícita. Os casos
+  ambíguos (número partilhado por duas fichas, nome diferente) continuam a ser decididos linha a linha.
+
+### Corrigido
+- Se a lista mudar entre a pré-visualização e a confirmação, a operação é interrompida sem gravações parciais e a
+  docente vê: «A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes
+  de confirmar a importação.» As escolhas sobre linhas que mudaram são retiradas e pedidas de novo, com a indicação das
+  linhas, e o ecrã fica coerente mesmo quando a releitura falha.
+- Durante a pré-visualização e a confirmação, a lista e os controlos ficam bloqueados.
+
 ## [0.333.8] — 2026-12-24
 
 > **Só infraestrutura de CI: o grupo «serial» da bateria rápida volta a correr (#444).** Sem alterações à aplicação
