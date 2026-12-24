@@ -94,6 +94,26 @@ class RecordIntegrityPhaseZeroTest extends TestCase
     }
 
     #[Test]
+    public function the_same_key_with_different_content_is_saved_instead_of_silently_dropped(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $rui = $this->enroll('Rui Sousa');
+
+        // Gravou, mas a resposta perdeu-se; o professor acrescenta um aluno e volta a guardar.
+        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-w'])->assertRedirect();
+        $this->postRecord(['enrollment_ids' => [$ana->id, $rui->id], 'submission_key' => 'chave-w'])->assertRedirect();
+
+        $this->assertSame(3, $this->recordCount());
+        $this->assertSame('2 registos guardados.', $this->toast()['message']);
+
+        // O reenvio desse segundo conteúdo, por qualquer ordem, continua a gravar uma só vez.
+        $this->postRecord(['enrollment_ids' => [$rui->id, $ana->id], 'submission_key' => 'chave-w'])->assertRedirect();
+
+        $this->assertSame(3, $this->recordCount());
+        $this->assertSame('Este registo já tinha sido guardado.', $this->toast()['message']);
+    }
+
+    #[Test]
     public function a_submission_refused_by_validation_does_not_spend_its_key(): void
     {
         $ana = $this->enroll('Ana Costa');
