@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
+use App\Services\Classes\StudentAlreadyEnrolled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -309,11 +310,33 @@ class HigherEducationStudentListImportTest extends TestCase
         $response = $this->confirm($text, $fingerprint)->assertStatus(409);
 
         $response->assertJsonPath('preview.to_enroll_count', 4)->assertJsonPath('preview.counts_by_category.already_enrolled', 1);
-        $this->assertStringContainsString('mudou', $response->json('message'));
+        $this->assertSame('A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.', $response->json('message'));
         $this->assertSame($before, $this->counts());
 
         // Com a pré-visualização atualizada, confirma.
         $this->confirm($text, $response->json('preview.fingerprint'))->assertOk()->assertJsonPath('enrolled', 4);
+    }
+
+    /** A pré-verificação não é a única defesa: se a gravação falhar a meio, a transação desfaz o que já gravou. */
+    #[Test]
+    public function a_failure_halfway_through_the_writes_leaves_nothing_behind(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(5);
+        $fingerprint = $this->preview($text)->assertOk()->json('fingerprint');
+        $before = $this->counts();
+
+        $attempts = 0;
+        Enrollment::creating(function () use (&$attempts): void {
+            if (++$attempts === 3) {
+                throw StudentAlreadyEnrolled::inThisClass();
+            }
+        });
+
+        $this->confirm($text, $fingerprint)->assertStatus(409);
+
+        $this->assertSame(3, $attempts);
+        $this->assertSame($before, $this->counts());
     }
 
     #[Test]
