@@ -13,6 +13,7 @@ use App\Models\SelfAssessmentStatus;
 use App\Services\Progress\Ai\FollowupContext;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -65,9 +66,9 @@ class BuildStudentFactualAlerts
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string, count: int}>
      */
-    public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
+    public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forDocument = false): array
     {
-        return $this->compose($class, $enrollment, $progress, $period, null);
+        return $this->compose($class, $enrollment, $progress, $period, null, $forDocument);
     }
 
     /**
@@ -111,12 +112,13 @@ class BuildStudentFactualAlerts
      * @param  array<string, mixed>  $progress
      * @return list<array{key: string, sentence: string, count: int}>
      */
-    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels): array
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels, bool $forDocument = false): array
     {
         $forAi = $domainLabels !== null;
         $allRecords = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
+            ->when($forDocument, fn (Builder $query) => BuildStudentProgress::onlyPrintableRecords($query))
             ->get();
 
         if ($forAi) {
