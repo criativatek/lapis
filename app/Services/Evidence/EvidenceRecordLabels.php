@@ -12,8 +12,8 @@ use App\Models\EvidenceRecord;
 final class EvidenceRecordLabels
 {
     /**
-     * «Não realizado», «Positiva», «Avaliação positiva — Incluir no
-     * relatório»… or null when the kind has nothing to add.
+     * «Não realizado», «Positiva», «Avaliação positiva — Incluída nos
+     * relatórios»… or null when the kind has nothing to add.
      */
     public static function detail(EvidenceRecord $record): ?string
     {
@@ -21,7 +21,7 @@ final class EvidenceRecordLabels
             EvidenceKind::Homework => $record->homework_status?->label(),
             EvidenceKind::Participation => $record->participation_level?->label(),
             EvidenceKind::Progress, EvidenceKind::Difficulty => $record->domain?->name,
-            EvidenceKind::Activity => $record->activity_evaluation === null ? null : ($record->activity_evaluation->label().($record->activity_include_in_report ? ' — '.__('Incluir no relatório') : '')),
+            EvidenceKind::Activity => $record->activity_evaluation === null ? null : ($record->activity_evaluation->label().($record->activity_include_in_report ? ' — '.__('Incluída nos relatórios') : '')),
             default => null,
         };
     }

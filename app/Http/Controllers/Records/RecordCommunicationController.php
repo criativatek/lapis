@@ -35,6 +35,8 @@ class RecordCommunicationController extends Controller
             $record,
             (string) $user->name,
             $request->boolean('include_description'),
+            // Só quem criou o registo o pode contar na primeira pessoa («registei»).
+            $record->created_by !== null && (int) $record->created_by === (int) $user->getKey(),
         ));
     }
 }
