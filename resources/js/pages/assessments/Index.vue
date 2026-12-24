@@ -51,6 +51,9 @@ const props = defineProps<{
      * são os elementos que esta vista deixa de fora.
      */
     yearFilter?: { label: string | null; showingAll: boolean; otherYearsCount: number };
+    /** Sem turmas para escolher, a causa: estão noutro ano letivo, ou só se observam. */
+    hasClassesInOtherYears?: boolean;
+    hasOnlyObservedClasses?: boolean;
 }>();
 
 const description = computed(() => {
@@ -96,7 +99,20 @@ const emptyDescription = computed(() => {
     }
 
     if (props.classOptions.length === 0) {
-        return 'Cada grelha nasce de um elemento de avaliação de uma turma. O primeiro passo é criar a turma.';
+        const origin = 'Cada grelha nasce de um elemento de avaliação de uma turma.';
+
+        if (props.hasClassesInOtherYears) {
+            return `${origin} As turmas existentes são de outro ano letivo: pode mudar de ano no seletor da barra superior.`;
+        }
+
+        if (props.hasOnlyObservedClasses) {
+            return `${origin} As turmas que acompanha como observador não aparecem aqui.`;
+        }
+
+        // Sem o módulo não há passo a oferecer: fica só a causa.
+        return canCreateClass.value
+            ? `${origin} O primeiro passo é criar a turma.`
+            : `${origin} A gestão de turmas não está incluída no plano desta organização.`;
     }
 
     return 'Cada grelha nasce de um elemento de avaliação de uma turma. Pode usar «Nova grelha», acima, e escolher a turma.';
@@ -306,7 +322,7 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                     <Link :href="clearFiltersUrl" data-test="clear-filters">Limpar filtros</Link>
                 </Button>
             </template>
-            <template v-else-if="classOptions.length === 0 && canCreateClass" #action>
+            <template v-else-if="classOptions.length === 0 && canCreateClass && !hasClassesInOtherYears" #action>
                 <Button as-child class="min-h-11 md:min-h-9">
                     <Link href="/classes/create" data-test="create-class"><Plus class="size-4" /> Criar turma</Link>
                 </Button>

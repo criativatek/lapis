@@ -133,6 +133,7 @@ class ActivateProfileVersionTest extends TestCase
                     $this->fail("Ativou com {$column} = {$value}, uma regra que o motor não cumpre.");
                 } catch (ProfileActivationException $exception) {
                     $this->assertStringContainsString($value, $exception->getMessage());
+                    $this->assertSame('unsupported_rule', $exception->reason);
                     $this->assertSame(
                         ProfileVersionStatus::Draft,
                         $version->refresh()->status,
@@ -170,7 +171,8 @@ class ActivateProfileVersionTest extends TestCase
                 $this->activate($version);
                 $this->fail('Expected ProfileActivationException.');
             } catch (ProfileActivationException $e) {
-                $this->assertStringContainsString('100', $e->getMessage());
+                $this->assertSame('A soma das ponderações dos domínios tem de ser 100%. Total atual: 85%.', $e->getMessage());
+                $this->assertSame('weights_must_total_100', $e->reason);
             }
 
             $this->assertSame(ProfileVersionStatus::Draft, $version->refresh()->status);
@@ -183,8 +185,15 @@ class ActivateProfileVersionTest extends TestCase
         $this->inTenant(function (): void {
             $version = $this->draftWithWeights([]);
 
-            $this->expectException(ProfileActivationException::class);
-            $this->activate($version);
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame('O perfil precisa de pelo menos um domínio para ser disponibilizado.', $exception->getMessage());
+                $this->assertSame('no_domains', $exception->reason);
+            }
+
+            $this->assertSame(ProfileVersionStatus::Draft, $version->refresh()->status);
         });
     }
 
@@ -194,8 +203,13 @@ class ActivateProfileVersionTest extends TestCase
         $this->inTenant(function (): void {
             $version = $this->activate($this->draftWithWeights([100]));
 
-            $this->expectException(ProfileActivationException::class);
-            $this->activate($version);
+            try {
+                $this->activate($version);
+                $this->fail('Expected ProfileActivationException.');
+            } catch (ProfileActivationException $exception) {
+                $this->assertSame('Só uma versão em preparação pode ser tornada disponível.', $exception->getMessage());
+                $this->assertSame('not_a_draft', $exception->reason);
+            }
         });
     }
 

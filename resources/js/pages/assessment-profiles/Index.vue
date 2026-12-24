@@ -55,6 +55,28 @@ const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
 );
 
+/**
+ * A dica só aparece quando o servidor diz a causa por um código estável
+ * (`activation_code`) e há um passo concreto em «Editar». Nos outros casos
+ * fica só a mensagem do servidor, que já traz a causa.
+ */
+const activationHints = new Map<string, string>([
+    [
+        'no_domains',
+        'Pode abrir o perfil em «Editar» e acrescentar pelo menos um domínio.',
+    ],
+    [
+        'weights_must_total_100',
+        'Pode abrir o perfil em «Editar» e acertar as ponderações dos domínios até somarem 100%.',
+    ],
+]);
+
+const activationHint = computed(() => {
+    const code = errors.value.activation_code;
+
+    return code === undefined ? null : (activationHints.get(code) ?? null);
+});
+
 const activeProfiles = computed(() =>
     props.profiles.filter((profile) => !profile.archived),
 );
@@ -178,12 +200,21 @@ function destroy(profile: Profile): void {
             </Button>
         </div>
 
-        <!-- «activation» vinha do servidor mas não aparecia em lado nenhum.
-             A mensagem do servidor já traz a causa; o código do erro não chega
-             ao cliente, por isso não se acrescenta uma dica que só serviria a
-             alguns casos. -->
-        <div v-if="errors.activation" data-test="activation-error">
+        <!-- «activation» traz a causa dada pelo servidor; a dica só se
+             acrescenta quando o código diz que o passo está em «Editar». -->
+        <div
+            v-if="errors.activation"
+            class="space-y-1"
+            data-test="activation-error"
+        >
             <InputError :message="errors.activation" />
+            <p
+                v-if="activationHint"
+                class="text-sm text-muted-foreground"
+                data-test="activation-hint"
+            >
+                {{ activationHint }}
+            </p>
         </div>
         <div
             v-if="errors.archive"
