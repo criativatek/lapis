@@ -2,10 +2,12 @@
 
 namespace App\Services\Assessment;
 
+use App\Domain\Assessment\ElementEligibility;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\ResultState;
 use App\Models\StudentItemScore;
+use App\Models\SubjectParticipation;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -23,8 +25,9 @@ use Illuminate\Support\Collection;
  * write a second one:
  *
  *  - APPLICABLE, not "every student in the class". A student who joined after
- *    applied_on, or who left before it, was never meant to have a result here
- *    and must not block the correction (§11.4, A3).
+ *    applied_on, who left before it, or who was not attending the subject on
+ *    that date, was never meant to have a result here and must not block the
+ *    correction (§11.4, A3). See covers().
  *  - RESOLVED, not "has a mark". An absence, a dispensation, a not-applicable
  *    or an annulled cell are decisions the teacher already took — they resolve
  *    the cell without carrying a value. Only `pending` (nobody decided) and
@@ -81,7 +84,7 @@ class InstrumentCompleteness
      */
     public function pendingEnrollmentIds(Instrument $instrument): array
     {
-        $instrument->loadMissing('items:id,instrument_id');
+        $instrument->loadMissing('items:id,instrument_id,is_bonus');
 
         $itemIds = $instrument->items->pluck('id');
 
@@ -100,13 +103,15 @@ class InstrumentCompleteness
             ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at']);
 
         $pending = [];
+        $windows = ClassCohort::windowsFor($enrollments->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
+        $bonusIds = $instrument->items->where('is_bonus', true)->pluck('id');
 
         foreach ($enrollments as $enrollment) {
-            if (! $this->owesDecision($enrollment, $instrument)) {
+            if (! $this->owesDecision($enrollment, $instrument, $windows)) {
                 continue;
             }
 
-            if ($this->unresolvedItems($enrollment, $itemIds, $scores) > 0) {
+            if ($this->unresolvedItems($enrollment, $itemIds, $bonusIds, $scores) > 0) {
                 $pending[] = (int) $enrollment->getKey();
             }
         }
@@ -120,22 +125,52 @@ class InstrumentCompleteness
      * A missing row IS «por avaliar» — the grid stores no blank, so absence and
      * `pending` are the same fact and are treated as one here.
      *
+     * Numa ausência integral o bónus não se aplica (decisão B2): uma célula de bónus em branco
+     * não fica por decidir. «Em revisão» continua em aberto.
+     *
      * @param  Collection<int, int|string>  $itemIds
+     * @param  Collection<int, int|string>  $bonusIds
      * @param  Collection<string, StudentItemScore>  $scores
      */
-    protected function unresolvedItems(Enrollment $enrollment, Collection $itemIds, Collection $scores): int
+    protected function unresolvedItems(Enrollment $enrollment, Collection $itemIds, Collection $bonusIds, Collection $scores): int
     {
+        $stateOf = fn (int|string $itemId): ResultState => $scores->get($enrollment->getKey().':'.$itemId)->result_state ?? ResultState::Pending;
+        $absent = self::isFullAbsence(array_values($itemIds->diff($bonusIds)->map($stateOf)->all()));
         $unresolved = 0;
 
         foreach ($itemIds as $itemId) {
-            $state = $scores->get($enrollment->getKey().':'.$itemId)?->result_state;
+            $state = $stateOf($itemId);
 
-            if (! in_array($state, self::RESOLVED_STATES, true)) {
-                $unresolved++;
+            if (in_array($state, self::RESOLVED_STATES, true) || ($absent && $state === ResultState::Pending && $bonusIds->contains($itemId))) {
+                continue;
             }
+
+            $unresolved++;
         }
 
         return $unresolved;
+    }
+
+    /**
+     * Ausência integral: há pelo menos uma falta entre as questões normais e nenhuma está
+     * classificada, por avaliar ou em revisão (dispensa, anulação e «não aplicável» não são
+     * aplicáveis). É o mesmo critério com que o motor deixa um bónus sem efeito por falta.
+     *
+     * @param  list<ResultState>  $normalStates  o estado de cada questão sem bónus
+     */
+    public static function isFullAbsence(array $normalStates): bool
+    {
+        $absent = false;
+
+        foreach ($normalStates as $state) {
+            if (in_array($state, [ResultState::Assessed, ResultState::Pending, ResultState::UnderReview], true)) {
+                return false;
+            }
+
+            $absent = $absent || $state === ResultState::Absent || $state === ResultState::AbsentJustified;
+        }
+
+        return $absent;
     }
 
     /**
@@ -151,23 +186,26 @@ class InstrumentCompleteness
             return collect();
         }
 
-        $instruments->loadMissing('items:id,instrument_id');
+        $instruments->loadMissing('items:id,instrument_id,is_bonus');
 
         $enrollmentsByClass = Enrollment::query()
             ->whereIn('class_id', $instruments->pluck('class_id')->unique())
             ->get(['id', 'class_id', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
             ->groupBy('class_id');
 
+        $windows = ClassCohort::windowsFor($enrollmentsByClass->flatten(1)->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
+
         $scoresByInstrument = StudentItemScore::query()
             ->whereIn('instrument_id', $instruments->pluck('id'))
             ->get(['instrument_id', 'instrument_item_id', 'enrollment_id', 'result_state'])
             ->groupBy('instrument_id');
 
-        return $instruments->mapWithKeys(function (Instrument $instrument) use ($enrollmentsByClass, $scoresByInstrument) {
+        return $instruments->mapWithKeys(function (Instrument $instrument) use ($enrollmentsByClass, $scoresByInstrument, $windows) {
             $applicableEnrollments = $enrollmentsByClass->get($instrument->class_id, collect())
-                ->filter(fn (Enrollment $enrollment) => $this->owesDecision($enrollment, $instrument));
+                ->filter(fn (Enrollment $enrollment) => $this->owesDecision($enrollment, $instrument, $windows));
 
             $itemIds = $instrument->items->pluck('id');
+            $bonusIds = $instrument->items->where('is_bonus', true)->pluck('id');
             $applicable = $applicableEnrollments->count();
 
             // No questions, or nobody it applies to: there is nothing to
@@ -195,7 +233,7 @@ class InstrumentCompleteness
 
                 if ($hasUnderReview) {
                     $underReview++;
-                } elseif ($this->unresolvedItems($enrollment, $itemIds, $scores) === 0) {
+                } elseif ($this->unresolvedItems($enrollment, $itemIds, $bonusIds, $scores) === 0) {
                     // Same predicate the naming path uses, so the count and the
                     // list of names can never disagree about one student.
                     $completed++;
@@ -220,11 +258,29 @@ class InstrumentCompleteness
      * and RecordScores both refuse to write them. Only the conclusion is
      * concerned: the results and classification engines count whoever they
      * counted before.
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  o resultado de `ClassCohort::windowsFor()`
      */
-    protected function owesDecision(Enrollment $enrollment, Instrument $instrument): bool
+    protected function owesDecision(Enrollment $enrollment, Instrument $instrument, Collection $windows): bool
     {
-        return self::isApplicable($enrollment, $instrument->applied_on)
+        return self::covers($enrollment, $instrument, $windows)
             && $enrollment->acceptsScoresFor($instrument);
+    }
+
+    /**
+     * «Este elemento é deste aluno?» — a regra do motor (ElementEligibility: datas da inscrição e
+     * janelas de não frequência), a mesma que o progresso, «Avaliações» e a grelha usam.
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  o resultado de `ClassCohort::windowsFor()`
+     */
+    public static function covers(Enrollment $enrollment, Instrument $instrument, Collection $windows): bool
+    {
+        return ElementEligibility::appliesTo(
+            $enrollment->enrolled_on,
+            $enrollment->left_on,
+            ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),
+            $instrument->applied_on,
+        );
     }
 
     /**

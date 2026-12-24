@@ -2,9 +2,9 @@
 
 namespace App\Services\Assessment;
 
+use App\Domain\Assessment\Analysis\ObservationStatus;
 use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationEngine;
-use App\Domain\Assessment\ElementEligibility;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
@@ -22,9 +22,9 @@ use App\Services\Assessment\Analysis\InstrumentResultsContext;
  *   e, segundo a regra de faltas do perfil, as faltas que contam como zero.
  *   Um bónus sozinho, sem denominador, não conta nada (`counted` null).
  * - `absent`: ausência integral — faltou a todas as questões normais aplicáveis (ver
- *   isFullAbsence). É a participação; o número é à parte: 0 quando as faltas contam como zero
+ *   InstrumentCompleteness::isFullAbsence). É a participação; o número é à parte: 0 quando as faltas contam como zero
  *   (com ou sem bónus), null quando não contam.
- * - `applies` false: o elemento não é deste aluno (ElementEligibility: datas e janelas de não
+ * - `applies` false: o elemento não é deste aluno (InstrumentCompleteness::covers: datas e janelas de não
  *   frequência, §11.4). Não leva valores.
  * - `groups`: o mesmo por grupo de questões, só com a soma das células (sem ajuste: o limite do
  *   bónus é por domínio, não por grupo).
@@ -53,14 +53,7 @@ class InstrumentPointsSummary
         $summaries = [];
 
         foreach ($enrollments as $enrollment) {
-            $applies = ElementEligibility::appliesTo(
-                $enrollment->enrolled_on,
-                $enrollment->left_on,
-                ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),
-                $instrument->applied_on,
-            );
-
-            if (! $applies) {
+            if (! InstrumentCompleteness::covers($enrollment, $instrument, $windows)) {
                 $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
             }
         }
@@ -103,7 +96,7 @@ class InstrumentPointsSummary
             $normalStates = array_values($items->reject(fn (InstrumentItem $item): bool => (bool) $item->is_bonus)
                 ->map(fn (InstrumentItem $item): ResultState => $states[$enrollmentId][(int) $item->id] ?? ResultState::Pending)
                 ->all());
-            $absent = self::isFullAbsence($normalStates);
+            $absent = InstrumentCompleteness::isFullAbsence($normalStates);
             $figure = $this->figure($sum['total'], $adjustment);
 
             // Ausência integral com faltas a zero: o 0 % do motor, haja ou não bónus lançado.
@@ -124,25 +117,24 @@ class InstrumentPointsSummary
     }
 
     /**
-     * Ausência integral: há pelo menos uma falta entre as questões normais e nenhuma está
-     * classificada, por avaliar ou em revisão (dispensa, anulação e «não aplicável» não são
-     * aplicáveis). É o mesmo critério com que o motor deixa um bónus sem efeito por falta.
+     * Ausência integral com um bónus em branco: a coluna de resultados da grelha não diz «por
+     * classificar» ao lado de «Faltou» (B2). Só a grelha; os Resultados e o PDF não mudam.
      *
-     * @param  list<ResultState>  $normalStates  o estado de cada questão sem bónus
+     * @param  array<int, array<string, mixed>>  $students  as células oficiais da grelha, por inscrição
+     * @param  array<int, array{absent: bool, absence_justified: bool}>  $summaries  o resultado de `forInstrument()`
+     * @return array<int, array<string, mixed>>
      */
-    private static function isFullAbsence(array $normalStates): bool
+    public function sayAbsenceInResultsColumn(array $students, array $summaries): array
     {
-        $absent = false;
-
-        foreach ($normalStates as $state) {
-            if (in_array($state, [ResultState::Assessed, ResultState::Pending, ResultState::UnderReview], true)) {
-                return false;
+        foreach ($summaries as $enrollmentId => $summary) {
+            if ($summary['absent'] && ($students[$enrollmentId]['status'] ?? null) === ObservationStatus::Pending->value) {
+                $status = $summary['absence_justified'] ? ObservationStatus::AbsentJustified : ObservationStatus::Absent;
+                $students[$enrollmentId]['status'] = $status->value;
+                $students[$enrollmentId]['status_label'] = $status->label();
             }
-
-            $absent = $absent || $state === ResultState::Absent || $state === ResultState::AbsentJustified;
         }
 
-        return $absent;
+        return $students;
     }
 
     /**

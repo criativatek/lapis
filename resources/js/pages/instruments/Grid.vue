@@ -879,6 +879,11 @@ function absencePercent(student: Student): number | null {
     return exactPercentFor(props.points?.[String(student.enrollment_id)]);
 }
 
+/** O elemento não é deste aluno (datas ou não frequência, dito pelo servidor): sem total nem subtotais. */
+function isNotCovered(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.applies === false;
+}
+
 function totalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
@@ -892,7 +897,7 @@ function totalFor(student: Student): number | null {
         }
     }
 
-    if (assessed === 0 || onlyBonusWithoutDenominator(student)) {
+    if (assessed === 0 || isNotCovered(student) || onlyBonusWithoutDenominator(student)) {
         return null;
     }
 
@@ -996,7 +1001,27 @@ function subtotalFor(student: Student, section: Section): number | null {
         }
     }
 
-    return assessed === 0 ? null : sum;
+    return assessed === 0 || isNotCovered(student) ? null : sum;
+}
+
+/** Porque é que a linha não tem total. */
+function noTotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return hasBonusMarks(student)
+        ? 'Só há bónus lançado, sem questões normais classificadas: não há total.'
+        : 'Sem classificações registadas — não é zero.';
+}
+
+/** Porque é que um grupo não tem subtotal. */
+function noSubtotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return isFullAbsence(student) ? 'Ausência: sem subtotal neste grupo.' : 'Sem classificações neste grupo — não é zero.';
 }
 
 // ------------------------------------------------- menções indicativas e cores
@@ -1039,7 +1064,7 @@ function subtotalPercentExact(student: Student, section: Section): number | null
 
     // Com bónus ou desconto lançado na secção, o subtotal é só descritivo (a soma das células): o limite
     // do bónus é por domínio, não por grupo, e uma menção sobre 110 % do grupo não teria fundamento.
-    if (subtotal === null || !complete || sectionHasBonusMarks(student, section) || studentIsDirty(student)) {
+    if (subtotal === null || !complete || isFullAbsence(student) || sectionHasBonusMarks(student, section) || studentIsDirty(student)) {
         return null;
     }
 
@@ -1095,7 +1120,10 @@ const subtotalMeans = computed(
         ),
 );
 
-const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));
+// O 0 % de uma ausência integral não entra na média das cores (até decisão do responsável).
+const totalMean = computed(() =>
+    meanOf(props.students.map((student) => (isFullAbsence(student) ? null : totalPercentExact(student)))),
+);
 
 /** Média exata da turma (só alunos com valor oficial) por «global» e por cada domínio. */
 const officialMeans = computed(() => {
@@ -1368,11 +1396,16 @@ const resolvingStates = computed(
  */
 function isUnresolved(student: Student): boolean {
     // A row the teacher may not mark owes nothing: it cannot block the conclusion (E09).
-    if (student.joined_after_instrument || isRowLocked(student)) {
+    if (student.joined_after_instrument || isNotCovered(student) || isRowLocked(student)) {
         return false;
     }
 
-    return props.items.some((item) => !resolvingStates.value.has(cell(student.enrollment_id, item.id).state));
+    return props.items.some((item) => {
+        const state = cell(student.enrollment_id, item.id).state;
+
+        // Numa ausência integral um bónus em branco não fica por decidir (B2).
+        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && isFullAbsence(student));
+    });
 }
 
 function isPendingCell(student: Student, item: Item): boolean {
@@ -2544,7 +2577,7 @@ function revertCancellation(): void {
                         <template v-for="{ key, item, columnIndex, section } in columns" :key="key">
                         <td v-if="section" class="bg-muted/30 px-2 py-0.5 text-right font-semibold tabular-nums" data-testid="subtotal-cell">
                             <template v-if="subtotalFor(student, section) === null || isFullAbsence(student)">
-                                <span class="text-muted-foreground" title="Sem classificações neste grupo — não é zero.">—</span>
+                                <span class="text-muted-foreground" :title="noSubtotalTitle(student)">—</span>
                             </template>
                             <template v-else>
                                 <span class="whitespace-nowrap">
@@ -2663,7 +2696,7 @@ function revertCancellation(): void {
                             <template v-else-if="totalFor(student) === null">
                                 <span
                                     class="text-muted-foreground"
-                                    :title="hasBonusMarks(student) ? 'Só há bónus lançado, sem questões normais classificadas: não há total.' : 'Sem classificações registadas — não é zero.'"
+                                    :title="noTotalTitle(student)"
                                 >—</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
                                     {{ bonusLine(student) }}

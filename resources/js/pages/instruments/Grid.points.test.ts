@@ -316,4 +316,21 @@ describe('instruments/Grid — percentage by points', () => {
         );
         expect(mention(wrapper)).toContain('40,0 %');
     });
+
+    it.each([
+        ['with marks', [score(1, 'assessed', 8), score(2, 'assessed', 0)]],
+        ['with marks above the maximum', [score(1, 'assessed', 10), score(2, 'assessed', 10), score(3, 'assessed', 5)]],
+    ])('shows no total at all for a student the element does not cover, %s', (_, scores) => {
+        const wrapper = build({ applies: false, counted: null, possible: 0 }, scores);
+
+        expect(totalText(wrapper)).toBe('— · não abrangido');
+        // The cells stay in sight.
+        expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).not.toBe('');
+    });
+
+    it('never says «Faltou» on a row still to be marked', () => {
+        const wrapper = build({ counted: null, possible: 0, absent: false }, [score(1, 'pending', null), score(2, 'pending', null)]);
+
+        expect(wrapper.get('tbody tr').text()).not.toContain('Faltou');
+    });
 });

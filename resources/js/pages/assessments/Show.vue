@@ -7,7 +7,7 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { denominatorNote, percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 
 type InstrumentHeader = {
@@ -77,9 +77,21 @@ function resultLabelFor(student: StudentRow): string {
     return absent ? `Faltou · ${result}` : result;
 }
 
-/** Sobre que denominador foi a percentagem, quando não é a cotação do elemento. */
+/** Os pontos obtidos, os avaliados e a cotação, quando a percentagem não foi calculada sobre a cotação toda. */
 function resultNoteFor(student: StudentRow): string | null {
-    return student.state_key === 'assessed' ? denominatorNote(student.points, props.instrument.total_points ?? null) : null;
+    const points = student.points;
+    const total = props.instrument.total_points ?? null;
+    const shown = resultLabelFor(student).includes('%');
+
+    if (!shown || !points || points.counted === null || total === null || Math.abs(points.possible - total) < 1e-6) {
+        return null;
+    }
+
+    return `${formatPoints(points.counted)} de ${formatPoints(points.possible)} pts avaliados (cotação ${formatPoints(total)})`;
+}
+
+function formatPoints(value: number): string {
+    return String(Number(value.toFixed(4))).replace('.', ',');
 }
 
 const NO_DENOMINATOR_TITLE = 'Sem cotação avaliável — não há percentagem.';
@@ -165,8 +177,8 @@ const stateBadgeClass: Record<string, string> = {
             :description="
                 nonApplicableStudents.length
                     ? canEditElement
-                        ? 'Nenhum aluno da turma estava inscrito na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
-                        : 'Nenhum aluno da turma estava inscrito na data da avaliação.'
+                        ? 'Nenhum aluno da turma estava abrangido na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
+                        : 'Nenhum aluno da turma estava abrangido na data da avaliação.'
                     : 'A turma ainda não tem alunos inscritos. Quando houver, aparecem aqui para corrigir.'
             "
             data-test="students-empty"

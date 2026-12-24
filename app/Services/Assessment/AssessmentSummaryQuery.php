@@ -10,7 +10,6 @@ use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
 use App\Services\Assessment\Analysis\InstrumentResultsContext;
-use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
@@ -136,7 +135,8 @@ class AssessmentSummaryQuery
             // The identity is eager-loaded above, so this costs no extra query.
             $photoUrl = $enrollment->student->photoUrl();
 
-            if (! self::isApplicable($enrollment, $instrument->applied_on)) {
+            // A mesma regra do progresso (InstrumentCompleteness::covers), datas e não frequência.
+            if (($points[$enrollment->id]['applies'] ?? true) === false) {
                 $nonApplicableStudents[] = [
                     'enrollment_id' => $enrollment->id,
                     'name' => $name,
@@ -160,10 +160,9 @@ class AssessmentSummaryQuery
 
             $figure = $points[$enrollment->id] ?? null;
 
-            // Ausência integral: diz-se «Faltou», haja ou não bónus lançado. O que falta decidir
-            // (por corrigir, em revisão) continua à frente.
-            $open = in_array($state['key'], ['pending', 'under_review'], true);
-            if (! $open && ($figure['absent'] ?? false)) {
+            // Ausência integral: diz-se «Faltou», haja ou não bónus lançado; um bónus em branco não a
+            // deixa por corrigir. «Em revisão» continua à frente.
+            if ($state['key'] !== 'under_review' && ($figure['absent'] ?? false)) {
                 $state = ['key' => 'absent', 'label' => (string) __('Faltou'), 'detail' => $figure['absence_justified'] ? (string) __('justificada') : null];
             }
 
@@ -179,14 +178,7 @@ class AssessmentSummaryQuery
                 }
             }
 
-            // O progresso continua a contar pela regra de «Concluir correção» (InstrumentCompleteness).
             $counts[self::summaryBucketFor($state['key'])]++;
-
-            // Janela de não frequência: o elemento não é deste aluno (§11.4), não se diz «Corrigida».
-            $covered = $figure['applies'] ?? true;
-            if (! $covered && ! in_array($state['key'], ['pending', 'under_review'], true)) {
-                $state = ['key' => 'not_covered', 'label' => (string) __('Não abrangido'), 'detail' => null];
-            }
 
             $applicableStudents[] = [
                 'enrollment_id' => $enrollment->id,
@@ -197,7 +189,7 @@ class AssessmentSummaryQuery
                 'state_label' => $state['label'],
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
-                'points' => $figure !== null && $figure['applies']
+                'points' => $figure !== null
                     ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
                     : null,
             ];
@@ -281,19 +273,6 @@ class AssessmentSummaryQuery
         // same question, so what the page shows and what the action allows can
         // never drift apart.
         return app(InstrumentCompleteness::class)->forMany($instruments);
-    }
-
-    /**
-     * The derived late-entry rule (§11.4), shared by progressFor() and
-     * summaryFor() — the same boolean ClassResultsCalculator::
-     * scoreInputsFor() computes, duplicated rather than extracted, since that
-     * method is private engine-adapter logic this read-only service must not
-     * depend on or alter.
-     */
-    protected static function isApplicable(Enrollment $enrollment, CarbonInterface $appliedOn): bool
-    {
-        return $enrollment->enrolled_on->lessThanOrEqualTo($appliedOn)
-            && ($enrollment->left_on === null || $enrollment->left_on->greaterThanOrEqualTo($appliedOn));
     }
 
     /**

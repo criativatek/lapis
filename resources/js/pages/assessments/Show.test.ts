@@ -111,7 +111,7 @@ describe('assessments/Show — o vazio explica a causa', () => {
         const wrapper = mountPage('in_correction', [], [lateStudent]);
 
         const empty = wrapper.get('[data-test="students-empty"]');
-        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava abrangido na data da avaliação.');
         expect(empty.text()).toContain('Pode corrigir a data em «Editar elemento de avaliação».');
         expect(wrapper.get('[data-test="empty-edit-element"]').attributes('href')).toBe('/instruments/01INSTRUMENT/edit');
         expect(empty.text()).not.toContain('Abrir grelha de correção');
@@ -121,7 +121,7 @@ describe('assessments/Show — o vazio explica a causa', () => {
         const wrapper = mountPage('in_correction', [], [lateStudent], false);
 
         const empty = wrapper.get('[data-test="students-empty"]');
-        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava abrangido na data da avaliação.');
         expect(empty.text()).not.toContain('Pode corrigir');
         expect(wrapper.find('[data-test="empty-edit-element"]').exists()).toBe(false);
     });
@@ -144,7 +144,7 @@ describe('assessments/Show — percentage by points', () => {
     it.each([
         ['absence counted as zero with a bonus', { counted: 13, possible: 20 }, '65%'],
         ['absence counted as zero without a bonus', { counted: 8, possible: 20 }, '40%'],
-        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80% percentagem sobre 10 pts avaliados'],
+        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80% 8 de 10 pts avaliados (cotação 20)'],
     ])('divides the server figures: %s', (_, points, expected) => {
         expect(cell(points).text()).toBe(expected);
     });
@@ -182,6 +182,6 @@ describe('assessments/Show — full absence', () => {
     it('says over how many points the percentage was computed', () => {
         const wrapper = mountPage('in_correction', [row({ counted: 8, possible: 10, absent: false }, 'assessed')]);
 
-        expect(wrapper.get('[data-testid="result-note"]').text()).toBe('percentagem sobre 10 pts avaliados');
+        expect(wrapper.get('[data-testid="result-note"]').text()).toBe('8 de 10 pts avaliados (cotação 20)');
     });
 });

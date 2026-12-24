@@ -15,6 +15,7 @@ use App\Models\SubjectParticipationState;
 use App\Models\User;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssessmentSummaryQuery;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -117,6 +118,7 @@ class InstrumentPointsSummaryTest extends TestCase
             'late enrolment, 8/10 and an absence (was 40 %)' => ['late', [[10, 'assessed', 8, false], [10, 'absent', null, false]]],
             'late enrolment, 10/10 with bonus 5 (was 150 %)' => ['late', [$full, $bonus]],
             'non-attendance window, 10/10 with bonus 5 (was 150 % and «Corrigida»)' => ['window', [$full, $bonus]],
+            'non-attendance window with no cells at all (was «Por corrigir»)' => ['window', [[10, null, null, false], [5, null, null, true]]],
         ];
     }
 
@@ -128,7 +130,7 @@ class InstrumentPointsSummaryTest extends TestCase
         $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
-        [$instrument, $enrollmentId, $summary] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($reason, $rows): array {
+        [$instrument, $enrollmentId, $summary, $progress, $pending] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($reason, $rows): array {
             [$instrument, $enrollmentId] = $this->buildInstrument('zero_all', $rows);
 
             if ($reason === 'late') {
@@ -141,18 +143,25 @@ class InstrumentPointsSummaryTest extends TestCase
                 ]);
             }
 
-            return [$instrument, $enrollmentId, app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id))];
+            $completeness = app(InstrumentCompleteness::class);
+
+            return [
+                $instrument,
+                $enrollmentId,
+                app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)),
+                $completeness->for(Instrument::findOrFail($instrument->id)),
+                $completeness->pendingEnrollmentIds(Instrument::findOrFail($instrument->id)),
+            ];
         });
 
-        $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
-
-        if ($reason === 'late') {
-            $this->assertNull($student);
-            $this->assertNotNull(collect($summary['nonApplicableStudents'])->firstWhere('enrollment_id', $enrollmentId));
-        } else {
-            $this->assertSame('not_covered', $student['state_key']);
-            $this->assertNull($student['points']);
-        }
+        // Not in the students, the cards, the progress or the names that block «Concluir correção».
+        $this->assertNull(collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId));
+        $this->assertNotNull(collect($summary['nonApplicableStudents'])->firstWhere('enrollment_id', $enrollmentId));
+        $this->assertNotContains($enrollmentId, $pending);
+        $this->assertSame(count($summary['students']), $summary['summary']['applicable']);
+        $this->assertSame($progress['applicable'], $summary['summary']['applicable']);
+        $this->assertSame(0, $summary['summary']['completed']);
+        $this->assertSame(0, $summary['summary']['absent']);
 
         $this->assertArrayNotHasKey('scores', $summary);
         $this->assertArrayNotHasKey('items', $summary);
@@ -187,7 +196,10 @@ class InstrumentPointsSummaryTest extends TestCase
             'zero_all without bonus: Faltou · 0 %' => ['zero_all', [$absent, $absent], 'absent', true, 0.0, '0.000000'],
             'zero_all with bonus: Faltou · 0 %' => ['zero_all', [$absent, $absent, $bonus], 'absent', true, 0.0, '0.000000'],
             'zero_all, absent and exempt with bonus' => ['zero_all', [$absent, $exempt, $bonus], 'absent', true, 0.0, '0.000000'],
-            'zero_all with a blank bonus: still to be decided, the absence is said' => ['zero_all', [$absent, $absent, $blankBonus], 'pending', true, 0.0, '0.000000'],
+            'zero_all with a blank bonus: nothing left to decide' => ['zero_all', [$absent, $absent, $blankBonus], 'absent', true, 0.0, '0.000000'],
+            'exclude_all with a blank bonus: nothing left to decide' => ['exclude_all', [$absent, $absent, $blankBonus], 'absent', true, null, null],
+            'an absence and a missing cell is not a full absence' => ['zero_all', [$absent, [10, null, null, false]], 'pending', false, null, '0.000000'],
+            'an absence and a question under review is not a full absence' => ['zero_all', [$absent, [10, 'under_review', null, false]], 'under_review', false, null, '0.000000'],
             'exclude_all without bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent], 'absent', true, null, null],
             'exclude_all with bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent, $bonus], 'absent', true, null, null],
             'zero_unjustified_only, justified: Faltou, no figure' => ['zero_unjustified_only', [$justified, $justified, $bonus], 'absent', true, null, null],
@@ -212,7 +224,7 @@ class InstrumentPointsSummaryTest extends TestCase
         $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
-        [$instrument, $enrollmentId, $summary, $official] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($absenceMode, $rows): array {
+        [$instrument, $enrollmentId, $summary, $official, $pending] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($absenceMode, $rows): array {
             [$instrument, $enrollmentId] = $this->buildInstrument($absenceMode, $rows);
 
             return [
@@ -220,11 +232,13 @@ class InstrumentPointsSummaryTest extends TestCase
                 $enrollmentId,
                 app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)),
                 app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id)),
+                app(InstrumentCompleteness::class)->pendingEnrollmentIds(Instrument::findOrFail($instrument->id)),
             ];
         });
 
         $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
 
+        $this->assertSame(in_array($stateKey, ['pending', 'under_review'], true), in_array($enrollmentId, $pending, true));
         $this->assertSame($stateKey, $student['state_key']);
         $this->assertSame($absent, $student['points']['absent']);
         $this->assertSame($counted, $student['points']['counted']);
@@ -237,6 +251,13 @@ class InstrumentPointsSummaryTest extends TestCase
                 return $figure['absent'] === $absent && $figure['counted'] == $counted && ($figure['counted'] === null) === ($counted === null);
             }),
         );
+
+        // The grid's own results column never says «por classificar» beside a full absence.
+        if ($absent) {
+            $this->actingAs($teacher)->get("/instruments/{$instrument->ulid}")->assertInertia(
+                fn (AssertableInertia $page) => $page->where("official.students.{$enrollmentId}.status", fn (string $status): bool => $status !== 'pending'),
+            );
+        }
     }
 
     /**

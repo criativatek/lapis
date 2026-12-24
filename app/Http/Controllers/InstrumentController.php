@@ -636,6 +636,7 @@ class InstrumentController extends Controller
 
             return ['groups' => $byIndex] + $summary;
         }, $this->pointsSummary->forInstrument($instrument, $enrollments, $scoreRecords, $resultsContext));
+        $officialCells['students'] = $this->pointsSummary->sayAbsenceInResultsColumn($officialCells['students'], $points);
         // Só apresentação: os pesos que o perfil da turma dá a cada domínio (os do cálculo), para o ícone
         // informativo da «Global ponderada». Lidos da versão do perfil, nunca escritos aqui.
         $domainWeights = $instrument->schoolClass->profileVersion?->domains()->pluck('weight_percent', 'domain_id') ?? collect();
