@@ -35,6 +35,7 @@ import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/re
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
 import { statusToneClasses } from '@/lib/statusTone';
+import { show as itemNoteShow } from '@/routes/instruments/items/note';
 import type { Cell as OfficialCell } from '@/types/resultsAnalysis';
 import InstrumentTabs from './InstrumentTabs.vue';
 
@@ -60,8 +61,10 @@ type Item = {
     group_index?: number;
     code: string;
     label: string | null;
-    /** Comentário privado do professor sobre a pergunta (instrument_items.criterion_note). */
-    criterion_note?: string | null;
+    /** O servidor envia sempre os dois; opcionais só para não obrigar os fixtures antigos dos testes. */
+    ulid?: string;
+    /** Se a pergunta tem comentário (instrument_items.criterion_note); o texto lê-se ao abrir. */
+    has_criterion_note?: boolean;
     points_possible: number;
     is_bonus: boolean;
     domains: { domain_id: number; name: string; percent: number; context_note?: string | null }[];
@@ -2243,7 +2246,8 @@ function revertCancellation(): void {
                                     <CriterionNote
                                         :item-id="column.item.id"
                                         :code="column.item.code"
-                                        :note="column.item.criterion_note ?? null"
+                                        :has-note="column.item.has_criterion_note === true && column.item.ulid !== undefined"
+                                        :note-url="column.item.has_criterion_note && column.item.ulid ? itemNoteShow.url({ instrument: instrument.ulid, item: column.item.ulid }) : ''"
                                         :url="`/instruments/${instrument.ulid}/items/notes`"
                                         :editable="can_edit === true && !isCancelled"
                                     />

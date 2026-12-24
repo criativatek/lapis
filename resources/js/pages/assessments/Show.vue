@@ -92,6 +92,9 @@ function resultLabelFor(student: StudentRow): string {
     return qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
 }
 
+// A mesma condição do botão do cabeçalho e do vazio.
+const canEditElement = computed(() => props.instrument.status !== 'cancelled' && props.instrument.can_edit !== false);
+
 const stateBadgeClass: Record<string, string> = {
     assessed: 'bg-emerald-100 text-emerald-800',
     pending: 'bg-muted text-muted-foreground',
@@ -108,7 +111,7 @@ const stateBadgeClass: Record<string, string> = {
         <div>
             <p class="text-sm text-muted-foreground">Avaliação</p>
             <Heading :title="instrument.title" />
-            <Link href="/assessments" class="text-sm text-muted-foreground hover:underline">← Todas as grelhas</Link>
+            <Link href="/assessments" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline md:min-h-0">← Todas as grelhas</Link>
         </div>
 
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -133,7 +136,7 @@ const stateBadgeClass: Record<string, string> = {
             <Button as-child size="sm">
                 <Link :href="`/instruments/${instrument.ulid}?from=assessments`">Abrir grelha de correção</Link>
             </Button>
-            <Button v-if="instrument.status !== 'cancelled' && instrument.can_edit !== false" as-child variant="outline" size="sm">
+            <Button v-if="canEditElement" as-child variant="outline" size="sm">
                 <Link :href="`/instruments/${instrument.ulid}/edit`">Editar elemento de avaliação</Link>
             </Button>
         </div>
@@ -161,7 +164,27 @@ const stateBadgeClass: Record<string, string> = {
             </div>
         </div>
 
-        <EmptyState v-if="students.length === 0" title="Nenhum aluno aplicável a esta avaliação." />
+        <!-- Com alunos na turma mas nenhum aplicável, a causa é a data do
+             elemento face às inscrições (§11.4), como diz a grelha: corrige-se
+             na edição do elemento, não na grelha. -->
+        <EmptyState
+            v-if="students.length === 0"
+            title="Nenhum aluno aplicável a esta avaliação."
+            :description="
+                nonApplicableStudents.length
+                    ? canEditElement
+                        ? 'Nenhum aluno da turma estava inscrito na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
+                        : 'Nenhum aluno da turma estava inscrito na data da avaliação.'
+                    : 'A turma ainda não tem alunos inscritos. Quando houver, aparecem aqui para corrigir.'
+            "
+            data-test="students-empty"
+        >
+            <template v-if="nonApplicableStudents.length && canEditElement" #action>
+                <Button as-child variant="outline" class="min-h-11 md:min-h-9">
+                    <Link :href="`/instruments/${instrument.ulid}/edit`" data-test="empty-edit-element">Editar elemento de avaliação</Link>
+                </Button>
+            </template>
+        </EmptyState>
 
         <TableShell v-else>
             <template #head>
@@ -169,7 +192,7 @@ const stateBadgeClass: Record<string, string> = {
                     <th class="px-4 py-2.5 font-medium">Aluno</th>
                     <th class="px-4 py-2.5 font-medium">Estado</th>
                     <th class="px-4 py-2.5 font-medium">Resultado</th>
-                    <th class="px-4 py-2.5 font-medium"></th>
+                    <th class="px-4 py-2.5 font-medium"><span class="sr-only">Ação</span></th>
                 </tr>
             </template>
             <template #body>
@@ -188,7 +211,7 @@ const stateBadgeClass: Record<string, string> = {
                         </td>
                         <td class="px-4 py-3 text-muted-foreground tabular-nums">{{ resultLabelFor(student) }}</td>
                         <td class="px-4 py-3 text-right">
-                            <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="text-sm text-primary hover:underline">{{ student.action_label }}</Link>
+                            <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>
                         </td>
                     </tr>
             </template>
