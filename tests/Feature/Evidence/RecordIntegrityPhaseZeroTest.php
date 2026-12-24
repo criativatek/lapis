@@ -8,7 +8,6 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\Cache;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Evidence\Concerns\BuildsFollowupFixtures;
 use Tests\TestCase;
@@ -93,26 +92,6 @@ class RecordIntegrityPhaseZeroTest extends TestCase
     }
 
     #[Test]
-    public function the_same_key_with_different_content_is_saved_instead_of_silently_dropped(): void
-    {
-        $ana = $this->enroll('Ana Costa');
-        $rui = $this->enroll('Rui Sousa');
-
-        // Gravou, mas a resposta perdeu-se; o professor acrescenta um aluno e volta a guardar.
-        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-w'])->assertRedirect();
-        $this->postRecord(['enrollment_ids' => [$ana->id, $rui->id], 'submission_key' => 'chave-w'])->assertRedirect();
-
-        $this->assertSame(3, $this->recordCount());
-        $this->assertSame('2 registos guardados.', $this->toast()['message']);
-
-        // O reenvio desse segundo conteúdo, por qualquer ordem, continua a gravar uma só vez.
-        $this->postRecord(['enrollment_ids' => [$rui->id, $ana->id], 'submission_key' => 'chave-w'])->assertRedirect();
-
-        $this->assertSame(3, $this->recordCount());
-        $this->assertSame('Este registo já tinha sido guardado.', $this->toast()['message']);
-    }
-
-    #[Test]
     public function a_submission_refused_by_validation_does_not_spend_its_key(): void
     {
         $ana = $this->enroll('Ana Costa');
@@ -126,7 +105,7 @@ class RecordIntegrityPhaseZeroTest extends TestCase
     }
 
     #[Test]
-    public function a_failed_write_releases_the_key_so_the_retry_saves(): void
+    public function a_failed_write_leaves_nothing_behind_so_the_retry_saves(): void
     {
         $ana = $this->enroll('Ana Costa');
 
@@ -148,7 +127,6 @@ class RecordIntegrityPhaseZeroTest extends TestCase
         $failing = false;
         $this->withExceptionHandling();
 
-        $this->assertNull(Cache::get('records.submission.'.$this->teacher->id.'.chave-y'));
         $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-y'])->assertRedirect();
         $this->assertSame(1, $this->recordCount());
     }
@@ -296,25 +274,6 @@ class RecordIntegrityPhaseZeroTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors(['occurred_at']);
         $this->putRecord($record, ['kind' => 'note', 'description' => 'Corrigido.', 'enrollment_id' => $ana->id, 'occurred_at' => '2026-10-02'])
             ->assertRedirect();
-    }
-
-    #[Test]
-    public function a_retry_while_the_first_is_still_writing_is_told_to_wait_and_a_dead_process_expires(): void
-    {
-        $ana = $this->enroll('Ana Costa');
-        // O primeiro pedido reservou a chave e morreu antes do commit: nada foi gravado.
-        Cache::add('records.submission.'.$this->teacher->id.'.chave-z', ['state' => 'pending'], now()->addSeconds(EvidenceController::SUBMISSION_PENDING_SECONDS));
-
-        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-z'])
-            ->assertStatus(422)
-            ->assertJsonValidationErrors(['submission_key' => 'ainda está a ser gravado']);
-        $this->assertSame(0, $this->recordCount());
-
-        // A reserva «em curso» expira sozinha: o reenvio grava — nunca «já guardado» sem nada gravado.
-        $this->travel(EvidenceController::SUBMISSION_PENDING_SECONDS + 1)->seconds();
-        $this->postRecord(['enrollment_ids' => [$ana->id], 'submission_key' => 'chave-z'])->assertRedirect();
-        $this->assertSame(1, $this->recordCount());
-        $this->assertSame('done', Cache::get('records.submission.'.$this->teacher->id.'.chave-z')['state']);
     }
 
     #[Test]

@@ -143,6 +143,8 @@ const kindGroups = computed(() => {
 // is still yesterday between 00:00 and 01:00.
 const today = todayInTimeZone(props.appTimezone ?? 'Europe/Lisbon');
 
+type ConflictChoice = 'update' | 'new' | 'missing';
+
 type FormData = {
     kind: string;
     disciplinary_severity: string | null;
@@ -156,6 +158,9 @@ type FormData = {
     enrollment_ids: number[];
     domain_id: number | null;
     submission_key: string;
+    conflict_resolution: ConflictChoice | null;
+    submission_expected: string | null;
+    recreate_removed: boolean;
 };
 
 const form = useForm<FormData>({
@@ -171,6 +176,9 @@ const form = useForm<FormData>({
     enrollment_ids: [],
     domain_id: null,
     submission_key: newSubmissionKey(),
+    conflict_resolution: null,
+    submission_expected: null,
+    recreate_removed: false,
 });
 
 // Creating (never editing — one existing record always targets at most one
@@ -319,6 +327,12 @@ function submit(): void {
 
     form.post(`/classes/${props.schoolClass.ulid}/records`, {
         preserveScroll: true,
+        // A escolha vale para este envio só.
+        onFinish: () => {
+            form.conflict_resolution = null;
+            form.submission_expected = null;
+            form.recreate_removed = false;
+        },
         onSuccess: () => {
             form.reset(
                 'description',
@@ -337,6 +351,31 @@ function submit(): void {
             incidentRewriteErrorMessage.value = null;
         },
     });
+}
+
+/**
+ * Uma tentativa anterior gravou e a resposta perdeu-se: o professor diz o que fazer. A chave
+ * NÃO muda — é o servidor que resolve, aluno a aluno, e nunca volta a criar um registo igual
+ * que já exista. Vai com a versão do que foi mostrado.
+ */
+const submissionErrors = computed(() => form.errors as Partial<Record<string, string>>);
+const conflictOptions = computed(() => (submissionErrors.value.submission_conflict_options ?? '').split('|'));
+
+const conflictEffects = computed(() => (submissionErrors.value.submission_conflict_effects ?? '').split('\n').filter(Boolean));
+
+// Recriar um registo que o professor eliminou é uma decisão do responsável ainda por tomar:
+// o servidor já a aceita; o botão fica desligado até lá.
+const OFFER_RECREATE_REMOVED: boolean = false;
+
+function resolveConflict(choice: ConflictChoice, recreate = false): void {
+    if (!canSubmitCreate.value) {
+        return;
+    }
+
+    form.conflict_resolution = choice;
+    form.submission_expected = submissionErrors.value.submission_version ?? null;
+    form.recreate_removed = recreate;
+    submit();
 }
 
 function remove(record: EvidenceRecordRow): void {
@@ -651,7 +690,59 @@ watch(
                 <p class="mt-1 text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionHint }}</p>
             </label>
             <p v-if="!isHomeworkGrid && form.errors.description" class="text-xs text-red-600">{{ form.errors.description }}</p>
-            <p v-if="form.errors.submission_key" class="text-xs text-amber-700" role="status" data-test="submission-pending">{{ form.errors.submission_key }}</p>
+            <div v-if="!editingUlid && submissionErrors.submission_conflict" class="space-y-2 rounded-md border border-amber-600/40 p-3" role="alert" data-test="submission-conflict">
+                <p class="text-sm">{{ submissionErrors.submission_conflict }}</p>
+                <ul class="list-disc space-y-1 pl-4 text-sm">
+                    <li v-for="effect in conflictEffects" :key="effect">{{ effect }}</li>
+                </ul>
+                <p class="text-xs text-muted-foreground">
+                    <!-- Separador novo: sair da página deitava fora o que está composto. -->
+                    Pode confirmar o que ficou guardado em
+                    <a :href="consultationHref" target="_blank" rel="noopener" class="underline" data-test="conflict-consult">Registos (abre noutro separador)</a>.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-if="conflictOptions.includes('update')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-update"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('update')"
+                    >
+                        {{ (submissionErrors.submission_conflict_uncorrectable ?? '0') === '0' ? 'Corrigir o que ficou guardado' : 'Corrigir os restantes' }}
+                    </button>
+                    <button
+                        v-if="conflictOptions.includes('new')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-new"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('new')"
+                    >
+                        Guardar como novo registo
+                    </button>
+                    <button
+                        v-if="conflictOptions.includes('missing')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-missing"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('missing')"
+                    >
+                        {{ submissionErrors.submission_conflict_missing === '0' ? 'Manter como está' : 'Gravar só o que falta' }}
+                    </button>
+                    <button
+                        v-if="OFFER_RECREATE_REMOVED && conflictOptions.includes('recreate')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-recreate"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('missing', true)"
+                    >
+                        Recriar também o que foi eliminado
+                    </button>
+                </div>
+            </div>
 
             <!-- «Aperfeiçoar redação» — só na ocorrência disciplinar, e só quando o
             servidor diz que a IA está disponível (CLAUDE.md §8.2: o endpoint volta

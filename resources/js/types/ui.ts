@@ -10,6 +10,8 @@ export type FlashToast = {
     action?: FlashToastAction;
     /** Um segundo botão, mais discreto (por exemplo «Consultar» ao lado de «Desfazer»). */
     secondaryAction?: FlashToastAction;
+    /** O aviso fica até o professor o fechar. */
+    persistent?: boolean;
 };
 
 export type FlashToastAction = {

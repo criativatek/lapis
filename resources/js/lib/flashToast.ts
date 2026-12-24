@@ -21,7 +21,7 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        if (!data.action && !data.secondaryAction) {
+        if (!data.action && !data.secondaryAction && !data.persistent) {
             toast[data.type](data.message, undefined);
 
             return;
@@ -42,6 +42,11 @@ export function initializeFlashToast(): void {
         // Com um «Desfazer», o aviso fica o tempo suficiente para se usar.
         if (data.action?.method === 'post') {
             options.duration = 8000;
+        }
+
+        if (data.persistent) {
+            options.duration = Infinity;
+            options.closeButton = true;
         }
 
         toast[data.type](data.message, options);

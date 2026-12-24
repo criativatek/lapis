@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
     'class_id', 'enrollment_id', 'academic_period_id', 'domain_id',
     'quick_rating_scale_level_id', 'occurred_at', 'kind', 'disciplinary_severity',
     'homework_status', 'participation_level', 'activity_evaluation', 'activity_include_in_report',
-    'description', 'created_by',
+    'description', 'created_by', 'submission_key', 'submission_slot',
 ])]
 class EvidenceRecord extends Model
 {
