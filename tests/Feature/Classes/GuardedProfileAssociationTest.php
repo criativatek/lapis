@@ -2,10 +2,15 @@
 
 namespace Tests\Feature\Classes;
 
+use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\AuditEvent;
+use App\Models\Classification;
+use App\Models\ClassificationScope;
+use App\Models\ClassificationStatus;
+use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -281,6 +286,112 @@ class GuardedProfileAssociationTest extends TestCase
 
         $this->assertSame($eighth->id, $this->currentVersionId());
         $this->assertSame(1, $this->auditCount());
+    }
+
+    /** Uma classificação proposta na turma: a troca de perfil passa a ser uma migração auditável. */
+    private function giveTheClassADecision(AssessmentProfileVersion $version): void
+    {
+        $this->inTenant(function () use ($version): void {
+            $period = AcademicPeriod::factory()->recycle($this->organization)->create(['academic_year_id' => $this->year->id]);
+            $enrollment = Enrollment::factory()->recycle($this->organization)->create(['class_id' => $this->class->id]);
+
+            Classification::create([
+                'enrollment_id' => $enrollment->id,
+                'academic_period_id' => $period->id,
+                'scope' => ClassificationScope::Period,
+                'assessment_profile_version_id' => $version->id,
+                'status' => ClassificationStatus::Proposed,
+            ]);
+        });
+    }
+
+    #[Test]
+    public function with_the_expected_state_right_a_class_with_decisions_is_sent_to_the_migration_and_nothing_changes(): void
+    {
+        $current = $this->activeProfile('Matemática A');
+        $wanted = $this->activeProfile('Matemática B');
+        $this->giveTheClass($current);
+        $this->giveTheClassADecision($current);
+        $allAuditBefore = $this->allAuditCount();
+
+        // Duas vezes seguidas, com o mesmo esperado (dois cliques, dois
+        // separadores): as duas vão para a migração e nenhuma troca o perfil.
+        foreach ([1, 2] as $attempt) {
+            $this->associate(['assessment_profile_version_id' => $wanted->id, 'expected_profile_version' => $current->ulid])
+                ->assertSessionHasNoErrors()
+                ->assertRedirect("/classes/{$this->class->ulid}/profile-migration?to={$wanted->ulid}");
+
+            $this->assertSame($current->id, $this->currentVersionId(), "tentativa {$attempt}");
+        }
+
+        $this->assertSame(0, $this->auditCount());
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
+    }
+
+    #[Test]
+    public function the_guards_run_before_the_migration_a_stale_expected_state_on_a_class_with_decisions_is_refused(): void
+    {
+        $current = $this->activeProfile('Matemática A');
+        $wanted = $this->activeProfile('Matemática B');
+        $this->giveTheClass($current);
+        $this->giveTheClassADecision($current);
+
+        // O ecrã viu a turma sem perfil: a recusa B3 vem antes do envio para a
+        // migração, que nunca chega a ser oferecida com um estado desatualizado.
+        $response = $this->associate(['assessment_profile_version_id' => $wanted->id, 'expected_profile_version' => null])
+            ->assertSessionHasErrors('expected_profile_version')
+            ->assertRedirect("/classes/{$this->class->ulid}/instruments/create");
+
+        $this->assertStringNotContainsString('profile-migration', (string) $response->headers->get('Location'));
+        $this->assertSame($current->id, $this->currentVersionId());
+        $this->assertSame(0, $this->auditCount());
+    }
+
+    #[Test]
+    public function a_stale_expected_state_and_another_grade_level_together_answer_the_stale_state_only(): void
+    {
+        $otherTab = $this->activeProfile('Matemática — outro separador');
+        $eighth = $this->activeProfile('Matemática 8.º', ['8.º']);
+        $this->giveTheClass($otherTab);
+        $allAuditBefore = $this->allAuditCount();
+
+        // B3 prevalece sobre B2: perguntar pelo ano de escolaridade não faz
+        // sentido quando o perfil que o ecrã viu já não é o da turma.
+        $this->associate(['assessment_profile_version_id' => $eighth->id, 'expected_profile_version' => null])
+            ->assertSessionHasErrors('expected_profile_version')
+            ->assertSessionDoesntHaveErrors('grade_level_confirmed');
+
+        $this->assertStringContainsString('«Matemática — outro separador»', session('errors')->first('expected_profile_version'));
+        $this->assertSame($otherTab->id, $this->currentVersionId());
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
+
+        // Mesmo com a confirmação do ano de escolaridade, o esperado desatualizado recusa.
+        $this->associate([
+            'assessment_profile_version_id' => $eighth->id,
+            'expected_profile_version' => null,
+            'grade_level_confirmed' => true,
+        ])->assertSessionHasErrors('expected_profile_version');
+
+        $this->assertSame($otherTab->id, $this->currentVersionId());
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
+    }
+
+    #[Test]
+    public function with_the_expected_state_right_an_archived_version_keeps_the_existing_refusal(): void
+    {
+        $current = $this->activeProfile('Matemática A');
+        $archived = $this->activeProfile('Matemática B');
+        $this->giveTheClass($current);
+        $this->inTenant(fn () => $archived->forceFill(['status' => 'retired'])->save());
+        $allAuditBefore = $this->allAuditCount();
+
+        $this->associate(['assessment_profile_version_id' => $archived->id, 'expected_profile_version' => $current->ulid])
+            ->assertSessionHasErrors('assessment_profile_version_id')
+            ->assertSessionDoesntHaveErrors(['expected_profile_version', 'grade_level_confirmed']);
+
+        $this->assertStringContainsString('arquivada', session('errors')->first('assessment_profile_version_id'));
+        $this->assertSame($current->id, $this->currentVersionId());
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
     }
 
     #[Test]
