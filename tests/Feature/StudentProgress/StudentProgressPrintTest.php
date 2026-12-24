@@ -7,6 +7,13 @@ use App\Models\Enrollment;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\HomeworkStatus;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionEffectiveness;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -515,5 +522,127 @@ class StudentProgressPrintTest extends TestCase
 
         $this->givePlan('pro');
         $this->visitPrint($enrollment)->assertInertia(fn ($page) => $page->where('document.title', 'Síntese de Acompanhamento do Aluno'));
+    }
+
+    // ------------------------------------- «Disponível para relatórios»
+
+    /**
+     * One measure of each reach — individual, group and whole class — each with
+     * everything that could give it away: a name, a frequency, an indicator, a
+     * review date already past and a favourable follow-up.
+     */
+    private function measuresOfEveryReach(Enrollment $enrollment, Enrollment $colleague, bool $available, string $marker): void
+    {
+        $this->asTenant(function () use ($enrollment, $colleague, $available, $marker): void {
+            $reaches = [
+                'INDIVIDUAL' => [InterventionTargetType::Student, [$enrollment->id]],
+                'GRUPO' => [InterventionTargetType::Group, [$enrollment->id, $colleague->id]],
+                'TURMA' => [InterventionTargetType::SchoolClass, []],
+            ];
+
+            foreach ($reaches as $reach => [$target, $participants]) {
+                $measure = new Intervention;
+                $measure->forceFill([
+                    'class_id' => $enrollment->class_id,
+                    'enrollment_id' => $target === InterventionTargetType::Student ? $enrollment->id : null,
+                    'target_type' => $target,
+                    'intervention_type' => InterventionType::LearningReinforcement,
+                    'domain_relation' => InterventionDomainRelation::None,
+                    'title' => "{$marker}-{$reach}",
+                    'description_source' => InterventionDescriptionSource::Manual,
+                    'status' => InterventionStatus::InProgress,
+                    'started_on' => '2026-01-15',
+                    'review_on' => '2026-02-15',
+                    'frequency' => "{$marker}-FREQUENCIA-{$reach}",
+                    'tracking_indicator' => "{$marker}-INDICADOR-{$reach}",
+                    'available_for_reports' => $available,
+                    'include_in_report' => $available,
+                    'created_by' => $this->teacher->id,
+                ])->save();
+                $measure->participants()->sync($participants);
+                $measure->reviews()->create([
+                    'reviewed_on' => '2026-02-01',
+                    'effectiveness' => InterventionEffectiveness::Effective,
+                    'reviewed_by' => $this->teacher->id,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function printedProps(Enrollment $enrollment): array
+    {
+        return json_decode($this->propsJson($this->visitPrint($enrollment)->assertOk()), true);
+    }
+
+    /**
+     * NOT ONLY THE NAMES: the whole document has to be the one the student would
+     * get with no such measure at all — section list, totals, alerts, strengths,
+     * analytical reading and narrative included.
+     */
+    #[Test]
+    public function measures_not_available_for_reports_leave_no_trace_on_the_printed_document(): void
+    {
+        foreach (['base', 'pro'] as $plan) {
+            $this->givePlan($plan);
+            $enrollment = $this->enrollment($plan === 'base' ? 1 : 3);
+            $before = $this->printedProps($enrollment);
+
+            $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+            $after = $this->printedProps($enrollment);
+
+            $this->assertStringNotContainsString('EXCLUIDA', json_encode($after));
+
+            foreach (['document', 'interventions', 'factualAlerts', 'strengths', 'narrative', 'pro'] as $key) {
+                $this->assertSame($before[$key] ?? null, $after[$key] ?? null, "{$plan}: «{$key}» denuncia a medida excluída");
+            }
+
+            $this->asTenant(fn () => Intervention::query()->where('class_id', $enrollment->class_id)->get()->each->delete());
+        }
+    }
+
+    #[Test]
+    public function measures_available_for_reports_are_printed_and_counted_on_their_own(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $colleague = $this->enrollment(2);
+        $before = $this->printedProps($enrollment)['interventions'];
+
+        $this->measuresOfEveryReach($enrollment, $colleague, true, 'INCLUIDA');
+        $this->measuresOfEveryReach($enrollment, $colleague, false, 'EXCLUIDA');
+
+        $props = $this->printedProps($enrollment);
+        $titles = array_column($props['interventions']['rows'], 'title');
+
+        foreach (['INDIVIDUAL', 'GRUPO', 'TURMA'] as $reach) {
+            $this->assertContains("INCLUIDA-{$reach}", $titles);
+        }
+
+        $this->assertSame($before['total'] + 3, $props['interventions']['total']);
+        $this->assertSame($before['needing_review'] + 3, $props['interventions']['needing_review']);
+        $this->assertContains('strategies', array_column($props['document']['sections'], 'key'));
+        $this->assertStringNotContainsString('EXCLUIDA', json_encode($props));
+    }
+
+    /** The screen is the teacher's working view: it keeps showing everything. */
+    #[Test]
+    public function the_panel_still_shows_measures_not_available_for_reports(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), true, 'INCLUIDA');
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+
+        $titles = array_column(
+            json_decode($this->propsJson($this->visitPanel($enrollment)->assertOk()), true)['interventions']['rows'],
+            'title',
+        );
+
+        foreach (['INDIVIDUAL', 'GRUPO', 'TURMA'] as $reach) {
+            $this->assertContains("INCLUIDA-{$reach}", $titles);
+            $this->assertContains("EXCLUIDA-{$reach}", $titles);
+        }
     }
 }

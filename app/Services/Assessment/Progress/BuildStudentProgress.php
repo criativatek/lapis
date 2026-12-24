@@ -75,9 +75,12 @@ class BuildStudentProgress
 
     /**
      * @param  string|null  $reading  'accumulated' | 'period', or null for the canonical answer
+     * @param  bool  $forDocument  true when the payload leaves the screen (the printed ficha): only measures
+     *                             «Disponível para relatórios» are read, so every count and sentence
+     *                             derived from them afterwards is derived from those alone
      * @return array<string, mixed>
      */
-    public function for(SchoolClass $class, Enrollment $enrollment, ?string $reading = null): array
+    public function for(SchoolClass $class, Enrollment $enrollment, ?string $reading = null, bool $forDocument = false): array
     {
         // ONE PASS OVER THE CLASS, and both layers read from it. The
         // longitudinal model is needed here in its own right — the per-period
@@ -133,7 +136,7 @@ class BuildStudentProgress
             'sinceLast' => $this->sinceLast($line, $scopes, $reading, $periods),
             'classComparison' => $this->classComparison($statistics, $row, $reading),
             'records' => $this->records($class, $enrollment),
-            'interventions' => $this->interventions($class, $enrollment),
+            'interventions' => $this->interventions($class, $enrollment, $forDocument),
             // The recent avaliações themselves, including this student's own
             // result when the canonical calculation can resolve one, so the
             // timeline names both what was applied and what actually changed.
@@ -935,13 +938,16 @@ class BuildStudentProgress
      *
      * @return array<string, mixed>
      */
-    protected function interventions(SchoolClass $class, Enrollment $enrollment): array
+    protected function interventions(SchoolClass $class, Enrollment $enrollment, bool $forDocument = false): array
     {
         $interventions = Intervention::query()
             ->where('class_id', $class->getKey())
             // Individual, grupo (só participantes) ou turma — ver
             // MeasuresReachingEnrollment. Nunca «enrollment_id nulo = turma».
             ->forEnrollment((int) $enrollment->getKey())
+            // O ecrã é a vista de trabalho do professor e mostra tudo; o papel
+            // respeita a escolha dele, como os relatórios.
+            ->when($forDocument, fn ($query) => $query->where('available_for_reports', true))
             ->with(['domain', 'reviews', 'supportMeasures'])
             ->orderByDesc('started_on')
             ->orderByDesc('id')
