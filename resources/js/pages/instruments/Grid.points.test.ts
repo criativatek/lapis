@@ -386,4 +386,20 @@ describe('instruments/Grid — percentage by points', () => {
 
         expect(wrapper.text()).toContain(expected);
     });
+
+    it('names every cause when nobody is covered, including who had already left', () => {
+        const props = build({ applies: false, counted: null, possible: 0 }, []).props() as any;
+        const row = (id: number, joinedAfter: boolean) => ({ ...props.students[0], enrollment_id: id, name: `Aluno ${id}`, joined_after_instrument: joinedAfter });
+        const figure = (notAttending: boolean) => ({ applies: false, not_attending: notAttending, counted: null, possible: 0, groups: {} });
+        const wrapper = mount(Grid, {
+            props: {
+                ...props,
+                instrument: { ...props.instrument, applicable_count: 0 },
+                students: [row(1, false), row(2, true), row(3, false)],
+                points: { '1': figure(true), '2': figure(false), '3': figure(false) },
+            },
+        });
+
+        expect(wrapper.text()).toContain('não frequentavam a disciplina, ainda não estavam inscritos ou já tinham saído da turma');
+    });
 });

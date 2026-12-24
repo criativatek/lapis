@@ -14,6 +14,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Documents\Abbreviations;
 
@@ -396,12 +397,17 @@ class InstrumentGrid
         $cells = [];
         $sum = null;
         $marked = 0;
+        // Numa ausência integral o bónus não se aplica (B2): em branco, não está por avaliar.
+        $absent = InstrumentCompleteness::isFullAbsence(array_values(array_map(
+            fn (InstrumentItem $item): ResultState => ($scores[(int) $item->getKey()] ?? null)->result_state ?? ResultState::Pending,
+            array_filter($items, fn (InstrumentItem $item): bool => ! $item->is_bonus),
+        )));
 
         foreach ($items as $item) {
             $score = $scores[(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
 
-            if ($state !== ResultState::Pending) {
+            if ($state !== ResultState::Pending || ($absent && $item->is_bonus)) {
                 $marked++;
             }
 

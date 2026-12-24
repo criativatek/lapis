@@ -54,7 +54,7 @@ class InstrumentResultsContext implements ResultsContext
     /** @var list<array{id: int, name: string, weight_percent: string|null}>|null */
     private ?array $touchedDomains = null;
 
-    /** @var array<int, ObservationStatus>|null enrollment id => o que se diz numa ausência integral */
+    /** @var array<int, ObservationStatus>|null enrollment id => a falta, para quem faltou a tudo */
     private ?array $fullAbsences = null;
 
     public function __construct(private readonly Instrument $instrument)
@@ -336,15 +336,14 @@ class InstrumentResultsContext implements ResultsContext
 
     private function globalObservation(string $key, CalculationOutcome $outcome): Observation
     {
-        $excluded = $this->mergedExcluded($outcome->explanation['domains'] ?? []);
+        $allExcluded = $this->mergedExcluded($outcome->explanation['domains'] ?? []);
+        $excluded = $this->withoutBlankBonus($key, $allExcluded);
 
         if ($outcome->normalizedValue !== null) {
             return new Observation($key, ObservationStatus::Classified, $outcome->normalizedValue, $this->isPartial($excluded));
         }
 
-        [$status] = $this->deriveStatus($excluded);
-
-        return new Observation($key, $this->unlessFullAbsence($key, $status), null, false);
+        return new Observation($key, $this->statusFor($key, $allExcluded, $excluded), null, false);
     }
 
     private function domainObservation(string $key, CalculationOutcome $outcome, int $domainId): Observation
@@ -364,7 +363,8 @@ class InstrumentResultsContext implements ResultsContext
             return new Observation($key, ObservationStatus::OutOfScope, null, false);
         }
 
-        $excluded = $domainExplanation['excluded'] ?? [];
+        $allExcluded = $domainExplanation['excluded'] ?? [];
+        $excluded = $this->withoutBlankBonus($key, $allExcluded);
 
         if ($domainOutcome->normalizedValue !== null) {
             return new Observation(
@@ -377,23 +377,44 @@ class InstrumentResultsContext implements ResultsContext
             );
         }
 
-        [$status] = $this->deriveStatus($excluded);
-
-        return new Observation($key, $this->unlessFullAbsence($key, $status), null, false);
+        return new Observation($key, $this->statusFor($key, $allExcluded, $excluded), null, false);
     }
 
     /**
-     * Ausência integral (B2): o bónus não se aplica, por isso uma célula de bónus em branco não
-     * deixa o aluno «por classificar». Diz-se «Ausente», ou «Em revisão» se algum bónus o estiver.
-     * A grelha e os Resultados leem daqui.
+     * Ausência integral (B2): o bónus não se aplica, por isso uma célula de bónus em branco não está
+     * por avaliar — sai das exclusões ANTES de se derivar o estado e a marca de parcial. Cada domínio
+     * continua a dizer o que as suas outras questões dizem (dispensa, anulação, falta, revisão).
+     * Numa ausência integral nenhuma questão normal está por avaliar, por isso um «pending» só pode
+     * ser de um bónus.
+     *
+     * @param  list<array{item: string, reason: string}>  $excluded
+     * @return list<array{item: string, reason: string}>
      */
-    private function unlessFullAbsence(string $enrollmentId, ObservationStatus $status): ObservationStatus
+    private function withoutBlankBonus(string $enrollmentId, array $excluded): array
     {
-        if ($status !== ObservationStatus::Pending) {
-            return $status;
+        $blank = fn (array $item): bool => $item['reason'] === ResultState::Pending->value;
+
+        if (array_filter($excluded, $blank) === [] || ! isset($this->fullAbsences()[(int) $enrollmentId])) {
+            return $excluded;
         }
 
-        return $this->fullAbsences()[(int) $enrollmentId] ?? $status;
+        return array_values(array_filter($excluded, fn (array $item): bool => ! $blank($item)));
+    }
+
+    /**
+     * @param  list<array{item: string, reason: string}>  $allExcluded
+     * @param  list<array{item: string, reason: string}>  $excluded  o resultado de `withoutBlankBonus()`
+     */
+    private function statusFor(string $enrollmentId, array $allExcluded, array $excluded): ObservationStatus
+    {
+        // Um domínio que só tinha o bónus em branco: não há outra questão a dizer nada, diz-se a falta.
+        if ($excluded === [] && $allExcluded !== []) {
+            return $this->fullAbsences()[(int) $enrollmentId];
+        }
+
+        [$status] = $this->deriveStatus($excluded);
+
+        return $status;
     }
 
     /**
@@ -429,11 +450,9 @@ class InstrumentResultsContext implements ResultsContext
                 continue;
             }
 
-            $this->fullAbsences[(int) $enrollmentId] = match (true) {
-                $bonusItems->map($stateOf)->contains(ResultState::UnderReview) => ObservationStatus::UnderReview,
-                in_array(ResultState::Absent, $normalStates, true) => ObservationStatus::Absent,
-                default => ObservationStatus::AbsentJustified,
-            };
+            $this->fullAbsences[(int) $enrollmentId] = in_array(ResultState::Absent, $normalStates, true)
+                ? ObservationStatus::Absent
+                : ObservationStatus::AbsentJustified;
         }
 
         return $this->fullAbsences;

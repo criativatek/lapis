@@ -1988,7 +1988,16 @@ function nobodyCoveredReason(): string {
         return `${dated} e nenhum aluno da turma frequentava a disciplina nessa data, por isso não se aplica a ninguém. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
     }
 
-    return `${dated} e não se aplica a ninguém: nessa data, os alunos da turma não frequentavam a disciplina ou ainda não estavam inscritos. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+    // Mais do que uma causa: dizem-se as que há. Quem não entrou depois nem está sem frequentar, já tinha saído.
+    const uncovered = props.students.filter((student) => isNotCovered(student) && !isNotAttending(student));
+    const causes = [
+        'não frequentavam a disciplina',
+        ...(uncovered.some((student) => student.joined_after_instrument) ? ['ainda não estavam inscritos'] : []),
+        ...(uncovered.some((student) => !student.joined_after_instrument) ? ['já tinham saído da turma'] : []),
+    ];
+    const listed = `${causes.slice(0, -1).join(', ')}${causes.length > 1 ? ' ou ' : ''}${causes[causes.length - 1]}`;
+
+    return `${dated} e não se aplica a ninguém: nessa data, os alunos da turma ${listed}. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
 }
 
 const completeBlockedReason = computed<string | null>(() => {

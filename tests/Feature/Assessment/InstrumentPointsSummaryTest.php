@@ -14,8 +14,11 @@ use App\Models\SubjectParticipationReason;
 use App\Models\SubjectParticipationState;
 use App\Models\User;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\InstrumentCompleteness;
+use App\Services\Reporting\ClassDocuments\InstrumentGrid;
+use App\Services\Reporting\ClassDocuments\InstrumentGridOptions;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -265,6 +268,80 @@ class InstrumentPointsSummaryTest extends TestCase
 
             if ($absent && $engineGlobal === null) {
                 $this->assertContains($result['status'], ['absent', 'absent_justified', 'under_review']);
+            }
+        });
+    }
+
+    /**
+     * Domain A (Leitura): the normal question is exempt or annulled and there is a blank bonus.
+     * Domain B (Escrita): the student was absent. A says what A's own question says, not «Ausente».
+     *
+     * @return array<string, array{string}>
+     */
+    public static function otherDomainCases(): array
+    {
+        return ['exempt' => ['exempt'], 'annulled' => ['annulled']];
+    }
+
+    #[Test]
+    #[DataProvider('otherDomainCases')]
+    public function a_full_absence_does_not_turn_an_exempt_or_annulled_domain_into_absent(string $state): void
+    {
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($state): void {
+            [$instrument, $enrollmentId] = $this->buildInstrument('exclude_all', [[10, $state, null, false], [5, null, null, true], [10, 'absent', null, false]]);
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+            $reading = Domain::where('code', 'LEITURA')->firstOrFail()->id;
+            DB::table('profile_version_domains')->where('assessment_profile_version_id', $class->assessment_profile_version_id)
+                ->where('domain_id', $reading)->update(['weight_percent' => 50]);
+            ItemDomainAllocation::query()
+                ->whereIn('instrument_item_id', InstrumentItem::where('instrument_id', $instrument->id)->whereIn('code', ['Q1', 'Q2'])->pluck('id'))
+                ->update(['domain_id' => $reading]);
+
+            $student = app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id))['students'][$enrollmentId];
+
+            $this->assertSame('absent', $student['status']);
+            $this->assertNull($student['domains']['d'.$reading]['exact']);
+
+            Instrument::query()->whereKey($instrument->id)->update(['status' => 'completed']);
+            $dimensions = app(BuildResultsAnalysis::class)->forInstrument(Instrument::findOrFail($instrument->id), false);
+            $context = new InstrumentResultsContext(Instrument::findOrFail($instrument->id));
+            $observation = collect(collect($context->dimensions())->firstWhere('key', 'd'.$reading)['observations'])
+                ->firstWhere('key', (string) $enrollmentId);
+
+            $this->assertSame($state, $observation->status->value);
+            $this->assertNotEmpty($dimensions['students']);
+        });
+    }
+
+    /** With absences counted as zero the blank bonus of a full absence is not «por avaliar»: no partial mark. */
+    #[Test]
+    public function a_full_absence_with_a_blank_bonus_is_not_a_partial_assessment(): void
+    {
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function (): void {
+            $absent = [10, 'absent', null, false];
+            [$instrument, $enrollmentId] = $this->buildInstrument('zero_all', [$absent, $absent, [5, null, null, true]]);
+            Instrument::query()->whereKey($instrument->id)->update(['status' => 'completed']);
+
+            $results = app(BuildResultsAnalysis::class)->forInstrument(Instrument::findOrFail($instrument->id), false);
+            $student = collect($results['students'])->firstWhere('enrollment_id', $enrollmentId);
+            $this->assertFalse($student['global']['is_partial']);
+
+            $document = app(InstrumentGrid::class)->build(Instrument::findOrFail($instrument->id), InstrumentGridOptions::fromQuery([]));
+            $rows = collect($document['blocks'])->flatMap(fn (array $block): array => $block['rows'])
+                ->filter(fn (array $row): bool => $row['name'] === 'Carolina Nunes');
+
+            $this->assertNotEmpty($rows);
+
+            $this->assertEmpty(array_filter($document['notes'], fn (string $note): bool => str_contains($note, 'Avaliação parcial')));
+
+            foreach ($rows as $row) {
+                $this->assertEmpty(array_filter($row['cells'], fn (array $cell): bool => str_ends_with((string) $cell['text'], '*')));
             }
         });
     }
