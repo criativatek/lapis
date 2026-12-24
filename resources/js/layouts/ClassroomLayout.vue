@@ -28,7 +28,7 @@ const { notice, dismiss } = useProjectionNotice();
                 class="flex items-center gap-2 text-sm font-medium text-muted-foreground"
             >
                 <AppLogoIcon class="size-5" aria-hidden="true" />
-                LÁPISPRO
+                Lapispro
             </span>
             <Link
                 :href="dashboard()"
