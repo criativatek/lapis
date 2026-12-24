@@ -4,12 +4,14 @@ import {
     forgetProfileTasks,
     instrumentDraft,
     isInternalPath,
+    isReloadOfCurrentPage,
     pendingTask,
     PROFILE_TASK_TTL_MS,
     rememberPendingTask,
     saveInstrumentDraft,
     storageOwner,
     storedInstrumentDraft,
+    unsavedProfileWork,
 } from './profileRequirement';
 
 const OWNER = storageOwner({
@@ -25,7 +27,16 @@ const TASK = {
 };
 
 beforeEach(() => window.sessionStorage.clear());
-afterEach(() => vi.useRealTimers());
+afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+});
+
+function navigationEntry(type: string, name: string) {
+    return vi
+        .spyOn(performance, 'getEntriesByType')
+        .mockReturnValue([{ type, name }] as unknown as PerformanceEntryList);
+}
 
 describe('profileRequirement', () => {
     it('só aceita caminhos internos desta origem', () => {
@@ -165,5 +176,82 @@ describe('profileRequirement', () => {
         expect(
             destinationOf('Voltar a criar o elemento de avaliação de 7.º B'),
         ).toBe('a criar o elemento de avaliação de 7.º B');
+    });
+
+    it('recarregar ESTA página conta como recarregamento', () => {
+        window.history.replaceState(
+            {},
+            '',
+            '/classes/class-b/instruments/create',
+        );
+        navigationEntry('reload', window.location.href);
+
+        expect(isReloadOfCurrentPage()).toBe(true);
+    });
+
+    it('um «reload» do documento de outro URL não é o recarregamento desta página', () => {
+        // O F5 foi noutra página (a lista de perfis); depois, uma visita
+        // Inertia trouxe o formulário: não se recupera nada sozinho.
+        window.history.replaceState(
+            {},
+            '',
+            '/classes/class-b/instruments/create',
+        );
+        navigationEntry(
+            'reload',
+            `${window.location.origin}/assessment-profiles`,
+        );
+
+        expect(isReloadOfCurrentPage()).toBe(false);
+    });
+
+    it('a mesma página com outra query, ou uma navegação que não é «reload», também não', () => {
+        window.history.replaceState(
+            {},
+            '',
+            '/classes/class-b/instruments/create',
+        );
+        navigationEntry(
+            'reload',
+            `${window.location.origin}/classes/class-b/instruments/create?modo=detalhado`,
+        );
+        expect(isReloadOfCurrentPage()).toBe(false);
+
+        vi.restoreAllMocks();
+        navigationEntry('navigate', window.location.href);
+        expect(isReloadOfCurrentPage()).toBe(false);
+    });
+
+    it('G: o trabalho por guardar é a tarefa em espera ou um rascunho deste dono, e nunca o de outro', () => {
+        expect(unsavedProfileWork(OWNER)).toBeNull();
+
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, OWNER);
+        expect(unsavedProfileWork(OWNER)).toEqual({ class_label: '7.º B' });
+
+        // Outra organização do mesmo utilizador: não vê o rascunho, e ler
+        // não o apaga (continua do seu dono).
+        const otherOrganization = storageOwner({
+            user: { id: 7 },
+            organization: { ulid: 'org-b' },
+        });
+        expect(unsavedProfileWork(otherOrganization)).toBeNull();
+        expect(instrumentDraft('class-b', OWNER)).not.toBeNull();
+
+        window.sessionStorage.clear();
+        rememberPendingTask(TASK, OWNER);
+        expect(unsavedProfileWork(OWNER)).toEqual({ class_label: '7.º B' });
+    });
+
+    it('G: um rascunho expirado ou sem a turma conta como deve', () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 23, 9, 0));
+        saveInstrumentDraft('class-b', { title: 'Sem turma' }, OWNER);
+
+        expect(unsavedProfileWork(OWNER)).toEqual({ class_label: null });
+
+        vi.setSystemTime(
+            new Date(2026, 11, 23, 9, 0).getTime() + PROFILE_TASK_TTL_MS + 1,
+        );
+        expect(unsavedProfileWork(OWNER)).toBeNull();
     });
 });

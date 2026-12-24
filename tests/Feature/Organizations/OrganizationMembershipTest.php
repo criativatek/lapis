@@ -214,13 +214,13 @@ class OrganizationMembershipTest extends TestCase
     }
 
     /**
-     * Regression: a real production report. AECM's owner (Nelson) transferred
-     * responsibility to a member who had joined through the Fatia 3
-     * invitation flow (Joaquim) — the transfer itself succeeded (confirmed in
-     * the audit log), but the controller redirected the NOW-FORMER owner
-     * straight to `/team`, a page `OrganizationInvitationPolicy::viewAny`
-     * only grants its OWNER — which Nelson, one instant earlier, had just
-     * stopped being. The very next request 403'd with Laravel's raw
+     * Regression: a real production report. The owner of an institutional
+     * organization («Organização X») transferred responsibility to a member
+     * who had joined through the Fatia 3 invitation flow («o novo titular») —
+     * the transfer itself succeeded (confirmed in the audit log), but the
+     * controller redirected the NOW-FORMER owner straight to `/team`, a page
+     * `OrganizationInvitationPolicy::viewAny` only grants its OWNER — which
+     * the former owner, one instant earlier, had just stopped being. The very next request 403'd with Laravel's raw
      * "This action is unauthorized.", making a successful transfer look like
      * a failed one. This test reproduces the exact real path: invite →
      * accept → transfer, over real HTTP, and follows the redirect.
