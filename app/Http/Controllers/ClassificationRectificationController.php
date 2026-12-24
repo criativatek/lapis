@@ -64,6 +64,7 @@ class ClassificationRectificationController extends Controller
         Gate::authorize('viewRectifications', $organization);
 
         $classes = SchoolClass::query()
+            ->inSchool()
             ->with(['subject', 'academicYear.periods', 'teachers'])
             ->orderByDesc('academic_year_id')->orderBy('label')->orderBy('id')
             ->get();

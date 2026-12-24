@@ -42,7 +42,7 @@ final class ClassLessonsView
     {
         $schoolClasses = SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             // Só os grupos ATIVOS: oferecer um grupo arquivado como filtro
             // seria o mesmo beco que o resto da aplicação já recusa abrir. As
             // aulas dele continuam a aparecer em «todos».
@@ -98,7 +98,7 @@ final class ClassLessonsView
             }
         }
 
-        $schoolClass = SchoolClass::query()->where('ulid', $selected['ulid'])->firstOrFail();
+        $schoolClass = SchoolClass::query()->inSchool()->where('ulid', $selected['ulid'])->firstOrFail();
 
         /** @var array<int, string> $groupLabels todos os grupos da turma, arquivados incluídos */
         $groupLabels = ClassGroup::query()
