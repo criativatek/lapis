@@ -552,6 +552,21 @@ class BonusRuleTest extends TestCase
     }
 
     #[Test]
+    public function a_margem_nunca_fica_negativa_e_o_bonus_nunca_subtrai(): void
+    {
+        // Cotação baixada depois de lançar: 12 obtidos numa questão que agora vale 10. A margem
+        // seria −2; fica 0, e o bónus não aplica nada (nem tira): 12/10 = 120 %, como sem bónus.
+        $outcome = $this->calculate([
+            $this->item('Q1', '10', '12'),
+            $this->bonus('B', '3'),
+        ]);
+
+        $this->assertSame('120.000000', $this->domainValue($outcome, self::ESCRITA));
+        $this->assertSame('0.0000', $this->bonusOf($outcome, self::ESCRITA)['applied']);
+        $this->assertSame('applied', $this->bonusOf($outcome, self::ESCRITA)['status']);
+    }
+
+    #[Test]
     public function sem_bonus_nem_desconto_a_explicacao_e_o_valor_sao_os_da_v1_1(): void
     {
         // Propriedade: para composições aleatórias sem bónus, o valor é Σ obtido / Σ possível

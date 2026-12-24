@@ -436,6 +436,43 @@ class InstrumentGridValidationTest extends TestCase
     }
 
     #[Test]
+    public function a_cotacao_lowered_after_marking_is_printed_as_it_is_and_the_bonus_never_subtracts(): void
+    {
+        // A cotação de Q1 desce de 10 para 8 depois de lançados os 10 pontos: o resultado passa
+        // de 100 % (125 %) sem bónus nenhum, e nenhuma banda o alcança. O bónus de 2 já não tem
+        // margem e não tira nada (a margem nunca fica negativa, motor v1.2).
+        [$class, $a] = $this->scenario();
+        $instrument = $this->make($class, [
+            ['code' => 'Q1', 'label' => 'Q1', 'points_possible' => 10, 'domains' => [['domain_id' => $a->id, 'allocation_percent' => 100]]],
+            ['code' => 'B1', 'label' => 'Bónus', 'points_possible' => 2, 'is_bonus' => true, 'domains' => [['domain_id' => $a->id, 'allocation_percent' => 100]]],
+        ], ['total_points' => 10, 'allow_bonus' => true]);
+        $this->score($instrument, $class, [
+            1 => ['Q1' => [ResultState::Assessed, 10.0], 'B1' => [ResultState::Assessed, 2.0]],
+            2 => ['Q1' => [ResultState::Assessed, 8.0], 'B1' => [ResultState::Assessed, 0.0]],
+            3 => ['Q1' => [ResultState::Assessed, 7.0], 'B1' => [ResultState::Assessed, 0.0]],
+            4 => ['Q1' => [ResultState::Assessed, 6.0], 'B1' => [ResultState::Assessed, 0.0]],
+            5 => ['Q1' => [ResultState::Assessed, 4.0], 'B1' => [ResultState::Assessed, 1.0]],
+            6 => ['Q1' => [ResultState::Assessed, 5.0], 'B1' => [ResultState::Assessed, 0.0]],
+        ]);
+        $this->asTenant(fn () => $instrument->items()->where('code', 'Q1')->update(['points_possible' => 8]));
+        $this->conclude($instrument);
+
+        $document = $this->document($instrument, 'graficos=1');
+        $kinds = array_column($document['blocks'][0]['columns'], 'kind');
+
+        // 10/8 = 125 %, e não 10/8 − 2 nem (10 + 2)/8: o bónus fica fora, e nada se subtrai.
+        $this->assertSame('125,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
+
+        $chart = $document['charts']['distribution'];
+        $placed = array_sum(array_map(fn (array $bar): int => (int) explode(' · ', $bar['value_text'])[0], $chart['bars']));
+
+        $this->assertSame(6, $chart['n']);
+        $this->assertSame(5, $placed, 'the 125 % result is in no band of the scale');
+        $this->assertNotNull($chart['unplaced_note'], 'and the chart says so instead of adding up to less than the class');
+        $this->assertStringContainsString('1 resultado', (string) $chart['unplaced_note']);
+    }
+
+    #[Test]
     public function a_deduction_is_a_negative_mark_in_the_raw_score_and_has_no_bar_by_question(): void
     {
         [$class, $a] = $this->scenario();
