@@ -11,6 +11,8 @@ final readonly class ClassifiedRow
      * @param  bool  $unambiguousAssociation  Ficha pendente cujo número identifica UMA só ficha da instituição: pode
      *                                        entrar na confirmação coletiva. Entra na impressão digital, para que
      *                                        uma mudança de inequivocidade desde a pré-visualização seja recusada.
+     * @param  int|null  $sameRecordAsLine  Outra linha da lista aponta para a mesma ficha e é essa que a pode usar:
+     *                                      esta nunca a associa.
      */
     public function __construct(
         public int $lineNumber,
@@ -23,6 +25,7 @@ final readonly class ClassifiedRow
         public ?RowMatch $match = null,
         public array $warnings = [],
         public bool $unambiguousAssociation = false,
+        public ?int $sameRecordAsLine = null,
     ) {}
 
     public function needsDecision(): bool
@@ -50,6 +53,7 @@ final readonly class ClassifiedRow
             'match' => $this->match?->toArray(),
             'warnings' => $this->warnings,
             'unambiguous_association' => $this->unambiguousAssociation,
+            'same_record_as_line' => $this->sameRecordAsLine,
         ];
     }
 }

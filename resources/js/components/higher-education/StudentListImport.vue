@@ -41,6 +41,8 @@ type PreviewRow = {
     warnings: string[];
     /** Ficha pendente com UMA só ficha do mesmo número e nome: entra na confirmação coletiva. */
     unambiguous_association: boolean;
+    /** Outra linha aponta para a mesma ficha e é essa que a pode usar. */
+    same_record_as_line?: number | null;
 };
 
 type Preview = {
@@ -387,16 +389,27 @@ function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
             row?.unambiguous_association,
         ]);
     const changed = before.rows
-        .filter(
-            (row) =>
-                (decisions.value[row.line_number] ?? '') !== '' &&
-                state(row) !==
-                    state(
-                        after.rows.find(
-                            (next) => next.line_number === row.line_number,
-                        ),
-                    ),
-        )
+        .filter((row) => {
+            const chosen = decisions.value[row.line_number] ?? '';
+
+            if (chosen === '') {
+                return false;
+            }
+
+            const next = after.rows.find(
+                (candidate) => candidate.line_number === row.line_number,
+            );
+
+            // Também quando a escolha deixa de ser oferecida (outra linha ficou com a ficha, ou largou-a).
+            return (
+                state(row) !== state(next) ||
+                (next !== undefined &&
+                    decisionOptions(next).length > 0 &&
+                    !decisionOptions(next).some(
+                        (option) => option.value === chosen,
+                    ))
+            );
+        })
         .map((row) => row.line_number);
 
     if (changed.length > 0) {
@@ -680,6 +693,17 @@ function decisionOptions(
 
     if (row.category !== 'possible_duplicate') {
         return [];
+    }
+
+    // A ficha é de outra linha: aqui nunca se associa.
+    if (typeof row.same_record_as_line === 'number') {
+        return [
+            {
+                value: 'same',
+                label: `É o mesmo estudante da linha ${row.same_record_as_line}: não inscrever outra vez`,
+            },
+            { value: 'other', label: 'É outra pessoa: criar ficha nova' },
+        ];
     }
 
     return row.match?.source === 'record'

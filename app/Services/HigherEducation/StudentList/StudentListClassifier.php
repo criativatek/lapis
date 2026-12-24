@@ -13,7 +13,7 @@ use App\Services\HigherEducation\StudentList\Internal\ListEntry;
  *
  * Regras que nunca se quebram: só se associa a uma ficha quando o número E o
  * nome coincidem (e mesmo assim com confirmação); um conflito nunca cria
- * ficha; nenhuma linha desaparece.
+ * ficha; nenhuma linha desaparece; uma ficha é usada, no máximo, por uma linha.
  */
 final class StudentListClassifier
 {
@@ -50,6 +50,7 @@ final class StudentListClassifier
         foreach ($entries as $entry) {
             $rows[] = $this->classifyEntry($entry, $index, $decisions[$entry->lineNumber] ?? null);
         }
+        $rows = $this->oneLinePerRecord($rows);
 
         $counts = [];
         foreach (RowCategory::cases() as $category) {
@@ -113,6 +114,10 @@ final class StudentListClassifier
             ? $this->classifyNumbered($entry, $index)
             : $this->classifyUnnumbered($entry, $index);
 
+        if ($match?->isRecord() === true && in_array($category, [RowCategory::AssociationPending, RowCategory::Conflict], true)) {
+            $warnings = [...$this->sharedNumberWarnings($entry, $index, $category), ...$warnings];
+        }
+
         return new ClassifiedRow(
             $entry->lineNumber,
             $entry->name,
@@ -140,6 +145,113 @@ final class StudentListClassifier
         );
 
         return count($records) === 1;
+    }
+
+    /**
+     * O número da linha é de mais do que uma ficha: a docente tem de o saber, porque o ecrã só
+     * mostra uma e ainda não deixa escolher qual.
+     *
+     * @return list<string>
+     */
+    private function sharedNumberWarnings(ListEntry $entry, ClassificationIndex $index, RowCategory $category): array
+    {
+        $names = array_values(array_map(
+            static fn (KnownStudent $known): string => '«'.$known->match->name.'»',
+            array_filter($index->knownByNumber[$entry->numberKey] ?? [], static fn (KnownStudent $known): bool => $known->match->isRecord()),
+        ));
+        if (count($names) < 2) {
+            return [];
+        }
+
+        $warning = __('Há :count fichas com o número :number: :names.', ['count' => count($names), 'number' => $entry->number, 'names' => implode(', ', $names)]);
+        if ($category === RowCategory::AssociationPending) {
+            $warning .= ' '.__('A associação usa uma das que têm este nome; ainda não é possível escolher aqui qual.');
+        }
+
+        return [$warning];
+    }
+
+    /**
+     * Duas linhas podem apontar para a mesma ficha (número e nome numa, só o nome noutra). Só uma
+     * a pode usar: a que tem o mesmo número e nome; sem essa, a que a docente associou; sem essa,
+     * a primeira por decidir. Quem disse «outra pessoa» ou «é o mesmo» já não a disputa.
+     *
+     * @param  list<ClassifiedRow>  $rows
+     * @return list<ClassifiedRow>
+     */
+    private function oneLinePerRecord(array $rows): array
+    {
+        $groups = [];
+        foreach ($rows as $position => $row) {
+            $reference = $row->match?->isRecord() === true ? $row->match->reference : null;
+            if ($reference !== null && in_array($row->category, [RowCategory::AssociationPending, RowCategory::PossibleDuplicate], true)) {
+                $groups[$reference][$position] = $row;
+            }
+        }
+
+        foreach ($groups as $group) {
+            $owner = count($group) > 1 ? $this->recordOwner($group) : null;
+            if ($owner === null) {
+                continue;
+            }
+
+            foreach ($group as $position => $row) {
+                $rows[$position] = $row === $owner
+                    ? $this->asOwner($row, array_values(array_map(
+                        static fn (ClassifiedRow $other): int => $other->lineNumber,
+                        array_filter($group, static fn (ClassifiedRow $other): bool => $other !== $owner),
+                    )))
+                    : $this->asSecondary($row, $owner);
+            }
+        }
+
+        return array_values($rows);
+    }
+
+    /** @param  array<int, ClassifiedRow>  $group */
+    private function recordOwner(array $group): ?ClassifiedRow
+    {
+        foreach ($group as $row) {
+            if ($row->category === RowCategory::AssociationPending) {
+                return $row;
+            }
+        }
+        foreach ([EnrollmentAction::AssociateExisting, EnrollmentAction::PendingDecision] as $action) {
+            foreach ($group as $row) {
+                if ($row->action === $action) {
+                    return $row;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /** @param  list<int>  $others */
+    private function asOwner(ClassifiedRow $row, array $others): ClassifiedRow
+    {
+        $warning = count($others) === 1
+            ? __('A linha :lines aponta para a mesma ficha: só esta linha a pode usar.', ['lines' => $others[0]])
+            : __('As linhas :lines apontam para a mesma ficha: só esta linha a pode usar.', ['lines' => implode(', ', $others)]);
+
+        return new ClassifiedRow(
+            $row->lineNumber, $row->name, $row->number, $row->category, $row->reason, $row->action,
+            $row->relatedLines, $row->match, [...$row->warnings, $warning], $row->unambiguousAssociation,
+        );
+    }
+
+    private function asSecondary(ClassifiedRow $row, ClassifiedRow $owner): ClassifiedRow
+    {
+        $reason = __('Possível repetição da linha :line: as duas apontam para a ficha «:name», que só a linha :line pode usar. Indique se é o mesmo estudante ou outra pessoa.', ['line' => $owner->lineNumber, 'name' => (string) $row->match?->name]);
+        if ($owner->category !== RowCategory::AssociationPending) {
+            $reason .= ' '.__('Se a ficha for desta linha, indique primeiro na linha :line que é outra pessoa.', ['line' => $owner->lineNumber]);
+        }
+
+        return new ClassifiedRow(
+            $row->lineNumber, $row->name, $row->number, $row->category, $reason,
+            $row->action === EnrollmentAction::AssociateExisting ? EnrollmentAction::PendingDecision : $row->action,
+            [$owner->lineNumber], $row->match, $row->warnings, false, $owner->lineNumber,
+        );
     }
 
     /** @return array{0: RowCategory, 1: string, 2: list<int>, 3: RowMatch|null} */
