@@ -25,6 +25,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.6] — 2026-12-24
+
+> **Elemento de avaliação sem perfil: o rascunho fica protegido até guardar (#418).** Só interface; sem migrações.
+
+### Corrigido
+- Ao sair para criar o perfil em falta, o que o professor escreveu fica guardado e é oferecido no regresso.
+- **Recuperar** um rascunho com texto já escrito no ecrã pede confirmação («Manter o que escrevi» ou «Recuperar e
+  substituir»). Com o formulário em branco, recupera sem perguntar.
+- A recuperação automática só acontece no regresso da tarefa em espera desta turma ou num recarregamento real da
+  mesma página; nos outros casos o rascunho é só oferecido.
+- Rascunhos sem data ou com mais de 24 horas são apagados. Depois de o rascunho ser esquecido, deixam de se gravar
+  rascunhos em segundo plano até haver um gesto do professor. O rascunho nunca é gravado na chave de outra turma.
+- O rascunho é guardado no navegador por utilizador e organização, e expira em 24 horas.
+
 ## [0.332.5] — 2026-12-24
 
 > **Leveza: estados vazios com o passo seguinte e erros com solução (#419).** Só interface; sem migrações.
