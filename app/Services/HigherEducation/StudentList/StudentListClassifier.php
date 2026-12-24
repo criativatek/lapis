@@ -132,17 +132,31 @@ final class StudentListClassifier
             $warnings = [...$this->sharedNumberWarnings($entry, $index, $category), ...$warnings];
         }
 
+        $action = $this->resolveAction($category, $match, $decision);
+
+        // Sem escolha explícita não se cria uma ficha que pode repetir a de quem o docente não pode usar.
+        $requiresNewRecordChoice = $numberIsAlsoUnavailable && $action === EnrollmentAction::CreateStudent
+            && in_array($category, [RowCategory::New, RowCategory::HomonymNew], true);
+        if ($requiresNewRecordChoice) {
+            $reason .= ' '.__('Para criar a ficha nova, escolha-o nesta linha; por decidir, não é inscrito.');
+            if ($decision?->isOtherPerson !== true || $decision->isAmbiguous()) {
+                $action = EnrollmentAction::PendingDecision;
+            }
+        }
+
         return new ClassifiedRow(
             $entry->lineNumber,
             $entry->name,
             $number,
             $category,
             $reason,
-            $this->resolveAction($category, $match, $decision),
+            $action,
             $related,
             $match,
             $warnings,
-            $category === RowCategory::AssociationPending && ! $numberIsAlsoUnavailable && $this->isTheOnlyRecordWithThisNumber($entry, $index),
+            // Uma ficha que o docente não pode usar nunca se associa: não torna ambíguas as que pode.
+            $category === RowCategory::AssociationPending && $this->isTheOnlyRecordWithThisNumber($entry, $index),
+            requiresNewRecordChoice: $requiresNewRecordChoice,
         );
     }
 

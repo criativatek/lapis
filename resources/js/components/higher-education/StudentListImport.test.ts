@@ -801,6 +801,50 @@ describe('StudentListImport', () => {
         );
     });
 
+    it('never creates by default a line whose number belongs to a record that cannot be used', async () => {
+        const flagged = (action: string) =>
+            preview({
+                rows: [
+                    row({
+                        action,
+                        warnings: ['Existe outra ficha com o número A001.'],
+                        requires_new_record_choice: true,
+                    }),
+                ],
+                to_enroll_count: action === 'create_student' ? 1 : 0,
+                pending_decision_count: action === 'create_student' ? 0 : 1,
+            });
+        fetchMock
+            .mockResolvedValueOnce(response(200, flagged('pending_decision')))
+            .mockResolvedValueOnce(response(200, flagged('create_student')));
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+        await paste(wrapper);
+
+        const radios = wrapper.findAll('input[type="radio"]');
+        expect(radios).toHaveLength(1);
+        expect((radios[0].element as HTMLInputElement).checked).toBe(false);
+        expect(wrapper.text()).toContain('Criar ficha nova e inscrever');
+        expect(
+            wrapper
+                .find('[data-test="student-list-confirm"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+        expect(
+            wrapper.find('[data-test="student-list-associate-all"]').exists(),
+        ).toBe(false);
+
+        await radios[0].trigger('change');
+        await flushPromises();
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body).decisions).toEqual({
+            '2': { is_other_person: true },
+        });
+        expect(wrapper.find('[data-test="student-list-confirm"]').text()).toBe(
+            'Inscrever 1',
+        );
+    });
+
     it('re-previews with the teacher decision on a possible duplicate', async () => {
         const duplicate = row({
             category: 'possible_duplicate',

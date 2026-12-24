@@ -45,6 +45,8 @@ type PreviewRow = {
     same_record_as_line?: number | null;
     /** A outra linha cria ficha nova: a ficha existente continua livre para esta. */
     may_use_record?: boolean;
+    /** Há uma ficha com este número que não se pode usar: a ficha nova pede escolha explícita. */
+    requires_new_record_choice?: boolean;
 };
 
 type Preview = {
@@ -751,6 +753,10 @@ function decisionOptions(
                 label: 'É a mesma pessoa: usar a ficha existente',
             },
         ];
+    }
+
+    if (row.requires_new_record_choice === true) {
+        return [{ value: 'other', label: 'Criar ficha nova e inscrever' }];
     }
 
     if (row.category !== 'possible_duplicate') {

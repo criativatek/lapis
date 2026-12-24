@@ -276,11 +276,15 @@ class HigherEducationStudentListImportTest extends TestCase
         $preview = $this->preview("Número\tNome\nM001\tMaria Noutra Instituição", [], $otherInstitution)->assertOk();
         $preview->assertJsonPath('rows.0.category', 'new')->assertJsonPath('rows.0.action', 'create_student');
 
-        // Ficha da escola com os mesmos dados: também nunca aparece.
+        // Ficha da escola com os mesmos dados, num ano com o MESMO nome de instituição: também nunca aparece.
         $school = $this->makeClass($this->heOrganization, 'Turma Escolar Fictícia', [$this->heTeacher->id => 'owner']);
-        $this->enrolled($this->heOrganization, $school, 'Silvia Escolar');
-        $this->inTenant($this->heOrganization, fn () => StudentIdentity::query()->where('display_name_index', '!=', null)->get());
-        $this->preview("Número\tNome\nS001\tSilvia Escolar")->assertOk()->assertJsonPath('rows.0.category', 'new');
+        $student = $this->enrolled($this->heOrganization, $school, 'Silvia Escolar');
+        $this->inTenant($this->heOrganization, function () use ($school, $student): void {
+            $school->academicYear->update(['institution_name' => 'Instituição Fictícia']);
+            $student->identity->update(['school_number' => 'S001']);
+        });
+        $this->preview("Número\tNome\nS001\tSilvia Escolar")->assertOk()->assertJsonPath('rows.0.category', 'new')
+            ->assertJsonPath('rows.0.action', 'create_student')->assertJsonPath('rows.0.warnings', []);
     }
 
     #[Test]
@@ -525,7 +529,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $text = "Número\tNome\nF001\tAna Reservada\n\tAna Reservada";
 
         $preview = $this->preview($text, ['decisions' => [2 => ['confirm_association' => true]]])->assertOk();
-        $preview->assertJsonPath('rows.0.category', 'new')->assertJsonPath('rows.0.action', 'create_student')->assertJsonPath('rows.0.match', null)
+        $preview->assertJsonPath('rows.0.category', 'new')->assertJsonPath('rows.0.action', 'pending_decision')->assertJsonPath('rows.0.match', null)
             ->assertJsonPath('rows.0.warnings.0', 'Existe outra ficha com o número F001.')
             ->assertJsonPath('rows.1.match', null);
         $this->assertStringNotContainsString('Há outra ficha', $preview->json('rows.1.reason'));
@@ -565,12 +569,68 @@ class HigherEducationStudentListImportTest extends TestCase
 
         $text = "Número\tNome\nM001\tMaria Sonda";
         $preview = $this->preview($text)->assertOk();
-        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.unambiguous_association', false)
+        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.unambiguous_association', true)
             ->assertJsonPath('rows.0.warnings', ['Existe outra ficha com o número M001.']);
 
         $stale = $this->confirm($text, str_repeat('a', 64))->assertStatus(409);
         $this->assertSame(['Existe outra ficha com o número M001.'], $stale->json('preview.rows.0.warnings'));
         $this->assertStringNotContainsString('Reservada', (string) $stale->getContent());
+    }
+
+    /** A observada não é utilizável: não tira da confirmação coletiva a ficha própria; sozinha, não entra. */
+    #[Test]
+    public function observed_records_do_not_take_own_records_out_of_the_collective_confirmation(): void
+    {
+        $this->higherUnit(0);
+        $owned = $this->secondUnit('Instituição Fictícia');
+        $this->heAct()->post("/superior/unidades/{$owned}/estudantes", ['name' => 'Ana Própria', 'number' => 'F001'])->assertSessionHasNoErrors();
+        $observed = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Ana Própria', 'number' => 'F001'])->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Rui Observado', 'number' => 'F002'])->assertSessionHasNoErrors();
+        $this->observeOnly($observed);
+
+        $this->preview("Número\tNome\nF001\tAna Própria\nF002\tRui Observado")->assertOk()
+            ->assertJsonPath('rows.0.unambiguous_association', true)->assertJsonPath('rows.0.warnings', ['Existe outra ficha com o número F001.'])
+            ->assertJsonPath('rows.1.unambiguous_association', false)->assertJsonPath('rows.1.action', 'pending_decision');
+    }
+
+    /** Uma linha cujo número é de uma ficha só observada não cria ficha sem escolha, com o mesmo nome ou outro. */
+    #[Test]
+    public function a_new_record_over_an_observed_number_needs_an_explicit_choice(): void
+    {
+        $this->higherUnit(0);
+        $observed = $this->secondUnit('Instituição Fictícia');
+        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Rui Observado', 'number' => 'F002'])->assertSessionHasNoErrors();
+        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Eva Observada', 'number' => 'F003'])->assertSessionHasNoErrors();
+        $this->observeOnly($observed);
+        $text = "Número\tNome\nF002\tRui Observado\nF003\tOutro Nome\nF004\tSem Aviso";
+
+        $preview = $this->preview($text)->assertOk();
+        $preview->assertJsonPath('rows.0.action', 'pending_decision')->assertJsonPath('rows.0.requires_new_record_choice', true)
+            ->assertJsonPath('rows.1.action', 'pending_decision')->assertJsonPath('rows.1.requires_new_record_choice', true)
+            ->assertJsonPath('rows.2.action', 'create_student')->assertJsonPath('rows.2.requires_new_record_choice', false)
+            ->assertJsonPath('to_enroll_count', 1)->assertJsonPath('pending_decision_count', 2);
+
+        $decisions = ['decisions' => [3 => ['is_other_person' => true]]];
+        $decided = $this->preview($text, $decisions)->assertOk()->assertJsonPath('rows.1.action', 'create_student')->assertJsonPath('rows.0.action', 'pending_decision');
+        $this->confirm($text, $decided->json('fingerprint'), null, $decisions)->assertOk()->assertJsonPath('created', 2)->assertJsonPath('associated', 0);
+    }
+
+    /** O aviso não entra na impressão, mas a ação sim: a ficha observada criada entretanto recusa a confirmação. */
+    #[Test]
+    public function an_observed_record_created_after_the_preview_stops_the_silent_creation(): void
+    {
+        $this->higherUnit(0);
+        $observed = $this->secondUnit('Instituição Fictícia');
+        $text = "Número\tNome\nF002\tRui Tardio";
+        $fingerprint = $this->preview($text)->assertOk()->assertJsonPath('rows.0.action', 'create_student')->json('fingerprint');
+
+        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Rui Tardio', 'number' => 'F002'])->assertSessionHasNoErrors();
+        $this->observeOnly($observed);
+        $before = $this->counts();
+
+        $this->confirm($text, $fingerprint)->assertStatus(409)->assertJsonPath('preview.rows.0.action', 'pending_decision');
+        $this->assertSame($before, $this->counts());
     }
 
     #[Test]

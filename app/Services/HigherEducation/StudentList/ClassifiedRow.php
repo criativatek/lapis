@@ -15,6 +15,8 @@ final readonly class ClassifiedRow
      *                                      esta pode declarar-se «o mesmo» dessa linha.
      * @param  bool  $mayUseRecord  Só com `$sameRecordAsLine`: a outra linha cria ficha nova, por isso a ficha
      *                              existente continua livre para esta.
+     * @param  bool  $requiresNewRecordChoice  Há uma ficha com este número que o docente não pode usar: a ficha nova
+     *                                         só se cria com escolha explícita.
      */
     public function __construct(
         public int $lineNumber,
@@ -29,6 +31,7 @@ final readonly class ClassifiedRow
         public bool $unambiguousAssociation = false,
         public ?int $sameRecordAsLine = null,
         public bool $mayUseRecord = false,
+        public bool $requiresNewRecordChoice = false,
     ) {}
 
     public function needsDecision(): bool
@@ -58,6 +61,7 @@ final readonly class ClassifiedRow
             'unambiguous_association' => $this->unambiguousAssociation,
             'same_record_as_line' => $this->sameRecordAsLine,
             'may_use_record' => $this->mayUseRecord,
+            'requires_new_record_choice' => $this->requiresNewRecordChoice,
         ];
     }
 }
