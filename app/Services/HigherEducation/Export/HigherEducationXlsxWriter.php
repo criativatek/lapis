@@ -60,12 +60,7 @@ class HigherEducationXlsxWriter
         $spreadsheet->removeSheetByIndex(0);
 
         $titles = [];
-
-        foreach ($units as $unit) {
-            $sheet = $spreadsheet->createSheet();
-            $sheet->setTitle($this->sheetTitle($unit, $titles));
-            $this->writeUnit($sheet, $unit, $generatedAt);
-        }
+        $this->appendUnits($spreadsheet, $units, $generatedAt, $titles);
 
         if ($units === []) {
             $sheet = $spreadsheet->createSheet();
@@ -77,6 +72,25 @@ class HigherEducationXlsxWriter
         $spreadsheet->setActiveSheetIndex(0);
 
         return $this->render($spreadsheet);
+    }
+
+    /**
+     * Acrescenta a um livro já aberto uma folha por unidade — a mesma folha do `write()`, célula
+     * a célula. É o que a exportação pessoal («Exportar os meus dados») usa para levar a pauta
+     * do Ensino Superior no seu `Exportacao-Lapispro.xlsx`, sem um segundo gerador que pudesse
+     * divergir deste.
+     *
+     * @param  list<array<string, mixed>>  $units  as props de cada unidade (`propsFor`), pela ordem das folhas
+     * @param  array<string, true>  $taken  os títulos já usados no livro, em minúsculas; atualizado
+     * @param  string  $prefix  antes do título de cada folha (por exemplo «ES »), para a distinguir das do livro
+     */
+    public function appendUnits(Spreadsheet $spreadsheet, array $units, DateTimeInterface $generatedAt, array &$taken, string $prefix = ''): void
+    {
+        foreach ($units as $unit) {
+            $sheet = $spreadsheet->createSheet();
+            $sheet->setTitle($this->sheetTitle($unit, $taken, $prefix));
+            $this->writeUnit($sheet, $unit, $generatedAt);
+        }
     }
 
     public function contentType(): string
@@ -406,12 +420,14 @@ class HigherEducationXlsxWriter
      * @param  array<string, mixed>  $unit
      * @param  array<string, true>  $taken
      */
-    private function sheetTitle(array $unit, array &$taken): string
+    private function sheetTitle(array $unit, array &$taken, string $prefix = ''): string
     {
         /** @var array<string, mixed> $identity */
         $identity = $unit['unit'];
         $base = trim((string) preg_replace('/[\[\]\:\*\?\/\\\\]/u', ' ', ($identity['code'] ?: $identity['name']).' '.$identity['label']));
-        $base = mb_substr($base === '' ? 'Unidade' : $base, 0, 28);
+        // O Excel aceita 31 caracteres num título: o prefixo conta, e o sufixo « 2» também.
+        $room = 28 - mb_strlen($prefix);
+        $base = $prefix.mb_substr($base === '' ? 'Unidade' : $base, 0, $room);
         $title = $base;
         $suffix = 2;
 

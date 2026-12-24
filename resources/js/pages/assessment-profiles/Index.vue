@@ -5,6 +5,7 @@ import {
     ArchiveRestore,
     CalendarCheck,
     CheckCircle2,
+    ClipboardCheck,
     Copy,
     Eye,
     History,
@@ -53,6 +54,28 @@ const page = usePage();
 const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
 );
+
+/**
+ * A dica só aparece quando o servidor diz a causa por um código estável
+ * (`activation_code`) e há um passo concreto em «Editar». Nos outros casos
+ * fica só a mensagem do servidor, que já traz a causa.
+ */
+const activationHints = new Map<string, string>([
+    [
+        'no_domains',
+        'Pode abrir o perfil em «Editar» e acrescentar pelo menos um domínio.',
+    ],
+    [
+        'weights_must_total_100',
+        'Pode abrir o perfil em «Editar» e acertar as ponderações dos domínios até somarem 100%.',
+    ],
+]);
+
+const activationHint = computed(() => {
+    const code = errors.value.activation_code;
+
+    return code === undefined ? null : (activationHints.get(code) ?? null);
+});
 
 const activeProfiles = computed(() =>
     props.profiles.filter((profile) => !profile.archived),
@@ -133,7 +156,8 @@ function destroy(profile: Profile): void {
                 title="Perfis de Avaliação"
                 description="Como cada disciplina e ano são avaliados."
             />
-            <Button v-if="canManage" as-child>
+            <!-- Sem perfis, a ação principal vive no vazio: uma só cor forte. -->
+            <Button v-if="canManage && profiles.length > 0" as-child>
                 <Link href="/assessment-profiles/create"
                     ><Plus class="size-4" /> Novo perfil</Link
                 >
@@ -142,12 +166,19 @@ function destroy(profile: Profile): void {
 
         <EmptyState
             v-if="profiles.length === 0"
-            title="Ainda não tem perfis de avaliação. Crie o primeiro para definir domínios e ponderações."
+            title="Ainda não criou nenhum perfil de avaliação."
+            :description="
+                canManage
+                    ? 'Os perfis definem os domínios e as ponderações usados nas turmas.'
+                    : 'Os perfis definem os domínios e as ponderações usados nas turmas. São criados por quem gere a organização.'
+            "
+            :icon="ClipboardCheck"
+            data-test="profiles-empty"
         >
             <template v-if="canManage" #action>
-                <Button as-child>
+                <Button as-child class="min-h-11 md:min-h-9">
                     <Link href="/assessment-profiles/create"
-                        ><Plus class="size-4" /> Criar o primeiro perfil</Link
+                        ><Plus class="size-4" /> Criar perfil</Link
                     >
                 </Button>
             </template>
@@ -169,7 +200,31 @@ function destroy(profile: Profile): void {
             </Button>
         </div>
 
-        <InputError :message="errors.archive" />
+        <!-- «activation» traz a causa dada pelo servidor; a dica só se
+             acrescenta quando o código diz que o passo está em «Editar». -->
+        <div
+            v-if="errors.activation"
+            class="space-y-1"
+            data-test="activation-error"
+        >
+            <InputError :message="errors.activation" />
+            <p
+                v-if="activationHint"
+                class="text-sm text-muted-foreground"
+                data-test="activation-hint"
+            >
+                {{ activationHint }}
+            </p>
+        </div>
+        <div
+            v-if="errors.archive"
+            class="space-y-1"
+            data-test="archive-error"
+        >
+            <InputError :message="errors.archive" />
+            <!-- Serve ao arquivar e ao recuperar: só o que é verdade em ambos. -->
+            <p class="text-sm text-muted-foreground">Nada foi alterado.</p>
+        </div>
 
         <ul
             v-if="activeProfiles.length > 0"
