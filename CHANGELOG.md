@@ -37,7 +37,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   mesma página; nos outros casos o rascunho é só oferecido.
 - Rascunhos sem data ou com mais de 24 horas são apagados. Depois de o rascunho ser esquecido, deixam de se gravar
   rascunhos em segundo plano até haver um gesto do professor. O rascunho nunca é gravado na chave de outra turma.
-- O rascunho guarda só os campos do elemento de avaliação, sem dados de alunos, e é por utilizador e organização.
+- O rascunho é guardado no navegador por utilizador e organização, e expira em 24 horas.
 
 ## [0.332.5] — 2026-12-24
 
