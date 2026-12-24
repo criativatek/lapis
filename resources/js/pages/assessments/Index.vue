@@ -74,6 +74,34 @@ const canImportGrids = computed(() => usePage().props.modules.includes('correcti
 
 const hasActiveFilters = () => props.filters.status !== null || props.filters.purpose !== null || props.filters.period !== null || (props.filters.class ?? null) !== null;
 
+// Presentation only, as above: classes.create is gated by `module:` on the server.
+const canCreateClass = computed(() => usePage().props.modules.includes('classes'));
+
+// Limpar os filtros mantém «todos os anos» quando foi uma escolha expressa.
+const clearFiltersUrl = computed(() => (props.yearFilter?.showingAll && props.yearFilter.label ? '/assessments?ano=todos' : '/assessments'));
+
+const emptyTitle = computed(() => {
+    if (hasActiveFilters()) {
+        return 'Nenhuma grelha corresponde aos filtros escolhidos.';
+    }
+
+    return canShowAllYears.value && props.yearFilter?.label
+        ? `Ainda não tem grelhas de correção em ${props.yearFilter.label}.`
+        : 'Ainda não tem grelhas de correção.';
+});
+
+const emptyDescription = computed(() => {
+    if (hasActiveFilters()) {
+        return 'Pode alterar ou limpar os filtros para voltar a ver todas as grelhas.';
+    }
+
+    if (props.classOptions.length === 0) {
+        return 'Cada grelha nasce de um elemento de avaliação de uma turma. O primeiro passo é criar a turma.';
+    }
+
+    return 'Cada grelha nasce de um elemento de avaliação de uma turma. Pode usar «Nova grelha», acima, e escolher a turma.';
+});
+
 function applyFilter(key: 'status' | 'purpose' | 'period', value: string): void {
     const query: Record<string, string> = {};
 
@@ -264,17 +292,26 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
             </label>
         </div>
 
+        <!-- O vazio diz porquê e dá o passo seguinte: com filtros, limpá-los;
+             sem turmas, criar uma; com turmas, a mesma «Nova grelha» do topo. -->
         <EmptyState
             v-if="assessments.length === 0"
-            :title="
-                hasActiveFilters()
-                    ? 'Nenhuma grelha corresponde aos filtros escolhidos.'
-                    : canShowAllYears && yearFilter?.label
-                      ? `Ainda não tem grelhas de correção em ${yearFilter.label} — crie um elemento de avaliação a partir de uma turma.`
-                      : 'Ainda não tem grelhas de correção — crie um elemento de avaliação a partir de uma turma.'
-            "
+            :title="emptyTitle"
+            :description="emptyDescription"
             :icon="PenLine"
-        />
+            data-test="assessments-empty"
+        >
+            <template v-if="hasActiveFilters()" #action>
+                <Button as-child variant="outline" class="min-h-11 md:min-h-9">
+                    <Link :href="clearFiltersUrl" data-test="clear-filters">Limpar filtros</Link>
+                </Button>
+            </template>
+            <template v-else-if="classOptions.length === 0 && canCreateClass" #action>
+                <Button as-child class="min-h-11 md:min-h-9">
+                    <Link href="/classes/create" data-test="create-class"><Plus class="size-4" /> Criar turma</Link>
+                </Button>
+            </template>
+        </EmptyState>
 
         <TableShell v-else>
             <template #head>
@@ -286,7 +323,7 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                         <th class="px-4 py-2.5 font-medium">Período</th>
                         <th class="px-4 py-2.5 font-medium">Estado</th>
                         <th class="px-4 py-2.5 font-medium">Progresso</th>
-                        <th class="px-4 py-2.5 font-medium"></th>
+                        <th class="px-4 py-2.5 font-medium"><span class="sr-only">Ação</span></th>
                 </tr>
             </template>
             <template #body>
@@ -318,7 +355,7 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                             </div>
                         </td>
                         <td class="px-4 py-3 text-right">
-                            <Link v-if="assessment.action_label" :href="assessment.status === 'draft' ? `/instruments/${assessment.ulid}/edit` : `/assessments/${assessment.ulid}`" class="text-sm font-medium text-primary hover:underline">{{ assessment.action_label }}</Link>
+                            <Link v-if="assessment.action_label" :href="assessment.status === 'draft' ? `/instruments/${assessment.ulid}/edit` : `/assessments/${assessment.ulid}`" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline md:min-h-0">{{ assessment.action_label }}</Link>
                             <span v-else class="text-xs text-muted-foreground">Rascunho</span>
                         </td>
                     </tr>
