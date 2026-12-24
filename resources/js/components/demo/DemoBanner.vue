@@ -31,7 +31,7 @@ defineProps<{
             </div>
             <Link
                 href="/dashboard"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-sky-400 bg-white px-3 text-sm font-medium text-sky-950 hover:bg-sky-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary dark:bg-transparent dark:text-sky-100"
+                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-sky-400 bg-white px-3 text-sm font-medium text-sky-950 hover:bg-sky-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none dark:bg-transparent dark:text-sky-100"
                 data-testid="demo-exit"
             >
                 <LogOut class="size-4" aria-hidden="true" />
@@ -42,7 +42,7 @@ defineProps<{
             <Link
                 :href="demoHref('pauta', variationKey)"
                 :aria-current="current === 'pauta' ? 'page' : undefined"
-                class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 :class="current === 'pauta' ? 'bg-primary text-primary-foreground' : 'text-sky-950 underline-offset-4 hover:underline dark:text-sky-100'"
             >
                 Pauta
@@ -50,7 +50,7 @@ defineProps<{
             <Link
                 :href="demoHref('dominios', variationKey)"
                 :aria-current="current === 'dominios' ? 'page' : undefined"
-                class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 :class="current === 'dominios' ? 'bg-primary text-primary-foreground' : 'text-sky-950 underline-offset-4 hover:underline dark:text-sky-100'"
             >
                 Resultados por domínio
