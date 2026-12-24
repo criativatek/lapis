@@ -403,7 +403,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await triggers(wrapper)[1].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Adicionar comentário (Alt+A numa célula da linha)');
+        expect(document.body.textContent).toContain('Adicionar observação (Alt+A numa célula da linha)');
         wrapper.unmount();
     });
 
