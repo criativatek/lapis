@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.3] — 2026-12-24
+
+> **Total das ponderações e contraste dos erros de validação (#440).** Sem migrações. A regra de validação das
+> ponderações (100, com tolerância de 0,0001) não muda.
+
+### Corrigido
+- Ao tornar disponível um perfil cujas ponderações não somam 100, a mensagem dizia «Total atual: 8 %» quando o total
+  era 80 %. Acontecia quando a base de dados devolvia a soma sem casas decimais.
+- As mensagens de erro de validação passam a vermelho mais escuro no tema claro. O contraste no fundo de papel passa
+  de 4,49:1 para 6,05:1 (WCAG 2.2 AA). O tema escuro não muda.
+
 ## [0.333.2] — 2026-12-24
 
 > **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
