@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.4] — 2026-12-24
+
+> **Leveza: seguimentos da 0.332.5 (#439).** Só textos e interface, sem migrações e sem mudar regras de avaliação.
+
+### Alterado
+- **Grelhas de correção sem turmas para escolher:** a frase passa a dizer a causa certa. Pode ser que as turmas sejam
+  de outro ano letivo, que só acompanhe turmas como observador, ou que o plano não inclua turmas. O botão «Criar
+  turma» só aparece quando o passo existe.
+- **Perfis:** a dica para abrir o perfil em «Editar» só aparece quando a ativação falhou por falta de domínios ou por
+  ponderações que não somam 100. As mensagens do servidor não mudam.
+
 ## [0.333.3] — 2026-12-24
 
 > **Total das ponderações e contraste dos erros de validação (#440).** Sem migrações. A regra de validação das
