@@ -30,7 +30,7 @@ import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessm
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
-import { exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
@@ -853,6 +853,32 @@ function rawTotalFor(student: Student): number | null {
     return assessed === 0 ? null : sum;
 }
 
+/**
+ * Só há bónus lançado e o servidor não tem denominador (nenhuma questão normal classificada nem falta a
+ * contar como zero): o bónus sozinho não faz um total.
+ */
+function onlyBonusWithoutDenominator(student: Student): boolean {
+    const normalAssessed = props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return !item.is_bonus && current?.state === 'assessed' && current.points !== null;
+    });
+
+    return !normalAssessed && (props.points?.[String(student.enrollment_id)]?.possible ?? 0) <= 0;
+}
+
+/**
+ * Ausência integral, dita pelo servidor: o total diz-o (com o 0 % quando as faltas contam como
+ * zero) e um bónus lançado não faz dela uma prova realizada. Com células por guardar não se afirma.
+ */
+function isFullAbsence(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.absent === true && !studentIsDirty(student);
+}
+
+function absencePercent(student: Student): number | null {
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
+}
+
 function totalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
@@ -866,7 +892,7 @@ function totalFor(student: Student): number | null {
         }
     }
 
-    if (assessed === 0) {
+    if (assessed === 0 || onlyBonusWithoutDenominator(student)) {
         return null;
     }
 
@@ -951,6 +977,11 @@ const columns = computed<Column[]>(() => {
     return result;
 });
 
+/** Sobre que denominador foi a percentagem do grupo, quando não é a cotação do grupo. */
+function subtotalNote(student: Student, section: Section): string | null {
+    return denominatorNote(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)], section.max);
+}
+
 /** O subtotal de um grupo: a soma das classificações já registadas nas suas perguntas; null se nenhuma. */
 function subtotalFor(student: Student, section: Section): number | null {
     let sum = 0;
@@ -1023,18 +1054,32 @@ function subtotalPercentExact(student: Student, section: Section): number | null
  * ainda são os da última gravação.
  */
 function totalPercentExact(student: Student): number | null {
-    if (isPartial(student) || studentIsDirty(student)) {
+    // Numa ausência integral não há questões normais por avaliar: um bónus em branco não a torna parcial.
+    if ((isPartial(student) && !isFullAbsence(student)) || studentIsDirty(student)) {
         return null;
     }
 
     return exactPercentFor(props.points?.[String(student.enrollment_id)]);
 }
 
-/** Porque é que um total completo não tem percentagem; null quando a tem (ou a linha está parcial). */
-function missingPercentText(student: Student): string | null {
-    // Sem total, ou com o total já à espera da gravação (bónus), a célula já diz o estado.
-    if (totalFor(student) === null || totalAwaitsSave(student) || isPartial(student) || totalPercentExact(student) !== null) {
+/**
+ * A nota junto ao total: porque é que não há percentagem, ou sobre que denominador ela foi calculada
+ * quando não é a cotação mostrada; null quando não há nada a explicar.
+ */
+function percentNote(student: Student): string | null {
+    const figure = props.points?.[String(student.enrollment_id)];
+
+    if (figure?.applies === false) {
+        return 'não abrangido';
+    }
+
+    // Ausência integral, sem total, ou com o total já à espera da gravação (bónus): a célula já diz o estado.
+    if (isFullAbsence(student) || totalFor(student) === null || totalAwaitsSave(student) || isPartial(student)) {
         return null;
+    }
+
+    if (totalPercentExact(student) !== null) {
+        return denominatorNote(figure, totalMax.value);
     }
 
     return studentIsDirty(student) ? '— por guardar' : '— sem cotação avaliável';
@@ -2498,7 +2543,7 @@ function revertCancellation(): void {
 
                         <template v-for="{ key, item, columnIndex, section } in columns" :key="key">
                         <td v-if="section" class="bg-muted/30 px-2 py-0.5 text-right font-semibold tabular-nums" data-testid="subtotal-cell">
-                            <template v-if="subtotalFor(student, section) === null">
+                            <template v-if="subtotalFor(student, section) === null || isFullAbsence(student)">
                                 <span class="text-muted-foreground" title="Sem classificações neste grupo — não é zero.">—</span>
                             </template>
                             <template v-else>
@@ -2517,6 +2562,11 @@ function revertCancellation(): void {
                                         class="block text-[11px] font-normal text-muted-foreground"
                                         data-testid="subtotal-bonus-note"
                                     >com bónus: só a soma (o bónus conta por domínio)</span>
+                                    <span
+                                        v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-percent-note"
+                                    >{{ subtotalNote(student, section) }}</span>
                                 </span>
                             </template>
                         </td>
@@ -2597,8 +2647,27 @@ function revertCancellation(): void {
                         </template>
 
                         <td class="px-3 py-0.5 text-right font-semibold tabular-nums" data-testid="total-cell">
-                            <template v-if="totalFor(student) === null">
-                                <span class="text-muted-foreground" title="Sem classificações registadas — não é zero.">—</span>
+                            <template v-if="isFullAbsence(student)">
+                                <span class="whitespace-nowrap" data-testid="total-absent">Faltou<span
+                                        v-if="absencePercent(student) !== null"
+                                        class="text-xs font-normal"
+                                        :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
+                                        :title="MENTION_TITLE"
+                                        data-testid="total-mention"
+                                    > · {{ formatPercent(absencePercent(student)!) }}<template v-if="mentionFor(absencePercent(student))"> · {{ mentionFor(absencePercent(student)) }}</template></span></span>
+                                <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
+                            </template>
+                            <template v-else-if="totalFor(student) === null">
+                                <span
+                                    class="text-muted-foreground"
+                                    :title="hasBonusMarks(student) ? 'Só há bónus lançado, sem questões normais classificadas: não há total.' : 'Sem classificações registadas — não é zero.'"
+                                >—</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
                             </template>
                             <template v-else-if="totalAwaitsSave(student)">
                                 <span class="font-normal text-muted-foreground" data-testid="total-awaiting-save">
@@ -2622,11 +2691,11 @@ function revertCancellation(): void {
                                 </div>
                             </template>
                             <span
-                                v-if="missingPercentText(student)"
+                                v-if="percentNote(student)"
                                 class="text-xs font-normal text-muted-foreground"
                                 title="A percentagem é calculada pelo servidor a partir do que está guardado."
-                                data-testid="total-percent-missing"
-                            > · {{ missingPercentText(student) }}</span>
+                                data-testid="total-percent-note"
+                            > · {{ percentNote(student) }}</span>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha
                              («Educação Literária 15,83/20 79,2 % Bom») em duas ou três e cada aluno passava a ocupar 300 px. -->

@@ -76,7 +76,12 @@ const score = (item: number, state: string, points: number | null) => ({
 });
 
 function build(
-    points: { counted: number | null; possible: number } | null,
+    points: {
+        counted: number | null;
+        possible: number;
+        applies?: boolean;
+        absent?: boolean;
+    } | null,
     scores = [score(1, 'assessed', 8), score(2, 'absent', null)],
 ) {
     return mount(Grid, {
@@ -193,9 +198,9 @@ describe('instruments/Grid — percentage by points', () => {
         expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
             false,
         );
-        expect(
-            wrapper.get('[data-testid="total-percent-missing"]').text(),
-        ).toBe('· — sem cotação avaliável');
+        expect(wrapper.get('[data-testid="total-percent-note"]').text()).toBe(
+            '· — sem cotação avaliável',
+        );
     });
 
     it('waits for the save before showing a percentage for an edited row', async () => {
@@ -206,9 +211,55 @@ describe('instruments/Grid — percentage by points', () => {
         expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
             false,
         );
+        expect(wrapper.get('[data-testid="total-percent-note"]').text()).toBe(
+            '· — por guardar',
+        );
+    });
+
+    it("says «não abrangido» and shows no percentage when the element is not the student's", () => {
+        const wrapper = build({ applies: false, counted: null, possible: 0 });
+
+        expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.get('[data-testid="total-percent-note"]').text()).toBe(
+            '· não abrangido',
+        );
+    });
+
+    it('does not total a bonus alone when the server has no denominator', () => {
+        const wrapper = build({ counted: null, possible: 0 }, [
+            score(1, 'absent', null),
+            score(2, 'absent', null),
+            score(3, 'assessed', 5),
+        ]);
+
+        expect(wrapper.get('[data-testid="total-cell"]').text().trim()).toBe(
+            '—',
+        );
+    });
+
+    it("keeps the engine's 0 % when absences count as zero and only the bonus is marked", () => {
+        const wrapper = build({ counted: 0, possible: 20 }, [
+            score(1, 'absent', null),
+            score(2, 'absent', null),
+            score(3, 'assessed', 5),
+        ]);
+
+        expect(mention(wrapper)).toContain('0,0 %');
+    });
+
+    it('says over how many points the percentage was computed when it differs from the maximum shown', () => {
         expect(
-            wrapper.get('[data-testid="total-percent-missing"]').text(),
-        ).toBe('· — por guardar');
+            build({ counted: 8, possible: 10 })
+                .get('[data-testid="total-percent-note"]')
+                .text(),
+        ).toBe('· percentagem sobre 10 pts avaliados');
+        expect(
+            build({ counted: 8, possible: 20 })
+                .find('[data-testid="total-percent-note"]')
+                .exists(),
+        ).toBe(false);
     });
 
     it('shows nothing at all when every question is still to be marked', () => {
@@ -217,5 +268,52 @@ describe('instruments/Grid — percentage by points', () => {
         expect(wrapper.get('[data-testid="total-cell"]').text().trim()).toBe(
             '—',
         );
+    });
+
+    const absent = [score(1, 'absent', null), score(2, 'absent', null)];
+    const absentWithBonus = [...absent, score(3, 'assessed', 5)];
+    const totalText = (wrapper: ReturnType<typeof build>) =>
+        wrapper
+            .get('[data-testid="total-cell"]')
+            .text()
+            .replace(/\s+/g, ' ')
+            .trim();
+
+    it.each([
+        ['without a bonus', absent],
+        ['with a bonus', absentWithBonus],
+    ])(
+        'says «Faltou and zero» when absences count as zero, %s',
+        (_, scores) => {
+            expect(
+                totalText(
+                    build({ counted: 0, possible: 20, absent: true }, scores),
+                ),
+            ).toContain('Faltou · 0,0 %');
+        },
+    );
+
+    it.each([
+        ['without a bonus', absent],
+        ['with a bonus', absentWithBonus],
+    ])('says only «Faltou» when the absences do not count, %s', (_, scores) => {
+        const wrapper = build(
+            { counted: null, possible: 0, absent: true },
+            scores,
+        );
+
+        expect(totalText(wrapper)).toBe('Faltou');
+        expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('keeps the normal percentage for a partial absence', () => {
+        const wrapper = build({ counted: 8, possible: 20, absent: false });
+
+        expect(wrapper.find('[data-testid="total-absent"]').exists()).toBe(
+            false,
+        );
+        expect(mention(wrapper)).toContain('40,0 %');
     });
 });

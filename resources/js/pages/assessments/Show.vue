@@ -7,7 +7,7 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import { denominatorNote, percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 
 type InstrumentHeader = {
@@ -16,6 +16,7 @@ type InstrumentHeader = {
     class_label: string;
     period: string;
     applied_on: string;
+    total_points?: number | null;
     purpose_label: string;
     counts_toward_classification: boolean;
     state_label: string;
@@ -50,25 +51,35 @@ const props = defineProps<{
     scaleBands: ScaleBand[];
 }>();
 
-// Only shown for a student whose derived state is "assessed" (Corrigida) —
-// every other state (por corrigir, em revisão, faltou, dispensada, anulada,
-// não aplicável, situação especial) reads "—" here, even when some items
-// already carry a percentage-worthy mark, so a partial or non-standard
-// correction never looks like a finished result.
+// A percentage is only shown for a student whose derived state is "assessed" (Corrigida) — every
+// other state (por corrigir, em revisão, dispensada, anulada, não aplicável, situação especial)
+// reads "—" here, even when some items already carry a percentage-worthy mark, so a partial or
+// non-standard correction never looks like a finished result.
+//
+// A full absence is its own thing: participation and result are both said — «Faltou · 0%» when the
+// profile counts absences as zero, just «Faltou» when they do not count.
 function resultLabelFor(student: StudentRow): string {
-    if (student.state_key !== 'assessed') {
+    const absent = student.points?.absent === true;
+
+    if (!absent && student.state_key !== 'assessed') {
         return '—';
     }
 
     const percent = percentFor(student.points);
 
     if (percent === null) {
-        return '—';
+        return absent ? 'Faltou' : '—';
     }
 
     const qualitative = qualitativeLabelFor(percent, props.scaleBands);
+    const result = qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
 
-    return qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
+    return absent ? `Faltou · ${result}` : result;
+}
+
+/** Sobre que denominador foi a percentagem, quando não é a cotação do elemento. */
+function resultNoteFor(student: StudentRow): string | null {
+    return student.state_key === 'assessed' ? denominatorNote(student.points, props.instrument.total_points ?? null) : null;
 }
 
 const NO_DENOMINATOR_TITLE = 'Sem cotação avaliável — não há percentagem.';
@@ -193,7 +204,10 @@ const stateBadgeClass: Record<string, string> = {
                         <td
                             class="px-4 py-3 text-muted-foreground tabular-nums"
                             :title="student.state_key === 'assessed' && resultLabelFor(student) === '—' ? NO_DENOMINATOR_TITLE : undefined"
-                        >{{ resultLabelFor(student) }}</td>
+                        >
+                            {{ resultLabelFor(student) }}
+                            <span v-if="resultNoteFor(student)" class="block text-[11px]" data-testid="result-note">{{ resultNoteFor(student) }}</span>
+                        </td>
                         <td class="px-4 py-3 text-right">
                             <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>
                         </td>

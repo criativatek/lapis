@@ -257,8 +257,12 @@ class ImportedGridPendingTest extends CorrectionImportHttpTest
         // `>` onto its own line, and where the bracket sits is not the claim.
         $this->assertStringContainsString('Por avaliar: <strong>{{ pendingNamesText }}', $grid);
 
-        // And never an inference the teacher did not make.
-        $this->assertStringNotContainsString('Faltou', $grid);
+        // And never an inference the teacher did not make. B2 lets the grid say «Faltou» in ONE
+        // place only: the full absence the server derived from absences the teacher recorded
+        // (InstrumentPointsSummary) — never from an unmarked row.
+        $this->assertSame(1, substr_count($grid, 'Faltou'));
+        $this->assertMatchesRegularExpression('/v-if="isFullAbsence\(student\)">\s*<span[^>]*>Faltou/', $grid);
+        $this->assertStringContainsString('?.absent === true', $grid);
     }
 
     // ------------------------------------------------ 5. the row is findable

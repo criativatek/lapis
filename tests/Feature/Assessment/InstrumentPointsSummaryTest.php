@@ -9,6 +9,9 @@ use App\Models\InstrumentItem;
 use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
+use App\Models\SubjectParticipation;
+use App\Models\SubjectParticipationReason;
+use App\Models\SubjectParticipationState;
 use App\Models\User;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssessmentSummaryQuery;
@@ -79,7 +82,7 @@ class InstrumentPointsSummaryTest extends TestCase
         ]);
         $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
 
-        $this->assertSame($hasRecords ? ['counted' => $counted, 'possible' => $possible] : null, $student['points']);
+        $this->assertSame($hasRecords ? ['counted' => $counted, 'possible' => $possible, 'absent' => false] : null, $student['points']);
         // The by-points figure agrees with the engine on a single-domain element.
         $this->assertSame($engineGlobal, $official['students'][$enrollmentId]['global']['exact']);
 
@@ -95,6 +98,143 @@ class InstrumentPointsSummaryTest extends TestCase
                 return $figure['counted'] == $counted && ($figure['counted'] === null) === ($counted === null)
                     && $figure['possible'] == $possible
                     && $figure['groups'][0]['possible'] == $possible;
+            }),
+        );
+    }
+
+    /**
+     * §11.4: an element that is not the student's sends no figure, whatever the cells hold. The
+     * element is applied on 2026-10-20 and absences count as zero.
+     *
+     * @return array<string, array{string, list<array{int, string|null, int|null, bool}>}>
+     */
+    public static function notCoveredCases(): array
+    {
+        $full = [10, 'assessed', 10, false];
+        $bonus = [5, 'assessed', 5, true];
+
+        return [
+            'late enrolment, 8/10 and an absence (was 40 %)' => ['late', [[10, 'assessed', 8, false], [10, 'absent', null, false]]],
+            'late enrolment, 10/10 with bonus 5 (was 150 %)' => ['late', [$full, $bonus]],
+            'non-attendance window, 10/10 with bonus 5 (was 150 % and «Corrigida»)' => ['window', [$full, $bonus]],
+        ];
+    }
+
+    /** @param list<array{int, string|null, int|null, bool}> $rows */
+    #[Test]
+    #[DataProvider('notCoveredCases')]
+    public function an_element_that_is_not_the_students_sends_no_figure(string $reason, array $rows): void
+    {
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        [$instrument, $enrollmentId, $summary] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($reason, $rows): array {
+            [$instrument, $enrollmentId] = $this->buildInstrument('zero_all', $rows);
+
+            if ($reason === 'late') {
+                DB::table('enrollments')->where('id', $enrollmentId)->update(['enrolled_on' => '2026-11-01']);
+            } else {
+                SubjectParticipation::create([
+                    'enrollment_id' => $enrollmentId, 'state' => SubjectParticipationState::NotAttending,
+                    'reason' => SubjectParticipationReason::AlternativeSubject, 'reason_detail' => 'PLNM',
+                    'effective_from' => '2026-10-01', 'effective_until' => null,
+                ]);
+            }
+
+            return [$instrument, $enrollmentId, app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id))];
+        });
+
+        $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
+
+        if ($reason === 'late') {
+            $this->assertNull($student);
+            $this->assertNotNull(collect($summary['nonApplicableStudents'])->firstWhere('enrollment_id', $enrollmentId));
+        } else {
+            $this->assertSame('not_covered', $student['state_key']);
+            $this->assertNull($student['points']);
+        }
+
+        $this->assertArrayNotHasKey('scores', $summary);
+        $this->assertArrayNotHasKey('items', $summary);
+
+        $this->actingAs($teacher)->get("/instruments/{$instrument->ulid}")->assertOk()->assertInertia(
+            fn (AssertableInertia $page) => $page->where('points', function ($points) use ($enrollmentId): bool {
+                $figure = collect(collect($points)->get($enrollmentId))->all();
+
+                return $figure['applies'] === false && $figure['counted'] === null
+                    && $figure['possible'] == 0 && collect($figure['groups'])->isEmpty();
+            }),
+        );
+    }
+
+    /**
+     * B2: participation and result are two things. A full absence is «Faltou», with the engine's 0 %
+     * only when absences count as zero; a bonus never turns it into a corrected element.
+     *
+     * Each case: absence mode, rows, state, absent, counted, engine global.
+     *
+     * @return array<string, array{string, list<array{int, string|null, int|null, bool}>, string, bool, float|null, string|null}>
+     */
+    public static function absenceCases(): array
+    {
+        $absent = [10, 'absent', null, false];
+        $justified = [10, 'absent_justified', null, false];
+        $exempt = [10, 'exempt', null, false];
+        $bonus = [5, 'assessed', 5, true];
+        $blankBonus = [5, null, null, true];
+
+        return [
+            'zero_all without bonus: Faltou · 0 %' => ['zero_all', [$absent, $absent], 'absent', true, 0.0, '0.000000'],
+            'zero_all with bonus: Faltou · 0 %' => ['zero_all', [$absent, $absent, $bonus], 'absent', true, 0.0, '0.000000'],
+            'zero_all, absent and exempt with bonus' => ['zero_all', [$absent, $exempt, $bonus], 'absent', true, 0.0, '0.000000'],
+            'zero_all with a blank bonus: still to be decided, the absence is said' => ['zero_all', [$absent, $absent, $blankBonus], 'pending', true, 0.0, '0.000000'],
+            'exclude_all without bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent], 'absent', true, null, null],
+            'exclude_all with bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent, $bonus], 'absent', true, null, null],
+            'zero_unjustified_only, justified: Faltou, no figure' => ['zero_unjustified_only', [$justified, $justified, $bonus], 'absent', true, null, null],
+            'zero_unjustified_only, unjustified: Faltou · 0 %' => ['zero_unjustified_only', [$absent, $justified, $bonus], 'absent', true, 0.0, '0.000000'],
+            'control: a partial absence keeps the normal percentage' => ['zero_all', [[10, 'assessed', 8, false], $absent], 'assessed', false, 8.0, '40.000000'],
+            'control: blank answers marked 0 are not an absence' => ['zero_all', [[10, 'assessed', 0, false], [10, 'assessed', 0, false]], 'assessed', false, 0.0, '0.000000'],
+            'exempt with bonus is neither corrected nor absent' => ['zero_all', [$exempt, $exempt, $bonus], 'exempt', false, null, null],
+        ];
+    }
+
+    /** @param list<array{int, string|null, int|null, bool}> $rows */
+    #[Test]
+    #[DataProvider('absenceCases')]
+    public function a_full_absence_is_said_apart_from_the_result(
+        string $absenceMode,
+        array $rows,
+        string $stateKey,
+        bool $absent,
+        ?float $counted,
+        ?string $engineGlobal,
+    ): void {
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        [$instrument, $enrollmentId, $summary, $official] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($absenceMode, $rows): array {
+            [$instrument, $enrollmentId] = $this->buildInstrument($absenceMode, $rows);
+
+            return [
+                $instrument,
+                $enrollmentId,
+                app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)),
+                app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id)),
+            ];
+        });
+
+        $student = collect($summary['students'])->firstWhere('enrollment_id', $enrollmentId);
+
+        $this->assertSame($stateKey, $student['state_key']);
+        $this->assertSame($absent, $student['points']['absent']);
+        $this->assertSame($counted, $student['points']['counted']);
+        $this->assertSame($engineGlobal, $official['students'][$enrollmentId]['global']['exact']);
+
+        $this->actingAs($teacher)->get("/instruments/{$instrument->ulid}")->assertOk()->assertInertia(
+            fn (AssertableInertia $page) => $page->where('points', function ($points) use ($enrollmentId, $absent, $counted): bool {
+                $figure = collect(collect($points)->get($enrollmentId))->all();
+
+                return $figure['absent'] === $absent && $figure['counted'] == $counted && ($figure['counted'] === null) === ($counted === null);
             }),
         );
     }

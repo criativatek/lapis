@@ -483,11 +483,12 @@ class CalculationEngine
     /**
      * How a state's item is treated in the fraction: contribute its value, count
      * as zero, or be excluded from both sides. Absences defer to absence_mode
-     * (§13.3), never assumed.
+     * (§13.3), never assumed. Public so that the by-points figures of an element
+     * (InstrumentPointsSummary) ask the same rule instead of copying it.
      *
      * @return 'value'|'zero'|'exclude'
      */
-    protected function treatmentFor(ResultState $state, string $absenceMode): string
+    public function treatmentFor(ResultState $state, string $absenceMode): string
     {
         if ($state === ResultState::Assessed) {
             return 'value';

@@ -50,7 +50,19 @@ export type DomainResult = {
  * them (App\\Services\\Assessment\\InstrumentPointsSummary): the profile's absence rule and the
  * bonus rule are already applied there and are NOT redone here.
  */
-export type PointsFigure = { counted: number | null; possible: number };
+export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean };
+
+/**
+ * The note for a percentage whose effective denominator differs from the marks shown beside it
+ * («8/20 · 80 %»); null when they are the same or there is nothing to divide.
+ */
+export function denominatorNote(figure: PointsFigure | null | undefined, shownMax: number | null): string | null {
+    if (exactPercentFor(figure) === null || shownMax === null || Math.abs(figure!.possible - shownMax) < 1e-6) {
+        return null;
+    }
+
+    return `percentagem sobre ${String(Number(figure!.possible.toFixed(4))).replace('.', ',')} pts avaliados`;
+}
 
 /** counted / possible, in percent and unrounded; null when the server has nothing to divide. */
 export function exactPercentFor(figure: PointsFigure | null | undefined): number | null {

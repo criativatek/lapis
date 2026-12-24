@@ -128,7 +128,7 @@ class AssessmentSummaryQuery
         $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
             ? new InstrumentResultsContext($instrument)
             : null;
-        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $scores, $results);
+        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results);
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {
@@ -158,7 +158,35 @@ class AssessmentSummaryQuery
                 $state = self::studentStateFor($itemStates);
             }
 
+            $figure = $points[$enrollment->id] ?? null;
+
+            // Ausência integral: diz-se «Faltou», haja ou não bónus lançado. O que falta decidir
+            // (por corrigir, em revisão) continua à frente.
+            $open = in_array($state['key'], ['pending', 'under_review'], true);
+            if (! $open && ($figure['absent'] ?? false)) {
+                $state = ['key' => 'absent', 'label' => (string) __('Faltou'), 'detail' => $figure['absence_justified'] ? (string) __('justificada') : null];
+            }
+
+            // Só há bónus lançado e nada a contar: o bónus não faz uma correção; o estado é o das
+            // questões normais.
+            if ($state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
+                $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
+                    ->values();
+
+                if ($normalStates->isNotEmpty() && ! $normalStates->contains(ResultState::Assessed)) {
+                    $state = self::studentStateFor($normalStates);
+                }
+            }
+
+            // O progresso continua a contar pela regra de «Concluir correção» (InstrumentCompleteness).
             $counts[self::summaryBucketFor($state['key'])]++;
+
+            // Janela de não frequência: o elemento não é deste aluno (§11.4), não se diz «Corrigida».
+            $covered = $figure['applies'] ?? true;
+            if (! $covered && ! in_array($state['key'], ['pending', 'under_review'], true)) {
+                $state = ['key' => 'not_covered', 'label' => (string) __('Não abrangido'), 'detail' => null];
+            }
 
             $applicableStudents[] = [
                 'enrollment_id' => $enrollment->id,
@@ -169,8 +197,8 @@ class AssessmentSummaryQuery
                 'state_label' => $state['label'],
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
-                'points' => isset($points[$enrollment->id])
-                    ? ['counted' => $points[$enrollment->id]['counted'], 'possible' => $points[$enrollment->id]['possible']]
+                'points' => $figure !== null && $figure['applies']
+                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
                     : null,
             ];
         }
@@ -195,6 +223,9 @@ class AssessmentSummaryQuery
                 'class_label' => $instrument->schoolClass->label,
                 'period' => $instrument->academicPeriod->label,
                 'applied_on' => $instrument->applied_on->toDateString(),
+                // A cotação do elemento, para a página dizer quando a percentagem foi calculada sobre outra.
+                'total_points' => (float) ($instrument->total_points
+                    ?? $instrument->items->where('is_bonus', false)->sum('points_possible')),
                 'purpose_label' => self::purposeLabel($instrument->purpose),
                 'counts_toward_classification' => $this->eligibility->isConfiguredToCount($instrument),
                 'state_label' => self::stateLabel($instrument),
@@ -215,19 +246,6 @@ class AssessmentSummaryQuery
             ],
             'students' => $applicableStudents,
             'nonApplicableStudents' => $nonApplicableStudents,
-            // The cells and the scale bands, in the shape Grid.vue also receives
-            // from InstrumentController::show().
-            'items' => $instrument->items->map(fn ($item) => [
-                'id' => $item->id,
-                'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
-                'is_bonus' => $item->is_bonus,
-            ])->all(),
-            'scores' => $scores->map(fn (StudentItemScore $score) => [
-                'enrollment_id' => $score->enrollment_id,
-                'instrument_item_id' => $score->instrument_item_id,
-                'result_state' => $score->result_state->value,
-                'points_earned' => $score->points_earned === null ? null : (float) $score->points_earned,
-            ])->all(),
             'scaleBands' => $scaleBands,
         ];
     }
