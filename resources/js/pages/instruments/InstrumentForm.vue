@@ -1285,7 +1285,8 @@ let initialChanged = false;
 // Associar um perfil já disponível acontece AQUI, sem sair da página: o
 // formulário não é tocado e só os domínios chegam com a página recarregada.
 
-type InstrumentDraft = { version: 1; creation_mode: CreationMode; form: Omit<InstrumentData, 'submission_intent'> };
+// `class_label`: só para nomear a turma no aviso antes de mudar de organização.
+type InstrumentDraft = { version: 1; creation_mode: CreationMode; class_label?: string; form: Omit<InstrumentData, 'submission_intent'> };
 
 // A saída para o perfil é deliberada e o rascunho já ficou guardado: não se
 // pergunta «sair sem guardar?».
@@ -1313,6 +1314,7 @@ function buildDraft(): InstrumentDraft {
     return {
         version: 1,
         creation_mode: creationMode.value,
+        class_label: props.schoolClass.label,
         form: {
             groups: form.groups.map((group) => ({ ...group })),
             title: form.title,
@@ -1516,10 +1518,21 @@ function restoreDraft(): void {
 }
 
 // M1: recuperar substitui tudo; com algo já escrito, pergunta-se primeiro.
+// O mesmo diálogo serve a saída para o perfil com um texto oferecido (ver
+// confirmLeaveForProfile): `leaveForProfile` é a saída que ficou à espera.
 const confirmRecoverOpen = ref(false);
+const confirmRecoverMode = ref<'recover' | 'leave'>('recover');
+let leaveForProfile: (() => void) | null = null;
+
+watch(confirmRecoverOpen, (open) => {
+    if (!open) {
+        leaveForProfile = null;
+    }
+});
 
 function recoverOfferedDraft(): void {
     if (hasUnsavedChanges.value) {
+        confirmRecoverMode.value = 'recover';
         confirmRecoverOpen.value = true;
 
         return;
@@ -1541,6 +1554,38 @@ function applyOfferedDraft(): void {
     applyDraft(stored.draft);
     linkDraft(true);
     persistDraft(false);
+}
+
+/**
+ * Sair para o perfil com um texto OFERECIDO (pendente, não recuperado): gravar
+ * o que está no ecrã substituía-o sem perguntar. Com algo escrito, pergunta-se
+ * («Substituir e continuar» ou «Recuperar o anterior»). Com o formulário em
+ * branco não há nada a substituir: recupera-se o texto oferecido, que segue
+ * com a tarefa — nada se perde. Devolve true se ficou a perguntar.
+ */
+function confirmLeaveForProfile(proceed: () => void): boolean {
+    if (offeredDraft.value === null) {
+        return false;
+    }
+
+    if (!hasUnsavedChanges.value) {
+        applyOfferedDraft();
+
+        return false;
+    }
+
+    leaveForProfile = proceed;
+    confirmRecoverMode.value = 'leave';
+    confirmRecoverOpen.value = true;
+
+    return true;
+}
+
+function replaceOfferedAndLeave(): void {
+    const proceed = leaveForProfile;
+    confirmRecoverOpen.value = false;
+    leaveForProfile = null;
+    proceed?.();
 }
 
 function discardOfferedDraft(): void {
@@ -1833,6 +1878,7 @@ function submit(intent: 'save' | 'prepare'): void {
             :return-label="`Voltar a criar o elemento de avaliação de ${schoolClass.label}`"
             preserves-input
             :stash="stashDraft"
+            :confirm-leave="confirmLeaveForProfile"
             @leave-started="onLeaveStarted"
             @leave-ended="onLeaveEnded"
         />
@@ -2665,7 +2711,24 @@ function submit(intent: 'save' | 'prepare'): void {
         </div>
 
         <Dialog v-model:open="confirmRecoverOpen">
-            <DialogContent>
+            <DialogContent v-if="confirmRecoverMode === 'leave'">
+                <DialogHeader>
+                    <DialogTitle>Substituir o texto por guardar?</DialogTitle>
+                    <DialogDescription data-test="offered-draft-leave-message">
+                        {{ offeredDraftTime ? `Já existe um texto por guardar de ${offeredDraftTime}.` : 'Já existe um texto por guardar neste separador.' }}
+                        Guardar o que escreveu agora substitui-o.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-recover" @click="applyOfferedDraft">
+                        Recuperar o anterior
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-replace" @click="replaceOfferedAndLeave">
+                        Substituir e continuar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+            <DialogContent v-else>
                 <DialogHeader>
                     <DialogTitle>Recuperar o texto por guardar?</DialogTitle>
                     <DialogDescription>

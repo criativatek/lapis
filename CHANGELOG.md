@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.6] — 2026-12-24
+
+> **Rascunho do elemento de avaliação: sem substituições silenciosas e aviso antes de mudar de organização (#442).**
+> Só interface, sem migrações.
+
+### Alterado
+- Guardar um texto novo quando já existe um texto por guardar pede confirmação («Substituir o texto por guardar?»),
+  com a opção «Recuperar o anterior».
+- Mudar de organização com trabalho por guardar no elemento de avaliação pede confirmação primeiro, nos três sítios
+  onde a troca acontece sem recarregar a página.
+
 ## [0.333.5] — 2026-12-24
 
 > **Grelhas: o comentário da questão sai do caminho e passa a ser lido a pedido (#441).** Sem migrações. A leitura
