@@ -160,7 +160,8 @@ class RecordCommunicationDraftTest extends TestCase
         $record = $this->makeRecord($ana, EvidenceKind::Note, ['description' => "Esteve mais atento.\n\nÉ de manter."]);
 
         $response = $this->draft($record)->assertOk()->assertJsonPath('needs_description', true);
-        $this->assertStringContainsString('a seguinte observação sobre o seu educando:', $this->texts($response)['guardian']);
+        $this->assertStringContainsString('registei uma observação sobre o seu educando na aula de ', $this->texts($response)['guardian']);
+        $this->assertStringNotContainsString('a seguinte observação', $this->texts($response)['guardian']);
 
         $included = $this->draft($record, includeDescription: true)->assertOk()->assertJsonPath('needs_description', false);
         $guardian = $this->texts($included)['guardian'];
@@ -192,7 +193,120 @@ class RecordCommunicationDraftTest extends TestCase
         $texts = $this->texts($response);
 
         $this->assertSame(['class_director', 'other'], array_keys($texts));
-        $this->assertStringContainsString('registei uma falta de material de a turma', $texts['class_director']);
+        $this->assertStringContainsString('registei uma falta de material da turma', $texts['class_director']);
+    }
+
+    #[Test]
+    public function a_record_about_the_whole_class_contracts_the_article(): void
+    {
+        foreach ([
+            [EvidenceKind::Lateness, 'registei um atraso da turma na aula'],
+            [EvidenceKind::Support, 'registei um apoio à turma no âmbito'],
+            [EvidenceKind::Contact, 'registei um contacto relativo à turma no âmbito'],
+            [EvidenceKind::Activity, 'registei uma atividade da turma no âmbito'],
+            [EvidenceKind::Note, 'registei uma observação sobre a turma na aula'],
+        ] as [$kind, $expected]) {
+            foreach ($this->texts($this->draft($this->makeRecord(null, $kind))) as $text) {
+                $this->assertStringContainsString($expected, $text);
+                $this->assertDoesNotMatchRegularExpression('/\b(de|a) (a|o) (turma|aluno)\b/u', $text);
+            }
+        }
+    }
+
+    #[Test]
+    public function without_the_description_no_draft_announces_one(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+
+        foreach ([EvidenceKind::Note, EvidenceKind::Support, EvidenceKind::Contact, EvidenceKind::Activity] as $kind) {
+            $record = $this->makeRecord($ana, $kind, ['description' => 'Texto reservado.']);
+
+            foreach ($this->texts($this->draft($record)) as $text) {
+                $this->assertStringNotContainsString('seguinte', $text);
+                $this->assertStringNotContainsString(":\n", $text);
+                $this->assertStringNotContainsString('Texto reservado.', $text);
+            }
+
+            foreach ($this->texts($this->draft($record, includeDescription: true)) as $text) {
+                $this->assertStringContainsString(":\n\nTexto reservado.", $text);
+            }
+        }
+    }
+
+    #[Test]
+    public function a_contact_and_a_support_are_not_told_as_something_recorded_in_class(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $subject = $this->subjectName();
+
+        foreach ([
+            [EvidenceKind::Support, 'um apoio'],
+            [EvidenceKind::Contact, 'um contacto relativo'],
+        ] as [$kind, $what]) {
+            $record = $this->makeRecord($ana, $kind, ['description' => 'Conversa breve.']);
+
+            foreach ([false, true] as $included) {
+                foreach ($this->texts($this->draft($record, $included)) as $text) {
+                    $this->assertStringContainsString("registei {$what}", $text);
+                    $this->assertStringContainsString("no âmbito da disciplina de {$subject}", $text);
+                    $this->assertStringNotContainsString('na aula', $text);
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function the_author_of_the_record_reads_it_in_the_first_person(): void
+    {
+        $record = $this->makeRecord($this->enroll('Ana Costa'), EvidenceKind::Lateness);
+
+        $texts = $this->texts($this->draft($record));
+
+        $this->assertStringContainsString('registei um atraso de Ana Costa', $texts['class_director']);
+        $this->assertStringContainsString('registei um atraso de Ana Costa', $texts['other']);
+    }
+
+    #[Test]
+    public function another_teacher_of_the_class_never_claims_to_have_recorded_it(): void
+    {
+        $this->assertImpersonalFor($this->colleagueTeaching($this->schoolClass));
+    }
+
+    #[Test]
+    public function an_observer_never_claims_to_have_recorded_it(): void
+    {
+        $observer = $this->colleagueTeaching();
+        $this->inTenant($this->organization, fn () => $this->schoolClass->teachers()->attach($observer, ['role' => 'observer']));
+
+        $this->assertImpersonalFor($observer);
+    }
+
+    private function assertImpersonalFor(User $viewer): void
+    {
+        $ana = $this->enroll('Ana Costa');
+
+        foreach ([
+            [EvidenceKind::Lateness, 'foi registado um atraso de Ana Costa'],
+            [EvidenceKind::MissingMaterial, 'foi registada uma falta de material de Ana Costa'],
+            [EvidenceKind::Difficulty, 'foram registadas dificuldades de Ana Costa'],
+            [EvidenceKind::Progress, 'foram registados progressos de Ana Costa'],
+            [EvidenceKind::Note, 'foi registada uma observação sobre Ana Costa'],
+        ] as [$kind, $expected]) {
+            $record = $this->makeRecord($ana, $kind);
+
+            $texts = $this->texts($this->actingAs($viewer)
+                ->withSession(['organization_id' => $this->organization->id])
+                ->getJson('/records/'.$record->ulid.'/comunicacao')
+                ->assertOk());
+
+            $this->assertStringContainsString($expected, $texts['class_director']);
+            $this->assertStringContainsString($expected, $texts['other']);
+
+            foreach ($texts as $text) {
+                $this->assertStringNotContainsString('registei', $text);
+                $this->assertStringEndsWith($viewer->name, $text);
+            }
+        }
     }
 
     #[Test]
