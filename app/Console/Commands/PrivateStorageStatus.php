@@ -27,7 +27,7 @@ use League\Flysystem\FilesystemException;
  *   - can it be written to? (what deleting a file inside it needs)
  *
  * Run it as the scheduler's user to get the answer that matters:
- *   sudo -u lapis-deploy php artisan storage:private-status
+ *   sudo -u <DEPLOY_USER> php artisan storage:private-status
  *
  * Exits non-zero when a directory exists but cannot be used, so it works as a
  * probe rather than only as something to read.

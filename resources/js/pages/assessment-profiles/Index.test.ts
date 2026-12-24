@@ -264,6 +264,42 @@ describe('Perfis de avaliação — vazio e erros com solução', () => {
         delete mocks.errors.activation;
     });
 
+    it.each([
+        ['no_domains', 'O perfil precisa de pelo menos um domínio para ser disponibilizado.', 'Pode abrir o perfil em «Editar» e acrescentar pelo menos um domínio.'],
+        ['weights_must_total_100', 'A soma das ponderações dos domínios tem de ser 100%. Total atual: 80%.', 'Pode abrir o perfil em «Editar» e acertar as ponderações dos domínios até somarem 100%.'],
+    ])('com o código %s, acrescenta à mensagem do servidor o passo em «Editar»', (code, message, hint) => {
+        mocks.errors.activation = message;
+        mocks.errors.activation_code = code;
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="activation-error"]');
+        expect(error.text()).toContain(message);
+        expect(wrapper.get('[data-test="activation-hint"]').text()).toBe(hint);
+
+        delete mocks.errors.activation;
+        delete mocks.errors.activation_code;
+    });
+
+    it.each([
+        ['not_a_draft', 'Só uma versão em preparação pode ser tornada disponível.'],
+        ['unsupported_rule', 'A regra «accumulated_mode = last_period_only» ainda não está implementada no cálculo.'],
+        ['no_preparation_version', 'Não há nenhuma versão em preparação para tornar disponível.'],
+        ['codigo_desconhecido', 'Outra causa.'],
+    ])('com o código %s, mostra só a mensagem do servidor, sem dica', (code, message) => {
+        mocks.errors.activation = message;
+        mocks.errors.activation_code = code;
+
+        const wrapper = mountIndex(true);
+
+        const error = wrapper.get('[data-test="activation-error"]');
+        expect(error.text()).toBe(message);
+        expect(wrapper.find('[data-test="activation-hint"]').exists()).toBe(false);
+
+        delete mocks.errors.activation;
+        delete mocks.errors.activation_code;
+    });
+
     it('nos erros de arquivar ou recuperar diz só o que é verdade em ambos', () => {
         mocks.errors.archive = 'Este perfil já tem outra versão disponível. Só pode haver uma de cada vez: arquive essa primeiro, se quiser recuperar esta.';
 
