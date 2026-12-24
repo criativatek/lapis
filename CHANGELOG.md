@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.332.4] — 2026-12-24
+
+> **Interface: os dados partilhados das páginas deixam de passar de um pedido para o seguinte (#431).** Sem migrações.
+
+### Corrigido
+- No início de cada pedido, os dados partilhados pela interface (Inertia) passam a ser limpos. Antes, num processo que
+  servisse vários pedidos seguidos, uma chave só escrita nas páginas de uma turma (`classAccess`) podia ficar com o
+  valor do pedido anterior. Em produção, cada pedido corre num processo novo (PHP-FPM), por isso não havia efeito
+  visível. Afetava os testes, onde podia esconder regressões, e seria uma fuga entre utilizadores com um servidor
+  persistente.
+- Dois retratos da verificação das superfícies de base foram regenerados, porque guardavam o valor herdado.
+
+### Limitação registada
+- As páginas de erro (`Inertia\ExceptionResponse`) voltam a partilhar os dados sem passar por este ponto. Não tem efeito
+  com PHP-FPM e tem de ficar resolvido antes de qualquer mudança para um servidor persistente.
+
 ## [0.332.3] — 2026-12-24
 
 > **Avaliação: a regra de elegibilidade por data passa a uma função partilhada (D-C2, #422).** Sem migrações e sem
