@@ -318,6 +318,33 @@ describe('collaboration/RequestForm', () => {
         window.sessionStorage.clear();
     });
 
+    it('os rascunhos de comentários só se apagam se mudar mesmo: «Ficar» mantém-nos, «Mudar na mesma» apaga-os', async () => {
+        const institutional = (wrapper: ReturnType<typeof mount>) => wrapper.findAll('button').find((button) => button.text().includes('Fazer o pedido em «Escola Fictícia»'))!;
+        const withSchool = () => personalProps({ colleague: colleague([{ ulid: 'rel-1', name: 'Colega Fictícia', shared_institutions: [{ ulid: 'org-1', name: 'Escola Fictícia' }] }]) });
+        mocks.post.mockClear();
+        organizationSwitchPrompt.hosts = 1;
+        rememberPendingTask(
+            { class_ulid: 'class-b', class_label: '7.º B', return_label: 'Voltar a criar o elemento de avaliação de 7.º B', return_url: '/classes/class-b/instruments/create', has_draft: true },
+            storageOwner({ user: { id: 7 }, organization: { ulid: 'org-a' } }),
+        );
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"7:org-a","text":"x","savedAt":""}');
+
+        await institutional(mount(RequestForm, { props: withSchool() })).trigger('click');
+
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).not.toBeNull();
+
+        organizationSwitchPrompt.proceed?.();
+        expect(mocks.post).toHaveBeenCalledOnce();
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+
+        organizationSwitchPrompt.open = false;
+        organizationSwitchPrompt.proceed = null;
+        organizationSwitchPrompt.hosts = 0;
+        window.sessionStorage.clear();
+    });
+
     it('keeps the recipient choices at least 44 px tall', () => {
         const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague() }) });
 
