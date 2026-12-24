@@ -27,6 +27,7 @@ use App\Services\Assessment\ReassociateClassDomains;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassOthersWork;
 use App\Services\Classes\ClassProfileUpdateOffer;
+use App\Services\Classes\ClassRightNow;
 use App\Services\Classes\ClassRoster;
 use App\Services\Classes\ClassSubstitutions;
 use App\Services\Classes\ReusableStudents;
@@ -380,6 +381,7 @@ class ClassController extends Controller
                     && $class->status === ClassStatus::Preparation
                     && $classHistory->blockingInPreparation($class) === [],
             ],
+            'rightNow' => app(ClassRightNow::class)->for($class, $this->user()),
             'shortcuts' => $this->shortcuts($class),
             'othersWork' => $this->othersWorkEntry($class),
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),
