@@ -50,14 +50,16 @@ class DemoHigherEducationSeparationTest extends TestCase
     }
 
     #[Test]
-    public function the_demo_group_carries_the_school_class_guard_like_the_school_class_group(): void
+    public function each_demo_route_has_exactly_the_school_class_group_middleware_and_no_usage(): void
     {
-        foreach (['demo.index', 'demo.sheet', 'demo.domains'] as $name) {
-            $middleware = app('router')->getRoutes()->getByName($name)?->gatherMiddleware() ?? [];
+        // IGUALDADE, não inclusão: um `usage:classes` (ou qualquer outro) acrescentado parte este teste.
+        $expected = ['web', 'auth', 'verified', 'organization', 'module:classes', 'school-class'];
 
-            $this->assertContains('school-class', $middleware, "{$name} sem school-class.");
-            $this->assertContains('module:classes', $middleware, "{$name} sem module:classes.");
-            $this->assertEmpty(array_filter($middleware, fn (string $entry): bool => str_starts_with($entry, 'usage:')), "{$name} recolhe utilização.");
+        foreach (['demo.index', 'demo.sheet', 'demo.domains'] as $name) {
+            $route = app('router')->getRoutes()->getByName($name);
+            $this->assertNotNull($route, "A rota {$name} não existe.");
+
+            $this->assertSame($expected, $route->gatherMiddleware(), "Middleware de {$name}.");
         }
     }
 }

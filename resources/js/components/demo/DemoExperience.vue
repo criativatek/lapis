@@ -54,7 +54,7 @@ function readingText(value: DemoReading): string {
                 :href="demoHref(page, null)"
                 :aria-current="variation === null ? 'true' : undefined"
                 preserve-scroll
-                class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 :class="variation === null ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
                 data-testid="demo-variation-original"
             >
@@ -66,7 +66,7 @@ function readingText(value: DemoReading): string {
                 :href="demoHref(page, option.key)"
                 :aria-current="variation?.key === option.key ? 'true' : undefined"
                 preserve-scroll
-                class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 :class="variation?.key === option.key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted/40'"
                 :data-testid="`demo-variation-${option.key}`"
             >
@@ -134,7 +134,7 @@ function readingText(value: DemoReading): string {
             <Link
                 :href="demoHref(page, null)"
                 preserve-scroll
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
                 data-testid="demo-reset"
             >
                 <RotateCcw class="size-4" aria-hidden="true" />
