@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import {
@@ -844,5 +844,110 @@ describe('InstrumentForm sem perfil de avaliação', () => {
         expect(
             wrapper.find('[data-test="restored-draft-notice"]').exists(),
         ).toBe(false);
+    });
+});
+
+describe('o rascunho enquanto se copiam os comentários importados', () => {
+    type StoredForm = {
+        title: string;
+        items: { code: string; criterion_note?: string }[];
+    };
+
+    function source() {
+        return {
+            ulid: 'src-1',
+            title: 'Apresentações orais',
+            class_label: '7.º A',
+            applied_on: '2026-10-01',
+            total_points: 20,
+            allow_bonus: false,
+            items: [
+                { ulid: 'src-q1', has_criterion_note: true, group_index: 0, code: 'Q1', label: '', points_possible: 10, is_bonus: false, domains: [] },
+                { ulid: 'src-q2', has_criterion_note: false, group_index: 0, code: 'Q2', label: '', points_possible: 10, is_bonus: false, domains: [] },
+            ],
+        };
+    }
+
+    function stored(): StoredForm | undefined {
+        return storedInstrumentDraft<{ form: StoredForm }>('class-b', OWNER)?.draft.form;
+    }
+
+    /** Recupera o rascunho (fica ligado) e importa, com a resposta das notas segura. */
+    async function importWhileHeld() {
+        let release: (reply: Response) => void = () => undefined;
+        let fail: (error: Error) => void = () => undefined;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(
+                () =>
+                    new Promise<Response>((resolve, reject) => {
+                        release = resolve;
+                        fail = reject;
+                    }),
+            ),
+        );
+        returnFromProfile();
+        const wrapper = mountForm({ profileRequirement: null, importableInstruments: [source()] });
+        expect(title(wrapper)).toBe('Teste 1');
+
+        await wrapper.get('[data-testid="import-select"]').setValue('src-1');
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().includes('Importar questões'))!
+            .trigger('click');
+        await nextTick();
+
+        return { wrapper, release: (reply: Response) => release(reply), fail: (error: Error) => fail(error) };
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('um recarregamento a meio da cópia encontra o rascunho anterior intacto, nunca as questões sem os comentários', async () => {
+        const { wrapper } = await importWhileHeld();
+
+        // A importação está no ecrã, mas o rascunho gravado continua o de antes.
+        const onScreen = (wrapper.vm as unknown as { $: { setupState: { form: StoredForm } } }).$.setupState.form;
+        expect(onScreen.title).toBe('Apresentações orais');
+        expect(stored()?.title).toBe('Teste 1');
+        expect(stored()?.items.map((item) => item.code)).toEqual(['Q1']);
+
+        // Sair (ou recarregar) aborta a leitura; o rascunho continua o de antes.
+        wrapper.unmount();
+        expect(stored()?.title).toBe('Teste 1');
+
+        simulateReload();
+        const reloaded = mountForm({ profileRequirement: null, importableInstruments: [source()] });
+        expect(title(reloaded)).toBe('Teste 1');
+    });
+
+    it('quando os comentários chegam, o rascunho passa a ter a importação completa', async () => {
+        const { release } = await importWhileHeld();
+
+        release(new Response(JSON.stringify({ notes: { 'src-q1': 'Audibilidade 5 + dicção 5' } }), { status: 200 }));
+        await flushPromises();
+
+        expect(stored()?.title).toBe('Apresentações orais');
+        expect(stored()?.items.map((item) => [item.code, item.criterion_note])).toEqual([
+            ['Q1', 'Audibilidade 5 + dicção 5'],
+            ['Q2', ''],
+        ]);
+    });
+
+    it('se a leitura falhar, o rascunho fica com a importação sem comentários e o aviso continua à vista', async () => {
+        const { wrapper, fail } = await importWhileHeld();
+
+        fail(new Error('rede'));
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="import-note"]').text()).toContain(
+            'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+        );
+        expect(stored()?.title).toBe('Apresentações orais');
+        expect(stored()?.items.map((item) => [item.code, item.criterion_note])).toEqual([
+            ['Q1', ''],
+            ['Q2', ''],
+        ]);
     });
 });

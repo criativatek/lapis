@@ -1367,6 +1367,15 @@ function persistDraft(background = true): boolean {
         return false;
     }
 
+    // While the imported questions' notes are still being read, the form holds those questions
+    // without their notes, and a reload or leaving aborts the read: a draft taken now would bring
+    // them back without notes and without a word. The draft already stored stays as it was; the
+    // watch below writes the complete one as soon as the read ends, with the notes or with the
+    // failure the import box reports.
+    if (background && importNotesStatus.value === 'loading') {
+        return false;
+    }
+
     return saveInstrumentDraft(linkedClassUlid, buildDraft(), linkedOwner, { resume: draftResume, background });
 }
 
@@ -1571,7 +1580,7 @@ restoreDraft();
 // O rascunho ligado acompanha o que se escreve: um recarregamento acidental
 // não perde nada do que veio depois da recuperação.
 watch(
-    () => [currentSnapshot(), creationMode.value],
+    () => [currentSnapshot(), creationMode.value, importNotesStatus.value],
     () => {
         persistDraft();
     },
