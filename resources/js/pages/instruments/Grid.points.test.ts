@@ -81,6 +81,7 @@ function build(
         possible: number;
         applies?: boolean;
         absent?: boolean;
+        not_attending?: boolean;
     } | null,
     scores = [score(1, 'assessed', 8), score(2, 'absent', null)],
 ) {
@@ -332,5 +333,57 @@ describe('instruments/Grid — percentage by points', () => {
         const wrapper = build({ counted: null, possible: 0, absent: false }, [score(1, 'pending', null), score(2, 'pending', null)]);
 
         expect(wrapper.get('tbody tr').text()).not.toContain('Faltou');
+    });
+
+    it('keeps a full absence out of the class mean of the total', () => {
+        // 60 % and 80 %: the mean is 70, so 60 % is not above it. With the 0 % of the absence in, the mean
+        // would be 46,7 and 60 % would turn green.
+        const props = build({ counted: 12, possible: 20 }, [score(1, 'assessed', 6), score(2, 'assessed', 6)]).props() as any;
+        const row = (id: number, name: string) => ({ ...props.students[0], enrollment_id: id, name });
+        const figure = (counted: number, absent = false) => ({ counted, possible: 20, absent, groups: {} });
+        const wrapper = mount(Grid, {
+            props: {
+                ...props,
+                students: [row(1, 'Aluno Um'), row(2, 'Aluno Dois'), row(3, 'Aluno Três')],
+                scores: [
+                    score(1, 'assessed', 6),
+                    score(2, 'assessed', 6),
+                    { ...score(1, 'assessed', 8), enrollment_id: 2 },
+                    { ...score(2, 'assessed', 8), enrollment_id: 2 },
+                    { ...score(1, 'absent', null), enrollment_id: 3 },
+                    { ...score(2, 'absent', null), enrollment_id: 3 },
+                ],
+                points: { '1': figure(12), '2': figure(16), '3': figure(0, true) },
+            },
+        });
+        const mentions = wrapper.findAll('[data-testid="total-mention"]');
+
+        expect(mentions[0].classes()).not.toContain('text-green-700');
+        expect(mentions[1].classes()).toContain('text-green-700');
+    });
+
+    it('asks for no assessment in the blank cells of a row the element does not cover', () => {
+        const wrapper = build({ applies: false, counted: null, possible: 0 }, [score(1, 'pending', null), score(2, 'pending', null)]);
+        const row = wrapper.get('tbody tr');
+
+        expect(row.findAll('.border-amber-400')).toHaveLength(0);
+        expect(row.findAll('span[aria-hidden="true"]').map((span) => span.text())).not.toContain('Por avaliar');
+    });
+
+    it.each([
+        ['not attending', { not_attending: true }, false, 'nenhum aluno da turma frequentava a disciplina nessa data'],
+        ['enrolled later', { not_attending: false }, true, 'nenhum aluno da turma estava inscrito nessa data'],
+    ])('says why the element applies to nobody: %s', (_, reason, joinedAfter, expected) => {
+        const props = build({ applies: false, counted: null, possible: 0 }, []).props() as any;
+        const wrapper = mount(Grid, {
+            props: {
+                ...props,
+                instrument: { ...props.instrument, applicable_count: 0 },
+                students: [{ ...props.students[0], joined_after_instrument: joinedAfter }],
+                points: { '1': { applies: false, counted: null, possible: 0, groups: {}, ...reason } },
+            },
+        });
+
+        expect(wrapper.text()).toContain(expected);
     });
 });

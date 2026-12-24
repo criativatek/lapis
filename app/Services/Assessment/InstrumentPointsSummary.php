@@ -2,7 +2,6 @@
 
 namespace App\Services\Assessment;
 
-use App\Domain\Assessment\Analysis\ObservationStatus;
 use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationEngine;
 use App\Models\Enrollment;
@@ -25,7 +24,8 @@ use App\Services\Assessment\Analysis\InstrumentResultsContext;
  *   InstrumentCompleteness::isFullAbsence). É a participação; o número é à parte: 0 quando as faltas contam como zero
  *   (com ou sem bónus), null quando não contam.
  * - `applies` false: o elemento não é deste aluno (InstrumentCompleteness::covers: datas e janelas de não
- *   frequência, §11.4). Não leva valores.
+ *   frequência, §11.4). Não leva valores; `not_attending` diz se foi por não frequência (as datas
+ *   da inscrição abrangem o elemento).
  * - `groups`: o mesmo por grupo de questões, só com a soma das células (sem ajuste: o limite do
  *   bónus é por domínio, não por grupo).
  *
@@ -38,7 +38,7 @@ class InstrumentPointsSummary
      * @param  iterable<int, Enrollment>  $enrollments  as inscrições que a página mostra
      * @param  iterable<int, StudentItemScore>  $scores  as células do elemento
      * @param  InstrumentResultsContext|null  $results  só faz falta quando há questões de bónus
-     * @return array<int, array{applies: bool, absent: bool, absence_justified: bool, counted: float|null, possible: float, groups: array<int, array{counted: float|null, possible: float}>}> por inscrição; abrangida e sem células, sem entrada
+     * @return array<int, array{applies: bool, not_attending?: bool, absent: bool, absence_justified: bool, counted: float|null, possible: float, groups: array<int, array{counted: float|null, possible: float}>}> por inscrição; abrangida e sem células, sem entrada
      */
     public function forInstrument(Instrument $instrument, iterable $enrollments, iterable $scores, ?InstrumentResultsContext $results = null): array
     {
@@ -54,7 +54,7 @@ class InstrumentPointsSummary
 
         foreach ($enrollments as $enrollment) {
             if (! InstrumentCompleteness::covers($enrollment, $instrument, $windows)) {
-                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
+                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'not_attending' => InstrumentCompleteness::isApplicable($enrollment, $instrument->applied_on), 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
             }
         }
 
@@ -114,27 +114,6 @@ class InstrumentPointsSummary
         }
 
         return $summaries;
-    }
-
-    /**
-     * Ausência integral com um bónus em branco: a coluna de resultados da grelha não diz «por
-     * classificar» ao lado de «Faltou» (B2). Só a grelha; os Resultados e o PDF não mudam.
-     *
-     * @param  array<int, array<string, mixed>>  $students  as células oficiais da grelha, por inscrição
-     * @param  array<int, array{absent: bool, absence_justified: bool}>  $summaries  o resultado de `forInstrument()`
-     * @return array<int, array<string, mixed>>
-     */
-    public function sayAbsenceInResultsColumn(array $students, array $summaries): array
-    {
-        foreach ($summaries as $enrollmentId => $summary) {
-            if ($summary['absent'] && ($students[$enrollmentId]['status'] ?? null) === ObservationStatus::Pending->value) {
-                $status = $summary['absence_justified'] ? ObservationStatus::AbsentJustified : ObservationStatus::Absent;
-                $students[$enrollmentId]['status'] = $status->value;
-                $students[$enrollmentId]['status_label'] = $status->label();
-            }
-        }
-
-        return $students;
     }
 
     /**

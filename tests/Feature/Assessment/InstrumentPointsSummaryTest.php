@@ -167,10 +167,11 @@ class InstrumentPointsSummaryTest extends TestCase
         $this->assertArrayNotHasKey('items', $summary);
 
         $this->actingAs($teacher)->get("/instruments/{$instrument->ulid}")->assertOk()->assertInertia(
-            fn (AssertableInertia $page) => $page->where('points', function ($points) use ($enrollmentId): bool {
+            fn (AssertableInertia $page) => $page->where('points', function ($points) use ($enrollmentId, $reason): bool {
                 $figure = collect(collect($points)->get($enrollmentId))->all();
 
                 return $figure['applies'] === false && $figure['counted'] === null
+                    && $figure['not_attending'] === ($reason === 'window')
                     && $figure['possible'] == 0 && collect($figure['groups'])->isEmpty();
             }),
         );
@@ -202,6 +203,7 @@ class InstrumentPointsSummaryTest extends TestCase
             'an absence and a question under review is not a full absence' => ['zero_all', [$absent, [10, 'under_review', null, false]], 'under_review', false, null, '0.000000'],
             'exclude_all without bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent], 'absent', true, null, null],
             'exclude_all with bonus: Faltou, no figure' => ['exclude_all', [$absent, $absent, $bonus], 'absent', true, null, null],
+            'exclude_all with one bonus under review and one blank' => ['exclude_all', [$absent, $absent, [5, 'under_review', null, true], $blankBonus], 'under_review', true, null, null],
             'zero_unjustified_only, justified: Faltou, no figure' => ['zero_unjustified_only', [$justified, $justified, $bonus], 'absent', true, null, null],
             'zero_unjustified_only, unjustified: Faltou · 0 %' => ['zero_unjustified_only', [$absent, $justified, $bonus], 'absent', true, 0.0, '0.000000'],
             'control: a partial absence keeps the normal percentage' => ['zero_all', [[10, 'assessed', 8, false], $absent], 'assessed', false, 8.0, '40.000000'],
@@ -252,12 +254,19 @@ class InstrumentPointsSummaryTest extends TestCase
             }),
         );
 
-        // The grid's own results column never says «por classificar» beside a full absence.
-        if ($absent) {
-            $this->actingAs($teacher)->get("/instruments/{$instrument->ulid}")->assertInertia(
-                fn (AssertableInertia $page) => $page->where("official.students.{$enrollmentId}.status", fn (string $status): bool => $status !== 'pending'),
-            );
-        }
+        // The grid and Resultados read one status, and neither says «por classificar» beside a full
+        // absence.
+        app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($instrument, $enrollmentId, $official, $absent, $engineGlobal): void {
+            Instrument::query()->whereKey($instrument->id)->update(['status' => 'completed']);
+            $results = app(BuildResultsAnalysis::class)->forInstrument(Instrument::findOrFail($instrument->id), false);
+            $result = collect($results['students'])->firstWhere('enrollment_id', $enrollmentId);
+
+            $this->assertSame($official['students'][$enrollmentId]['status'], $result['status']);
+
+            if ($absent && $engineGlobal === null) {
+                $this->assertContains($result['status'], ['absent', 'absent_justified', 'under_review']);
+            }
+        });
     }
 
     /**

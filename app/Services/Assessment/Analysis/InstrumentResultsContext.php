@@ -10,11 +10,14 @@ use App\Domain\Assessment\CalculationOutcome;
 use App\Models\AssessmentProfileVersion;
 use App\Models\Domain;
 use App\Models\Instrument;
+use App\Models\ResultState;
 use App\Models\Scale;
+use App\Models\StudentItemScore;
 use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\BonusSummary;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 
 /**
@@ -50,6 +53,9 @@ class InstrumentResultsContext implements ResultsContext
 
     /** @var list<array{id: int, name: string, weight_percent: string|null}>|null */
     private ?array $touchedDomains = null;
+
+    /** @var array<int, ObservationStatus>|null enrollment id => o que se diz numa ausência integral */
+    private ?array $fullAbsences = null;
 
     public function __construct(private readonly Instrument $instrument)
     {
@@ -338,7 +344,7 @@ class InstrumentResultsContext implements ResultsContext
 
         [$status] = $this->deriveStatus($excluded);
 
-        return new Observation($key, $status, null, false);
+        return new Observation($key, $this->unlessFullAbsence($key, $status), null, false);
     }
 
     private function domainObservation(string $key, CalculationOutcome $outcome, int $domainId): Observation
@@ -373,7 +379,64 @@ class InstrumentResultsContext implements ResultsContext
 
         [$status] = $this->deriveStatus($excluded);
 
-        return new Observation($key, $status, null, false);
+        return new Observation($key, $this->unlessFullAbsence($key, $status), null, false);
+    }
+
+    /**
+     * Ausência integral (B2): o bónus não se aplica, por isso uma célula de bónus em branco não
+     * deixa o aluno «por classificar». Diz-se «Ausente», ou «Em revisão» se algum bónus o estiver.
+     * A grelha e os Resultados leem daqui.
+     */
+    private function unlessFullAbsence(string $enrollmentId, ObservationStatus $status): ObservationStatus
+    {
+        if ($status !== ObservationStatus::Pending) {
+            return $status;
+        }
+
+        return $this->fullAbsences()[(int) $enrollmentId] ?? $status;
+    }
+
+    /**
+     * Só há o que procurar quando o elemento tem questões de bónus (sem elas, uma ausência
+     * integral já não tem nada «por avaliar»); só então se leem as células.
+     *
+     * @return array<int, ObservationStatus>
+     */
+    private function fullAbsences(): array
+    {
+        if ($this->fullAbsences !== null) {
+            return $this->fullAbsences;
+        }
+
+        $this->fullAbsences = [];
+        [$bonusItems, $normalItems] = $this->instrument->items->partition(fn ($item): bool => (bool) $item->is_bonus);
+
+        if ($bonusItems->isEmpty()) {
+            return $this->fullAbsences;
+        }
+
+        $byEnrollment = StudentItemScore::query()
+            ->where('instrument_id', $this->instrument->getKey())
+            ->get(['enrollment_id', 'instrument_item_id', 'result_state'])
+            ->groupBy('enrollment_id');
+
+        foreach ($byEnrollment as $enrollmentId => $scores) {
+            $states = $scores->keyBy('instrument_item_id');
+            $stateOf = fn ($item): ResultState => $states->get($item->id)->result_state ?? ResultState::Pending;
+            $normalStates = array_values($normalItems->map($stateOf)->all());
+
+            if (! InstrumentCompleteness::isFullAbsence($normalStates)) {
+                continue;
+            }
+
+            $this->fullAbsences[(int) $enrollmentId] = match (true) {
+                $bonusItems->map($stateOf)->contains(ResultState::UnderReview) => ObservationStatus::UnderReview,
+                in_array(ResultState::Absent, $normalStates, true) => ObservationStatus::Absent,
+                default => ObservationStatus::AbsentJustified,
+            };
+        }
+
+        return $this->fullAbsences;
     }
 
     /**

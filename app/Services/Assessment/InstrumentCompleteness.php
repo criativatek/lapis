@@ -190,10 +190,16 @@ class InstrumentCompleteness
 
         $enrollmentsByClass = Enrollment::query()
             ->whereIn('class_id', $instruments->pluck('class_id')->unique())
-            ->get(['id', 'class_id', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
+            // Na mesma consulta, se a inscrição tem alguma janela de não frequência: só então se
+            // vão ler (o Painel tem um orçamento de consultas, e a maioria das turmas não tem nenhuma).
+            ->select(['id', 'class_id', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
+            ->withExists('subjectParticipations')
+            ->get()
             ->groupBy('class_id');
 
-        $windows = ClassCohort::windowsFor($enrollmentsByClass->flatten(1)->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
+        $windows = ClassCohort::windowsFor($enrollmentsByClass->flatten(1)
+            ->filter(fn (Enrollment $enrollment): bool => (bool) $enrollment->getAttribute('subject_participations_exists'))
+            ->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
 
         $scoresByInstrument = StudentItemScore::query()
             ->whereIn('instrument_id', $instruments->pluck('id'))

@@ -228,13 +228,13 @@ const stateBadgeClass: Record<string, string> = {
         </TableShell>
 
         <div v-if="nonApplicableStudents.length" class="space-y-2">
-            <p class="text-xs text-muted-foreground">Não aplicável a esta avaliação — não entram no progresso nem contam como falta</p>
+            <p class="text-xs text-muted-foreground">Não abrangidos por esta avaliação — não entram no progresso nem contam como falta</p>
             <ul class="divide-y divide-dashed divide-border rounded-lg border border-dashed border-border text-sm text-muted-foreground">
                 <li v-for="student in nonApplicableStudents" :key="student.enrollment_id" class="flex items-center gap-2 px-4 py-2">
                     <span>{{ student.class_number ?? '—' }}</span>
                     <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable size="xs" />
                     <span>{{ student.name }}</span>
-                    <span class="ml-auto text-xs">Não aplicável</span>
+                    <span class="ml-auto text-xs">Não abrangido</span>
                 </li>
             </ul>
         </div>

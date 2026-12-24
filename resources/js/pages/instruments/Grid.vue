@@ -1409,7 +1409,19 @@ function isUnresolved(student: Student): boolean {
 }
 
 function isPendingCell(student: Student, item: Item): boolean {
-    return cell(student.enrollment_id, item.id).state === 'pending';
+    // Numa linha não abrangida não se pede avaliação.
+    return !isNotCovered(student) && cell(student.enrollment_id, item.id).state === 'pending';
+}
+
+/** A palavra do seletor de estado; numa linha não abrangida, uma célula por marcar não diz «Por avaliar». */
+function cellStateLabel(student: Student, item: Item): string | undefined {
+    const state = cell(student.enrollment_id, item.id).state;
+
+    if (isNotCovered(student) && state === 'pending') {
+        return '—';
+    }
+
+    return shortLabels[state] ?? props.states.find((option) => option.value === state)?.label;
 }
 
 /** «Guardar»: tudo o que está por guardar, como sempre. */
@@ -1948,11 +1960,36 @@ const workflowBusy = ref(false);
  */
 const allStudentsLocked = computed(
     () =>
-        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data) está bloqueado…
-        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument) &&
-        // …e todos os outros ou estão bloqueados ou entraram depois.
-        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument),
+        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data e frequentava) está
+        // bloqueado…
+        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument && !isNotAttending(student)) &&
+        // …e todos os outros ou estão bloqueados, ou entraram depois, ou não frequentavam nessa data.
+        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument || isNotAttending(student)),
 );
+
+/** Inscrito na data, mas sem frequentar a disciplina (dito pelo servidor). */
+function isNotAttending(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.not_attending === true;
+}
+
+/** Porque é que o elemento não se aplica a ninguém: a inscrição posterior e a não frequência não são a mesma coisa. */
+function nobodyCoveredReason(): string {
+    const dated = `Esta avaliação está datada de ${appliedOnLabel.value}`;
+    const notAttending = props.students.filter((student) => isNotAttending(student)).length;
+    const fix = 'Corrija a data da avaliação em «Editar elemento de avaliação».';
+
+    if (notAttending === 0) {
+        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma página não pode escrever a
+        // mesma data de duas formas diferentes.
+        return `${dated} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. ${fix}`;
+    }
+
+    if (notAttending === props.students.length) {
+        return `${dated} e nenhum aluno da turma frequentava a disciplina nessa data, por isso não se aplica a ninguém. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+    }
+
+    return `${dated} e não se aplica a ninguém: nessa data, os alunos da turma não frequentavam a disciplina ou ainda não estavam inscritos. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+}
 
 const completeBlockedReason = computed<string | null>(() => {
     if (props.instrument.is_completed || isCancelled.value) {
@@ -1982,9 +2019,7 @@ const completeBlockedReason = computed<string | null>(() => {
             return 'Todos os alunos deste elemento de avaliação já saíram da turma, por isso as pontuações estão bloqueadas e não há nada a concluir.';
         }
 
-        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma
-        // página não pode escrever a mesma data de duas formas diferentes.
-        return `Esta avaliação está datada de ${appliedOnLabel.value} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. Corrija a data da avaliação em «Editar elemento de avaliação».`;
+        return nobodyCoveredReason();
     }
 
     const count = props.instrument.pending_count;
@@ -2659,14 +2694,14 @@ function revertCancellation(): void {
                                     ]"
                                 >
                                     <span class="pointer-events-none flex-1 truncate pl-2 pr-5" aria-hidden="true">
-                                        {{ shortLabels[cell(student.enrollment_id, item.id).state] ?? states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label }}
+                                        {{ cellStateLabel(student, item) }}
                                     </span>
                                     <select
                                         :value="cell(student.enrollment_id, item.id).state"
                                         :disabled="isReadOnly || isRowLocked(student)"
                                         class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
                                         :aria-label="`Estado de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                        :title="states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
+                                        :title="isNotCovered(student) ? 'Não abrangido por este elemento.' : states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
                                         @change="onStateChange(student, item, ($event.target as HTMLSelectElement).value)"
                                     >
                                         <option v-for="state in states" :key="state.value" :value="state.value">

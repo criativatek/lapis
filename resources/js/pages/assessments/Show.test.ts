@@ -185,3 +185,12 @@ describe('assessments/Show — full absence', () => {
         expect(wrapper.get('[data-testid="result-note"]').text()).toBe('8 de 10 pts avaliados (cotação 20)');
     });
 });
+
+describe('assessments/Show — students the element does not cover', () => {
+    it('says «Não abrangido», never the cell state «Não aplicável»', () => {
+        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2 }]);
+
+        expect(wrapper.text()).toContain('Não abrangido');
+        expect(wrapper.text()).not.toContain('Não aplicável');
+    });
+});
