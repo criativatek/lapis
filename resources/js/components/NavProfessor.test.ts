@@ -330,3 +330,26 @@ describe('NavProfessor — vistas do mesmo painel do ensino superior', () => {
         expect(active('/superior?x=1&vista=anos')).toEqual(['Anos letivos']);
     });
 });
+
+describe('agrupamento visual (D3)', () => {
+    function render(props: { setup?: boolean; divider?: 'soft' | 'strong' }) {
+        return mount({
+            render: () =>
+                h(SidebarProvider, () => h(NavProfessor, { section, ...props })),
+        });
+    }
+
+    it('o grupo de configuração usa um cabeçalho discreto e o fio forte', () => {
+        const group = render({ setup: true, divider: 'strong' }).get('[data-zone="setup"]');
+
+        expect(group.classes()).toContain('border-t-2');
+        expect(group.html()).toContain('text-sidebar-foreground/70');
+    });
+
+    it('o trabalho diário mantém o cabeçalho da marca, em letra normal', () => {
+        const group = render({}).get('[data-zone="daily"]');
+
+        expect(group.html()).toContain('text-(--brand-amber)/80');
+        expect(group.html()).not.toContain('uppercase');
+    });
+});
