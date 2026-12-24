@@ -702,7 +702,7 @@ function print(): void {
             >
                 <h2 class="text-[0.95rem] leading-snug font-semibold">Comentários</h2>
                 <div v-if="document.comments.general" class="space-y-1">
-                    <h3 class="text-xs font-semibold">Geral</h3>
+                    <h3 class="text-xs font-semibold">Observações gerais</h3>
                     <p class="text-xs whitespace-pre-line">{{ document.comments.general }}</p>
                 </div>
                 <div v-if="document.comments.items.length > 0" class="space-y-1">
@@ -712,7 +712,7 @@ function print(): void {
                     </p>
                 </div>
                 <div v-if="document.comments.students.length > 0" class="space-y-1">
-                    <h3 class="text-xs font-semibold">Por aluno</h3>
+                    <h3 class="text-xs font-semibold">Observações sobre o aluno</h3>
                     <p v-for="(student, studentIndex) in document.comments.students" :key="studentIndex" class="text-xs">
                         <span class="font-medium">{{ student.number }} {{ student.name }}</span> — {{ student.text }}
                     </p>
