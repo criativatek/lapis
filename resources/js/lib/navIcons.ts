@@ -26,6 +26,7 @@ import {
     SlidersHorizontal,
     Table2,
     TrendingUp,
+    University,
     UserCheck,
     Users,
 } from '@lucide/vue';
@@ -82,6 +83,8 @@ const icons: Record<string, LucideIcon> = {
     Share2,
     CircleHelp,
     Table2,
+    // «Ensino Superior»: o edifício da universidade, distinto do capelo de «Alunos».
+    University,
 };
 
 export function navIcon(name: string): LucideIcon {

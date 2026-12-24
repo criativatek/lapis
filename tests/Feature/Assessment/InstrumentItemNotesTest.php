@@ -308,11 +308,14 @@ class InstrumentItemNotesTest extends TestCase
         $this->inTenant(function (): void {
             ['instrument' => $instrument, 'class' => $class] = $this->scenarioWithClass();
 
+            // A grelha diz só se a questão tem comentário; o texto lê-se ao abrir
+            // (InstrumentItemNoteShowTest cobre essa leitura).
             $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
                 ->assertInertia(fn (AssertableInertia $page) => $page
                     ->where('can_edit', true)
-                    ->where('items.0.criterion_note', null)
-                    ->where('items.1.criterion_note', 'Audibilidade 5 + dicção 10'));
+                    ->where('items.0.has_criterion_note', false)
+                    ->where('items.1.has_criterion_note', true)
+                    ->missing('items.1.criterion_note'));
 
             $this->actingAs($this->user)->get("/classes/{$class->ulid}/instruments/create")
                 ->assertInertia(fn (AssertableInertia $page) => $page

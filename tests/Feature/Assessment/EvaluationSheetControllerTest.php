@@ -233,9 +233,9 @@ class EvaluationSheetControllerTest extends TestCase
             $routes,
         );
 
-        $resultsGroupStart = strpos($routes, "Route::middleware(['module:results', 'usage:assessment'])->group(");
+        $resultsGroupStart = strpos($routes, "Route::middleware(['module:results', 'usage:assessment', 'school-class'])->group(");
         $evaluationSheetsRoute = strpos($routes, "->name('evaluation-sheets.show')");
-        $nextGroupBoundary = strpos($routes, "Route::middleware(['module:reports', 'usage:reports'])->group(");
+        $nextGroupBoundary = strpos($routes, "Route::middleware(['module:reports', 'usage:reports', 'school-class'])->group(");
 
         $this->assertNotFalse($resultsGroupStart);
         $this->assertNotFalse($evaluationSheetsRoute);

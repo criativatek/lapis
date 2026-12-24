@@ -60,6 +60,7 @@ final class PrepareYearClasses
     public function candidates(AcademicYear $target, User $user): array
     {
         $sources = SchoolClass::query()
+            ->inSchool()
             ->where('academic_year_id', '!=', $target->id)
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->with(['subject', 'academicYear'])
@@ -104,6 +105,7 @@ final class PrepareYearClasses
 
             foreach ($rows as $row) {
                 $source = SchoolClass::query()
+                    ->inSchool()
                     ->where('academic_year_id', '!=', $target->id)
                     ->whereHas('teachers', fn ($query) => $query->whereKey($actor->getKey())->where('class_teachers.role', '!=', 'observer'))
                     ->where('ulid', $row['source'])

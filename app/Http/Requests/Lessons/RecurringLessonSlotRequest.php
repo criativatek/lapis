@@ -6,6 +6,7 @@ use App\Models\ClassGroup;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use App\Services\Lessons\LessonConflicts;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -20,7 +21,7 @@ class RecurringLessonSlotRequest extends FormRequest
     public function authorize(): bool|Response
     {
         $user = $this->user();
-        $schoolClass = SchoolClass::query()->find($this->integer('class_id'));
+        $schoolClass = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
 
         if ($user === null || $schoolClass === null) {
             return false;
@@ -55,7 +56,7 @@ class RecurringLessonSlotRequest extends FormRequest
         }
 
         return [
-            'class_id' => ['required', 'integer', new BelongsToCurrentOrganization(SchoolClass::class)],
+            'class_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolClass],
             // «Participantes»: NULL é a turma inteira, e é o que todos os
             // tempos já existentes dizem — nenhum backfill, nenhum professor
             // tem de rever o horário que já configurou (§22 do briefing).
@@ -312,7 +313,7 @@ class RecurringLessonSlotRequest extends FormRequest
             return;
         }
 
-        $schoolClass = SchoolClass::query()->find($this->integer('class_id'));
+        $schoolClass = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
 
         if ($schoolClass === null) {
             return;
@@ -388,8 +389,8 @@ class RecurringLessonSlotRequest extends FormRequest
             return;
         }
 
-        $target = SchoolClass::query()->find($this->integer('class_id'));
-        $origin = SchoolClass::query()->find($recurringLessonSlot->class_id);
+        $target = SchoolClass::query()->inSchool()->find($this->integer('class_id'));
+        $origin = SchoolClass::query()->inSchool()->find($recurringLessonSlot->class_id);
 
         if ($target === null || $origin === null) {
             return;

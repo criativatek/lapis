@@ -49,6 +49,7 @@ final class StudentAccess
     public function teaches(User $user, Student $student): bool
     {
         return $student->enrollments()
+            ->inSchool()
             ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey()))
             ->exists();
     }
@@ -64,6 +65,7 @@ final class StudentAccess
     public function maySupport(User $user, Student $student): bool
     {
         $teachesAsWriter = $student->enrollments()
+            ->inSchool()
             ->where('status', EnrollmentStatus::Active)
             ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers
                 ->whereKey($user->getKey())
@@ -113,6 +115,7 @@ final class StudentAccess
     public function classesTaughtTodayAsWriter(User $user, Student $student): Collection
     {
         return SchoolClass::query()
+            ->inSchool()
             ->whereNull('archived_at')
             ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
                 ->where('student_id', $student->getKey())
@@ -133,6 +136,7 @@ final class StudentAccess
     public function teachesTodayAsWriter(User $user, Student $student): bool
     {
         return $student->enrollments()
+            ->inSchool()
             ->where('status', EnrollmentStatus::Active)
             ->whereHas('schoolClass', fn (Builder $classes) => $classes
                 ->whereNull('archived_at')
@@ -191,6 +195,7 @@ final class StudentAccess
         }
 
         $taught = Enrollment::query()
+            ->inSchool()
             ->whereIn('student_id', $studentIds)
             ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey()))
             ->pluck('student_id');

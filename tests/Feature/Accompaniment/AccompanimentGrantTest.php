@@ -109,7 +109,7 @@ class AccompanimentGrantTest extends TestCase
         $this->actingAs($this->admin)->get("/admin/commercial/{$this->organization->ulid}")
             ->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('capabilityDefaults.experimentalKeys', ['accompaniment'])
+                ->where('capabilityDefaults.experimentalKeys', ['accompaniment', 'higher_education'])
                 ->where('capabilityDefaults.experimentalDays', 90));
     }
 

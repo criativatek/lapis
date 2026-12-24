@@ -19,9 +19,17 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@inertiajs/vue3', () => ({
     Link: defineComponent({
         inheritAttrs: false,
-        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+        setup:
+            (_, { attrs, slots }) =>
+            () =>
+                h('a', attrs, slots.default?.()),
     }),
-    usePage: () => ({ props: { nav: mocks.nav } }),
+    usePage: () => ({
+        props: { nav: mocks.nav },
+        get url() {
+            return currentUrl.value;
+        },
+    }),
 }));
 
 vi.mock('@/components/ui/sidebar', () => ({
@@ -31,16 +39,40 @@ vi.mock('@/components/ui/sidebar', () => ({
 vi.mock('@/composables/useCurrentUrl', () => ({
     useCurrentUrl: () => ({
         currentUrl,
-        isCurrentUrl: (href: string) => currentUrl.value === href,
+        // Como o real: só o caminho conta, nunca a query.
+        isCurrentUrl: (href: string) =>
+            new URL(href, 'http://localhost').pathname ===
+            new URL(currentUrl.value, 'http://localhost').pathname,
     }),
 }));
 
-function item(key: string, label: string, overrides: Partial<SharedNavItem> = {}): SharedNavItem {
-    return { key, label, description: null, match: [], icon: 'LayoutGrid', priority: false, phase: 1, href: `/${key}`, built: true, ...overrides };
+function item(
+    key: string,
+    label: string,
+    overrides: Partial<SharedNavItem> = {},
+): SharedNavItem {
+    return {
+        key,
+        label,
+        description: null,
+        match: [],
+        icon: 'LayoutGrid',
+        priority: false,
+        phase: 1,
+        href: `/${key}`,
+        built: true,
+        ...overrides,
+    };
 }
 
 function nav(items: SharedNavItem[]) {
-    mocks.nav = { sections: [{ label: null, items: items.slice(0, 1) }, { label: 'Resto', items: items.slice(1) }], footer: [] };
+    mocks.nav = {
+        sections: [
+            { label: null, items: items.slice(0, 1) },
+            { label: 'Resto', items: items.slice(1) },
+        ],
+        footer: [],
+    };
 
     return mount(MobileNav);
 }
@@ -63,23 +95,52 @@ describe('MobileNav', () => {
         const wrapper = nav(pro);
         const links = wrapper.findAll('a');
 
-        expect(links.map((link) => link.text())).toEqual(['Painel', 'Aulas', 'Turmas', 'Grelhas']);
-        expect(links.map((link) => link.attributes('href'))).toEqual(['/dashboard', '/lessons', '/classes', '/assessments']);
-        expect(wrapper.find('[data-testid="mobile-nav-menu"]').text()).toBe('Menu');
+        expect(links.map((link) => link.text())).toEqual([
+            'Painel',
+            'Aulas',
+            'Turmas',
+            'Grelhas',
+        ]);
+        expect(links.map((link) => link.attributes('href'))).toEqual([
+            '/dashboard',
+            '/lessons',
+            '/classes',
+            '/assessments',
+        ]);
+        expect(wrapper.find('[data-testid="mobile-nav-menu"]').text()).toBe(
+            'Menu',
+        );
     });
 
     it('na Base, sem «Aulas», a segunda posição recua para o Calendário', () => {
-        const links = nav(pro.filter((entry) => entry.key !== 'lessons')).findAll('a');
+        const links = nav(
+            pro.filter((entry) => entry.key !== 'lessons'),
+        ).findAll('a');
 
-        expect(links.map((link) => link.text())).toEqual(['Painel', 'Calendário', 'Turmas', 'Grelhas']);
+        expect(links.map((link) => link.text())).toEqual([
+            'Painel',
+            'Calendário',
+            'Turmas',
+            'Grelhas',
+        ]);
         expect(links[1].attributes('href')).toBe('/calendar');
     });
 
     it('uma posição sem entrada no menu desaparece em vez de inventar um destino', () => {
-        const wrapper = nav(pro.filter((entry) => !['lessons', 'calendar', 'assessments'].includes(entry.key)));
+        const wrapper = nav(
+            pro.filter(
+                (entry) =>
+                    !['lessons', 'calendar', 'assessments'].includes(entry.key),
+            ),
+        );
 
-        expect(wrapper.findAll('a').map((link) => link.text())).toEqual(['Painel', 'Turmas']);
-        expect(wrapper.find('ul').attributes('style')).toContain('repeat(3, minmax(0, 1fr))');
+        expect(wrapper.findAll('a').map((link) => link.text())).toEqual([
+            'Painel',
+            'Turmas',
+        ]);
+        expect(wrapper.find('ul').attributes('style')).toContain(
+            'repeat(3, minmax(0, 1fr))',
+        );
     });
 
     it('sem menu nenhum não desenha nada', () => {
@@ -98,5 +159,49 @@ describe('MobileNav', () => {
         await nav(pro).find('[data-testid="mobile-nav-menu"]').trigger('click');
 
         expect(mocks.setOpenMobile).toHaveBeenCalledWith(true);
+    });
+
+    describe('no contexto do ensino superior', () => {
+        const higher = [
+            item('he-dashboard', 'Painel', { href: '/superior' }),
+            item('he-units', 'Unidades curriculares', {
+                href: '/superior?vista=unidades',
+            }),
+            item('he-students', 'Estudantes', { href: null }),
+            item('he-years', 'Anos letivos', { href: '/superior?vista=anos' }),
+            item('he-settings', 'Configurações', { href: '/settings/profile' }),
+        ];
+
+        it('a barra existe e usa as entradas do superior, sem inventar «Estudantes»', () => {
+            const wrapper = nav(higher);
+
+            expect(wrapper.find('nav').exists()).toBe(true);
+            expect(
+                wrapper.findAll('a').map((link) => link.attributes('href')),
+            ).toEqual([
+                '/superior',
+                '/superior?vista=unidades',
+                '/superior?vista=anos',
+                '/settings/profile',
+            ]);
+        });
+
+        it('só a vista atual fica marcada', () => {
+            currentUrl.value = '/superior?vista=anos';
+            const active = (url: string) => {
+                currentUrl.value = url;
+
+                return nav(higher)
+                    .findAll('a')
+                    .filter(
+                        (link) => link.attributes('aria-current') === 'page',
+                    )
+                    .map((link) => link.text());
+            };
+
+            expect(active('/superior')).toEqual(['Painel']);
+            expect(active('/superior?vista=unidades')).toEqual(['Unidades']);
+            expect(active('/superior?vista=anos')).toEqual(['Anos']);
+        });
     });
 });

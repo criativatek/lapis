@@ -97,13 +97,14 @@ class EntitlementsSeeder extends Seeder
         // «Educação Especial e Inclusão» (antes «Acompanhamento»; E13, incremento C) — a relação contextual entre um
         // profissional e um aluno. EXISTE NO CATÁLOGO E NÃO ESTÁ EM NENHUM PLANO,
         // de propósito (D12): preços, planos e versões de plano não mudam, e o
-        // acesso é experimental, por concessão à organização
+        // acesso é reservado, por concessão à organização
         // (`organization_module_overrides` ou `capability_grants`, ADR-0015).
         // `Entitlements` resolve uma chave que nenhum plano concede como
         // «bloqueada» até haver uma concessão. Acrescentar aqui NÃO publica uma
         // versão de plano nova: `publish()` só olha para as listas BASE/PRO/
         // INSTITUTIONAL_MODULES, e a composição — logo o hash — fica igual.
         'accompaniment' => 'Educação Especial e Inclusão',
+        'higher_education' => 'Ensino Superior',
 
         // «Colaboração» (E14-1, decisão de 2026-12-12): os pedidos de colaboração entre
         // profissionais, numa entrada própria, independente da área «Educação Especial e

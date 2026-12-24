@@ -85,7 +85,7 @@ class StudentDirectoryController extends Controller
         // turmas?». Asking the database three times for one fact would be three
         // chances to answer it differently.
         $visibleClasses = SchoolClass::query()
-            ->taughtBy($this->user())
+            ->taughtBy($this->user())->inSchool()
             ->with(['subject', 'academicYear'])
             ->get()
             ->sortBy([['academic_year_id', 'desc'], ['label', 'asc']])
@@ -303,7 +303,7 @@ class StudentDirectoryController extends Controller
     protected function writableClassIds(EloquentCollection $visibleClasses): array
     {
         $ids = SchoolClass::query()
-            ->writtenBy($this->user())
+            ->writtenBy($this->user())->inSchool()
             ->whereNull('archived_at')
             ->whereIn('id', $visibleClasses->modelKeys())
             ->pluck('id');
