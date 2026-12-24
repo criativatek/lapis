@@ -339,6 +339,31 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->assertSame($before, $this->counts());
     }
 
+    /** O mesmo no ramo que associa fichas existentes: à 3.ª associação falha e nada fica gravado. */
+    #[Test]
+    public function a_failure_halfway_through_the_associations_leaves_nothing_behind(): void
+    {
+        $this->higherUnit(0);
+        $text = $this->numberedList(5);
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('created', 5);
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+        $decisions = ['decisions' => array_fill_keys(range(2, 6), ['confirm_association' => true])];
+        $fingerprint = $this->preview($text, $decisions, $otherUnit)->assertOk()->assertJsonPath('to_enroll_count', 5)->json('fingerprint');
+        $before = $this->counts();
+
+        $attempts = 0;
+        Enrollment::creating(function () use (&$attempts): void {
+            if (++$attempts === 3) {
+                throw StudentAlreadyEnrolled::inThisClass();
+            }
+        });
+
+        $this->confirm($text, $fingerprint, null, $decisions, $otherUnit)->assertStatus(409);
+
+        $this->assertSame(3, $attempts);
+        $this->assertSame($before, $this->counts());
+    }
+
     #[Test]
     public function a_forged_fingerprint_enrolls_nothing(): void
     {

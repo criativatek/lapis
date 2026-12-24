@@ -116,8 +116,11 @@ const loading = ref(false);
 const confirming = ref(false);
 const failure = ref<string | null>(null);
 const notice = ref<string | null>(null);
-/** Linhas que mudaram desde que o docente as decidiu: a escolha foi retirada. */
-const linesToRedecide = ref<number[]>([]);
+/**
+ * Linhas que mudaram desde que o docente as decidiu e cuja escolha foi retirada. Acumulam-se: uma
+ * linha só sai daqui quando é decidida de novo (ou quando o texto muda ou se inscreve).
+ */
+const droppedLines = ref<number[]>([]);
 /** O que está no ecrã foi calculado com escolhas entretanto retiradas: não serve para confirmar. */
 const outdated = ref(false);
 const success = ref<StudentListImportResult | null>(null);
@@ -133,7 +136,94 @@ const failureRegion = ref<HTMLElement | null>(null);
 
 const idPrefix = `student-list-${Math.random().toString(36).slice(2, 8)}`;
 
-const toEnroll = computed(() => preview.value?.to_enroll_count ?? 0);
+/**
+ * As linhas tal como se mostram. Se a pré-visualização foi calculada com escolhas entretanto
+ * retiradas e não se conseguiu ler outra, essas linhas voltam a aguardar decisão (é o que o
+ * servidor faz a uma linha com opções e sem escolha).
+ */
+const shownRows = computed(() =>
+    (preview.value?.rows ?? []).map((row): PreviewRow =>
+        outdated.value &&
+        droppedLines.value.includes(row.line_number) &&
+        decisionOptions(row).length > 0 &&
+        (decisions.value[row.line_number] ?? '') === ''
+            ? { ...row, action: 'pending_decision', needs_decision: true }
+            : row,
+    ),
+);
+/** Quanto a contagem do servidor muda por causa das linhas acima. */
+const staleCounts = computed(() => {
+    const before = preview.value?.rows ?? [];
+    let enrolled = 0;
+    let pending = 0;
+
+    shownRows.value.forEach((row, index) => {
+        const original = before[index];
+
+        if (row === original) {
+            return;
+        }
+
+        if (
+            original.action === 'create_student' ||
+            original.action === 'associate_existing'
+        ) {
+            enrolled++;
+        }
+
+        if (original.action !== 'pending_decision') {
+            pending++;
+        }
+    });
+
+    return { enrolled, pending };
+});
+const toEnroll = computed(
+    () => (preview.value?.to_enroll_count ?? 0) - staleCounts.value.enrolled,
+);
+const pendingCount = computed(
+    () =>
+        (preview.value?.pending_decision_count ?? 0) +
+        staleCounts.value.pending,
+);
+/** Das linhas com a escolha retirada, as que ainda têm algo para decidir. */
+const linesToRedecide = computed(() =>
+    droppedRows()
+        .filter(
+            (row) =>
+                decisionOptions(row).length > 0 &&
+                (decisions.value[row.line_number] ?? '') === '',
+        )
+        .map((row) => row.line_number),
+);
+/** As que deixaram de pedir decisão: é preciso dizer porque é que a escolha desapareceu. */
+const linesNoLongerDecidable = computed(() =>
+    droppedRows()
+        .filter((row) => decisionOptions(row).length === 0)
+        .map((row) => row.line_number),
+);
+
+function droppedRows(): PreviewRow[] {
+    return (preview.value?.rows ?? []).filter((row) =>
+        droppedLines.value.includes(row.line_number),
+    );
+}
+
+const noLongerDecidableText = computed(() => {
+    const lines = linesNoLongerDecidable.value;
+
+    return lines.length === 1
+        ? `A sua escolha na linha ${lines[0]} foi retirada porque a informação mudou: essa linha já não pede decisão (veja a situação na tabela).`
+        : `As suas escolhas n${lineList(lines)} foram retiradas porque a informação mudou: essas linhas já não pedem decisão (veja a situação na tabela).`;
+});
+
+/** «a linha 4», «as linhas 2 e 3», «as linhas 2, 3 e 5». */
+function lineList(lines: number[]): string {
+    return lines.length === 1
+        ? `a linha ${lines[0]}`
+        : `as linhas ${lines.slice(0, -1).join(', ')} e ${lines[lines.length - 1]}`;
+}
+
 const canConfirm = computed(
     () =>
         preview.value !== null &&
@@ -176,9 +266,9 @@ const summary = computed(() => {
         `${toEnroll.value} a inscrever`,
     ];
 
-    if (preview.value.pending_decision_count > 0) {
+    if (pendingCount.value > 0) {
         parts.push(
-            `${preview.value.pending_decision_count} a aguardar a sua decisão (ficam de fora enquanto não decidir)`,
+            `${pendingCount.value} a aguardar a sua decisão (ficam de fora enquanto não decidir)`,
         );
     }
 
@@ -262,13 +352,20 @@ function firstError(
 
 /** Demasiados pedidos seguidos (429): a mensagem do servidor viria em inglês. */
 const TOO_MANY_REQUESTS_MESSAGE =
-    'Demasiados pedidos seguidos. Aguarde um momento e tente outra vez: a pré-visualização e as suas decisões mantêm-se.';
+    'Demasiados pedidos seguidos. Aguarde um momento e tente outra vez';
 
 function failureMessage(
     status: number,
     body: { message?: string; errors?: Record<string, string[]> } | null,
 ): string {
-    return status === 429 ? TOO_MANY_REQUESTS_MESSAGE : firstError(body);
+    if (status !== 429) {
+        return firstError(body);
+    }
+
+    // Com escolhas retiradas, não se pode prometer que as decisões se mantêm.
+    return droppedLines.value.length > 0
+        ? `${TOO_MANY_REQUESTS_MESSAGE}.`
+        : `${TOO_MANY_REQUESTS_MESSAGE}: a pré-visualização e as suas decisões mantêm-se.`;
 }
 
 async function announceFailure(message: string): Promise<void> {
@@ -315,7 +412,7 @@ function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
     return changed;
 }
 
-/** Mostra a pré-visualização e devolve as linhas cuja escolha teve de ser retirada. */
+/** Mostra a pré-visualização, regista e devolve as linhas cuja escolha teve de ser retirada. */
 function applyPreview(next: Preview): number[] {
     const dropped =
         preview.value === null
@@ -325,19 +422,9 @@ function applyPreview(next: Preview): number[] {
     roles.value = [...next.columns.roles];
     operation.value = newOperationId();
     outdated.value = dropped.length > 0;
+    droppedLines.value = [...new Set([...droppedLines.value, ...dropped])];
 
     return dropped;
-}
-
-/** Só se pede para decidir de novo onde ainda há algo para decidir. */
-function askAgain(lines: number[]): void {
-    linesToRedecide.value = (preview.value?.rows ?? [])
-        .filter(
-            (row) =>
-                lines.includes(row.line_number) &&
-                decisionOptions(row).length > 0,
-        )
-        .map((row) => row.line_number);
 }
 
 /**
@@ -348,7 +435,6 @@ function askAgain(lines: number[]): void {
 async function loadPreview(): Promise<boolean> {
     failure.value = null;
     notice.value = null;
-    linesToRedecide.value = [];
     success.value = null;
 
     if (text.value.trim() === '') {
@@ -361,7 +447,6 @@ async function loadPreview(): Promise<boolean> {
     loading.value = true;
 
     let applied = false;
-    const dropped: number[] = [];
 
     try {
         // Se houver escolhas retiradas, pede de novo: as contagens e a impressão são outras.
@@ -387,8 +472,6 @@ async function loadPreview(): Promise<boolean> {
             if (lines.length === 0) {
                 return true;
             }
-
-            dropped.push(...lines);
         }
     } catch {
         await announceFailure(
@@ -397,7 +480,6 @@ async function loadPreview(): Promise<boolean> {
 
         return applied;
     } finally {
-        askAgain(dropped);
         loading.value = false;
     }
 }
@@ -423,6 +505,11 @@ async function changeAndPreview(change: () => void): Promise<boolean> {
         return false;
     }
 
+    // Uma linha decidida de novo deixa de estar em falta (e «Limpar decisão» não a traz de volta).
+    droppedLines.value = droppedLines.value.filter(
+        (line) => (decisions.value[line] ?? '') === '',
+    );
+
     return true;
 }
 
@@ -431,11 +518,17 @@ function onTextChanged(): void {
     confirmedRoles.value = null;
     firstRowIsHeader.value = null;
     decisions.value = {};
+    droppedLines.value = [];
     preview.value = null;
     success.value = null;
 }
 
 async function onPaste(): Promise<void> {
+    // Só de leitura durante um pedido: o evento de colar dispara na mesma, mas não muda nada.
+    if (loading.value || confirming.value) {
+        return;
+    }
+
     // O texto colado só chega ao modelo depois do evento.
     await nextTick();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -538,7 +631,6 @@ async function confirm(): Promise<void> {
                 await loadPreview();
             }
 
-            askAgain([...dropped, ...linesToRedecide.value]);
             notice.value =
                 body.message ??
                 'A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.';
@@ -557,7 +649,7 @@ async function confirm(): Promise<void> {
         const result = body as StudentListImportResult;
         success.value = result;
         notice.value = null;
-        linesToRedecide.value = [];
+        droppedLines.value = [];
         preview.value = null;
         text.value = '';
         decisions.value = {};
@@ -656,6 +748,7 @@ function columnExample(index: number): string {
                     failure !== null && preview === null ? 'true' : undefined
                 "
                 :disabled="confirming"
+                :readonly="loading"
                 data-test="student-list-text"
                 @input="onTextChanged"
                 @paste="onPaste"
@@ -731,7 +824,12 @@ function columnExample(index: number): string {
                 data-test="student-list-summary"
             >
                 <p
-                    v-if="notice || linesToRedecide.length > 0"
+                    v-if="
+                        notice ||
+                        outdated ||
+                        linesToRedecide.length > 0 ||
+                        linesNoLongerDecidable.length > 0
+                    "
                     class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
                     data-test="student-list-notice"
                 >
@@ -741,13 +839,28 @@ function columnExample(index: number): string {
                         class="mt-1 block"
                         data-test="student-list-redecide"
                     >
-                        A sua escolha foi retirada porque a informação mudou:
-                        decida de novo
                         {{
                             linesToRedecide.length === 1
-                                ? `a linha ${linesToRedecide[0]}`
-                                : `as linhas ${linesToRedecide.join(', ')}`
-                        }}.
+                                ? 'A sua escolha foi retirada'
+                                : 'As suas escolhas foram retiradas'
+                        }}
+                        porque a informação mudou: decida de novo
+                        {{ lineList(linesToRedecide) }}.
+                    </span>
+                    <span
+                        v-if="linesNoLongerDecidable.length > 0"
+                        class="mt-1 block"
+                        data-test="student-list-dropped"
+                    >
+                        {{ noLongerDecidableText }}
+                    </span>
+                    <span
+                        v-if="outdated && !loading && !confirming"
+                        class="mt-1 block font-medium"
+                        data-test="student-list-outdated"
+                    >
+                        A lista no ecrã está desatualizada: volte a premir
+                        «Pré-visualizar» antes de inscrever.
                     </span>
                 </p>
                 <p class="text-sm font-medium">{{ summary }}</p>
@@ -869,7 +982,7 @@ function columnExample(index: number): string {
                     </thead>
                     <tbody>
                         <tr
-                            v-for="row in preview.rows"
+                            v-for="row in shownRows"
                             :key="row.line_number"
                             class="border-b align-top"
                             :data-line="row.line_number"

@@ -313,6 +313,283 @@ describe('StudentListImport', () => {
         ).toBe(true);
     });
 
+    const textOf = (wrapper: ReturnType<typeof mount>, test: string) =>
+        wrapper.find(`[data-test="${test}"]`).text().replace(/\s+/g, ' ');
+
+    it.each([
+        ['throttled (429)', () => response(429, { message: 'Too Many' })],
+        ['offline', () => Promise.reject(new Error('rede'))],
+    ])(
+        'stays coherent when the reread after a 409 is %s',
+        async (_label, failed) => {
+            fetchMock
+                .mockResolvedValueOnce(
+                    response(200, associations(false, false)),
+                )
+                .mockResolvedValueOnce(response(200, associations(true, false)))
+                .mockResolvedValueOnce(
+                    response(409, {
+                        message: 'A situação mudou.',
+                        preview: associations(true, true),
+                    }),
+                )
+                .mockImplementationOnce(() => Promise.resolve(failed()));
+            const wrapper = await associateAll();
+
+            await wrapper
+                .find('[data-test="student-list-confirm"]')
+                .trigger('click');
+            await flushPromises();
+
+            expect(wrapper.text()).not.toContain('decisões mantêm-se');
+            expect(textOf(wrapper, 'student-list-redecide')).toContain(
+                'a linha 3',
+            );
+            expect(textOf(wrapper, 'student-list-outdated')).toContain(
+                'volte a premir «Pré-visualizar»',
+            );
+            const button = wrapper.find('[data-test="student-list-confirm"]');
+            expect(button.text()).toBe('Inscrever 1');
+            expect(button.attributes('disabled')).toBeDefined();
+            expect(textOf(wrapper, 'student-list-summary')).toContain(
+                '1 a inscrever; 1 a aguardar a sua decisão',
+            );
+            expect(wrapper.find('tr[data-line="3"]').text()).toContain(
+                'Aguarda a sua decisão',
+            );
+
+            // Ler outra vez resolve.
+            fetchMock.mockResolvedValueOnce(
+                response(200, associations(false, true, true)),
+            );
+            await wrapper
+                .find('[data-test="student-list-preview"]')
+                .trigger('click');
+            await flushPromises();
+            expect(
+                wrapper.find('[data-test="student-list-outdated"]').exists(),
+            ).toBe(false);
+            expect(textOf(wrapper, 'student-list-redecide')).toContain(
+                'a linha 3',
+            );
+            expect(
+                wrapper
+                    .find('[data-test="student-list-confirm"]')
+                    .attributes('disabled'),
+            ).toBeUndefined();
+        },
+    );
+
+    /** Três fichas por decidir; `changed` são as linhas que passaram a ter outra ficha. */
+    const three = (decided: number[], changed: number[] = []) =>
+        preview({
+            rows: [2, 3, 4].map((line) =>
+                row({
+                    line_number: line,
+                    category: 'association_pending',
+                    action: decided.includes(line)
+                        ? 'associate_existing'
+                        : 'pending_decision',
+                    needs_decision: !decided.includes(line),
+                    unambiguous_association: true,
+                    match: {
+                        source: 'record',
+                        reference: changed.includes(line)
+                            ? `N${line}`
+                            : `S${line}`,
+                        name: 'Ana Fictícia',
+                        number: `A${line}`,
+                    },
+                }),
+            ),
+            to_enroll_count: decided.length,
+        });
+
+    async function confirmAfterChange(
+        changed: number[],
+        kept: number[],
+        after = three(kept, changed),
+    ) {
+        fetchMock
+            .mockResolvedValueOnce(response(200, three([])))
+            .mockResolvedValueOnce(response(200, three([2, 3, 4])))
+            .mockResolvedValueOnce(
+                response(409, { message: 'A situação mudou.', preview: after }),
+            )
+            .mockResolvedValueOnce(response(200, after));
+        const wrapper = await associateAll();
+        await wrapper
+            .find('[data-test="student-list-confirm"]')
+            .trigger('click');
+        await flushPromises();
+
+        return wrapper;
+    }
+
+    it('lists the lines to decide again in plural, with «e» before the last', async () => {
+        const two = await confirmAfterChange([2, 3], [4]);
+        expect(textOf(two, 'student-list-redecide')).toBe(
+            'As suas escolhas foram retiradas porque a informação mudou: decida de novo as linhas 2 e 3.',
+        );
+
+        fetchMock.mockReset();
+        const all = await confirmAfterChange([2, 3, 4], []);
+        expect(textOf(all, 'student-list-redecide')).toContain(
+            'as linhas 2, 3 e 4.',
+        );
+    });
+
+    it('keeps reminding the other lines after one of them is decided', async () => {
+        const wrapper = await confirmAfterChange([2, 3], [4]);
+        const radio = wrapper.find('tr[data-line="2"] input[type="radio"]');
+
+        // Um pedido falhado não apaga o lembrete.
+        fetchMock.mockResolvedValueOnce(response(429, { message: 'Too Many' }));
+        await radio.setValue(true);
+        await flushPromises();
+        expect(textOf(wrapper, 'student-list-redecide')).toContain(
+            'as linhas 2 e 3',
+        );
+
+        fetchMock.mockResolvedValueOnce(response(200, three([2, 4], [2, 3])));
+        await radio.setValue(true);
+        await flushPromises();
+        expect(textOf(wrapper, 'student-list-redecide')).toBe(
+            'A sua escolha foi retirada porque a informação mudou: decida de novo a linha 3.',
+        );
+
+        // «Limpar decisão» é escolha da docente: a linha 2 não volta ao lembrete.
+        fetchMock.mockResolvedValueOnce(response(200, three([4], [2, 3])));
+        await wrapper.find('tr[data-line="2"] button').trigger('click');
+        await flushPromises();
+        expect(textOf(wrapper, 'student-list-redecide')).toContain(
+            'a linha 3.',
+        );
+        expect(textOf(wrapper, 'student-list-redecide')).not.toContain('2');
+    });
+
+    it('says why a choice disappeared when the line no longer has options, without a 409', async () => {
+        const gone = preview({
+            rows: [
+                row({
+                    line_number: 2,
+                    category: 'already_enrolled',
+                    action: 'none',
+                }),
+            ],
+            to_enroll_count: 0,
+        });
+        const duplicate = (action: string) =>
+            preview({
+                rows: [
+                    row({
+                        category: 'possible_duplicate',
+                        action,
+                        match: {
+                            source: 'enrolled',
+                            reference: 'S1',
+                            name: 'Ana Fictícia',
+                            number: null,
+                        },
+                    }),
+                ],
+            });
+        fetchMock
+            .mockResolvedValueOnce(response(200, duplicate('pending_decision')))
+            .mockResolvedValueOnce(response(200, duplicate('create_student')))
+            .mockResolvedValueOnce(response(200, gone))
+            .mockResolvedValueOnce(response(200, gone));
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+        await wrapper.findAll('input[type="radio"]')[1].trigger('change');
+        await flushPromises();
+        await wrapper
+            .find('[data-test="student-list-preview"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(textOf(wrapper, 'student-list-dropped')).toBe(
+            'A sua escolha na linha 2 foi retirada porque a informação mudou: essa linha já não pede decisão (veja a situação na tabela).',
+        );
+        expect(
+            wrapper.find('[data-test="student-list-redecide"]').exists(),
+        ).toBe(false);
+    });
+
+    it('locks every control while the confirmation is running', async () => {
+        fetchMock
+            .mockResolvedValueOnce(response(200, associations(false, false)))
+            .mockResolvedValueOnce(
+                response(200, associations(false, false, true)),
+            );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+        await paste(wrapper);
+        // Uma linha decidida, para existir também «Limpar decisão».
+        await wrapper.find('input[type="radio"]').setValue(true);
+        await flushPromises();
+
+        const controls = () => [
+            ...wrapper.findAll('textarea, input, select, button'),
+        ];
+        // Caixa de texto, pré-visualizar, cancelar, cabeçalho, colunas, associar, rádios,
+        // limpar decisão e inscrever: todos usáveis antes.
+        const count = controls().length;
+        expect(count).toBeGreaterThanOrEqual(11);
+        expect(
+            controls().filter((c) => c.attributes('disabled') !== undefined),
+        ).toHaveLength(0);
+
+        fetchMock.mockReturnValueOnce(new Promise(() => {}));
+        await wrapper
+            .find('[data-test="student-list-confirm"]')
+            .trigger('click');
+
+        expect(controls()).toHaveLength(count);
+
+        for (const control of controls()) {
+            expect(
+                control.attributes('disabled'),
+                control.html(),
+            ).toBeDefined();
+        }
+    });
+
+    it('does not let the text change while a preview is running', async () => {
+        fetchMock.mockResolvedValueOnce(response(200, preview()));
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+        await paste(wrapper);
+        const area = () => wrapper.find('[data-test="student-list-text"]');
+
+        let release: (value: unknown) => void = () => {};
+        fetchMock.mockReturnValueOnce(
+            new Promise((resolve) => {
+                release = resolve;
+            }),
+        );
+        await wrapper
+            .find('[data-test="student-list-preview"]')
+            .trigger('click');
+        expect(area().attributes('readonly')).toBeDefined();
+        // Colar numa caixa só de leitura dispara o evento na mesma: nada acontece.
+        await area().trigger('paste');
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
+            true,
+        );
+
+        release(response(200, preview()));
+        await flushPromises();
+        expect(area().attributes('readonly')).toBeUndefined();
+    });
+
     it('re-previews with the teacher decision on a possible duplicate', async () => {
         const duplicate = row({
             category: 'possible_duplicate',
