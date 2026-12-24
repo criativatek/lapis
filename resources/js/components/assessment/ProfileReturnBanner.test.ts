@@ -255,6 +255,37 @@ describe('ProfileReturnBanner', () => {
         expect(inertia.visit).not.toHaveBeenCalled();
     });
 
+    it('R2: o ano de escolaridade mudou entre a descrição e o clique — mostra a razão e volta-se ao formulário', async () => {
+        rememberPendingTask(TASK, OWNER);
+        serverSays(COMPATIBLE);
+        const message =
+            'O perfil «Matemática 7.º» está definido para o 7.º ano de escolaridade, e esta turma é do 8.º ano. Confirme que pretende usá-lo nesta turma.';
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({ grade_level_confirmed: message });
+            options.onFinish();
+        });
+
+        const wrapper = mountBanner();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-test="profile-return-associate"]')
+            .trigger('click');
+
+        expect(wrapper.get('[role="alert"]').text()).toBe(message);
+        expect(wrapper.text()).not.toContain(
+            'Não foi possível associar o perfil',
+        );
+        // Repetir dava o mesmo erro: o gesto único desaparece e fica o regresso
+        // ao formulário, onde se pede a escolha explícita.
+        expect(
+            wrapper.find('[data-test="profile-return-associate"]').exists(),
+        ).toBe(false);
+        await wrapper.get('[data-test="profile-return-back"]').trigger('click');
+        expect(inertia.visit).toHaveBeenCalledWith(TASK.return_url);
+        expect(inertia.put).toHaveBeenCalledOnce();
+    });
+
     it('sem permissão para associar, só regressa (a resolução lá diz quem pode)', async () => {
         rememberPendingTask(TASK, OWNER);
         serverSays({ ...COMPATIBLE, can_associate: false });

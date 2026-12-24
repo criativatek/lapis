@@ -47,6 +47,10 @@ const task = ref<PendingTask | null>(null);
 const requirement = ref<ProfileRequirement | null>(null);
 const working = ref(false);
 const error = ref<string | null>(null);
+// B2 recebido no clique: o ano de escolaridade da turma mudou entre a descrição
+// e o clique. Esta versão deixa de se associar num gesto (repetir dava o mesmo
+// erro); volta-se ao formulário, onde se pede a escolha explícita.
+const gradeLevelRefusedFor = ref<number | null>(null);
 let controller: AbortController | null = null;
 
 async function refresh(): Promise<void> {
@@ -133,7 +137,9 @@ const oneStep = computed(
         requirement.value.state === 'compatible' &&
         requirement.value.can_associate &&
         requirement.value.sole_profile !== null &&
-        requirement.value.sole_profile.grade_level_mismatch !== true,
+        requirement.value.sole_profile.grade_level_mismatch !== true &&
+        requirement.value.sole_profile.version_id !==
+            gradeLevelRefusedFor.value,
 );
 
 const ready = computed(
@@ -187,6 +193,14 @@ function associateAndGoBack(): void {
             },
             onError: (errors) => {
                 const received = errors as Record<string, string | undefined>;
+
+                if (received.grade_level_confirmed !== undefined) {
+                    gradeLevelRefusedFor.value =
+                        current.sole_profile?.version_id ?? null;
+                    error.value = received.grade_level_confirmed;
+
+                    return;
+                }
 
                 error.value =
                     received.expected_profile_version ??
