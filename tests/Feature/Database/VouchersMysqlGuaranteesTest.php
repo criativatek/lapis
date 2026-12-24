@@ -214,7 +214,7 @@ class VouchersMysqlGuaranteesTest extends TestCase
         $this->rollbackVouchers();
         $this->assertFalse($this->scratch()->getSchemaBuilder()->hasTable('vouchers'));
 
-        $this->artisan('migrate', ['--database' => 'founder_scratch', '--force' => true])->run();
+        $this->artisan('migrate', ['--database' => 'vouchers_scratch', '--force' => true])->run();
         $this->assertTrue($this->scratch()->getSchemaBuilder()->hasTable('vouchers'));
         $this->assertTrue($this->scratch()->getSchemaBuilder()->hasTable('voucher_redemptions'));
     }
@@ -252,7 +252,7 @@ class VouchersMysqlGuaranteesTest extends TestCase
             }
 
             $this->artisan('migrate:rollback', [
-                '--database' => 'founder_scratch',
+                '--database' => 'vouchers_scratch',
                 '--step' => 1,
                 '--force' => true,
             ])->run();
@@ -288,8 +288,8 @@ class VouchersMysqlGuaranteesTest extends TestCase
             'engine' => null,
         ];
 
-        Config::set('database.connections.founder_scratch', $base);
-        Config::set('database.connections.founder_scratch_b', $base);
+        Config::set('database.connections.vouchers_scratch', $base);
+        Config::set('database.connections.vouchers_scratch_b', $base);
     }
 
     private function ensureSchema(): void
@@ -297,18 +297,18 @@ class VouchersMysqlGuaranteesTest extends TestCase
         (new PDO('mysql:host=127.0.0.1;port='.env('DB_PORT', '3306'), 'root', ''))
             ->exec('CREATE DATABASE IF NOT EXISTS `'.self::DATABASE.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
 
-        DB::purge('founder_scratch');
+        DB::purge('vouchers_scratch');
 
         // Corre SEMPRE: numa base já migrada só entra o que estiver pendente —
         // as tabelas de vouchers, na primeira corrida depois desta fatia.
         // Um esquema de outro ramo (sem a migração mais recente deste) refaz-se de raiz.
         if ($this->scratch()->getSchemaBuilder()->hasTable('migrations') && ! $this->scratchSchemaIsCurrent($this->scratch())) {
-            $this->freshenScratchSchema('founder_scratch', 'VOUCHER_MYSQL_SCRATCH');
+            $this->freshenScratchSchema('vouchers_scratch', 'VOUCHER_MYSQL_SCRATCH');
 
             return;
         }
 
-        $this->artisan('migrate', ['--database' => 'founder_scratch', '--force' => true])->run();
+        $this->artisan('migrate', ['--database' => 'vouchers_scratch', '--force' => true])->run();
     }
 
     private function resetFixtures(): void
@@ -321,8 +321,9 @@ class VouchersMysqlGuaranteesTest extends TestCase
                 $scratch->table($table)->delete();
             }
         }
-        // Partilhamos a base com o scratch da Central de Suporte. O que é dela
-        // não é deste teste, e um pedido deixado para trás bloquearia o
+        // A base é própria (`lapis_vouchers_scratch`, desde a #388), mas pode
+        // trazer pedidos de suporte de corridas antigas, de quando era partilhada:
+        // não são deste teste, e um pedido deixado para trás bloquearia o
         // rollback abaixo por uma razão alheia aos vouchers.
         foreach (['support_notification_deliveries', 'support_messages', 'support_requests'] as $tabela) {
             if ($scratch->getSchemaBuilder()->hasTable($tabela)) {
@@ -392,11 +393,11 @@ class VouchersMysqlGuaranteesTest extends TestCase
 
     private function scratch(): Connection
     {
-        return DB::connection('founder_scratch');
+        return DB::connection('vouchers_scratch');
     }
 
     private function scratchB(): Connection
     {
-        return DB::connection('founder_scratch_b');
+        return DB::connection('vouchers_scratch_b');
     }
 }

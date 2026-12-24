@@ -1,12 +1,26 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import {
+    currentPath,
+    forgetInstrumentDraft,
+    forgetPendingTask,
+    isReloadOfCurrentPage,
+    pendingTask,
+    samePath,
+    saveInstrumentDraft,
+    storageOwner,
+    storedInstrumentDraft,
+} from '@/lib/profileRequirement';
+import type { ProfileRequirement } from '@/lib/profileRequirement';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -118,7 +132,12 @@ const props = defineProps<{
     // (InstrumentBuilder::guard() only relaxes them for a draft), so what stops
     // preparing a draft stops SAVING here.
     alreadyPrepared?: boolean;
+    // Só ao criar, numa turma sem perfil: o que falta e como se resolve aqui (F1).
+    profileRequirement?: ProfileRequirement | null;
 }>();
+
+// A turma não tem perfil, e por isso não há domínios (F1).
+const missingProfile = computed(() => props.profileRequirement != null && !props.profileRequirement.has_profile);
 
 function pointsFromPercent(pointsPossible: number | null, allocationPercent: number): number {
     return Math.round(((Number(pointsPossible) || 0) * (Number(allocationPercent) || 0)) / 100 * 100) / 100;
@@ -852,6 +871,11 @@ const domainTotals = computed(() => {
     return totals;
 });
 
+// O4: uma estrutura incompleta só se apresenta como erro depois de o professor
+// mexer nos domínios ou tentar guardar; antes, é uma indicação neutra do que
+// falta — está legitimamente a preencher.
+const structureAttempted = ref(false);
+
 const quickStructureValid = computed(() => {
     if (creationMode.value !== 'quick') {
         return true;
@@ -944,6 +968,16 @@ const saveBlockers = computed<string[]>(() => Array.from(codeProblems.value.valu
 const prepareBlockers = computed<string[]>(() => {
     const reasons: string[] = [];
     const declared = form.total_points;
+
+    // A causa primeira, quando é essa: sem perfil não há domínios, e sem
+    // domínios não há grelha.
+    if (props.domains.length === 0 && !props.alreadyPrepared) {
+        reasons.push(
+            missingProfile.value
+                ? `${props.schoolClass.label} ainda não tem perfil de avaliação, e os domínios vêm dele. A grelha pode ser preparada quando o perfil estiver associado (veja o passo no início do formulário).`
+                : `${props.schoolClass.label} não tem perfil de avaliação, e os domínios vêm dele: sem perfil não há grelha para preparar.`,
+        );
+    }
 
     if (!form.allow_bonus && declared !== null && String(declared) !== '') {
         const difference = Math.round((Number(declared) - itemsTotal.value) * 10000) / 10000;
@@ -1131,8 +1165,357 @@ let awaitingInitial = false;
 let latestInitial: WireInstrumentData | undefined;
 let initialChanged = false;
 
+// ------------------------------------------- the missing profile (F1)
+//
+// Sem perfil não há domínios. O professor pode ir criar ou tornar disponível o
+// perfil e voltar: o que já escreveu vai para o sessionStorage do separador,
+// por turma, e é recuperado ao regressar (ver lib/profileRequirement.ts). Fica
+// lá, atualizado, até ser guardado, descartado ou expirar; depois de uma saída
+// falhada ou de sair sem guardar, ao reabrir só se OFERECE.
+// Associar um perfil já disponível acontece AQUI, sem sair da página: o
+// formulário não é tocado e só os domínios chegam com a página recarregada.
+
+// `class_label`: só para nomear a turma no aviso antes de mudar de organização.
+type InstrumentDraft = { version: 1; creation_mode: CreationMode; class_label?: string; form: Omit<InstrumentData, 'submission_intent'> };
+
+// A saída para o perfil é deliberada e o rascunho já ficou guardado: não se
+// pergunta «sair sem guardar?».
+let leavingForProfile = false;
+
+const restoredDraft = ref(false);
+const profileJustResolved = ref(false);
+// Um rascunho desta turma que não é para recuperar sozinho: só se oferece.
+const offeredDraft = ref<{ savedAt: number | null } | null>(null);
+
+// O rascunho é de quem o escreveu, nesta organização (lib/profileRequirement.ts).
+const page = usePage();
+const draftOwner = computed(() => storageOwner((page.props as { auth?: Parameters<typeof storageOwner>[0] }).auth));
+
+// Este formulário mantém o rascunho guardado em dia (depois de sair para o
+// perfil, de o recuperar ou de o oferecer e aceitar). `linkedOwner` e
+// `linkedClassUlid` fixam o dono e a turma de então: se a conta, a organização
+// ou a turma mudarem (um componente reaproveitado), deixa de se gravar.
+let draftLinked = false;
+let linkedOwner = '';
+let linkedClassUlid = '';
+let draftResume = false;
+
+function buildDraft(): InstrumentDraft {
+    return {
+        version: 1,
+        creation_mode: creationMode.value,
+        class_label: props.schoolClass.label,
+        form: {
+            groups: form.groups.map((group) => ({ ...group })),
+            title: form.title,
+            academic_period_id: form.academic_period_id,
+            instrument_type_id: form.instrument_type_id,
+            custom_instrument_type_name: form.custom_instrument_type_name,
+            applied_on: form.applied_on,
+            purpose: form.purpose,
+            counts_toward_classification: form.counts_toward_classification,
+            total_points: form.total_points,
+            allow_bonus: form.allow_bonus,
+            items: form.items.map((item) => ({ ...item, domains: item.domains.map((allocation) => ({ ...allocation })) })),
+        },
+    };
+}
+
+function linkDraft(resume: boolean): void {
+    draftLinked = true;
+    linkedOwner = draftOwner.value;
+    linkedClassUlid = props.schoolClass.ulid;
+    draftResume = resume;
+}
+
+function unlinkDraft(): void {
+    draftLinked = false;
+    linkedOwner = '';
+    linkedClassUlid = '';
+    draftResume = false;
+}
+
+/**
+ * Grava o rascunho ligado. Outro dono entretanto: esquece-o, nunca o passa.
+ * Outra turma no mesmo componente: deixa de gravar (nunca na chave errada).
+ * `background`: gravação que o professor não pediu agora (sincronização,
+ * desmontar) — recusada depois de «Terminar sessão».
+ */
+function persistDraft(background = true): boolean {
+    if (!draftLinked) {
+        return false;
+    }
+
+    if (draftOwner.value !== linkedOwner) {
+        forgetInstrumentDraft(linkedClassUlid);
+        unlinkDraft();
+
+        return false;
+    }
+
+    if (props.schoolClass.ulid !== linkedClassUlid) {
+        unlinkDraft();
+
+        return false;
+    }
+
+    return saveInstrumentDraft(linkedClassUlid, buildDraft(), linkedOwner, { resume: draftResume, background });
+}
+
+function setDraftResume(resume: boolean): void {
+    if (!draftLinked) {
+        return;
+    }
+
+    draftResume = resume;
+    persistDraft();
+}
+
+/**
+ * Guarda o que foi escrito antes de sair para o perfil. Só se ficou MESMO
+ * guardado se dispensa o «sair sem guardar?»; se o sessionStorage falhar,
+ * a pergunta continua de guarda e o cartão diz que o rascunho não ficou.
+ * Fica como «só oferecer» até a visita arrancar mesmo (leave-started).
+ */
+function stashDraft(): boolean {
+    linkDraft(false);
+    const saved = persistDraft(false);
+
+    if (!saved) {
+        unlinkDraft();
+    }
+
+    // O que estava oferecido foi substituído pelo que está no ecrã.
+    offeredDraft.value = null;
+    leavingForProfile = saved;
+
+    return saved;
+}
+
+// A visita para o perfil arrancou: ao voltar, o rascunho recupera-se sozinho.
+function onLeaveStarted(): void {
+    setDraftResume(true);
+}
+
+// A visita para o perfil acabou sem sair daqui (403, rede, Voltar): o
+// formulário volta a perguntar antes de sair, e o rascunho — que continua
+// guardado, porque é trabalho do professor — deixa de se recuperar sozinho.
+function onLeaveEnded(arrived: boolean): void {
+    if (arrived) {
+        return;
+    }
+
+    leavingForProfile = false;
+    setDraftResume(false);
+}
+
+/** O rascunho desta turma, se for válido; um inválido é esquecido. */
+function readDraft(): { draft: InstrumentDraft; savedAt: number | null; resume: boolean } | null {
+    const stored = storedInstrumentDraft<InstrumentDraft>(props.schoolClass.ulid, draftOwner.value);
+
+    if (stored === null) {
+        return null;
+    }
+
+    const draft = stored.draft;
+
+    if (!draft || draft.version !== 1 || !draft.form || !Array.isArray(draft.form.items)) {
+        forgetInstrumentDraft(props.schoolClass.ulid);
+
+        return null;
+    }
+
+    return stored;
+}
+
+function applyDraft(draft: InstrumentDraft): void {
+    const knownDomainIds = new Set(props.domains.map((domain) => domain.id));
+    const { items, groups, ...fields } = draft.form;
+
+    Object.assign(form, fields);
+    form.groups = Array.isArray(groups) && groups.length ? groups.map((group) => ({ ulid: undefined, label: String(group.label ?? '') })) : [{ label: '' }];
+    form.items = items.map((item) => ({
+        ...item,
+        ulid: undefined,
+        has_scores: undefined,
+        domains: (item.domains ?? []).filter((allocation) => knownDomainIds.has(allocation.domain_id)),
+    }));
+
+    const draftDomainIds = Array.from(new Set(form.items.flatMap((item) => item.domains.map((allocation) => allocation.domain_id))));
+    // Moves first, so the quick-mode watcher sees nothing to redistribute.
+    previousSelectedDomainIds = [...draftDomainIds];
+    selectedDomainIds.value = draftDomainIds;
+    creationMode.value = draft.creation_mode === 'detailed' || !canUseQuickMode.value ? 'detailed' : 'quick';
+    restoredDraft.value = true;
+}
+
+/** A tarefa em espera é desta turma e regressa a esta página? */
+function returningToTask(): boolean {
+    const task = pendingTask(draftOwner.value);
+
+    return task !== null && task.class_ulid === props.schoolClass.ulid && samePath(task.return_url, currentPath());
+}
+
+function restoreDraft(): void {
+    // Só ao criar: um elemento que já existe tem a sua versão no servidor.
+    if (props.initial || props.method !== 'post') {
+        return;
+    }
+
+    const stored = readDraft();
+
+    if (stored === null) {
+        return;
+    }
+
+    // `resume` só conta com a tarefa em espera desta turma (o regresso) ou
+    // num recarregamento desta página. Sem isso — tarefa cancelada, expirada,
+    // ou chegou-se aqui por outro caminho —, oferece-se.
+    const returning = stored.resume && returningToTask();
+
+    if (!stored.resume || !(returning || isReloadOfCurrentPage())) {
+        // Não é o regresso de uma tarefa: nada se preenche sem o professor pedir.
+        offeredDraft.value = { savedAt: stored.savedAt };
+
+        return;
+    }
+
+    // De volta da tarefa (ou recarregado a meio): recupera-se, e o rascunho
+    // continua guardado — e em dia — até ser guardado ou descartado.
+    applyDraft(stored.draft);
+    linkDraft(true);
+
+    // De volta à tarefa: cumpriu-se (a faixa faria o mesmo ao chegar aqui).
+    if (returning) {
+        forgetPendingTask();
+    }
+}
+
+// M1: recuperar substitui tudo; com algo já escrito, pergunta-se primeiro.
+// O mesmo diálogo serve a saída para o perfil com um texto oferecido (ver
+// confirmLeaveForProfile): `leaveForProfile` é a saída que ficou à espera.
+const confirmRecoverOpen = ref(false);
+const confirmRecoverMode = ref<'recover' | 'leave'>('recover');
+let leaveForProfile: (() => void) | null = null;
+
+watch(confirmRecoverOpen, (open) => {
+    if (!open) {
+        leaveForProfile = null;
+    }
+});
+
+function recoverOfferedDraft(): void {
+    if (hasUnsavedChanges.value) {
+        confirmRecoverMode.value = 'recover';
+        confirmRecoverOpen.value = true;
+
+        return;
+    }
+
+    applyOfferedDraft();
+}
+
+function applyOfferedDraft(): void {
+    confirmRecoverOpen.value = false;
+    const stored = readDraft();
+    offeredDraft.value = null;
+
+    // Entretanto expirou, foi descartado ou terminou a sessão: nada a recuperar.
+    if (stored === null) {
+        return;
+    }
+
+    applyDraft(stored.draft);
+    linkDraft(true);
+    persistDraft(false);
+}
+
+/**
+ * Sair para o perfil com um texto OFERECIDO (pendente, não recuperado): gravar
+ * o que está no ecrã substituía-o sem perguntar. Com algo escrito, pergunta-se
+ * («Substituir e continuar» ou «Recuperar o anterior»). Com o formulário em
+ * branco não há nada a substituir: recupera-se o texto oferecido, que segue
+ * com a tarefa — nada se perde. Devolve true se ficou a perguntar.
+ */
+function confirmLeaveForProfile(proceed: () => void): boolean {
+    if (offeredDraft.value === null) {
+        return false;
+    }
+
+    if (!hasUnsavedChanges.value) {
+        applyOfferedDraft();
+
+        return false;
+    }
+
+    leaveForProfile = proceed;
+    confirmRecoverMode.value = 'leave';
+    confirmRecoverOpen.value = true;
+
+    return true;
+}
+
+function replaceOfferedAndLeave(): void {
+    const proceed = leaveForProfile;
+    confirmRecoverOpen.value = false;
+    leaveForProfile = null;
+    proceed?.();
+}
+
+function discardOfferedDraft(): void {
+    forgetInstrumentDraft(props.schoolClass.ulid);
+    offeredDraft.value = null;
+}
+
+// «de 14:32» (hoje) ou «de ontem, 14:32» — a validade é de 24 h.
+const offeredDraftTime = computed(() => {
+    const savedAt = offeredDraft.value?.savedAt;
+
+    if (savedAt === null || savedAt === undefined) {
+        return null;
+    }
+
+    const saved = new Date(savedAt);
+    const time = saved.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+
+    return saved.toDateString() === new Date().toDateString() ? time : `ontem, ${time}`;
+});
+
+function discardRestoredDraft(): void {
+    forgetInstrumentDraft(props.schoolClass.ulid);
+    unlinkDraft();
+    // De volta ao formulário em branco desta página (os valores com que nasceu).
+    previousSelectedDomainIds = [];
+    selectedDomainIds.value = [];
+    form.reset();
+    creationMode.value = props.defaultCreationMode ?? 'quick';
+    restoredDraft.value = false;
+}
+
+// Depois do baseline: o que se recupera não está no servidor, por isso conta
+// como «por guardar».
+restoreDraft();
+
+// O rascunho ligado acompanha o que se escreve: um recarregamento acidental
+// não perde nada do que veio depois da recuperação.
+watch(
+    () => [currentSnapshot(), creationMode.value],
+    () => {
+        persistDraft();
+    },
+);
+
+watch(
+    () => props.profileRequirement,
+    (next, previous) => {
+        if (previous != null && !previous.has_profile && (next == null || next.has_profile)) {
+            profileJustResolved.value = true;
+        }
+    },
+);
+
 function onBeforeUnload(event: BeforeUnloadEvent): void {
-    if (submitting || !hasUnsavedChanges.value) {
+    if (submitting || leavingForProfile || !hasUnsavedChanges.value) {
         return;
     }
 
@@ -1149,7 +1532,7 @@ onMounted(() => {
 
         // Only a real navigation away: the form's own visit, other actions on the
         // page (a DELETE, say), prefetches and partial reloads all go through.
-        if (submitting || !hasUnsavedChanges.value) {
+        if (submitting || leavingForProfile || !hasUnsavedChanges.value) {
             return;
         }
 
@@ -1164,6 +1547,13 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+    // Saiu do formulário sem guardar (e não para o perfil): o rascunho fica,
+    // mas ao reabrir só se oferece. Um recarregamento não passa por aqui, por
+    // isso continua a recuperar-se sozinho.
+    if (!leavingForProfile) {
+        setDraftResume(false);
+    }
+
     window.removeEventListener('beforeunload', onBeforeUnload);
     stopRouterListener?.();
     stopRouterListener = null;
@@ -1182,6 +1572,9 @@ function onSaveAccepted(): void {
     // is on screen is what was saved.
     if (!props.initial) {
         markSaved(currentSnapshot());
+        // Concluído: o rascunho de quando faltava o perfil já não é preciso.
+        unlinkDraft();
+        forgetInstrumentDraft(props.schoolClass.ulid);
 
         return;
     }
@@ -1282,6 +1675,7 @@ function syncWithServer(): void {
 }
 
 function submit(intent: 'save' | 'prepare'): void {
+    structureAttempted.value = true;
     form.submission_intent = intent;
     submitting = true;
     awaitingInitial = false;
@@ -1346,6 +1740,66 @@ function submit(intent: 'save' | 'prepare'): void {
 
 <template>
     <form class="space-y-8" @submit.prevent="submit('prepare')">
+        <ProfileRequirementResolver
+            v-if="missingProfile && profileRequirement"
+            :requirement="profileRequirement"
+            consequence="não há domínios para escolher nem grelha para preparar"
+            :return-label="`Voltar a criar o elemento de avaliação de ${schoolClass.label}`"
+            preserves-input
+            :stash="stashDraft"
+            :confirm-leave="confirmLeaveForProfile"
+            @leave-started="onLeaveStarted"
+            @leave-ended="onLeaveEnded"
+        />
+
+        <p
+            v-if="profileJustResolved"
+            role="status"
+            data-test="profile-resolved-notice"
+            class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900/40 dark:bg-emerald-950/20 dark:text-emerald-100"
+        >
+            {{ schoolClass.label }} já tem perfil de avaliação. Escolha os domínios abaixo — o que escreveu continua aqui.
+        </p>
+
+        <div
+            v-if="restoredDraft"
+            role="status"
+            data-test="restored-draft-notice"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+        >
+            <span>Voltámos ao elemento de avaliação: recuperámos o que tinha escrito. Ainda não está guardado.</span>
+            <button type="button" class="font-medium text-primary underline-offset-4 hover:underline" @click="discardRestoredDraft">
+                Descartar e começar de novo
+            </button>
+        </div>
+
+        <div
+            v-else-if="offeredDraft"
+            role="status"
+            data-test="offered-draft-notice"
+            class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm"
+        >
+            <span>{{ offeredDraftTime ? `Há um texto por guardar de ${offeredDraftTime}.` : 'Há um texto por guardar neste separador.' }}</span>
+            <span class="flex items-center gap-3">
+                <button
+                    type="button"
+                    data-test="offered-draft-recover"
+                    class="min-h-6 font-medium text-primary underline-offset-4 hover:underline"
+                    @click="recoverOfferedDraft"
+                >
+                    Recuperar
+                </button>
+                <button
+                    type="button"
+                    data-test="offered-draft-discard"
+                    class="min-h-6 font-medium text-muted-foreground underline-offset-4 hover:underline"
+                    @click="discardOfferedDraft"
+                >
+                    Descartar
+                </button>
+            </span>
+        </div>
+
         <div v-if="!initial" class="grid grid-cols-2 rounded-lg border border-border bg-muted/30 p-1" aria-label="Modo de criação">
             <Button
                 type="button"
@@ -1463,12 +1917,12 @@ function submit(intent: 'save' | 'prepare'): void {
                         :key="domain.id"
                         class="flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm"
                     >
-                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" />
+                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" @change="structureAttempted = true" />
                         {{ domain.label }}
                     </label>
                 </div>
                 <p v-else class="text-xs text-muted-foreground">
-                    A turma não tem perfil ativo, por isso não há domínios para escolher.
+                    {{ missingProfile ? 'Os domínios aparecem aqui quando a turma tiver perfil de avaliação — veja o passo no início do formulário.' : 'A turma não tem perfil de avaliação, por isso não há domínios para escolher.' }}
                 </p>
             </div>
 
@@ -1577,8 +2031,19 @@ function submit(intent: 'save' | 'prepare'): void {
                 <span class="font-semibold tabular-nums">{{ itemsTotal }} / {{ form.total_points }} {{ totalMatches ? '✓' : '' }}</span>
             </div>
 
-            <p v-if="!quickStructureValid" class="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+            <p v-if="!quickStructureValid && domains.length === 0" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                «Preparar grelha de correção» fica disponível quando a turma tiver perfil de avaliação, porque os domínios vêm dele. Guardar e continuar depois continua possível.
+            </p>
+            <p
+                v-else-if="!quickStructureValid && structureAttempted"
+                role="alert"
+                data-test="quick-structure-error"
+                class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200"
+            >
                 Selecione pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
+            </p>
+            <p v-else-if="!quickStructureValid" data-test="quick-structure-hint" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                Para preparar a grelha de correção, escolha pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
             </p>
 
             <p class="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
@@ -1735,7 +2200,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 </label>
             </div>
             <p v-else class="text-xs text-muted-foreground">
-                A turma não tem perfil ativo, por isso não há domínios para escolher.
+                {{ missingProfile ? 'Os domínios aparecem aqui quando a turma tiver perfil de avaliação — veja o passo no início do formulário.' : 'A turma não tem perfil de avaliação, por isso não há domínios para escolher.' }}
             </p>
         </section>
 
@@ -2113,5 +2578,41 @@ function submit(intent: 'save' | 'prepare'): void {
                 Preparar grelha de correção
             </Button>
         </div>
+
+        <Dialog v-model:open="confirmRecoverOpen">
+            <DialogContent v-if="confirmRecoverMode === 'leave'">
+                <DialogHeader>
+                    <DialogTitle>Substituir o texto por guardar?</DialogTitle>
+                    <DialogDescription data-test="offered-draft-leave-message">
+                        {{ offeredDraftTime ? `Já existe um texto por guardar de ${offeredDraftTime}.` : 'Já existe um texto por guardar neste separador.' }}
+                        Guardar o que escreveu agora substitui-o.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-recover" @click="applyOfferedDraft">
+                        Recuperar o anterior
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-leave-replace" @click="replaceOfferedAndLeave">
+                        Substituir e continuar
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+            <DialogContent v-else>
+                <DialogHeader>
+                    <DialogTitle>Recuperar o texto por guardar?</DialogTitle>
+                    <DialogDescription>
+                        Recuperar substitui o que escreveu agora. Continuar?
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" data-test="offered-draft-keep" @click="confirmRecoverOpen = false">
+                        Manter o que escrevi
+                    </Button>
+                    <Button type="button" class="min-h-11 sm:min-h-9" data-test="offered-draft-replace" @click="applyOfferedDraft">
+                        Recuperar e substituir
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </form>
 </template>

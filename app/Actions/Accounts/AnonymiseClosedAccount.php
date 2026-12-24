@@ -68,6 +68,9 @@ class AnonymiseClosedAccount
     /** Where a student photo's path is rooted. Same disk StudentPhotoService writes to. */
     protected const PHOTO_DISK = 'local';
 
+    /** O que fica no lugar da justificação de um acréscimo de melhoria do Ensino Superior. */
+    public const ERASED_HIGHER_EDUCATION_JUSTIFICATION = '[removido]';
+
     public function __construct(
         protected ClosureRetention $retention,
         protected CurrentOrganization $currentOrganization,
@@ -129,6 +132,8 @@ class AnonymiseClosedAccount
             'pedagogical_profiles' => 0,
             'student_notebook_entries' => 0,
             'student_merge_identities' => 0,
+            'higher_education_improvement_texts' => 0,
+            'higher_education_score_event_texts' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -348,6 +353,17 @@ class AnonymiseClosedAccount
                     ->update(['discarded_identity' => null]);
             }
 
+            // O ENSINO SUPERIOR (B-1) da conta pessoal perde os textos livres que o docente
+            // escreveu sobre um estudante: a justificação de cada acréscimo de melhoria e a
+            // justificação e o motivo de cada linha do histórico das classificações. Ficam as
+            // notas, as faltas, os exames, os valores dos acréscimos e o histórico (valores,
+            // estados, autor e data) — o esqueleto, como nos acompanhamentos e nos objetivos.
+            if ($personal !== null) {
+                foreach ($this->eraseHigherEducationTexts($personal) as $key => $count) {
+                    $removed[$key] = $count;
+                }
+            }
+
             // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do
             // acompanhamento: o destinatário de fora, a finalidade, as observações, as
             // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,
@@ -470,6 +486,34 @@ class AnonymiseClosedAccount
         }
 
         return $count;
+    }
+
+    /**
+     * Elimina os textos livres do Ensino Superior da conta pessoal. Pela tabela, sem os
+     * modelos: o histórico das classificações recusa qualquer escrita pelo modelo (é o que
+     * o protege), e o encerramento da conta é a única exceção, decidida pelo titular.
+     *
+     * A justificação de um acréscimo é obrigatória (`NOT NULL`) e lê-se cifrada, por isso
+     * passa a um marcador fixo, também cifrado — nunca texto em claro numa coluna cifrada.
+     * No histórico as duas colunas aceitam `null` e ficam vazias.
+     *
+     * @return array{higher_education_improvement_texts: int, higher_education_score_event_texts: int}
+     */
+    protected function eraseHigherEducationTexts(Organization $personal): array
+    {
+        $improvements = DB::table('higher_education_improvements')
+            ->where('organization_id', $personal->getKey())
+            ->update(['justification' => Crypt::encryptString(self::ERASED_HIGHER_EDUCATION_JUSTIFICATION)]);
+
+        $events = DB::table('higher_education_score_events')
+            ->where('organization_id', $personal->getKey())
+            ->where(fn ($query) => $query->whereNotNull('justification')->orWhereNotNull('reason'))
+            ->update(['justification' => null, 'reason' => null]);
+
+        return [
+            'higher_education_improvement_texts' => $improvements,
+            'higher_education_score_event_texts' => $events,
+        ];
     }
 
     /**

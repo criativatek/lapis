@@ -4,6 +4,7 @@ import { Check, CircleAlert, Lock, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
+import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import RectificationHistory from '@/components/classifications/RectificationHistory.vue';
 import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
 import CoverageWarning from '@/components/CoverageWarning.vue';
@@ -456,9 +457,13 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
             :average-label="weightedAverageLabel"
         />
 
-        <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-            Esta turma não tem perfil de avaliação associado, por isso não há classificações a calcular.
-        </p>
+        <ProfileRequirementResolver
+            v-if="!schoolClass.has_profile"
+            :class-ulid="schoolClass.ulid"
+            :class-label="schoolClass.label"
+            consequence="não há classificações a calcular"
+            :return-label="`Voltar aos resultados de ${schoolClass.label}`"
+        />
 
         <EmptyState v-else-if="rows.length === 0" title="Sem alunos ou sem resultados neste período." />
 

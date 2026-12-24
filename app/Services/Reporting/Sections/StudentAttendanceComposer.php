@@ -30,7 +30,7 @@ class StudentAttendanceComposer implements SectionComposer
         $attendance = $context->fact('attendance');
 
         if (! is_array($attendance) || ($attendance['available'] ?? false) !== true) {
-            return ComposedSection::of(Absence::noData('assiduidade'), [ContentSource::Attendance]);
+            return ComposedSection::of(Absence::noData('assiduidade', window: $context->annualWindow()), [ContentSource::Attendance]);
         }
 
         $totals = is_array($attendance['totals'] ?? null) ? $attendance['totals'] : [];

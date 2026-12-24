@@ -25,6 +25,305 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.6] — 2026-12-24
+
+> **Rascunho do elemento de avaliação: sem substituições silenciosas e aviso antes de mudar de organização (#442).**
+> Só interface, sem migrações.
+
+### Alterado
+- Guardar um texto novo quando já existe um texto por guardar pede confirmação («Substituir o texto por guardar?»),
+  com a opção «Recuperar o anterior».
+- Mudar de organização com trabalho por guardar no elemento de avaliação pede confirmação primeiro, nos três sítios
+  onde a troca acontece sem recarregar a página.
+
+## [0.333.5] — 2026-12-24
+
+> **Grelhas: o comentário da questão sai do caminho e passa a ser lido a pedido (#441).** Sem migrações. A leitura
+> tem a mesma autorização da grelha.
+
+### Alterado
+- Acaba o «+» em todos os cabeçalhos. Só as questões com comentário mostram o indicador. Um comentário novo
+  escreve-se no separador «Comentários» ou na edição do elemento.
+- O texto deixa de vir com a grelha e lê-se ao abrir, com «A carregar o comentário…» e, em caso de erro, «Tentar de
+  novo». Quem pode editar só vê o campo depois de o texto chegar, para nunca gravar por cima de um texto que não viu.
+
+## [0.333.4] — 2026-12-24
+
+> **Leveza: seguimentos da 0.332.5 (#439).** Só textos e interface, sem migrações e sem mudar regras de avaliação.
+
+### Alterado
+- **Grelhas de correção sem turmas para escolher:** a frase passa a dizer a causa certa. Pode ser que as turmas sejam
+  de outro ano letivo, que só acompanhe turmas como observador, ou que o plano não inclua turmas. O botão «Criar
+  turma» só aparece quando o passo existe.
+- **Perfis:** a dica para abrir o perfil em «Editar» só aparece quando a ativação falhou por falta de domínios ou por
+  ponderações que não somam 100. As mensagens do servidor não mudam.
+
+## [0.333.3] — 2026-12-24
+
+> **Total das ponderações e contraste dos erros de validação (#440).** Sem migrações. A regra de validação das
+> ponderações (100, com tolerância de 0,0001) não muda.
+
+### Corrigido
+- Ao tornar disponível um perfil cujas ponderações não somam 100, a mensagem dizia «Total atual: 8 %» quando o total
+  era 80 %. Acontecia quando a base de dados devolvia a soma sem casas decimais.
+- As mensagens de erro de validação passam a vermelho mais escuro no tema claro. O contraste no fundo de papel passa
+  de 4,49:1 para 6,05:1 (WCAG 2.2 AA). O tema escuro não muda.
+
+## [0.333.2] — 2026-12-24
+
+> **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
+> testes: nenhum comportamento da aplicação muda.
+
+### Alterado
+- `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
+  serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
+  operacional privado, fora do repositório.
+- Os comentários de código e os testes que citavam caminhos do servidor passam a usar descrições genéricas.
+
+## [0.333.1] — 2026-12-24
+
+> **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
+> comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
+
+### Alterado
+- **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
+  testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
+  obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
+- **PRs só de documentação:** são os PRs contra a main que só *modificam o conteúdo* de ficheiros `docs/**/*.md` já
+  existentes. Uma guarda confirma que nenhum código lê `docs/`: as ocorrências estão aprovadas pelo hash da linha.
+  Dispensam a suíte. Qualquer outro ficheiro, qualquer ficheiro novo, apagado ou renomeado, ou uma base que não seja
+  a main, leva à bateria completa.
+- **Main:** um push dispensa a bateria só com equivalência comprovada. São precisos o mesmo código, as mesmas
+  condições de execução (imagem do runner, PHP, Composer, Node, MySQL e a data em Lisboa) e uma execução anterior de
+  confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
+- **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
+  Detalhe em `docs/ci-progressiva.md`.
+
+## [0.333.0] — 2026-12-24
+
+> **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
+> e sem mudança de permissões.
+
+### Acrescentado
+- **«Exportar os meus dados» → Excel:** uma folha por unidade curricular do Ensino Superior que o exportador leciona,
+  com a mesma pauta do Excel da unidade. O Resumo indica quantas unidades curriculares foram incluídas.
+- A folha sai **mesmo depois de o acesso ao módulo terminar** (expirado ou revogado). A área do Ensino Superior fecha,
+  mas a pauta legível continua exportável com os dados, como já acontecia com a cópia de segurança.
+- Sem texto livre: justificações e histórico não entram na folha.
+
+### Garantias verificadas por testes
+- A exportação é sempre da organização atual e só das turmas que o exportador leciona nessa organização. Não permite
+  recuperar dados de uma instituição a que o utilizador deixou de ter acesso, também quando tem área pessoal e
+  vínculos institucionais ao mesmo tempo.
+- O fim do acesso comercial ao módulo não é o fim das permissões institucionais. Quem continua a lecionar a unidade
+  curricular continua a exportar a pauta, e quem deixou de lecionar deixa de a exportar.
+
+### Oportunidade registada
+- Menos consultas por unidade curricular e sem decifrar textos que a folha não usa (só pesa com muitas UC).
+
+## [0.332.6] — 2026-12-24
+
+> **Elemento de avaliação sem perfil: o rascunho fica protegido até guardar (#418).** Só interface; sem migrações.
+
+### Corrigido
+- Ao sair para criar o perfil em falta, o que o professor escreveu fica guardado e é oferecido no regresso.
+- **Recuperar** um rascunho com texto já escrito no ecrã pede confirmação («Manter o que escrevi» ou «Recuperar e
+  substituir»). Com o formulário em branco, recupera sem perguntar.
+- A recuperação automática só acontece no regresso da tarefa em espera desta turma ou num recarregamento real da
+  mesma página; nos outros casos o rascunho é só oferecido.
+- Rascunhos sem data ou com mais de 24 horas são apagados. Depois de o rascunho ser esquecido, deixam de se gravar
+  rascunhos em segundo plano até haver um gesto do professor. O rascunho nunca é gravado na chave de outra turma.
+- O rascunho é guardado no navegador por utilizador e organização, e expira em 24 horas.
+
+## [0.332.5] — 2026-12-24
+
+> **Leveza: estados vazios com o passo seguinte e erros com solução (#419).** Só interface; sem migrações.
+
+### Alterado
+- **Estados vazios** de perfis de avaliação, grelhas, pauta, relatórios e ajuda passam a dizer o passo seguinte,
+  com a ação certa quando o utilizador a pode fazer: criar a turma, criar o perfil, novo relatório, pedir ajuda ao
+  suporte. Nenhuma ação nova leva a uma página recusada.
+- **Elemento de avaliação sem alunos aplicáveis:** diz que nenhum aluno da turma estava inscrito na data da avaliação
+  e, a quem pode editar, que pode corrigir a data em «Editar elemento de avaliação».
+- **Erros** de ativação e de arquivo de perfis mostram a causa vinda do servidor, sem dicas genéricas que não se
+  aplicavam a todos os casos.
+- Textos na 3.ª pessoa, um só «Limpar» nos filtros dos relatórios, rótulos acessíveis e alvos de 44 px no telemóvel.
+- Na ajuda, o assistente continua oculto no contexto do Ensino Superior.
+
+## [0.332.4] — 2026-12-24
+
+> **Interface: os dados partilhados das páginas deixam de passar de um pedido para o seguinte (#431).** Sem migrações.
+
+### Corrigido
+- No início de cada pedido, os dados partilhados pela interface (Inertia) passam a ser limpos. Antes, num processo que
+  servisse vários pedidos seguidos, uma chave só escrita nas páginas de uma turma (`classAccess`) podia ficar com o
+  valor do pedido anterior. Em produção, cada pedido corre num processo novo (PHP-FPM), por isso não havia efeito
+  visível. Afetava os testes, onde podia esconder regressões, e seria uma fuga entre utilizadores com um servidor
+  persistente.
+- Dois retratos da verificação das superfícies de base foram regenerados, porque guardavam o valor herdado.
+
+### Limitação registada
+- As páginas de erro (`Inertia\ExceptionResponse`) voltam a partilhar os dados sem passar por este ponto. Não tem efeito
+  com PHP-FPM e tem de ficar resolvido antes de qualquer mudança para um servidor persistente.
+
+## [0.332.3] — 2026-12-24
+
+> **Avaliação: a regra de elegibilidade por data passa a uma função partilhada (D-C2, #422).** Sem migrações e sem
+> mudança de resultados.
+
+### Alterado
+- A regra que decide se um elemento de avaliação se aplica a um aluno na data em que foi aplicado (inscrição, saída e
+  janelas de frequência da turma) passa a estar numa função própria, `ElementEligibility`, usada pelo cálculo dos
+  resultados da turma. O motor de cálculo não muda (versão 1.1).
+- Equivalência provada: o resultado completo da pauta, dos elementos, do período e do acumulado fica igual byte a byte
+  antes e depois, em SQLite e em MySQL, e a regra antiga e a nova coincidem em todos os casos de fronteira testados.
+
+### Dívida técnica registada
+- A mesma regra continua repetida em `ClassCohort::wasAttendingOn` e em `BuildClassElements`, e
+  `AssessmentSummaryQuery::isApplicable` só considera a janela de inscrição. A uniformização fica para uma proposta
+  própria, preservando os resultados.
+
+## [0.332.2] — 2026-12-24
+
+> **Restauros: a análise guardada fica cifrada e com prazo (B-3, #426).** Sem migrações. Vale para todos os regimes.
+> Não apaga nem altera dados históricos: as análises anteriores ficam como estavam.
+
+### Segurança
+- **A análise de uma cópia de segurança em restauro** (`data_imports.canonical_snapshot`) passa a ficar **cifrada em
+  repouso**, comprimida e com a chave da aplicação. Uma sessão validada continua a poder ser confirmada dentro do
+  prazo de 24 horas.
+- **Prazo:** a análise é apagada quando o restauro termina (concluído, falhado ou cancelado). Uma sessão que expire
+  sem ser confirmada é fechada e perde a análise na limpeza horária.
+- Uma análise que não se consiga ler (por exemplo, cifrada com outra chave) faz o restauro ser recusado, com a sessão
+  dada como falhada, e nunca como concluída.
+
+### Não muda
+- **As análises guardadas antes desta versão, em claro, ficam exatamente como estavam.** A limpeza normal reconhece-as
+  e não lhes toca. Só seriam apagadas com `php artisan data-imports:prune --retroactive`, corrido à mão e só com
+  autorização expressa. Esta versão não o corre.
+- Depois de um restauro terminar, deixa de ser possível rever a proveniência dos emails de autores que não foi possível
+  mapear.
+
+## [0.332.1] — 2026-12-23
+
+> **Ensino Superior: o encerramento da conta apaga os textos livres (B-1, #424).** Sem migrações. A IA continua suspensa.
+
+### Corrigido
+- **Encerramento de uma conta pessoal com Ensino Superior:** a anonimização passa a tratar também os textos livres
+  do Ensino Superior, como já fazia com os da escola. As justificações das melhorias ficam com um marcador cifrado
+  fixo, e as justificações e os motivos do histórico de notas ficam vazios. Notas, faltas, exames, valores e estados
+  mantêm-se. A contagem fica na auditoria da execução.
+- Os dados do Ensino Superior de uma **instituição** onde o titular é membro não são tocados pelo encerramento da
+  sua conta pessoal.
+
+## [0.332.0] — 2026-12-23
+
+> **Ensino Superior: piloto privado, só por atribuição direta (#365).** Sete migrações aditivas. A IA continua suspensa
+> e o Ensino Superior não depende dela.
+
+### Acrescentado
+- **Módulo «Ensino Superior»**, fora de todos os planos: só fica disponível a uma conta por atribuição direta no
+  Backoffice. Sem a atribuição, nada muda para ninguém.
+- **Ano letivo por designação** («2026/2027»), por instituição, e **unidades curriculares** com o seu regime de
+  avaliação (componentes, critérios e regras), estudantes por lista (colar ou adicionar), associação às fichas já
+  existentes na instituição, notas e faltas, **melhorias** e o seu fecho, exames, e **histórico** de cada alteração de nota.
+- **Pauta** em PDF e em Excel («Pauta de avaliação — Ensino Superior»), com o aviso «Documento de apoio à avaliação.
+  Não substitui a pauta oficial da instituição.».
+- **Cópia de segurança e restauro** do Ensino Superior (esquema 56): o restauro nunca associa anos de regimes diferentes.
+- **Navegação com o contexto de cada separador:** uma página da escola mostra o ambiente da escola e uma página do
+  Ensino Superior o do Ensino Superior; as páginas comuns preservam o contexto de origem. O último ano de cada nível é
+  lembrado. A pesquisa nos sumários não aparece no Ensino Superior.
+- **Confirmação das associações de estudantes** com taxa de pedidos própria: a pré-visualização aguenta uma lista
+  inteira sem perder as decisões.
+
+### Segurança e privacidade
+- **Separação total entre regimes, verificada no servidor:** a escola nunca vê nem altera unidades curriculares, e o
+  Ensino Superior nunca vê turmas da escola. As rotas, as regras de validação, as consultas e o restauro recusam o que
+  pertence ao outro regime, e testes de arquitetura impedem que uma consulta nova o esqueça.
+- **O assistente de ajuda não funciona no Ensino Superior** (bloqueio no servidor, antes de qualquer pedido a um
+  fornecedor). Nenhum dado do Ensino Superior chega à IA da escola.
+- Nome, número e justificações dos estudantes ficam cifrados; as justificações das melhorias convertem-se na migração.
+- **Durante o piloto, as unidades curriculares não consomem o limite de turmas.** É uma decisão só do piloto, não
+  comercial; os planos e os preços não mudam.
+
+### Migrações
+- Sete, todas aditivas: campos do ano letivo, tabelas do Ensino Superior, o módulo no catálogo, o histórico de notas, a
+  revisão do regime, a chave da instituição e a cifra das justificações. Seis delas recusam a reversão quando já
+  existem dados; a da revisão do regime só remove o contador de concorrência. Repor só o código anterior é seguro
+  enquanto não houver dados do Ensino Superior; depois disso, ver `docs/backup-schema.md`.
+
+### Corrigido
+- **Importação de classificações do Intuitivo no modo «resultado global»:** o total da ficha, em pontos, era tratado
+  como percentagem (40/50 gravava 40 em vez de 80). Agora converte com o máximo declarado no «Total»; se o máximo
+  falta ou contradiz as cotações, a importação recusa-se com uma explicação, em vez de gravar em silêncio. Os modos por
+  pergunta e por grupos não mudam. Em produção não havia nenhuma importação neste modo.
+
+## [0.331.0] — 2026-12-23
+
+> **Relatório de fim de ano: a avaliação contínua do ano, congelada no encerramento (#379).** Sem migrações.
+
+### Acrescentado
+- **Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo:
+  - a avaliação contínua anual tal como ficou congelada;
+  - um indicador anual da turma;
+  - a comparação entre domínios só com o mesmo conjunto de alunos;
+  - as decisões posteriores ao encerramento, separadas do fecho original.
+- **As alterações posteriores distinguem a natureza da alteração:** confirmação, confirmação com alteração da proposta, alteração e retificação. Uma versão retificada é dita no presente e com a data.
+- **Quadro nominal:** «Classificação no encerramento», com * nas decisões posteriores. Está desligado por omissão.
+
+### Corrigido
+- **«Sem resultado» por domínio** passa a usar a mesma população da média acumulada, incluindo um aluno que saiu
+  com avaliações, que antes aparecia como «Sem resultado».
+  - Para isso, o motor de avaliação expõe só uma contagem nova, `accumulated_students_with_result`. A alteração
+    foi autorizada a título excecional pelo responsável. Não muda fórmulas, classificações, ponderações,
+    arredondamentos nem resultados; um teste compara o payload completo com o de antes.
+  - Nos momentos congelados antes desta versão, quando a contagem não se pode determinar com rigor, o quadro mostra
+    «n/d» com uma nota. O «—» continua a querer dizer zero.
+- A média, as positivas e os alunos sem resultado usam o mesmo âmbito temporal. Isto aplica-se também aos
+  relatórios de turma não anuais que mostram o acumulado.
+
+### Alterado
+- **Os relatórios sobre o encerramento do ano (`year_final`) leem o ano letivo inteiro** — registos, medidas,
+  assiduidade e aulas —, desde o início até à data de referência, em vez de só o último período. Os rascunhos desse
+  tipo que já existiam (desde a 0.274.0) passam a ler o ano inteiro **quando forem regenerados**; abrir um rascunho
+  não o altera, e «Regenerar tudo» não toca nas secções que o professor reescreveu. As secções anuais dizem «no ano
+  letivo», e um relatório derivado ganha os títulos automáticos do novo âmbito, mantendo os que o professor escreveu.
+- **Textos dos comentários e do caderno da turma (#402):** o aviso passa a dizer que o comentário é de natureza
+  pedagógica e pode ser consultado pelos profissionais com acesso autorizado à turma. O caderno da turma orienta para
+  os Registos ou o Caderno do aluno nas observações individuais. Sem alterações de permissões.
+
+### Não muda
+- **Os relatórios finalizados ficam como foram emitidos:** o mesmo texto, o mesmo hash e isIntact.
+- As secções do fim de ano não podem ser reescritas pela IA, que continua suspensa.
+
+## [0.330.5] — 2026-12-23
+
+> **Criar um elemento de avaliação quando falta o perfil (#390, F1 da experiência inicial).** Sem migrações.
+
+### Alterado
+- **Perfil em falta resolvido no próprio contexto.** No formulário de um elemento novo, e nas faixas da Pauta, dos
+  Resultados e das Classificações, o professor vê o que falta e o que pode fazer: associar o perfil compatível com
+  um clique, tornar disponível um rascunho do mesmo ano e da mesma disciplina, ou criar um perfil. O coprofessor e o
+  observador veem quem pode associar e não recebem ações que não podem executar.
+- **Nada se perde.** O que já estava escrito no formulário fica guardado no separador e é retomado no regresso,
+  com uma faixa que nomeia o destino. Se não for possível guardá-lo, o aviso de saída mantém-se. O rascunho e a
+  tarefa ficam associados ao utilizador e à organização, e são apagados ao terminar sessão.
+- Uma turma arquivada tem mensagem própria, sem ações.
+- Não mudam as regras de avaliação, os perfis, os planos nem a IA. A rota nova é só de leitura e exige o acesso à
+  turma.
+
+## [0.330.4] — 2026-12-23
+
+> **Anos letivos: sem turmas novas em anos fechados (#391).** Sem migrações.
+
+### Alterado
+- **Criar um ano letivo:** só em rascunho ou ativo. Encerrar e arquivar continuam a fazer-se na edição do ano.
+- **Turmas novas em anos encerrados ou arquivados:** o servidor recusa-as em «Nova turma» e no bloco das turmas de
+  «Preparar o ano letivo», com a mesma mensagem. O seletor de «Nova turma» só oferece os anos abertos. Quando todos
+  os anos estão encerrados, diz «Todos os anos letivos estão encerrados; crie um novo ano letivo para abrir turmas.».
+- **Não muda:** editar uma turma que já existe num ano encerrado continua igual, e a importação e o restauro de
+  cópias continuam a repor turmas de anos encerrados.
+
 ## [0.330.3] — 2026-12-23
 
 > **Só infraestrutura de CI (#388).** Sem alterações à aplicação, sem migrações e sem publicação necessária.

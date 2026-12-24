@@ -19,6 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
+import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
 import { index as helpIndex } from '@/routes/help';
@@ -61,7 +63,10 @@ function switchTo(ulid: string): void {
         return;
     }
 
-    router.post('/organizations/switch', { organization: ulid });
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro.
+    guardOrganizationSwitch(() =>
+        router.post('/organizations/switch', { organization: ulid }),
+    );
 }
 
 const handleLogout = () => {
@@ -69,6 +74,8 @@ const handleLogout = () => {
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();
+    // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
+    forgetProfileTasks();
 };
 </script>
 
