@@ -709,8 +709,32 @@ class StudentProgressPrintTest extends TestCase
 
         $this->assertStringNotContainsString('ATIVIDADE-EXCLUIDA', json_encode($after));
 
-        foreach (['document', 'records', 'factualAlerts', 'strengths', 'narrative', 'pro'] as $key) {
+        // Alertas e leitura analítica mudam só no que o teste seguinte fixa: o domínio da
+        // atividade excluída deixa de ser dado como «sem registo».
+        foreach (['records', 'strengths', 'narrative'] as $key) {
             $this->assertSame($before[$key] ?? null, $after[$key] ?? null, "«{$key}» denuncia a atividade excluída");
+        }
+    }
+
+    #[Test]
+    public function the_document_never_says_a_domain_has_no_record_when_its_record_is_excluded(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $domains = $this->printedProps($enrollment)['domains']['rows'];
+        $this->assertGreaterThan(1, count($domains));
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-09', ['domain_id' => $domains[0]['domain_id']]);
+        $sentence = fn (): string => (string) (collect($this->printedProps($enrollment)['factualAlerts'])
+            ->firstWhere('key', 'domains_without_evidence')['sentence'] ?? '');
+
+        $this->assertStringContainsString($domains[1]['name'], $sentence());
+
+        $this->activity($enrollment, false, 'ATIVIDADE-EXCLUIDA', $domains[1]['domain_id']);
+
+        $this->assertStringNotContainsString($domains[1]['name'], $sentence());
+
+        foreach (array_slice($domains, 2) as $domain) {
+            $this->assertStringContainsString($domain['name'], $sentence());
         }
     }
 
