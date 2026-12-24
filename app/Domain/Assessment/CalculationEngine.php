@@ -5,6 +5,8 @@ namespace App\Domain\Assessment;
 use App\Models\ResultState;
 
 /**
+ * @phpstan-type ElementBucket array{normal_possible: numeric-string, normal_earned: numeric-string, bonus_awarded: numeric-string, deductions: numeric-string, mandatory_pending: bool, normal_assessed_or_pending: bool, normal_absent: bool, has_bonus: bool, has_deduction: bool, bonus_items: list<array{item: string, awarded: string}>}
+ *
  * The deterministic calculation engine (§13). Pure: no Eloquent, no dates, no
  * side effects — it takes validated data and the frozen rule and returns a
  * result plus a structured explanation. Every rule the product owner decided
@@ -26,7 +28,7 @@ class CalculationEngine
      * by v1.0's rules even after the engine evolves. Bump on any change to the
      * arithmetic or rule application here.
      */
-    public const VERSION = '1.1';
+    public const VERSION = '1.2';
 
     /**
      * @param  list<ScoreInput>  $scores
@@ -44,7 +46,45 @@ class CalculationEngine
             $domainExplanations[] = $explanation;
         }
 
-        return $this->combine($domainOutcomes, $domainExplanations, $rule, $scaleBands);
+        $outcome = $this->combine($domainOutcomes, $domainExplanations, $rule, $scaleBands);
+        $withoutDomain = $this->bonusWithoutDomain($scores);
+
+        // A bonus with no domain has no effect anywhere (as in v1.1), but it is named in
+        // the explanation so that the teacher can be told (desenho técnico, §3). Absent
+        // when there is none: the v1.1 explanation is kept byte for byte.
+        if ($withoutDomain === []) {
+            return $outcome;
+        }
+
+        return new CalculationOutcome(
+            domains: $outcome->domains,
+            normalizedValue: $outcome->normalizedValue,
+            proposedValue: $outcome->proposedValue,
+            resultState: $outcome->resultState,
+            coverageWarning: $outcome->coverageWarning,
+            contributingCount: $outcome->contributingCount,
+            scaleLevelId: $outcome->scaleLevelId,
+            explanation: $outcome->explanation + ['bonus_without_domain' => $withoutDomain],
+        );
+    }
+
+    /**
+     * @param  list<ScoreInput>  $scores
+     * @return list<array{item: string, instrument_id: int}>
+     */
+    private function bonusWithoutDomain(array $scores): array
+    {
+        $items = [];
+
+        foreach ($scores as $score) {
+            if ($score->isBonus && $score->eligible && $score->allocations === []
+                && $score->state === ResultState::Assessed && $score->pointsEarned !== null
+                && Bc::compare(Bc::of($score->pointsEarned), '0') > 0) {
+                $items[] = ['item' => $score->itemCode, 'instrument_id' => $score->instrumentId];
+            }
+        }
+
+        return $items;
     }
 
     /**
@@ -53,12 +93,18 @@ class CalculationEngine
      */
     protected function calculateDomain(int $domainId, string $weightPercent, array $scores, CalculationRule $rule): array
     {
-        $numerator = '0';
         $denominator = '0';
         $contributing = 0;
         $coverageWarning = false;
         $included = [];
         $excluded = [];
+
+        // v1.2: the domain is summed element by element, because the bonus is bounded
+        // per student × ELEMENT × domain (adenda definitiva do bónus, DEC-RESP-20261224-C/D).
+        // Each element keeps its normal points, the bonus it was awarded and its deductions
+        // apart; elementNumerator() turns them into what the element contributes.
+        /** @var array<int, ElementBucket> $elements */
+        $elements = [];
 
         foreach ($scores as $score) {
             $allocation = $this->allocationFor($score, $domainId);
@@ -78,8 +124,23 @@ class CalculationEngine
                 continue;
             }
 
+            $element = &$this->elementBucket($elements, $score->instrumentId);
             $fraction = Bc::div(Bc::of($allocation), '100');
             $weightedPossible = Bc::mul(Bc::of($score->pointsPossible), $fraction);
+
+            if (! $score->isBonus) {
+                if ($score->state === ResultState::Pending || $score->state === ResultState::UnderReview) {
+                    $element['mandatory_pending'] = true;
+                }
+
+                if ($score->state === ResultState::Assessed || $score->state === ResultState::Pending || $score->state === ResultState::UnderReview) {
+                    $element['normal_assessed_or_pending'] = true;
+                }
+
+                if ($score->state === ResultState::Absent || $score->state === ResultState::AbsentJustified) {
+                    $element['normal_absent'] = true;
+                }
+            }
 
             $treatment = $this->treatmentFor($score->state, $rule->absenceMode);
 
@@ -101,18 +162,34 @@ class CalculationEngine
                     'raises_coverage_warning' => $raisesWarning,
                 ];
 
+                unset($element);
+
                 continue;
             }
 
             // 'zero' (an absence counted as zero) contributes 0 to the numerator
             // but still occupies the denominator; 'value' contributes the mark.
             $earned = $treatment === 'zero' ? '0' : Bc::of($score->pointsEarned ?? '0');
-            $numerator = Bc::add($numerator, Bc::mul($earned, $fraction));
+            $weightedEarned = Bc::mul($earned, $fraction);
 
-            // Bonus items add to the numerator but never the denominator (§4.2).
             if (! $score->isBonus) {
+                $element['normal_earned'] = Bc::add($element['normal_earned'], $weightedEarned);
+                $element['normal_possible'] = Bc::add($element['normal_possible'], $weightedPossible);
                 $denominator = Bc::add($denominator, $weightedPossible);
+            } elseif (Bc::compare($earned, '0') > 0) {
+                // Bonus items add to the numerator but never the denominator (§4.2),
+                // and only up to the element's margin in this domain (adenda, 1–3).
+                // Several bonus items of one domain are bounded together (adenda, 6).
+                $element['has_bonus'] = true;
+                $element['bonus_awarded'] = Bc::add($element['bonus_awarded'], $weightedEarned);
+                $element['bonus_items'][] = ['item' => $score->itemCode, 'awarded' => Bc::truncate($weightedEarned, 4)];
+            } elseif (Bc::compare($earned, '0') < 0) {
+                // A deduction applies as before, after the margin (BONUS-1).
+                $element['has_deduction'] = true;
+                $element['deductions'] = Bc::add($element['deductions'], $weightedEarned);
             }
+
+            unset($element);
 
             $contributing++;
             $included[] = [
@@ -124,6 +201,18 @@ class CalculationEngine
                 'allocation_percent' => $allocation,
                 'is_bonus' => $score->isBonus,
             ];
+        }
+
+        $numerator = '0';
+        $bonusExplanation = [];
+
+        foreach ($elements as $instrumentId => $element) {
+            [$elementNumerator, $elementBonus] = $this->elementNumerator($element);
+            $numerator = Bc::add($numerator, $elementNumerator);
+
+            if ($elementBonus !== null) {
+                $bonusExplanation[] = ['instrument_id' => $instrumentId] + $elementBonus;
+            }
         }
 
         $normalized = Bc::isZero($denominator)
@@ -145,7 +234,7 @@ class CalculationEngine
             coverageWarning: $coverageWarning,
         );
 
-        return [$outcome, [
+        $explanation = [
             'domain_id' => $domainId,
             'weight_percent' => $weightPercent,
             'normalized_value' => $normalized,
@@ -154,7 +243,114 @@ class CalculationEngine
             'included' => $included,
             'excluded' => $excluded,
             'coverage_warning' => $coverageWarning,
+        ];
+
+        // Only where a bonus or a deduction exists: a domain without either keeps the
+        // v1.1 explanation byte for byte.
+        if ($bonusExplanation !== []) {
+            $explanation['bonus'] = $bonusExplanation;
+        }
+
+        return [$outcome, $explanation];
+    }
+
+    /**
+     * @param  array<int, ElementBucket>  $elements
+     * @return ElementBucket
+     */
+    private function &elementBucket(array &$elements, int $instrumentId): array
+    {
+        if (! isset($elements[$instrumentId])) {
+            $elements[$instrumentId] = [
+                'normal_possible' => '0',
+                'normal_earned' => '0',
+                'bonus_awarded' => '0',
+                'deductions' => '0',
+                'mandatory_pending' => false,
+                'normal_assessed_or_pending' => false,
+                'normal_absent' => false,
+                'has_bonus' => false,
+                'has_deduction' => false,
+                'bonus_items' => [],
+            ];
+        }
+
+        return $elements[$instrumentId];
+    }
+
+    /**
+     * What one element contributes to the domain's numerator, and — when it has a bonus
+     * or a deduction — how it got there.
+     *
+     * - The bonus fills at most the margin of THIS element in THIS domain, the normal
+     *   points still missing; the excess goes nowhere (adenda, 1–2).
+     * - It waits while a mandatory question of this domain in this element is pending or
+     *   under review (adenda, 5); the result is then partial, the signal that already
+     *   exists (DEC-D, B4).
+     * - No normal points to fill: no artificial percentage, flagged (adenda, 7).
+     * - Absent from every normal question: no bonus, the absence stays (DEC-D, B2).
+     * - The margin is counted BEFORE the deduction (BONUS-1), and a deduction never takes
+     *   the element below zero in the domain (DEC-D, B1). The cells are never touched.
+     *
+     * @param  ElementBucket  $element
+     * @return array{0: numeric-string, 1: array<string, mixed>|null}
+     */
+    private function elementNumerator(array $element): array
+    {
+        if (! $element['has_bonus'] && ! $element['has_deduction']) {
+            return [$element['normal_earned'], null];
+        }
+
+        $status = 'applied';
+        $applied = '0';
+
+        if ($element['has_bonus']) {
+            if ($element['normal_absent'] && ! $element['normal_assessed_or_pending']) {
+                $status = 'absent';
+            } elseif ($element['mandatory_pending']) {
+                $status = 'pending_mandatory';
+            } elseif (Bc::compare($element['normal_possible'], '0') <= 0) {
+                $status = 'no_normal_points';
+            } else {
+                $margin = Bc::sub($element['normal_possible'], $element['normal_earned']);
+                $margin = Bc::compare($margin, '0') < 0 ? '0' : $margin;
+                $applied = Bc::compare($element['bonus_awarded'], $margin) < 0 ? $element['bonus_awarded'] : $margin;
+            }
+        }
+
+        $raw = Bc::add(Bc::add($element['normal_earned'], $applied), $element['deductions']);
+        $floored = $element['has_deduction'] && $this->belowZeroFloor($raw);
+        $numerator = $floored ? '0' : $raw;
+
+        // What the rule took away from the plain sum of this element's included items
+        // (≤ 0): the bonus beyond the margin, and the part of a deduction below zero. Readers
+        // that rebuild a domain from its items add it once per element, so that their sum
+        // still reproduces the engine's figure (EvaluationSheetElements, AccumulatedBreakdown).
+        $plainSum = Bc::add(Bc::add($element['normal_earned'], $element['bonus_awarded']), $element['deductions']);
+
+        return [$numerator, [
+            'adjustment' => Bc::sub($numerator, $plainSum),
+            'awarded' => Bc::truncate($element['bonus_awarded'], 4),
+            'applied' => Bc::truncate($applied, 4),
+            'status' => $element['has_bonus'] ? $status : 'none',
+            'items' => $element['bonus_items'],
+            'deductions' => Bc::truncate($element['deductions'], 4),
+            'floored_at_zero' => $floored,
         ]];
+    }
+
+    /**
+     * DEC-RESP-20261224-D, B1: «Uma penalização nunca pode originar uma classificação
+     * inferior a zero.» Read as a floor per student × element × domain, symmetric with
+     * the bonus ceiling. Isolated here so that another reading (a floor on the aggregated
+     * domain only) changes this one point.
+     */
+    /**
+     * @param  numeric-string  $elementNumerator
+     */
+    private function belowZeroFloor(string $elementNumerator): bool
+    {
+        return Bc::compare($elementNumerator, '0') < 0;
     }
 
     /**
