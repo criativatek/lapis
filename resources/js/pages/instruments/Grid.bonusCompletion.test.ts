@@ -168,7 +168,12 @@ describe('instruments/Grid — conclusão quando só faltam bónus', () => {
         ]);
 
         // Só o zero marcado; um 0 introduzido pelo professor continua a ser só 0.
-        expect(wrapper.findAll('[data-testid="no-bonus-marker"]')).toHaveLength(1);
+        const markers = wrapper.findAll('[data-testid="no-bonus-marker"]');
+        expect(markers).toHaveLength(1);
+        // Frase completa para o leitor de ecrã, ligada à própria célula.
+        expect(markers[0].get('.sr-only').text()).toBe('0 pontos, sem bónus atribuído na conclusão da correção.');
+        expect(wrapper.get('input[data-cell="0-1"]').attributes('aria-describedby')).toBe(markers[0].attributes('id'));
+        expect(wrapper.get('input[data-cell="1-1"]').attributes('aria-describedby')).toBeUndefined();
         wrapper.unmount();
     });
 });

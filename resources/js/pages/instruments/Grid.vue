@@ -2659,6 +2659,7 @@ function revertCancellation(): void {
                                     :data-min="minimumFor(item)"
                                     :data-max="item.points_possible"
                                     :aria-invalid="isInvalidCell(student, item) ? 'true' : undefined"
+                                    :aria-describedby="isNoBonusCell(student, item) ? `no-bonus-${student.enrollment_id}-${item.id}` : undefined"
                                     :value="displayedText(student, item)"
                                     :readonly="isReadOnly || isRowLocked(student)"
                                     :disabled="isRowLocked(student) || (!isReadOnly && cell(student.enrollment_id, item.id).state !== 'assessed' && cell(student.enrollment_id, item.id).state !== 'pending')"
@@ -2688,10 +2689,11 @@ function revertCancellation(): void {
                                 </span>
                                 <span
                                     v-if="isNoBonusCell(student, item)"
+                                    :id="`no-bonus-${student.enrollment_id}-${item.id}`"
                                     class="text-xs text-muted-foreground"
-                                    title="0 · sem bónus atribuído na conclusão da correção."
+                                    title="0 pontos, sem bónus atribuído na conclusão da correção."
                                     data-testid="no-bonus-marker"
-                                >sem bónus</span>
+                                ><span aria-hidden="true">sem bónus</span><span class="sr-only">0 pontos, sem bónus atribuído na conclusão da correção.</span></span>
                                 <div
                                     :class="[
                                         'relative inline-flex h-7 items-center rounded-md border bg-transparent text-xs focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
