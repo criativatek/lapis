@@ -278,8 +278,8 @@ class HigherEducationPersonalExportSheetTest extends TestCase
             (int) DataExport::withoutGlobalScope('organization')->where('requested_by', $teacher->id)->latest('id')->value('organization_id'),
         );
 
-        // E a exportação institucional feita antes de sair também já não se descarrega.
-        $this->assertNotSame(200, $this->actAs($teacher, $school)->get("/data-exports/{$schoolExport->getRouteKey()}")->getStatusCode());
+        // E a exportação institucional feita antes de sair também já não se descarrega (404, não só «não 200»).
+        $this->actAs($teacher, $school)->get("/data-exports/{$schoolExport->getRouteKey()}")->assertNotFound();
     }
 
     #[Test]
@@ -294,7 +294,11 @@ class HigherEducationPersonalExportSheetTest extends TestCase
         $this->overrideModule($school, 'higher_education', false);
         app(Entitlements::class)->flush();
         $this->actAs($teacher, $school)->get('/superior')->assertForbidden();
-        $this->assertStringContainsString('Estudante Institucional Fictício', $this->workbookText($this->personalWorkbook($teacher, $school)));
+        $withModuleClosed = $this->personalWorkbook($teacher, $school);
+        // A folha «ES» tem de existir: o nome do estudante também está na folha «Alunos», por isso o
+        // texto sozinho passava mesmo sem a pauta.
+        $this->assertCount(1, $this->heSheetNames($withModuleClosed));
+        $this->assertStringContainsString('Estudante Institucional Fictício', $this->workbookText($withModuleClosed));
 
         // Fim das PERMISSÕES institucionais (a pessoa deixa de lecionar a UC, mas continua membro):
         // a pauta deixa de sair, haja ou não o módulo.
