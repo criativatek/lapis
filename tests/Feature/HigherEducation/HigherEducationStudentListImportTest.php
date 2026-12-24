@@ -225,6 +225,44 @@ class HigherEducationStudentListImportTest extends TestCase
         $decided->assertJsonPath('rows.0.action', 'associate_existing');
     }
 
+    /** O número partilhado por duas pessoas é ambíguo, mesmo que só uma tenha o nome da linha. */
+    #[Test]
+    public function a_number_shared_by_two_records_with_different_names_is_never_an_unambiguous_association(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nM001\tMaria Sonda")->assertOk()->assertJsonPath('created', 1);
+        $secondUnit = $this->secondUnit('Instituição Fictícia');
+        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Joana Outra', 'number' => 'M001']);
+        $this->assertSame(2, $this->counts()['students']);
+
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+        $preview = $this->preview("Número\tNome\nM001\tMaria Sonda", [], $thirdUnit)->assertOk();
+
+        $preview->assertJsonPath('rows.0.category', 'association_pending')->assertJsonPath('rows.0.unambiguous_association', false);
+    }
+
+    /** Se a inequivocidade mudar depois da pré-visualização, a confirmação é recusada como qualquer outra mudança. */
+    #[Test]
+    public function the_server_refuses_when_the_unambiguity_changed_since_the_preview(): void
+    {
+        $this->higherUnit(0);
+        $text = "Número\tNome\nM001\tMaria Sonda";
+        $this->previewAndConfirm($text)->assertOk()->assertJsonPath('created', 1);
+        $secondUnit = $this->secondUnit('Instituição Fictícia');
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+
+        $decisions = ['decisions' => [2 => ['confirm_association' => true]]];
+        $preview = $this->preview($text, $decisions, $thirdUnit)->assertOk()->assertJsonPath('rows.0.unambiguous_association', true);
+
+        // Outra janela cria uma segunda ficha com o mesmo número e nome.
+        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Maria Sonda', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $before = $this->counts();
+
+        $this->confirm($text, $preview->json('fingerprint'), null, $decisions, $thirdUnit)->assertStatus(409)
+            ->assertJsonPath('preview.rows.0.unambiguous_association', false);
+        $this->assertSame($before, $this->counts());
+    }
+
     #[Test]
     public function records_are_never_offered_across_institutions_or_from_a_school(): void
     {
