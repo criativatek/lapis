@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import DemoBanner from '@/components/demo/DemoBanner.vue';
 import DemoExperience from '@/components/demo/DemoExperience.vue';
+import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
 import type { DemoPageProps, DemoSheet } from '@/lib/demo';
+import type { DemoAnalysis, DemoAnalysisDimension, DemoRecalculationResult } from '@/lib/demoRecalculation';
 import { pct } from '@/lib/results';
 import type { EvaluationSheetStudent, EvaluationSheetStudentDomain } from '@/types';
 
@@ -13,17 +15,37 @@ import type { EvaluationSheetStudent, EvaluationSheetStudentDomain } from '@/typ
  * Cada valor é o que o motor deu ao domínio de cada aluno (o mesmo payload da
  * pauta), arrumado por domínio. Nada é somado, ponderado nem arredondado aqui.
  * Com uma variação escolhida, a coluna «Com o exemplo» põe ao lado o que o
- * motor deu nessa variação.
+ * motor deu nessa variação; com «Experimente alterar», a coluna «Com as
+ * alterações» põe o que o motor deu no recálculo livre (em memória, não
+ * guardado). O resumo da turma por domínio é o do `ResultsAnalyzer`, calculado
+ * no servidor sobre os mesmos valores.
  */
-const props = defineProps<DemoPageProps>();
+const props = defineProps<DemoPageProps & { analysis: DemoAnalysis; variationAnalysis: DemoAnalysis | null }>();
 
-const domainsShown = computed(() => props.variation?.domains ?? props.domains);
+const recalculated = ref<DemoRecalculationResult | null>(null);
+
+/** A pauta posta ao lado do exemplo original: a do recálculo, ou a da variação. */
+const after = computed<DemoSheet | null>(() => recalculated.value?.sheet ?? props.variation?.sheet ?? null);
+const afterLabel = computed(() => (recalculated.value ? 'Com as alterações' : 'Com o exemplo'));
+const domainsShown = computed(() => recalculated.value?.domains ?? props.variation?.domains ?? props.domains);
+const analysisShown = computed(() => recalculated.value?.analysis ?? props.variationAnalysis ?? props.analysis);
+
+function summary(dimension: DemoAnalysisDimension | undefined): string {
+    if (dimension === undefined || dimension.classified === 0) {
+        return 'Na turma: ainda sem resultados neste domínio.';
+    }
+
+    const levels = dimension.qualitative.available
+        ? ` · por nível: ${dimension.qualitative.categories.map((category) => `${category.code}: ${category.count}`).join(', ')}`
+        : '';
+
+    return `Na turma: média ${pct(dimension.mean)}, mediana ${pct(dimension.median)} · ${dimension.classified} de ${dimension.universe} com resultado${levels}`;
+}
 
 /** Se a variação escolhida mexe nas ponderações (e só aí se explica o efeito). */
 const weightsChanged = computed(
     () =>
-        props.variation !== null &&
-        props.variation.domains.some((domain) => props.domains.find((original) => original.key === domain.key)?.weight_percent !== domain.weight_percent),
+        domainsShown.value.some((domain) => props.domains.find((original) => original.key === domain.key)?.weight_percent !== domain.weight_percent),
 );
 
 function domainOf(student: EvaluationSheetStudent, domainId: number): EvaluationSheetStudentDomain | undefined {
@@ -42,7 +64,7 @@ function domainText(sheet: DemoSheet, enrollmentId: number, domainId: number): s
 }
 
 function hasWarning(enrollmentId: number, domainId: number): boolean {
-    const student = (props.variation?.sheet ?? props.sheet).students.find((row) => row.enrollment_id === enrollmentId);
+    const student = (after.value ?? props.sheet).students.find((row) => row.enrollment_id === enrollmentId);
 
     return student === undefined ? false : (domainOf(student, domainId)?.has_coverage_warning ?? false);
 }
@@ -63,6 +85,8 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
 
         <DemoExperience page="dominios" :variations="variations" :variation="variation" :canonical="sheet" />
 
+        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
+
         <p v-if="weightsChanged" class="rounded-[10px] border border-border bg-card px-4 py-3 text-sm" data-testid="demo-weights-note">
             As ponderações não mudam o resultado de cada domínio: mudam o peso de cada domínio no resultado global. O
             efeito no nível de cada aluno vê-se na pauta.
@@ -79,6 +103,9 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
                 {{ domain.name }}
                 <span class="text-sm font-normal text-muted-foreground">· ponderação de exemplo {{ pct(domain.weight_percent) }}</span>
             </h2>
+            <p class="text-sm text-muted-foreground" :data-testid="`demo-domain-summary-${domain.key}`">
+                {{ summary(analysisShown.domains[String(domain.domain_id)]) }}
+            </p>
             <div class="overflow-x-auto rounded-[10px] border border-border bg-card" tabindex="0" role="region" :aria-label="`Resultados em ${domain.name}`">
                 <table class="w-full min-w-[30rem] text-sm tabular-nums">
                     <caption class="sr-only">Percentagem e nível proposto em {{ domain.name }}, por aluno</caption>
@@ -86,8 +113,8 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
                         <tr class="border-b border-border text-left text-xs text-muted-foreground">
                             <th scope="col" class="px-3 py-2 font-semibold">N.º</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Aluno</th>
-                            <th scope="col" class="px-3 py-2 text-right font-semibold">{{ variation ? 'Exemplo original' : 'Percentagem · nível' }}</th>
-                            <th v-if="variation" scope="col" class="px-3 py-2 text-right font-semibold">Com o exemplo</th>
+                            <th scope="col" class="px-3 py-2 text-right font-semibold">{{ after ? 'Exemplo original' : 'Percentagem · nível' }}</th>
+                            <th v-if="after" scope="col" class="px-3 py-2 text-right font-semibold">{{ afterLabel }}</th>
                             <th scope="col" class="px-3 py-2 font-semibold">Cobertura</th>
                         </tr>
                     </thead>
@@ -96,8 +123,8 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
                             <td class="px-3 py-1.5">{{ student.class_number ?? '—' }}</td>
                             <th scope="row" class="px-3 py-1.5 text-left font-medium">{{ student.name }}</th>
                             <td class="px-3 py-1.5 text-right">{{ domainText(sheet, student.enrollment_id, domain.domain_id) }}</td>
-                            <td v-if="variation" class="px-3 py-1.5 text-right font-medium">
-                                {{ domainText(variation.sheet, student.enrollment_id, domain.domain_id) }}
+                            <td v-if="after" class="px-3 py-1.5 text-right font-medium">
+                                {{ domainText(after, student.enrollment_id, domain.domain_id) }}
                             </td>
                             <td class="px-3 py-1.5 text-xs">{{ hasWarning(student.enrollment_id, domain.domain_id) ? 'Parcial' : '' }}</td>
                         </tr>

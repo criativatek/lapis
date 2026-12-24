@@ -15005,5 +15005,618 @@
                 }
             }
         }
-    ]
+    ],
+    "calculation": {
+        "rule": {
+            "absence_mode": "exclude_all_warn",
+            "rounding_mode": "half_up",
+            "rounding_scale": 0,
+            "rounding_stage": "final_only"
+        },
+        "sheet_rounding": {
+            "mode": "half_up",
+            "scale": 0
+        },
+        "weight_order": [
+            "ORALIDADE",
+            "LEITURA",
+            "EDUCACAOLITERARIA",
+            "ESCRITA",
+            "GRAMATICA"
+        ],
+        "scale_bands": [
+            {
+                "id": 1,
+                "band_min": "0.000000",
+                "band_max": "19.499999"
+            },
+            {
+                "id": 2,
+                "band_min": "19.500000",
+                "band_max": "49.499999"
+            },
+            {
+                "id": 3,
+                "band_min": "49.500000",
+                "band_max": "69.499999"
+            },
+            {
+                "id": 4,
+                "band_min": "69.500000",
+                "band_max": "89.499999"
+            },
+            {
+                "id": 5,
+                "band_min": "89.500000",
+                "band_max": "100.000000"
+            }
+        ],
+        "scale": {
+            "id": 1,
+            "name": "Escala 1 a 5",
+            "kind": "level",
+            "min_value": "1.000",
+            "max_value": "5.000",
+            "levels": [
+                {
+                    "id": 1,
+                    "code": "1",
+                    "label": "Fraco",
+                    "sequence": 1,
+                    "numeric_value": "1.000",
+                    "band_min_normalized": "0.000000",
+                    "band_max_normalized": "19.499999",
+                    "is_negative": true
+                },
+                {
+                    "id": 2,
+                    "code": "2",
+                    "label": "Insuficiente",
+                    "sequence": 2,
+                    "numeric_value": "2.000",
+                    "band_min_normalized": "19.500000",
+                    "band_max_normalized": "49.499999",
+                    "is_negative": true
+                },
+                {
+                    "id": 3,
+                    "code": "3",
+                    "label": "Suficiente",
+                    "sequence": 3,
+                    "numeric_value": "3.000",
+                    "band_min_normalized": "49.500000",
+                    "band_max_normalized": "69.499999",
+                    "is_negative": false
+                },
+                {
+                    "id": 4,
+                    "code": "4",
+                    "label": "Bom",
+                    "sequence": 4,
+                    "numeric_value": "4.000",
+                    "band_min_normalized": "69.500000",
+                    "band_max_normalized": "89.499999",
+                    "is_negative": false
+                },
+                {
+                    "id": 5,
+                    "code": "5",
+                    "label": "Muito Bom",
+                    "sequence": 5,
+                    "numeric_value": "5.000",
+                    "band_min_normalized": "89.500000",
+                    "band_max_normalized": "100.000000",
+                    "is_negative": false
+                }
+            ]
+        },
+        "profile_domains": [
+            {
+                "key": "ORALIDADE",
+                "domain_id": 1,
+                "name": "Oralidade",
+                "sequence": 1
+            },
+            {
+                "key": "LEITURA",
+                "domain_id": 2,
+                "name": "Leitura",
+                "sequence": 2
+            },
+            {
+                "key": "EDUCACAOLITERARIA",
+                "domain_id": 3,
+                "name": "Educação Literária",
+                "sequence": 3
+            },
+            {
+                "key": "ESCRITA",
+                "domain_id": 4,
+                "name": "Escrita",
+                "sequence": 4
+            },
+            {
+                "key": "GRAMATICA",
+                "domain_id": 5,
+                "name": "Gramática",
+                "sequence": 5
+            }
+        ],
+        "instruments": [
+            {
+                "key": "tcl",
+                "id": 2,
+                "title": "Teste de compreensão leitora",
+                "applied_on": "2026-10-15",
+                "items": [
+                    {
+                        "id": 3,
+                        "code": "Q1",
+                        "points_possible": "40.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 2,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 4,
+                        "code": "Q2",
+                        "points_possible": "40.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 2,
+                                "allocation_percent": "60.0000"
+                            },
+                            {
+                                "domain_id": 4,
+                                "allocation_percent": "40.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 5,
+                        "code": "Q3",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 5,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "oral",
+                "id": 3,
+                "title": "Apresentação oral",
+                "applied_on": "2026-10-29",
+                "items": [
+                    {
+                        "id": 6,
+                        "code": "O1",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 1,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "obra",
+                "id": 4,
+                "title": "Ficha de leitura da obra",
+                "applied_on": "2026-11-12",
+                "items": [
+                    {
+                        "id": 7,
+                        "code": "Q1",
+                        "points_possible": "30.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 3,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 8,
+                        "code": "Q2",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 3,
+                                "allocation_percent": "50.0000"
+                            },
+                            {
+                                "domain_id": 4,
+                                "allocation_percent": "50.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "gram",
+                "id": 5,
+                "title": "Questionário de gramática",
+                "applied_on": "2026-11-26",
+                "items": [
+                    {
+                        "id": 9,
+                        "code": "G1",
+                        "points_possible": "10.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 5,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 10,
+                        "code": "G2",
+                        "points_possible": "10.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 5,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 11,
+                        "code": "G3",
+                        "points_possible": "10.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 5,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "opin",
+                "id": 6,
+                "title": "Texto de opinião",
+                "applied_on": "2026-12-03",
+                "items": [
+                    {
+                        "id": 12,
+                        "code": "E1",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 4,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 13,
+                        "code": "B1",
+                        "points_possible": "2.0000",
+                        "is_bonus": true,
+                        "allocations": [
+                            {
+                                "domain_id": 4,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "final",
+                "id": 7,
+                "title": "Teste do 1.º período",
+                "applied_on": "2026-12-10",
+                "items": [
+                    {
+                        "id": 14,
+                        "code": "Q1",
+                        "points_possible": "30.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 2,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 15,
+                        "code": "Q2",
+                        "points_possible": "30.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 3,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 16,
+                        "code": "Q3",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 5,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    },
+                    {
+                        "id": 17,
+                        "code": "Q4",
+                        "points_possible": "20.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 4,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            },
+            {
+                "key": "part",
+                "id": 8,
+                "title": "Observação da participação oral",
+                "applied_on": "2026-12-15",
+                "items": [
+                    {
+                        "id": 18,
+                        "code": "P1",
+                        "points_possible": "10.0000",
+                        "is_bonus": false,
+                        "allocations": [
+                            {
+                                "domain_id": 1,
+                                "allocation_percent": "100.0000"
+                            }
+                        ]
+                    }
+                ]
+            }
+        ],
+        "enrollments": [
+            {
+                "id": 1,
+                "key": "s1",
+                "class_number": 1,
+                "name": "Alda Lápis (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 2,
+                "key": "s2",
+                "class_number": 2,
+                "name": "Bento Marcador (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 3,
+                "key": "s3",
+                "class_number": 3,
+                "name": "Celeste Caderno (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 4,
+                "key": "s4",
+                "class_number": 4,
+                "name": "Dinis Tinteiro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 5,
+                "key": "s5",
+                "class_number": 5,
+                "name": "Elmira Esquadro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 6,
+                "key": "s6",
+                "class_number": 6,
+                "name": "Fausto Borracha (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 7,
+                "key": "s7",
+                "class_number": 7,
+                "name": "Glória Régua (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 8,
+                "key": "s8",
+                "class_number": 8,
+                "name": "Horácio Compasso (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 9,
+                "key": "s9",
+                "class_number": 9,
+                "name": "Iolanda Lápis (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 10,
+                "key": "s10",
+                "class_number": 10,
+                "name": "Jacinto Marcador (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 11,
+                "key": "s11",
+                "class_number": 11,
+                "name": "Leonor Caderno (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 12,
+                "key": "s12",
+                "class_number": 12,
+                "name": "Mauro Tinteiro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 13,
+                "key": "s13",
+                "class_number": 13,
+                "name": "Noémia Esquadro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 14,
+                "key": "s14",
+                "class_number": 14,
+                "name": "Otávio Borracha (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 15,
+                "key": "s15",
+                "class_number": 15,
+                "name": "Palmira Régua (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 16,
+                "key": "s16",
+                "class_number": 16,
+                "name": "Quirino Compasso (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 17,
+                "key": "s17",
+                "class_number": 17,
+                "name": "Rosalina Lápis (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 18,
+                "key": "s18",
+                "class_number": 18,
+                "name": "Sancho Marcador (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 19,
+                "key": "s19",
+                "class_number": 19,
+                "name": "Telma Caderno (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 20,
+                "key": "s20",
+                "class_number": 20,
+                "name": "Urbano Tinteiro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 21,
+                "key": "s21",
+                "class_number": 21,
+                "name": "Violante Esquadro (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 22,
+                "key": "s22",
+                "class_number": 22,
+                "name": "Xavier Borracha (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 23,
+                "key": "s23",
+                "class_number": 23,
+                "name": "Zélia Régua (fictício)",
+                "enrolled_on": "2026-09-14",
+                "left_on": null,
+                "windows": []
+            },
+            {
+                "id": 24,
+                "key": "s24",
+                "class_number": 24,
+                "name": "Amadeu Compasso (fictício)",
+                "enrolled_on": "2026-11-05",
+                "left_on": null,
+                "windows": []
+            }
+        ]
+    }
 }

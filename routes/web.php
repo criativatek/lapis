@@ -53,6 +53,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\Demo\DemoClassController;
+use App\Http\Controllers\Demo\DemoRecalculationController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -550,6 +551,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('/', [DemoClassController::class, 'index'])->name('index');
         Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
         Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
+        // O recálculo livre (D-C3): em memória, sobre o cenário fictício, sem guardar nada.
+        // Limite próprio, por utilizador (`demo-recalculation`, AppServiceProvider).
+        Route::post('recalcular', DemoRecalculationController::class)
+            ->middleware('throttle:demo-recalculation')
+            ->name('recalculate');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

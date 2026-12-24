@@ -88,3 +88,36 @@ Na primeira versão do cenário, um aluno com o texto por registar tinha o bónu
 registado: o motor contou esse bónus no domínio da Escrita mesmo sem o item de
 base. É o comportamento real e não se mexeu; o cenário passou a deixar o bónus
 vazio enquanto o texto está por registar, para o exemplo ser claro.
+
+## O recálculo livre («Experimente alterar», D-C3)
+
+Nas páginas da pauta e dos resultados por domínio, o professor pode alterar as
+classificações de um elemento (por aluno), os estados (avaliado, faltou, não
+aplicável, por registar) e as ponderações dos domínios. O pedido
+`POST /demonstracao/recalcular` recalcula a pauta **em memória**, sem base de
+dados, sem organização e sem guardar nada (`DemoCalculator`):
+
+- o cenário com as alterações aplicadas (`DemoScenario::withVariation()`, o mesmo
+  caminho das variações pré-calculadas; `null` = «por registar»);
+- os `ScoreInput` pelo `scoreInputsFor()` do `ClassResultsCalculator` (a
+  `ElementEligibility` decide, pela data de cada elemento, se ele é do aluno);
+- o `CalculationEngine` inalterado, a linha de cada aluno pelos métodos da
+  `BuildEvaluationSheet` (proposta pelo `ScaleProposalResolver`), o ⚠ pelo
+  `CoverageExplanation`, os elementos pelo `EvaluationSheetElements` e o resumo
+  da turma por domínio pelo `ResultsAnalyzer`.
+
+O que a base de dados teria dito e não se pode adivinhar (regra do perfil,
+bandas, identificadores, que elementos contam, ordem dos alunos e dos itens)
+fica congelado no snapshot, na chave `calculation`, escrita pelo gerador com os
+métodos reais (`DemoCalculationFrame`).
+
+**Paridade.** `DemoRecalculationParityTest` semeia o exemplo original e 9
+variações pelos serviços reais na SQLite em memória do gerador e compara, aluno
+a aluno e campo a campo, com o recálculo em memória (e com o pedido HTTP).
+
+**Limitação temporária da demonstração.** O pedido recusa uma alteração em que
+os pontos de um aluno num elemento, somados ao bónus, passem a cotação máxima
+do elemento (`RecalculateDemoRequest::validateBonusCeiling`). Hoje o motor
+deixa o bónus passar a cotação e um aluno com tudo certo fica acima de 100 % e
+sem nível (`DemoBonusAboveCeilingEngineBehaviourTest`). Quando o teto aprovado
+entrar no motor (lapis-31), esse teste falha de propósito e a validação sai.

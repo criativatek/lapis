@@ -2,6 +2,8 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import type { DemoPageProps, DemoVariation } from '@/lib/demo';
+import type { DemoAnalysis, DemoAnalysisDimension, DemoEditor } from '@/lib/demoRecalculation';
+import scenario from '../../../demo/portugues-7.v1.json';
 import snapshot from '../../../demo/portugues-7.v1.snapshot.json';
 import DomainResults from './DomainResults.vue';
 import EvaluationSheet from './EvaluationSheet.vue';
@@ -37,8 +39,33 @@ function propsFor(variationKey: string | null): DemoPageProps {
         teacherDecisionExample: data.teacher_decision_example,
         variations: data.variations.map(({ key, title, summary }) => ({ key, title, summary })),
         variation,
+        editor: editorFor(),
     } as unknown as DemoPageProps;
 }
+
+/** O editor como o DemoClassController o monta: os elementos que contam e os factos do cenário. */
+function editorFor(): DemoEditor {
+    const editable = snapshot.calculation.instruments.map((instrument) => instrument.key);
+    const instruments = scenario.instruments.filter((instrument) => editable.includes(instrument.key));
+
+    return {
+        scenario: scenario.key,
+        maxChanges: 40,
+        instruments: instruments.map((instrument) => ({
+            key: instrument.key,
+            title: instrument.title,
+            applied_on: instrument.applied_on,
+            items: instrument.items.map((item) => ({ code: item.code, label: item.label, points: item.points, bonus: 'bonus' in item && item.bonus === true })),
+        })),
+        cells: Object.fromEntries(instruments.map((instrument) => [instrument.key, (scenario.cells as Record<string, object>)[instrument.key] ?? {}])) as DemoEditor['cells'],
+        weights: Object.fromEntries(scenario.domains.map((domain) => [domain.key, domain.weight])),
+    };
+}
+
+const noAnalysis: { analysis: DemoAnalysis; variationAnalysis: null } = {
+    analysis: { global: {} as DemoAnalysisDimension, domains: {} },
+    variationAnalysis: null,
+};
 
 function sheetPage(variationKey: string | null = null) {
     return mount(EvaluationSheet, { props: propsFor(variationKey) });
@@ -66,12 +93,15 @@ describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
         }
     });
 
-    it('diz que as variações são exemplos predefinidos, sem recálculo livre', () => {
-        const experience = sheetPage().find('[data-testid="demo-experience"]');
+    it('diz que as variações são exemplos predefinidos e aponta para o recálculo livre', () => {
+        const page = sheetPage();
+        const experience = page.find('[data-testid="demo-experience"]');
 
         expect(experience.text()).toContain('Experimente concluir esta avaliação e descubra o que muda.');
         expect(experience.text()).toContain('São exemplos predefinidos');
-        expect(experience.text()).toContain('Ainda não é possível alterar os valores livremente.');
+        expect(experience.text()).toContain('use «Experimente alterar»');
+        expect(page.find('[data-testid="demo-try-notice"]').text()).toContain('Recálculo sobre os dados fictícios');
+        expect(page.find('[data-testid="demo-try-notice"]').text()).toContain('Nada é guardado');
     });
 
     it('nunca mostra um zero onde o motor não deu valor: «—»', () => {
@@ -147,7 +177,7 @@ describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
 
 describe('demo/DomainResults — os resultados por domínio', () => {
     it('mostra os cinco domínios com as ponderações de exemplo', () => {
-        const page = mount(DomainResults, { props: propsFor(null) });
+        const page = mount(DomainResults, { props: { ...propsFor(null), ...noAnalysis } });
 
         for (const domain of snapshot.domains) {
             expect(page.find(`[data-testid="demo-domain-${domain.key}"]`).text()).toContain(domain.name);
@@ -157,7 +187,7 @@ describe('demo/DomainResults — os resultados por domínio', () => {
     });
 
     it('com as outras ponderações põe ao lado o que o motor deu e mostra as ponderações novas', () => {
-        const page = mount(DomainResults, { props: propsFor('outras-ponderacoes') });
+        const page = mount(DomainResults, { props: { ...propsFor('outras-ponderacoes'), ...noAnalysis } });
         const writing = page.find('[data-testid="demo-domain-ESCRITA"]');
 
         expect(writing.text()).toContain('Com o exemplo');
@@ -166,7 +196,7 @@ describe('demo/DomainResults — os resultados por domínio', () => {
     });
 
     it('mostra «—» e nunca 0 quando um domínio não tem valor', () => {
-        const page = mount(DomainResults, { props: propsFor(null) });
+        const page = mount(DomainResults, { props: { ...propsFor(null), ...noAnalysis } });
         const cells = page.findAll('td').map((cell) => cell.text().trim());
 
         expect(cells.filter((text) => /^0([,.]0+)?\s*%?/.test(text))).toEqual([]);

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Requests\Demo\RecalculateDemoRequest;
 use App\Models\PlatformSetting;
 use App\Policies\OrganizationMembershipPolicy;
 use App\Services\Ai\AiTextProviders;
@@ -218,6 +219,12 @@ class AppServiceProvider extends ServiceProvider
         // classroom or two share one school address (see SelfAssessmentCodeAttempts
         // for what stops guessing).
         RateLimiter::for('self-assessment-public', fn (Request $request): Limit => Limit::perMinute(1200)->by((string) $request->ip()));
+
+        // O recálculo livre da turma de demonstração: só memória, mas cada pedido
+        // corre o motor sobre a turma inteira. Um teto por utilizador, com prefixo
+        // próprio para não partilhar o contador com outro limite.
+        RateLimiter::for('demo-recalculation', fn (Request $request): Limit => Limit::perMinute(RecalculateDemoRequest::PER_MINUTE)
+            ->by('demo-recalculation:'.($request->user()?->getAuthIdentifier() ?? $request->ip())));
 
         RateLimiter::for('report-writing-assistant', function (Request $request): array {
             $organization = app(CurrentOrganization::class);

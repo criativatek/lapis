@@ -1,12 +1,13 @@
+import type { DemoEditor } from '@/lib/demoRecalculation';
 import type { EvaluationSheetDomain, EvaluationSheetStudent } from '@/types';
 
 /**
  * A turma de demonstração: tipos e leitura do snapshot.
  *
  * NADA AQUI CALCULA UMA NOTA. Percentagens, níveis e avisos de cobertura vêm
- * todos do snapshot, que o motor real gerou (`lapis:demo:build`). Estas funções
- * só põem lado a lado o que o motor deu antes e depois de uma variação
- * pré-calculada — comparar dois valores não é recalcular nenhum.
+ * todos do motor real: do snapshot (`lapis:demo:build`) ou do recálculo livre
+ * no servidor (`demoRecalculation.ts`). Estas funções só põem lado a lado o
+ * que o motor deu antes e depois — comparar dois valores não é recalcular nenhum.
  */
 
 export type DemoScaleLevel = {
@@ -77,6 +78,8 @@ export type DemoPageProps = {
     teacherDecisionExample: DemoTeacherDecisionExample;
     variations: DemoVariationSummary[];
     variation: DemoVariation | null;
+    /** Os factos do cenário que «Experimente alterar» mostra como ponto de partida. */
+    editor: DemoEditor;
 };
 
 /** O que o motor deu a um aluno, para pôr lado a lado. */
