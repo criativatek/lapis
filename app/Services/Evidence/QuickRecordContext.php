@@ -52,12 +52,10 @@ final class QuickRecordContext
             array_filter(AcademicYearStatus::cases(), fn (AcademicYearStatus $status): bool => $status->isEditable()),
         ));
 
-        // #365: aplicar ->inSchool() (SchoolClass) quando a #365 estiver na main.
-        // O atalho só pode devolver turmas do básico/secundário, nunca uma UC do
-        // ensino superior — nem insinuar que ela existe. Esta base ainda não
-        // distingue o superior (não há `education_level`), por isso o filtro
-        // entra aqui, e só aqui, quando o conceito chegar.
+        // O atalho só devolve turmas do básico/secundário, nunca uma UC do ensino
+        // superior: os registos recusam-na (middleware school-class).
         return SchoolClass::query()
+            ->inSchool()
             ->writtenBy($teacher)
             ->notArchived()
             ->whereHas('academicYear', fn ($years) => $years->whereIn('status', $editableYears))

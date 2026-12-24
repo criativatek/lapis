@@ -4,6 +4,7 @@ namespace Tests\Feature\Evidence;
 
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\EducationLevel;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
 use App\Models\Module;
@@ -276,7 +277,32 @@ class QuickRecordShortcutTest extends TestCase
     #[Test]
     public function a_teacher_with_a_higher_education_unit_never_sees_it_in_registar(): void
     {
-        $this->markTestSkipped('Depende da #365: esta base ainda não distingue turmas do ensino superior (UC) — ativar com ->inSchool() em QuickRecordContext::candidateClasses().');
+        // Na mesma conta, com a mesma docente, uma unidade curricular do ensino superior.
+        $unit = $this->inTenant($this->organization, function (): SchoolClass {
+            $year = AcademicYear::factory()->recycle($this->organization)->create([
+                'label' => '2026/2027 Superior', 'status' => AcademicYearStatus::Active,
+                'education_level' => EducationLevel::Higher, 'institution_name' => 'Instituição Fictícia',
+            ]);
+            $class = SchoolClass::factory()->recycle($this->organization)->create([
+                'academic_year_id' => $year->id,
+                'subject_id' => Subject::factory()->recycle($this->organization)->create()->id,
+                'label' => 'Unidade Fictícia',
+            ]);
+            $class->teachers()->attach($this->teacher, ['role' => 'owner']);
+
+            return $class;
+        });
+
+        // Com uma só turma da escola, o atalho continua inequívoco e a UC não conta.
+        $this->assertSame(
+            '/classes/'.$this->schoolClass->ulid.'/records?voltar=/registar',
+            $this->location($this->quick()),
+        );
+
+        $this->quick('?escolher=1')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('classes', 1)
+            ->where('classes.0.ulid', $this->schoolClass->ulid)
+            ->where('classes', fn ($classes): bool => ! collect($classes)->pluck('ulid')->contains($unit->ulid)));
     }
 
     // ------------------------------------------------------------ access
