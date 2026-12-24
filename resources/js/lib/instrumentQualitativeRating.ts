@@ -46,58 +46,29 @@ export type DomainResult = {
 };
 
 /**
- * The percentage, over only the items already graded — never the
- * instrument's full total_points as a fixed denominator, so an ungraded
- * item never drags the percentage down (CLAUDE.md §13.3, "vazio não é
- * zero"). Bonus items add to the numerator but not the denominator,
- * mirroring CalculationEngine::calculateDomain()'s treatment of bonus
- * items. Returns null when nothing is graded yet, or if every graded item
- * happened to be bonus (denominator would be zero).
- *
- * This is a simple per-instrument indicator. It deliberately does NOT
- * replicate the rest of CalculationEngine: no domain-allocation weighting,
- * no eligibility/late-entry handling, no absence_mode. The class/period's
- * official result is computed by CalculationEngine, not by this function.
- *
- * Motor v1.2: the bonus only counts up to each domain's margin, and a deduction never takes a
- * domain below zero. That rule lives in the server (CalculationEngine) and is NOT redone here:
- * the caller passes `bonusAdjustment`, the server's own `BonusSummary::adjustment` (what the
- * rule took away from the plain sum of the cells, or 0 without a bonus).
- *
- * @param items the instrument's items
- * @param cellFor looks up the cell for a given item id, or undefined if untouched
- * @param bonusAdjustment the server's adjustment for this student (0 when there is none)
+ * The points that count and the effective denominator of one student, exactly as the server sent
+ * them (App\\Services\\Assessment\\InstrumentPointsSummary): the profile's absence rule and the
+ * bonus rule are already applied there and are NOT redone here.
  */
-export function percentFor(
-    items: GradableItem[],
-    cellFor: (itemId: number) => GradedCell | undefined,
-    bonusAdjustment = 0,
-): number | null {
-    let earned = 0;
-    let possible = 0;
-    let assessed = 0;
+export type PointsFigure = { counted: number | null; possible: number };
 
-    for (const item of items) {
-        const current = cellFor(item.id);
-
-        if (current?.state === 'assessed' && current.points !== null) {
-            earned += current.points;
-
-            if (!item.is_bonus) {
-                possible += item.points_possible;
-            }
-
-            assessed += 1;
-        }
-    }
-
-    if (assessed === 0 || possible === 0) {
+/** counted / possible, in percent and unrounded; null when the server has nothing to divide. */
+export function exactPercentFor(figure: PointsFigure | null | undefined): number | null {
+    if (!figure || figure.counted === null || figure.possible <= 0) {
         return null;
     }
 
-    earned += bonusAdjustment;
+    return (figure.counted / figure.possible) * 100;
+}
 
-    return Math.round((earned / possible) * 1000) / 10;
+/**
+ * The same percentage to one decimal. A simple by-points indicator: no domain weighting — the
+ * class/period's official result is computed by CalculationEngine, not by this function.
+ */
+export function percentFor(figure: PointsFigure | null | undefined): number | null {
+    const exact = exactPercentFor(figure);
+
+    return exact === null ? null : Math.round(exact * 10) / 10;
 }
 
 /**
@@ -111,8 +82,8 @@ export function percentFor(
  * CalculationEngine::calculateDomain() uses server-side for the official
  * class/period grade (fraction = allocation_percent/100, applied to both the
  * earned and possible side, bonus items excluded from the denominator only)
- * — without replicating that method's domain weighting, eligibility, or
- * absence_mode, exactly as percentFor() already doesn't. The feed for
+ * — but without replicating that method's domain weighting, eligibility, or
+ * absence_mode. The feed for
  * qualitativeLabelFor() is the same either way: only the numerator/
  * denominator arithmetic differs from the instrument-wide total.
  *

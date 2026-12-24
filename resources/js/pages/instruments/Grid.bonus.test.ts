@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import Grid from './Grid.vue';
+import { serverPointsFixture } from './serverPointsFixture';
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
@@ -54,6 +55,7 @@ function build(scores: ReturnType<typeof score>[], studentBonus: Bonus | null) {
             items,
             students: [student(1)],
             scores,
+            points: serverPointsFixture(items, scores, studentBonus ? { 1: Number(studentBonus.adjustment) } : {}),
             states: [
                 { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
                 { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },

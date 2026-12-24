@@ -445,8 +445,8 @@ class InstrumentGridValidationTest extends TestCase
         $this->assertSame('0.000000', $official['students'][$fifth]['bonus']['adjustment']);
         $summary = $this->asTenant(fn (): array => app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)));
         $rows = collect($summary['students'])->keyBy('enrollment_id');
-        $this->assertSame(-2.0, $rows[$first]['bonus_adjustment']);
-        $this->assertArrayNotHasKey('bonus_adjustment', $rows[$fifth]);
+        $this->assertSame(['counted' => 10.0, 'possible' => 10.0], $rows[$first]['points']);
+        $this->assertSame(['counted' => 10.0, 'possible' => 10.0], $rows[$fifth]['points']);
 
         // The chart by question: the bonus question is 3 points earned over 6 × 2 possible.
         $bonus = array_column($document['charts']['questions']['bars'], null, 'label')['B1'];

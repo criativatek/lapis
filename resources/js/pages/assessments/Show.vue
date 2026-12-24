@@ -8,6 +8,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 
 type InstrumentHeader = {
     ulid: string;
@@ -33,14 +34,12 @@ type StudentRow = {
     state_label: string;
     state_detail: string | null;
     action_label: string;
-    /** Motor v1.2: o que a regra do bónus tirou aos pontos lançados (só quando há). */
-    bonus_adjustment?: number;
+    /** Os pontos que contam e o denominador efetivo, segundo o servidor; null sem registos. */
+    points?: PointsFigure | null;
 };
 
 type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
 
-type Item = { id: number; points_possible: number; is_bonus: boolean };
-type Score = { enrollment_id: number; instrument_item_id: number; result_state: string; points_earned: number | null };
 type ScaleBand = { label: string; band_min: string; band_max: string };
 
 const props = defineProps<{
@@ -48,25 +47,9 @@ const props = defineProps<{
     summary: Summary;
     students: StudentRow[];
     nonApplicableStudents: NonApplicableRow[];
-    items: Item[];
-    scores: Score[];
     scaleBands: ScaleBand[];
 }>();
 
-const scoreByCell = computed(() => {
-    const map = new Map<string, Score>();
-
-    for (const score of props.scores) {
-        map.set(`${score.enrollment_id}:${score.instrument_item_id}`, score);
-    }
-
-    return map;
-});
-
-// Reuses, unchanged, the same math instruments/Grid.vue computes its own
-// Total/Apreciação Qualitativa columns with — one implementation, fed here by
-// the same items/scores shape the grid itself receives.
-//
 // Only shown for a student whose derived state is "assessed" (Corrigida) —
 // every other state (por corrigir, em revisão, faltou, dispensada, anulada,
 // não aplicável, situação especial) reads "—" here, even when some items
@@ -77,13 +60,7 @@ function resultLabelFor(student: StudentRow): string {
         return '—';
     }
 
-    const cellFor = (itemId: number) => {
-        const score = scoreByCell.value.get(`${student.enrollment_id}:${itemId}`);
-
-        return score ? { state: score.result_state, points: score.points_earned } : undefined;
-    };
-
-    const percent = percentFor(props.items, cellFor, student.bonus_adjustment ?? 0);
+    const percent = percentFor(student.points);
 
     if (percent === null) {
         return '—';
@@ -93,6 +70,8 @@ function resultLabelFor(student: StudentRow): string {
 
     return qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
 }
+
+const NO_DENOMINATOR_TITLE = 'Sem cotação avaliável — não há percentagem.';
 
 // A mesma condição do botão do cabeçalho e do vazio.
 const canEditElement = computed(() => props.instrument.status !== 'cancelled' && props.instrument.can_edit !== false);
@@ -211,7 +190,10 @@ const stateBadgeClass: Record<string, string> = {
                                 {{ student.state_label }}<span v-if="student.state_detail"> ({{ student.state_detail }})</span>
                             </Badge>
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground tabular-nums">{{ resultLabelFor(student) }}</td>
+                        <td
+                            class="px-4 py-3 text-muted-foreground tabular-nums"
+                            :title="student.state_key === 'assessed' && resultLabelFor(student) === '—' ? NO_DENOMINATOR_TITLE : undefined"
+                        >{{ resultLabelFor(student) }}</td>
                         <td class="px-4 py-3 text-right">
                             <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>
                         </td>

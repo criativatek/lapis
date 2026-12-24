@@ -23,6 +23,7 @@ type StudentRow = {
     state_label: string;
     state_detail: string | null;
     action_label: string;
+    points?: { counted: number | null; possible: number } | null;
 };
 
 type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
@@ -124,5 +125,35 @@ describe('assessments/Show — o vazio explica a causa', () => {
         expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
         expect(empty.text()).not.toContain('Pode corrigir');
         expect(wrapper.find('[data-test="empty-edit-element"]').exists()).toBe(false);
+    });
+});
+
+describe('assessments/Show — percentage by points', () => {
+    const assessed = (points: { counted: number | null; possible: number } | null) => ({
+        enrollment_id: 1,
+        name: 'Aluno Um',
+        photo_url: null,
+        class_number: 1,
+        state_key: 'assessed',
+        state_label: 'Corrigida',
+        state_detail: null,
+        action_label: 'Ver/Editar',
+        points,
+    });
+    const cell = (points: { counted: number | null; possible: number } | null) => mountPage('in_correction', [assessed(points)]).findAll('tbody td')[2];
+
+    it.each([
+        ['absence counted as zero with a bonus', { counted: 13, possible: 20 }, '65%'],
+        ['absence counted as zero without a bonus', { counted: 8, possible: 20 }, '40%'],
+        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80%'],
+    ])('divides the server figures: %s', (_, points, expected) => {
+        expect(cell(points).text()).toBe(expected);
+    });
+
+    it('shows «—» with the reason when there is no denominator', () => {
+        const result = cell({ counted: 5, possible: 0 });
+
+        expect(result.text()).toBe('—');
+        expect(result.attributes('title')).toBe('Sem cotação avaliável — não há percentagem.');
     });
 });

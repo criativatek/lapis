@@ -16,18 +16,17 @@ describe('bonusDisplay', () => {
     });
 });
 
-describe('percentFor com o ajuste do servidor', () => {
-    const items = [
-        { id: 1, points_possible: 100, is_bonus: false },
-        { id: 2, points_possible: 5, is_bonus: true },
-    ];
-    const cells: Record<number, { state: string; points: number | null }> = { 1: { state: 'assessed', points: 98 }, 2: { state: 'assessed', points: 5 } };
-
-    it('sem ajuste, a soma simples (como antes)', () => {
-        expect(percentFor(items, (id) => cells[id])).toBe(103);
+describe('percentFor over the server figures', () => {
+    it('divides the counted points by the effective denominator, as the server sent them', () => {
+        expect(percentFor({ counted: 13, possible: 20 })).toBe(65);
+        expect(percentFor({ counted: 8, possible: 20 })).toBe(40);
+        expect(percentFor({ counted: 1, possible: 3 })).toBe(33.3);
     });
 
-    it('com o ajuste do motor, nunca passa do que o motor diz', () => {
-        expect(percentFor(items, (id) => cells[id], -3)).toBe(100);
+    it('invents nothing when there is no figure or no denominator', () => {
+        expect(percentFor(null)).toBeNull();
+        expect(percentFor(undefined)).toBeNull();
+        expect(percentFor({ counted: null, possible: 0 })).toBeNull();
+        expect(percentFor({ counted: 5, possible: 0 })).toBeNull();
     });
 });

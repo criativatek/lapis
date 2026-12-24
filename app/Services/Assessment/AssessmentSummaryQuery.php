@@ -2,7 +2,6 @@
 
 namespace App\Services\Assessment;
 
-use App\Domain\Assessment\Bc;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
@@ -98,10 +97,9 @@ class AssessmentSummaryQuery
      * scaleBands a student's result percentage and qualitative label are
      * computed from — reusing, unchanged, the same
      * resources/js/lib/instrumentQualitativeRating.ts functions
-     * instruments/Grid.vue already uses, so there is exactly one
-     * implementation of that math, not two that could drift apart. This
-     * method itself never computes a percentage or a grade — only the
-     * per-student STATE (§ below), which is presentation, not calculation.
+     * instruments/Grid.vue already uses. The points that count and the
+     * effective denominator of each student come from InstrumentPointsSummary
+     * (the same source as the grid); the screen only divides them.
      *
      * Everything is loaded up front for the whole class in a handful of
      * queries — no query runs per student or per cell.
@@ -124,12 +122,13 @@ class AssessmentSummaryQuery
 
         $applicableStudents = [];
         $nonApplicableStudents = [];
-        // Motor v1.2: com questões de bónus, a percentagem desta página soma aos pontos lançados
-        // o que a regra do bónus tirou (BonusSummary::adjustment), para nunca mostrar 103 % onde o
-        // resultado é 100 %. Sem bónus não se calcula nada a mais.
+        // Os pontos que contam e o denominador efetivo vêm prontos (InstrumentPointsSummary): a
+        // página só divide. Com questões de bónus, o ajuste é o do motor; sem bónus não se
+        // calcula a coorte.
         $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
             ? new InstrumentResultsContext($instrument)
             : null;
+        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $scores, $results);
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {
@@ -170,12 +169,10 @@ class AssessmentSummaryQuery
                 'state_label' => $state['label'],
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
+                'points' => isset($points[$enrollment->id])
+                    ? ['counted' => $points[$enrollment->id]['counted'], 'possible' => $points[$enrollment->id]['possible']]
+                    : null,
             ];
-
-            $bonus = $results?->bonusSummaryFor((int) $enrollment->id);
-            if ($bonus !== null && ! Bc::isZero(Bc::of($bonus['adjustment']))) {
-                $applicableStudents[array_key_last($applicableStudents)]['bonus_adjustment'] = (float) $bonus['adjustment'];
-            }
         }
 
         $scaleBands = $instrument->schoolClass->profileVersion?->scale
@@ -218,9 +215,8 @@ class AssessmentSummaryQuery
             ],
             'students' => $applicableStudents,
             'nonApplicableStudents' => $nonApplicableStudents,
-            // Raw ingredients for percentFor()/qualitativeLabelFor() in
-            // instrumentQualitativeRating.ts — the exact shape Grid.vue
-            // already receives from InstrumentController::show().
+            // The cells and the scale bands, in the shape Grid.vue also receives
+            // from InstrumentController::show().
             'items' => $instrument->items->map(fn ($item) => [
                 'id' => $item->id,
                 'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,

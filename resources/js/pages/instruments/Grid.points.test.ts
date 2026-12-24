@@ -1,0 +1,221 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import Grid from './Grid.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({
+        setup:
+            (_, { slots }) =>
+            () =>
+                h('div', slots.default?.()),
+    }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup:
+            (_, { attrs, slots }) =>
+            () =>
+                h('a', attrs, slots.default?.()),
+    }),
+    router: { post: vi.fn() },
+    useForm: () => ({
+        reason: '',
+        errors: {},
+        processing: false,
+        reset: vi.fn(),
+        clearErrors: vi.fn(),
+        post: vi.fn(),
+    }),
+    usePage: () => ({
+        props: {
+            auth: {
+                user: { id: 17 },
+                organization: { ulid: 'organization-a' },
+            },
+        },
+    }),
+}));
+
+/** The percentage by points comes from the server's counted points and effective denominator. */
+const items = [
+    {
+        id: 1,
+        group_index: 0,
+        code: 'Q1',
+        label: null,
+        points_possible: 10,
+        is_bonus: false,
+        domains: [],
+    },
+    {
+        id: 2,
+        group_index: 0,
+        code: 'Q2',
+        label: null,
+        points_possible: 10,
+        is_bonus: false,
+        domains: [],
+    },
+    {
+        id: 3,
+        group_index: 0,
+        code: 'B',
+        label: null,
+        points_possible: 5,
+        is_bonus: true,
+        domains: [],
+    },
+];
+const score = (item: number, state: string, points: number | null) => ({
+    enrollment_id: 1,
+    instrument_item_id: item,
+    result_state: state,
+    points_earned: points,
+    state_reason: null,
+    lock_version: 1,
+});
+
+function build(
+    points: { counted: number | null; possible: number } | null,
+    scores = [score(1, 'assessed', 8), score(2, 'absent', null)],
+) {
+    return mount(Grid, {
+        props: {
+            instrument: {
+                ulid: 'i',
+                title: 'Teste',
+                applied_on: '2026-10-20',
+                status_label: 'Em correção',
+                is_completed: false,
+                can_complete: false,
+                pending_count: 0,
+                applicable_count: 1,
+                completed_count: 0,
+                completed_at: null,
+                pending_students: [],
+                status: 'applied',
+                cancellation_reason: null,
+                total_points: 20,
+                class_label: '7.º A',
+                class_ulid: 'c',
+                period: '1.º Semestre',
+            },
+            groups: [{ ulid: 'g0', label: '' }],
+            items:
+                scores.length === 0
+                    ? items
+                    : items.filter((item) =>
+                          scores.some(
+                              (cell) => cell.instrument_item_id === item.id,
+                          ),
+                      ),
+            students: [
+                {
+                    enrollment_id: 1,
+                    name: 'Aluno Um',
+                    photo_url: null,
+                    class_number: 1,
+                    enrolled_on: '2026-01-01',
+                    is_late_entry: false,
+                    joined_after_instrument: false,
+                },
+            ],
+            scores,
+            states: [
+                {
+                    value: 'pending',
+                    label: 'Por avaliar',
+                    carries_value: false,
+                    resolves: false,
+                },
+                {
+                    value: 'assessed',
+                    label: 'Classificado',
+                    carries_value: true,
+                    resolves: true,
+                },
+                {
+                    value: 'absent',
+                    label: 'Ausente',
+                    carries_value: false,
+                    resolves: true,
+                },
+            ],
+            scaleBands: [],
+            official: {
+                status: 'provisional',
+                label: 'Desempenho por domínio',
+                threshold: null,
+                domains: [],
+                students: {},
+            },
+            points:
+                points === null
+                    ? {}
+                    : { '1': { ...points, groups: { '0': points } } },
+        },
+    });
+}
+
+const mention = (wrapper: ReturnType<typeof build>) =>
+    wrapper.get('[data-testid="total-mention"]').text();
+const withBonus = [
+    score(1, 'assessed', 8),
+    score(2, 'absent', null),
+    score(3, 'assessed', 5),
+];
+
+describe('instruments/Grid — percentage by points', () => {
+    it('shows 65 % (not 130 %) for an absence counted as zero with a bonus', () => {
+        const wrapper = build({ counted: 13, possible: 20 }, withBonus);
+
+        expect(mention(wrapper)).toContain('65,0 %');
+        expect(wrapper.get('[data-testid="total-cell"]').text()).not.toContain(
+            '130',
+        );
+    });
+
+    it('shows 40 % for an absence counted as zero without a bonus', () => {
+        expect(mention(build({ counted: 8, possible: 20 }))).toContain(
+            '40,0 %',
+        );
+    });
+
+    it('shows 80 % when the server leaves the absence out of the denominator', () => {
+        expect(mention(build({ counted: 8, possible: 10 }))).toContain(
+            '80,0 %',
+        );
+    });
+
+    it('says there is no denominator instead of inventing a percentage', () => {
+        const wrapper = build({ counted: 5, possible: 0 });
+
+        expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.get('[data-testid="total-percent-missing"]').text(),
+        ).toBe('· — sem cotação avaliável');
+    });
+
+    it('waits for the save before showing a percentage for an edited row', async () => {
+        const wrapper = build({ counted: 8, possible: 20 });
+
+        await wrapper.get('input[data-cell="0-0"]').setValue('9');
+
+        expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
+            false,
+        );
+        expect(
+            wrapper.get('[data-testid="total-percent-missing"]').text(),
+        ).toBe('· — por guardar');
+    });
+
+    it('shows nothing at all when every question is still to be marked', () => {
+        const wrapper = build(null, []);
+
+        expect(wrapper.get('[data-testid="total-cell"]').text().trim()).toBe(
+            '—',
+        );
+    });
+});

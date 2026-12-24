@@ -30,7 +30,8 @@ import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessm
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
-import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import { exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
@@ -126,6 +127,8 @@ type GridBonus = {
 };
 
 const props = withDefaults(defineProps<{
+    /** Por inscrição: os pontos que contam e o denominador efetivo, no total e por grupo (posição). */
+    points?: Record<string, PointsFigure & { groups: Record<string, PointsFigure> }>;
     instrument: {
         ulid: string;
         title: string;
@@ -171,7 +174,7 @@ const props = withDefaults(defineProps<{
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
         students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
-}>(), { can_edit: undefined });
+}>(), { can_edit: undefined, points: () => ({}) });
 
 /**
  * A data da avaliação como se escreve em Portugal — «13/09/2026», e não o
@@ -1005,46 +1008,35 @@ function subtotalPercentExact(student: Student, section: Section): number | null
 
     // Com bónus ou desconto lançado na secção, o subtotal é só descritivo (a soma das células): o limite
     // do bónus é por domínio, não por grupo, e uma menção sobre 110 % do grupo não teria fundamento.
-    return subtotal === null || section.max <= 0 || !complete || sectionHasBonusMarks(student, section) ? null : (subtotal / section.max) * 100;
+    if (subtotal === null || !complete || sectionHasBonusMarks(student, section) || studentIsDirty(student)) {
+        return null;
+    }
+
+    return exactPercentFor(props.points[String(student.enrollment_id)]?.groups[String(section.index)]);
 }
 
 /**
- * A percentagem do total sobre as perguntas já classificadas (vazio não é zero; bónus soma ao numerador mas
- * não ao denominador) — a mesma regra de percentFor() em instrumentQualitativeRating.ts, mas sem arredondar,
- * porque é com o valor exato que se decide a menção e a cor. null quando nada está classificado — e null
- * enquanto a correção do aluno estiver parcial (ver subtotalPercentExact: uma soma a meio não tem menção).
+ * A percentagem do total por pontos: os pontos que contam sobre o denominador efetivo, ambos dados pelo
+ * SERVIDOR (InstrumentPointsSummary — regra de faltas do perfil e regra do bónus já aplicadas), sem
+ * arredondar, porque é com o valor exato que se decide a menção e a cor. null quando a correção do aluno
+ * está parcial (ver subtotalPercentExact) e enquanto houver células por guardar: os valores do servidor
+ * ainda são os da última gravação.
  */
 function totalPercentExact(student: Student): number | null {
-    if (isPartial(student)) {
+    if (isPartial(student) || studentIsDirty(student)) {
         return null;
     }
 
-    let earned = 0;
-    let possible = 0;
-    let assessed = 0;
+    return exactPercentFor(props.points[String(student.enrollment_id)]);
+}
 
-    for (const item of props.items) {
-        const current = cells[cellKey(student.enrollment_id, item.id)];
-
-        if (current?.state === 'assessed' && current.points !== null) {
-            earned += current.points;
-
-            if (!item.is_bonus) {
-                possible += item.points_possible ?? 0;
-            }
-
-            assessed += 1;
-        }
-    }
-
-    if (assessed === 0 || possible === 0 || totalAwaitsSave(student)) {
+/** Porque é que um total completo não tem percentagem; null quando a tem (ou a linha está parcial). */
+function missingPercentText(student: Student): string | null {
+    if (isPartial(student) || totalPercentExact(student) !== null) {
         return null;
     }
 
-    // O ajuste do servidor (bónus além da margem, desconto abaixo de 0): nunca 103 % onde o motor diz 100 %.
-    const bonus = bonusFor(student);
-
-    return ((earned + (bonus === null ? 0 : Number(bonus.adjustment))) / possible) * 100;
+    return studentIsDirty(student) ? '— por guardar' : '— sem cotação avaliável';
 }
 
 const subtotalMeans = computed(
@@ -2622,6 +2614,12 @@ function revertCancellation(): void {
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
                                 > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template></span>
+                                <span
+                                    v-if="missingPercentText(student)"
+                                    class="text-xs font-normal text-muted-foreground"
+                                    title="A percentagem é calculada pelo servidor a partir do que está guardado."
+                                    data-testid="total-percent-missing"
+                                > · {{ missingPercentText(student) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <span v-if="isPartial(student)" class="ml-1 text-xs font-normal text-amber-600" title="Ainda há questões por avaliar.">parcial</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
