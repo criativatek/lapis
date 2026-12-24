@@ -25,6 +25,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.7] — 2026-12-24
+
+> **Grelhas: a página de criar um elemento deixa de carregar as notas de todas as fontes de importação (#436).** Sem
+> migrações.
+
+### Alterado
+- Cada questão das fontes leva só a indicação de que tem nota. O texto lê-se a pedido ao importar, com a autorização
+  da página de criar; uma fonte fora de âmbito dá 404 uniforme. Antes, 10 fontes de 20 questões podiam pesar cerca
+  de 422 KB, e o peso crescia com o histórico do professor.
+
 ## [0.333.6] — 2026-12-24
 
 > **Rascunho do elemento de avaliação: sem substituições silenciosas e aviso antes de mudar de organização (#442).**
