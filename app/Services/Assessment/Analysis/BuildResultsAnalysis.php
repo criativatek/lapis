@@ -151,6 +151,14 @@ class BuildResultsAnalysis
                 'global' => $student['global'],
                 'domains' => $student['domains'],
             ];
+
+            // Motor v1.2: o bónus do aluno, para a grelha mostrar os pontos que contam e o
+            // «atribuído · aplicado» sem refazer a regra no cliente (desenho técnico, A15).
+            // Só onde há bónus ou desconto: os restantes ficam como estavam.
+            $bonus = $context->bonusSummaryFor((int) $student['enrollment_id']);
+            if ($bonus !== null) {
+                $students[$student['enrollment_id']]['bonus'] = $bonus;
+            }
         }
 
         return ['domains' => $domains, 'students' => $students];

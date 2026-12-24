@@ -47,11 +47,12 @@ class CalculationEngine
         }
 
         $outcome = $this->combine($domainOutcomes, $domainExplanations, $rule, $scaleBands);
-        $withoutDomain = $this->bonusWithoutDomain($scores);
+        $withoutDomain = $this->bonusWithoutDomain($scores, array_map('intval', array_keys($domainWeights)));
 
-        // A bonus with no domain has no effect anywhere (as in v1.1), but it is named in
-        // the explanation so that the teacher can be told (desenho técnico, §3). Absent
-        // when there is none: the v1.1 explanation is kept byte for byte.
+        // A bonus or a deduction that reaches no domain of the profile has no effect anywhere
+        // (as in v1.1), but it is named in the explanation, with what did not reach, so that
+        // the teacher can be told (desenho técnico, §3) and the surfaces that sum the cells can
+        // leave it out (BonusSummary). Absent when there is none: v1.1 byte for byte.
         if ($withoutDomain === []) {
             return $outcome;
         }
@@ -69,19 +70,43 @@ class CalculationEngine
     }
 
     /**
+     * The bonus and deduction marks (≠ 0) that do not reach any domain of the profile, or only
+     * part of them does: no allocation at all, or an allocation to a domain the profile no longer
+     * weighs. `unrouted` is the part of the mark that reached nowhere (mark × the share that is
+     * not in the profile), unrounded.
+     *
      * @param  list<ScoreInput>  $scores
-     * @return list<array{item: string, instrument_id: int}>
+     * @param  list<int>  $profileDomains
+     * @return list<array{item: string, instrument_id: int, unrouted: string, reason: string}>
      */
-    private function bonusWithoutDomain(array $scores): array
+    private function bonusWithoutDomain(array $scores, array $profileDomains): array
     {
         $items = [];
 
         foreach ($scores as $score) {
-            if ($score->isBonus && $score->eligible && $score->allocations === []
-                && $score->state === ResultState::Assessed && $score->pointsEarned !== null
-                && Bc::compare(Bc::of($score->pointsEarned), '0') > 0) {
-                $items[] = ['item' => $score->itemCode, 'instrument_id' => $score->instrumentId];
+            if (! $score->isBonus || ! $score->eligible || $score->state !== ResultState::Assessed
+                || $score->pointsEarned === null || Bc::isZero(Bc::of($score->pointsEarned))) {
+                continue;
             }
+
+            $routed = '0';
+            foreach ($score->allocations as $allocation) {
+                if (in_array((int) $allocation['domain_id'], $profileDomains, true)) {
+                    $routed = Bc::add($routed, Bc::of($allocation['allocation_percent']));
+                }
+            }
+
+            $share = Bc::sub('100', $routed);
+            if (Bc::compare($share, '0') <= 0) {
+                continue;
+            }
+
+            $items[] = [
+                'item' => $score->itemCode,
+                'instrument_id' => $score->instrumentId,
+                'unrouted' => Bc::mul(Bc::of($score->pointsEarned), Bc::div($share, '100')),
+                'reason' => $score->allocations === [] ? 'no_domain' : 'domain_not_in_profile',
+            ];
         }
 
         return $items;

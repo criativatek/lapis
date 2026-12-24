@@ -33,6 +33,8 @@ type StudentRow = {
     state_label: string;
     state_detail: string | null;
     action_label: string;
+    /** Motor v1.2: o que a regra do bónus tirou aos pontos lançados (só quando há). */
+    bonus_adjustment?: number;
 };
 
 type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
@@ -81,7 +83,7 @@ function resultLabelFor(student: StudentRow): string {
         return score ? { state: score.result_state, points: score.points_earned } : undefined;
     };
 
-    const percent = percentFor(props.items, cellFor);
+    const percent = percentFor(props.items, cellFor, student.bonus_adjustment ?? 0);
 
     if (percent === null) {
         return '—';

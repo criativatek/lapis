@@ -28,6 +28,7 @@ import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composab
 import type { UndoChange } from '@/composables/useUndoHistory';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
+import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
 import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
@@ -112,6 +113,18 @@ type StateOption = { value: string; label: string; carries_value: boolean; resol
 
 // `can_edit` sem valor por omissão: uma prop booleana ausente seria `false` e deixaria a grelha só de
 // leitura; ausente quer dizer «o servidor não disse», e aí nada se esconde (a recusa é do servidor).
+/** O bónus de um aluno no elemento (motor v1.2), tal como o servidor o resume (App\\Services\\Assessment\\BonusSummary). */
+type GridBonus = {
+    awarded: string;
+    applied: string;
+    adjustment: string;
+    deductions: string;
+    items: Array<{ item: string; awarded: string }>;
+    states: string[];
+    floored_at_zero: boolean;
+    without_domain: string[];
+};
+
 const props = withDefaults(defineProps<{
     instrument: {
         ulid: string;
@@ -156,7 +169,7 @@ const props = withDefaults(defineProps<{
         label: string;
         threshold: string | null;
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
-        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
+        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
 }>(), { can_edit: undefined });
 
@@ -820,7 +833,8 @@ function findEnabledCell(row: number, column: number, columnStep: number): HTMLI
  * backwards: an absent student, or one who joined after the test, would appear
  * to have scored nothing. No marks means no total — shown as "—".
  */
-function totalFor(student: Student): number | null {
+/** A soma simples das células lançadas (sem a regra do bónus); null sem nenhuma. */
+function rawTotalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
 
@@ -834,6 +848,30 @@ function totalFor(student: Student): number | null {
     }
 
     return assessed === 0 ? null : sum;
+}
+
+function totalFor(student: Student): number | null {
+    let sum = 0;
+    let assessed = 0;
+
+    for (const item of props.items) {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        if (current?.state === 'assessed' && current.points !== null) {
+            sum += current.points;
+            assessed += 1;
+        }
+    }
+
+    if (assessed === 0) {
+        return null;
+    }
+
+    // Motor v1.2: os pontos que contam são os lançados mais o ajuste que o SERVIDOR deu à regra do
+    // bónus (margem por domínio, piso do desconto). A regra não se refaz aqui (desenho técnico, A15).
+    const bonus = bonusFor(student);
+
+    return bonus === null ? sum : sum + Number(bonus.adjustment);
 }
 
 /**
@@ -965,7 +1003,9 @@ function subtotalPercentExact(student: Student, section: Section): number | null
         return current !== undefined && current.state !== 'pending';
     });
 
-    return subtotal === null || section.max <= 0 || !complete ? null : (subtotal / section.max) * 100;
+    // Com bónus ou desconto lançado na secção, o subtotal é só descritivo (a soma das células): o limite
+    // do bónus é por domínio, não por grupo, e uma menção sobre 110 % do grupo não teria fundamento.
+    return subtotal === null || section.max <= 0 || !complete || sectionHasBonusMarks(student, section) ? null : (subtotal / section.max) * 100;
 }
 
 /**
@@ -997,7 +1037,14 @@ function totalPercentExact(student: Student): number | null {
         }
     }
 
-    return assessed === 0 || possible === 0 ? null : (earned / possible) * 100;
+    if (assessed === 0 || possible === 0 || totalAwaitsSave(student)) {
+        return null;
+    }
+
+    // O ajuste do servidor (bónus além da margem, desconto abaixo de 0): nunca 103 % onde o motor diz 100 %.
+    const bonus = bonusFor(student);
+
+    return ((earned + (bonus === null ? 0 : Number(bonus.adjustment))) / possible) * 100;
 }
 
 const subtotalMeans = computed(
@@ -1050,6 +1097,84 @@ function toneClass(tone: ResultTone | null): string {
 /** O resultado oficial (ou provisório) deste aluno, tal como o motor o calculou — nunca recalculado no cliente. */
 function officialFor(student: Student) {
     return props.official.students[String(student.enrollment_id)] ?? null;
+}
+
+// ------------------------------------------------- bónus (motor v1.2), lido do servidor
+
+/** O bónus do aluno como o motor o explicou (BonusSummary); null sem bónus nem desconto. */
+function bonusFor(student: Student): GridBonus | null {
+    return officialFor(student)?.bonus ?? null;
+}
+
+/** Há pontos de bónus ou de desconto lançados nas células deste aluno. */
+function hasBonusMarks(student: Student): boolean {
+    return props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/**
+ * Com bónus em jogo e células por guardar, o ajuste do servidor ainda é o da última gravação: o total
+ * e a percentagem esperam pela gravação (segundos, com a automática) em vez de mostrar uma conta que
+ * não é a do motor — por exemplo 103 % onde o resultado vai ser 100 %.
+ */
+function totalAwaitsSave(student: Student): boolean {
+    return (hasBonusMarks(student) || bonusFor(student) !== null) && studentIsDirty(student);
+}
+
+/** A linha contextual do total: «Bónus atribuído: 4 · Aplicado: 2 (Q7: +2 · Q9: +2)», mais as razões. */
+function bonusLine(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || totalAwaitsSave(student)) {
+        return null;
+    }
+
+    const parts: string[] = [];
+    const awardedApplied = awardedAppliedText(bonus.awarded, bonus.applied);
+
+    if (awardedApplied !== null) {
+        const items = bonusItemsText(student);
+        parts.push(items === null ? awardedApplied : `${awardedApplied} (${items})`);
+    }
+
+    for (const state of bonus.states) {
+        if (BONUS_STATE_TEXT[state]) {
+            parts.push(BONUS_STATE_TEXT[state]);
+        }
+    }
+
+    if (bonus.floored_at_zero) {
+        parts.push('o desconto não leva o resultado abaixo de 0');
+    }
+
+    if (bonus.without_domain.length > 0) {
+        parts.push(`sem domínio no perfil, sem efeito: ${bonus.without_domain.join(', ')}`);
+    }
+
+    return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/** Há bónus ou desconto lançado nesta secção: o subtotal fica só descritivo. */
+function sectionHasBonusMarks(student: Student, section: Section): boolean {
+    return section.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/** «Q7: +2 · Q9: +2» — o que cada questão de bónus atribuiu, sem ordem inventada nem repartição do aplicado. */
+function bonusItemsText(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || bonus.items.length === 0) {
+        return null;
+    }
+
+    return bonus.items.map((entry) => `${entry.item}: +${formatBonus(entry.awarded)}`).join(' · ');
 }
 
 /** Os pesos que a «Global ponderada» usou (os do perfil, para os domínios deste elemento). */
@@ -2394,6 +2519,11 @@ function revertCancellation(): void {
                                         data-testid="subtotal-mention"
                                     > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template></span>
                                     <span v-if="subtotalTone(student, section)" class="sr-only">{{ resultToneTitle[subtotalTone(student, section)!] }}</span>
+                                    <span
+                                        v-if="sectionHasBonusMarks(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-bonus-note"
+                                    >com bónus: só a soma (o bónus conta por domínio)</span>
                                 </span>
                             </template>
                         </td>
@@ -2477,6 +2607,12 @@ function revertCancellation(): void {
                             <template v-if="totalFor(student) === null">
                                 <span class="text-muted-foreground" title="Sem classificações registadas — não é zero.">—</span>
                             </template>
+                            <template v-else-if="totalAwaitsSave(student)">
+                                <span class="font-normal text-muted-foreground" data-testid="total-awaiting-save">
+                                    {{ formatPoints(rawTotalFor(student)!) }} lançados · por guardar
+                                </span>
+                                <span class="sr-only">O total com a regra do bónus atualiza-se quando a alteração ficar guardada.</span>
+                            </template>
                             <template v-else>
                                 {{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span>
                                 <span
@@ -2488,6 +2624,9 @@ function revertCancellation(): void {
                                 > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template></span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <span v-if="isPartial(student)" class="ml-1 text-xs font-normal text-amber-600" title="Ainda há questões por avaliar.">parcial</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
                             </template>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha

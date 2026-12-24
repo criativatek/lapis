@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment;
 
+use App\Domain\Assessment\Bc;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
@@ -9,6 +10,7 @@ use App\Models\ResultState;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -122,6 +124,12 @@ class AssessmentSummaryQuery
 
         $applicableStudents = [];
         $nonApplicableStudents = [];
+        // Motor v1.2: com questões de bónus, a percentagem desta página soma aos pontos lançados
+        // o que a regra do bónus tirou (BonusSummary::adjustment), para nunca mostrar 103 % onde o
+        // resultado é 100 %. Sem bónus não se calcula nada a mais.
+        $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
+            ? new InstrumentResultsContext($instrument)
+            : null;
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {
@@ -163,6 +171,11 @@ class AssessmentSummaryQuery
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
             ];
+
+            $bonus = $results?->bonusSummaryFor((int) $enrollment->id);
+            if ($bonus !== null && ! Bc::isZero(Bc::of($bonus['adjustment']))) {
+                $applicableStudents[array_key_last($applicableStudents)]['bonus_adjustment'] = (float) $bonus['adjustment'];
+            }
         }
 
         $scaleBands = $instrument->schoolClass->profileVersion?->scale

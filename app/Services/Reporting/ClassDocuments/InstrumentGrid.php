@@ -243,7 +243,7 @@ class InstrumentGrid
                 'questions' => $options->legend ? $this->questionsLegend($instrument, array_values($items->all())) : null,
                 'states' => $this->statesLegend($statesSeen),
             ],
-            'notes' => $this->notes($context, $options, $touched, $anyPartial),
+            'notes' => $this->notes($context, $options, $touched, $anyPartial, $this->anyBonusAdjusted($official)),
             // Só existe quando o professor o pediu: desligado, o documento não tem a chave.
             ...($options->comments ? ['comments' => $comments] : []),
             'notice' => __('Documento gerado a partir dos registos à data de emissão; não é um relatório finalizado.'),
@@ -738,9 +738,15 @@ class InstrumentGrid
      * @param  list<array{id: int, name: string, weight_percent: string|null}>  $touched
      * @return list<string>
      */
-    protected function notes(InstrumentResultsContext $context, InstrumentGridOptions $options, array $touched, bool $anyPartial): array
+    protected function notes(InstrumentResultsContext $context, InstrumentGridOptions $options, array $touched, bool $anyPartial, bool $anyBonusAdjusted = false): array
     {
         $notes = $context->notes();
+
+        // Motor v1.2: a pontuação bruta continua a ser a soma do que foi lançado (fica registada),
+        // e por isso pode ficar ao lado de um resultado limitado (12/10 e 100 %). Diz-se porquê.
+        if ($anyBonusAdjusted && $options->rawScore) {
+            $notes[] = __('A pontuação bruta é a soma dos pontos lançados. O resultado aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.');
+        }
 
         if ($options->result) {
             $notes[] = __('O resultado é calculado pelo motor de avaliação a partir das pontuações registadas; não é a classificação do período.');
@@ -765,6 +771,24 @@ class InstrumentGrid
         }
 
         return $notes;
+    }
+
+    /**
+     * Algum aluno com a pontuação que conta diferente da soma das células (BonusSummary::adjustment).
+     *
+     * @param  array<string, mixed>  $official
+     */
+    protected function anyBonusAdjusted(array $official): bool
+    {
+        foreach ($official['students'] ?? [] as $student) {
+            $adjustment = $student['bonus']['adjustment'] ?? null;
+
+            if ($adjustment !== null && ! Bc::isZero(Bc::of((string) $adjustment))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function excludedNote(int $excluded): ?string

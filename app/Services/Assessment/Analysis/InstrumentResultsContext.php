@@ -12,6 +12,7 @@ use App\Models\Domain;
 use App\Models\Instrument;
 use App\Models\Scale;
 use App\Services\Assessment\AssessmentSummaryQuery;
+use App\Services\Assessment\BonusSummary;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\InstrumentEligibility;
@@ -41,6 +42,9 @@ class InstrumentResultsContext implements ResultsContext
 
     /** @var list<array{key: string, label: string, observations: list<Observation>}>|null */
     private ?array $dimensionsCache = null;
+
+    /** @var array<int, CalculationOutcome> enrollment id => outcome, filled by dimensions() */
+    private array $outcomesCache = [];
 
     private ?int $itemsWithoutDomain = null;
 
@@ -203,6 +207,20 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
+     * O bónus de um aluno neste elemento, tal como o motor o explicou (BonusSummary), ou null.
+     * Usa o mesmo cálculo da coorte que `dimensions()` já fez: nenhuma consulta a mais.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function bonusSummaryFor(int $enrollmentId): ?array
+    {
+        $this->dimensions();
+        $outcome = $this->outcomesCache[$enrollmentId] ?? null;
+
+        return $outcome === null ? null : BonusSummary::fromExplanation($outcome->explanation);
+    }
+
+    /**
      * @return list<array{key: string, label: string, observations: list<Observation>}>
      */
     public function dimensions(): array
@@ -225,6 +243,7 @@ class InstrumentResultsContext implements ResultsContext
         // The whole cohort in one pass: the per-student loader paid about four
         // queries for each of them.
         $outcomes = app(ClassResultsCalculator::class)->forInstrumentCohort($class, $this->instrument, $enrollments);
+        $this->outcomesCache = $outcomes;
 
         $globalObservations = [];
         $domainObservations = [];

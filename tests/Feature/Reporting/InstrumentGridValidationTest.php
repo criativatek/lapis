@@ -21,6 +21,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
@@ -425,6 +426,27 @@ class InstrumentGridValidationTest extends TestCase
         $this->assertSame(6, $chart['n']);
         $this->assertSame(6, $placed);
         $this->assertNull($chart['unplaced_note']);
+
+        // And the sheet says why 12/10 sits next to 100,0 % (motor v1.2).
+        $this->assertContains(
+            'A pontuação bruta é a soma dos pontos lançados. O resultado aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.',
+            $document['notes'],
+        );
+
+        // The grid and «Avaliações» read the same adjustment from the server (BonusSummary), never redoing the rule.
+        [$first, $fifth] = $this->asTenant(fn (): array => [
+            $class->enrollments()->where('class_number', 1)->firstOrFail()->id,
+            $class->enrollments()->where('class_number', 5)->firstOrFail()->id,
+        ]);
+        $official = $this->asTenant(fn (): array => app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id)));
+        $this->assertSame(['awarded' => '2.0000', 'applied' => '0.0000', 'adjustment' => '-2.000000'], array_intersect_key($official['students'][$first]['bonus'], array_flip(['awarded', 'applied', 'adjustment'])));
+        $this->assertSame([['item' => 'B1', 'awarded' => '2.0000']], $official['students'][$first]['bonus']['items']);
+        // 9/10 + 1: the margin is 1, all applied, nothing taken away.
+        $this->assertSame('0.000000', $official['students'][$fifth]['bonus']['adjustment']);
+        $summary = $this->asTenant(fn (): array => app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)));
+        $rows = collect($summary['students'])->keyBy('enrollment_id');
+        $this->assertSame(-2.0, $rows[$first]['bonus_adjustment']);
+        $this->assertArrayNotHasKey('bonus_adjustment', $rows[$fifth]);
 
         // The chart by question: the bonus question is 3 points earned over 6 × 2 possible.
         $bonus = array_column($document['charts']['questions']['bars'], null, 'label')['B1'];

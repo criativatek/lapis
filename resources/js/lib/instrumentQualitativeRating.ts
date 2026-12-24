@@ -59,12 +59,19 @@ export type DomainResult = {
  * no eligibility/late-entry handling, no absence_mode. The class/period's
  * official result is computed by CalculationEngine, not by this function.
  *
+ * Motor v1.2: the bonus only counts up to each domain's margin, and a deduction never takes a
+ * domain below zero. That rule lives in the server (CalculationEngine) and is NOT redone here:
+ * the caller passes `bonusAdjustment`, the server's own `BonusSummary::adjustment` (what the
+ * rule took away from the plain sum of the cells, or 0 without a bonus).
+ *
  * @param items the instrument's items
  * @param cellFor looks up the cell for a given item id, or undefined if untouched
+ * @param bonusAdjustment the server's adjustment for this student (0 when there is none)
  */
 export function percentFor(
     items: GradableItem[],
     cellFor: (itemId: number) => GradedCell | undefined,
+    bonusAdjustment = 0,
 ): number | null {
     let earned = 0;
     let possible = 0;
@@ -87,6 +94,8 @@ export function percentFor(
     if (assessed === 0 || possible === 0) {
         return null;
     }
+
+    earned += bonusAdjustment;
 
     return Math.round((earned / possible) * 1000) / 10;
 }
