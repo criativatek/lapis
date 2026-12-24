@@ -50,7 +50,7 @@ final class StudentListClassifier
         foreach ($entries as $entry) {
             $rows[] = $this->classifyEntry($entry, $index, $decisions[$entry->lineNumber] ?? null);
         }
-        $rows = $this->oneLinePerRecord($rows);
+        $rows = $this->hintAtHomonymRecords($this->oneLinePerRecord($rows), $index);
 
         $counts = [];
         foreach (RowCategory::cases() as $category) {
@@ -172,9 +172,10 @@ final class StudentListClassifier
     }
 
     /**
-     * Duas linhas podem apontar para a mesma ficha (número e nome numa, só o nome noutra). Só uma
-     * a pode usar: a que tem o mesmo número e nome; sem essa, a que a docente associou; sem essa,
-     * a primeira por decidir. Quem disse «outra pessoa» ou «é o mesmo» já não a disputa.
+     * Duas linhas podem apontar para a mesma ficha (número e nome numa, só o nome noutra). Uma delas
+     * representa o estudante: a que tem o mesmo número e nome; sem essa, a que a docente associou;
+     * sem essa, a primeira que não se declarou «o mesmo». As outras podem declarar-se o mesmo estudante
+     * dessa linha, e só ficam com a ficha existente disponível se essa linha criar uma ficha nova.
      *
      * @param  list<ClassifiedRow>  $rows
      * @return list<ClassifiedRow>
@@ -216,11 +217,15 @@ final class StudentListClassifier
                 return $row;
             }
         }
-        foreach ([EnrollmentAction::AssociateExisting, EnrollmentAction::PendingDecision] as $action) {
-            foreach ($group as $row) {
-                if ($row->action === $action) {
-                    return $row;
-                }
+        foreach ($group as $row) {
+            if ($row->action === EnrollmentAction::AssociateExisting) {
+                return $row;
+            }
+        }
+        // «Nada a fazer» num possível duplicado de uma ficha é «é o mesmo»: não representa ninguém.
+        foreach ($group as $row) {
+            if ($row->action !== EnrollmentAction::None) {
+                return $row;
             }
         }
 
@@ -230,9 +235,10 @@ final class StudentListClassifier
     /** @param  list<int>  $others */
     private function asOwner(ClassifiedRow $row, array $others): ClassifiedRow
     {
+        $who = $row->action === EnrollmentAction::CreateStudent ? __('só uma linha a pode usar') : __('só esta linha a pode usar');
         $warning = count($others) === 1
-            ? __('A linha :lines aponta para a mesma ficha: só esta linha a pode usar.', ['lines' => $others[0]])
-            : __('As linhas :lines apontam para a mesma ficha: só esta linha a pode usar.', ['lines' => implode(', ', $others)]);
+            ? __('A linha :lines aponta para a mesma ficha: :who.', ['lines' => $others[0], 'who' => $who])
+            : __('As linhas :lines apontam para a mesma ficha: :who.', ['lines' => $this->lineList($others), 'who' => $who]);
 
         return new ClassifiedRow(
             $row->lineNumber, $row->name, $row->number, $row->category, $row->reason, $row->action,
@@ -242,16 +248,64 @@ final class StudentListClassifier
 
     private function asSecondary(ClassifiedRow $row, ClassifiedRow $owner): ClassifiedRow
     {
-        $reason = __('Possível repetição da linha :line: as duas apontam para a ficha «:name», que só a linha :line pode usar. Indique se é o mesmo estudante ou outra pessoa.', ['line' => $owner->lineNumber, 'name' => (string) $row->match?->name]);
-        if ($owner->category !== RowCategory::AssociationPending) {
-            $reason .= ' '.__('Se a ficha for desta linha, indique primeiro na linha :line que é outra pessoa.', ['line' => $owner->lineNumber]);
+        $replace = ['line' => $owner->lineNumber, 'name' => (string) $row->match?->name];
+        $ownerCreates = $owner->action === EnrollmentAction::CreateStudent;
+        if ($ownerCreates) {
+            $reason = __('Possível repetição da linha :line, que cria uma ficha nova: se for o mesmo estudante, indique-o e essa ficha serve as duas linhas. A ficha «:name» continua disponível para esta.', $replace);
+        } else {
+            $reason = __('Possível repetição da linha :line: as duas apontam para a ficha «:name», que só a linha :line pode usar. Indique se é o mesmo estudante ou outra pessoa.', $replace);
+            if ($owner->category !== RowCategory::AssociationPending) {
+                $reason .= ' '.__('Se a ficha for desta linha, indique primeiro na linha :line que é outra pessoa.', $replace);
+            }
         }
 
         return new ClassifiedRow(
             $row->lineNumber, $row->name, $row->number, $row->category, $reason,
             $row->action === EnrollmentAction::AssociateExisting ? EnrollmentAction::PendingDecision : $row->action,
-            [$owner->lineNumber], $row->match, $row->warnings, false, $owner->lineNumber,
+            [$owner->lineNumber], $row->match, $row->warnings, false, $owner->lineNumber, $ownerCreates,
         );
+    }
+
+    /**
+     * Uma linha sem número cujo nome é de várias fichas: diz-se que há outra, sem mostrar mais dados.
+     *
+     * @param  list<ClassifiedRow>  $rows
+     * @return list<ClassifiedRow>
+     */
+    private function hintAtHomonymRecords(array $rows, ClassificationIndex $index): array
+    {
+        return array_map(function (ClassifiedRow $row) use ($index): ClassifiedRow {
+            if ($row->number !== null || $row->category !== RowCategory::PossibleDuplicate || $row->match?->isRecord() !== true) {
+                return $row;
+            }
+
+            $records = array_filter(
+                $index->knownByName[$this->normalizer->nameKey($row->name)] ?? [],
+                static fn (KnownStudent $known): bool => $known->match->isRecord(),
+            );
+            if (count($records) < 2) {
+                return $row;
+            }
+
+            return new ClassifiedRow(
+                $row->lineNumber, $row->name, $row->number, $row->category,
+                $row->reason.' '.__('Há outra ficha com o mesmo nome: para as distinguir, acrescente os números à lista.'),
+                $row->action, $row->relatedLines, $row->match, $row->warnings, $row->unambiguousAssociation,
+                $row->sameRecordAsLine, $row->mayUseRecord,
+            );
+        }, $rows);
+    }
+
+    /**
+     * «2», «2 e 3», «2, 3 e 5»: a mesma regra do ecrã.
+     *
+     * @param  list<int>  $lines
+     */
+    private function lineList(array $lines): string
+    {
+        $last = (string) array_pop($lines);
+
+        return $lines === [] ? $last : implode(', ', $lines).' e '.$last;
     }
 
     /** @return array{0: RowCategory, 1: string, 2: list<int>, 3: RowMatch|null} */

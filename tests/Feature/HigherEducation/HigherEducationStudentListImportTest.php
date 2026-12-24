@@ -426,6 +426,67 @@ class HigherEducationStudentListImportTest extends TestCase
             ->assertJsonPath('associated', 1)->assertJsonPath('created', 1);
     }
 
+    /** «A Ana é nova e as duas linhas são ela»: uma só ficha nova. */
+    #[Test]
+    public function both_lines_can_be_one_new_student_created_once(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nF001\tAna Fictícia")->assertOk();
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+        $text = "Número\tNome\n\tAna Fictícia\n\tAna Fictícia";
+        $roles = ['column_roles' => ['number', 'name'], 'first_row_is_header' => true];
+        $decisions = $roles + ['decisions' => [2 => ['is_other_person' => true], 3 => ['is_same_enrolled' => true]]];
+
+        $preview = $this->preview($text, $decisions, $otherUnit)->assertOk();
+        $preview->assertJsonPath('rows.0.action', 'create_student')->assertJsonPath('rows.1.action', 'none')
+            ->assertJsonPath('rows.1.same_record_as_line', 2)->assertJsonPath('rows.1.may_use_record', true)
+            ->assertJsonPath('to_enroll_count', 1)->assertJsonPath('pending_decision_count', 0);
+
+        $this->confirm($text, $preview->json('fingerprint'), null, $decisions, $otherUnit)->assertOk()
+            ->assertJsonPath('enrolled', 1)->assertJsonPath('created', 1)->assertJsonPath('associated', 0);
+        $this->assertSame(2, $this->counts()['students']);
+        $this->assertSame(2, $this->counts()['enrollments']);
+    }
+
+    #[Test]
+    public function with_three_lines_the_reference_follows_whoever_takes_the_record(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nF001\tAna Fictícia")->assertOk();
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+        $text = "Número\tNome\n\tAna Fictícia\n\tAna Fictícia\n\tAna Fictícia";
+        $roles = ['column_roles' => ['number', 'name'], 'first_row_is_header' => true];
+
+        $undecided = $this->preview($text, $roles, $otherUnit)->assertOk();
+        $undecided->assertJsonPath('rows.1.same_record_as_line', 2)->assertJsonPath('rows.2.same_record_as_line', 2)
+            ->assertJsonPath('rows.1.may_use_record', false);
+        $this->assertStringContainsString('As linhas 3 e 4 apontam', implode(' ', $undecided->json('rows.0.warnings')));
+
+        $taken = $roles + ['decisions' => [2 => ['is_other_person' => true], 3 => ['is_same_enrolled' => true], 4 => ['confirm_association' => true]]];
+        $this->preview($text, $taken, $otherUnit)->assertOk()
+            ->assertJsonPath('rows.1.same_record_as_line', 4)->assertJsonPath('rows.2.action', 'associate_existing')
+            ->assertJsonPath('rows.1.may_use_record', false);
+    }
+
+    #[Test]
+    public function homonym_records_are_mentioned_on_a_line_without_number(): void
+    {
+        $this->higherUnit(0);
+        $this->previewAndConfirm("Número\tNome\nF001\tAna Fictícia")->assertOk();
+        $otherUnit = $this->secondUnit('Instituição Fictícia');
+        $text = "Número\tNome\n\tAna Fictícia";
+        $roles = ['column_roles' => ['number', 'name'], 'first_row_is_header' => true];
+        $hint = 'Há outra ficha com o mesmo nome: para as distinguir, acrescente os números à lista.';
+
+        $this->assertStringNotContainsString($hint, $this->preview($text, $roles, $otherUnit)->json('rows.0.reason'));
+
+        $this->heAct()->post("/superior/unidades/{$otherUnit}/estudantes", ['name' => 'Ana Fictícia', 'number' => 'F002'])->assertSessionHasNoErrors();
+        $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
+        $reason = $this->preview($text, $roles, $thirdUnit)->assertOk()->json('rows.0.reason');
+        $this->assertStringContainsString($hint, $reason);
+        $this->assertStringNotContainsString('F00', $reason);
+    }
+
     #[Test]
     public function a_line_says_when_its_number_belongs_to_two_records(): void
     {
