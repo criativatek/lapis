@@ -692,4 +692,43 @@ class RecordSubmissionReconciliationTest extends TestCase
         $this->assertSame('Debate corrigido.', $record->description);
         $this->assertFalse($record->activity_include_in_report);
     }
+
+    // ------------------------------------------------------------- porte para a #416
+
+    /** @return array<string, mixed> */
+    private function createdFlash(): array
+    {
+        return session('inertia.flash_data')['record_created'];
+    }
+
+    #[Test]
+    public function the_record_created_flash_follows_what_was_really_created(): void
+    {
+        $this->send([$this->ana])->assertRedirect();
+        $this->assertTrue($this->createdFlash()['individual']);
+
+        // Reenvio que não cria nada.
+        $this->send([$this->ana])->assertRedirect();
+        $this->assertSame(['ulids' => [], 'individual' => false], $this->createdFlash());
+
+        // Cria um só, mas a operação é de dois alunos: não é uma comunicação individual.
+        $this->send([$this->ana, $this->rui])->assertRedirect();
+        $this->assertFalse($this->createdFlash()['individual']);
+        $this->assertCount(1, $this->createdFlash()['ulids']);
+    }
+
+    #[Test]
+    public function undoing_from_the_list_is_respected_by_a_later_resend(): void
+    {
+        $this->send([$this->ana, $this->rui])->assertRedirect();
+        $ulid = $this->inTenant($this->organization, fn (): string => EvidenceRecord::query()->where('enrollment_id', $this->rui->id)->sole()->ulid);
+        // O «Desfazer» da linha usa o mesmo endereço do aviso, com um só registo.
+        $this->asTeacher()->post('/classes/'.$this->schoolClass->ulid.'/records/desfazer', ['records' => [$ulid]])->assertRedirect();
+
+        $question = $this->send([$this->ana, $this->rui]);
+
+        $question->assertStatus(422)->assertJsonValidationErrors(['submission_conflict_options' => 'missing|recreate']);
+        $this->send([$this->ana, $this->rui], $this->choice($question, 'missing'))->assertRedirect();
+        $this->assertSame([1, 0], $this->perStudent($this->ana, $this->rui));
+    }
 }

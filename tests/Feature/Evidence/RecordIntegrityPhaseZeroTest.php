@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Evidence\Concerns\BuildsFollowupFixtures;
 use Tests\TestCase;
@@ -323,5 +324,25 @@ class RecordIntegrityPhaseZeroTest extends TestCase
     {
         $this->postRecord(['enrollment_ids' => range(1, EvidenceController::MAX_STUDENTS_PER_SAVE + 1)])
             ->assertStatus(422)->assertJsonValidationErrors(['enrollment_ids']);
+    }
+
+    #[Test]
+    public function the_list_keeps_offering_undo_for_fifteen_minutes_after_the_toast_is_gone(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $this->postRecord(['enrollment_ids' => [$ana->id]])->assertRedirect();
+
+        $this->travel(10)->minutes();
+        $this->asTeacher()->get('/classes/'.$this->schoolClass->ulid.'/records')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.can_undo', true));
+
+        $colleague = $this->colleagueTeaching($this->schoolClass);
+        $this->actingAs($colleague)->withSession(['organization_id' => $this->organization->id])
+            ->get('/classes/'.$this->schoolClass->ulid.'/records')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.can_undo', false));
+
+        $this->travel(6)->minutes();
+        $this->asTeacher()->get('/classes/'.$this->schoolClass->ulid.'/records')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('records.0.can_undo', false));
     }
 }

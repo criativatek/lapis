@@ -157,6 +157,11 @@ class EvidenceController extends Controller
     {
         return [
             'ulid' => $record->ulid,
+            // O aviso some ao fim de 8 s, mas o prazo para desfazer é de 15 minutos: enquanto
+            // dura, a própria linha oferece «Desfazer» — só a quem criou o registo.
+            'can_undo' => $record->created_by === $this->user()->getKey()
+                && $record->created_at !== null
+                && $record->created_at->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)),
             'kind' => $record->kind->value,
             'kind_label' => $record->kind->label(),
             'enrollment_id' => $record->enrollment_id,
@@ -507,6 +512,14 @@ class EvidenceController extends Controller
             'method' => 'post',
             'data' => ['records' => array_map(fn (EvidenceRecord $record): string => $record->ulid, $undoable)],
         ], persistent: $tally['outside'] > 0 || $tally['moved'] > 0);
+
+        // «Preparar comunicação» logo a seguir: só faz sentido para UM registo
+        // de UM aluno. Vários alunos (ou a turma inteira) não abrem nada — cada
+        // registo continua a preparar a sua comunicação a partir da lista. Um reenvio pode não
+        // criar nada; e criar um só, numa operação com vários alunos, não é «um registo individual».
+        Inertia::flash('record_created', count($targets) === 1 && count($created) === 1 && $created[0]->enrollment_id !== null
+            ? ['ulid' => $created[0]->ulid, 'individual' => true]
+            : ['ulids' => array_map(fn (EvidenceRecord $record): string => $record->ulid, $created), 'individual' => false]);
 
         return back();
     }
