@@ -645,4 +645,70 @@ class StudentProgressPrintTest extends TestCase
             $this->assertContains("EXCLUIDA-{$reach}", $titles);
         }
     }
+
+    // --------------------------------------- atividades fora dos relatórios
+
+    private function activity(Enrollment $enrollment, ?bool $include, string $description, ?int $domainId = null): void
+    {
+        $this->record($enrollment, EvidenceKind::Activity, '2026-02-10', [
+            'activity_include_in_report' => $include,
+            'description' => $description,
+            'domain_id' => $domainId,
+        ]);
+    }
+
+    /** Como nas medidas: a ficha tem de ser a que sairia se o registo não existisse. */
+    #[Test]
+    public function an_activity_excluded_from_reports_leaves_no_trace_on_the_printed_document(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $domains = array_column($this->printedProps($enrollment)['domains']['rows'], 'domain_id');
+        $this->assertGreaterThan(1, count($domains));
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-09', ['domain_id' => $domains[0]]);
+        $before = $this->printedProps($enrollment);
+
+        $this->activity($enrollment, false, 'ATIVIDADE-EXCLUIDA', $domains[1]);
+        $after = $this->printedProps($enrollment);
+
+        $this->assertStringNotContainsString('ATIVIDADE-EXCLUIDA', json_encode($after));
+
+        foreach (['document', 'records', 'factualAlerts', 'strengths', 'narrative', 'pro'] as $key) {
+            $this->assertSame($before[$key] ?? null, $after[$key] ?? null, "«{$key}» denuncia a atividade excluída");
+        }
+    }
+
+    #[Test]
+    public function activities_without_an_explicit_exclusion_are_printed_and_the_panel_shows_all(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $before = $this->printedProps($enrollment)['records']['total'];
+
+        $this->activity($enrollment, true, 'ATIVIDADE-SIM');
+        $this->activity($enrollment, null, 'ATIVIDADE-SEM-ESCOLHA');
+        $this->activity($enrollment, false, 'ATIVIDADE-NAO');
+        // Só uma atividade se exclui: nos outros tipos o campo não significa nada.
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-10', [
+            'activity_include_in_report' => false,
+            'description' => 'NOTA-COM-FALSE',
+        ]);
+
+        $records = $this->printedProps($enrollment)['records'];
+        $printed = array_column($records['rows'], 'description');
+
+        $this->assertContains('ATIVIDADE-SIM', $printed);
+        $this->assertContains('ATIVIDADE-SEM-ESCOLHA', $printed);
+        $this->assertContains('NOTA-COM-FALSE', $printed);
+        $this->assertNotContains('ATIVIDADE-NAO', $printed);
+        $this->assertSame($before + 3, $records['total']);
+
+        $panel = array_column(
+            json_decode($this->propsJson($this->visitPanel($enrollment)->assertOk()), true)['records']['rows'],
+            'description',
+        );
+
+        foreach (['ATIVIDADE-SIM', 'ATIVIDADE-SEM-ESCOLHA', 'ATIVIDADE-NAO'] as $description) {
+            $this->assertContains($description, $panel);
+        }
+    }
 }

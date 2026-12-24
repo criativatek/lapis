@@ -19,6 +19,7 @@ use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Support\Assessment\DecisionScale;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -76,8 +77,9 @@ class BuildStudentProgress
     /**
      * @param  string|null  $reading  'accumulated' | 'period', or null for the canonical answer
      * @param  bool  $forDocument  true when the payload leaves the screen (the printed ficha): only measures
-     *                             «Disponível para relatórios» are read, so every count and sentence
-     *                             derived from them afterwards is derived from those alone
+     *                             «Disponível para relatórios» are read, and no activity the teacher
+     *                             excluded from reports, so every count and sentence derived from them
+     *                             afterwards is derived from what may be printed
      * @return array<string, mixed>
      */
     public function for(SchoolClass $class, Enrollment $enrollment, ?string $reading = null, bool $forDocument = false): array
@@ -135,7 +137,7 @@ class BuildStudentProgress
             'domains' => $this->domains($progression['domains'], $row, $line),
             'sinceLast' => $this->sinceLast($line, $scopes, $reading, $periods),
             'classComparison' => $this->classComparison($statistics, $row, $reading),
-            'records' => $this->records($class, $enrollment),
+            'records' => $this->records($class, $enrollment, $forDocument),
             'interventions' => $this->interventions($class, $enrollment, $forDocument),
             // The recent avaliações themselves, including this student's own
             // result when the canonical calculation can resolve one, so the
@@ -859,6 +861,25 @@ class BuildStudentProgress
     // -------------------------------------------------------------- registos
 
     /**
+     * O que um registo precisa para sair em papel: só uma ATIVIDADE pode ser excluída dos
+     * relatórios, e só com um `false` explícito (sem escolha, é incluída). Nos outros tipos o
+     * campo não significa nada.
+     *
+     * A mesma semântica do scope `EvidenceRecord::reportable()` da #415: quando ambos
+     * estiverem na main, este passa a usar esse.
+     *
+     * @param  Builder<EvidenceRecord>  $query
+     * @return Builder<EvidenceRecord>
+     */
+    public static function onlyPrintableRecords(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $printable) => $printable
+            ->where('kind', '!=', EvidenceKind::Activity->value)
+            ->orWhereNull('activity_include_in_report')
+            ->orWhere('activity_include_in_report', true));
+    }
+
+    /**
      * This student's logbook, in time (§30, §31, §32).
      *
      * THEIRS ALONE. The class-wide entries — the ones with no enrolment — are
@@ -872,11 +893,12 @@ class BuildStudentProgress
      *
      * @return array<string, mixed>
      */
-    protected function records(SchoolClass $class, Enrollment $enrollment): array
+    protected function records(SchoolClass $class, Enrollment $enrollment, bool $forDocument = false): array
     {
         $records = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
+            ->when($forDocument, fn (Builder $query) => self::onlyPrintableRecords($query))
             ->with('domain')
             ->orderByDesc('occurred_at')
             ->orderByDesc('id')
