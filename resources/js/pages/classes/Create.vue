@@ -19,9 +19,11 @@ const props = withDefaults(
         profiles: ProfileOption[];
         canCreateAcademicYear: boolean;
         canCreateSubject: boolean;
+        /** Há anos letivos, mas todos encerrados ou arquivados: nenhum recebe turmas novas. */
+        hasClosedYears?: boolean;
         helpArticles?: { id: string; title: string; summary: string }[];
     }>(),
-    { helpArticles: () => [] },
+    { helpArticles: () => [], hasClosedYears: false },
 );
 
 // Valores iniciais — nunca uma obrigação, o professor muda-os à vontade:
@@ -115,7 +117,8 @@ function submit(): void {
             <p class="text-sm text-muted-foreground">Uma turma pertence sempre a um ano letivo e a uma disciplina.</p>
             <ul class="space-y-3 text-sm">
                 <li v-if="missingAcademicYear" class="flex flex-wrap items-center justify-between gap-2">
-                    <span>Ainda não existe nenhum ano letivo.</span>
+                    <span v-if="hasClosedYears" data-testid="only-closed-years">Todos os anos letivos estão encerrados; crie um novo ano letivo para abrir turmas.</span>
+                    <span v-else>Ainda não existe nenhum ano letivo.</span>
                     <Button v-if="canCreateAcademicYear" as-child variant="outline" size="sm">
                         <Link href="/academic-years/create">Criar ano letivo</Link>
                     </Button>

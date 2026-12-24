@@ -34,7 +34,7 @@ class AssessmentController extends Controller
 
         // O ano letivo escolhido no chip é o contexto da lista, como em «Turmas»: por omissão só
         // os elementos desse ano; `?ano=todos` mostra todos. Sem ano resolvido não há nada a filtrar.
-        $selectedYear = $resolveYear->forRequest(AcademicYear::query()->get(), $request);
+        $selectedYear = $resolveYear->forRequest(AcademicYear::query()->forSchool()->get(), $request);
         $yearId = $selectedYear !== null && $request->query('ano') !== 'todos' ? (int) $selectedYear->getKey() : null;
         $showAllYears = $yearId === null;
 
@@ -44,9 +44,11 @@ class AssessmentController extends Controller
         $requestedClass = $request->query('turma');
 
         if (is_string($requestedClass) && preg_match('/^[0-9a-z]{26}$/i', $requestedClass) === 1) {
-            $label = SchoolClass::query()->taughtBy($this->user())->where('ulid', $requestedClass)->value('label');
+            $label = SchoolClass::query()->taughtBy($this->user())->inSchool()->where('ulid', $requestedClass)->value('label');
             $classFilter = $label === null ? null : ['ulid' => $requestedClass, 'label' => (string) $label];
         }
+
+        $classOptions = $this->classOptionsFor($this->user(), $yearId);
 
         return Inertia::render('assessments/Index', [
             'assessments' => $this->summary->listFor($this->user(), $status, $purpose, $academicPeriodId, $yearId, $classFilter['ulid'] ?? null),
@@ -67,7 +69,13 @@ class AssessmentController extends Controller
                 ['value' => 'other', 'label' => AssessmentSummaryQuery::purposeLabel('other')],
             ],
             'periodOptions' => $this->periodOptionsFor($this->user(), $yearId),
-            'classOptions' => $this->classOptionsFor($this->user(), $yearId),
+            'classOptions' => $classOptions,
+            // Só para o vazio sem turmas dizer a causa certa: as turmas estão noutro ano, ou só se observam.
+            'hasClassesInOtherYears' => $classOptions === [] && $yearId !== null && $this->hasWritableClassesOutsideYear($this->user(), $yearId),
+            'hasOnlyObservedClasses' => $classOptions === [] && SchoolClass::query()
+                ->taughtBy($this->user())->inSchool()->notArchived()
+                ->when($yearId !== null, fn ($query) => $query->where('academic_year_id', $yearId))
+                ->exists(),
         ]);
     }
 
@@ -123,7 +131,7 @@ class AssessmentController extends Controller
         // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas,
         // e, com um ano em vista, só as desse ano.
         return SchoolClass::query()
-            ->writtenBy($teacher)
+            ->writtenBy($teacher)->inSchool()
             ->notArchived()
             ->when($academicYearId !== null, fn ($query) => $query->where('academic_year_id', $academicYearId))
             ->orderBy('label')
@@ -131,6 +139,15 @@ class AssessmentController extends Controller
             ->map(fn (SchoolClass $class) => ['ulid' => $class->ulid, 'label' => $class->label])
             ->values()
             ->all();
+    }
+
+    protected function hasWritableClassesOutsideYear(User $teacher, int $academicYearId): bool
+    {
+        return SchoolClass::query()
+            ->writtenBy($teacher)->inSchool()
+            ->notArchived()
+            ->where('academic_year_id', '!=', $academicYearId)
+            ->exists();
     }
 
     protected function user(): User

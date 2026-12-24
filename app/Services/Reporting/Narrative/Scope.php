@@ -26,6 +26,9 @@ use DateTimeInterface;
  */
 class Scope
 {
+    /** A janela de dados de uma secção anual num relatório do fim do ano. */
+    public const ACADEMIC_YEAR = 'ano letivo';
+
     /**
      * The object of «O presente relatório reporta-se …».
      */

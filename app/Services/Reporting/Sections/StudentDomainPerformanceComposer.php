@@ -58,7 +58,7 @@ class StudentDomainPerformanceComposer implements SectionComposer
         }
 
         if ($rows === []) {
-            return ComposedSection::of(Absence::noData('os domínios'), [ContentSource::Results]);
+            return ComposedSection::of(Absence::noData('os domínios', $context->periodWindow()), [ContentSource::Results]);
         }
 
         $withValue = array_values(array_filter($rows, fn (array $row) => $row['value'] !== null));

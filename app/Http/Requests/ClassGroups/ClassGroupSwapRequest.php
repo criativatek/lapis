@@ -3,9 +3,8 @@
 namespace App\Http\Requests\ClassGroups;
 
 use App\Models\ClassGroup;
-use App\Models\Enrollment;
 use App\Models\SchoolClass;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolEnrollment;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -36,10 +35,10 @@ class ClassGroupSwapRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'first_enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganization(Enrollment::class)],
+            'first_enrollment_id' => ['required', 'integer', new BelongsToCurrentOrganizationSchoolEnrollment],
             'second_enrollment_id' => [
                 'required', 'integer', 'different:first_enrollment_id',
-                new BelongsToCurrentOrganization(Enrollment::class),
+                new BelongsToCurrentOrganizationSchoolEnrollment,
             ],
             'effective_from' => ['required', 'date_format:Y-m-d'],
         ];

@@ -166,7 +166,7 @@ final class OwnSupportSchedule
             ]);
 
         $lessons = ! $this->entitlements->canRead('lessons') ? collect() : RecurringLessonSlot::query()
-            ->whereIn('class_id', SchoolClass::query()->writtenBy($user)->select('id'))
+            ->whereIn('class_id', SchoolClass::query()->inSchool()->writtenBy($user)->select('id'))
             ->with(['schoolClass.subject'])
             ->orderBy('day_of_week')
             ->orderBy('starts_at')
@@ -217,7 +217,7 @@ final class OwnSupportSchedule
      */
     public function classes(User $user): array
     {
-        return array_values(SchoolClass::query()->taughtBy($user)->notArchived()->with('subject')->orderBy('label')->get()
+        return array_values(SchoolClass::query()->taughtBy($user)->inSchool()->notArchived()->with('subject')->orderBy('label')->get()
             ->map(fn (SchoolClass $class): array => [
                 'ulid' => $class->ulid,
                 'label' => $class->label,
@@ -246,6 +246,7 @@ final class OwnSupportSchedule
             ->all());
 
         $classes = array_values(SchoolClass::query()
+            ->inSchool()
             ->writtenBy($user)
             ->notArchived()
             ->with(['enrollments' => fn ($enrollments) => $enrollments

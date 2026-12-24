@@ -80,7 +80,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         // from this one list, so the week and the manual list below it can
         // never disagree about which turmas they are about.
         $schoolClasses = SchoolClass::query()
-            ->taughtBy($teacher)
+            ->taughtBy($teacher)->inSchool()
             ->with('subject')
             ->orderBy('label')
             ->get();
@@ -93,7 +93,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         );
 
         // As turmas em que só observa: vê-se o horário, e o servidor recusa qualquer alteração.
-        $writable = array_fill_keys(SchoolClass::query()->writtenBy($teacher)->pluck('id')->all(), true);
+        $writable = array_fill_keys(SchoolClass::query()->inSchool()->writtenBy($teacher)->pluck('id')->all(), true);
 
         $timezone = $this->currentOrganization->get()->timezone;
         $today = CarbonImmutable::now($timezone)->startOfDay();

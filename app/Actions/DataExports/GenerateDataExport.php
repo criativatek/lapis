@@ -19,6 +19,7 @@ use App\Models\ClassNotebookEntry;
 use App\Models\DataExport;
 use App\Models\DiaryTag;
 use App\Models\Domain;
+use App\Models\EducationLevel;
 use App\Models\Enrollment;
 use App\Models\EvaluationSheetExport;
 use App\Models\EvidenceRecord;
@@ -66,6 +67,8 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Evidence\Followup\RecordFollowupExport;
+use App\Services\HigherEducation\Export\HigherEducationXlsxWriter;
+use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Lessons\LessonPreparationContext;
 use App\Services\Reporting\Export\PdfRenderer;
@@ -75,6 +78,7 @@ use App\Support\Assessment\DecisionScale;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Lessons\LessonOutcomeDetails;
 use App\Support\Retention\RetentionPolicy;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -314,6 +318,11 @@ class GenerateDataExport
         // observations and reviews they recorded (StudentGoalBackupRows).
         $studentGoalRows = app(StudentGoalBackupRows::class)->for($user);
 
+        // Schema v55/v56 (ensino superior) — regimes, provas, classificações, melhorias e
+        // tentativas de exame das turmas do exportador. SEMPRE, haja ou não a capacidade
+        // `higher_education`: revogá-la fecha a área, os dados ficam e a cópia leva-os.
+        $higherEducationRows = app(HigherEducationBackupRows::class)->for($classes, $enrollments);
+
         // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their
         // favourites/hidden marks on the system set (DiaryTagBackupRows).
         $diaryTagRows = app(DiaryTagBackupRows::class)->for($user);
@@ -534,7 +543,13 @@ class GenerateDataExport
             // The backup keeps the whole chain.
             $liveClassifications = $classifications->reject(fn (Classification $classification): bool => ! $classification->isLive())->values();
 
-            $this->addResumoSheet($spreadsheet, $organization, $user, $classes, $students, $instruments, $liveClassifications, $evidenceRecords, $reports, $resultsAnalysisNotes, $classNotebookEntries, count($followupSheetRows), $timetableActivitySessions->count());
+            // As unidades curriculares do Ensino Superior que o exportador leciona: a pauta de cada
+            // uma vai em folha própria, a mesma do Excel da unidade (HigherEducationXlsxWriter). SEMPRE,
+            // haja ou não a capacidade `higher_education` — como no backup: a área fecha, a pauta legível
+            // continua a sair com os dados (§20, portabilidade).
+            $higherEducationClasses = $this->higherEducationClasses($classes);
+
+            $this->addResumoSheet($spreadsheet, $organization, $user, $classes, $students, $instruments, $liveClassifications, $evidenceRecords, $reports, $resultsAnalysisNotes, $classNotebookEntries, count($followupSheetRows), $timetableActivitySessions->count(), $higherEducationClasses->count());
 
             if ($classes->isNotEmpty()) {
                 $this->addTurmasSheet($spreadsheet, $classes);
@@ -570,6 +585,10 @@ class GenerateDataExport
 
             if ($liveClassifications->isNotEmpty()) {
                 $this->addClassificacoesSheet($spreadsheet, $liveClassifications, $classes, $progressionByClass);
+            }
+
+            if ($higherEducationClasses->isNotEmpty()) {
+                $this->addHigherEducationSheets($spreadsheet, $higherEducationClasses);
             }
 
             if ($selfAssessments->isNotEmpty()) {
@@ -665,11 +684,11 @@ class GenerateDataExport
             $assessmentMoments,
             $adaptationExceptions,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows, higherEducationRows: $higherEducationRows);
             $sheetBlocks = [];
         }
 
@@ -712,6 +731,7 @@ class GenerateDataExport
         Collection $classNotebookEntries,
         int $followupCaseCount = 0,
         int $activitySessionCount = 0,
+        int $higherEducationUnitCount = 0,
     ): void {
         $sheet = $spreadsheet->createSheet();
         $sheet->setTitle('Resumo');
@@ -735,6 +755,7 @@ class GenerateDataExport
             ['Nº de casos de acompanhamento (TPC, atrasos, material)', $followupCaseCount],
             ['Nº de sessões de outras atividades com registos', $activitySessionCount],
             ['Nº de relatórios', $reports->count()],
+            ['Nº de unidades curriculares do ensino superior (pautas)', $higherEducationUnitCount],
         ];
 
         $sheet->setCellValue('A1', 'Campo');
@@ -757,6 +778,47 @@ class GenerateDataExport
         $sheet->getColumnDimension('B')->setWidth(40);
         $this->styleHeaderRow($sheet, 1, 2);
         $sheet->freezePane('A2');
+    }
+
+    /**
+     * As turmas do exportador que são unidades curriculares do Ensino Superior, pela ordem do
+     * ano letivo, da unidade e da turma — a ordem estável das folhas.
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     * @return Collection<int, SchoolClass>
+     */
+    protected function higherEducationClasses(Collection $classes): Collection
+    {
+        return $classes
+            ->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)
+            ->sortBy([
+                fn (SchoolClass $a, SchoolClass $b): int => [$a->academicYear->starts_on->toDateString(), $a->academicYear->label] <=> [$b->academicYear->starts_on->toDateString(), $b->academicYear->label],
+                fn (SchoolClass $a, SchoolClass $b): int => [$a->subject->name, $a->label, $a->id] <=> [$b->subject->name, $b->label, $b->id],
+            ])
+            ->values();
+    }
+
+    /**
+     * Uma folha por unidade curricular do Ensino Superior, com o prefixo «ES » no título para não
+     * se confundir com as folhas do básico e do secundário. As props são as da página da unidade
+     * (`HigherEducationUnitView::propsFor`) e o gerador é o do Excel da unidade: o ficheiro, o ecrã
+     * e a exportação da unidade dizem sempre o mesmo. Sem texto livre: o gerador não escreve
+     * justificações nem o histórico (esses vão no backup técnico).
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     */
+    protected function addHigherEducationSheets(Spreadsheet $spreadsheet, Collection $classes): void
+    {
+        $taken = [];
+
+        foreach ($spreadsheet->getSheetNames() as $name) {
+            $taken[mb_strtolower($name)] = true;
+        }
+
+        $view = app(HigherEducationUnitView::class);
+        $units = array_values(array_map(fn (SchoolClass $class): array => $view->propsFor($class), $classes->all()));
+
+        app(HigherEducationXlsxWriter::class)->appendUnits($spreadsheet, $units, CarbonImmutable::now(config('app.timezone')), $taken, 'ES ');
     }
 
     /**
@@ -1767,6 +1829,7 @@ class GenerateDataExport
         return [
             'ulid' => $period->ulid,
             'academic_year' => $period->academicYear->label,
+            'academic_year_ulid' => $period->academicYear->ulid,
             'label' => $period->label,
             'kind' => $period->kind->value,
             'sequence' => $period->sequence,
@@ -1783,6 +1846,10 @@ class GenerateDataExport
             'ulid' => $year->ulid, 'label' => $year->label,
             'starts_on' => $year->starts_on->toDateString(), 'ends_on' => $year->ends_on->toDateString(),
             'status' => $year->status->value, 'country_code' => $year->country_code, 'region_code' => $year->region_code,
+            // Schema v55 — o nível e a instituição: um ano do superior volta como superior.
+            'education_level' => $year->education_level->value, 'institution_name' => $year->institution_name,
+            // Schema v56 — a chave normalizada da instituição (a identidade do ano é nível + chave + designação).
+            'institution_key' => $year->institution_key,
         ];
     }
 
@@ -1854,6 +1921,7 @@ class GenerateDataExport
             'name' => $profile->name,
             'description' => $profile->description,
             'academic_year' => $profile->academicYear?->label,
+            'academic_year_ulid' => $profile->academicYear?->ulid,
             'subject' => $profile->subject?->name,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
@@ -1935,6 +2003,7 @@ class GenerateDataExport
             'is_support_class' => $class->is_support_class,
             'status' => $class->status->value,
             'academic_year' => $class->academicYear->label,
+            'academic_year_ulid' => $class->academicYear->ulid,
             'subject' => $class->subject?->name,
             'assessment_profile_version_ulid' => $class->assessment_profile_version_id === null
                 ? null
@@ -2684,6 +2753,7 @@ class GenerateDataExport
             'class_ulid' => $this->classUlidRef($report->class_id, $refs),
             'enrollment_ulid' => $report->enrollment?->ulid,
             'academic_year' => $report->academicYear?->label,
+            'academic_year_ulid' => $report->academicYear?->ulid,
             'academic_period_ulid' => $this->periodUlid($report->academic_period_id, $refs),
             'interim_assessment_ulid' => $report->interimAssessment?->ulid,
             // Schema v52 (M5) — the version of the consolidated moment a historical report rests on.
@@ -3020,6 +3090,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
      * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
+     * @param  array{regimes?: list<array<string, mixed>>, components?: list<array<string, mixed>>, scores?: list<array<string, mixed>>, improvements?: list<array<string, mixed>>, attempts?: list<array<string, mixed>>, events?: list<array<string, mixed>>}  $higherEducationRows  schema v55/v56: the higher education regimes, components, scores, improvements and exam attempts
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
@@ -3080,12 +3151,17 @@ class GenerateDataExport
         array $collaborationRequestRows = [],
         ?array $resourceRows = null,
         array $directCollaborationRows = [],
+        array $higherEducationRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
         $evaluationSheetExports ??= new Collection;
         $assessmentMoments ??= new Collection;
         $adaptationExceptions ??= new Collection;
+
+        // Estudantes com inscrições em anos do Ensino Superior: os únicos cujo número de processo viaja (v56).
+        $higherClassIds = $classes->filter(fn (SchoolClass $class): bool => $class->academicYear->education_level === EducationLevel::Higher)->pluck('id')->flip();
+        $higherStudentIds = $enrollments->filter(fn (Enrollment $enrollment): bool => $higherClassIds->has($enrollment->class_id))->pluck('student_id')->flip()->all();
 
         // The moments point at their content by ulid; every one of these is in the file.
         $momentRefs = [
@@ -3144,6 +3220,12 @@ class GenerateDataExport
                 'direct_collaboration_requests',
                 'pedagogical_resources',
                 'pedagogical_resource_links',
+                'higher_education_regimes',
+                'higher_education_components',
+                'higher_education_component_scores',
+                'higher_education_improvements',
+                'higher_education_exam_attempts',
+                'higher_education_score_events',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3159,11 +3241,21 @@ class GenerateDataExport
             'profile_version_periods' => $profileVersions->flatMap(fn (AssessmentProfileVersion $version): array => $this->profileVersionPeriodRows($version, $refs))->values(),
 
             'classes' => $classes->map(fn (SchoolClass $class): array => $this->classRow($class, $refs))->values(),
-            'students' => $students->map(fn (Student $student): array => [
-                'ulid' => $student->ulid,
-                'pseudonym_code' => $student->pseudonym_code,
-                'display_name' => $student->identity?->display_name,
-            ])->values(),
+            // Schema v56 — `school_number` SÓ para estudantes com inscrições em anos do Ensino Superior (no superior o
+            // número é a chave da importação de listas). A cópia escolar fica igual: um estudante só da escola não o leva.
+            'students' => $students->map(function (Student $student) use ($higherStudentIds): array {
+                $row = [
+                    'ulid' => $student->ulid,
+                    'pseudonym_code' => $student->pseudonym_code,
+                    'display_name' => $student->identity?->display_name,
+                ];
+
+                if (isset($higherStudentIds[$student->getKey()]) && $student->identity?->school_number !== null) {
+                    $row['school_number'] = $student->identity->school_number;
+                }
+
+                return $row;
+            })->values(),
             'enrollments' => $enrollments->map(fn (Enrollment $enrollment): array => [
                 'ulid' => $enrollment->ulid,
                 'class_ulid' => $classes->firstWhere('id', $enrollment->class_id)?->ulid,
@@ -3270,6 +3362,14 @@ class GenerateDataExport
             // Schema v36 (E13, EE10) — the exporter's own individual goals, anchored on the
             // accompaniments above. Restorable only into a PERSONAL organization, same account.
             'student_goals' => $studentGoalRows,
+            // Schema v55 (ensino superior, experimental) — todos os dados, haja ou não a capacidade.
+            'higher_education_regimes' => $higherEducationRows['regimes'] ?? [],
+            'higher_education_components' => $higherEducationRows['components'] ?? [],
+            'higher_education_component_scores' => $higherEducationRows['scores'] ?? [],
+            'higher_education_improvements' => $higherEducationRows['improvements'] ?? [],
+            'higher_education_exam_attempts' => $higherEducationRows['attempts'] ?? [],
+            // Schema v56 — o histórico das classificações (só se acrescenta, nunca se reescreve).
+            'higher_education_score_events' => $higherEducationRows['events'] ?? [],
             // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],

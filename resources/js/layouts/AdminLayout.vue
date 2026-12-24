@@ -3,6 +3,7 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { Activity, ArrowLeft, Banknote, KeyRound, LifeBuoy, LogOut, Mail, ShieldCheck, Sparkles, UserPlus, Users } from '@lucide/vue';
 import { computed } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
+import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { dashboard } from '@/routes';
 
 const page = usePage();
@@ -32,6 +33,8 @@ const nav = computed(() => {
 const currentPath = computed(() => page.url.split('?')[0]);
 
 function logout(): void {
+    // A tarefa em espera do perfil (F1) não sobrevive à saída.
+    forgetProfileTasks();
     router.post('/logout');
 }
 </script>

@@ -7,6 +7,7 @@ use App\Models\AcademicCalendarExceptionType;
 use App\Models\AcademicPeriodKind;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\EducationLevel;
 use App\Models\Subject;
 use App\Services\AcademicYearService;
 use App\Services\Audit\AuditLog;
@@ -27,7 +28,7 @@ class AcademicYearController extends Controller
         Gate::authorize('viewAny', AcademicYear::class);
 
         return Inertia::render('academic-years/Index', [
-            'academicYears' => AcademicYear::withCount('periods')
+            'academicYears' => AcademicYear::where('education_level', EducationLevel::School)->withCount('periods')
                 ->orderByDesc('starts_on')
                 ->get()
                 ->map(fn (AcademicYear $year) => [
@@ -58,7 +59,8 @@ class AcademicYearController extends Controller
         // interrupções» vive só na página de edição, e o passo de criar um ano
         // voltou a ser o que era: a etiqueta, o estado, as datas e os períodos.
         return Inertia::render('academic-years/Create', [
-            'statuses' => $this->statusOptions(),
+            // Só os estados com que um ano pode nascer: rascunho ou ativo.
+            'statuses' => $this->statusOptions(AcademicYearRequest::CREATION_STATUSES),
             'periodKinds' => $this->periodKindOptions(),
             'suggestion' => $this->suggestion(),
         ]);
@@ -228,7 +230,7 @@ class AcademicYearController extends Controller
             'label' => "{$startYear}/{$endYear}",
             'starts_on' => "{$startYear}-09-01",
             'ends_on' => "{$endYear}-08-31",
-            'status' => AcademicYear::query()->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
+            'status' => AcademicYear::query()->where('education_level', EducationLevel::School)->exists() ? AcademicYearStatus::Draft->value : AcademicYearStatus::Active->value,
             'periods' => [
                 ['label' => '1.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 1, 'starts_on' => "{$startYear}-09-01", 'ends_on' => "{$endYear}-01-31"],
                 ['label' => '2.º Semestre', 'kind' => AcademicPeriodKind::Semester->value, 'sequence' => 2, 'starts_on' => "{$endYear}-02-01", 'ends_on' => "{$endYear}-08-31"],
@@ -251,13 +253,14 @@ class AcademicYearController extends Controller
     }
 
     /**
+     * @param  list<AcademicYearStatus>|null  $statuses  null: todos (edição e listagem).
      * @return list<array{value: string, label: string}>
      */
-    protected function statusOptions(): array
+    protected function statusOptions(?array $statuses = null): array
     {
         return array_map(
             fn (AcademicYearStatus $status) => ['value' => $status->value, 'label' => $status->label()],
-            AcademicYearStatus::cases(),
+            $statuses ?? AcademicYearStatus::cases(),
         );
     }
 
