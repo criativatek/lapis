@@ -30,13 +30,23 @@ final class StudentListClassifier
      * @param  list<EnrolledStudent>  $enrolledStudents  Já inscritos nesta unidade curricular.
      * @param  list<ExistingStudentRecord>  $existingRecords  Fichas da MESMA instituição (nunca de outras).
      * @param  array<int, RowDecision>  $decisions  Decisões do docente, por número de linha.
+     * @param  list<string>  $unavailableNumbers  Números de fichas que o docente não pode usar; sem nomes, de propósito.
      */
     public function classify(
         ParsedStudentList $list,
         array $enrolledStudents,
         array $existingRecords,
         array $decisions = [],
+        array $unavailableNumbers = [],
     ): ClassificationResult {
+        $unavailable = [];
+        foreach ($unavailableNumbers as $unavailableNumber) {
+            $key = $this->normalizer->numberKey($unavailableNumber);
+            if ($key !== '') {
+                $unavailable[$key] = true;
+            }
+        }
+
         $entries = $this->buildEntries($list);
         $enrolled = array_map(fn (EnrolledStudent $student): KnownStudent => $this->known(
             new RowMatch('enrolled', $student->reference, $student->name, $this->nullIfEmpty($student->number)),
@@ -48,7 +58,7 @@ final class StudentListClassifier
         $index = new ClassificationIndex($entries, $enrolled, $records, $this->normalizer);
         $rows = [];
         foreach ($entries as $entry) {
-            $rows[] = $this->classifyEntry($entry, $index, $decisions[$entry->lineNumber] ?? null);
+            $rows[] = $this->classifyEntry($entry, $index, $decisions[$entry->lineNumber] ?? null, isset($unavailable[$entry->numberKey]));
         }
         $rows = $this->hintAtHomonymRecords($this->oneLinePerRecord($rows), $index);
 
@@ -100,7 +110,7 @@ final class StudentListClassifier
         return new KnownStudent($match, $this->normalizer->nameKey($match->name), $this->normalizer->numberKey($match->number));
     }
 
-    private function classifyEntry(ListEntry $entry, ClassificationIndex $index, ?RowDecision $decision): ClassifiedRow
+    private function classifyEntry(ListEntry $entry, ClassificationIndex $index, ?RowDecision $decision, bool $numberIsAlsoUnavailable): ClassifiedRow
     {
         $number = $entry->number === '' ? null : $entry->number;
 
@@ -114,6 +124,10 @@ final class StudentListClassifier
             ? $this->classifyNumbered($entry, $index)
             : $this->classifyUnnumbered($entry, $index);
 
+        // De uma ficha que o docente não pode usar só se diz que existe.
+        if ($numberIsAlsoUnavailable && ! in_array($category, [RowCategory::AlreadyEnrolled, RowCategory::Repetition], true)) {
+            $warnings = [__('Existe outra ficha com o número :number.', ['number' => $entry->number]), ...$warnings];
+        }
         if ($match?->isRecord() === true && in_array($category, [RowCategory::AssociationPending, RowCategory::Conflict], true)) {
             $warnings = [...$this->sharedNumberWarnings($entry, $index, $category), ...$warnings];
         }
@@ -128,7 +142,7 @@ final class StudentListClassifier
             $related,
             $match,
             $warnings,
-            $category === RowCategory::AssociationPending && $this->isTheOnlyRecordWithThisNumber($entry, $index),
+            $category === RowCategory::AssociationPending && ! $numberIsAlsoUnavailable && $this->isTheOnlyRecordWithThisNumber($entry, $index),
         );
     }
 

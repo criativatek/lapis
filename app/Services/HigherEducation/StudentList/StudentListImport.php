@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Classes\StudentAlreadyEnrolled;
 use App\Services\StudentEnrollmentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -24,7 +25,8 @@ use InvalidArgumentException;
  *   classificação (linha, categoria, ação, ficha) com a da pré-visualização e,
  *   se diferirem, recusa sem gravar (StudentListImportStale).
  * - FICHAS EXISTENTES: só as de estudantes inscritos noutras unidades do superior,
- *   da mesma organização, lecionadas por quem importa, cujo ano letivo tenha o
+ *   da mesma organização, em que quem importa ESCREVE (titular ou coprofessor,
+ *   nunca só observador), cujo ano letivo tenha o
  *   MESMO nome de instituição (comparado sem acentos, maiúsculas nem espaços a
  *   mais). Nunca fichas da escola, nunca de outra instituição, e sem nome de
  *   instituição não há associação nenhuma.
@@ -146,43 +148,82 @@ final class StudentListImport
             }
         }
 
-        return $this->classifier->classify($parsed, $enrolled, $records, $typed);
+        // Das fichas que o docente só conhece como observador passa-se apenas o número: nem nome nem referência.
+        $unavailableNumbers = [];
+        foreach ($this->observedOnlyStudents($class, $teacher, $enrolledStudentIds) as $student) {
+            $unavailableNumbers[] = (string) $student->identity?->school_number;
+        }
+
+        return $this->classifier->classify($parsed, $enrolled, $records, $typed, $unavailableNumbers);
     }
 
     /**
-     * As fichas da MESMA instituição: estudantes inscritos noutras unidades do
-     * superior (da organização atual) lecionadas por `$teacher`.
+     * As fichas que se podem usar: estudantes inscritos (em qualquer estado) noutras
+     * unidades da MESMA instituição em que `$teacher` escreve. Ser observador não chega;
+     * o arquivo da unidade não conta (`writtenBy`, a competência de escrita).
      *
      * @return array<string, Student> indexado pelo ulid do estudante
      */
     private function recordStudents(SchoolClass $class, User $teacher): array
     {
-        $institution = $this->normalizer->nameKey($class->academicYear->institution_name);
-        if ($institution === '') {
-            return [];
+        $classIds = $this->institutionUnits($class)->writtenBy($teacher)->pluck('id')->all();
+
+        $students = [];
+        foreach ($this->studentsOf($classIds) as $student) {
+            $students[$student->ulid] = $student;
         }
 
-        $yearIds = AcademicYear::query()->forHigherEducation()->whereNotNull('institution_name')->get(['id', 'institution_name'])
+        return $students;
+    }
+
+    /**
+     * Os estudantes que `$teacher` só conhece por observar uma unidade da instituição: nunca se
+     * associam nem se nomeiam; servem para dizer que o número já existe.
+     *
+     * @param  list<int>  $enrolledStudentIds
+     * @return list<Student>
+     */
+    private function observedOnlyStudents(SchoolClass $class, User $teacher, array $enrolledStudentIds): array
+    {
+        $observed = $this->studentsOf($this->institutionUnits($class)->taughtBy($teacher)->pluck('id')->all());
+        $usable = $this->recordStudents($class, $teacher);
+
+        return array_values(array_filter(
+            $observed,
+            static fn (Student $student): bool => ! isset($usable[$student->ulid]) && ! in_array($student->id, $enrolledStudentIds, true),
+        ));
+    }
+
+    /**
+     * As outras unidades do superior da mesma instituição, sem olhar a quem as leciona.
+     *
+     * @return Builder<SchoolClass>
+     */
+    private function institutionUnits(SchoolClass $class): Builder
+    {
+        $institution = $this->normalizer->nameKey($class->academicYear->institution_name);
+        // Sem nome de instituição não há unidades a comparar (lista vazia).
+        $yearIds = $institution === '' ? [] : AcademicYear::query()->forHigherEducation()->whereNotNull('institution_name')->get(['id', 'institution_name'])
             ->filter(fn (AcademicYear $year): bool => $this->normalizer->nameKey($year->institution_name) === $institution)
             ->pluck('id')
             ->all();
-        if ($yearIds === []) {
-            return [];
-        }
 
-        $classIds = SchoolClass::query()->taughtBy($teacher)->whereIn('academic_year_id', $yearIds)->whereKeyNot($class->getKey())->pluck('id')->all();
+        return SchoolClass::query()->whereIn('academic_year_id', $yearIds)->whereKeyNot($class->getKey());
+    }
+
+    /**
+     * @param  array<int, mixed>  $classIds
+     * @return list<Student>
+     */
+    private function studentsOf(array $classIds): array
+    {
         if ($classIds === []) {
             return [];
         }
 
         $studentIds = Enrollment::query()->whereIn('class_id', $classIds)->distinct()->pluck('student_id')->all();
 
-        $students = [];
-        foreach (Student::query()->whereKey($studentIds)->with('identity')->get() as $student) {
-            $students[$student->ulid] = $student;
-        }
-
-        return $students;
+        return array_values(Student::query()->whereKey($studentIds)->with('identity')->get()->all());
     }
 
     /** @return array<string, mixed> */
