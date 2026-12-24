@@ -73,6 +73,25 @@ class ExcludedActivityReportTest extends TestCase
     }
 
     #[Test]
+    public function the_timeline_introduction_agrees_with_the_number_of_records(): void
+    {
+        $this->activity(self::INCLUDED, true);
+        $this->activity(self::EXCLUDED, false);
+
+        $this->assertStringStartsWith(
+            'Listagem cronológica de um registo',
+            $this->bodyOf($this->recordsReport(), 'records_timeline'),
+        );
+
+        $this->activity(self::UNSET, null);
+
+        $this->assertStringStartsWith(
+            'Listagem cronológica dos dois registos',
+            $this->bodyOf($this->recordsReport(), 'records_timeline'),
+        );
+    }
+
+    #[Test]
     public function the_class_report_counts_only_the_included_activity(): void
     {
         $this->activity(self::EXCLUDED, false);
