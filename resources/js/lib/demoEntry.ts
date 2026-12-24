@@ -17,11 +17,12 @@
  */
 
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
+import { sheet as demoSheet } from '@/routes/demo';
 
 const KEY_PREFIX = 'lapis.dashboard.demo-entry.v1';
 
-/** Onde a demonstração começa: a pauta da turma de exemplo. */
-export const DEMO_ENTRY_HREF = '/demonstracao/pauta';
+/** Onde a demonstração começa: a pauta da turma de exemplo (rota `demo.sheet`, pelo Wayfinder: renomear a rota não deixa a ligação a apontar para o vazio). */
+export const DEMO_ENTRY_HREF = demoSheet.url();
 
 export type DemoEntryPreference = {
     /** Escolheu «Explorar livremente»: os percursos não voltam ao topo do Painel. */

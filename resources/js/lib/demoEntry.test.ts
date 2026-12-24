@@ -1,10 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { demoAvailable, demoEntryKey, isNewAccount, readDemoEntry, startCta, writeDemoEntry } from './demoEntry';
+import { sheet as demoSheet } from '@/routes/demo';
+import { DEMO_ENTRY_HREF, demoAvailable, demoEntryKey, isNewAccount, readDemoEntry, startCta, writeDemoEntry } from './demoEntry';
 
 const profile = (completed: boolean) => ({ id: 'assessment_profile', tier: 'assess' as const, name: 'p', description: 'd', completed, can_act: false, is_next: false, cta: null });
 
 describe('demoEntry', () => {
     beforeEach(() => window.localStorage.clear());
+
+    it('a entrada é a rota demo.sheet (Wayfinder), a pauta da turma de exemplo', () => {
+        expect(DEMO_ENTRY_HREF).toBe(demoSheet.url());
+        expect(DEMO_ENTRY_HREF).toBe('/demonstracao/pauta');
+    });
 
     it('a chave é por pessoa e organização', () => {
         expect(demoEntryKey(7, 'org-a')).toBe('lapis.dashboard.demo-entry.v1:7:org-a');
