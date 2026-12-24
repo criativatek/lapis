@@ -25,6 +25,83 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.3] — 2026-12-24
+
+> **Total das ponderações e contraste dos erros de validação (#440).** Sem migrações. A regra de validação das
+> ponderações (100, com tolerância de 0,0001) não muda.
+
+### Corrigido
+- Ao tornar disponível um perfil cujas ponderações não somam 100, a mensagem dizia «Total atual: 8 %» quando o total
+  era 80 %. Acontecia quando a base de dados devolvia a soma sem casas decimais.
+- As mensagens de erro de validação passam a vermelho mais escuro no tema claro. O contraste no fundo de papel passa
+  de 4,49:1 para 6,05:1 (WCAG 2.2 AA). O tema escuro não muda.
+
+## [0.333.2] — 2026-12-24
+
+> **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
+> testes: nenhum comportamento da aplicação muda.
+
+### Alterado
+- `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
+  serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
+  operacional privado, fora do repositório.
+- Os comentários de código e os testes que citavam caminhos do servidor passam a usar descrições genéricas.
+
+## [0.333.1] — 2026-12-24
+
+> **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
+> comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
+
+### Alterado
+- **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
+  testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
+  obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
+- **PRs só de documentação:** são os PRs contra a main que só *modificam o conteúdo* de ficheiros `docs/**/*.md` já
+  existentes. Uma guarda confirma que nenhum código lê `docs/`: as ocorrências estão aprovadas pelo hash da linha.
+  Dispensam a suíte. Qualquer outro ficheiro, qualquer ficheiro novo, apagado ou renomeado, ou uma base que não seja
+  a main, leva à bateria completa.
+- **Main:** um push dispensa a bateria só com equivalência comprovada. São precisos o mesmo código, as mesmas
+  condições de execução (imagem do runner, PHP, Composer, Node, MySQL e a data em Lisboa) e uma execução anterior de
+  confiança do mesmo job, verde, cujo PR não alterou `.github/`. Em qualquer dúvida, corre tudo.
+- **Reversão sem código:** a variável de repositório `CI_OTIMIZACAO=off` volta a correr tudo por completo.
+  Detalhe em `docs/ci-progressiva.md`.
+
+## [0.333.0] — 2026-12-24
+
+> **Ensino Superior: as pautas passam a sair no Excel da exportação pessoal (#433).** Sem migrações, sem rotas novas
+> e sem mudança de permissões.
+
+### Acrescentado
+- **«Exportar os meus dados» → Excel:** uma folha por unidade curricular do Ensino Superior que o exportador leciona,
+  com a mesma pauta do Excel da unidade. O Resumo indica quantas unidades curriculares foram incluídas.
+- A folha sai **mesmo depois de o acesso ao módulo terminar** (expirado ou revogado). A área do Ensino Superior fecha,
+  mas a pauta legível continua exportável com os dados, como já acontecia com a cópia de segurança.
+- Sem texto livre: justificações e histórico não entram na folha.
+
+### Garantias verificadas por testes
+- A exportação é sempre da organização atual e só das turmas que o exportador leciona nessa organização. Não permite
+  recuperar dados de uma instituição a que o utilizador deixou de ter acesso, também quando tem área pessoal e
+  vínculos institucionais ao mesmo tempo.
+- O fim do acesso comercial ao módulo não é o fim das permissões institucionais. Quem continua a lecionar a unidade
+  curricular continua a exportar a pauta, e quem deixou de lecionar deixa de a exportar.
+
+### Oportunidade registada
+- Menos consultas por unidade curricular e sem decifrar textos que a folha não usa (só pesa com muitas UC).
+
+## [0.332.6] — 2026-12-24
+
+> **Elemento de avaliação sem perfil: o rascunho fica protegido até guardar (#418).** Só interface; sem migrações.
+
+### Corrigido
+- Ao sair para criar o perfil em falta, o que o professor escreveu fica guardado e é oferecido no regresso.
+- **Recuperar** um rascunho com texto já escrito no ecrã pede confirmação («Manter o que escrevi» ou «Recuperar e
+  substituir»). Com o formulário em branco, recupera sem perguntar.
+- A recuperação automática só acontece no regresso da tarefa em espera desta turma ou num recarregamento real da
+  mesma página; nos outros casos o rascunho é só oferecido.
+- Rascunhos sem data ou com mais de 24 horas são apagados. Depois de o rascunho ser esquecido, deixam de se gravar
+  rascunhos em segundo plano até haver um gesto do professor. O rascunho nunca é gravado na chave de outra turma.
+- O rascunho é guardado no navegador por utilizador e organização, e expira em 24 horas.
+
 ## [0.332.5] — 2026-12-24
 
 > **Leveza: estados vazios com o passo seguinte e erros com solução (#419).** Só interface; sem migrações.
