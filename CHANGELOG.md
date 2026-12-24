@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.2] — 2026-12-25
+
+> **Ensino Superior: importação de listas sem ciclos de conflito e com privacidade das UC só observadas (#446).** Sem
+> migrações. Integrada na main; não publicada. **A disponibilizar em produção juntamente com a 0.333.9 (#398)**, por
+> decisão do responsável.
+
+### Corrigido
+- Duas linhas da lista que apontam para a mesma ficha deixam de provocar um conflito repetido com uma mensagem falsa:
+  só uma pode usar a ficha e a outra escolhe entre «é o mesmo estudante da linha N» e «é outra pessoa: criar ficha
+  nova», sem nada pré-selecionado; a ficha nova é criada uma só vez.
+- Um número partilhado por várias fichas é assinalado na linha.
+
+### Privacidade
+- As fichas das UC em que o docente é apenas observador deixam de entrar na associação automática e nos avisos com
+  nome: a linha diz só «Existe outra ficha com o número N.». Nesse caso, criar uma ficha nova exige escolha explícita.
+
 ## [0.334.1] — 2026-12-24
 
 > **Integra na main a versão corretiva 0.334.0 (#447).** Sem migrações. A main passa a conter as versões 0.333.1 a
