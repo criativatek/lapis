@@ -25,6 +25,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.333.8] — 2026-12-24
+
+> **Só infraestrutura de CI: o grupo «serial» da bateria rápida volta a correr (#444).** Sem alterações à aplicação
+> nem migrações.
+
+### Corrigido
+- No job `ci-rapida` (rascunhos), os testes do grupo `serial` passam a correr diretamente com o PHPUnit. Sem
+  `--parallel`, o `artisan test` passava dois `--configuration` e o PHPUnit recusava-os («cannot be used more than
+  once», exit 1), o que fazia falhar o passo mesmo com os testes verdes. Quando a seleção não tem testes desse grupo,
+  o passo é omitido. Ensaio com testes do grupo: 8 testes, 16 asserções, verdes; bateria completa verde sobre
+  825daef8.
+
+## [0.333.7] — 2026-12-24
+
+> **Grelhas: a página de criar um elemento deixa de carregar as notas de todas as fontes de importação (#436).** Sem
+> migrações.
+
+### Alterado
+- Cada questão das fontes leva só a indicação de que tem nota. O texto lê-se a pedido ao importar, com a autorização
+  da página de criar; uma fonte fora de âmbito dá 404 uniforme. Antes, 10 fontes de 20 questões podiam pesar cerca
+  de 422 KB, e o peso crescia com o histórico do professor.
+- Recarregar ou sair da página enquanto as notas importadas estão a ser lidas já não guarda um rascunho sem
+  elas: fica o rascunho anterior, e o novo grava-se quando a leitura termina (com o aviso, se a leitura falhar).
+
 ## [0.333.6] — 2026-12-24
 
 > **Rascunho do elemento de avaliação: sem substituições silenciosas e aviso antes de mudar de organização (#442).**
