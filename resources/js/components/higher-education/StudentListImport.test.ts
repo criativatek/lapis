@@ -726,10 +726,12 @@ describe('StudentListImport', () => {
             expect(checked(wrapper, 3)).toEqual([
                 'É o mesmo estudante da linha 2: não inscrever outra vez',
             ]);
-            // A ficha existente continua disponível para a linha 3.
-            expect(wrapper.find('tr[data-line="3"]').text()).toContain(
-                'usar a ficha existente',
+            // A ficha existente continua disponível para a linha 3, sem se confundir com «a mesma da linha 2».
+            const third = wrapper.find('tr[data-line="3"]').text();
+            expect(third).toContain(
+                'É o estudante da ficha existente «Ana Fictícia»',
             );
+            expect(third).not.toContain('É a mesma pessoa');
             expect(
                 wrapper.find('[data-test="student-list-redecide"]').exists(),
             ).toBe(false);
@@ -782,7 +784,7 @@ describe('StudentListImport', () => {
                 await paste(wrapper);
 
                 await choose(wrapper, 3, 'mesmo estudante da linha 2');
-                await choose(wrapper, 4, 'usar a ficha existente');
+                await choose(wrapper, 4, 'da ficha existente');
 
                 const sent = JSON.parse(
                     fetchMock.mock.calls.at(-1)![1].body,
@@ -793,6 +795,7 @@ describe('StudentListImport', () => {
                     .text();
                 expect(reminder).toContain(why);
                 expect(reminder).toContain('a linha 3');
+                expect(reminder).toContain('Também é válido não decidir agora');
                 expect(checked(wrapper, 3)).toEqual([]);
             },
         );

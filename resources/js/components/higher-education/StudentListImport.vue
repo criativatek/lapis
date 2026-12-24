@@ -224,6 +224,14 @@ const redecideSentences = computed(() =>
         return [`${what} porque ${why}: decida de novo ${lineList(lines)}.`];
     }),
 );
+/** Numa linha que partilha a ficha com outras, «criar ficha nova» não é a única saída. */
+const mayLeaveUndecided = computed(() =>
+    droppedRows().some(
+        (row) =>
+            typeof row.same_record_as_line === 'number' &&
+            linesToRedecide.value.includes(row.line_number),
+    ),
+);
 /** As que deixaram de pedir decisão: é preciso dizer porque é que a escolha desapareceu. */
 const linesNoLongerDecidable = computed(() =>
     droppedRows()
@@ -759,9 +767,10 @@ function decisionOptions(
         ];
 
         if (row.may_use_record === true) {
+            // Nunca «a mesma pessoa» aqui: podia ler-se como «a mesma da outra linha».
             options.push({
                 value: 'associate',
-                label: 'É a mesma pessoa: usar a ficha existente',
+                label: `É o estudante da ficha existente «${row.match?.name ?? row.name}»`,
             });
         }
 
@@ -931,6 +940,10 @@ function columnExample(index: number): string {
                         data-test="student-list-redecide"
                     >
                         {{ redecideSentences.join(' ') }}
+                        <template v-if="mayLeaveUndecided">
+                            Também é válido não decidir agora: uma linha por
+                            decidir não é inscrita nem cria ficha.
+                        </template>
                     </span>
                     <span
                         v-if="linesNoLongerDecidable.length > 0"
