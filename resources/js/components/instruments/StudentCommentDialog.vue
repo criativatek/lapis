@@ -204,10 +204,10 @@ function save(value: string): void {
                 </DialogDescription>
             </DialogHeader>
             <p v-if="!ready && !loadFailed" class="text-sm text-muted-foreground" role="status" data-testid="student-comment-loading">
-                A carregar o comentário…
+                A carregar a observação…
             </p>
             <p v-else-if="loadFailed" class="text-sm text-destructive" role="alert" data-testid="student-comment-load-error">
-                Não foi possível ler o comentário. Tente de novo.
+                Não foi possível ler a observação. Tente de novo.
             </p>
             <Textarea
                 ref="textareaRef"

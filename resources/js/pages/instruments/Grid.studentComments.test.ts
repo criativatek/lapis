@@ -142,7 +142,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await triggers(wrapper)[0].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Não foi possível ler o comentário. Tente de novo.');
+        expect(document.body.textContent).toContain('Não foi possível ler a observação. Tente de novo.');
     });
 
     it('o editor abre com o texto lido e grava com a versão lida', async () => {
@@ -191,7 +191,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(document.body.querySelector('[data-testid="student-comment-load-error"]')!.textContent).toContain(
-            'Não foi possível ler o comentário. Tente de novo.',
+            'Não foi possível ler a observação. Tente de novo.',
         );
         expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(true);
 
@@ -222,11 +222,11 @@ describe('instruments/Grid — comentário por aluno', () => {
 
         // Com o rascunho local, o texto gravado é lido já ao montar, para o comparar.
         expect(fetchMock).toHaveBeenCalledTimes(1);
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
 
         resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Apanhado a copiar na Q2', lock_version: 2 }) });
         await flushPromises();
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário e rascunho por guardar');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação e rascunho por guardar');
 
         await triggers(wrapper)[0].trigger('click');
         await flushPromises();
@@ -243,7 +243,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         const wrapper = build();
         await flushPromises();
 
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
         window.sessionStorage.clear();
     });
 
@@ -552,7 +552,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await triggers(wrapper)[1].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Adicionar comentário (Alt+A numa célula da linha)');
+        expect(document.body.textContent).toContain('Adicionar observação (Alt+A numa célula da linha)');
         wrapper.unmount();
     });
 
