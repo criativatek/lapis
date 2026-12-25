@@ -154,12 +154,15 @@ function offenders(): string[] {
     return found;
 }
 
+/** Ler a árvore inteira demora alguns segundos com a bateria completa a correr ao lado. */
+const scanning = { timeout: 60_000 };
+
 describe('tratamento do professor em toda a aplicação (DT-16/D7)', () => {
-    it('nenhum texto dirigido ao professor usa formas de «tu» nem «você»', () => {
+    it('nenhum texto dirigido ao professor usa formas de «tu» nem «você»', scanning, () => {
         expect(offenders()).toEqual([]);
     });
 
-    it('percorre a árvore inteira, não uma amostra', () => {
+    it('percorre a árvore inteira, não uma amostra', scanning, () => {
         const counted = roots.flatMap(({ directory, extensions }) => files(directory, extensions));
 
         expect(counted.length).toBeGreaterThan(1000);

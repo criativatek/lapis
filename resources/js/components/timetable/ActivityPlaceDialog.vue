@@ -93,7 +93,7 @@ function submit(): void {
                     Basta escolher o novo dia e a nova hora. O que já aconteceu fica onde estava: a mudança vale a partir da data indicada.
                 </DialogDescription>
                 <DialogDescription v-else>
-                    É criada uma atividade igual noutro dia e hora, sem sessões, presenças nem outros registos.
+                    É criada uma atividade igual noutro dia e hora. Não leva sessões, presenças nem outros registos.
                 </DialogDescription>
             </DialogHeader>
 
