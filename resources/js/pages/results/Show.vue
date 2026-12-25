@@ -16,6 +16,8 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
 import { pct, TREND_SHAPE, trendArrow, trendClasses, trendTitle } from '@/lib/results';
@@ -55,6 +57,8 @@ type Level = { code: string; label: string; sequence: number; is_negative: boole
 type DomainValue = {
     domain_id: number;
     value: string | null;
+    /** Faltou a tudo neste domínio (D-6): só existe quando é verdade. */
+    full_absence?: FullAbsenceState;
     warning: boolean;
     coverage: Coverage;
     evolution: Evolution;
@@ -74,6 +78,8 @@ type Row = {
     /** A proposta guardada já não corresponde aos dados de hoje — «Usar proposta» seria recusada. */
     proposal_is_stale?: boolean;
     has_value: boolean;
+    /** Faltou a tudo no período (D-6): só existe quando é verdade. */
+    full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     coverage: Coverage;
     domains: DomainValue[];
@@ -509,7 +515,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                         >
                             <span :class="[TREND_SHAPE, trendClasses(domainValue(row, domain.id)?.evolution ?? null)]">
                                 <span :class="{ 'text-muted-foreground': domainValue(row, domain.id)?.value === null }">
-                                    {{ pct(domainValue(row, domain.id)?.value ?? null) }}
+                                    {{ withFullAbsence(domainValue(row, domain.id)?.full_absence, pct(domainValue(row, domain.id)?.value ?? null)) }}
                                 </span>
                                 <span class="text-xs">{{ trendArrow(domainValue(row, domain.id)?.evolution ?? null) }}</span>
                             </span>
@@ -524,7 +530,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                         </td>
                         <td class="px-2 py-2 text-right tabular-nums" :title="trendTitle(row.evolution, row.accumulated)">
                             <span :class="[TREND_SHAPE, 'font-semibold', trendClasses(row.evolution)]">
-                                <span :class="{ 'text-muted-foreground': !row.has_value }">{{ pct(row.overall) }}</span>
+                                <span :class="{ 'text-muted-foreground': !row.has_value }">{{ withFullAbsence(row.full_absence, pct(row.overall)) }}</span>
                                 <span class="text-xs font-normal">{{ trendArrow(row.evolution) }}</span>
                             </span>
                             <CoverageWarning

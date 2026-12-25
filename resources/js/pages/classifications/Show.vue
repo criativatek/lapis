@@ -13,6 +13,8 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { ACCUMULATED, ACCUMULATED_EXPLANATION, ACCUMULATED_LONG } from '@/lib/readings';
 import type { RectificationReasonOption, RectificationScale, RectificationState } from '@/lib/rectification';
 import { pct } from '@/lib/results';
@@ -63,6 +65,8 @@ type Row = {
     photo_url: string | null;
     class_number: number | null;
     weighted_average: string | null;
+    /** Faltou a tudo (D-6), no âmbito lido: só existe quando é verdade. */
+    full_absence?: FullAbsenceState;
     self_assessment: SelfAssessment;
     classification: Classification | null;
 };
@@ -479,7 +483,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                     <span v-else class="text-xs text-muted-foreground">Sem proposta</span>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums">
-                                    <span :class="{ 'text-muted-foreground': row.weighted_average === null }">{{ pct(row.weighted_average) }}</span>
+                                    <span :class="{ 'text-muted-foreground': row.weighted_average === null }">{{ withFullAbsence(row.full_absence, pct(row.weighted_average)) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums">
                                     <!-- A proposta está SEMPRE escrita a lápis. É a
