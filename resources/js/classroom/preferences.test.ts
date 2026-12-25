@@ -120,6 +120,14 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
                 return { ok: true, data: { item } };
             }
 
+            if (
+                payload.kind === 'activity' &&
+                [...items.values()].filter((item) => item.kind === 'activity')
+                    .length >= 50
+            ) {
+                return { ok: false, status: 422, data: { message: 'Limite.' } };
+            }
+
             const existing = [...items.values()].find(
                 (item) =>
                     item.kind === payload.kind &&
@@ -1382,6 +1390,87 @@ describe('apagar com «Anular»', () => {
         ]);
         await vi.advanceTimersByTimeAsync(9000);
         expect(server.calls).toEqual([]);
+        vi.useRealTimers();
+    });
+
+    it('sem ligação: editar, «Eliminar» e «Anular» depois de a fila correr — a edição volta à fila e chega ao servidor', async () => {
+        vi.useFakeTimers();
+
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'A1',
+            nome: 'V1',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await vi.runAllTimersAsync();
+        const id = store.state.minhas[0].id;
+
+        server.goOffline();
+        store.saveActivity({ id, nome: 'V2', dur: 5, instr: '', amb: 'pref' });
+        await vi.advanceTimersByTimeAsync(0);
+        const undo = store.removeActivityWithUndo(id);
+
+        // A ligação volta e a fila corre (sem o item, que saiu da página).
+        server.goOffline(false);
+        await store.retrySync();
+        undo();
+        await vi.runAllTimersAsync();
+        await store.settled();
+
+        expect(server.items.get(id)!.title).toBe('V2');
+        expect(store.pendingSync).toBe(0);
+        vi.useRealTimers();
+    });
+
+    it('no limite de 50, apagar e acrescentar dentro dos 8 s não dá 422: o apagar vai primeiro', async () => {
+        vi.useFakeTimers();
+
+        const server = fakeServer();
+        const notify = vi.fn();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+            notify,
+        });
+
+        for (let index = 0; index < 50; index++) {
+            store.saveActivity({
+                id: `A${index}`,
+                nome: `Atividade ${index}`,
+                dur: 5,
+                instr: '',
+                amb: 'pref',
+            });
+        }
+
+        await vi.runAllTimersAsync();
+        store.removeActivityWithUndo(store.state.minhas[0].id);
+        expect(
+            store.saveActivity({
+                id: 'NEW',
+                nome: 'Nova',
+                dur: 5,
+                instr: '',
+                amb: 'pref',
+            }),
+        ).toBe(true);
+        await vi.runAllTimersAsync();
+        await store.settled();
+
+        expect(notify).not.toHaveBeenCalled();
+        expect(
+            [...server.items.values()].some((item) => item.title === 'Nova'),
+        ).toBe(true);
+        expect(
+            [...server.items.values()].filter(
+                (item) => item.kind === 'activity',
+            ),
+        ).toHaveLength(50);
         vi.useRealTimers();
     });
 

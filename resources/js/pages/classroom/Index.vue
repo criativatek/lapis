@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Settings2 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { toast } from 'vue-sonner';
 import type { ClassroomAccount } from '@/classroom/account';
 import type { ClassroomContext } from '@/classroom/activities';
@@ -164,7 +171,7 @@ function conflictText(item: {
     ambient?: string | null;
 }): string {
     if (conflict.value?.kind === 'closing') {
-        return item.body || '(vazia)';
+        return item.body || 'Sem mensagem.';
     }
 
     return [
@@ -176,6 +183,27 @@ function conflictText(item: {
         .filter(Boolean)
         .join(' · ');
 }
+
+// «Neste aparelho» mostra sempre o texto ATUAL desta página (é esse que a
+// escolha grava), não o do momento do conflito.
+const conflictMine = computed(() => {
+    if (conflict.value?.kind === 'closing') {
+        return {
+            title: null,
+            body: state.prefs.agradecimentoProprio.trim() || null,
+        };
+    }
+
+    return {
+        title: state.leitura.nome,
+        body: state.leitura.eyebrow || null,
+        duration_minutes: state.leitura.dur,
+        ambient: state.leitura.amb,
+    };
+});
+const conflictMineEmpty = computed(
+    () => conflict.value?.kind === 'closing' && !conflictMine.value.body,
+);
 
 function resolveConflict(choice: 'mine' | 'theirs'): void {
     if (conflict.value) {
@@ -554,8 +582,13 @@ function editActivity(activity: MyActivity): void {
     document.getElementById('classroom-activity-name')?.focus();
 }
 
-// Apagar é um toque, com «Anular» durante alguns segundos (como o «Desfazer»
-// dos registos): só depois o pedido vai ao servidor.
+// Apagar é um toque, com «Anular» durante 8 s (como o «Desfazer» dos
+// registos), junto à lista e ao alcance do teclado: só depois o pedido vai ao
+// servidor.
+const removedActivity = ref<{ undo: () => void } | null>(null);
+const undoActivityButton = ref<HTMLButtonElement | null>(null);
+let removedActivityTimer: ReturnType<typeof setTimeout> | null = null;
+
 function removeActivity(id: string): void {
     const undo = store.removeActivityWithUndo(id);
 
@@ -563,10 +596,26 @@ function removeActivity(id: string): void {
         resetActivityForm();
     }
 
-    toast.success('Atividade apagada.', {
-        duration: 8000,
-        action: { label: 'Anular', onClick: () => undo() },
-    });
+    if (removedActivityTimer) {
+        clearTimeout(removedActivityTimer);
+    }
+
+    removedActivity.value = { undo };
+    removedActivityTimer = setTimeout(
+        () => (removedActivity.value = null),
+        8000,
+    );
+    void nextTick(() => undoActivityButton.value?.focus());
+}
+
+function undoActivity(): void {
+    removedActivity.value?.undo();
+    removedActivity.value = null;
+
+    if (removedActivityTimer) {
+        clearTimeout(removedActivityTimer);
+        removedActivityTimer = null;
+    }
 }
 
 function focusActivityForm(): void {
@@ -1107,6 +1156,23 @@ function previewAmbient(ambient: string): void {
                 </div>
             </form>
 
+            <p
+                v-if="removedActivity"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1 text-sm"
+                role="status"
+                data-test="classroom-activity-removed"
+            >
+                <span>Atividade apagada.</span>
+                <button
+                    ref="undoActivityButton"
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                    data-test="classroom-activity-undo"
+                    @click="undoActivity"
+                >
+                    Anular
+                </button>
+            </p>
             <div v-if="state.minhas.length" class="space-y-2">
                 <Button
                     variant="ghost"
@@ -1415,7 +1481,11 @@ function previewAmbient(ambient: string): void {
                 <div class="rounded-md border p-3">
                     <dt class="font-semibold">Neste aparelho</dt>
                     <dd data-test="classroom-conflict-mine">
-                        {{ conflictText(conflict.mine) }}
+                        {{
+                            conflictMineEmpty
+                                ? 'Sem mensagem neste aparelho.'
+                                : conflictText(conflictMine)
+                        }}
                     </dd>
                 </div>
                 <div class="rounded-md border p-3">
@@ -1437,7 +1507,11 @@ function previewAmbient(ambient: string): void {
                     data-test="classroom-conflict-mine-keep"
                     @click="resolveConflict('mine')"
                 >
-                    Ficar com a deste aparelho
+                    {{
+                        conflictMineEmpty
+                            ? 'Apagar a mensagem nos dois aparelhos'
+                            : 'Ficar com a deste aparelho'
+                    }}
                 </Button>
             </DialogFooter>
         </DialogScrollContent>

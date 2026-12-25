@@ -561,6 +561,8 @@ type TrackedItem = {
     lastPayload?: ClassroomItemPayload;
     /** O que se enviou e ainda não teve resposta, em forma comparável. */
     unacked?: Set<string>;
+    /** Uma gravação que ficou por fazer porque o item saiu da página (apagar). */
+    dropped?: boolean;
 };
 
 /** A leitura ou a mensagem final com duas versões: a desta página e a do servidor. */
@@ -1134,6 +1136,9 @@ export function createClassroomStore(
             }
 
             if (!payload) {
+                // Fica registado: se o «Anular» o devolver, esta gravação refaz-se.
+                entry.dropped = true;
+
                 // Apagado entretanto: se a criação pode ter chegado ao servidor,
                 // aprende-se o ulid para o «Eliminar» que vem a seguir o apagar lá.
                 const learned = await learnUlid(id, entry);
@@ -1384,6 +1389,86 @@ export function createClassroomStore(
         });
     }
 
+    // ── Apagar com «Anular» ──
+    type PendingRemoval = {
+        kind: 'activity' | 'phrase';
+        fire: () => void;
+        timer: ReturnType<typeof setTimeout>;
+    };
+    const pendingRemovals = new Map<string, PendingRemoval>();
+
+    function schedulePendingRemoval(
+        kind: 'activity' | 'phrase',
+        id: string,
+        delayMs: number,
+        fire: () => void,
+        restore: () => void,
+    ): () => void {
+        const removal: PendingRemoval = {
+            kind,
+            fire,
+            timer: setTimeout(() => {
+                pendingRemovals.delete(id);
+                fire();
+            }, delayMs),
+        };
+
+        pendingRemovals.set(id, removal);
+
+        return () => {
+            const waiting = pendingRemovals.get(id) === removal;
+
+            clearTimeout(removal.timer);
+            pendingRemovals.delete(id);
+            restore();
+
+            // Já tinha ido ao servidor (o limite obrigou): volta como item novo.
+            if (!waiting) {
+                tracked.delete(resolve(id));
+            }
+        };
+    }
+
+    /**
+     * No limite (50 atividades, 200 frases), um apagar ainda à espera do «Anular»
+     * conta no servidor: antes de acrescentar, vai já (senão o servidor recusa).
+     */
+    function flushPendingRemovals(kind: 'activity' | 'phrase'): void {
+        for (const [id, removal] of [...pendingRemovals.entries()]) {
+            if (removal.kind === kind) {
+                clearTimeout(removal.timer);
+                pendingRemovals.delete(id);
+                removal.fire();
+            }
+        }
+    }
+
+    /**
+     * Depois do «Anular»: o item volta à fila de gravação se tinha uma gravação
+     * por fazer (sem ligação, a fila correu sem ele) ou se nunca chegou ao
+     * servidor. Sem nada pendente, não se faz pedido nenhum.
+     */
+    function resyncIfNeeded(
+        id: string,
+        payloadOf: () => ClassroomItemPayload | null,
+    ): void {
+        const entry = tracked.get(resolve(id));
+
+        if (!entry || !entry.ulid || entry.dropped) {
+            if (entry) {
+                entry.dropped = false;
+            }
+
+            syncItem(resolve(id), payloadOf);
+        }
+    }
+
+    function pendingCount(kind: 'activity' | 'phrase'): number {
+        return [...pendingRemovals.values()].filter(
+            (removal) => removal.kind === kind,
+        ).length;
+    }
+
     // ── A atividade em curso (só a referência, sem texto, no separador) ──
     const sessionStorageTarget = () =>
         resolveStorage('session', options.session);
@@ -1520,6 +1605,14 @@ export function createClassroomStore(
                 return false;
             }
 
+            if (
+                patch.proprias &&
+                patch.proprias.length > state.frases.proprias.length &&
+                patch.proprias.length + pendingCount('phrase') > MAX_OWN_PHRASES
+            ) {
+                flushPendingRemovals('phrase');
+            }
+
             const before = state.frases;
             const next = { ...state.frases, ...patch };
 
@@ -1585,6 +1678,14 @@ export function createClassroomStore(
                 return false;
             }
 
+            if (
+                index < 0 &&
+                state.minhas.length + pendingCount('activity') >=
+                    MAX_MY_ACTIVITIES
+            ) {
+                flushPendingRemovals('activity');
+            }
+
             const next = [...state.minhas];
 
             if (index >= 0) {
@@ -1609,8 +1710,10 @@ export function createClassroomStore(
         },
         /**
          * Apagar com «Anular»: sai já da lista, mas o pedido ao servidor só vai
-         * ao fim de `delayMs`. Devolve a função que o anula (volta ao mesmo
-         * lugar, sem pedido nenhum). Se a página fechar antes, nada se apaga.
+         * ao fim de `delayMs`. Devolve a função que o anula: volta ao mesmo
+         * lugar e entra outra vez na fila de gravação (o que tinha ficado por
+         * guardar antes de apagar não se perde). Se a página fechar antes, nada
+         * se apaga.
          */
         removeActivityWithUndo(input: string, delayMs = 8000): () => void {
             const id = resolve(input);
@@ -1623,18 +1726,22 @@ export function createClassroomStore(
 
             state.minhas = state.minhas.filter((item) => item.id !== id);
 
-            const timer = setTimeout(() => deleteItem(id), delayMs);
+            return schedulePendingRemoval(
+                'activity',
+                id,
+                delayMs,
+                () => deleteItem(id),
+                () => {
+                    if (!state.minhas.some((item) => item.id === resolve(id))) {
+                        const next = [...state.minhas];
 
-            return () => {
-                clearTimeout(timer);
+                        next.splice(Math.min(index, next.length), 0, removed);
+                        state.minhas = next;
+                    }
 
-                if (!state.minhas.some((item) => item.id === resolve(id))) {
-                    const next = [...state.minhas];
-
-                    next.splice(Math.min(index, next.length), 0, removed);
-                    state.minhas = next;
-                }
-            };
+                    resyncIfNeeded(id, activityPayload(resolve(id)));
+                },
+            );
         },
         /** O mesmo para uma frase própria (e as favoritas que a tinham). */
         removePhraseWithUndo(input: string, delayMs = 8000): () => void {
@@ -1657,7 +1764,7 @@ export function createClassroomStore(
                 proprias: before.proprias.filter((phrase) => phrase.id !== id),
             };
 
-            const timer = setTimeout(() => {
+            const fire = () => {
                 const current = state.frases;
 
                 state.frases = {
@@ -1671,11 +1778,9 @@ export function createClassroomStore(
                 }
 
                 deleteItem(id);
-            }, delayMs);
+            };
 
-            return () => {
-                clearTimeout(timer);
-
+            return schedulePendingRemoval('phrase', id, delayMs, fire, () => {
                 if (
                     !state.frases.proprias.some(
                         (phrase) => phrase.id === resolve(id),
@@ -1686,7 +1791,9 @@ export function createClassroomStore(
                     next.splice(Math.min(index, next.length), 0, removed);
                     state.frases = { ...state.frases, proprias: next };
                 }
-            };
+
+                resyncIfNeeded(id, phrasePayload(resolve(id)));
+            });
         },
         /** Volta a tentar o que ficou por guardar (a ligação voltou). */
         retrySync(): Promise<void> {

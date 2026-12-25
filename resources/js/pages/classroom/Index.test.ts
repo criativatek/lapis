@@ -1101,3 +1101,185 @@ describe('classroom/Index — diferença por resolver: neutra até ao gesto', ()
         wrapper.unmount();
     });
 });
+
+describe('classroom/Index — revisão de 2763cc2c', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('a escolha mostra o texto ATUAL: mensagem esvaziada → «Sem mensagem neste aparelho» e o botão diz que apaga', async () => {
+        const theirs = {
+            ulid: '01CLOSE',
+            kind: 'closing',
+            title: null,
+            body: 'Mensagem do outro aparelho',
+            duration_minutes: null,
+            ambient: null,
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-current' },
+            attachTo: document.body,
+        });
+        const store = (
+            wrapper.vm as unknown as {
+                $: {
+                    setupState: {
+                        store: { updatePrefs: (patch: object) => void };
+                    };
+                };
+            }
+        ).$.setupState.store;
+
+        await flush();
+        store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+        store.updatePrefs({ agradecimentoProprio: '' });
+        await flush();
+
+        await wrapper
+            .find('[data-test="classroom-conflict-open"]')
+            .trigger('click');
+        await flush();
+
+        expect(
+            document.querySelector('[data-test="classroom-conflict-mine"]')
+                ?.textContent,
+        ).toContain('Sem mensagem neste aparelho.');
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]')
+                ?.textContent,
+        ).not.toContain('Daqui');
+        expect(
+            document.querySelector('[data-test="classroom-conflict-mine-keep"]')
+                ?.textContent,
+        ).toContain('Apagar a mensagem nos dois aparelhos');
+        wrapper.unmount();
+    });
+
+    it('«Anular» de uma atividade fica junto à lista e recebe o foco', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-undo-activity',
+                account: {
+                    preferences: null,
+                    revision: 0,
+                    items: [
+                        {
+                            ulid: '01ACT',
+                            kind: 'activity' as const,
+                            title: 'Pares',
+                            body: null,
+                            duration_minutes: 5,
+                            ambient: null,
+                            position: 0,
+                            revision: 1,
+                        },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-my-activities-toggle"]')
+            .trigger('click');
+        await wrapper
+            .find('[data-test="classroom-activity-remove"]')
+            .trigger('click');
+        await flush();
+
+        const undo = wrapper.find('[data-test="classroom-activity-undo"]');
+
+        expect(undo.exists()).toBe(true);
+        expect(document.activeElement).toBe(undo.element);
+        await undo.trigger('click');
+        await flush();
+        expect(wrapper.text()).toContain('Pares');
+        expect(
+            wrapper.find('[data-test="classroom-activity-undo"]').exists(),
+        ).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('«Anular» de uma frase fica DENTRO das Preferências, ao alcance do teclado, e devolve-a', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-undo-phrase',
+                account: {
+                    preferences: null,
+                    revision: 0,
+                    items: [
+                        {
+                            ulid: '01PH',
+                            kind: 'phrase' as const,
+                            title: 'leitura',
+                            body: 'Ler é viajar.',
+                            duration_minutes: null,
+                            ambient: null,
+                            position: 0,
+                            revision: 1,
+                        },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const tab = dialog.querySelector(
+            '#pref-phrase-tab',
+        ) as HTMLSelectElement;
+
+        tab.value = 'proprias';
+        tab.dispatchEvent(new Event('change'));
+        await flush();
+        const remove = [...dialog.querySelectorAll('button')].find(
+            (button) => button.textContent?.trim() === 'Apagar',
+        );
+
+        remove?.click();
+        await flush();
+
+        const undo = dialog.querySelector(
+            '[data-test="pref-phrase-undo"]',
+        ) as HTMLButtonElement;
+
+        expect(undo).not.toBeNull();
+        expect(dialog.contains(undo)).toBe(true);
+        expect(document.activeElement).toBe(undo);
+        expect(dialog.textContent).not.toContain('Ler é viajar.');
+
+        undo.click();
+        await flush();
+        expect(dialog.textContent).toContain('Ler é viajar.');
+        wrapper.unmount();
+    });
+});

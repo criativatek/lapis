@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Play, Star } from '@lucide/vue';
-import { computed, ref, useId } from 'vue';
-import { toast } from 'vue-sonner';
+import { computed, nextTick, ref, useId } from 'vue';
 import { QUICK_DURATIONS } from '@/classroom/activities';
 import {
     ambientBackground,
@@ -181,14 +180,34 @@ function addPhrase(): void {
     phraseTab.value = 'proprias';
 }
 
-// Apagar uma frase própria é um toque, com «Anular» durante alguns segundos.
+// Apagar uma frase própria é um toque, com «Anular» durante 8 s — aqui dentro,
+// junto à lista (um aviso fora do diálogo não se alcançava: o primeiro clique
+// só fechava o diálogo, e o teclado não chegava lá).
+const removedPhrase = ref<{ undo: () => void } | null>(null);
+const undoPhraseButton = ref<HTMLButtonElement | null>(null);
+let removedPhraseTimer: ReturnType<typeof setTimeout> | null = null;
+
 function removePhrase(id: string): void {
     const undo = props.store.removePhraseWithUndo(id);
 
-    toast.success('Frase apagada.', {
-        duration: 8000,
-        action: { label: 'Anular', onClick: () => undo() },
-    });
+    if (removedPhraseTimer) {
+        clearTimeout(removedPhraseTimer);
+    }
+
+    removedPhrase.value = { undo };
+    removedPhraseTimer = setTimeout(() => (removedPhrase.value = null), 8000);
+    // O botão «Apagar» desapareceu com a frase: o foco vai para «Anular».
+    void nextTick(() => undoPhraseButton.value?.focus());
+}
+
+function undoPhrase(): void {
+    removedPhrase.value?.undo();
+    removedPhrase.value = null;
+
+    if (removedPhraseTimer) {
+        clearTimeout(removedPhraseTimer);
+        removedPhraseTimer = null;
+    }
 }
 </script>
 
@@ -750,6 +769,23 @@ function removePhrase(id: string): void {
                     />
                 </div>
             </div>
+            <p
+                v-if="removedPhrase"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1 text-sm"
+                role="status"
+                data-test="pref-phrase-removed"
+            >
+                <span>Frase apagada.</span>
+                <button
+                    ref="undoPhraseButton"
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                    data-test="pref-phrase-undo"
+                    @click="undoPhrase"
+                >
+                    Anular
+                </button>
+            </p>
             <ul
                 class="max-h-80 divide-y overflow-y-auto rounded-md border"
                 data-test="pref-phrase-list"
