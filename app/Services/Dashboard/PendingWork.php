@@ -90,6 +90,35 @@ final class PendingWork
     }
 
     /**
+     * Só o trabalho letivo (sumários, correções, classificações), sem os alertas
+     * de registos nem as revisões de medidas, que dizem respeito a alunos
+     * concretos: é o que a ficha da turma mostra, com o contexto de uma turma.
+     *
+     * @return array{summaries: array<string, mixed>, classifications: list<array<string, mixed>>, corrections: array<string, mixed>, oldest_missing: CarbonImmutable|null}
+     */
+    public function teachingWork(DashboardContext $context): array
+    {
+        $perClass = [];
+        $oldestMissing = [];
+
+        foreach ($context->writableClassIds() as $classId) {
+            $perClass[$classId] = [
+                'summaries_missing' => 0,
+                'classifications_proposed' => 0,
+                'classifications_confirmed' => 0,
+                'corrections' => 0,
+            ];
+        }
+
+        return [
+            'summaries' => $this->summaries($context, $perClass, $oldestMissing),
+            'classifications' => $this->classifications($context, $perClass),
+            'corrections' => $this->corrections($context, $perClass),
+            'oldest_missing' => array_values($oldestMissing)[0] ?? null,
+        ];
+    }
+
+    /**
      * @param  array<int, array<string, int>>  $perClass
      * @param  array<int, CarbonImmutable>  $oldestByClass  preenchido: a aula mais antiga sem sumário, por turma
      * @return array<string, mixed>

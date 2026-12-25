@@ -29,14 +29,19 @@ const props = defineProps<{
     subjects: Option[];
     scales: Option[];
     defaultScaleId?: number | null;
+    /** A turma a partir da qual se abriu o formulário: traz a disciplina dela. */
+    classContext?: { class_label: string; subject_id: number } | null;
     helpArticles?: HelpArticle[];
 }>();
 
 // Mesmo padrão de «Nova turma»: o ano do contexto e, havendo uma só, a única
-// disciplina (e o único ano). Nunca uma obrigação — mudam-se à vontade.
+// disciplina (e o único ano). Aberto a partir de uma turma, a disciplina é a da
+// turma. Nunca uma obrigação — mudam-se à vontade.
 const contextYear = (usePage().props.workContext as { academicYear?: string | null } | undefined)?.academicYear;
 const defaultYearId = (props.academicYears.find((year) => year.label === contextYear) ?? (props.academicYears.length === 1 ? props.academicYears[0] : undefined))?.id ?? null;
-const defaultSubjectId = props.subjects.length === 1 ? props.subjects[0].id : null;
+const classSubject = props.subjects.find((subject) => subject.id === props.classContext?.subject_id);
+const defaultSubjectId = classSubject?.id ?? (props.subjects.length === 1 ? props.subjects[0].id : null);
+const subjectHint = classSubject ? `Preenchida a partir da turma ${props.classContext?.class_label}. Pode ser alterada.` : null;
 </script>
 
 <template>
@@ -55,6 +60,7 @@ const defaultSubjectId = props.subjects.length === 1 ? props.subjects[0].id : nu
             :default-scale-id="defaultScaleId"
             :default-academic-year-id="defaultYearId"
             :default-subject-id="defaultSubjectId"
+            :subject-hint="subjectHint"
             submit-url="/assessment-profiles"
             method="post"
         />

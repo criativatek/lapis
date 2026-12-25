@@ -108,7 +108,8 @@ class DescribeProfileRequirement
             'can_manage_profiles' => $canManageProfiles,
             'associate_url' => "/classes/{$class->ulid}/profile",
             'profiles_url' => '/assessment-profiles',
-            'create_profile_url' => '/assessment-profiles/create',
+            // Leva a turma consigo, para o formulário abrir com a disciplina dela.
+            'create_profile_url' => "/assessment-profiles/create?class={$class->ulid}",
             'return_url' => $returnUrl,
             'profiles' => $profiles,
             'sole_profile' => count($profiles) === 1 ? $profiles[0] : null,

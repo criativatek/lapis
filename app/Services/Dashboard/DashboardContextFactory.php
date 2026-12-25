@@ -47,7 +47,7 @@ final class DashboardContextFactory
      * e não é do ano (acontecimentos do calendário do professor, sessões das
      * outras atividades) fica como era, para não esconder o dia real.
      */
-    public function for(User $teacher, ?CarbonImmutable $now = null, ?AcademicYear $academicYear = null): DashboardContext
+    public function for(User $teacher, ?CarbonImmutable $now = null, ?AcademicYear $academicYear = null, ?SchoolClass $onlyClass = null): DashboardContext
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(DashboardContext::TIMEZONE);
 
@@ -63,6 +63,8 @@ final class DashboardContextFactory
                 ->where('academic_year_id', $academicYear->getKey())
                 ->taughtBy($teacher)
                 ->notArchived()
+                // A ficha da turma («Agora nesta turma») pede o mesmo contexto, só com ela.
+                ->when($onlyClass, fn ($query) => $query->whereKey($onlyClass?->getKey()))
                 // Na mesma consulta: o papel dele em cada turma (subconsulta de uma linha, sem consulta
                 // por turma) e as turmas onde escreve (as outras só se consultam).
                 ->select('classes.*')
