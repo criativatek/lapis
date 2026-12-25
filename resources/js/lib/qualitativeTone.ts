@@ -20,8 +20,10 @@ export type ToneableScaleBand = {
 export type QualitativeTone = 'green' | 'blue' | 'amber' | 'red' | 'violet' | 'neutral';
 
 /**
- * is_negative alone settles "failing" — always red, regardless of how many
- * failing bands a scale has or how they'd otherwise rank. Among the
+ * is_negative alone settles "failing" — always neutral ink, never red (D6,
+ * DT-14: red does not classify a student; it is for errors and destructive
+ * actions), regardless of how many failing bands a scale has. The band's own
+ * label says what it is. Among the
  * non-negative bands of the SAME scale, relative sequence position splits
  * them into up to three tiers (amber the lowest passing, blue the middle,
  * green the highest), so a 3-level "Suficiente/Bom/Muito Bom" scale maps
@@ -33,7 +35,7 @@ export type QualitativeTone = 'green' | 'blue' | 'amber' | 'red' | 'violet' | 'n
  */
 export function qualitativeToneFor(band: ToneableScaleBand, allBandsInScale: ToneableScaleBand[]): QualitativeTone {
     if (band.is_negative) {
-        return 'red';
+        return 'neutral';
     }
 
     const passingBands = allBandsInScale

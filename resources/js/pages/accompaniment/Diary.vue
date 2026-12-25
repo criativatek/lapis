@@ -129,7 +129,7 @@ const nothingToRegister = computed(
         <EmptyState
             v-if="nothingToRegister && history.length === 0"
             title="Ainda não há sessões de apoio para registar."
-            description="As sessões nascem dos apoios do horário. Cria um em «Horários e apoios»."
+            description="As sessões nascem dos apoios do horário, que se criam em «Horários e apoios»."
             :icon="NotebookPen"
         >
             <template #action>

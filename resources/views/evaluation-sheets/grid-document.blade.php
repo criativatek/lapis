@@ -10,7 +10,7 @@
 
     THE COLUMNS WERE ALREADY CUT INTO BLOCKS by EvaluationSheetGrid, because dompdf
     does not paginate horizontally: a column past the right margin is not carried
-    to the next page, it is lost. Each block is a table of its own, with «Nº» and
+    to the next page, it is lost. Each block is a table of its own, with «N.º» and
     «Nome» repeated, and every block after the first starts a new page. Each column
     is drawn with the width the planner used (EvaluationSheetGrid::columnWidth), so
     a block that fits in the plan fits on the sheet.
@@ -279,7 +279,7 @@
                         @endforeach
                     </tr>
                     <tr>
-                        <th class="left" style="width: {{ $numberWidth }};">{{ __('Nº') }}</th>
+                        <th class="left" style="width: {{ $numberWidth }};">{{ __('N.º') }}</th>
                         <th class="left" style="width: {{ $nameWidth }};">{{ __('Nome') }}</th>
                         @foreach ($block['columns'] as $column)
                             <th style="width: {{ $widthOf($column) }};">{{ $column['label'] }}</th>

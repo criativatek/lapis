@@ -318,7 +318,7 @@ const contrastSentence = computed(() =>
                             <p class="mt-2 text-xs">{{ contrastSentence }}</p>
                             <p
                                 v-if="breakdown.total.coverage_warning"
-                                class="mt-2 flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-500"
+                                class="mt-2 flex items-start gap-1.5 text-xs text-sky-800 dark:text-sky-300"
                             >
                                 <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
                                 <span>Cobertura parcial — este valor assenta apenas em parte dos elementos aplicáveis.</span>
@@ -530,7 +530,7 @@ const contrastSentence = computed(() =>
                                             {{ item.reason_label }}
                                             <CircleAlert
                                                 v-if="item.raises_coverage_warning"
-                                                class="ml-0.5 inline size-3 text-amber-500"
+                                                class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400"
                                                 aria-label="Este é o motivo do aviso de cobertura parcial."
                                             />
                                         </td>

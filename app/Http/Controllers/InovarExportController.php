@@ -70,7 +70,7 @@ class InovarExportController extends Controller
             // The grid INOVAR exports is .xls; .xlsx is accepted because a
             // school that opened and re-saved it should not be turned away.
             'template' => ['required', 'file', 'mimes:xls,xlsx', 'max:8192'],
-        ]);
+        ], [], ['template' => 'grelha do INOVAR']);
 
         $token = $this->storage->newToken();
         $this->storage->store($token, $class->id, (string) file_get_contents($data['template']->getRealPath()));

@@ -7,6 +7,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { statusToneClasses } from '@/lib/statusTone';
+import { formatDate } from '@/lib/usageFormat';
 
 type Instrument = {
     ulid: string;
@@ -70,7 +71,7 @@ defineProps<{
                             </p>
                         </td>
                         <td class="px-4 py-3 text-muted-foreground">{{ instrument.class_label }}</td>
-                        <td class="px-4 py-3 text-muted-foreground">{{ instrument.applied_on }}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-muted-foreground">{{ formatDate(instrument.applied_on) }}</td>
                         <td class="px-4 py-3">
                             <!-- Tom pelo VALOR do estado (SUP-UEVAH4): distinguem-se sem ler. -->
                             <Badge variant="secondary" :class="statusToneClasses(instrument.status)">{{ instrument.status_label }}</Badge>

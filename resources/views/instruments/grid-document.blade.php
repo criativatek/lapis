@@ -10,7 +10,7 @@
 
     THE COLUMNS WERE ALREADY CUT INTO BLOCKS by InstrumentGrid, because dompdf does
     not paginate horizontally: a column past the right margin is not carried to the
-    next page, it is lost. Each block is a table of its own, with «Nº» and «Nome»
+    next page, it is lost. Each block is a table of its own, with «N.º» and «Nome»
     repeated, and every block after the first starts a new page.
 
     THE HEADINGS REPEAT. A grid of a whole class crosses pages, and a page of marks
@@ -326,7 +326,7 @@
                         </tr>
                     @endif
                     <tr>
-                        <th class="left" style="width: {{ $numberWidth }};">{{ __('Nº') }}</th>
+                        <th class="left" style="width: {{ $numberWidth }};">{{ __('N.º') }}</th>
                         <th class="left" style="width: {{ $nameWidth }};">{{ __('Nome') }}</th>
                         @foreach ($block['columns'] as $column)
                             <th style="width: {{ $widthOf($column) }};">{{ $header($column) }}</th>

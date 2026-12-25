@@ -881,6 +881,135 @@ describe('StudentListImport', () => {
         expect(sent.decisions).toEqual({ '2': { is_other_person: true } });
     });
 
+    it('a repetição de outra linha da lista não se diz «já inscrito»', async () => {
+        const repeated = row({
+            line_number: 3,
+            number: null,
+            category: 'possible_duplicate',
+            action: 'pending_decision',
+            needs_decision: true,
+            related_lines: [2],
+            match: null,
+        });
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [row(), repeated],
+                    to_enroll_count: 1,
+                    pending_decision_count: 1,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        expect(wrapper.text()).toContain(
+            'É o mesmo estudante da linha 2: não inscrever outra vez',
+        );
+        expect(wrapper.text()).not.toContain('É o mesmo estudante já inscrito');
+    });
+
+    it('várias linhas relacionadas dizem-se no plural', async () => {
+        const repeated = row({
+            line_number: 4,
+            number: null,
+            category: 'possible_duplicate',
+            action: 'pending_decision',
+            needs_decision: true,
+            related_lines: [2, 3],
+            match: null,
+        });
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [row(), row({ line_number: 3 }), repeated],
+                    to_enroll_count: 2,
+                    pending_decision_count: 1,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        expect(wrapper.text()).toContain(
+            'É o mesmo estudante das linhas 2 e 3: não inscrever outra vez',
+        );
+    });
+
+    it('se a linha relacionada não pode ser inscrita (conflito), diz que esta também fica de fora', async () => {
+        const conflicted = row({
+            category: 'conflict',
+            action: 'none',
+            reason: 'Conflito: o número A001 aparece com nomes diferentes (linhas 2, 4).',
+        });
+        const repeated = row({
+            line_number: 3,
+            number: null,
+            category: 'possible_duplicate',
+            action: 'pending_decision',
+            needs_decision: true,
+            related_lines: [2],
+            match: null,
+        });
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [conflicted, repeated],
+                    to_enroll_count: 0,
+                    pending_decision_count: 1,
+                    can_confirm: false,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        expect(wrapper.text()).toContain(
+            'É o mesmo estudante da linha 2, que tem um problema e não é inscrita: esta linha também fica de fora',
+        );
+        expect(wrapper.text()).not.toContain('não inscrever outra vez');
+    });
+
+    it('o motivo que só repete o selo não se mostra; o que acrescenta, mostra-se', async () => {
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [
+                        row(),
+                        row({
+                            line_number: 3,
+                            number: null,
+                            reason: 'Nova inscrição, sem número.',
+                        }),
+                    ],
+                    to_enroll_count: 2,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        const rows = wrapper.get('[data-test="student-list-rows"]').text();
+        expect(rows).not.toContain('Nova inscrição.');
+        expect(rows).toContain('Nova inscrição, sem número.');
+    });
+
     it('announces server validation errors', async () => {
         fetchMock.mockResolvedValueOnce(
             response(422, {

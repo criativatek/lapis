@@ -336,7 +336,7 @@ function dateLabel(value: string): string {
     <Head title="Horários e apoios" />
 
     <div class="mx-auto w-full max-w-6xl space-y-2 p-4">
-        <PageHeader title="Educação Especial e Inclusão" description="Os apoios do teu horário.">
+        <PageHeader title="Educação Especial e Inclusão" description="Os apoios do horário.">
             <template #actions>
                 <Button class="min-h-11" data-add-support @click="add()"><Plus class="size-4" aria-hidden="true" /> Novo apoio</Button>
             </template>
@@ -381,8 +381,8 @@ function dateLabel(value: string): string {
 
         <EmptyState
             v-if="activities.length === 0"
-            title="Ainda não tens apoios nesta semana"
-            description="Um apoio é uma atividade do teu horário com os alunos que nele participam. Cria um e as sessões aparecem no Diário."
+            title="Ainda não há apoios nesta semana"
+            description="Um apoio é uma atividade do horário com os alunos que nele participam. Depois de criado um apoio, as sessões aparecem no Diário."
             :icon="HandHeart"
         />
 

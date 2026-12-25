@@ -102,7 +102,7 @@ final class SupportStudentSlice
                 'start_time' => substr($activity->starts_at, 0, 5),
                 'end_time' => substr($activity->ends_at, 0, 5),
                 'modality_label' => $activity->modality?->label(),
-                'professional' => $own ? (string) __('Você') : ($activity->user->name ?? ''),
+                'professional' => $own ? (string) $viewer->name : ($activity->user->name ?? ''),
                 'is_own' => $own,
                 // Quantos dias faltam para a próxima ocorrência (0 = hoje): ordena «o próximo primeiro».
                 'in_days' => (((int) $activity->day_of_week - $now->dayOfWeekIso) % 7 + 7) % 7,
@@ -138,7 +138,7 @@ final class SupportStudentSlice
                     'end_time' => substr($session->ends_at, 0, 5),
                     'modality_label' => $session->activity?->modality?->label(),
                     'status_label' => $session->status->label(),
-                    'professional' => $own ? (string) __('Você') : ($session->user->name ?? ''),
+                    'professional' => $own ? (string) $viewer->name : ($session->user->name ?? ''),
                     'is_own' => $own,
                     'presence' => $row->presence->value,
                     'presence_label' => $row->presence->label(),
@@ -177,7 +177,7 @@ final class SupportStudentSlice
                 'start_time' => substr($row->session->starts_at, 0, 5),
                 'modality_label' => $row->session->activity?->modality?->label(),
                 'status_label' => $row->session->status->label(),
-                'professional' => (int) $row->session->user_id === (int) $viewer->getKey() ? (string) __('Você') : ($row->session->user->name ?? ''),
+                'professional' => (int) $row->session->user_id === (int) $viewer->getKey() ? (string) $viewer->name : ($row->session->user->name ?? ''),
                 'presence_label' => $row->presence->label(),
                 'appraisal_label' => $row->appraisal?->label(),
             ])

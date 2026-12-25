@@ -54,6 +54,8 @@ class HigherEducationContext
     public const COMMON_ROUTES = [
         'profile.*', 'settings.*', 'security.*', 'user-password.*', 'appearance.*', 'account.*', 'well-known.*',
         'help.*', 'support.*', 'legal.*',
+        // «Exportar os meus dados» abre-se de Configurações › Perfil: é da conta, não de um nível.
+        'data-exports.*',
     ];
 
     /** A lista de anos do pedido, lida uma vez (M8). */

@@ -3,6 +3,7 @@
 namespace Tests\Unit\Support\Changelog;
 
 use App\Support\Changelog\ChangelogParser;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -70,6 +71,270 @@ class ChangelogParserTest extends TestCase
         $this->assertSame('0.1.0', $entries[1]->version);
         $this->assertSame('2026-07-30', $entries[1]->date);
         $this->assertSame(['**Lançamento inicial.** Primeira versão.'], $entries[1]->sections[0]['items']);
+    }
+
+    #[Test]
+    public function it_joins_a_bullet_wrapped_over_several_lines(): void
+    {
+        // Verbatim from CHANGELOG.md, 0.334.8 › Adicionado (#477).
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.334.8] — 2026-12-25
+
+        > **Lote: «Faltou» à parte do resultado (#477).** Sem migrações.
+
+        ### Adicionado
+        - **Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo indicador da
+          grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).
+
+        ### Corrigido
+        - O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar» (#478).
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame([
+            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).',
+        ], $entries[0]->sections[0]['items']);
+        $this->assertSame([
+            'O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar» (#478).',
+        ], $entries[0]->sections[1]['items']);
+    }
+
+    #[Test]
+    public function it_folds_nested_bullets_and_indented_paragraphs_into_their_bullet(): void
+    {
+        // Verbatim from CHANGELOG.md, 0.331.0 › Acrescentado, plus a loose
+        // paragraph as older entries write them.
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.331.0] — 2026-12-23
+
+        ### Acrescentado
+        - **Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo:
+          - a avaliação contínua anual tal como ficou congelada;
+          - um indicador anual da turma;
+        - **Quadro nominal:** «Classificação no encerramento».
+
+          Está desligado por omissão.
+
+        > Uma nota que não pertence a nenhum item.
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame([
+            '**Relatório de fim de ano** (turma e aluno), sobre o momento de encerramento do ano letivo: a avaliação '
+                .'contínua anual tal como ficou congelada; um indicador anual da turma;',
+            '**Quadro nominal:** «Classificação no encerramento». Está desligado por omissão.',
+        ], $entries[0]->sections[0]['items']);
+    }
+
+    #[Test]
+    public function it_keeps_internal_sections_and_items_away_from_the_teacher(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Corrigido
+        - Uma questão sem cotação deixa de fazer falhar a grelha impressa.
+        - Interno: os data providers da suite entregam listas de argumentos (#420).
+        - **Testes:** `TestCase::currentSchema()` limita o `Schema::getTables()`.
+
+        ### Interno
+        - Ações do GitHub atualizadas (setup-php 2.41.0) (#462).
+
+        ### Dados e migrações
+        - Os momentos anteriores não mudam.
+
+        ## [0.2.1] — 2026-12-24
+
+        ### Infraestrutura (CI)
+        - **PHPUnit em 4 processos (paratest).**
+
+        ### Notas técnicas
+        - Nada para o professor.
+
+        ## [0.2.0] — 2026-12-23
+
+        ### Alterado
+        - Uma mudança visível.
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame(['0.3.0', '0.2.0'], array_map(fn ($entry) => $entry->version, $entries));
+        $this->assertSame(
+            ['Corrigido', 'Dados e migrações'],
+            array_column($entries[0]->sections, 'category'),
+        );
+        $this->assertSame(
+            ['Uma questão sem cotação deixa de fazer falhar a grelha impressa.'],
+            $entries[0]->sections[0]['items'],
+        );
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function internalHeadings(): array
+    {
+        return [
+            'Interno' => ['Interno'],
+            'Testes' => ['Testes'],
+            'Tests' => ['Tests'],
+            'Técnico' => ['Técnico'],
+            'Notas técnicas' => ['Notas técnicas'],
+            'Dívida técnica' => ['Dívida técnica registada'],
+            'Infraestrutura' => ['Infraestrutura (CI)'],
+            'Guardas' => ['Guardas (`resources/js/lib/themeTokens.test.ts`)'],
+            'Migrations' => ['Migrations (aditivas) e recuperação'],
+            'Migrações' => ['Migrações'],
+            'Migração' => ['Migração'],
+            'Documentação' => ['Documentação'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('internalHeadings')]
+    public function each_internal_heading_stays_out(string $heading): void
+    {
+        $path = $this->writeFixture("## [0.3.0] — 2026-12-25\n\n### {$heading}\n- Só para a equipa.\n\n### Alterado\n- Uma mudança visível.\n");
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame(['Alterado'], array_column($entries[0]->sections, 'category'));
+    }
+
+    #[Test]
+    public function a_prefix_only_hides_a_whole_word_and_teacher_headings_stay(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Técnicos de apoio
+        - O prefixo «técnico» não apanha «Técnicos».
+
+        ### Documentos legais
+        - A política de privacidade muda de data.
+
+        ### Privacidade
+        - Os dados do aluno não saem da escola.
+
+        ### Segurança e privacidade
+        - A pesquisa fica nas turmas do professor.
+
+        ### Dados e migrações
+        - Os momentos anteriores não mudam.
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame(
+            ['Técnicos de apoio', 'Documentos legais', 'Privacidade', 'Segurança e privacidade', 'Dados e migrações'],
+            array_column($entries[0]->sections, 'category'),
+        );
+    }
+
+    #[Test]
+    public function windows_line_endings_read_the_same(): void
+    {
+        $path = $this->writeFixture(str_replace("\n", "\r\n", <<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Alterado
+        - **Uma frase** que continua
+          na linha seguinte.
+
+        ### Interno
+        - Só para a equipa.
+        MD));
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame('2026-12-25', $entries[0]->date);
+        $this->assertSame([
+            ['category' => 'Alterado', 'items' => ['**Uma frase** que continua na linha seguinte.']],
+        ], $entries[0]->sections);
+    }
+
+    #[Test]
+    public function a_limit_keeps_the_most_recent_releases_that_have_something_to_show(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.5.0] — 2026-12-25
+
+        ### Alterado
+        - Cinco.
+
+        ## [0.4.0] — 2026-12-24
+
+        ### Interno
+        - Só CI.
+
+        ## [0.3.0] — 2026-12-23
+
+        ### Corrigido
+        - Três.
+
+        ## [0.2.0] — 2026-12-22
+
+        ### Adicionado
+        - Dois.
+        MD);
+
+        $parser = new ChangelogParser;
+
+        $this->assertSame(['0.5.0', '0.3.0'], array_map(fn ($entry) => $entry->version, $parser->parse($path, 2)));
+        $this->assertSame(['0.5.0', '0.3.0', '0.2.0'], array_map(fn ($entry) => $entry->version, $parser->parse($path)));
+    }
+
+    #[Test]
+    public function the_real_changelog_shows_whole_sentences_and_no_internal_section(): void
+    {
+        $entries = (new ChangelogParser)->parse(base_path('CHANGELOG.md'));
+
+        $this->assertNotEmpty($entries);
+
+        $byVersion = [];
+        foreach ($entries as $entry) {
+            $byVersion[$entry->version] ??= $entry;
+
+            foreach ($entry->sections as $section) {
+                $this->assertDoesNotMatchRegularExpression('/^interno\b/iu', $section['category'], $entry->version);
+
+                foreach ($section['items'] as $item) {
+                    $this->assertDoesNotMatchRegularExpression('/^\s|\s$|\n/u', $item, $entry->version);
+                }
+            }
+        }
+
+        $this->assertArrayHasKey('0.334.8', $byVersion);
+        $this->assertContains(
+            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).',
+            $byVersion['0.334.8']->sections[0]['items'],
+        );
+        $this->assertNotContains('Interno', array_column($byVersion['0.334.8']->sections, 'category'));
+
+        // Versões só de CI ou de documentação técnica não têm nada para o professor.
+        foreach (['0.334.3', '0.333.1', '0.333.2', '0.333.8'] as $technicalOnly) {
+            $this->assertArrayNotHasKey($technicalOnly, $byVersion);
+        }
+
+        // O que interessa ao professor e estava sob um título técnico passou a uma secção visível.
+        $visible = fn (string $version): array => array_merge(...array_column($byVersion[$version]->sections, 'items'));
+        $this->assertContains(
+            'A inscrição de apoio entra com a data de hoje (limitada ao ano letivo), para que instrumentos e aulas '
+                .'anteriores não passem a contar ao aluno (§11.4).',
+            $visible('0.144.0'),
+        );
+        $this->assertContains(
+            'Corrigido pelo caminho: a extensão do ficheiro exportado era lida do caminho do upload, que é sempre '
+                .'`template.xls`, e por isso uma grelha `.xlsx` saía com nome `.xls` — o que o INOVAR recusa importar. '
+                .'Passa a ser perguntada ao próprio ficheiro.',
+            $visible('0.129.0'),
+        );
+        $this->assertNotContains('Documentação', array_column($byVersion['0.105.2']->sections ?? [], 'category'));
     }
 
     #[Test]

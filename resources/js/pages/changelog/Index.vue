@@ -16,7 +16,7 @@ defineProps<{
     <Head title="Novidades" />
 
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
-        <Heading title="Novidades" description="Histórico de alterações e funcionalidades do Lapispro." />
+        <Heading title="Novidades" description="As alterações e funcionalidades mais recentes do Lapispro." />
 
         <EmptyState v-if="entries.length === 0" title="Ainda não há registo de alterações." />
 

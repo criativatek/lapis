@@ -7,7 +7,9 @@ import ClassCards from '@/components/dashboard/ClassCards.vue';
 import DashboardHero from '@/components/dashboard/DashboardHero.vue';
 import DashboardLayoutEditor from '@/components/dashboard/DashboardLayoutEditor.vue';
 import DayRuler from '@/components/dashboard/DayRuler.vue';
+import DemoLink from '@/components/dashboard/DemoLink.vue';
 import DoneToday from '@/components/dashboard/DoneToday.vue';
+import EntryPaths from '@/components/dashboard/EntryPaths.vue';
 import NextUp from '@/components/dashboard/NextUp.vue';
 import PedagogicalAttention from '@/components/dashboard/PedagogicalAttention.vue';
 import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
@@ -238,6 +240,9 @@ function restoreReadiness(): void {
         <!-- A ligação à «Visão geral» do Acompanhamento: uma linha, só com o módulo e só para quem acompanha. -->
         <AccompanimentGlance :glance="data.accompaniment" />
 
+        <!-- Os três percursos de entrada: só numa conta nova, nunca um modal. -->
+        <EntryPaths :readiness="readiness" :first-steps="firstSteps" />
+
         <!-- "Primeiros passos" (A1a) — a separate, dismissible adoption
              checklist. Never a modal, never blocks navigation, and shown
              independently of the readiness checklist below. -->
@@ -333,7 +338,7 @@ function restoreReadiness(): void {
                             <DoneToday :items="data.done" />
 
                             <!-- O FECHO — a frase-assinatura, só quando é verdade. -->
-                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 font-serif text-lg text-foreground italic dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — podes fechar.</p>
+                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 font-serif text-lg text-foreground italic dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — já pode fechar.</p>
                         </div>
 
                         <PeriodRuler v-else-if="block.id === 'period' && data.period" :ruler="data.period" :today="today" :summary="periodSummary" :wide="block.span === 'wide'" />
@@ -378,6 +383,7 @@ function restoreReadiness(): void {
             <Link href="/activity" class="inline-flex min-h-11 items-center hover:underline sm:min-h-9">Minha atividade</Link>
             <Link v-if="canOpenOrganizationAudit" href="/activity/organization" class="inline-flex min-h-11 items-center hover:underline sm:min-h-9">Auditoria da organização</Link>
             <Link href="/classes" class="inline-flex min-h-11 items-center text-primary hover:underline sm:min-h-9">Ver todas as turmas</Link>
+            <DemoLink :readiness="readiness" />
             <button
                 v-if="canRestoreFirstSteps"
                 type="button"

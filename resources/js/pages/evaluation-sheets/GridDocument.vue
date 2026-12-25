@@ -338,7 +338,7 @@ function print(): void {
                                     </th>
                                 </tr>
                                 <tr class="border-b border-border text-left">
-                                    <th scope="col" class="w-8 px-1 py-1.5 font-medium">Nº</th>
+                                    <th scope="col" class="w-8 px-1 py-1.5 font-medium">N.º</th>
                                     <th scope="col" class="min-w-32 px-1 py-1.5 font-medium">Nome</th>
                                     <th
                                         v-for="(column, columnIndex) in block.columns"

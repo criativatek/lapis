@@ -14,6 +14,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RecordUsage;
+use App\Http\Middleware\RequireDemoClass;
 use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
 use App\Http\Middleware\RequirePersonalCollaboration;
@@ -65,6 +66,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'personal-collaboration' => RequirePersonalCollaboration::class,
             'classroom' => EnsureClassroomEnabled::class,
             'classroom-scope' => EnsureClassroomScope::class,
+            'demo-class' => RequireDemoClass::class,
         ]);
 
         // Resolve the tenant BEFORE route-model binding runs. Otherwise

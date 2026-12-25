@@ -1,0 +1,17 @@
+import { describe, expect, it } from 'vitest';
+import { auditEventLabel } from './auditEventLabels';
+
+describe('auditEventLabel', () => {
+    it('nomeia cada evento dos registos auditado pelo EvidenceController', () => {
+        expect(auditEventLabel('record.created')).toBe('Registo criado');
+        expect(auditEventLabel('record.updated')).toBe('Registo atualizado');
+        expect(auditEventLabel('record.deleted')).toBe('Registo eliminado');
+        expect(auditEventLabel('record.undone')).toBe('Registo desfeito');
+        expect(auditEventLabel('record.homework_batch_updated')).toBe('Trabalho de casa guardado');
+        expect(auditEventLabel('record.homework_batch_deleted')).toBe('Trabalho de casa eliminado');
+    });
+
+    it('mostra «Ação registada», nunca a chave técnica, para um evento por nomear', () => {
+        expect(auditEventLabel('something.unknown')).toBe('Ação registada');
+    });
+});

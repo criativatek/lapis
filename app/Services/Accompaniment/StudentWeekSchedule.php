@@ -466,7 +466,7 @@ final class StudentWeekSchedule
                 'ends_at' => substr($activity->ends_at, 0, 5),
                 'label' => $activity->modality?->label() ?? (string) __('Apoio'),
                 // O título é texto livre do autor: só o próprio o lê aqui. Nunca o local.
-                'detail' => $own ? (string) __('Você').' · '.$activity->title : ($activity->user->name ?? ''),
+                'detail' => $own ? (string) $viewer->name.' · '.$activity->title : ($activity->user->name ?? ''),
                 'is_own' => $own,
                 // Só o do próprio se abre e edita a partir do horário (0.267.0).
                 'activity_ulid' => $own ? $activity->ulid : null,

@@ -8,6 +8,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { statusToneClasses } from '@/lib/statusTone';
+import { formatDate } from '@/lib/usageFormat';
 
 type AcademicYear = {
     ulid: string;
@@ -65,7 +66,7 @@ function destroy(year: AcademicYear): void {
                 <tr v-for="year in academicYears" :key="year.ulid">
                         <td class="px-4 py-3 font-medium">{{ year.label }}</td>
                         <td class="px-4 py-3 text-muted-foreground">
-                            {{ year.starts_on }} — {{ year.ends_on }} · {{ year.periods_count }} períodos
+                            {{ formatDate(year.starts_on) }} — {{ formatDate(year.ends_on) }} · {{ year.periods_count }} {{ year.periods_count === 1 ? 'período' : 'períodos' }}
                         </td>
                         <td class="px-4 py-3">
                             <Badge variant="secondary" :class="statusToneClasses(year.status)">{{ year.status_label }}</Badge>

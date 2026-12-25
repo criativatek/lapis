@@ -37,7 +37,7 @@ function detail(overrides: Partial<RequestDetail> = {}): RequestDetail {
         student: { identification: 'Aluna Fictícia', href: null },
         context_label: '8.º B · Português',
         requester: 'Diretora de Turma Fictícia',
-        recipient_label: 'Você',
+        recipient_label: 'Docente Fictício',
         assignee: null,
         purpose: 'Observar a leitura em aula.',
         observations: 'Hesita nas palavras longas.',
@@ -207,7 +207,7 @@ describe('collaboration/Request', () => {
                 is_requester: true,
                 actions: ['follow_up', 'change_due', 'withdraw'],
                 events: [
-                    { ulid: 'ev-1', type: 'created', label: 'Pedido criado', actor: 'Você', occurred_at: '2026-10-15T10:00:00+01:00', note: null, to_status_label: 'Enviado — a aguardar resposta' },
+                    { ulid: 'ev-1', type: 'created', label: 'Pedido criado', actor: 'Docente Fictício', occurred_at: '2026-10-15T10:00:00+01:00', note: null, to_status_label: 'Enviado — a aguardar resposta' },
                     {
                         ulid: 'ev-2',
                         type: 'unavailable',

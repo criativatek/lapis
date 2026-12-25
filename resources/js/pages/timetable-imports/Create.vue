@@ -28,7 +28,7 @@ function submit(): void {
     <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
         <Heading
             title="Importar horário do professor"
-            description="Carrega o PDF do teu horário exportado pela escola. Nada é criado agora — vais rever tudo no passo seguinte."
+            description="Basta carregar o PDF do horário exportado pela escola. Nada é criado agora — tudo é revisto no passo seguinte."
         />
 
         <form
@@ -51,7 +51,7 @@ function submit(): void {
             </div>
 
             <p v-if="academicYear" class="text-sm text-muted-foreground">
-                As aulas vão ser associadas às tuas turmas de
+                As aulas vão ser associadas às turmas de
                 <span class="font-medium text-foreground">{{
                     academicYear
                 }}</span

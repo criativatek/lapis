@@ -55,6 +55,9 @@ use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
+use App\Http\Controllers\Demo\DemoClassController;
+use App\Http\Controllers\Demo\DemoProfileController;
+use App\Http\Controllers\Demo\DemoRecalculationController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -557,6 +560,31 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // lessons entitlement has nothing to configure here.
     Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {
         Route::get('classes/schedule-setup', [ClassController::class, 'scheduleSetup'])->name('classes.schedule-setup');
+    });
+
+    // A TURMA DE DEMONSTRAÇÃO (dados fictícios). Só lê um ficheiro gerado pelo motor
+    // real (`lapis:demo:build`): nenhuma consulta a dados pedagógicos, nenhuma escrita.
+    // De propósito SEM `usage:*`: abrir a demonstração não recolhe dados de utilização.
+    // Fica do lado das turmas da escola: `module:classes` e `school-class`, como o grupo
+    // das turmas logo abaixo, para a demonstração nunca aparecer na área do superior.
+    // `demo-class` primeiro: com `lapis.demo_class_enabled` desligada (o defeito), 404.
+    Route::middleware(['demo-class', 'module:classes', 'school-class'])->prefix('demonstracao')->name('demo.')->group(function () {
+        Route::get('/', [DemoClassController::class, 'index'])->name('index');
+        Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
+        Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
+        Route::get('avaliacao', [DemoClassController::class, 'assessment'])->name('assessment');
+        Route::get('evolucao', [DemoClassController::class, 'progress'])->name('progress');
+        Route::get('reuniao', [DemoClassController::class, 'meeting'])->name('meeting');
+        // «Usar este perfil como ponto de partida» (D13): a ÚNICA escrita da demonstração,
+        // só com confirmação explícita. Cria um perfil real em rascunho, por isso exige o
+        // mesmo módulo que a criação de perfis; a Policy está no Form Request.
+        Route::post('perfil', [DemoProfileController::class, 'store'])
+            ->middleware('module:assessment_profiles')->name('profile.store');
+        // O recálculo livre (D-C3): em memória, sobre o cenário fictício, sem guardar nada.
+        // Limite próprio, por utilizador (`demo-recalculation`, AppServiceProvider).
+        Route::post('recalcular', DemoRecalculationController::class)
+            ->middleware('throttle:demo-recalculation')
+            ->name('recalculate');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

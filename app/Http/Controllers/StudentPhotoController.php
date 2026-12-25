@@ -60,7 +60,7 @@ class StudentPhotoController extends Controller
         // than invent a placeholder name, say what is missing.
         if ($identity === null) {
             throw ValidationException::withMessages([
-                'photo' => 'Este aluno ainda não tem nome. Guarda primeiro o nome para poderes associar uma fotografia.',
+                'photo' => 'Este aluno ainda não tem nome. É preciso guardar primeiro o nome para associar uma fotografia.',
             ]);
         }
 

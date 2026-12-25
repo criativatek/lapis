@@ -32,7 +32,7 @@ function onFileChange(event: Event): void {
     <div class="mx-auto w-full max-w-2xl space-y-6 p-4">
         <Heading
             title="Importar o calendário da escola"
-            description="Carrega a folha de cálculo do calendário publicado pelo agrupamento. Nada é criado agora — vais rever tudo, linha a linha, no passo seguinte."
+            description="Basta carregar a folha de cálculo do calendário publicado pelo agrupamento. Nada é criado agora — tudo é revisto, linha a linha, no passo seguinte."
         />
 
         <form
@@ -72,8 +72,8 @@ function onFileChange(event: Event): void {
                 . Nenhuma aula é criada ou apagada por esta importação.
             </p>
             <p v-else class="text-sm text-muted-foreground">
-                Não há nenhum ano letivo selecionado. Escolhe um ano antes de
-                importar um calendário.
+                Não há nenhum ano letivo selecionado. É preciso escolher um ano
+                antes de importar um calendário.
             </p>
 
             <div class="flex items-center gap-2">

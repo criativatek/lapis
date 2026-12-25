@@ -69,7 +69,7 @@ const area = { organization: false };
 const notebookOptions = {
     kinds: [{ value: 'achievement', label: 'Conquista' }],
     scopes: [
-        { value: 'private', label: 'Só eu', description: 'Só tu lês este registo.' },
+        { value: 'private', label: 'Só eu', description: 'Só fica visível para si.' },
         { value: 'student_teachers', label: 'Professores do aluno', description: 'Tu e os professores.' },
     ],
     contexts: [{ value: 'general', label: 'Geral' }],
@@ -81,10 +81,10 @@ const notebookOptions = {
 const goal = {
     ulid: 'goal-1', active: true, full: true, can_write: true, area: 'reading', area_label: 'Leitura',
     starts_on: '2026-09-20', due_on: '2026-12-01', overdue: false, status: 'in_progress', status_label: 'Em curso',
-    status_changed_on: null, shared: false, author: 'Você',
+    status_changed_on: null, shared: false, author: 'Docente Fictício',
     indicator: { type: 'narrative', label: 'Sem indicador', unit: null, target: null, target_label: null },
     observations_count: 0, description: 'Ler instruções curtas.', strategies: null, initial_situation: null,
-    expected_outcome: null, monitoring_criteria: null, responsibles: ['Você'], responsible_ids: [1],
+    expected_outcome: null, monitoring_criteria: null, responsibles: ['Docente Fictício'], responsible_ids: [1],
     observations: [], reviews: [],
 };
 
@@ -110,7 +110,7 @@ const supportSession = {
 const synthesisProps = (body: string) => ({
     synthesis: {
         ulid: 'syn-1', title: 'Síntese de avaliação', status: 'draft', status_label: 'Rascunho', scope_label: '14/09/2026 a 15/10/2026',
-        author: 'Você', is_own: true, created_at: '2026-10-15T10:00:00+01:00', finalized_at: null, based_on: null,
+        author: 'Docente Fictício', is_own: true, created_at: '2026-10-15T10:00:00+01:00', finalized_at: null, based_on: null,
     },
     student: { ulid: 'stu-1', identification: 'A. B.', href: '/acompanhamento/alunos/stu-1' },
     sections: [{ ulid: 'sec-1', key: 'synthesis_interventions', heading: 'Intervenção realizada', included: true, body, edited: false, can_restore: false, tables: [] }],
@@ -260,7 +260,7 @@ const cases: Case[] = [
         component: GoalForm,
         props: {
             mode: 'create', student: { ulid: 'stu-1', identification: 'A. B.' }, goal: null, suggestions: [], suggestionFilters: { area: null, q: '' },
-            responsibles: [{ id: 1, name: 'Você' }], defaults: { responsibles: [1], starts_on: '2026-10-15' },
+            responsibles: [{ id: 1, name: 'Docente Fictício' }], defaults: { responsibles: [1], starts_on: '2026-10-15' },
             options: { areas: [{ value: 'reading', label: 'Leitura' }], indicators: [{ value: 'narrative', label: 'Sem indicador (narrativa)' }] }, area,
         },
         touch: (wrapper) => fill(wrapper, '#description', 'Ler instruções curtas.'),
@@ -337,7 +337,7 @@ const cases: Case[] = [
         props: {
             request: {
                 ulid: 'req-1', kind: 'observation', kind_label: 'Observação', status: 'sent', status_label: 'Enviado', phase: 'request', external: false,
-                student: { identification: 'Aluna Fictícia', href: null }, context_label: '8.º B', requester: 'Diretora de Turma', recipient_label: 'Você',
+                student: { identification: 'Aluna Fictícia', href: null }, context_label: '8.º B', requester: 'Diretora de Turma', recipient_label: 'Docente Fictício',
                 assignee: null, purpose: 'Observar a leitura.', observations: null, strategies_tried: null, due_on: null,
                 created_at: '2026-10-15T10:00:00+01:00', is_requester: false, measure: null, completed_with: null, events: [],
                 actions: ['unavailable'], completion_accompaniments: [], blocked_reason: null,
@@ -572,7 +572,7 @@ describe('cancelar a edição de um registo da caderneta com texto mexido', () =
                 options: notebookOptions, action: '/acompanhamento/alunos/stu-1/caderneta/ent-1', method: 'put', idPrefix: 'notebook',
                 entry: {
                     ulid: 'ent-1', kind: 'achievement', kind_label: 'Conquista', body: 'Texto original.', occurred_on: '2026-10-01', context: 'general',
-                    context_label: 'Geral', scope: 'private', scope_label: 'Só eu', author: 'Você', is_own: true, edited: false, can_edit: true,
+                    context_label: 'Geral', scope: 'private', scope_label: 'Só eu', author: 'Docente Fictício', is_own: true, edited: false, can_edit: true,
                     can_narrow: true, can_delete: true, context_token: 'general', lock_version: 1,
                 },
             },

@@ -215,11 +215,11 @@ const title = computed(() =>
                 <DialogTitle>{{ title }}</DialogTitle>
                 <DialogDescription>
                     <template v-if="lessonSlot === null">
-                        Escolhe a turma e a hora. A aula passa a repetir-se
+                        Basta escolher a turma e a hora: a aula passa a repetir-se
                         todas as semanas.
                     </template>
                     <template v-else>
-                        Corrige a turma, o dia, as horas ou a vigência. O que já
+                        A turma, o dia, as horas e a vigência podem ser corrigidos. O que já
                         foi lecionado ou sumariado não se perde nem muda de
                         turma.
                     </template>
@@ -396,7 +396,7 @@ const title = computed(() =>
                 <p class="text-xs text-muted-foreground">
                     O histórico é preservado: as aulas já lecionadas ou com
                     sumário ficam como estão, e só as aulas futuras vazias saem.
-                    Se indicares uma data, o horário deixa de vigorar a partir
+                    Com uma data indicada, o horário deixa de vigorar a partir
                     dela.
                 </p>
                 <div class="grid gap-1.5">

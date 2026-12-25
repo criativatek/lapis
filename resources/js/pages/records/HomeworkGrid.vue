@@ -858,7 +858,7 @@ function statusLabelOf(row: GridRow): string {
             :open="guard.pending.value !== null"
             :context="`${dirtyRows.length === 1 ? '1 marcação' : `${dirtyRows.length} marcações`} de TPC de ${formatDay(occurredAt)} por guardar`"
             :lead="null"
-            consequence="Se continuares sem guardar, perdes estas marcações."
+            consequence="Se continuar sem guardar, perde estas marcações."
             saving-text="A guardar o trabalho de casa…"
             :saving="guard.saving.value"
             @stay="guard.stay"

@@ -243,7 +243,7 @@ function studentName(row: StudentRow): string {
                 </button>
             </form>
 
-            <p v-if="comparison.truncated" class="text-sm text-amber-800 dark:text-amber-300">
+            <p v-if="comparison.truncated" class="text-sm text-sky-800 dark:text-sky-300">
                 Só se comparam os {{ comparison.limit }} momentos mais recentes da seleção.
             </p>
 
@@ -251,7 +251,7 @@ function studentName(row: StudentRow): string {
                 <div
                     v-for="moment in comparison.excluded"
                     :key="moment.ulid"
-                    class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                    class="flex items-start gap-2 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 >
                     <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                     <p>
@@ -272,7 +272,7 @@ function studentName(row: StudentRow): string {
                     <div
                         v-for="warning in warnings"
                         :key="warning.moment.ulid"
-                        class="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                        class="flex items-start gap-2 rounded-lg border border-sky-300 bg-sky-50 p-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     >
                         <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                         <div class="space-y-1">
@@ -333,7 +333,7 @@ function studentName(row: StudentRow): string {
                                     <th scope="row" class="px-3 py-2 text-left font-medium">Variação face ao anterior</th>
                                     <td v-for="(variation, index) in comparison.class_variations" :key="index" class="px-3 py-2">
                                         <span v-if="variation !== null" :class="trendClass(variation)" class="font-medium">{{ points(variation) }}</span>
-                                        <span v-else-if="noVariationReason(index)" class="text-xs text-amber-800 dark:text-amber-300">{{ noVariationReason(index) }}</span>
+                                        <span v-else-if="noVariationReason(index)" class="text-xs text-sky-800 dark:text-sky-300">{{ noVariationReason(index) }}</span>
                                         <span v-else class="text-muted-foreground">—</span>
                                     </td>
                                 </tr>
@@ -386,7 +386,7 @@ function studentName(row: StudentRow): string {
                                             <span v-if="domain.variations[index] !== null" :class="trendClass(domain.variations[index])" class="block text-xs font-medium">
                                                 {{ points(domain.variations[index] as string) }}
                                             </span>
-                                            <span v-else-if="index > 0 && noVariationReason(index)" class="block text-xs text-amber-800 dark:text-amber-300">
+                                            <span v-else-if="index > 0 && noVariationReason(index)" class="block text-xs text-sky-800 dark:text-sky-300">
                                                 {{ noVariationReason(index) }}
                                             </span>
                                         </template>
@@ -433,7 +433,7 @@ function studentName(row: StudentRow): string {
                                             <span v-if="comparison.focus.variations[index] !== null" :class="trendClass(comparison.focus.variations[index])" class="block text-xs font-medium">
                                                 {{ points(comparison.focus.variations[index] as string) }}
                                             </span>
-                                            <span v-else-if="index > 0 && noVariationReason(index)" class="block text-xs text-amber-800 dark:text-amber-300">
+                                            <span v-else-if="index > 0 && noVariationReason(index)" class="block text-xs text-sky-800 dark:text-sky-300">
                                                 {{ noVariationReason(index) }}
                                             </span>
                                         </template>

@@ -168,7 +168,7 @@ async function create(): Promise<void> {
                     <option v-for="area in areas" :key="area.value" :value="area.value">{{ area.label }}</option>
                 </NativeSelect>
             </div>
-            <p class="text-xs text-muted-foreground">Uma atividade ou estratégia, nunca o nome de um aluno. Só você a vê.</p>
+            <p class="text-xs text-muted-foreground">Uma atividade ou estratégia, nunca o nome de um aluno. Só fica visível para si.</p>
             <InputError :message="createError ?? undefined" />
             <div class="flex gap-2">
                 <Button type="button" class="min-h-11" :disabled="saving" data-testid="diary-tag-create-confirm" @click="create">

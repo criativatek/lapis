@@ -369,8 +369,8 @@ function submit(): void {
             title="Confirmar importação do calendário"
             :description="
                 schoolName
-                    ? `Calendário de ${schoolName}. Revê cada linha — nada é gravado até confirmares.`
-                    : 'Revê cada linha — nada é gravado até confirmares.'
+                    ? `Calendário de ${schoolName}. Cada linha fica para rever — nada é gravado antes da confirmação.`
+                    : 'Cada linha fica para rever — nada é gravado antes da confirmação.'
             "
         />
 
@@ -382,9 +382,9 @@ function submit(): void {
             <p>
                 O ficheiro parece ser de
                 <span class="font-medium">{{ fileAcademicYear }}</span>
-                , mas estás a importar para
+                , mas a importação é para
                 <span class="font-medium">{{ academicYear.label }}</span>
-                . Podes continuar, se for mesmo isso que pretendes — o ano
+                . É possível continuar, se for mesmo essa a intenção — o ano
                 letivo selecionado não é alterado. As linhas cujas datas caiam
                 fora deste ano aparecem como «Fora do ano» e não podem ser
                 gravadas.
@@ -512,12 +512,12 @@ function submit(): void {
                         <legend class="px-1 text-xs font-medium">
                             O documento dá
                             {{ semester.end_candidates.length }} datas de fim
-                            para este período. Escolhe uma.
+                            para este período. Falta escolher uma.
                         </legend>
                         <p class="text-xs text-muted-foreground">
                             As datas são diferentes por ano de escolaridade.
                             Esta aplicação guarda uma só data de fim por
-                            período, por isso a escolha é tua — nada é decidido
+                            período, por isso a escolha é sua — nada é decidido
                             por aproximação.
                         </p>
                         <label
@@ -765,7 +765,7 @@ function submit(): void {
                     class="text-sm text-amber-700 dark:text-amber-500"
                 >
                     Há {{ unresolvedChoices }} período(s) com a data de fim por
-                    escolher. Escolhe uma das datas para os poderes incluir.
+                    escolher. Basta escolher uma das datas para os incluir.
                 </p>
 
                 <InputError :message="errors.academic_year_ulid" />

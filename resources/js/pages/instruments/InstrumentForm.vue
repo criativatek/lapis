@@ -2015,7 +2015,12 @@ function submit(intent: 'save' | 'prepare'): void {
         </div>
 
         <section v-if="creationMode === 'quick'" class="space-y-5">
-            <p class="text-sm text-muted-foreground">
+            <!-- Na edição de um elemento já preparado (ou em correção, ou concluído) não há nada a
+                 «criar» nem a «preparar mais tarde»: o texto diz o que a página faz. -->
+            <p v-if="alreadyPrepared" class="text-sm text-muted-foreground" data-test="quick-intro">
+                Altere os dados do elemento de avaliação.
+            </p>
+            <p v-else class="text-sm text-muted-foreground" data-test="quick-intro">
                 Crie o elemento com os dados essenciais. O Lapispro prepara automaticamente a estrutura base.
             </p>
 
@@ -2244,7 +2249,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 Para preparar a grelha de correção, escolha pelo menos um domínio e confirme que as cotações e distribuições somam os respetivos totais.
             </p>
 
-            <p class="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            <p v-if="!alreadyPrepared" class="rounded-md bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
                 Pode guardar a preparação e continuar mais tarde, ou preparar a grelha quando estiver completa.
             </p>
 
@@ -2384,7 +2389,7 @@ function submit(intent: 'save' | 'prepare'): void {
             <div>
                 <h2 class="text-sm font-semibold">Domínios avaliados</h2>
                 <p class="text-sm text-muted-foreground">
-                    Escolhe os domínios que este elemento de avaliação avalia — depois cria as questões dentro de cada um.
+                    Primeiro escolhem-se os domínios que este elemento de avaliação avalia; depois criam-se as questões dentro de cada um.
                 </p>
             </div>
             <div v-if="domains.length" class="flex flex-wrap gap-4">
@@ -2444,7 +2449,7 @@ function submit(intent: 'save' | 'prepare'): void {
                         v-if="unnamedVisibleGroups.has(groupIndex)"
                         class="text-xs text-destructive"
                     >
-                        Dá um nome a este grupo.
+                        Dê um nome a este grupo.
                     </p>
                 </div>
                 <h2 v-else class="text-sm font-semibold">Questões</h2>
@@ -2488,7 +2493,7 @@ function submit(intent: 'save' | 'prepare'): void {
                             :title="
                                 canRemoveGroup(groupIndex)
                                     ? 'Remover grupo'
-                                    : 'Este grupo contém questões. Move ou elimina as questões antes de remover o grupo.'
+                                    : 'Este grupo contém questões. É preciso mover ou eliminar as questões antes de remover o grupo.'
                             "
                             @click="removeGroup(groupIndex)"
                         >
@@ -2677,7 +2682,7 @@ function submit(intent: 'save' | 'prepare'): void {
         >
             <h2 class="text-sm font-semibold">Resumo por domínio</h2>
             <p class="text-xs text-muted-foreground">
-                Uma questão com mais do que um domínio contribui aqui só com a parte que lhe cotaste em cada um.
+                Uma questão com mais do que um domínio contribui aqui só com a parte da cotação atribuída a cada um.
             </p>
             <ul class="space-y-1 text-sm">
                 <li

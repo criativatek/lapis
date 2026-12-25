@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
                         ref="reader"
                         tabindex="0"
                         class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-6 outline-none focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:ring-inset sm:px-10 sm:py-10"
-                        aria-label="Sumário da aula — usa as setas para deslocar"
+                        aria-label="Sumário da aula — desloca-se com as setas"
                         data-testid="projection-reading"
                         :style="{
                             fontSize:

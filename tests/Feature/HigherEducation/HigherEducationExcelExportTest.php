@@ -112,6 +112,9 @@ class HigherEducationExcelExportTest extends TestCase
         // Rodapé: regras, revisão, data e hora.
         $footer = collect(range(14, $sheet->getHighestRow()))->map(fn (int $row): string => (string) $sheet->getCell([1, $row])->getValue())->implode("\n");
         $this->assertStringContainsString('Limiar global de aprovação: 9,50', $footer);
+        // O mesmo termo da interface («carteira»), nunca «portefólio».
+        $this->assertStringContainsString('Máximo da carteira: 5,00', $footer);
+        $this->assertStringNotContainsString('Portefólio', $footer);
         $this->assertStringContainsString('Revisão do regime: ', $footer);
         $this->assertMatchesRegularExpression('/Exportado em \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/', $footer);
     }
