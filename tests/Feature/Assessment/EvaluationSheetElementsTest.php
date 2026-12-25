@@ -5,8 +5,13 @@ namespace Tests\Feature\Assessment;
 use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\ClassificationScope;
+use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
+use App\Models\ItemDomainAllocation;
+use App\Models\ResultState;
 use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Assessment\BuildEvaluationSheet;
 use App\Services\Assessment\CaptureEvaluationSheet;
@@ -147,6 +152,69 @@ class EvaluationSheetElementsTest extends TestCase
                 $this->assertGreaterThanOrEqual(0, Bc::compare($weights, '99.99'));
                 $checked++;
             }
+        }
+
+        $this->assertGreaterThan(0, $checked);
+    }
+
+    #[Test]
+    public function with_a_bonus_beyond_the_margin_the_counted_elements_still_reproduce_the_domain_value(): void
+    {
+        // Motor v1.2: um bónus que excede a margem do elemento no domínio só conta até ela.
+        // A explicação diz quanto se tirou por elemento, e a pauta soma-o: a soma continua.
+        $this->asTenant(function (): void {
+            $carolina = Enrollment::query()->get()
+                ->firstOrFail(fn (Enrollment $enrollment) => $enrollment->student->identity->display_name === 'Carolina Nunes');
+            $score = StudentItemScore::query()
+                ->where('enrollment_id', $carolina->id)
+                ->where('result_state', ResultState::Assessed->value)
+                ->firstOrFail();
+            $question = InstrumentItem::findOrFail($score->instrument_item_id);
+            $bonus = InstrumentItem::create([
+                'instrument_id' => $question->instrument_id,
+                'instrument_group_id' => $question->instrument_group_id,
+                'code' => 'BX',
+                'label' => '',
+                'sequence' => 99,
+                'points_possible' => '1000',
+                'scoring_mode' => $question->scoring_mode,
+                'is_bonus' => true,
+            ]);
+            ItemDomainAllocation::create([
+                'instrument_item_id' => $bonus->id,
+                'domain_id' => $question->domainAllocations()->firstOrFail()->domain_id,
+                'allocation_percent' => '100',
+            ]);
+            StudentItemScore::create([
+                'instrument_id' => $question->instrument_id,
+                'instrument_item_id' => $bonus->id,
+                'enrollment_id' => $carolina->id,
+                'result_state' => ResultState::Assessed->value,
+                'points_earned' => '1000',
+            ]);
+        });
+
+        $carolina = $this->student($this->sheet(), 'Carolina Nunes');
+        $checked = 0;
+
+        foreach ($carolina['domains'] as $domain) {
+            if ($domain['normalized_value'] === null) {
+                continue;
+            }
+
+            $this->assertLessThanOrEqual(0, Bc::compare($domain['normalized_value'], '100'), $domain['name']);
+            $earned = '0';
+            $possible = '0';
+
+            foreach ($domain['elements'] as $element) {
+                if ($element['counted']) {
+                    $earned = Bc::add($earned, $element['points_earned']);
+                    $possible = Bc::add($possible, $element['points_possible']);
+                }
+            }
+
+            $this->assertSame($domain['normalized_value'], Bc::truncate(Bc::mul(Bc::div($earned, $possible), '100'), 6), $domain['name']);
+            $checked++;
         }
 
         $this->assertGreaterThan(0, $checked);

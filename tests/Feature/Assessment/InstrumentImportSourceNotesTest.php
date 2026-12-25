@@ -186,6 +186,62 @@ class InstrumentImportSourceNotesTest extends TestCase
     }
 
     #[Test]
+    public function an_observer_does_not_get_the_observed_class_as_a_source_nor_its_notes(): void
+    {
+        // DR-4, opção C: quem observa consulta, mas não copia os critérios de outro professor.
+        $this->inTenant(function (): void {
+            $subject = Subject::factory()->recycle($this->organization)->create();
+            $colleague = User::factory()->create();
+            $observed = $this->makeClass($subject, $colleague);
+            $observed->teachers()->attach($this->user, ['role' => 'observer']);
+            $source = $this->makeInstrument($observed, [['code' => 'Q1', 'points_possible' => 100, 'criterion_note' => 'Critério do colega']]);
+            $target = $this->makeClass($subject, $this->user);
+
+            $this->actingAs($this->user)
+                ->get("/classes/{$target->ulid}/instruments/create")
+                ->assertInertia(fn (AssertableInertia $page) => $page->has('importableInstruments', 0));
+            $this->actingAs($this->user)->getJson($this->notesUrl($target, $source))->assertNotFound();
+        });
+    }
+
+    #[Test]
+    public function a_co_teacher_still_gets_the_class_as_a_source(): void
+    {
+        $this->inTenant(function (): void {
+            $subject = Subject::factory()->recycle($this->organization)->create();
+            $colleague = User::factory()->create();
+            $shared = $this->makeClass($subject, $colleague);
+            $shared->teachers()->attach($this->user, ['role' => 'co_teacher']);
+            $source = $this->makeInstrument($shared, [['code' => 'Q1', 'points_possible' => 100, 'criterion_note' => 'Critério partilhado']]);
+            [$q1] = $source->items()->get()->all();
+            $target = $this->makeClass($subject, $this->user);
+
+            $this->actingAs($this->user)
+                ->get("/classes/{$target->ulid}/instruments/create")
+                ->assertInertia(fn (AssertableInertia $page) => $page->has('importableInstruments', 1));
+            $this->actingAs($this->user)->getJson($this->notesUrl($target, $source))
+                ->assertOk()->assertExactJson(['notes' => [$q1->ulid => 'Critério partilhado']]);
+        });
+    }
+
+    #[Test]
+    public function the_observer_still_reads_the_grid_criteria_of_the_observed_class(): void
+    {
+        // DR-4 C: a consulta fica como está (showItemNote autoriza `view`).
+        $this->inTenant(function (): void {
+            $subject = Subject::factory()->recycle($this->organization)->create();
+            $observed = $this->makeClass($subject, User::factory()->create());
+            $observed->teachers()->attach($this->user, ['role' => 'observer']);
+            $source = $this->makeInstrument($observed, [['code' => 'Q1', 'points_possible' => 100, 'criterion_note' => 'Critério do colega']]);
+            [$q1] = $source->items()->get()->all();
+
+            $this->actingAs($this->user)
+                ->getJson("/instruments/{$source->ulid}/items/{$q1->ulid}/note")
+                ->assertOk()->assertExactJson(['note' => 'Critério do colega']);
+        });
+    }
+
+    #[Test]
     public function a_colleagues_instrument_of_the_same_subject_is_not_found(): void
     {
         $this->inTenant(function (): void {
