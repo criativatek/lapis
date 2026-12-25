@@ -221,6 +221,37 @@ describe('roster-imports/Preview — aluno parecido que já existe', () => {
         return wrapper;
     }
 
+    /**
+     * Validação do professor (25/12, ensaiado no browser): «sem foto» a 9 px, a
+     * caixa «Incluir» com 13 px de alvo e sem nome acessível, «escolher» com
+     * 16 px de altura, «Nº» em vez de «N.º» e a data de nascimento em ISO.
+     */
+    it('lê-se e toca-se: sem foto por ícone, alvos maiores, N.º e data portuguesa', () => {
+        const wrapper = mountRows([previewRow({ birth_date: '2014-02-11', possible_students: [] })]);
+
+        const noPhoto = wrapper.get('[data-test="roster-row-no-photo"]');
+        expect(noPhoto.classes().some((name) => /^text-\[\d+px\]$/.test(name))).toBe(false);
+        expect(noPhoto.find('svg').exists()).toBe(true);
+        expect(noPhoto.text()).toBe('Sem foto');
+
+        const include = wrapper.get('[data-test="roster-row-include-target"]');
+        expect(include.classes()).toContain('p-3');
+        expect(include.get('input[type="checkbox"]').attributes('aria-label')).toBe('Incluir Tiago Neves');
+
+        const pick = wrapper.findAll('button').find((button) => button.text() === 'escolher');
+        expect(pick?.classes()).toContain('min-h-6');
+
+        const headers = wrapper.findAll('th').map((th) => th.text());
+        expect(headers).toContain('N.º');
+        expect(headers).not.toContain('Nº');
+
+        // Numa reimportação os avisos largos espremiam o nome até três letras.
+        expect(wrapper.get('[data-test="roster-row-name"]').classes()).toContain('min-w-48');
+
+        expect(wrapper.text()).toContain('11/02/2014');
+        expect(wrapper.text()).not.toContain('2014-02-11');
+    });
+
     it('offers the choice and warns while «criar novo» is selected', () => {
         const wrapper = mountRows([previewRow({})]);
 

@@ -218,7 +218,7 @@ const stateBadgeClass: Record<string, string> = {
                             :title="student.state_key === 'assessed' && resultLabelFor(student) === '—' ? NO_DENOMINATOR_TITLE : undefined"
                         >
                             {{ resultLabelFor(student) }}
-                            <span v-if="resultNoteFor(student)" class="block text-[11px]" data-testid="result-note">{{ resultNoteFor(student) }}</span>
+                            <span v-if="resultNoteFor(student)" class="block text-xs" data-testid="result-note">{{ resultNoteFor(student) }}</span>
                         </td>
                         <td class="px-4 py-3 text-right">
                             <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>

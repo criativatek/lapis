@@ -50,7 +50,7 @@ defineProps<{
             Enviar novamente
         </Button>
 
-        <TextLink :href="logout()" as="button" class="mx-auto block text-sm" data-test="verify-email-logout" @click="() => { forgetProfileTasks(); forgetCommentDrafts(); }">
+        <TextLink :href="logout()" as="button" class="mx-auto flex min-h-11 items-center px-1 text-sm" data-test="verify-email-logout" @click="() => { forgetProfileTasks(); forgetCommentDrafts(); }">
             Terminar sessão
         </TextLink>
     </Form>

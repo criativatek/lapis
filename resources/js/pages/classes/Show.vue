@@ -1394,7 +1394,7 @@ const shortcutGroups = computed(() =>
                     <InputError :message="form.errors.name ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="class_number" class="text-xs">Nº</Label>
+                    <Label for="class_number" class="text-xs">N.º</Label>
                     <Input
                         id="class_number"
                         v-model.number="form.class_number"
@@ -1457,7 +1457,7 @@ const shortcutGroups = computed(() =>
                 <table class="w-full text-sm">
                     <thead class="text-left text-muted-foreground">
                         <tr>
-                            <th class="py-1.5 font-medium">Nº</th>
+                            <th class="py-1.5 font-medium">N.º</th>
                             <th class="py-1.5 font-medium">Aluno</th>
                             <th class="py-1.5 font-medium">N.º de processo</th>
                         </tr>
@@ -1517,7 +1517,7 @@ const shortcutGroups = computed(() =>
             <TableShell>
                 <template #head>
                     <tr>
-                        <th class="px-4 py-2.5 font-medium">Nº</th>
+                        <th class="px-4 py-2.5 font-medium">N.º</th>
                         <th class="px-4 py-2.5 font-medium">Nome</th>
                         <th class="px-4 py-2.5 font-medium">Pseudónimo</th>
                         <th class="px-4 py-2.5 font-medium">Entrada</th>
@@ -1604,8 +1604,8 @@ const shortcutGroups = computed(() =>
                         >
                             {{ student.pseudonym }}
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ student.enrolled_on }}
+                        <td class="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                            {{ formatDate(student.enrolled_on) }}
                         </td>
                         <td class="px-4 py-3 text-right">
                             <div class="flex justify-end gap-1">
