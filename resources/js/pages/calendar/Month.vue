@@ -1149,7 +1149,11 @@ function destroyEvent(event: CalendarEvent): void {
                                     :data-event-type="item.event.type"
                                     class="flex w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
                                     :class="eventEntryClasses(item.event.type)"
-                                    :title="`${item.event.type_label} · ${item.event.title}`"
+                                    :title="
+                                        item.event.starts_at
+                                            ? `${item.event.starts_at} · ${item.event.type_label} · ${item.event.title}`
+                                            : `${item.event.type_label} · ${item.event.title}`
+                                    "
                                     @click="openEvent(item.event)"
                                 >
                                     <component
@@ -1166,17 +1170,19 @@ function destroyEvent(event: CalendarEvent): void {
                                             qualquer seria inventá-la. A agenda
                                             de ecrã estreito continua a dar o
                                             intervalo inteiro, que é o que lá
-                                            cabe.
+                                            cabe. A hora vem ANTES da espécie:
+                                            a linha é truncada à direita, e com
+                                            12 px «DATA RELEVANTE · 09:05» já
+                                            perdia a hora. O `title` repete-a.
                                         -->
                                         <span
                                             class="block truncate text-xs font-semibold tracking-wide"
                                             :class="eventBadgeClasses(item.event.type)"
-                                            >{{ item.event.type_short_label
-                                            }}{{
+                                            >{{
                                                 item.event.starts_at
-                                                    ? ` · ${item.event.starts_at}`
+                                                    ? `${item.event.starts_at} · `
                                                     : ''
-                                            }}</span
+                                            }}{{ item.event.type_short_label }}</span
                                         >
                                         <span class="block truncate">{{
                                             item.event.title
