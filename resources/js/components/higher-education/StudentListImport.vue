@@ -788,18 +788,72 @@ function decisionOptions(
         return options;
     }
 
-    return row.match?.source === 'record'
-        ? [
-              {
-                  value: 'associate',
-                  label: 'É a mesma pessoa: usar a ficha existente',
-              },
-              { value: 'other', label: 'É outra pessoa: criar ficha nova' },
-          ]
-        : [
-              { value: 'same', label: 'É o mesmo estudante já inscrito' },
-              { value: 'other', label: 'É outra pessoa: inscrever' },
-          ];
+    if (row.match?.source === 'record') {
+        return [
+            {
+                value: 'associate',
+                label: 'É a mesma pessoa: usar a ficha existente',
+            },
+            { value: 'other', label: 'É outra pessoa: criar ficha nova' },
+        ];
+    }
+
+    // Sem ficha nem inscrição: a repetição é de outra linha da lista. «Já inscrito» diria
+    // que o estudante já está na unidade, quando ainda não está; a decisão é a mesma (não inscrever).
+    const sameLabel =
+        row.match === null && row.related_lines.length > 0
+            ? sameAsLinesLabel(row.related_lines)
+            : 'É o mesmo estudante já inscrito';
+
+    return [
+        { value: 'same', label: sameLabel },
+        { value: 'other', label: 'É outra pessoa: inscrever' },
+    ];
+}
+
+/** «da linha 2», «das linhas 2 e 3», «das linhas 2, 3 e 5». */
+function linesPhrase(lines: number[]): string {
+    if (lines.length === 1) {
+        return `da linha ${lines[0]}`;
+    }
+
+    return `das linhas ${lines.slice(0, -1).join(', ')} e ${lines[lines.length - 1]}`;
+}
+
+/**
+ * «Não inscrever outra vez» supõe que a outra linha inscreve o estudante. Se nenhuma das linhas
+ * relacionadas pode ser inscrita (conflito de número, linha inválida), diz-se que esta também fica
+ * de fora — a decisão enviada é a mesma, só o texto muda.
+ */
+function sameAsLinesLabel(lines: number[]): string {
+    const related = (preview.value?.rows ?? []).filter((candidate) =>
+        lines.includes(candidate.line_number),
+    );
+    const noneEnrolled =
+        related.length > 0 &&
+        related.every(
+            (candidate) =>
+                candidate.category === 'conflict' ||
+                candidate.category === 'invalid',
+        );
+
+    if (noneEnrolled) {
+        return lines.length === 1
+            ? `É o mesmo estudante da linha ${lines[0]}, que tem um problema e não é inscrita: esta linha também fica de fora`
+            : `É o mesmo estudante ${linesPhrase(lines)}, que têm um problema e não são inscritas: esta linha também fica de fora`;
+    }
+
+    return `É o mesmo estudante ${linesPhrase(lines)}: não inscrever outra vez`;
+}
+
+/** O motivo é só o selo com ponto final (ex.: «Nova inscrição.»): não acrescenta nada. */
+function reasonRepeatsLabel(row: PreviewRow): boolean {
+    const label = categoryLabels[row.category];
+
+    return (
+        label !== undefined &&
+        row.reason.trim().replace(/\.$/, '') === label
+    );
 }
 
 function actionLabel(row: PreviewRow): string {
@@ -832,7 +886,9 @@ function columnExample(index: number): string {
         data-test="student-list-import"
     >
         <div>
-            <h3 id="student-list-title" class="text-base font-semibold">
+            <!-- O título visível é o da secção que acolhe o painel («Colar uma lista de estudantes»);
+                 este fica para os leitores de ecrã, que anunciam a secção pelo seu nome. -->
+            <h3 id="student-list-title" class="sr-only">
                 Inscrever estudantes por lista
             </h3>
             <p :id="`${idPrefix}-help`" class="text-sm text-muted-foreground">
@@ -1106,7 +1162,11 @@ function columnExample(index: number): string {
                                         row.category
                                     }}
                                 </span>
-                                <p class="mt-1 text-muted-foreground">
+                                <!-- O motivo só se mostra quando diz mais do que o selo («Nova inscrição.» repetia-o). -->
+                                <p
+                                    v-if="!reasonRepeatsLabel(row)"
+                                    class="mt-1 text-muted-foreground"
+                                >
                                     {{ row.reason }}
                                 </p>
                                 <p
