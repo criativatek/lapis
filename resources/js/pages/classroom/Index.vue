@@ -1,0 +1,991 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import { Settings2 } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { ClassroomContext } from '@/classroom/activities';
+import {
+    autonomousConfig,
+    beginSession,
+    clockConfig,
+    contextLabel,
+    homeworkConfig,
+    lessonLabel,
+    messageConfig,
+    myActivityConfig,
+    neutralConfig,
+    QUICK_DURATIONS,
+    quickTimerConfig,
+    readingConfig,
+    summaryConfig,
+} from '@/classroom/activities';
+import { findAmbient } from '@/classroom/ambients';
+import type { StageConfig, StageSession } from '@/classroom/engine';
+import { setCurtain } from '@/classroom/engine';
+import type { MyActivity } from '@/classroom/preferences';
+import {
+    createClassroomStore,
+    MAX_MINUTES,
+    parseMinutes,
+} from '@/classroom/preferences';
+import {
+    confirmForProjection,
+    configNeedsProjectionCheck,
+    confirmConfigForProjection,
+    privacyHintMessage,
+    privacyHints,
+    projectedTextOf,
+} from '@/classroom/privacy';
+import { SOUNDS, unlockAudio } from '@/classroom/sound';
+import ClassroomPreferences from '@/components/classroom/ClassroomPreferences.vue';
+import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
+import ClassroomStage from '@/components/classroom/ClassroomStage.vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogScrollContent,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+
+/**
+ * Sala de Aula — o que projetar agora. A aplicação não traz dados de alunos para
+ * este ecrã, mas o que o professor escrever (atividades, mensagem) fica à vista
+ * de quem o vir.
+ */
+const props = defineProps<{
+    context: ClassroomContext;
+    storage_scope: string;
+}>();
+
+const store = createClassroomStore(props.storage_scope);
+const mounted = ref(false);
+const state = store.state;
+
+// Depois de recarregar, nada volta ao ecrã sem um gesto do professor: a sessão
+// fica à espera de «Retomar». A exceção é a cortina — se estava posta, o ecrã
+// volta tapado, que é o mais seguro.
+const restorable = ref<StageSession | null>(null);
+
+onMounted(() => {
+    // Uma sessão de outra aula, ou antiga, não se recupera (nem a cortina).
+    store.load(props.context?.lesson_ulid ?? null);
+
+    if (state.run && !state.run.curtain) {
+        restorable.value = state.run;
+        store.setRun(null);
+    }
+
+    mounted.value = true;
+    document.addEventListener('keydown', onHubKeydown);
+});
+
+onBeforeUnmount(() => document.removeEventListener('keydown', onHubKeydown));
+
+function resume(): void {
+    const session = restorable.value;
+
+    restorable.value = null;
+
+    if (session) {
+        requestFullscreen();
+        unlockAudio();
+        store.setRun(session);
+    }
+}
+
+/**
+ * Ocultar já, também a partir daqui: o hub pode estar projetado. Ctrl+. ou B
+ * (fora de um campo de texto) põem a cortina — o mesmo gesto do palco.
+ */
+function onHubKeydown(event: KeyboardEvent): void {
+    if (state.run || event.repeat) {
+        return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    const tag = target?.tagName?.toLowerCase() ?? '';
+    const typing =
+        tag === 'input' ||
+        tag === 'textarea' ||
+        tag === 'select' ||
+        !!target?.isContentEditable;
+    const altGraph = event.getModifierState?.('AltGraph') ?? false;
+    const ctrlDot =
+        (event.ctrlKey || event.metaKey) && !altGraph && event.key === '.';
+    const plainB =
+        !typing &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        (event.key === 'b' || event.key === 'B');
+
+    if (ctrlDot || plainB) {
+        event.preventDefault();
+        restorable.value = null;
+        projectCurtain();
+    }
+}
+
+const contextLine = computed(() =>
+    [contextLabel(props.context), lessonLabel(props.context)]
+        .filter(Boolean)
+        .join(' · '),
+);
+
+// ── Iniciar (sempre a partir de um gesto do professor) ──
+function requestFullscreen(): void {
+    if (
+        state.prefs.ecraInteiro &&
+        typeof document !== 'undefined' &&
+        !document.fullscreenElement &&
+        document.documentElement.requestFullscreen
+    ) {
+        void document.documentElement
+            .requestFullscreen()
+            .catch(() => undefined);
+    }
+}
+
+function start(cfg: StageConfig, options: { curtain?: boolean } = {}): void {
+    restorable.value = null;
+    // É no gesto «Iniciar» que o navegador deixa pedir o ecrã inteiro e o som.
+    requestFullscreen();
+    unlockAudio();
+
+    const { session, recentes } = beginSession(
+        cfg,
+        state,
+        Date.now(),
+        state.run,
+        { lessonUlid: props.context?.lesson_ulid ?? null },
+    );
+
+    store.updatePhrases({ recentes });
+    store.setRun(options.curtain ? setCurtain(session, true) : session);
+}
+
+function exitStage(): void {
+    store.setRun(null);
+}
+
+// ── Atividade inicial ───────────────────────────────────
+const readingOtherOpen = ref(false);
+const firstActivity = computed(() => state.minhas[0] ?? null);
+const showInitial = computed(
+    () => state.prefs.inicialDestaque && state.prefs.inicial !== 'nenhuma',
+);
+const readingDetails = computed(() => {
+    const sound =
+        state.prefs.som === 'nenhum' ? 'sem som' : SOUNDS[state.prefs.som].name;
+
+    return `Ambiente: ${findAmbient(state.leitura.amb).name} · Sinal: ${sound}`;
+});
+
+function startReading(minutes?: number): void {
+    start(readingConfig(state, minutes));
+}
+
+// ── Temporizador ────────────────────────────────────────
+const quickMinutes = ref('');
+const quickError = ref('');
+
+function startQuick(minutes: number): void {
+    start(quickTimerConfig(state, minutes));
+}
+
+function submitQuick(): void {
+    const minutes = parseMinutes(quickMinutes.value);
+
+    if (!minutes) {
+        quickError.value = `Indicar entre 1 e ${MAX_MINUTES} minutos.`;
+
+        return;
+    }
+
+    quickError.value = '';
+    quickMinutes.value = '';
+    startQuick(minutes);
+}
+
+// ── Atividade simples ───────────────────────────────────
+const activityForm = ref({ id: '', nome: '', dur: '', instr: '' });
+const activityError = ref('');
+const confirmingRemoval = ref<string | null>(null);
+
+function formActivity(): MyActivity | null {
+    const nome = activityForm.value.nome.trim();
+    const rawDuration = String(activityForm.value.dur ?? '').trim();
+    const dur = rawDuration ? parseMinutes(rawDuration) : null;
+
+    if (!nome) {
+        activityError.value = 'Falta o nome da atividade.';
+
+        return null;
+    }
+
+    if (rawDuration && !dur) {
+        activityError.value = `A duração tem de ser entre 1 e ${MAX_MINUTES} minutos (ou ficar vazia, sem limite).`;
+
+        return null;
+    }
+
+    activityError.value = '';
+
+    const existing = state.minhas.find(
+        (item) => item.id === activityForm.value.id,
+    );
+
+    return {
+        id: activityForm.value.id || `A${Date.now().toString(36)}`,
+        nome,
+        dur,
+        instr: activityForm.value.instr,
+        amb: existing?.amb ?? 'pref',
+    };
+}
+
+function resetActivityForm(): void {
+    activityForm.value = { id: '', nome: '', dur: '', instr: '' };
+    activityError.value = '';
+}
+
+function startActivityOnce(): void {
+    const activity = formActivity();
+
+    if (activity) {
+        start(myActivityConfig(activity));
+    }
+}
+
+function saveActivity(): void {
+    const activity = formActivity();
+
+    if (activity) {
+        store.saveActivity(activity);
+        resetActivityForm();
+    }
+}
+
+function editActivity(activity: MyActivity): void {
+    activityForm.value = {
+        id: activity.id,
+        nome: activity.nome,
+        dur: activity.dur ? String(activity.dur) : '',
+        instr: activity.instr,
+    };
+    activityError.value = '';
+    document.getElementById('classroom-activity-name')?.focus();
+}
+
+function removeActivity(id: string): void {
+    if (confirmingRemoval.value !== id) {
+        confirmingRemoval.value = id;
+
+        return;
+    }
+
+    store.removeActivity(id);
+    confirmingRemoval.value = null;
+
+    if (activityForm.value.id === id) {
+        resetActivityForm();
+    }
+}
+
+function focusActivityForm(): void {
+    document.getElementById('classroom-activity-name')?.focus();
+}
+
+// ── Projetar ────────────────────────────────────────────
+const messageOpen = ref(false);
+const messageText = ref('');
+
+function projectMessage(): void {
+    const text = messageText.value.trim();
+
+    if (!text) {
+        return;
+    }
+
+    messageOpen.value = false;
+    // O aviso esteve à vista enquanto escrevia: projetar é a confirmação.
+    confirmForProjection(text);
+    start(messageConfig(text));
+}
+
+// Sumário e TPC vêm escritos de antes: se parecerem conter um dado pessoal,
+// pergunta-se uma vez, dizendo só a categoria (este ecrã pode estar duplicado).
+const pendingText = ref<StageConfig | null>(null);
+const pendingTextMessage = computed(() =>
+    pendingText.value
+        ? privacyHintMessage(privacyHints(projectedTextOf(pendingText.value)))
+        : '',
+);
+
+function startText(cfg: StageConfig): void {
+    if (configNeedsProjectionCheck(cfg)) {
+        pendingText.value = cfg;
+
+        return;
+    }
+
+    start(cfg);
+}
+
+function confirmPendingText(): void {
+    const cfg = pendingText.value;
+
+    pendingText.value = null;
+
+    if (cfg) {
+        confirmConfigForProjection(cfg);
+        start(cfg);
+    }
+}
+
+function projectCurtain(): void {
+    start(neutralConfig(), { curtain: true });
+}
+
+// ── Preferências ────────────────────────────────────────
+const preferencesOpen = ref(false);
+
+function previewAmbient(ambient: string): void {
+    preferencesOpen.value = false;
+    start({ ...readingConfig(state), ambient });
+}
+</script>
+
+<template>
+    <Head title="Sala de Aula" />
+
+    <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-6">
+        <header class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0 space-y-1">
+                <h1 class="text-2xl font-semibold tracking-tight">
+                    Sala de Aula
+                </h1>
+                <p
+                    v-if="contextLine"
+                    class="font-medium text-foreground"
+                    data-test="classroom-context"
+                >
+                    {{ contextLine }}
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    O que projetar agora. O Lapispro não traz dados de alunos
+                    para este ecrã. O que escrever aqui fica visível a quem o
+                    vir.
+                </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    v-if="context"
+                    variant="outline"
+                    class="min-h-11"
+                    as-child
+                >
+                    <Link :href="context.lesson_url">Voltar à aula</Link>
+                </Button>
+                <Button
+                    variant="outline"
+                    class="min-h-11"
+                    data-test="classroom-open-preferences"
+                    @click="preferencesOpen = true"
+                >
+                    <Settings2 aria-hidden="true" />
+                    Preferências
+                </Button>
+            </div>
+        </header>
+
+        <section
+            v-if="restorable"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 card-soft"
+            data-test="classroom-restore"
+        >
+            <p class="text-sm">
+                A página foi recarregada a meio de
+                <strong>«{{ restorable.cfg.name }}»</strong>. Nada volta ao ecrã
+                sem o seu gesto; a contagem continuou.
+            </p>
+            <div class="flex flex-wrap gap-2">
+                <Button
+                    variant="outline"
+                    class="min-h-11"
+                    data-test="classroom-restore-discard"
+                    @click="restorable = null"
+                >
+                    Descartar
+                </Button>
+                <Button
+                    class="min-h-11"
+                    data-test="classroom-restore-resume"
+                    @click="resume"
+                >
+                    Retomar
+                </Button>
+            </div>
+        </section>
+
+        <div class="grid gap-4 md:grid-cols-2">
+            <!-- A minha atividade inicial -->
+            <section
+                v-if="showInitial"
+                class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
+                aria-labelledby="classroom-initial"
+                data-test="classroom-initial"
+            >
+                <p
+                    class="text-xs font-semibold tracking-wider text-primary uppercase"
+                >
+                    A minha atividade inicial
+                </p>
+
+                <template v-if="state.prefs.inicial === 'leitura'">
+                    <h2
+                        id="classroom-initial"
+                        class="font-serif text-2xl font-normal"
+                    >
+                        {{ state.leitura.nome }}
+                    </h2>
+                    <p
+                        v-if="state.leitura.eyebrow"
+                        class="text-sm text-muted-foreground"
+                    >
+                        {{ state.leitura.eyebrow }}
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            size="lg"
+                            class="min-h-11"
+                            data-test="classroom-start-reading"
+                            @click="startReading()"
+                        >
+                            Iniciar leitura · {{ state.leitura.dur }} min
+                        </Button>
+                        <Button
+                            v-if="state.leitura.dur !== 10"
+                            variant="outline"
+                            class="min-h-11"
+                            @click="startReading(10)"
+                        >
+                            10 min
+                        </Button>
+                        <Button
+                            variant="ghost"
+                            class="min-h-11"
+                            :aria-expanded="readingOtherOpen"
+                            @click="readingOtherOpen = !readingOtherOpen"
+                        >
+                            Outra duração
+                        </Button>
+                    </div>
+                    <div v-if="readingOtherOpen" class="space-y-1">
+                        <div
+                            class="flex flex-wrap gap-2"
+                            aria-label="Duração só desta vez"
+                        >
+                            <Button
+                                v-for="minutes in QUICK_DURATIONS"
+                                :key="minutes"
+                                variant="outline"
+                                class="min-h-11 min-w-11"
+                                @click="startReading(minutes)"
+                            >
+                                {{ minutes }}
+                            </Button>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Só desta vez. A leitura continua com
+                            {{ state.leitura.dur }} min.
+                        </p>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        {{ readingDetails }}
+                    </p>
+                </template>
+
+                <template v-else-if="state.prefs.inicial === 'autonomo'">
+                    <h2
+                        id="classroom-initial"
+                        class="font-serif text-2xl font-normal"
+                    >
+                        Trabalho autónomo
+                    </h2>
+                    <Button
+                        size="lg"
+                        class="min-h-11"
+                        @click="start(autonomousConfig())"
+                    >
+                        Iniciar atividade · 25 min
+                    </Button>
+                </template>
+
+                <template v-else-if="state.prefs.inicial === 'temporizador'">
+                    <h2
+                        id="classroom-initial"
+                        class="font-serif text-2xl font-normal"
+                    >
+                        Temporizador
+                    </h2>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            size="lg"
+                            class="min-h-11"
+                            @click="startQuick(10)"
+                        >
+                            Iniciar · 10 min
+                        </Button>
+                        <Button
+                            variant="outline"
+                            class="min-h-11"
+                            @click="startQuick(5)"
+                        >
+                            5 min
+                        </Button>
+                        <Button
+                            variant="outline"
+                            class="min-h-11"
+                            @click="startQuick(15)"
+                        >
+                            15 min
+                        </Button>
+                    </div>
+                </template>
+
+                <template v-else-if="firstActivity">
+                    <h2
+                        id="classroom-initial"
+                        class="font-serif text-2xl font-normal"
+                    >
+                        {{ firstActivity.nome }}
+                    </h2>
+                    <Button
+                        size="lg"
+                        class="min-h-11"
+                        @click="start(myActivityConfig(firstActivity))"
+                    >
+                        Iniciar atividade{{
+                            firstActivity.dur
+                                ? ` · ${firstActivity.dur} min`
+                                : ''
+                        }}
+                    </Button>
+                </template>
+
+                <template v-else>
+                    <h2 id="classroom-initial" class="text-lg font-semibold">
+                        Ainda não há uma atividade própria
+                    </h2>
+                    <Button
+                        variant="outline"
+                        class="min-h-11"
+                        @click="focusActivityForm"
+                    >
+                        Criar uma atividade simples
+                    </Button>
+                </template>
+            </section>
+
+            <!-- Temporizador -->
+            <section
+                class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
+                aria-labelledby="classroom-timer"
+            >
+                <h2 id="classroom-timer" class="text-lg font-semibold">
+                    Temporizador
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Escolher e começa logo. Sem atividade, sem turma.
+                </p>
+                <div class="flex flex-wrap gap-2" aria-label="Durações">
+                    <Button
+                        v-for="minutes in QUICK_DURATIONS"
+                        :key="minutes"
+                        variant="outline"
+                        class="min-h-11 min-w-14"
+                        :data-test="`classroom-quick-${minutes}`"
+                        @click="startQuick(minutes)"
+                    >
+                        {{ minutes }} min
+                    </Button>
+                </div>
+                <form
+                    class="flex flex-wrap items-center gap-2"
+                    @submit.prevent="submitQuick"
+                >
+                    <Label for="classroom-quick-other" class="sr-only"
+                        >Outra duração em minutos</Label
+                    >
+                    <Input
+                        id="classroom-quick-other"
+                        v-model="quickMinutes"
+                        type="number"
+                        min="1"
+                        :max="MAX_MINUTES"
+                        inputmode="numeric"
+                        placeholder="Outra"
+                        class="h-11 w-28"
+                        :aria-invalid="!!quickError"
+                        aria-describedby="classroom-quick-error"
+                    />
+                    <span class="text-sm text-muted-foreground">min</span>
+                    <Button type="submit" variant="secondary" class="min-h-11">
+                        Começar
+                    </Button>
+                </form>
+                <p
+                    v-if="quickError"
+                    id="classroom-quick-error"
+                    class="text-sm text-destructive"
+                    role="alert"
+                >
+                    {{ quickError }}
+                </p>
+            </section>
+        </div>
+
+        <!-- Iniciar atividade -->
+        <section
+            class="space-y-4 rounded-2xl border bg-card p-5 card-soft"
+            aria-labelledby="classroom-activity"
+        >
+            <h2 id="classroom-activity" class="text-lg font-semibold">
+                Iniciar atividade
+            </h2>
+            <form
+                class="grid gap-3 md:grid-cols-[2fr_1fr]"
+                @submit.prevent="startActivityOnce"
+            >
+                <div class="space-y-1.5">
+                    <Label for="classroom-activity-name">Nome</Label>
+                    <Input
+                        id="classroom-activity-name"
+                        v-model="activityForm.nome"
+                        maxlength="120"
+                        placeholder="Ex.: Trabalho de pares"
+                        class="h-11"
+                        data-test="classroom-activity-name"
+                    />
+                </div>
+                <div class="space-y-1.5">
+                    <Label for="classroom-activity-duration"
+                        >Duração (min, facultativa)</Label
+                    >
+                    <Input
+                        id="classroom-activity-duration"
+                        v-model="activityForm.dur"
+                        type="number"
+                        min="1"
+                        :max="MAX_MINUTES"
+                        inputmode="numeric"
+                        placeholder="Sem limite"
+                        class="h-11"
+                    />
+                </div>
+                <div class="space-y-1.5 md:col-span-2">
+                    <Label for="classroom-activity-instructions"
+                        >Instruções (uma por linha)</Label
+                    >
+                    <Textarea
+                        id="classroom-activity-instructions"
+                        v-model="activityForm.instr"
+                        rows="4"
+                        maxlength="4000"
+                        aria-describedby="classroom-activity-hint"
+                    />
+                    <p
+                        id="classroom-activity-hint"
+                        class="text-xs text-muted-foreground"
+                    >
+                        As instruções são projetadas: não escrever nomes de
+                        alunos. Se forem muitas, passam a páginas — nenhuma
+                        linha se perde.
+                    </p>
+                    <ClassroomPrivacyNote
+                        :text="`${activityForm.nome}\n${activityForm.instr}`"
+                    />
+                </div>
+                <p
+                    v-if="activityError"
+                    class="text-sm text-destructive md:col-span-2"
+                    role="alert"
+                >
+                    {{ activityError }}
+                </p>
+                <div class="flex flex-wrap gap-2 md:col-span-2">
+                    <Button
+                        type="submit"
+                        class="min-h-11"
+                        data-test="classroom-activity-once"
+                    >
+                        Iniciar só desta vez
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11"
+                        data-test="classroom-activity-save"
+                        @click="saveActivity"
+                    >
+                        {{
+                            activityForm.id
+                                ? 'Guardar alterações'
+                                : 'Guardar como atividade minha'
+                        }}
+                    </Button>
+                    <Button
+                        v-if="activityForm.id"
+                        type="button"
+                        variant="ghost"
+                        class="min-h-11"
+                        @click="resetActivityForm"
+                    >
+                        Cancelar edição
+                    </Button>
+                </div>
+            </form>
+
+            <div v-if="state.minhas.length" class="space-y-2">
+                <h3 class="text-sm font-semibold">As minhas atividades</h3>
+                <ul class="divide-y rounded-md border">
+                    <li
+                        v-for="activity in state.minhas"
+                        :key="activity.id"
+                        class="flex flex-wrap items-center gap-2 px-3 py-1.5"
+                    >
+                        <span class="min-w-40 flex-1">
+                            <span class="font-medium">{{ activity.nome }}</span>
+                            <span class="text-sm text-muted-foreground">
+                                ·
+                                {{
+                                    activity.dur
+                                        ? `${activity.dur} min`
+                                        : 'sem limite'
+                                }}</span
+                            >
+                        </span>
+                        <Button
+                            size="sm"
+                            class="min-h-11"
+                            @click="start(myActivityConfig(activity))"
+                        >
+                            Usar
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="min-h-11"
+                            @click="editActivity(activity)"
+                        >
+                            Editar
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            class="min-h-11"
+                            @click="removeActivity(activity.id)"
+                        >
+                            {{
+                                confirmingRemoval === activity.id
+                                    ? 'Confirmar eliminação'
+                                    : 'Eliminar'
+                            }}
+                        </Button>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <!-- Projetar -->
+        <section
+            class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
+            aria-labelledby="classroom-project"
+        >
+            <h2 id="classroom-project" class="text-lg font-semibold">
+                Projetar
+            </h2>
+            <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                <template v-if="context">
+                    <Button
+                        variant="outline"
+                        class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
+                        data-test="classroom-project-summary"
+                        @click="startText(summaryConfig(context))"
+                    >
+                        <span class="font-semibold">Sumário</span>
+                        <span
+                            class="text-xs font-normal text-muted-foreground"
+                            >{{
+                                context.summary
+                                    ? 'O sumário já escrito'
+                                    : 'Ainda sem sumário'
+                            }}</span
+                        >
+                    </Button>
+                    <Button
+                        variant="outline"
+                        class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
+                        @click="startText(homeworkConfig(context))"
+                    >
+                        <span class="font-semibold">Trabalho de casa</span>
+                        <span
+                            class="text-xs font-normal text-muted-foreground"
+                            >{{
+                                context.homework
+                                    ? 'O TPC já escrito'
+                                    : 'Sem TPC'
+                            }}</span
+                        >
+                    </Button>
+                </template>
+                <Button
+                    variant="outline"
+                    class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
+                    data-test="classroom-project-message"
+                    @click="messageOpen = true"
+                >
+                    <span class="font-semibold">Mensagem</span>
+                    <span class="text-xs font-normal text-muted-foreground"
+                        >Um texto, em grande</span
+                    >
+                </Button>
+                <Button
+                    variant="outline"
+                    class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
+                    @click="start(clockConfig())"
+                >
+                    <span class="font-semibold">Relógio</span>
+                    <span class="text-xs font-normal text-muted-foreground"
+                        >A hora, em grande</span
+                    >
+                </Button>
+                <Button
+                    variant="outline"
+                    class="h-auto min-h-14 flex-col items-start py-3 text-left whitespace-normal"
+                    data-test="classroom-project-curtain"
+                    @click="projectCurtain"
+                >
+                    <span class="font-semibold">Cortina</span>
+                    <span class="text-xs font-normal text-muted-foreground"
+                        >Tapa tudo de imediato</span
+                    >
+                </Button>
+            </div>
+        </section>
+
+        <p class="text-xs text-muted-foreground">
+            Funciona sem Internet e sem IA. As preferências ficam só neste
+            navegador, separadas por professor.
+        </p>
+    </div>
+
+    <!-- Mensagem -->
+    <Dialog v-model:open="messageOpen">
+        <DialogScrollContent class="sm:max-w-lg">
+            <DialogHeader>
+                <DialogTitle>Mensagem</DialogTitle>
+                <DialogDescription>
+                    A primeira linha fica como título.
+                </DialogDescription>
+            </DialogHeader>
+            <div class="space-y-1.5">
+                <Label for="classroom-message">Texto a projetar</Label>
+                <Textarea
+                    id="classroom-message"
+                    v-model="messageText"
+                    rows="5"
+                    maxlength="2000"
+                    aria-describedby="classroom-message-hint"
+                />
+                <p
+                    id="classroom-message-hint"
+                    class="text-xs font-medium text-foreground"
+                >
+                    Não escrever nomes de alunos: o texto é projetado para a
+                    turma.
+                </p>
+                <ClassroomPrivacyNote :text="messageText" />
+            </div>
+            <DialogFooter>
+                <Button variant="outline" @click="messageOpen = false">
+                    Cancelar
+                </Button>
+                <Button
+                    :disabled="!messageText.trim()"
+                    data-test="classroom-message-project"
+                    @click="projectMessage"
+                >
+                    Projetar
+                </Button>
+            </DialogFooter>
+        </DialogScrollContent>
+    </Dialog>
+
+    <!-- Antes de projetar um sumário ou TPC -->
+    <Dialog
+        :open="pendingText !== null"
+        @update:open="(open) => !open && (pendingText = null)"
+    >
+        <DialogScrollContent
+            class="sm:max-w-lg"
+            data-test="classroom-projection-check"
+        >
+            <DialogHeader>
+                <DialogTitle>Antes de projetar</DialogTitle>
+                <DialogDescription class="text-base text-foreground">
+                    {{ pendingTextMessage }}
+                </DialogDescription>
+            </DialogHeader>
+            <p class="text-sm text-muted-foreground">
+                A verificação é feita só neste computador e pode enganar-se. A
+                decisão é sua; se quiser alterar o texto, faça-o na página da
+                aula.
+            </p>
+            <DialogFooter class="gap-2">
+                <Button v-if="context?.lesson_url" as-child variant="ghost">
+                    <Link :href="context.lesson_url">Abrir a aula</Link>
+                </Button>
+                <Button
+                    variant="outline"
+                    data-test="classroom-projection-cancel"
+                    @click="pendingText = null"
+                >
+                    Não projetar
+                </Button>
+                <Button
+                    data-test="classroom-projection-confirm"
+                    @click="confirmPendingText"
+                >
+                    Projetar assim
+                </Button>
+            </DialogFooter>
+        </DialogScrollContent>
+    </Dialog>
+
+    <!-- Preferências -->
+    <Dialog v-model:open="preferencesOpen">
+        <DialogScrollContent class="sm:max-w-3xl">
+            <DialogHeader>
+                <DialogTitle>Preferências da Sala de Aula</DialogTitle>
+                <DialogDescription>
+                    Ficam guardadas só neste navegador. Nada aqui é obrigatório.
+                </DialogDescription>
+            </DialogHeader>
+            <ClassroomPreferences :store="store" @preview="previewAmbient" />
+            <DialogFooter>
+                <Button @click="preferencesOpen = false">Fechar</Button>
+            </DialogFooter>
+        </DialogScrollContent>
+    </Dialog>
+
+    <Teleport v-if="mounted && state.run" to="body">
+        <ClassroomStage :store="store" :context="context" @exit="exitStage" />
+    </Teleport>
+</template>

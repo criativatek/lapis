@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3';
+import { deferWhileProjecting, reportProjectionNotice } from '@/lib/projection';
 
 /**
  * Um erro HTTP durante uma navegação ou gravação do Inertia.
@@ -104,6 +105,15 @@ export function initializeHttpErrorDialog(): void {
         }
 
         event.preventDefault();
+
+        // Com o ecrã a ser projetado, a turma não vê o diálogo: fica uma linha neutra,
+        // sem o texto do erro, e o diálogo completo mostra-se quando o professor sair.
+        if (deferWhileProjecting(() => showHttpError(error), 'error')) {
+            reportProjectionNotice('Não foi possível falar com a aplicação. Os detalhes aparecem ao sair da Sala de Aula.');
+
+            return;
+        }
+
         showHttpError(error);
     });
 }
