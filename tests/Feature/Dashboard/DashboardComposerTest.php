@@ -9,6 +9,9 @@ use App\Models\DirectCollaborationRequest;
 use App\Models\InstrumentStatus;
 use App\Models\Lesson;
 use App\Models\SchoolClass;
+use App\Models\SubjectParticipation;
+use App\Models\SubjectParticipationReason;
+use App\Models\SubjectParticipationState;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,7 +156,21 @@ class DashboardComposerTest extends TestCase
         $this->assertQueryBudget(self::QUERY_BUDGET_PERSONAL_COLLABORATION);
     }
 
-    private function assertQueryBudget(int $budget): void
+    /**
+     * Com uma janela de não frequência numa das turmas faz-se MAIS UMA consulta, a das janelas: o
+     * progresso das correções não cobra quem não frequentava a disciplina (§11.4). É uma só, para
+     * quaisquer turmas e inscrições, e só quando há janelas (a consulta das inscrições diz se há).
+     * Juntá-la a essa consulta obrigaria a um JOIN escrito à mão fora do âmbito da organização.
+     */
+    #[Test]
+    public function a_non_attendance_window_costs_one_constant_query(): void
+    {
+        config(['lapis.personal_collaboration_enabled' => true]);
+
+        $this->assertQueryBudget(self::QUERY_BUDGET_PERSONAL_COLLABORATION + 1, withWindows: true);
+    }
+
+    private function assertQueryBudget(int $budget, bool $withWindows = false): void
     {
         $classes = [$this->schoolClass];
 
@@ -171,6 +188,21 @@ class DashboardComposerTest extends TestCase
             $group = $this->makeGroup('T1', $class);
             $lesson = $this->lessonFor($class, '2026-10-26 08:30:00', 90, ['class_group_id' => $group->id, 'attendance_recorded_at' => '2026-10-26 10:05:00', 'attendance_recorded_by' => $this->teacher->id]);
             $this->summarise($lesson, 'Sumário de hoje.', '2026-10-26 10:07:00');
+        }
+
+        if ($withWindows) {
+            // Uma janela em TODAS as turmas: a consulta continua a ser uma.
+            $this->inTenant($this->organization, function () use ($classes): void {
+                foreach ($classes as $class) {
+                    SubjectParticipation::create([
+                        'enrollment_id' => $class->enrollments()->firstOrFail()->id,
+                        'state' => SubjectParticipationState::NotAttending,
+                        'reason' => SubjectParticipationReason::AlternativeSubject,
+                        'reason_detail' => 'PLNM',
+                        'effective_from' => '2026-10-01',
+                    ]);
+                }
+            });
         }
 
         $this->activity('Reunião de departamento', 1, '14:30', '15:30');

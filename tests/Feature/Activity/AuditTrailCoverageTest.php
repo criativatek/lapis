@@ -355,7 +355,8 @@ class AuditTrailCoverageTest extends TestCase
             'participation_level' => null,
             'activity_evaluation' => null,
             'activity_include_in_report' => null,
-            'description' => null,
+            // Uma ocorrência disciplinar exige descrição (Q2); a descrição não leva o nome.
+            'description' => 'Perturbou a aula.',
             'occurred_at' => '2026-10-10',
             'enrollment_ids' => [$enrollment->id],
             'domain_id' => null,

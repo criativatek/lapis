@@ -186,7 +186,7 @@ class AccumulatedBreakdownTest extends TestCase
     }
 
     /**
-     * @param  list<array{code: string, points_possible: float|int, earned: float|int}>  $items
+     * @param  list<array{code: string, points_possible: float|int, earned: float|int, is_bonus?: bool}>  $items
      */
     private function instrument(
         SchoolClass $class,
@@ -207,11 +207,13 @@ class AccumulatedBreakdownTest extends TestCase
             'status' => 'in_correction',
             'counts_toward_classification' => true,
             'purpose' => 'summative',
-            'total_points' => array_sum(array_column($items, 'points_possible')),
+            'total_points' => array_sum(array_column(array_filter($items, fn (array $item): bool => ! ($item['is_bonus'] ?? false)), 'points_possible')),
+            'allow_bonus' => array_filter($items, fn (array $item): bool => $item['is_bonus'] ?? false) !== [],
         ], array_map(fn (array $item): array => [
             'code' => $item['code'],
             'label' => $item['code'],
             'points_possible' => $item['points_possible'],
+            'is_bonus' => $item['is_bonus'] ?? false,
             'domains' => [['domain_id' => $domain->id, 'allocation_percent' => 100]],
         ], $items));
 
@@ -367,6 +369,62 @@ class AccumulatedBreakdownTest extends TestCase
             ),
             'A conta apresentada ao professor não reproduz o valor que o motor deu.',
         );
+    }
+
+    #[Test]
+    public function with_a_bonus_beyond_the_margin_the_parts_still_add_up_to_the_engine_figure(): void
+    {
+        // Motor v1.2: num elemento de 10 com 10/10, um bónus de 2 já não tem margem. O ponto
+        // lançado fica nos elementos (2), e o ajuste do elemento (−2) fecha a conta.
+        $this->asTenant(function (): void {
+            $class = $this->class();
+            $second = $class->academicYear->periods()->where('sequence', 2)->firstOrFail();
+            $this->instrument($class, $second->id, 'Ficha com bónus', '2027-05-10', Domain::where('name', 'Educação Literária')->firstOrFail(), [
+                ['code' => 'R1', 'points_possible' => 10, 'earned' => 10],
+                ['code' => 'RB', 'points_possible' => 2, 'earned' => 2, 'is_bonus' => true],
+            ]);
+        });
+
+        $breakdown = $this->asTenant(fn (): array => app(AccumulatedBreakdown::class)->for(
+            $this->class(),
+            $this->class()->academicYear->periods()->orderBy('sequence')->get()->last(),
+            $this->enrollment(),
+            $this->domainId(),
+        ));
+
+        // 92,33 + 10 = 102,33 sobre 164 (o bónus não entra no denominador nem passa da margem).
+        $this->assertSame('102.3300', $breakdown['total']['points_earned']);
+        $this->assertSame('164.0000', $breakdown['total']['points_possible']);
+
+        $bonusRow = collect($breakdown['elements'])->firstWhere('item_code', 'RB');
+        $this->assertSame('2', (string) (float) $bonusRow['points_earned']);
+
+        $this->assertCount(1, $breakdown['bonus_adjustments']);
+        $adjustment = $breakdown['bonus_adjustments'][0];
+        $this->assertSame('-2.0000', $adjustment['weighted_points_adjustment']);
+        $this->assertSame('2.0000', $adjustment['awarded']);
+        $this->assertSame('0.0000', $adjustment['applied']);
+
+        $sum = '0';
+        foreach ($breakdown['elements'] as $element) {
+            $sum = Bc::add($sum, Bc::of((string) $element['weighted_points_earned']));
+        }
+        $sum = Bc::add($sum, Bc::of($adjustment['weighted_points_adjustment']));
+
+        $this->assertSame($breakdown['total']['points_earned'], Bc::truncate($sum, 4));
+    }
+
+    #[Test]
+    public function without_a_bonus_the_breakdown_has_no_adjustments(): void
+    {
+        $breakdown = $this->asTenant(fn (): array => app(AccumulatedBreakdown::class)->for(
+            $this->class(),
+            $this->class()->academicYear->periods()->orderBy('sequence')->get()->last(),
+            $this->enrollment(),
+            $this->domainId(),
+        ));
+
+        $this->assertArrayNotHasKey('bonus_adjustments', $breakdown);
     }
 
     #[Test]

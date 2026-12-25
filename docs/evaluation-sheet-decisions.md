@@ -128,7 +128,8 @@ por [`App\Services\Assessment\EvaluationSheetElements`](../app/Services/Assessme
 a partir da explicação que o motor já produz (`included`/`excluded` por
 domínio). **Nada é recalculado**: os pontos de cada instrumento são a soma dos
 seus itens ponderados pela alocação ao domínio, o bónus soma ao numerador e
-nunca ao denominador — a mesma regra do motor —, e a soma dos pontos dos
+nunca ao denominador — a mesma regra do motor; desde a v1.2, com o `adjustment`
+que o motor dá por elemento (bónus além da margem, desconto abaixo de 0) —, e a soma dos pontos dos
 elementos contados reproduz exatamente o quantitativo do domínio. O «peso» que
 se mostra é **efetivo** (a fatia do denominador do domínio que a cotação do
 instrumento ocupa), nunca um peso configurado.

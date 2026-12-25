@@ -119,7 +119,7 @@ function saveItem(item: CommentItem): void {
             drafts[item.id] = value;
         },
         onError: (received) => {
-            errors[item.id] = Object.values(received)[0] ?? 'Não foi possível guardar o comentário.';
+            errors[item.id] = Object.values(received)[0] ?? 'Não foi possível guardar os critérios de correção.';
         },
         onFinish: () => {
             busy[item.id] = false;
@@ -185,7 +185,7 @@ function removeStudentComment(student: CommentStudent): void {
             student.comment = null;
         },
         onError: (received) => {
-            deleteError.value = Object.values(received)[0] ?? 'Não foi possível apagar o comentário.';
+            deleteError.value = Object.values(received)[0] ?? 'Não foi possível apagar a observação.';
         },
         onFinish: () => {
             deleteBusy.value = null;
@@ -219,25 +219,25 @@ function formatPoints(points: number | null): string {
         <InstrumentTabs :ulid="instrument.ulid" active="comments" :cancelled="cancelled" />
 
         <p class="text-xs text-muted-foreground">
-            Os comentários são de natureza pedagógica e podem ser consultados pelos profissionais com acesso autorizado à turma. As observações são texto livre e podem conter
+            As observações podem ser consultadas pelos utilizadores autorizados a visualizar a grelha da turma. São texto livre e podem conter
             informação identificável — reveja-as antes de partilhar um relatório.
         </p>
 
         <!-- Geral: a observação do professor sobre o elemento, sempre visível, mesmo sem resultados oficiais -->
         <section aria-labelledby="section-comments-general" class="space-y-2 rounded-lg border border-border bg-muted/10 p-4">
-            <h2 id="section-comments-general" class="text-sm font-semibold">Geral</h2>
+            <h2 id="section-comments-general" class="text-sm font-semibold">Observações gerais</h2>
             <Textarea
                 v-model="noteForm.body"
                 :disabled="!can_edit"
                 :readonly="!can_edit"
                 rows="5"
-                aria-label="Observações do professor"
-                placeholder="Escreva aqui as suas observações sobre este instrumento."
+                aria-label="Observações gerais"
+                placeholder="Observações gerais sobre este elemento de avaliação."
             />
             <InputError :message="noteForm.errors.body" />
             <!-- O botão vem logo a seguir ao campo a que diz respeito: escrever, rever, guardar. -->
             <Button v-if="can_edit" type="button" size="sm" :disabled="noteForm.processing" @click="submitNote">
-                Guardar observações
+                Guardar observações gerais
             </Button>
             <p class="text-xs text-muted-foreground">
                 As observações ficam guardadas à parte e não se perdem quando os indicadores são recalculados.
@@ -248,9 +248,9 @@ function formatPoints(points: number | null): string {
         <!-- Por questão / critério: sobre a pergunta, nunca sobre um aluno -->
         <section aria-labelledby="section-comments-items" class="space-y-3 rounded-lg border border-border bg-muted/10 p-4">
             <div>
-                <h2 id="section-comments-items" class="text-sm font-semibold">Por questão / critério</h2>
+                <h2 id="section-comments-items" class="text-sm font-semibold">Critérios de correção</h2>
                 <p class="text-xs text-muted-foreground">
-                    Como se pontua cada questão, o que exige cada nível. Também aparecem na grelha de correção, ao passar o rato no código.
+                    Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção. Também aparecem na grelha de correção, junto ao código da questão.
                 </p>
             </div>
             <p v-if="items.length === 0" class="text-sm text-muted-foreground">Este elemento ainda não tem questões.</p>
@@ -268,9 +268,9 @@ function formatPoints(points: number | null): string {
                         :disabled="!canEditItems"
                         :readonly="!canEditItems"
                         rows="2"
-                        maxlength="2000"
-                        :aria-label="`Comentário de ${item.code}`"
-                        :placeholder="canEditItems ? 'Comentário sobre esta questão…' : ''"
+                        maxlength="10000"
+                        :aria-label="`Critérios de correção de ${item.code}`"
+                        :placeholder="canEditItems ? 'Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção.' : ''"
                     />
                     <InputError :message="errors[item.id] ?? undefined" />
                     <Button
@@ -279,7 +279,7 @@ function formatPoints(points: number | null): string {
                         size="sm"
                         variant="outline"
                         :disabled="busy[item.id] || !itemChanged(item)"
-                        :aria-label="`Guardar comentário de ${item.code}`"
+                        :aria-label="`Guardar critérios de correção de ${item.code}`"
                         @click="saveItem(item)"
                     >
                         Guardar
@@ -292,15 +292,15 @@ function formatPoints(points: number | null): string {
              Privado; só sai no PDF da grelha se o professor o escolher. -->
         <section aria-labelledby="section-comments-students" class="space-y-3 rounded-lg border border-border bg-muted/10 p-4">
             <div>
-                <h2 id="section-comments-students" class="text-sm font-semibold">Por aluno</h2>
+                <h2 id="section-comments-students" class="text-sm font-semibold">Observações sobre o aluno</h2>
                 <p class="text-xs text-muted-foreground">
-                    Comentários sobre um aluno neste elemento. Também aparecem na grelha (ícone junto ao nome) e no acompanhamento do aluno.
+                    Observações sobre um aluno neste elemento. Também aparecem na grelha (ícone junto ao nome) e no acompanhamento do aluno.
                     Não acompanham a grelha quando a copia para outra turma.
                 </p>
             </div>
 
             <p v-if="withComment.length === 0" class="text-sm text-muted-foreground" data-testid="students-empty">
-                Ainda não há comentários sobre alunos neste elemento.
+                Ainda não há observações sobre alunos neste elemento.
             </p>
             <ul v-else class="space-y-3">
                 <li
@@ -314,7 +314,7 @@ function formatPoints(points: number | null): string {
                             <span class="text-muted-foreground">{{ student.class_number ?? '—' }}</span> {{ student.name }}
                         </span>
                         <span v-if="canEditItems" class="flex gap-2">
-                            <Button type="button" size="sm" variant="outline" :aria-label="`Editar comentário sobre ${student.name}`" @click="edit(student)">
+                            <Button type="button" size="sm" variant="outline" :aria-label="`Editar observações sobre ${student.name}`" @click="edit(student)">
                                 Editar
                             </Button>
                             <Button
@@ -322,7 +322,7 @@ function formatPoints(points: number | null): string {
                                 size="sm"
                                 variant="outline"
                                 :disabled="deleteBusy !== null"
-                                :aria-label="`Apagar comentário sobre ${student.name}`"
+                                :aria-label="`Apagar observações sobre ${student.name}`"
                                 @click="removeStudentComment(student)"
                             >
                                 Apagar
@@ -335,7 +335,7 @@ function formatPoints(points: number | null): string {
             <InputError :message="deleteError ?? undefined" />
 
             <div v-if="canEditItems && withoutComment.length > 0" class="flex flex-wrap items-center gap-2">
-                <label for="comment-student-picker" class="text-sm text-muted-foreground">Adicionar comentário a…</label>
+                <label for="comment-student-picker" class="text-sm text-muted-foreground">Adicionar observações sobre…</label>
                 <select
                     id="comment-student-picker"
                     v-model="pickerValue"

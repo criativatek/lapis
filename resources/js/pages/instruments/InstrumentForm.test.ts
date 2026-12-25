@@ -411,7 +411,7 @@ describe('InstrumentForm import in simple mode', () => {
 
         expect(fetchMock).toHaveBeenCalledTimes(1);
         expect(fetchMock.mock.calls[0][0]).toBe('/classes/class-a/instruments/create/sources/src-1/notes');
-        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os critérios de correção das questões…');
 
         await flushPromises();
 
@@ -476,7 +476,7 @@ describe('InstrumentForm import in simple mode', () => {
         await importIt(wrapper);
 
         expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain(
-            'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.',
+            'Os critérios de correção das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.',
         );
         const saveLater = wrapper.findAll('button').find((button) => button.text() === 'Guardar e continuar depois')!;
         expect(saveLater.attributes('disabled')).toBeDefined();
@@ -510,7 +510,7 @@ describe('InstrumentForm import in simple mode', () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain('ainda estão a ser copiados');
-        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os critérios de correção das questões…');
         let items = formState(wrapper).items as unknown as { criterion_note?: string }[];
         expect(items.map((item) => item.criterion_note)).toEqual(['', '', '']);
 
@@ -535,7 +535,7 @@ describe('InstrumentForm import in simple mode', () => {
         settle[0].reject(new Error('rede'));
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os comentários das questões…');
+        expect(wrapper.get('[data-testid="import-note"]').text()).toBe('A copiar os critérios de correção das questões…');
     });
 
     it('after a failed read, saving sends exactly what the teacher has, and no note from any source', async () => {
@@ -592,7 +592,7 @@ describe('InstrumentForm import in simple mode', () => {
             await flushPromises();
 
             expect(wrapper.get('[data-testid="import-note"]').text()).toBe(
-                'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+                'Os critérios de correção das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
             );
             expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
         } finally {
@@ -607,7 +607,7 @@ describe('InstrumentForm import in simple mode', () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="import-note"]').text()).toBe(
-            'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+            'Os critérios de correção das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
         );
         expect(formState(wrapper).items.map((item) => item.label)).toEqual(['Gestualidade', 'Postura', 'Voz']);
     });
@@ -645,8 +645,8 @@ describe('InstrumentForm import in simple mode', () => {
         const fields = wrapper.findAll('[data-testid="item-criterion-note"]');
         expect(fields).toHaveLength(3);
         expect(fields.map((field) => (field.element as HTMLTextAreaElement).value)).toEqual(['', 'Audibilidade 5 + dicção 10', '']);
-        expect(fields[1].attributes('aria-label')).toBe('Critério ou comentário de Q2');
-        expect(fields[1].attributes('maxlength')).toBe('2000');
+        expect(fields[1].attributes('aria-label')).toBe('Critérios de correção de Q2');
+        expect(fields[1].attributes('maxlength')).toBe('10000');
 
         const items = formState(wrapper).items as unknown as { criterion_note?: string }[];
         expect(items.map((item) => item.criterion_note)).toEqual(['', 'Audibilidade 5 + dicção 10', '']);
@@ -655,7 +655,7 @@ describe('InstrumentForm import in simple mode', () => {
         const advanced = wrapper.findAll('[data-testid="item-criterion-note"]');
         expect(advanced).toHaveLength(3);
         expect((advanced[1].element as HTMLTextAreaElement).value).toBe('Audibilidade 5 + dicção 10');
-        expect(advanced[1].attributes('aria-label')).toBe('Critério ou comentário de Q2');
+        expect(advanced[1].attributes('aria-label')).toBe('Critérios de correção de Q2');
     });
 
     it('has the comment field in both modes when creating from scratch, and a comment keeps simple mode available', async () => {

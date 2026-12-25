@@ -14,8 +14,8 @@ use Tests\TestCase;
 
 /**
  * The reusable query scopes on EvidenceRecord (§10, §12): who can read them
- * (autoSelectableForReport) never depends on incidental field values, only on
- * kind + the explicit flag — and inGroup() must resolve its member kinds from
+ * (reportable) never depends on incidental field values, only on
+ * kind + the explicit exclusion — and inGroup() must resolve its member kinds from
  * EvidenceKind::group() alone, never a second, hand-kept list.
  */
 class EvidenceRecordScopeTest extends TestCase
@@ -34,7 +34,7 @@ class EvidenceRecordScopeTest extends TestCase
     }
 
     #[Test]
-    public function only_an_activity_flagged_for_the_report_is_auto_selectable(): void
+    public function only_an_activity_explicitly_excluded_is_left_out_of_reports(): void
     {
         $class = $this->seedClass();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
@@ -43,17 +43,14 @@ class EvidenceRecordScopeTest extends TestCase
             $this->makeRecord($class, 'activity', ['activity_include_in_report' => true]);
             $this->makeRecord($class, 'activity', ['activity_include_in_report' => false]);
             $this->makeRecord($class, 'activity', ['activity_include_in_report' => null]);
-            // Contact/note/support can never carry this flag through the app, but the
-            // scope itself must gate on kind, not merely on the flag being true.
-            $this->makeRecord($class, 'contact', ['activity_include_in_report' => true]);
-            $this->makeRecord($class, 'note', ['activity_include_in_report' => true]);
-            $this->makeRecord($class, 'support', ['activity_include_in_report' => true]);
+            // Nos outros tipos o campo não significa nada: um `false` restaurado não os esconde.
+            $this->makeRecord($class, 'contact', ['activity_include_in_report' => false]);
+            $this->makeRecord($class, 'note', ['activity_include_in_report' => null]);
 
-            $selectable = EvidenceRecord::autoSelectableForReport()->get();
+            $reportable = EvidenceRecord::reportable()->get();
 
-            $this->assertCount(1, $selectable);
-            $this->assertSame('activity', $selectable->first()->kind->value);
-            $this->assertTrue($selectable->first()->activity_include_in_report);
+            $this->assertCount(4, $reportable);
+            $this->assertFalse($reportable->contains(fn (EvidenceRecord $record): bool => $record->kind->value === 'activity' && $record->activity_include_in_report === false));
         });
     }
 

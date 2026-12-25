@@ -19,6 +19,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\EvaluationAdaptationCode;
 use App\Models\EvidenceKind;
 use App\Models\HomeworkStatus;
+use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
 use App\Models\InstrumentStudentComment;
 use App\Models\InterventionAdequacy;
@@ -722,7 +723,7 @@ class ValidateBackupPayload
      */
     private function criterionNote(mixed $value): ?string
     {
-        return is_string($value) && trim($value) !== '' && mb_strlen($value) <= 2000 ? $value : null;
+        return is_string($value) && trim($value) !== '' && mb_strlen($value) <= InstrumentItem::NOTE_MAX_LENGTH ? $value : null;
     }
 
     private function nullableString(mixed $value): ?string
@@ -1759,7 +1760,10 @@ class ValidateBackupPayload
             'occurred_at' => $row['occurred_at'],
             'kind' => $row['kind'],
             'description' => $row['description'],
-            'activity_include_in_report' => $this->nullableBool($row['activity_include_in_report'] ?? null) ?? false,
+            // Q9: numa atividade sem escolha, o omisso é INCLUIR; nos outros tipos o campo não existe.
+            'activity_include_in_report' => $kind === EvidenceKind::Activity
+                ? ($this->nullableBool($row['activity_include_in_report'] ?? null) ?? true)
+                : null,
             'homework_status' => HomeworkStatus::tryFrom((string) $homeworkStatus)?->value,
             'participation_level' => ParticipationLevel::tryFrom((string) $participationLevel)?->value,
             'activity_evaluation' => ActivityEvaluation::tryFrom((string) $activityEvaluation)?->value,
@@ -2704,7 +2708,7 @@ class ValidateBackupPayload
         // The same limit the form enforces: a body past it would fail the
         // INSERT inside the import transaction and lose the whole file.
         if (InstrumentStudentComment::bodyLimitViolation($body) !== null) {
-            return $issue('O texto deste comentário ultrapassa o limite de 2 000 caracteres.');
+            return $issue('O texto deste comentário ultrapassa o limite de 10 000 caracteres (emojis e alguns símbolos ocupam mais espaço).');
         }
 
         $createdAt = $this->optionalDateTimeOrInvalidate($row['created_at'] ?? null);

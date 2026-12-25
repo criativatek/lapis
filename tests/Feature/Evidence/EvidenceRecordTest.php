@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -353,8 +354,10 @@ class EvidenceRecordTest extends TestCase
     }
 
     #[Test]
-    public function a_disciplinary_occurrence_description_is_optional(): void
+    public function a_formal_disciplinary_occurrence_needs_a_description_since_phase_one(): void
     {
+        // Q2 (decisão do responsável, 23/12/2026): a ocorrência disciplinar formal continua a
+        // exigir texto. Antes da Fase 1 a descrição era facultativa neste tipo.
         [$classUlid, $enrollmentId] = $this->seedClass();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
         $this->actingAs($teacher);
@@ -364,11 +367,15 @@ class EvidenceRecordTest extends TestCase
             'disciplinary_severity' => 'g2',
             'occurred_at' => '2026-10-20',
             'enrollment_ids' => [(int) $enrollmentId],
-        ])->assertRedirect();
+        ])->assertJsonValidationErrors(['description']);
 
-        app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function (): void {
-            $this->assertSame('', EvidenceRecord::firstOrFail()->description);
-        });
+        $this->postRecord($classUlid, [
+            'kind' => 'incident',
+            'disciplinary_severity' => 'g2',
+            'description' => 'Usou o telemóvel depois de avisado.',
+            'occurred_at' => '2026-10-20',
+            'enrollment_ids' => [(int) $enrollmentId],
+        ])->assertRedirect();
     }
 
     #[Test]
@@ -381,7 +388,9 @@ class EvidenceRecordTest extends TestCase
         $this->postRecord($classUlid, [
             'kind' => 'activity',
             'occurred_at' => '2026-11-05',
-        ])->assertJsonValidationErrors(['description', 'activity_evaluation', 'activity_include_in_report']);
+        ])->assertJsonValidationErrors(['description', 'activity_evaluation'])
+            // Q9: sem escolha explícita, a atividade é incluída — o campo deixou de ser obrigatório.
+            ->assertJsonMissingValidationErrors(['activity_include_in_report']);
 
         $this->postRecord($classUlid, [
             'kind' => 'activity',
@@ -502,8 +511,9 @@ class EvidenceRecordTest extends TestCase
 
         // 3rd: crosses the threshold — the alert stays in Registos.
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 atrasos')
-            && str_contains($toast['message'], 'O alerta ficou em Registos, por tratar.')
+            // Q11: o aviso não diz quem, nem quantos, nem de quê — só que há o que consultar.
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.')
+            && ! str_contains($toast['message'], 'acumulou')
             && ! str_contains($toast['message'], 'falta de presença'));
 
         // 4th, 5th and 6th: no cycles.
@@ -530,8 +540,8 @@ class EvidenceRecordTest extends TestCase
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'success');
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'success');
         $this->assertToast($post(), fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 faltas de material')
-            && str_contains($toast['message'], 'por tratar'));
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.')
+            && ! str_contains($toast['message'], 'material'));
     }
 
     #[Test]
@@ -584,7 +594,8 @@ class EvidenceRecordTest extends TestCase
 
         $this->assertToast($response, function ($toast) {
             return $toast['type'] === 'warning'
-                && substr_count($toast['message'], 'acumulou 3 atrasos') === 2;
+                // Dois alunos alertados, uma só frase, sem nomes.
+                && substr_count($toast['message'], 'Existe informação para consultar em Registos.') === 1;
         });
     }
 
@@ -624,7 +635,7 @@ class EvidenceRecordTest extends TestCase
         ]);
 
         $this->assertToast($response, fn ($toast) => $toast['type'] === 'warning'
-            && str_contains($toast['message'], 'acumulou 3 atrasos'));
+            && str_contains($toast['message'], 'Existe informação para consultar em Registos.'));
     }
 
     #[Test]
@@ -701,6 +712,8 @@ class EvidenceRecordTest extends TestCase
         $this->postRecord($classUlid, [
             'kind' => 'note', 'description' => 'Nota de turma.', 'occurred_at' => '2026-11-01',
         ])->assertRedirect();
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do 2.º semestre começar.
+        $this->travelTo(Carbon::parse('2027-03-15 12:00:00'));
         $this->postRecord($classUlid, [
             'kind' => 'note', 'description' => 'Nota do 2.º semestre.', 'occurred_at' => '2027-03-01',
         ])->assertRedirect();

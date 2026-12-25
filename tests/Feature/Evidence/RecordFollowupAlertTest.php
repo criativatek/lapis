@@ -47,8 +47,14 @@ class RecordFollowupAlertTest extends TestCase
 
         $toast = $this->toast();
         $this->assertSame('warning', $toast['type']);
-        $this->assertStringContainsString('Ana Costa acumulou 3 atrasos no 1.º Período', $toast['message']);
-        $this->assertStringContainsString('O alerta ficou em Registos, por tratar.', $toast['message']);
+        // Q11: nenhum nome, número, categoria ou contagem do aluno no aviso temporário.
+        $this->assertStringContainsString('Existe informação para consultar em Registos.', $toast['message']);
+        $this->assertStringNotContainsString('Ana Costa', $toast['message']);
+        $this->assertStringNotContainsString('atrasos', $toast['message']);
+        $this->assertSame('Consultar', $toast['secondaryAction']['label']);
+        $this->assertStringStartsWith('/records?class=', $toast['secondaryAction']['href']);
+        $this->assertStringContainsString('view=lateness', $toast['secondaryAction']['href']);
+        $this->assertSame('Desfazer', $toast['action']['label']);
 
         $case = $this->caseFor($ana, 'lateness');
         $this->assertNotNull($case);
@@ -75,19 +81,16 @@ class RecordFollowupAlertTest extends TestCase
     }
 
     #[Test]
-    public function one_operation_that_goes_from_two_to_four_raises_a_single_alert_with_the_real_count(): void
+    public function a_request_naming_the_same_student_twice_is_refused_and_raises_no_alert(): void
     {
         $ana = $this->enroll('Ana Costa');
         $this->record($ana, EvidenceKind::MissingMaterial, '2026-10-01');
         $this->record($ana, EvidenceKind::MissingMaterial, '2026-10-02');
 
-        // The multi-student grid sends the same student twice: two rows, one
-        // operation.
-        $this->postRecord(['kind' => 'missing_material', 'enrollment_ids' => [$ana->id, $ana->id], 'occurred_at' => '2026-10-05'])->assertRedirect();
+        // Um pedido forjado [ana, ana] criava duas linhas para uma só ocorrência.
+        $this->postRecord(['kind' => 'missing_material', 'enrollment_ids' => [$ana->id, $ana->id], 'occurred_at' => '2026-10-05'])->assertStatus(422);
 
-        $this->assertSame(1, $this->alertCount());
-        $this->assertSame(4, $this->caseFor($ana, 'missing_material')?->alerted_count);
-        $this->assertStringContainsString('acumulou 4 faltas de material', $this->toast()['message']);
+        $this->assertSame(0, $this->alertCount());
     }
 
     #[Test]
@@ -126,7 +129,8 @@ class RecordFollowupAlertTest extends TestCase
 
         $this->assertSame('warning', $this->toast()['type']);
         $this->assertStringContainsString('Trabalho de casa guardado.', $this->toast()['message']);
-        $this->assertStringContainsString('acumulou 3 TPC não realizados', $this->toast()['message']);
+        $this->assertStringContainsString('Existe informação para consultar em Registos.', $this->toast()['message']);
+        $this->assertStringNotContainsString('Ana Costa', $this->toast()['message']);
         $this->assertNotNull($this->caseFor($ana, 'homework_not_done'));
     }
 
@@ -245,6 +249,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2027-01-12');
         $moved = $this->record($ana, EvidenceKind::Lateness, '2026-10-05');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2027-01-20 10:00:00', 'Europe/Lisbon'));
         $this->putRecord($moved, ['occurred_at' => '2027-01-13', 'description' => 'Chegou depois do toque.'])->assertRedirect();
 
         $this->assertNull($this->caseFor($ana, 'lateness'));
@@ -258,6 +264,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2026-12-10');
         $this->record($ana, EvidenceKind::Lateness, '2026-12-11');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2027-01-20 10:00:00', 'Europe/Lisbon'));
         $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2027-01-05'])->assertRedirect();
 
         $this->assertSame(0, $this->alertCount());
@@ -270,6 +278,8 @@ class RecordFollowupAlertTest extends TestCase
         $this->record($ana, EvidenceKind::Lateness, '2026-12-21');
         $this->record($ana, EvidenceKind::Lateness, '2026-12-22');
 
+        // Q13: as datas futuras são recusadas — o relógio avança para depois do que o teste regista.
+        $this->travelTo(Carbon::parse('2026-12-23 18:00:00', 'Europe/Lisbon'));
         $this->postRecord(['enrollment_ids' => [$ana->id], 'occurred_at' => '2026-12-23'])->assertRedirect();
 
         $this->assertSame(0, $this->alertCount());

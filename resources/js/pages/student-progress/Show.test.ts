@@ -562,7 +562,7 @@ describe('student-progress/Show — comentários nos elementos de avaliação', 
     it('não mostra a secção quando a prop está ausente', () => {
         const wrapper = mount(Show, { props: baseProps() });
 
-        expect(wrapper.text()).not.toContain('Comentários nos elementos de avaliação');
+        expect(wrapper.text()).not.toContain('Observações nos elementos de avaliação');
     });
 
     it('lista cada comentário pela ordem recebida, com a data, o título e a ligação ao elemento', () => {
@@ -577,7 +577,7 @@ describe('student-progress/Show — comentários nos elementos de avaliação', 
         });
 
         const section = wrapper.get('section[aria-labelledby="comentarios-elementos"]');
-        expect(section.text()).toContain('Comentários nos elementos de avaliação');
+        expect(section.text()).toContain('Observações nos elementos de avaliação');
 
         const items = section.findAll('li');
         expect(items).toHaveLength(2);
