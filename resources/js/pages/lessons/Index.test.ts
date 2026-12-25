@@ -639,7 +639,7 @@ describe('editar o sumário no cartão — grava só o sumário', () => {
 
         // O servidor recusou e a página recarregou a aula com o texto e a versão novos.
         await wrapper.setProps({ lessons: [makeLesson({ summary: 'Gravado noutra janela.', summary_version: 4 })] });
-        options.onError?.({ summary_version: 'O sumário desta aula foi alterado noutra janela depois de o abrires.' });
+        options.onError?.({ summary_version: 'O sumário desta aula foi alterado noutra janela depois de o abrir.' });
         options.onFinish?.();
         await nextTick();
         await nextTick();
@@ -667,7 +667,7 @@ describe('editar o sumário no cartão — grava só o sumário', () => {
         await button(wrapper, 'Horário')!.trigger('click');
 
         expect(inertia.router.push).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('Tens alterações por guardar');
+        expect(wrapper.text()).toContain('Tem alterações por guardar');
 
         await wrapper.get('[data-testid="unsaved-save"]').trigger('click');
         const options = inertia.router.patch.mock.calls[0][2] as VisitOptions;
@@ -1864,7 +1864,7 @@ describe('pesquisa nos sumários — em todo o ano letivo, no servidor', () => {
         const wrapper = mountPage([makeLesson()], { url: searchUrl });
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="search-error"]').text()).toContain('A tua sessão terminou');
+        expect(wrapper.get('[data-testid="search-error"]').text()).toContain('A sua sessão terminou');
         expect(button(wrapper, 'Recarregar a página')).toBeDefined();
         expect(button(wrapper, 'Tentar outra vez')).toBeUndefined();
     });
@@ -1914,7 +1914,7 @@ describe('pesquisa nos sumários — em todo o ano letivo, no servidor', () => {
         await input.trigger('keydown', { key: 'Enter' });
 
         expect(inertia.router.replace).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('Tens alterações por guardar');
+        expect(wrapper.text()).toContain('Tem alterações por guardar');
     });
 });
 
@@ -2156,11 +2156,11 @@ describe('editar o sumário no cartão — o número da lição (0.169.0)', () =
         await save(wrapper);
         const options = inertia.router.patch.mock.calls[0][2] as VisitOptions;
 
-        options.onError?.({ lesson_number: 'Esta alteração muda o número de outras aulas já registadas. Revê a lista e confirma.' });
+        options.onError?.({ lesson_number: 'Esta alteração muda o número de outras aulas já registadas. Reveja a lista e confirme.' });
         options.onFinish?.();
         await nextTick();
 
-        expect(wrapper.get('[data-testid="lesson-number-error"]').text()).toContain('Revê a lista e confirma');
+        expect(wrapper.get('[data-testid="lesson-number-error"]').text()).toContain('Reveja a lista e confirme');
         expect(wrapper.find('[data-testid="summary-conflict"]').exists()).toBe(false);
         // O editor continua aberto, com o número escrito.
         expect((wrapper.get('[data-testid="lesson-number-start"]').element as HTMLInputElement).value).toBe('13');

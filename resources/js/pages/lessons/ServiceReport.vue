@@ -118,8 +118,8 @@ function visit(params: Record<string, string | null>): void {
 
         <EmptyState
             v-if="classes.length === 0"
-            title="Ainda não tens turmas neste ano"
-            description="Quando lecionares uma turma, o serviço letivo aparece aqui."
+            title="Ainda não tem turmas neste ano"
+            description="Quando lecionar uma turma, o serviço letivo aparece aqui."
             :icon="ClipboardList"
         />
 
@@ -190,7 +190,7 @@ function visit(params: Record<string, string | null>): void {
                     >
                         {{ report.totals.not_recorded }}
                         {{ report.totals.not_recorded === 1 ? 'aula ainda sem registo' : 'aulas ainda sem registo' }}: a
-                        percentagem muda quando as registares.
+                        percentagem muda quando as registar.
                     </p>
                     <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                         <div class="rounded-xl border bg-card p-4">
@@ -258,15 +258,15 @@ function visit(params: Record<string, string | null>): void {
                     class="space-y-2"
                     data-testid="personal"
                 >
-                    <h2 id="service-personal" class="font-semibold">O que registaste</h2>
-                    <p class="text-sm text-muted-foreground">Só tu vês esta parte: é o que registaste tu.</p>
+                    <h2 id="service-personal" class="font-semibold">O que registou</h2>
+                    <p class="text-sm text-muted-foreground">Esta parte só é visível para si: é o que registou.</p>
                     <ul class="divide-y rounded-xl border bg-card">
                         <li v-for="cause in report.personal.causes" :key="cause.cause" class="flex justify-between gap-3 p-3 text-sm">
                             <span>{{ cause.label }}</span>
                             <span class="font-medium tabular-nums">{{ cause.count }}</span>
                         </li>
                         <li v-if="report.personal.teacher_absent > 0" class="flex justify-between gap-3 p-3 text-sm">
-                            <span>Ausências tuas</span>
+                            <span>Ausências suas</span>
                             <span class="font-medium tabular-nums">{{ report.personal.teacher_absent }}</span>
                         </li>
                     </ul>

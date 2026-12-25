@@ -55,7 +55,7 @@ describe('LessonOutcomePanel', () => {
         const wrapper = mountOpen({ unsavedChanges: true, saveFirst });
         await wrapper.get('[data-testid="open-outcome-dialog"]').trigger('click');
 
-        expect(document.body.textContent).toContain('Tens alterações por guardar no sumário desta aula.');
+        expect(document.body.textContent).toContain('Tem alterações por guardar no sumário desta aula.');
         expect(document.body.textContent).toContain('a preparação que passa para a aula seguinte é a que está guardada');
 
         const register = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'Registar');

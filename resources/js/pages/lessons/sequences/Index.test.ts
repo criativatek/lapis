@@ -321,7 +321,7 @@ describe('lessons/sequences/Index — aplicar ao calendário', () => {
         expect(lines[0].text()).toBe('Coincide com: Visita de estudo · Todo o dia');
         expect(lines[1].text()).toBe('Coincide com: Teste de Física · 10:30–11:30');
         expect(wrapper.get('[data-testid="apply-coinciding"]').text()).toContain(
-            '1 aula desta aplicação coincide com atividades do teu calendário. Nada muda por isso: depois de aplicar, abre a aula para incluir a atividade no sumário ou adiar a preparação.',
+            '1 aula desta aplicação coincide com atividades do seu calendário. Nada muda por isso: depois de aplicar, abra a aula para incluir a atividade no sumário ou adiar a preparação.',
         );
     });
 

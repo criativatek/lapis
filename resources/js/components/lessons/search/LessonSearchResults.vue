@@ -181,7 +181,7 @@ defineExpose({ focusHeading: () => heading.value?.focus() });
         >
             <span
                 >O ano letivo selecionado mudou noutra janela
-                ({{ response?.academic_year }}). Recarrega a página para
+                ({{ response?.academic_year }}). Recarregue a página para
                 pesquisar no ano letivo certo.</span
             >
             <Button
@@ -241,9 +241,9 @@ defineExpose({ focusHeading: () => heading.value?.focus() });
                 selecionados.
             </p>
             <p class="max-w-[60ch] text-sm text-muted-foreground">
-                Experimenta outra palavra, outras turmas ou outro
+                Experimente outra palavra, outras turmas ou outro
                 período<template v-if="!includesPrepared"
-                    >, ou inclui as aulas preparadas</template
+                    >, ou inclua as aulas preparadas</template
                 >.
             </p>
             <Button

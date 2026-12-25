@@ -11,6 +11,7 @@ use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentAccess;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\User;
+use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\SelfAssessmentAccesses;
 use App\Services\Assessment\SelfAssessmentCriteria;
 use App\Services\Assessment\SelfAssessmentRecorder;
@@ -65,7 +66,9 @@ class SelfAssessmentController extends Controller
         Gate::authorize('view', $class);
 
         $periods = AcademicPeriod::where('academic_year_id', $class->academic_year_id)->orderBy('sequence')->get();
-        $selected = $period !== null ? $periods->firstWhere('ulid', $period) : $periods->first();
+        // Sem escolha, abre no período que contém hoje — a mesma regra de Resultados, Pauta e
+        // Classificações. Um período escolhido no endereço prevalece.
+        $selected = $period !== null ? $periods->firstWhere('ulid', $period) : CurrentPeriod::among($periods);
 
         // Asking a student who has left the class to self-assess would be asking
         // the wrong person; their earlier answers are untouched (§17).

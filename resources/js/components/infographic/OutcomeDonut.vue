@@ -85,7 +85,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
 
             <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span class="text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight">{{ classified }}</span>
-                <span class="mt-1 text-[10px] uppercase tracking-wider text-muted-foreground">classificados</span>
+                <span class="mt-1 text-xs text-muted-foreground">classificados</span>
             </div>
         </div>
 
@@ -120,7 +120,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
                 <dd class="w-14 shrink-0 text-right text-xs text-muted-foreground">fora</dd>
             </div>
 
-            <p v-if="classified === 0" class="pt-1 text-[11px] leading-relaxed text-muted-foreground">
+            <p v-if="classified === 0" class="pt-1 text-xs leading-relaxed text-muted-foreground">
                 Ainda não há classificações atribuídas — {{ students(withoutClassification) }} por classificar.
             </p>
         </dl>

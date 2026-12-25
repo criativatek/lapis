@@ -101,13 +101,13 @@ class PostponeLessonForCalendarActivity
             // o que o plano acabou de escrever.
             if (! hash_equals($effect['plan_token'], $planToken)) {
                 throw ValidationException::withMessages([
-                    'plan_token' => __('A aula ou as aulas seguintes mudaram desde a pré-visualização. Revê e confirma de novo.'),
+                    'plan_token' => __('A aula ou as aulas seguintes mudaram desde a pré-visualização. Reveja e confirme de novo.'),
                 ]);
             }
 
             if ($effect['requires_cascade_confirmation'] && ! $confirmCascade) {
                 throw ValidationException::withMessages([
-                    'confirm_cascade' => __('Confirma que as preparações avançam uma aula antes de registar.'),
+                    'confirm_cascade' => __('Confirme que as preparações avançam uma aula antes de registar.'),
                 ]);
             }
 
@@ -284,7 +284,7 @@ class PostponeLessonForCalendarActivity
 
             throw ValidationException::withMessages([
                 'activity_line' => __(
-                    'O sumário desta aula tem a linha «:line», igual à que «Incluir no sumário» acrescenta. Não é possível saber se foi escrita por ti ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado. Para adiar, apaga ou altera essa linha no sumário, guarda e tenta de novo.',
+                    'O sumário desta aula tem a linha «:line», igual à que «Incluir no sumário» acrescenta. Não é possível saber se foi escrita por si ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado. Para adiar, apague ou altere essa linha no sumário, guarde e tente de novo.',
                     ['line' => $activityLine],
                 ),
             ]);

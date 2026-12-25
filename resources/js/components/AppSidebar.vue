@@ -83,7 +83,7 @@ const badges = computed<Record<string, number>>(() => ({
                     </SidebarMenuButton>
                     <p
                         v-if="higherEducation"
-                        class="px-2 pt-1 text-[11px] font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
+                        class="px-2 pt-1 text-xs font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
                         data-testid="regime-tag"
                     >
                         ENSINO SUPERIOR

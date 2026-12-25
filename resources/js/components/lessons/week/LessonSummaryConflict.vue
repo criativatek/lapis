@@ -40,12 +40,12 @@ defineExpose({ focus: () => root.value?.focus() });
             class="flex items-start gap-2 font-semibold text-destructive"
         >
             <CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-            O sumário desta aula foi alterado noutra janela depois de começares
+            O sumário desta aula foi alterado noutra janela depois de começar
             a editar.
         </p>
         <p class="text-sm text-foreground">
-            O teu texto não foi gravado e continua no editor. Compara os dois e
-            combina-os antes de guardar; ao guardar, a versão volta a ser
+            O seu texto não foi gravado e continua no editor. Compare os dois e
+            combine-os antes de guardar; ao guardar, a versão volta a ser
             verificada.
         </p>
         <div class="grid gap-3 @2xl:grid-cols-2">
@@ -53,7 +53,7 @@ defineExpose({ focus: () => root.value?.focus() });
                 class="grid content-start gap-1.5 rounded-lg border bg-card p-3"
             >
                 <figcaption class="text-xs font-semibold text-muted-foreground">
-                    O teu texto, por gravar
+                    O seu texto, por gravar
                 </figcaption>
                 <p
                     v-for="(line, index) in mine"
@@ -66,7 +66,7 @@ defineExpose({ focus: () => root.value?.focus() });
                     ]"
                 >
                     <span v-if="line.onlyHere" class="sr-only"
-                        >Só no teu texto: </span
+                        >Só no seu texto: </span
                     >{{ line.text }}
                 </p>
             </figure>

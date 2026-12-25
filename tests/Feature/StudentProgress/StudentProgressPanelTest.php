@@ -25,6 +25,7 @@ use App\Models\StudentItemScore;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
 use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
@@ -717,6 +718,73 @@ class StudentProgressPanelTest extends TestCase
             $this->assertIsString($instrument['evolution']['points']);
             $this->assertNotNull($instrument['scale_label']);
         });
+    }
+
+    // ------------------------------------ RG-08: o progresso nos pontos fortes
+
+    #[Test]
+    public function progress_records_of_the_period_become_a_strength_without_their_descriptions(): void
+    {
+        $this->givePlan('pro');
+
+        $enrollment = $this->enrollment(1);
+        $period = $this->period(2);
+
+        $this->assertNull($this->progressStrength($enrollment, $period), 'Sem registos não há frase nenhuma.');
+
+        $this->record($enrollment, EvidenceKind::Progress, $period->starts_on->addDays(2)->toDateString(), [
+            'description' => 'Melhorou a leitura ao trabalhar com Outro Colega.',
+        ]);
+        // O último dia do período conta inteiro — a regra de `EvidenceRecord::inPeriod`.
+        $this->record($enrollment, EvidenceKind::Progress, $period->ends_on->format('Y-m-d').' 14:30:00');
+        // Fora do período, de outro aluno e da turma inteira: não contam.
+        $this->record($enrollment, EvidenceKind::Progress, $period->starts_on->subDay()->toDateString());
+        $this->record($this->enrollment(2), EvidenceKind::Progress, $period->starts_on->addDays(3)->toDateString());
+        $this->record($enrollment, EvidenceKind::Progress, $period->starts_on->addDays(3)->toDateString(), ['enrollment_id' => null]);
+
+        $strength = $this->progressStrength($enrollment, $period);
+
+        $this->assertNotNull($strength);
+        $this->assertSame('Existem 2 registos de progresso no '.$period->label.'.', $strength['sentence']);
+    }
+
+    #[Test]
+    public function the_progress_strength_is_not_sent_to_the_ai_context(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $period = $this->period(2);
+        $this->record($enrollment, EvidenceKind::Progress, $period->starts_on->addDays(2)->toDateString());
+
+        $progress = $this->progress($enrollment);
+        $forAi = $this->asTenant(fn (): array => app(BuildStudentStrengths::class)
+            ->forAi($this->schoolClass(), $enrollment, $progress, $period));
+
+        $this->assertNotContains('progress_records', array_column($forAi, 'key'));
+    }
+
+    /** @return array{key: string, sentence: string}|null */
+    private function progressStrength(Enrollment $enrollment, AcademicPeriod $period): ?array
+    {
+        $progress = $this->progress($enrollment);
+
+        return collect($this->asTenant(fn (): array => app(BuildStudentStrengths::class)
+            ->for($this->schoolClass(), $enrollment, $progress, $period)))
+            ->firstWhere('key', 'progress_records');
+    }
+
+    #[Test]
+    public function factual_alerts_count_the_last_day_of_the_period_in_full(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $period = $this->period(2);
+        $this->record($enrollment, EvidenceKind::Difficulty, $period->ends_on->format('Y-m-d').' 14:30:00');
+        $this->record($enrollment, EvidenceKind::Difficulty, $period->ends_on->addDay()->toDateString());
+
+        $progress = $this->progress($enrollment);
+        $alerts = $this->asTenant(fn (): array => app(BuildStudentFactualAlerts::class)
+            ->for($this->schoolClass(), $enrollment, $progress, $period));
+
+        $this->assertSame(1, collect($alerts)->firstWhere('key', 'difficulty_records')['count'] ?? 0);
     }
 
     // --------------------------------------------- §10: potencialidades prudentes

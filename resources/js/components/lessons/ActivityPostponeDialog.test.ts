@@ -162,7 +162,7 @@ describe('ActivityPostponeDialog', () => {
 
         const wrapper = await mountDialog({ event: { ...event, notes: 'Autorizações\nassinadas' } });
 
-        expect(wrapper.get('[data-testid="postpone-notes-stay"]').text()).toContain('continuam completas no teu calendário');
+        expect(wrapper.get('[data-testid="postpone-notes-stay"]').text()).toContain('continuam completas no seu calendário');
         expect(wrapper.text()).toContain('O texto da preparação segue inteiro, sem cortes.');
         expect(wrapper.get('[data-testid="postpone-drafts"]').text()).toContain('2 faltas em rascunho são descartadas');
         expect(wrapper.get('[data-testid="postpone-renumbered"]').text()).toContain('Lição 6 → 5');
@@ -174,13 +174,13 @@ describe('ActivityPostponeDialog', () => {
         const wrapper = await mountDialog();
 
         expect(wrapper.text()).toContain('Fica registado nesta aula');
-        expect(wrapper.text()).toContain('É o que vês ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada');
+        expect(wrapper.text()).toContain('É o que vê ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada');
         expect(wrapper.find('[data-testid="postpone-notes-stay"]').exists()).toBe(false);
     });
 
     it('uma linha ambígua no sumário: mostra a recusa do servidor e não deixa confirmar', async () => {
         const message =
-            'O sumário desta aula tem a linha «Visita de estudo», igual à que «Incluir no sumário» acrescenta. Não é possível saber se foi escrita por ti ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado.';
+            'O sumário desta aula tem a linha «Visita de estudo», igual à que «Incluir no sumário» acrescenta. Não é possível saber se foi escrita por si ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado.';
         vi.mocked(fetch).mockResolvedValue(jsonResponse({ errors: { activity_line: [message] } }, 422));
 
         const wrapper = await mountDialog();
@@ -229,7 +229,7 @@ describe('ActivityPostponeDialog', () => {
 
         expect(fetch).not.toHaveBeenCalled();
         expect(wrapper.get('[data-testid="postpone-unsaved"]').text()).toContain(
-            'Tens alterações por guardar no sumário desta aula. Guarda-as primeiro: a preparação que passa para a aula seguinte é a que está guardada.',
+            'Tem alterações por guardar no sumário desta aula. Guarde-as primeiro: a preparação que passa para a aula seguinte é a que está guardada.',
         );
         expect(wrapper.get('[data-testid="postpone-confirm"]').attributes('disabled')).toBeDefined();
 
@@ -298,7 +298,7 @@ describe('ActivityPostponeDialog', () => {
             .mockResolvedValueOnce(jsonResponse(previewBody({ plan_token: 'velho' })))
             .mockResolvedValueOnce(jsonResponse(previewBody({ plan_token: 'novo' })));
         mocks.post.mockImplementation((_url: string, _data: unknown, options: { onError: (errors: Record<string, string>) => void; onFinish: () => void }) => {
-            options.onError({ plan_token: 'A aula ou as aulas seguintes mudaram desde a pré-visualização. Revê e confirma de novo.' });
+            options.onError({ plan_token: 'A aula ou as aulas seguintes mudaram desde a pré-visualização. Reveja e confirme de novo.' });
             options.onFinish();
         });
 

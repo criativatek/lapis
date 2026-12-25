@@ -838,6 +838,14 @@ describe('classes/Show — atalhos da turma (E11)', () => {
         expect(mountWithShortcuts({}).find('[data-test="others-work-entry"]').exists()).toBe(false);
     });
 
+    it('separa o dia a dia da avaliação e omite o grupo vazio', () => {
+        const nav = mountWithShortcuts({ shortcuts: [...shortcuts, { key: 'records', label: 'Registos', href: '/classes/class-1/records' }] });
+
+        expect(nav.get('[data-test="shortcut-group-daily"]').findAll('a').map((link) => link.text())).toEqual(['Registos']);
+        expect(nav.get('[data-test="shortcut-group-assessment"]').findAll('a').map((link) => link.text())).toEqual(['Classificações', 'Pauta']);
+        expect(mountWithShortcuts({ shortcuts }).find('[data-test="shortcut-group-daily"]').exists()).toBe(false);
+    });
+
     it('não desenha a linha quando não há atalhos', () => {
         expect(mountWithShortcuts({ shortcuts: [] }).find('[data-test="class-shortcuts"]').exists()).toBe(false);
         expect(mountWithShortcuts({}).find('[data-test="class-shortcuts"]').exists()).toBe(false);

@@ -71,7 +71,7 @@ export const STALE_PLAN_MESSAGE =
     'O calendário ou as aulas mudaram entretanto. Veja de novo a pré-visualização antes de confirmar.';
 
 export const STALE_PLAN_MESSAGE_TEACHER =
-    'O calendário ou as aulas mudaram entretanto. Vê de novo a pré-visualização antes de confirmar.';
+    'O calendário ou as aulas mudaram entretanto. Veja de novo a pré-visualização antes de confirmar.';
 
 /** A pré-visualização do responsável falhou (erro do servidor, ligação, espera por um bloqueio). */
 export const IMPACT_UNAVAILABLE_MESSAGE =

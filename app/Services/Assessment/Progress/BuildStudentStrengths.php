@@ -13,6 +13,7 @@ use App\Services\Progress\Ai\FollowupContext;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -53,7 +54,9 @@ class BuildStudentStrengths
      * `MeasureDisclosure` authorises: if the only favourable intervention is a
      * withheld one the point is left out ALTOGETHER — a generic sentence in its
      * place would say that a measure exists. The «comportamento meritório» point
-     * is not sent either. The others do not concern measures and are the panel's.
+     * is not sent either, and neither is the count of progress records: it was
+     * approved for the panel, not as something new for the engine to be told.
+     * The others do not concern measures and are the panel's.
      *
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string}>
@@ -69,7 +72,7 @@ class BuildStudentStrengths
         // other back by subtraction.
         return array_values(array_filter(
             $this->compose($class, $enrollment, $progress, $period, $domainLabels),
-            fn (array $point): bool => $point['key'] !== 'positive_behaviour',
+            fn (array $point): bool => ! in_array($point['key'], ['positive_behaviour', 'progress_records'], strict: true),
         ));
     }
 
@@ -80,15 +83,15 @@ class BuildStudentStrengths
     private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels): array
     {
         $forAi = $domainLabels !== null;
+        // As regras são as dos relatórios, não outras: o período pela data da
+        // ocorrência, com os dois limites inteiros (`inPeriod`), e nunca o que o
+        // professor excluiu dos relatórios (`reportable`) — a ficha também se imprime.
         $records = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
+            ->reportable()
+            ->when($period !== null, fn (Builder $query) => $query->inPeriod($period))
             ->get();
-
-        if ($period !== null) {
-            $records = $records->filter(fn (EvidenceRecord $record): bool => ! $record->occurred_at->toImmutable()->lt($period->starts_on)
-                && ! $record->occurred_at->toImmutable()->gt($period->ends_on));
-        }
 
         $periodPhrase = $period === null ? 'no ano letivo até à data' : 'no '.$period->label;
 
@@ -97,6 +100,7 @@ class BuildStudentStrengths
             $this->largestRise($progress, $domainLabels),
             $this->positiveBehaviour($records, $periodPhrase),
             $this->homeworkDone($records, $periodPhrase),
+            $this->progressRecords($records, $periodPhrase),
             $this->favourableIntervention($progress, withTitle: ! $forAi),
         ]));
     }
@@ -192,6 +196,28 @@ class BuildStudentStrengths
         return [
             'key' => 'homework_done',
             'sentence' => $this->plural($count, 'Existe :n TPC realizado', 'Existem :n TPC realizados').' '.$periodPhrase.'.',
+        ];
+    }
+
+    /**
+     * Só a contagem, nunca a descrição: é texto livre e pode nomear outros
+     * alunos. Sem registos não há frase nenhuma — a ausência de registos não é
+     * ausência de progresso (Q17).
+     *
+     * @param  Collection<int, EvidenceRecord>  $records
+     * @return array{key: string, sentence: string}|null
+     */
+    protected function progressRecords(Collection $records, string $periodPhrase): ?array
+    {
+        $count = $records->where('kind', EvidenceKind::Progress)->count();
+
+        if ($count === 0) {
+            return null;
+        }
+
+        return [
+            'key' => 'progress_records',
+            'sentence' => $this->plural($count, 'Existe :n registo de progresso', 'Existem :n registos de progresso').' '.$periodPhrase.'.',
         ];
     }
 

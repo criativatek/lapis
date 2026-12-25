@@ -619,8 +619,8 @@ class PostponeLessonForCalendarActivityTest extends TestCase
     private function assertAmbiguousLineIsRefused(Lesson $lesson, CalendarEvent $event, string $line): void
     {
         $message = "O sumário desta aula tem a linha «{$line}», igual à que «Incluir no sumário» acrescenta. "
-            .'Não é possível saber se foi escrita por ti ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado. '
-            .'Para adiar, apaga ou altera essa linha no sumário, guarda e tenta de novo.';
+            .'Não é possível saber se foi escrita por si ou acrescentada automaticamente, por isso a preparação não foi adiada e nada foi alterado. '
+            .'Para adiar, apague ou altere essa linha no sumário, guarde e tente de novo.';
 
         $this->preview($lesson, $event)->assertStatus(422)->assertJsonValidationErrors(['activity_line' => $message]);
         $this->postpone($lesson, $event, str_repeat('a', 64), true)->assertSessionHasErrors(['activity_line' => $message]);

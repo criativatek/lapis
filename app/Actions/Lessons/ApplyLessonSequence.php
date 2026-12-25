@@ -132,13 +132,13 @@ class ApplyLessonSequence
 
             if ($plan->replaceCount() > 0 && ! $confirmReplace) {
                 throw ValidationException::withMessages([
-                    'confirm_replace' => __('Confirma que queres substituir as aulas já preparadas antes de aplicar.'),
+                    'confirm_replace' => __('Confirme que quer substituir as aulas já preparadas antes de aplicar.'),
                 ]);
             }
 
             if (! hash_equals($plan->token(), $planToken)) {
                 throw ValidationException::withMessages([
-                    'plan_token' => __('As aulas ou a sequência mudaram desde a pré-visualização. Revê a pré-visualização e confirma de novo.'),
+                    'plan_token' => __('As aulas ou a sequência mudaram desde a pré-visualização. Reveja a pré-visualização e confirme de novo.'),
                 ]);
             }
 
@@ -224,7 +224,7 @@ class ApplyLessonSequence
 
         if ($from->setTimezone(self::TIMEZONE)->startOfDay()->lessThan($today)) {
             throw ValidationException::withMessages([
-                'from' => __('Escolhe hoje ou uma data posterior — as aulas anteriores nunca são alteradas.'),
+                'from' => __('Escolha hoje ou uma data posterior — as aulas anteriores nunca são alteradas.'),
             ]);
         }
 

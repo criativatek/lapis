@@ -190,7 +190,7 @@ function showsRecords(card: ClassCard): boolean {
                                 <Link :href="card.hrefs.class" class="inline-flex min-h-11 items-center rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0" data-testid="class-title-link">{{ card.label }}</Link>
                             </h3>
                             <span class="flex flex-wrap justify-end gap-1">
-                                <span v-for="tag in tags(card)" :key="tag" class="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-muted-foreground" data-testid="class-tag">{{ tag }}</span>
+                                <span v-for="tag in tags(card)" :key="tag" class="rounded-full border border-border px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-muted-foreground" data-testid="class-tag">{{ tag }}</span>
                             </span>
                         </div>
                         <span class="text-[12.5px] text-muted-foreground">{{ card.subject }}{{ card.subject ? ' · ' : '' }}{{ card.students }} {{ card.students === 1 ? 'aluno' : 'alunos' }}</span>

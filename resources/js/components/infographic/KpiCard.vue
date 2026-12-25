@@ -61,7 +61,7 @@ const ICON_CLASSES: Record<SurfaceTone, string> = {
                 <component :is="icon" class="size-[18px]" />
             </span>
 
-            <p class="min-w-0 pt-1 text-[11px] font-semibold uppercase leading-tight tracking-[0.08em] text-muted-foreground">
+            <p class="min-w-0 pt-1 text-xs font-semibold uppercase leading-tight tracking-[0.08em] text-muted-foreground">
                 {{ label }}
             </p>
 
@@ -83,14 +83,14 @@ const ICON_CLASSES: Record<SurfaceTone, string> = {
 
         <p
             v-if="trend"
-            class="mt-2 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium tabular-nums"
+            class="mt-2 inline-flex w-fit items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums"
             :class="TREND_CLASSES[trend.direction]"
         >
             <component :is="trendIcon" v-if="trendIcon" aria-hidden="true" class="size-3 shrink-0" />
             {{ trend.display }}
         </p>
 
-        <p v-if="context" class="mt-2 text-[11px] leading-relaxed text-muted-foreground">{{ context }}</p>
+        <p v-if="context" class="mt-2 text-xs leading-relaxed text-muted-foreground">{{ context }}</p>
 
         <slot />
     </section>

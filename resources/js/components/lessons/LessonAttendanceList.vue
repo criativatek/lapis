@@ -106,7 +106,7 @@ const consolidatedNote = computed(() => {
 
     const { present, absent } = props.attendance.counts;
 
-    return `Registada: ${present} ${present === 1 ? 'presença' : 'presenças'} · ${absent} ${absent === 1 ? 'falta' : 'faltas'}.${props.attendance.can_edit ? ' Podes corrigir.' : ''}`;
+    return `Registada: ${present} ${present === 1 ? 'presença' : 'presenças'} · ${absent} ${absent === 1 ? 'falta' : 'faltas'}.${props.attendance.can_edit ? ' Pode corrigir.' : ''}`;
 });
 </script>
 
@@ -115,7 +115,7 @@ const consolidatedNote = computed(() => {
         <div class="space-y-1">
             <h2 class="text-base font-semibold">Assiduidade</h2>
             <p v-if="!attendance.recorded && !lessonTaught" class="text-sm text-muted-foreground">
-                Assinala só quem faltou. Ao marcar a aula como lecionada, os restantes ficam registados como presentes.
+                Assinale só quem faltou. Ao marcar a aula como lecionada, os restantes ficam registados como presentes.
             </p>
             <p v-else-if="attendance.recorded" class="text-sm text-muted-foreground">{{ consolidatedNote }}</p>
             <p v-else class="text-sm text-muted-foreground">Assiduidade não registada.</p>

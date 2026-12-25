@@ -75,7 +75,7 @@ const when = (iso: string): string =>
         </p>
         <p v-if="outcomeCauseLabel" class="text-sm" data-testid="lesson-outcome-cause">Causa: {{ outcomeCauseLabel }}</p>
         <p v-if="outcomeTeacherSituationLabel" class="text-sm" data-testid="lesson-outcome-situation">
-            A tua situação: {{ outcomeTeacherSituationLabel }}
+            A sua situação: {{ outcomeTeacherSituationLabel }}
         </p>
         <p v-if="outcomeCauseNote" class="text-sm">{{ outcomeCauseNote }}</p>
         <p v-if="outcomeNote" class="text-sm">{{ outcomeNote }}</p>
@@ -128,7 +128,7 @@ const when = (iso: string): string =>
     <section v-if="annulTaught && notHeldOptions" class="space-y-2 rounded-xl border p-4" data-testid="lesson-annul-taught">
         <h2 class="text-sm font-semibold">A aula não se realizou?</h2>
         <p class="text-sm text-muted-foreground">
-            Se esta aula foi marcada como lecionada por engano, corrige-a aqui: passa a «Aula não realizada», com causa e
+            Se esta aula foi marcada como lecionada por engano, corrija-a aqui: passa a «Aula não realizada», com causa e
             motivo, e fica no histórico.
         </p>
         <LessonOutcomeDialog

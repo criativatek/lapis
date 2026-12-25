@@ -74,8 +74,8 @@ class InstrumentBuilder
      * is only ever removed when the client stops sending its `ulid` back, and
      * only when it has no score recorded — otherwise the whole update is
      * rejected before anything is written. Lowering a scored item's
-     * points_possible below its highest recorded points_earned is rejected the
-     * same way. Both rejection checks run BEFORE the transaction starts, so a
+     * points_possible below its highest recorded points_earned, or clearing it,
+     * is rejected the same way. These rejection checks run BEFORE the transaction starts, so a
      * rejected update never partially applies.
      *
      * @param  array<string, mixed>  $attributes
@@ -113,7 +113,12 @@ class InstrumentBuilder
 
             $highestScore = $existing->scores()->max('points_earned');
 
-            if ($highestScore !== null && $itemData['points_possible'] !== null && (float) $itemData['points_possible'] < (float) $highestScore) {
+            // Sem cotação não há denominador para os pontos já lançados: o cálculo recusaria.
+            if ($highestScore !== null && $itemData['points_possible'] === null) {
+                throw InstrumentValidationException::pointsPossibleRequiredForScoredItem($existing->code);
+            }
+
+            if ($highestScore !== null && (float) $itemData['points_possible'] < (float) $highestScore) {
                 throw InstrumentValidationException::pointsPossibleBelowExistingScore(
                     $existing->code,
                     rtrim(rtrim(number_format((float) $highestScore, 4, '.', ''), '0'), '.'),

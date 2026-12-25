@@ -96,7 +96,7 @@ const tallest = computed(() => Math.max(1, ...laid.value.map((point) => point.la
                     :style="{ left: `${averagePercent}%` }"
                 ></div>
                 <span
-                    class="absolute -translate-x-1/2 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary"
+                    class="absolute -translate-x-1/2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-primary"
                     :style="{ left: `${averagePercent}%`, bottom: '0.25rem' }"
                 >
                     Média {{ averageDisplay }}
@@ -118,7 +118,7 @@ const tallest = computed(() => Math.max(1, ...laid.value.map((point) => point.la
                 @blur="hovered = null"
             >
                 <span
-                    class="flex size-6 items-center justify-center rounded-full text-[10px] font-semibold shadow-sm ring-1 ring-black/5 dark:ring-white/10"
+                    class="flex size-6 items-center justify-center rounded-full text-xs font-semibold shadow-sm ring-1 ring-black/5 dark:ring-white/10"
                     :class="point.mentionClass"
                 >
                     {{ point.classNumber ?? '·' }}
@@ -132,8 +132,8 @@ const tallest = computed(() => Math.max(1, ...laid.value.map((point) => point.la
                 class="pointer-events-none absolute -top-1 z-20 -translate-x-1/2 rounded-lg border border-border/80 bg-popover/95 px-2.5 py-1.5 shadow-lg backdrop-blur-sm"
                 :style="{ left: `${laid.find((point) => point.enrollment_id === hovered)?.percent ?? 50}%` }"
             >
-                <p class="text-[11px] font-semibold">{{ laid.find((point) => point.enrollment_id === hovered)?.name }}</p>
-                <p class="text-[11px] tabular-nums text-muted-foreground">
+                <p class="text-xs font-semibold">{{ laid.find((point) => point.enrollment_id === hovered)?.name }}</p>
+                <p class="text-xs tabular-nums text-muted-foreground">
                     {{ laid.find((point) => point.enrollment_id === hovered)?.display }}
                     <template v-if="laid.find((point) => point.enrollment_id === hovered)?.mention">
                         · {{ laid.find((point) => point.enrollment_id === hovered)?.mention }}
@@ -141,11 +141,11 @@ const tallest = computed(() => Math.max(1, ...laid.value.map((point) => point.la
                 </p>
             </div>
 
-            <span class="absolute bottom-1 left-0 text-[10px] text-muted-foreground">{{ pct('0') }}</span>
-            <span class="absolute bottom-1 right-0 text-[10px] text-muted-foreground">{{ pct('100') }}</span>
+            <span class="absolute bottom-1 left-0 text-xs text-muted-foreground">{{ pct('0') }}</span>
+            <span class="absolute bottom-1 right-0 text-xs text-muted-foreground">{{ pct('100') }}</span>
         </div>
 
-        <p v-if="withoutResult > 0" class="mt-1 text-[11px] text-muted-foreground">
+        <p v-if="withoutResult > 0" class="mt-1 text-xs text-muted-foreground">
             {{ withoutResult === 1 ? '1 aluno sem resultado' : `${withoutResult} alunos sem resultado` }}
             neste período — sem lugar num eixo de resultados, e nunca colocado no zero.
         </p>

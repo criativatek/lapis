@@ -213,12 +213,12 @@ export async function requestNumberPreview(lessonUlid: string, draft: LessonNumb
         }
 
         if (!response.ok) {
-            return { kind: 'failed', message: 'Não foi possível verificar o número da lição. O teu texto continua aqui — tenta outra vez.' };
+            return { kind: 'failed', message: 'Não foi possível verificar o número da lição. O seu texto continua aqui — tente outra vez.' };
         }
 
         return { kind: 'ok', preview: (await response.json()) as LessonNumberPreview };
     } catch {
-        return { kind: 'failed', message: 'Não foi possível verificar o número da lição: a ligação falhou. O teu texto continua aqui — tenta outra vez.' };
+        return { kind: 'failed', message: 'Não foi possível verificar o número da lição: a ligação falhou. O seu texto continua aqui — tente outra vez.' };
     }
 }
 

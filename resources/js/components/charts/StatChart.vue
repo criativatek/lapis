@@ -177,10 +177,10 @@ onBeforeUnmount(() => {
                     class="pointer-events-none absolute z-30 w-max max-w-[17rem] -translate-x-1/2 -translate-y-full rounded-xl border border-border/80 bg-popover/95 p-3 shadow-lg ring-1 ring-black/5 backdrop-blur-sm dark:ring-white/10"
                     :style="{ left: `${state.x}px`, top: `${state.y - 12}px` }"
                 >
-                    <p class="text-[11px] font-semibold uppercase tracking-wider text-foreground">
+                    <p class="text-xs font-semibold uppercase tracking-wider text-foreground">
                         {{ state.content.title }}
                     </p>
-                    <p v-if="state.content.subtitle" class="mt-0.5 text-[11px] text-muted-foreground">
+                    <p v-if="state.content.subtitle" class="mt-0.5 text-xs text-muted-foreground">
                         {{ state.content.subtitle }}
                     </p>
 
@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
                          that alignment is what makes six figures scannable. -->
                     <dl class="mt-2 space-y-1">
                         <div v-for="row in state.content.rows" :key="row.label" class="flex items-baseline justify-between gap-6">
-                            <dt class="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+                            <dt class="flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <span
                                     v-if="row.swatch"
                                     class="size-2 shrink-0 rounded-full"
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
                         </div>
                     </dl>
 
-                    <p v-if="state.content.footer" class="mt-2 border-t border-border/60 pt-1.5 text-[10px] text-muted-foreground">
+                    <p v-if="state.content.footer" class="mt-2 border-t border-border/60 pt-1.5 text-xs text-muted-foreground">
                         {{ state.content.footer }}
                     </p>
                 </div>
