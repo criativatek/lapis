@@ -261,8 +261,10 @@ class BasePagesCharacterizationTest extends TestCase
         // DEC-RESP-20261224-G: o estado «faltou a tudo» é a outra chave acrescentada depois; a turma de
         // demonstração tem um aluno assim. Tiradas as chaves, os valores continuam os de antes.
         // DEC-RESP-20261225-L, 13.6: o motivo de «não aplicável» (`not_applicable_reason`, `not_enrolled_reason`)
-        // e o porquê do ⚠ sem valor (`unassessed`) são as chaves seguintes — só texto ao lado dos números.
-        foreach (['full_absence', 'accumulated_full_absence', 'primary_full_absence', 'absent_counted_count', 'absent_without_result_count', 'absent_period_only_counted_count', 'absent_period_only_without_count', 'absent_period_without_result_count', 'not_applicable_reason', 'not_enrolled_reason', 'unassessed'] as $added) {
+        // e o porquê do ⚠ sem valor (`unassessed`) são as chaves seguintes — só texto ao lado dos números. Na
+        // fila de coerência (fix/coerencia-2): o verbo «Ver» do «Preparar fecho» (`verb`) e «Faltou» em «Ao
+        // longo do ano» (`from_full_absence`, `to_full_absence`, `result_full_absence`).
+        foreach (['full_absence', 'accumulated_full_absence', 'primary_full_absence', 'absent_counted_count', 'absent_without_result_count', 'absent_period_only_counted_count', 'absent_period_only_without_count', 'absent_period_without_result_count', 'not_applicable_reason', 'not_enrolled_reason', 'unassessed', 'verb', 'from_full_absence', 'to_full_absence', 'result_full_absence'] as $added) {
             $props = $this->withoutKey($props, $added);
         }
         $hash = hash('sha256', (string) json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n";

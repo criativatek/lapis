@@ -287,8 +287,9 @@ class StudentProgressPanelTest extends TestCase
         $this->assertIsArray($comparison);
         $this->assertIsArray($movement);
 
-        $from = Phrase::percentage($comparison['from']);
-        $to = Phrase::percentage($comparison['to']);
+        // Results are CUT in the sentence, as in the cards beside it (validação B, N5).
+        $from = Phrase::resultPercentage($comparison['from']);
+        $to = Phrase::resultPercentage($comparison['to']);
         $points = Phrase::number(ltrim((string) $movement['points'], '-'));
         $fromLabel = $comparison['from_label'];
         $toLabel = $comparison['to_label'];
@@ -817,7 +818,7 @@ class StudentProgressPanelTest extends TestCase
                     }
 
                     $this->assertIsArray($lowest, 'Uma percentagem apareceu em "Margem de progressão" sem um domínio mais baixo real para a justificar.');
-                    $this->assertSame(Phrase::percentage($lowest['value']), $match[0]);
+                    $this->assertSame(Phrase::resultPercentage($lowest['value']), $match[0]);
 
                     return true;
                 });

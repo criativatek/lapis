@@ -554,6 +554,24 @@ const closingEarly = computed(
         [props.saveDefaults.final_title, props.saveDefaults.year_final_title].includes(saveForm.moment_label),
 );
 
+/** N2: o primeiro «Consolidar…» só abre a confirmação, que diz a consequência; só «Sim, consolidar» envia. */
+const confirmingSave = ref(false);
+
+const momentTitleForConfirmation = computed(() => (saveForm.moment_label || props.saveDefaults?.moment_label || '').trim() || 'este momento');
+
+function requestSave(): void {
+    if (alreadyConsolidated.value) {
+        return;
+    }
+
+    confirmingSave.value = true;
+}
+
+function confirmSave(): void {
+    confirmingSave.value = false;
+    submitSave();
+}
+
 function submitSave(): void {
     if (!props.saveDefaults) {
         return;
@@ -650,13 +668,17 @@ function submitSave(): void {
         </div>
 
         <div class="print-hide flex flex-wrap items-center gap-3">
+            <!-- N2 (revisão crítica): o verbo diz o que acontece — CONSOLIDAR o momento, numa fotografia
+                 imutável —, e não «guardar», o verbo mais banal da aplicação. Secundário: não é o passo
+                 seguinte de todos os dias. A ação é a mesma. -->
             <button
                 v-if="canSave && unitStarted"
                 type="button"
-                class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
+                class="rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"
+                data-testid="open-consolidate"
                 @click="showSaveForm = !showSaveForm"
             >
-                Guardar esta pauta
+                Consolidar este momento…
             </button>
             <p v-else-if="observerOnly" class="text-sm text-muted-foreground" data-testid="observer-cannot-consolidate">
                 <template v-if="classArchived === true">
@@ -809,14 +831,14 @@ function submitSave(): void {
         <form
             v-if="canSave && unitStarted && showSaveForm"
             class="print-hide space-y-3 rounded-lg border border-border bg-muted/10 px-4 py-3"
-            @submit.prevent="submitSave"
+            @submit.prevent="requestSave"
         >
             <p class="text-sm text-muted-foreground">
-                Guardar cria uma fotografia imutável desta pauta. O que estiver no ecrã fica registado tal como
-                está agora — alterações posteriores às notas ou às classificações não mexem no que foi guardado.
+                Consolidar cria uma fotografia imutável desta pauta. O que estiver no ecrã fica registado tal como
+                está agora — alterações posteriores às notas ou às classificações não mexem no que foi consolidado.
             </p>
             <p class="text-sm text-muted-foreground" data-testid="save-consolidates">
-                Guardar consolida este momento e preserva as duas leituras — a do período e a acumulada do ano. Não
+                Consolidar fixa este momento e preserva as duas leituras — a do período e a acumulada do ano. Não
                 fecha a avaliação: pode continuar a trabalhar, e retificar o momento mais tarde, com motivo.
             </p>
 
@@ -945,13 +967,47 @@ function submitSave(): void {
                 </span>
             </label>
 
-            <div class="flex gap-2">
+            <!-- N2: antes de consolidar, a consequência dita por palavras e uma confirmação expressa. -->
+            <div
+                v-if="confirmingSave"
+                role="alertdialog"
+                aria-labelledby="confirm-consolidate-title"
+                class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+                data-testid="confirm-consolidate"
+            >
+                <p id="confirm-consolidate-title" class="font-medium">Consolidar «{{ momentTitleForConfirmation }}»?</p>
+                <p>
+                    Fica registada uma fotografia imutável desta pauta, com a leitura do período e a acumulada do ano.
+                    Pode continuar a trabalhar, mas este momento só se altera depois por retificação, com motivo.
+                    <template v-if="closingEarly"> A unidade ainda não terminou: está a consolidar antecipadamente.</template>
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        type="button"
+                        :disabled="saveForm.processing"
+                        class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
+                        data-testid="confirm-consolidate-yes"
+                        @click="confirmSave"
+                    >
+                        {{ saveForm.processing ? 'A consolidar…' : 'Sim, consolidar' }}
+                    </button>
+                    <button
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                        @click="confirmingSave = false"
+                    >
+                        Voltar
+                    </button>
+                </div>
+            </div>
+
+            <div v-else class="flex gap-2">
                 <button
                     type="submit"
                     :disabled="saveForm.processing || alreadyConsolidated"
                     class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
                 >
-                    {{ saveForm.processing ? 'A guardar…' : 'Guardar' }}
+                    Consolidar…
                 </button>
                 <button
                     type="button"

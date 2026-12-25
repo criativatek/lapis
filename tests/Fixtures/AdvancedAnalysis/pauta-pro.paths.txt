@@ -34,6 +34,7 @@ readiness.students[].name
 readiness.students[].pending[].action
 readiness.students[].pending[].label
 readiness.students[].pending[].state
+readiness.students[].pending[].verb
 readiness.summary.attention_count
 readiness.summary.notice_count
 readiness.summary.students_ready

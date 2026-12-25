@@ -10,6 +10,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import { statusToneClasses } from '@/lib/statusTone';
 import type { Analysis, Cell, ResultsAnalysisProps, ResultsStudent } from '@/types/resultsAnalysis';
@@ -60,7 +61,13 @@ function toneClassFor(band: Cell['band']): string {
  * recalculado aqui.
  */
 function displayValue(cell: Cell): string {
-    return cell.value_precise !== null ? pctPrecise(cell.value_precise) : pct(cell.value);
+    // N4: o valor do aluno CORTADO, como na Pauta e na grelha: o `value_precise` já vem cortado a duas
+    // casas pelo servidor; a uma casa, corta-se o exato (truncatePercent), e não o valor arredondado.
+    if (cell.value_precise !== null) {
+        return pctPrecise(cell.value_precise);
+    }
+
+    return cell.exact !== null ? `${truncatePercent(cell.exact).replace('.', ',')} %` : pct(cell.value);
 }
 
 function hasPreciseFootnote(cell: Cell): boolean {
@@ -388,7 +395,14 @@ const orderedStudents = computed(() => {
                             </td>
                             <td class="px-3 py-1.5 text-right align-top tabular-nums">
                                 <div class="flex flex-col items-end gap-0.5 whitespace-nowrap">
-                                    <span v-if="globalPointsLabel(student)" class="text-xs font-medium" data-testid="global-points">{{ globalPointsLabel(student) }}</span>
+                                    <!-- D-A2 (validação A): a fração é a SOMA dos pontos dos domínios e a percentagem pondera os
+                                         domínios pelo perfil — duas bases, por isso cada uma diz a sua. -->
+                                    <span
+                                        v-if="globalPointsLabel(student)"
+                                        class="text-xs font-medium"
+                                        title="Soma dos pontos dos domínios. A classificação global, por baixo, pondera os domínios com os pesos do perfil."
+                                        data-testid="global-points"
+                                    >{{ globalPointsLabel(student) }} pts (soma)</span>
                                     <span :class="toneClass(student.global, 'global')" :title="toneTitle(student.global, 'global')" data-testid="global-percent">
                                         {{ withFullAbsence(student.full_absence, displayValue(student.global)) }}<sup
                                             v-if="hasPreciseFootnote(student.global)"

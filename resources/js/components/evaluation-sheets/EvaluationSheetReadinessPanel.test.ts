@@ -125,3 +125,17 @@ describe('EvaluationSheetReadinessPanel', () => {
         expect(wrapper.text()).toContain('A decisão é sempre do professor.');
     });
 });
+
+// D-6 e 13.6 (validação B, N4): quem faltou (ou a quem nada se aplica) não tem nada a «resolver».
+describe('EvaluationSheetReadinessPanel — «Ver» em vez de «Resolver»', () => {
+    it('diz «Ver» na linha de quem faltou e mantém «Resolver» onde há trabalho por fazer', () => {
+        const readiness = baseReadiness();
+        readiness.students[1].pending = [{ state: 'attention', label: 'Faltou a todos os elementos deste momento', action: 'results', verb: 'view' }];
+        const wrapper = mountPanel(readiness);
+        const links = wrapper.findAll('li li a').map((link) => link.text());
+
+        expect(wrapper.text()).toContain('Faltou a todos os elementos deste momento');
+        expect(links).toContain('Ver');
+        expect(links).toContain('Resolver');
+    });
+});

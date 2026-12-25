@@ -450,12 +450,14 @@ function sampleLine(samples: string[]): string {
                                             <span class="tabular-nums text-muted-foreground">{{ cell.column }}</span>
                                             {{ cell.domain }}:
                                             <template v-if="cell.writable">
+                                                <!-- D-6: «Faltou» ao lado da menção que a regra das faltas deu. -->
+                                                <span v-if="cell.full_absence" class="font-medium" data-testid="inovar-cell-absent">Faltou · </span>
                                                 <strong>{{ cell.code }}</strong>
                                                 <span class="text-muted-foreground"> ({{ cell.band }})</span>
                                                 <span v-if="cell.decided" class="text-muted-foreground"> · decisão sua</span>
                                                 <span v-if="cell.partial" class="text-amber-700 dark:text-amber-400"> ⚠ parcial</span>
                                             </template>
-                                            <span v-else class="text-muted-foreground">fica por preencher</span>
+                                            <span v-else class="text-muted-foreground">{{ cell.full_absence ? 'Faltou — fica por preencher' : 'fica por preencher' }}</span>
                                         </li>
                                     </ul>
                                 </td>

@@ -329,6 +329,15 @@ class BuildResultsAnalysis
                 $students[array_key_last($students)]['not_applicable_reason'] = $reason->value;
             }
 
+            // Validação A, 3.6: sem resultado e com a linha fechada a classificações (saiu sem data de saída,
+            // E09), diz-se o mesmo que a grelha e «Avaliações», e não «Por avaliar» — a grelha não deixa
+            // avaliá-lo. O número e quem conta ficam como o motor os deu.
+            $refusal = $global?->status === ObservationStatus::Pending ? $enrollment->scoreRefusalFor($instrument->applied_on) : null;
+
+            if ($refusal !== null) {
+                $students[array_key_last($students)]['status_label'] = $refusal->shortLabel();
+            }
+
             // «Faltou» é o estado de participação; o número (ou a falta dele) fica como o motor o deu.
             $absence = $global === null || $global->status === ObservationStatus::OutOfScope
                 ? null

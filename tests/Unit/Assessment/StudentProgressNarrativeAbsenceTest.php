@@ -69,4 +69,14 @@ class StudentProgressNarrativeAbsenceTest extends TestCase
         $this->assertStringContainsString($reservation, (string) $narrative->for($periodPartial));
         $this->assertStringContainsString($reservation, (string) $narrative->for($this->progress(['value' => '55.000000', 'coverage' => 'partial'])));
     }
+
+    /** Validação B, N5: a frase corta o resultado como os cartões e a tabela (PercentageDisplay), não arredonda. */
+    #[Test]
+    public function the_sentence_cuts_the_result_like_the_cards_beside_it(): void
+    {
+        $text = (string) app(StudentProgressNarrative::class)->for($this->progress(['value' => '70.666667', 'coverage' => 'complete']));
+
+        $this->assertStringContainsString('Média Ponderada de 70,6%', $text);
+        $this->assertStringNotContainsString('70,7', $text);
+    }
 }

@@ -149,6 +149,25 @@ class AssessmentSummaryQuery
                 continue;
             }
 
+            // Validação A, 3.6: quem saiu da turma e não pode ser classificado neste elemento (sem data de saída,
+            // E09) já fica fora da grelha e da contagem da conclusão (InstrumentCompleteness::owesDecision).
+            // Aqui também — listado à parte, com o motivo — para os três ecrãs contarem o mesmo. Não muda
+            // quem pode ser classificado nem o que o motor conta.
+            $refusal = $enrollment->scoreRefusalFor($instrument->applied_on);
+
+            if ($refusal !== null) {
+                $nonApplicableStudents[] = [
+                    'enrollment_id' => $enrollment->id,
+                    'name' => $name,
+                    'photo_url' => $photoUrl,
+                    'class_number' => $enrollment->class_number,
+                    'not_applicable_reason' => null,
+                    'locked_label' => $refusal->shortLabel(),
+                ];
+
+                continue;
+            }
+
             if ($itemIds->isEmpty()) {
                 $state = ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
             } else {

@@ -264,17 +264,13 @@ describe('instruments/Grid — percentage by points', () => {
         expect(mention(wrapper)).toContain('0,0 %');
     });
 
+    // D-A2: a base vai colada à percentagem — «8/20 · 80,0 % sobre 10 pts avaliados» —, não numa nota à parte.
     it('says over how many points the percentage was computed when it differs from the maximum shown', () => {
-        expect(
-            build({ counted: 8, possible: 10 })
-                .get('[data-testid="total-percent-note"]')
-                .text(),
-        ).toBe('· percentagem sobre 10 pts avaliados');
-        expect(
-            build({ counted: 8, possible: 20 })
-                .find('[data-testid="total-percent-note"]')
-                .exists(),
-        ).toBe(false);
+        const differs = build({ counted: 8, possible: 10 });
+
+        expect(mention(differs)).toContain('80,0 % sobre 10 pts avaliados');
+        expect(differs.find('[data-testid="total-percent-note"]').exists()).toBe(false);
+        expect(mention(build({ counted: 8, possible: 20 }))).not.toContain('sobre');
     });
 
     it('shows nothing at all when every question is still to be marked', () => {

@@ -1078,7 +1078,7 @@ describe('o título do momento ao guardar a pauta', () => {
 
     async function openSaveForm(props: ReturnType<typeof propsWithSave>) {
         const wrapper = mount(Show, { props });
-        const button = wrapper.findAll('button').find((candidate) => candidate.text().includes('Guardar esta pauta'))!;
+        const button = wrapper.findAll('button').find((candidate) => candidate.text().includes('Consolidar este momento'))!;
         await button.trigger('click');
 
         return wrapper;
@@ -1103,7 +1103,7 @@ describe('o título do momento ao guardar a pauta', () => {
         const note = wrapper.find('[data-testid="save-consolidates"]');
 
         expect(note.exists()).toBe(true);
-        expect(note.text()).toContain('consolida este momento');
+        expect(note.text()).toContain('Consolidar fixa este momento');
         expect(note.text()).toContain('a do período e a acumulada do ano');
         expect(note.text()).toContain('Não fecha a avaliação');
         // Sem a palavra técnica na interface.
@@ -1190,6 +1190,7 @@ describe('o título do momento ao guardar a pauta', () => {
 
         formTransform.mockReset();
         await wrapper.find('form').trigger('submit');
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
 
         const sent = formTransform.mock.calls[0][0] as Record<string, unknown>;
         expect(sent).toMatchObject({ moment_label: 'Revisão de dezembro', interval_starts_on: '2026-11-03', interval_ends_on: '2026-12-12' });
@@ -1200,6 +1201,7 @@ describe('o título do momento ao guardar a pauta', () => {
         await wrapper.find('[data-testid="custom-interval-toggle"]').setValue(false);
         formTransform.mockReset();
         await wrapper.find('form').trigger('submit');
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
 
         const plain = formTransform.mock.calls[0][0] as Record<string, unknown>;
         expect(plain).toHaveProperty('effective_at');
@@ -1821,7 +1823,7 @@ describe('guardar a pauta — consolidar também o outro final', () => {
 
     async function openSaveForm(props: ReturnType<typeof propsLastUnit>) {
         const wrapper = mount(Show, { props });
-        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Guardar esta pauta'))!.trigger('click');
+        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Consolidar este momento'))!.trigger('click');
 
         return wrapper;
     }
@@ -1846,10 +1848,13 @@ describe('guardar a pauta — consolidar também o outro final', () => {
         const wrapper = await openSaveForm(propsLastUnit({ 'Final do ano letivo 2026/2027': '2.º Semestre' }));
 
         await wrapper.get('form').trigger('submit');
+
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
         expect(formTransform.mock.calls[0][0]).toMatchObject({ consolidate_also: true });
 
         await wrapper.get('[data-testid="consolidate-also"] input').setValue(false);
         await wrapper.get('form').trigger('submit');
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
         expect(formTransform.mock.calls[1][0]).not.toHaveProperty('consolidate_also');
     });
 
@@ -1858,6 +1863,8 @@ describe('guardar a pauta — consolidar também o outro final', () => {
         const wrapper = await openSaveForm(propsLastUnit({}));
 
         await wrapper.get('form').trigger('submit');
+
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
 
         expect(formTransform.mock.calls[0][0]).not.toHaveProperty('consolidate_also');
     });
@@ -1883,7 +1890,7 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
 
     async function openSaveForm(props: ReturnType<typeof propsWith>) {
         const wrapper = mount(Show, { props });
-        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Guardar esta pauta'))!.trigger('click');
+        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Consolidar este momento'))!.trigger('click');
 
         return wrapper;
     }
@@ -1921,10 +1928,10 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
         expect(wrapper.find('[data-testid="closing-early"]').exists()).toBe(false);
     });
 
-    it('um observador (canConsolidate a falso) não vê «Guardar esta pauta» nem o formulário, só a nota', () => {
+    it('um observador (canConsolidate a falso) não vê «Consolidar este momento» nem o formulário, só a nota', () => {
         const wrapper = mount(Show, { props: { ...propsWith({}), canConsolidate: false } });
 
-        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Guardar esta pauta'))).toBe(false);
+        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Consolidar este momento'))).toBe(false);
         expect(wrapper.find('form').exists()).toBe(false);
         expect(wrapper.get('[data-testid="observer-cannot-consolidate"]').text()).toBe(
             'Como observador desta turma pode consultar, mas não consolidar momentos de avaliação.',
@@ -1965,7 +1972,7 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
     it('uma unidade que ainda não começou não oferece o formulário, só a nota', () => {
         const wrapper = mount(Show, { props: propsWith({ unit_started: false }) });
 
-        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Guardar esta pauta'))).toBe(false);
+        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Consolidar este momento'))).toBe(false);
         expect(wrapper.get('[data-testid="unit-not-started"]').text()).toBe('Esta unidade ainda não começou; não há nada para guardar.');
         expect(wrapper.find('form').exists()).toBe(false);
     });
@@ -1987,5 +1994,63 @@ describe('evaluation-sheets/Show — ligações à classificação e à análise
 
         expect(wrapper.find('[data-test="link-classifications"]').attributes('href')).toBe(`/classes/${props.schoolClass.ulid}/classifications/${period.ulid}`);
         expect(wrapper.find('[data-test="link-analysis"]').attributes('href')).toBe(`/classes/${props.schoolClass.ulid}/results/estatistica/${period.ulid}`);
+    });
+});
+
+// N2 (revisão crítica): «Consolidar este momento» diz o que faz, e nada se envia sem uma confirmação que
+// diga a consequência.
+describe('consolidar a pauta — palavra e confirmação', () => {
+    it('o primeiro «Consolidar…» só abre a confirmação, que diz que fica uma fotografia imutável', async () => {
+        formPost.mockReset();
+        formTransform.mockReset();
+        const wrapper = mount(Show, {
+            props: {
+                ...baseProps(),
+                moment: 'final' as const,
+                saveDefaults: {
+                    period_ulid: 'period-1',
+                    moment_label: '1.º Semestre',
+                    moment_titles: ['Intercalar 1.º Semestre', '1.º Semestre'],
+                    final_title: '1.º Semestre',
+                    effective_at: '2026-12-04',
+                    starts_on: '2026-09-14',
+                    ends_on: '2027-01-29',
+                },
+            } as never,
+        });
+
+        await wrapper.get('[data-testid="open-consolidate"]').trigger('click');
+        await wrapper.get('form').trigger('submit');
+
+        const confirmation = wrapper.get('[data-testid="confirm-consolidate"]');
+        expect(confirmation.text()).toContain('Consolidar «1.º Semestre»?');
+        expect(confirmation.text()).toContain('fotografia imutável');
+        expect(confirmation.text()).toContain('retificação, com motivo');
+        expect(formTransform).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-testid="confirm-consolidate-yes"]').trigger('click');
+        expect(formTransform).toHaveBeenCalledTimes(1);
+    });
+});
+
+// N3 (revisão crítica): sem proposta gerada, o «Atribuir» diz-o — e onde se gera — em vez de «—» ao lado da
+// apreciação que a pauta mostra.
+describe('atribuir — proposta ainda não gerada', () => {
+    it('diz «Ainda não gerada» e aponta para «Gerar / atualizar propostas»', async () => {
+        const props = decidableProps();
+        // Sem linha de classificação: a proposta ainda não foi gerada.
+        props.sheet.students[1].classification = null;
+        const wrapper = mount(Show, { props, attachTo: document.body });
+        const diogo = wrapper.findAll('tbody tr').find((row) => row.text().includes('Diogo Ferreira'))!;
+
+        await diogo.findAll('button').find((button) => button.text() === 'Atribuir')!.trigger('click');
+        await wrapper.vm.$nextTick();
+
+        // Diálogos de testes anteriores podem ter ficado no body (teleport): lê-se o último aberto.
+        const proposals = [...document.querySelectorAll('[data-testid="decision-proposal"]')];
+        const missing = [...document.querySelectorAll('[data-testid="decision-proposal-missing"]')];
+        expect(proposals.at(-1)?.textContent?.trim()).toBe('Ainda não gerada');
+        expect(missing.at(-1)?.textContent).toContain('Gerar / atualizar propostas');
+        wrapper.unmount();
     });
 });

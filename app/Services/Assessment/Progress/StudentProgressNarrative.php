@@ -13,6 +13,9 @@ use App\Services\Reporting\Narrative\Phrase;
  * being configured. It is a summary of the page, not an opinion about the
  * student.
  *
+ * RESULTS ARE CUT, NEVER ROUNDED (Phrase::resultPercentage, PercentageDisplay): the sentence and the
+ * cards beside it say the same 70,6 % (validação B, N5).
+ *
  * IT REUSES THE REPORTS' OWN VOICE. `Phrase` is where pt-PT number agreement,
  * percentages and sentence assembly already live, and where the whole narrative
  * layer was revised for register. A second set of sentence-building rules would
@@ -51,7 +54,7 @@ class StudentProgressNarrative
      */
     protected function current(array $progress): ?string
     {
-        $value = Phrase::percentage($progress['headline']['value'] ?? null);
+        $value = Phrase::resultPercentage($progress['headline']['value'] ?? null);
         $label = (string) ($progress['reading']['label'] ?? 'Média Ponderada');
         // «Faltou» da MESMA leitura que o valor mostra (D-6, DEC-RESP-20261225-L): o 0 % de quem faltou
         // a tudo não é um 0 % de respostas em branco, e sem faltas a contar não é «sem resultados».
@@ -111,8 +114,8 @@ class StudentProgressNarrative
 
         $points = ltrim((string) $movement['points'], '-');
         $formatted = Phrase::number($points);
-        $from = Phrase::percentage($comparison['from']);
-        $to = Phrase::percentage($comparison['to']);
+        $from = Phrase::resultPercentage($comparison['from']);
+        $to = Phrase::resultPercentage($comparison['to']);
 
         if ($formatted === null || $from === null || $to === null) {
             return null;
@@ -159,8 +162,8 @@ class StudentProgressNarrative
             return null;
         }
 
-        $highestValue = Phrase::percentage($highest['value'] ?? null);
-        $lowestValue = Phrase::percentage($lowest['value'] ?? null);
+        $highestValue = Phrase::resultPercentage($highest['value'] ?? null);
+        $lowestValue = Phrase::resultPercentage($lowest['value'] ?? null);
 
         if ($highestValue === null || $lowestValue === null) {
             return null;

@@ -178,8 +178,8 @@ class BuildStudentInsights
             return null;
         }
 
-        $from = Phrase::percentage($comparison['from']);
-        $to = Phrase::percentage($comparison['to']);
+        $from = Phrase::resultPercentage($comparison['from']);
+        $to = Phrase::resultPercentage($comparison['to']);
         $points = Phrase::number(ltrim((string) $movement['points'], '-'));
 
         if ($from === null || $to === null || $points === null) {
@@ -497,7 +497,7 @@ class BuildStudentInsights
         $highest = $progress['domains']['highlights']['highest'] ?? null;
 
         if (is_array($highest)) {
-            $value = Phrase::percentage($highest['value'] ?? null);
+            $value = Phrase::resultPercentage($highest['value'] ?? null);
             $row = collect((array) ($progress['domains']['rows'] ?? []))->firstWhere('domain_id', $highest['domain_id']);
             $mention = is_array($row) ? ($row['mention']['label'] ?? null) : null;
 
@@ -556,7 +556,7 @@ class BuildStudentInsights
      * both callers the same array is what keeps that from happening again.
      *
      * Returns null when the data cannot support naming a domain at all —
-     * no lowest highlight, or a value `Phrase::percentage()` cannot format
+     * no lowest highlight, or a value `Phrase::resultPercentage()` cannot format
      * — so a caller with no real figure to show never fabricates one.
      *
      * @param  array<string, mixed>  $progress
@@ -570,7 +570,7 @@ class BuildStudentInsights
             return null;
         }
 
-        $value = Phrase::percentage($lowest['value'] ?? null);
+        $value = Phrase::resultPercentage($lowest['value'] ?? null);
 
         if ($value === null) {
             return null;
@@ -710,8 +710,8 @@ class BuildStudentInsights
             $fallback = null;
 
             if ($detail === null) {
-                $fromPct = Phrase::percentage($sinceLast['from']);
-                $toPct = Phrase::percentage($sinceLast['to']);
+                $fromPct = Phrase::resultPercentage($sinceLast['from']);
+                $toPct = Phrase::resultPercentage($sinceLast['to']);
 
                 if ($fromPct !== null && $toPct !== null) {
                     $label = (string) ($progress['reading']['label'] ?? 'Resultado');
@@ -1038,7 +1038,7 @@ class BuildStudentInsights
         $strengths = [];
         $progressing = [];
 
-        if (is_array($highest) && ($value = Phrase::percentage($highest['value'] ?? null)) !== null) {
+        if (is_array($highest) && ($value = Phrase::resultPercentage($highest['value'] ?? null)) !== null) {
             $strengths[] = [
                 'domain_id' => (int) $highest['domain_id'],
                 'name' => (string) $highest['name'],

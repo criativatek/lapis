@@ -9,6 +9,8 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentType;
 use App\Models\Organization;
+use App\Models\OrganizationSubscription;
+use App\Models\Plan;
 use App\Models\ResultState;
 use App\Models\Scale;
 use App\Models\SchoolClass;
@@ -17,13 +19,19 @@ use App\Models\Subject;
 use App\Models\SubjectParticipation;
 use App\Models\SubjectParticipationReason;
 use App\Models\SubjectParticipationState;
+use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Assessment\AccumulatedBreakdown;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\Advanced\BuildAssessmentTimeline;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\BuildClassElements;
 use App\Services\Assessment\BuildEvaluationSheet;
+use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\ContinuousAssessment;
+use App\Services\Assessment\CoverageExplanation;
+use App\Services\Assessment\EvaluationSheetReadiness;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentItemAnalysis;
@@ -32,10 +40,13 @@ use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\RecordScores;
 use App\Services\Assessment\WriteInstrumentResults;
+use App\Services\Export\ContinuousResultsSource;
+use App\Services\Export\InovarCodeResolver;
 use App\Services\Reporting\ClassDocuments\InstrumentGrid;
 use App\Services\Reporting\ClassDocuments\InstrumentGridOptions;
 use App\Services\Reporting\CreateReport;
 use App\Services\StudentEnrollmentService;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\EntitlementsSeeder;
 use Database\Seeders\InstrumentTypesSeeder;
@@ -52,7 +63,7 @@ use Tests\TestCase;
  *
  *  1 classificado · 2 dispensado com bónus em branco · 3 entrou depois · 4 entrou depois e tem
  *  um valor lançado (Q1) · 5 já tinha saído · 6 não frequentava · 7 parcial (uma questão por avaliar) ·
- *  8 faltou a tudo
+ *  8 faltou a tudo · 9 transferido sem data de saída (validação A, 3.6)
  */
 class StatePresentationTest extends TestCase
 {
@@ -94,7 +105,7 @@ class StatePresentationTest extends TestCase
             ]);
             $class->teachers()->attach($this->teacher, ['role' => 'owner']);
 
-            foreach (range(1, 8) as $n) {
+            foreach (range(1, 9) as $n) {
                 app(StudentEnrollmentService::class)->enrollNew($class, [
                     'name' => "Ficticio {$n}", 'class_number' => $n,
                     'enrolled_on' => in_array($n, [3, 4], true) ? '2026-11-02' : '2026-09-14',
@@ -134,6 +145,8 @@ class StatePresentationTest extends TestCase
             ], $this->teacher);
 
             Enrollment::whereKey($enrollments[5]->id)->update(['left_on' => '2026-10-01']);
+            // Validação A, 3.6: um «TR» importado sem data de saída — a linha não aceita classificações (E09).
+            Enrollment::whereKey($enrollments[9]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
             SubjectParticipation::create([
                 'enrollment_id' => $enrollments[6]->id, 'state' => SubjectParticipationState::NotAttending,
                 'reason' => SubjectParticipationReason::AlternativeSubject, 'reason_detail' => 'PLNM',
@@ -287,7 +300,8 @@ class StatePresentationTest extends TestCase
             // Análise por questão: como antes — o bónus em branco de quem faltou conta como falta (B2).
             $bonus = collect(app(InstrumentItemAnalysis::class)->forInstrument($instrument)['questions'])->firstWhere('code', 'B');
             $this->assertSame(0, $bonus['not_applicable']);
-            $this->assertSame(3, $bonus['pending']);
+            // 1, 2, 7 e o transferido sem data de saída (o roster da análise segue as datas, como antes).
+            $this->assertSame(4, $bonus['pending']);
             $this->assertSame(1, $bonus['absent']);
 
             // PDF do elemento: «N/A» no bónus de quem faltou (nunca pedido), «—» no do dispensado (ainda pedido).
@@ -396,5 +410,98 @@ class StatePresentationTest extends TestCase
 
                 return true;
             }));
+    }
+
+    // ================================================== fix/coerencia-2 (DEC-RESP-20261225-L, fila de coerência)
+
+    /** Validação A, 3.6: o transferido sem data de saída conta da mesma maneira nos três ecrãs. */
+    #[Test]
+    public function a_student_who_left_without_an_exit_date_is_out_of_the_correction_on_every_screen(): void
+    {
+        $this->asTenant(function (): void {
+            $instrument = $this->instrument();
+            $enrollments = $this->enrollments();
+            $summary = app(AssessmentSummaryQuery::class)->summaryFor($instrument);
+
+            // «Avaliações»: fora da contagem, listado à parte com o selo da grelha.
+            $this->assertNotContains($enrollments[9]->id, array_column($summary['students'], 'enrollment_id'));
+            $out = collect($summary['nonApplicableStudents'])->keyBy('enrollment_id');
+            $this->assertSame('Saiu da turma — sem data de saída', $out[$enrollments[9]->id]['locked_label']);
+            // A mesma contagem que a conclusão (InstrumentCompleteness) já usava.
+            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'], $summary['summary']['applicable']);
+
+            // Resultados: o mesmo nome, em vez de «Por avaliar»; o número fica o do motor (nenhum).
+            $cells = app(BuildResultsAnalysis::class)->officialCells($instrument)['students'];
+            $this->assertSame('Saiu da turma — sem data de saída', $cells[$enrollments[9]->id]['status_label']);
+            $this->assertNull($cells[$enrollments[9]->id]['global']['value']);
+        });
+    }
+
+    /** Validação B, N4: «Preparar fecho» não diz «Sem elementos avaliados — Resolver» de quem faltou ou entrou depois. */
+    #[Test]
+    public function preparar_fecho_names_the_absence_and_the_not_applicable_instead_of_sem_elementos(): void
+    {
+        $this->asTenant(function (): void {
+            $class = SchoolClass::where('label', '8.º Y')->firstOrFail();
+            $period = $class->academicYear->periods()->firstOrFail();
+            $enrollments = $this->enrollments();
+            $sheet = app(BuildEvaluationSheet::class)->for($class, $period);
+            $readiness = app(EvaluationSheetReadiness::class)->for($class, $period, $sheet, true);
+            $lines = collect($readiness['students'])->mapWithKeys(fn (array $student): array => [$student['name'] => $student['pending']]);
+
+            $absent = collect($lines['Ficticio 8'])->firstWhere('action', 'results');
+            $this->assertSame('Faltou a todos os elementos deste momento', $absent['label']);
+            $this->assertSame('view', $absent['verb']);
+            $this->assertSame('attention', $absent['state'], 'o estado da linha (e as contagens) ficam como estavam');
+
+            $late = collect($lines['Ficticio 3'])->firstWhere('action', 'results');
+            $this->assertStringStartsWith('Não aplicável', $late['label']);
+            $this->assertSame('view', $late['verb']);
+        });
+    }
+
+    /** Validação B, N3: a pré-visualização do INOVAR diz «Faltou» ao lado da menção ou da célula por preencher. */
+    #[Test]
+    public function the_inovar_reading_carries_the_full_absence_beside_the_mention(): void
+    {
+        $this->asTenant(function (): void {
+            $class = SchoolClass::where('label', '8.º Y')->firstOrFail();
+            $period = $class->academicYear->periods()->firstOrFail();
+            $enrollments = $this->enrollments();
+            $domain = Domain::where('name', 'Leitura')->firstOrFail();
+
+            $cells = (new ContinuousResultsSource(
+                $class, $period, app(ClassResultsCalculator::class), app(CoverageExplanation::class),
+                app(ContinuousAssessment::class), app(InovarCodeResolver::class),
+            ))->cells();
+
+            $this->assertSame('absent', $cells[$enrollments[8]->id][$domain->id]['full_absence']);
+            $this->assertArrayNotHasKey('full_absence', $cells[$enrollments[1]->id][$domain->id] ?? []);
+        });
+    }
+
+    /** Validação B, N2: «Ao longo do ano» lê «Faltou» de cada momento. */
+    #[Test]
+    public function the_year_timeline_carries_the_full_absence_of_each_moment(): void
+    {
+        // «Ao longo do ano» é Pro (análise avançada).
+        $this->seed(EntitlementsSeeder::class);
+        OrganizationSubscription::withoutGlobalScope('organization')->updateOrCreate(
+            ['organization_id' => $this->organization->id],
+            ['plan_id' => Plan::where('key', 'pro')->firstOrFail()->id, 'status' => SubscriptionStatus::Active, 'starts_at' => now()->subYear(), 'ends_at' => null],
+        );
+        app(Entitlements::class)->flush();
+
+        $this->asTenant(function (): void {
+            $class = SchoolClass::where('label', '8.º Y')->firstOrFail();
+            $enrollments = $this->enrollments();
+            $timeline = app(BuildAssessmentTimeline::class)->for($class);
+            $students = collect($timeline['students'])->keyBy('enrollment_ulid');
+
+            $absent = collect($students[$enrollments[8]->ulid]['cells'])->first();
+            $this->assertSame('absent', $absent['result']['full_absence']);
+            $present = collect($students[$enrollments[1]->ulid]['cells'])->first();
+            $this->assertArrayNotHasKey('full_absence', $present['result']);
+        });
     }
 }

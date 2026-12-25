@@ -114,6 +114,10 @@ class RosterImportPreviewBuilder
                 ? $currentStateOf($match->enrollmentId)
                 : null;
             $newState = $situation?->label();
+            // A 3.8: o estado de destino NAS PALAVRAS DO REGISTO (as mesmas de `current_state`: o motivo, ou o
+            // estado), para comparar e mostrar «antes → depois» no mesmo vocabulário. «Matriculado» (a palavra
+            // da pauta Inovar) e «Inscrito» (a do registo) são o mesmo estado e não são uma mudança.
+            $targetState = $situation === null ? null : ($situation->reason()?->label() ?? $situation->status()->label());
 
             // UM ALUNO TEM UMA IDENTIDADE ÚNICA. Só a linha que criaria um aluno
             // novo pergunta se ele já existe; sugere, nunca decide: o existente só
@@ -140,7 +144,8 @@ class RosterImportPreviewBuilder
                 // Only when the roll actually asks for something different from
                 // what the record says — a change is worth a line, a repetition
                 // is noise (§12).
-                'state_changes' => $newState !== null && $currentState !== null && $newState !== $currentState,
+                'target_state' => $targetState,
+                'state_changes' => $targetState !== null && $currentState !== null && $targetState !== $currentState,
                 'process_number' => $row->processNumber,
                 'note' => $row->note,
                 'photo_index' => $photoIndex,

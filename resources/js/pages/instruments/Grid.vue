@@ -38,6 +38,7 @@ import { notApplicableDetail, notApplicableLabel, notApplicableTitle } from '@/l
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
@@ -1181,16 +1182,13 @@ const MENTION_TITLE =
     'Menção indicativa pela escala do perfil, calculada sobre os pontos desta secção; a classificação oficial está na coluna da direita.';
 
 /**
- * «75,0 %» — 1 casa, vírgula decimal, arredondamento half-up como o motor (Bc::round … 'half_up'):
- * 15,83/20 é 79,15 %, que o `toFixed` do JavaScript mostrava como 79,1 % ao lado dos 79,2 % da coluna
- * oficial. Só para mostrar: as decisões usam sempre o valor exato.
+ * «75,0 %» — 1 casa, vírgula decimal, CORTADA e nunca arredondada: a mesma regra da Pauta, das
+ * Classificações e de Resultados (`truncatePercent`, o par de App\Support\Assessment\PercentageDisplay).
+ * Arredondar dava 78,3 % aqui ao lado dos 78,2 % da Pauta para o mesmo aluno (N4 da revisão crítica).
+ * Só para mostrar: a menção, a cor e as decisões usam sempre o valor exato.
  */
 function formatPercent(value: number): string {
-    // 1e-7 absorve o erro binário de 15,83/20 (79,149999…); muito abaixo de meia décima, nunca muda um
-    // valor que não esteja já na fronteira.
-    const rounded = Math.round(value * 10 + 1e-7) / 10;
-
-    return `${rounded.toFixed(1).replace('.', ',')} %`;
+    return `${truncatePercent(value).replace('.', ',')} %`;
 }
 
 /** A menção da escala do perfil para uma percentagem exata; null sem bandas ou sem banda correspondente. */
@@ -1254,11 +1252,25 @@ function percentNote(student: Student): string | null {
         return null;
     }
 
+    // A base da percentagem, quando não é a cotação, diz-se colada à própria percentagem (percentBase).
     if (totalPercentExact(student) !== null) {
-        return denominatorNote(figure, totalMax.value);
+        return null;
     }
 
     return studentIsDirty(student) ? '— por guardar' : '— sem cotação avaliável';
+}
+
+/**
+ * D-A2 (validação A): «20/100 · 40,0 %» lia-se como uma contradição — a percentagem é sobre os pontos
+ * avaliados (50), não sobre a cotação (100). A base vai colada à percentagem: «40,0 % sobre 50 pts
+ * avaliados». Nenhum número muda.
+ */
+function percentBase(student: Student): string | null {
+    if (isFullAbsence(student) || totalFor(student) === null || totalAwaitsSave(student) || isPartial(student) || totalPercentExact(student) === null) {
+        return null;
+    }
+
+    return denominatorNote(props.points?.[String(student.enrollment_id)], totalMax.value)?.replace(/^percentagem /, '') ?? null;
 }
 
 const subtotalMeans = computed(
@@ -1414,16 +1426,18 @@ const weightsUsed = computed(() => globalWeights(props.official.domains));
 const weightsDescription = computed(() => describeGlobalWeights(weightsUsed.value));
 const globalInfoOpen = ref(false);
 
+/**
+ * O valor oficial CORTADO, como na Pauta (N4): a uma casa a partir do exato; a duas, o `value_precise` que
+ * o servidor já envia cortado (Bc::truncate) quando a primeira casa não chega.
+ */
 function officialCellDisplay(cell: OfficialCell): string {
-    const raw = cell.value_precise ?? cell.value;
-
-    if (raw === null) {
-        return '—';
+    if (cell.value_precise !== null) {
+        return `${truncatePercent(cell.value_precise, 2).replace('.', ',')} %`;
     }
 
-    const decimals = cell.value_precise !== null ? 2 : 1;
+    const raw = cell.exact ?? cell.value;
 
-    return `${Number(raw).toFixed(decimals).replace('.', ',')} %`;
+    return raw === null ? '—' : `${truncatePercent(raw).replace('.', ',')} %`;
 }
 
 /** «18/25» — os pontos do domínio tal como o motor os somou; null quando o servidor não os enviou. */
@@ -2594,20 +2608,21 @@ function revertCancellation(): void {
                     </template>
 
                     <template v-else>
-                        <!-- Anular / Refazer (E16): discretos, ao lado do estado da gravação. -->
-                        <div class="flex items-center gap-0.5" role="group" aria-label="Anular e refazer classificações">
+                        <!-- Desfazer / Refazer (E16): discretos, ao lado do estado da gravação. «Desfazer», e não
+                             «Anular», para não se confundir com «Anular elemento de avaliação» na mesma barra (N6). -->
+                        <div class="flex items-center gap-0.5" role="group" aria-label="Desfazer e refazer classificações">
                             <Button
                                 type="button"
                                 variant="ghost"
                                 size="sm"
                                 class="text-muted-foreground"
                                 :disabled="!gridHistory.canUndo.value"
-                                :title="gridHistory.undoLabel.value ? `Anular: ${gridHistory.undoLabel.value} (Ctrl+Z)` : 'Nada para anular (Ctrl+Z)'"
+                                :title="gridHistory.undoLabel.value ? `Desfazer: ${gridHistory.undoLabel.value} (Ctrl+Z)` : 'Nada para desfazer (Ctrl+Z)'"
                                 aria-keyshortcuts="Control+Z Meta+Z"
                                 data-testid="grid-undo"
                                 @click="stepHistory('undo')"
                             >
-                                <Undo2 class="size-4" aria-hidden="true" /> Anular
+                                <Undo2 class="size-4" aria-hidden="true" /> Desfazer
                             </Button>
                             <Button
                                 type="button"
@@ -3190,7 +3205,7 @@ function revertCancellation(): void {
                                     :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
-                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
+                                > · {{ formatPercent(totalPercentExact(student)!) }}{{ percentBase(student) ? ` ${percentBase(student)}` : '' }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
                                     {{ bonusLine(student) }}
@@ -3428,7 +3443,7 @@ function revertCancellation(): void {
                     <DialogHeader>
                         <DialogTitle>Anular elemento de avaliação</DialogTitle>
                         <DialogDescription>
-                            O elemento de avaliação deixa de contar para o cálculo e fica só-leitura até reverteres a anulação.
+                            O elemento de avaliação deixa de contar para o cálculo e fica só de leitura até a anulação ser revertida. As classificações lançadas não se apagam.
                         </DialogDescription>
                     </DialogHeader>
                     <div class="grid gap-4 py-4">
@@ -3444,7 +3459,7 @@ function revertCancellation(): void {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" :disabled="cancelForm.processing">Anular</Button>
+                        <Button type="submit" variant="destructive" :disabled="cancelForm.processing">Anular elemento de avaliação</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

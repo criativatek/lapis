@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import type { Analysis, Cell, ResultsAnalysisProps } from '@/types/resultsAnalysis';
 
 /**
@@ -33,7 +34,13 @@ function pctPrecise(value: string): string {
 }
 
 function displayValue(cell: Cell): string {
-    return cell.value_precise !== null ? pctPrecise(cell.value_precise) : pct(cell.value);
+    // N4: o valor do aluno CORTADO, como na Pauta e na grelha: o `value_precise` já vem cortado a duas
+    // casas pelo servidor; a uma casa, corta-se o exato (truncatePercent), e não o valor arredondado.
+    if (cell.value_precise !== null) {
+        return pctPrecise(cell.value_precise);
+    }
+
+    return cell.exact !== null ? `${truncatePercent(cell.exact).replace('.', ',')} %` : pct(cell.value);
 }
 
 const thresholdColumnsAvailable = computed(() => props.context.threshold.value !== null);

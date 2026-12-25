@@ -270,12 +270,12 @@ class BuildAssessmentTimeline
                 $domain = $domains[(int) $domainRow['domain_id']] ?? null;
 
                 if ($domain !== null) {
-                    $byDomain[$domain['ulid']] = $this->figure($domainRow['weighted_average'], $this->bandOf($scale, $domainRow['weighted_average']), (bool) $domainRow['coverage_warning']);
+                    $byDomain[$domain['ulid']] = $this->figure($domainRow['weighted_average'], $this->bandOf($scale, $domainRow['weighted_average']), (bool) $domainRow['coverage_warning'], $domainRow['full_absence'] ?? null);
                 }
             }
 
             $cells[(int) $student['enrollment_id']] = [
-                'result' => $this->figure($row['weighted_average'], $this->bandOf($scale, $row['weighted_average']), (bool) $row['coverage_warning']),
+                'result' => $this->figure($row['weighted_average'], $this->bandOf($scale, $row['weighted_average']), (bool) $row['coverage_warning'], $row['full_absence'] ?? null),
                 'domains' => $byDomain,
                 'classification' => $this->liveClassification($row['classification'] ?? null, $scale),
                 'participation' => $row['participation'] === null ? null : [
@@ -493,6 +493,7 @@ class BuildAssessmentTimeline
                     $this->numeric($domainRow['normalized_value'] ?? null),
                     $this->frozenLevel($domainRow['scale_level_code'] ?? null, $domainRow['scale_level_label'] ?? null, $scale),
                     (bool) ($domainRow['has_coverage_warning'] ?? false),
+                    $domainRow['full_absence'] ?? null,
                 );
             }
         }
@@ -505,6 +506,7 @@ class BuildAssessmentTimeline
                 $this->numeric($overall['normalized_value'] ?? null),
                 $this->frozenLevel($overall['scale_level_code'] ?? null, $overall['scale_level_label'] ?? null, $scale),
                 (bool) ($overall['has_coverage_warning'] ?? false),
+                $overall['full_absence'] ?? null,
             ),
             'domains' => $byDomain,
             'classification' => is_array($classification) ? [
@@ -584,12 +586,21 @@ class BuildAssessmentTimeline
     }
 
     /**
+     * D-6: `full_absence` só quando o aluno faltou a tudo nesse momento (a chave do motor, da leitura ao vivo
+     * ou da fotografia que já a guardou). O número fica o que era.
+     *
      * @param  array<string, mixed>|null  $band
-     * @return array{value: string|null, band: array<string, mixed>|null, coverage_warning: bool}
+     * @return array{value: string|null, band: array<string, mixed>|null, coverage_warning: bool, full_absence?: string}
      */
-    protected function figure(?string $value, ?array $band, bool $coverageWarning): array
+    protected function figure(?string $value, ?array $band, bool $coverageWarning, mixed $fullAbsence = null): array
     {
-        return ['value' => $value, 'band' => $band, 'coverage_warning' => $coverageWarning];
+        $figure = ['value' => $value, 'band' => $band, 'coverage_warning' => $coverageWarning];
+
+        if (is_string($fullAbsence)) {
+            $figure['full_absence'] = $fullAbsence;
+        }
+
+        return $figure;
     }
 
     protected function numeric(mixed $value): ?string

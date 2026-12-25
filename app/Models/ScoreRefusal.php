@@ -21,6 +21,19 @@ enum ScoreRefusal: string
     case AppliedDateUnknown = 'applied_date_unknown';
 
     /**
+     * The short name of the row's state, the same on every screen that lists the student (validação A, 3.6):
+     * the grid's badge, «Avaliações» and Resultados. Presentation only — who may be marked does not change.
+     */
+    public function shortLabel(): string
+    {
+        return match ($this) {
+            self::NoExitDate => __('Saiu da turma — sem data de saída'),
+            self::AppliedAfterExit => __('Saiu da turma antes deste elemento'),
+            self::AppliedDateUnknown => __('Saiu da turma — elemento sem data'),
+        };
+    }
+
+    /**
      * One sentence for the teacher, saying which case applies and nothing more.
      */
     public function explain(Enrollment $enrollment): string

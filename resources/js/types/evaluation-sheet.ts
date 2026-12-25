@@ -265,6 +265,8 @@ export type EvaluationSheetReadinessPending = {
     state: EvaluationSheetReadinessState;
     label: string;
     action: EvaluationSheetReadinessAction;
+    /** «view»: a ligação diz «Ver» (não há nada a resolver: faltou, ou não se aplica); por omissão, «Resolver». */
+    verb?: 'view';
 };
 
 export type EvaluationSheetReadinessStudent = {
@@ -455,6 +457,8 @@ export type InovarExportCell = {
     partial: boolean;
     /** Se aquela menção é a decisão do professor sobre o domínio (§31). */
     decided: boolean;
+    /** D-6: faltou a tudo neste domínio (só quando é verdade). Não muda o que se escreve. */
+    full_absence?: FullAbsenceState;
 };
 
 /**

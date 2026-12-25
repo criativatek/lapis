@@ -325,7 +325,7 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const cell = wrapper.findAll('tbody tr')[0].get('[data-testid="domain-cell-d1"]');
 
         expect(cell.get('[data-testid="domain-points"]').text()).toBe('15,83/20');
-        expect(cell.text()).toContain('79,2 %');
+        expect(cell.text()).toContain('79,1 %');
         expect(cell.text()).toContain('Bom');
     });
 
@@ -333,7 +333,8 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const wrapper = mount(Results, { props: twoDomains() });
         const rows = wrapper.findAll('tbody tr');
 
-        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30');
+        // D-A2: a fração diz que é a soma (a percentagem global pondera os domínios).
+        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30 pts (soma)');
         expect(rows[1].find('[data-testid="global-points"]').exists()).toBe(false);
         expect(rows[1].get('[data-testid="domain-points"]').text()).toBe('8/20');
     });

@@ -41,7 +41,15 @@ type StudentRow = {
 };
 
 /** `not_applicable_reason`: porque não se aplica (NotApplicableReason) — entrou depois, já tinha saído, não frequentava. */
-type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null; not_applicable_reason?: string | null };
+type NonApplicableRow = {
+    enrollment_id: number;
+    name: string;
+    photo_url: string | null;
+    class_number: number | null;
+    not_applicable_reason?: string | null;
+    /** Saiu da turma e a linha não aceita classificações neste elemento (o mesmo selo da grelha). */
+    locked_label?: string | null;
+};
 
 type ScaleBand = { label: string; band_min: string; band_max: string };
 
@@ -230,13 +238,13 @@ const stateBadgeClass: Record<string, string> = {
         </TableShell>
 
         <div v-if="nonApplicableStudents.length" class="space-y-2">
-            <p class="text-xs text-muted-foreground">Não aplicável a estes alunos — não entram no progresso nem contam como falta</p>
+            <p class="text-xs text-muted-foreground">Fora desta correção — não entram no progresso nem contam como falta</p>
             <ul class="divide-y divide-dashed divide-border rounded-lg border border-dashed border-border text-sm text-muted-foreground">
                 <li v-for="student in nonApplicableStudents" :key="student.enrollment_id" class="flex items-center gap-2 px-4 py-2">
                     <span>{{ student.class_number ?? '—' }}</span>
                     <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable size="xs" />
                     <span>{{ student.name }}</span>
-                    <span class="ml-auto text-xs" data-testid="not-applicable-reason">{{ notApplicableLabel(student.not_applicable_reason) }}</span>
+                    <span class="ml-auto text-xs" data-testid="not-applicable-reason">{{ student.locked_label ?? notApplicableLabel(student.not_applicable_reason) }}</span>
                 </li>
             </ul>
         </div>

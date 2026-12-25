@@ -476,7 +476,12 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                         class="rounded-full px-2 py-0.5 text-xs"
                                         :class="statusToneClasses(row.classification.status)"
                                     >{{ row.classification.status_label }}</span>
-                                    <span v-else class="text-xs text-muted-foreground">Sem proposta</span>
+                                    <!-- N3: sem linha de classificação, a proposta está por gerar — não «não há proposta». -->
+                                    <span
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                        title="Use «Gerar / atualizar propostas» para o Lapispro propor uma classificação a partir da média."
+                                    >Proposta por gerar</span>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums">
                                     <span :class="{ 'text-muted-foreground': row.weighted_average === null }">{{ pct(row.weighted_average) }}</span>

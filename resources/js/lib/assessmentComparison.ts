@@ -7,6 +7,7 @@
  * Uma segunda conta no browser seria uma segunda opinião sobre um número que já tem uma.
  */
 
+import type { FullAbsenceState } from '@/lib/participation';
 import { truncatePercent } from '@/lib/results';
 
 export type Level = { code: string | null; label: string | null; sequence: number | null; is_negative: boolean | null };
@@ -45,7 +46,8 @@ export type LevelChange = {
     to_value?: string | null;
 };
 
-export type Figure = { value: string | null; band: Level | null; coverage_warning: boolean } | null;
+/** `full_absence`: D-6, faltou a tudo nesse momento (só quando é verdade). */
+export type Figure = { value: string | null; band: Level | null; coverage_warning: boolean; full_absence?: FullAbsenceState } | null;
 
 export type ComparedStudent = {
     enrollment_ulid: string;

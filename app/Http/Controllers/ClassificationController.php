@@ -391,9 +391,11 @@ class ClassificationController extends Controller
 
         $usage->action(UsageEventType::ClassificationDecided, 'classification:'.$enrollment->getKey().':'.$selected->getKey());
 
+        // N3 (revisão crítica): o toast diz o ato que o professor fez — «Guardar decisão» guarda a decisão do
+        // professor —, nas palavras da Pauta, e não «confirmada», um terceiro nome para o mesmo passo.
         Inertia::flash('toast', ['type' => 'success', 'message' => $changing
-            ? __('Classificação alterada.')
-            : __('Classificação confirmada.')]);
+            ? __('Decisão do professor alterada.')
+            : __('Decisão do professor guardada.')]);
 
         return back();
     }
