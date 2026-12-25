@@ -137,6 +137,17 @@ class EvaluationSheetElements
             $groups[$id]['count']++;
         }
 
+        // Motor v1.2: o bónus só conta até à margem do elemento no domínio, e um desconto não
+        // o leva abaixo de zero. A explicação diz, por elemento, quanto a regra tirou à soma
+        // simples dos itens; somado aqui, a soma dos elementos continua a ser o quantitativo.
+        foreach ($explanation['bonus'] ?? [] as $entry) {
+            $id = (int) $entry['instrument_id'];
+
+            if (isset($groups[$id], $entry['adjustment'])) {
+                $groups[$id]['earned'] = Bc::add($groups[$id]['earned'], Bc::of((string) $entry['adjustment']));
+            }
+        }
+
         foreach ($explanation['excluded'] ?? [] as $entry) {
             if (! isset($entry['instrument_id'])) {
                 continue;

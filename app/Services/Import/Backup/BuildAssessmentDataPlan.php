@@ -8,10 +8,12 @@ use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
 use App\Models\Organization;
+use App\Models\ResultState;
 use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentTemplate;
 use App\Models\StudentItemScore;
 use App\Models\User;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use Illuminate\Support\Collection;
 
@@ -353,8 +355,11 @@ class BuildAssessmentDataPlan
             ? collect()
             : StudentItemScore::query()->where('organization_id', $destination->getKey())->whereIn('instrument_item_id', $itemIds)->get()
                 ->keyBy(fn (StudentItemScore $score): string => "{$score->instrument_item_id}:{$score->enrollment_id}");
+        $existingBonusIds = $itemIds->isEmpty()
+            ? collect()
+            : InstrumentItem::query()->where('organization_id', $destination->getKey())->whereIn('id', $itemIds)->where('is_bonus', true)->pluck('id');
 
-        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing): array {
+        return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing, $existingBonusIds): array {
             $item = $itemsByUlid->get($row['item_ulid']);
 
             if ($this->isDeleted($item)) {
@@ -386,10 +391,30 @@ class BuildAssessmentDataPlan
                 return ['classification' => 'invalid', 'reason' => $this->t('O nível de escala deste registo de avaliação não pode ser restaurado.')];
             }
 
+            // «Sem bónus atribuído» (conclusão assistida): uma cópia legítima repõe a marca tal como estava,
+            // para os zeros automáticos continuarem distinguíveis dos do professor e a reabertura os devolver
+            // vazios. Só se a célula for coerente — avaliada, 0 pontos, item de bónus; senão restaura-se sem a
+            // marca e fica dito no plano.
+            $stateReason = $row['state_reason'];
+            $reason = null;
+            $markerDropped = false;
+
+            if ($stateReason === InstrumentCompleteness::BONUS_NOT_AWARDED) {
+                $isBonus = $item['classification'] === 'new'
+                    ? (bool) ($item['is_bonus'] ?? false)
+                    : $existingBonusIds->contains($item['existing_id']);
+
+                if (! ($isBonus && $row['result_state'] === ResultState::Assessed->value && $row['points_earned'] !== null && (float) $row['points_earned'] === 0.0)) {
+                    $stateReason = null;
+                    $markerDropped = true;
+                    $reason = $this->t('A marca «sem bónus atribuído» não era coerente com esta célula e não foi reposta.');
+                }
+            }
+
             return [
-                'classification' => 'new', 'reason' => null, 'item_ulid' => $row['item_ulid'], 'enrollment_ulid' => $row['enrollment_ulid'],
+                'classification' => 'new', 'reason' => $reason, 'item_ulid' => $row['item_ulid'], 'enrollment_ulid' => $row['enrollment_ulid'],
                 'result_state' => $row['result_state'], 'points_earned' => $row['points_earned'], 'scale_level' => $row['scale_level'],
-                'state_reason' => $row['state_reason'], 'assessed_at' => $row['assessed_at'],
+                'state_reason' => $stateReason, 'bonus_marker_dropped' => $markerDropped, 'assessed_at' => $row['assessed_at'],
                 'assessed_by' => $this->resolveAuthor($row['assessed_by_email'], $actor),
             ];
         })->values()->all();
