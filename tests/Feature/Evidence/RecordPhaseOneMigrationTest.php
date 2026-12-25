@@ -25,7 +25,7 @@ class RecordPhaseOneMigrationTest extends TestCase
 {
     use BuildsFollowupFixtures, RefreshDatabase;
 
-    private const string FILE = '2027_03_12_000100_add_phase_one_fields_to_evidence_records.php';
+    private const string FILE = '2027_03_12_000200_add_phase_one_fields_to_evidence_records.php';
 
     protected function setUp(): void
     {
