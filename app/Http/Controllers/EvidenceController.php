@@ -167,7 +167,8 @@ class EvidenceController extends Controller
             ]),
             'phaseOneEnabled' => self::phaseOneEnabled(),
             'warningHomeworkStatuses' => [HomeworkStatus::NotDone->value, HomeworkStatus::PartiallyDone->value],
-            'severities' => collect(DisciplinarySeverity::cases())->map(fn (DisciplinarySeverity $severity) => ['value' => $severity->value, 'label' => $severity->label()]),
+            // O rótulo que o formulário mostra é o que fica gravado: com a Fase 1 desligada, o histórico.
+            'severities' => collect(DisciplinarySeverity::cases())->map(fn (DisciplinarySeverity $severity) => ['value' => $severity->value, 'label' => $severity->labelFor(self::phaseOneEnabled() ? DisciplinarySeverity::CURRENT_SCHEME : null)]),
             // Fase 1: o catálogo de materiais efetivo deste professor (nesta organização), as frases
             // rápidas por tipo e os motivos do equipamento indisponível.
             'materials' => MaterialCatalogue::effectiveFor($this->user()),
@@ -243,7 +244,13 @@ class EvidenceController extends Controller
      */
     protected function consequenceOf(EvidenceRecord $record): ?array
     {
-        if ($record->isWarning()) {
+        // Passo A: uma ocorrência G2 só se apresenta como advertência associável quando a Fase 1 está
+        // ligada e foi escrita com o esquema novo — um G2 histórico («Advertência / Falta de material
+        // (G2)») nunca passa a dizer «sem registos associados». Uma que já tem factos mostra-os sempre.
+        if ($record->isWarning() && (
+            (self::phaseOneEnabled() && $record->severity_scheme === DisciplinarySeverity::CURRENT_SCHEME)
+            || $record->motivatingFacts->isNotEmpty()
+        )) {
             return [
                 'role' => 'warning',
                 'facts' => $record->motivatingFacts->map(fn (EvidenceRecord $fact): array => [
@@ -317,6 +324,8 @@ class EvidenceController extends Controller
         // de uma tentativa anterior, nem a um corrigido). Recusada antes de gravar o que quer que seja.
         $applyWarning = (bool) ($validated['apply_warning'] ?? false);
         $this->guardPhaseOneOff($validated, null);
+        // Passo A: a aula de origem não se grava (o ecrã envia-a quando se vem de uma aula).
+        $validated = $this->withoutPhaseOneLesson($validated);
 
         if ($applyWarning) {
             $this->guardWarningOnEntry($class, $validated);
@@ -490,6 +499,11 @@ class EvidenceController extends Controller
             ], [...$allowed, ...array_column($toCorrect, 'enrollment_id')]));
 
             foreach ($toCorrect as $item) {
+                // A mesma regra da edição (condição 5): um facto associado a uma advertência não
+                // passa, por um reenvio corrigido, para um tipo que não a pode motivar nem para
+                // outro aluno — e uma advertência associada continua uma advertência do mesmo aluno.
+                $this->guardWarningLinks($item['record'], [...$attributes, 'enrollment_id' => $item['enrollment_id']]);
+
                 // Corrigir é uma edição: omitir «Excluir dos relatórios» não volta a incluir.
                 $item['record']->update([
                     ...$attributes,
@@ -524,6 +538,18 @@ class EvidenceController extends Controller
 
                 if ($applyWarning) {
                     $warnings[] = $this->applyWarningTo($record);
+                }
+            }
+
+            // G2: «Aplicar advertência» também vale num reenvio — o facto desta operação que já
+            // estava gravado (reconhecido) ou que se corrigiu agora, e que ainda não tem
+            // advertência, recebe-a; nunca uma segunda.
+            if ($applyWarning) {
+                foreach ([...$recognised, ...$corrected] as $fact) {
+                    if ($fact->isWarningEligibleFact()
+                        && ! EvidenceRecordConsequence::query()->live()->where('fact_record_id', $fact->getKey())->exists()) {
+                        $warnings[] = $this->applyWarningTo($fact);
+                    }
                 }
             }
 
@@ -703,6 +729,23 @@ class EvidenceController extends Controller
      *
      * @param  array<string, mixed>  $validated
      */
+    /**
+     * Passo A: a aula de origem (`lesson_id`) também é da Fase 1 — com a chave desligada não se
+     * grava num registo novo nem muda num registo corrigido. Ignora-se em vez de recusar: o ecrã
+     * envia-a sempre que se chega a partir de uma aula, e o registo em si continua válido.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    protected function withoutPhaseOneLesson(array $validated): array
+    {
+        if (! self::phaseOneEnabled()) {
+            unset($validated['lesson_id']);
+        }
+
+        return $validated;
+    }
+
     protected function guardPhaseOneOff(array $validated, ?EvidenceRecord $editing): void
     {
         if (self::phaseOneEnabled()) {
@@ -1343,6 +1386,17 @@ class EvidenceController extends Controller
                     throw ValidationException::withMessages(['rows' => __('Esta opção ainda não está disponível.')]);
                 }
 
+                // G2 (condição 5): um TPC associado a uma advertência não passa, pela grelha, para uma
+                // situação que não a pode motivar. Eliminá-lo (repor) continua possível e apaga a ligação.
+                $linked = $own->first();
+                $wanted = HomeworkStatus::tryFrom((string) ($row['homework_status'] ?? ''));
+
+                if ($linked !== null && $wanted !== null && $wanted !== $linked->homework_status
+                    && ! EvidenceRecord::kindCanMotivateWarning(EvidenceKind::Homework, $wanted)
+                    && EvidenceRecordConsequence::query()->live()->where('fact_record_id', $linked->getKey())->exists()) {
+                    throw ValidationException::withMessages(['rows' => __('Um destes TPC está associado a uma advertência. Retire a associação antes de mudar a situação.')]);
+                }
+
                 if ($own->isEmpty() && ($row['homework_status'] ?? null) !== null) {
                     $eligibility = $roster->eligibilityOn($enrollments->get($row['enrollment_id']), $date);
 
@@ -1561,10 +1615,15 @@ class EvidenceController extends Controller
 
         $this->guardCrossReferences($class, $validated);
         $this->guardPhaseOneOff($validated, $record);
-        $this->guardWarningLinks($record, $validated);
+        // Passo A: a aula de origem não se escreve (fica a que o registo já tinha).
+        $validated = $this->withoutPhaseOneLesson($validated);
 
         $followup = DB::transaction(function () use ($class, $record, $validated): RecordFollowupOutcome {
             SchoolClass::query()->whereKey($class->id)->lockForUpdate()->firstOrFail();
+
+            // Dentro da transação e depois do trinco da turma: uma ligação criada entretanto
+            // (noutro separador) conta, e a verificação e a escrita pertencem uma à outra.
+            $this->guardWarningLinks($record->fresh() ?? $record, $validated);
 
             // An edit can move a record INTO a count — corrected into «Atraso»,
             // to another student, to a date in another period, or to «Não
@@ -1596,9 +1655,14 @@ class EvidenceController extends Controller
                 // An edit keeps the scheme the occurrence was written under (a G2 of before
                 // 2026-12 keeps its historical label); a record that only now becomes an
                 // occurrence is written under the current one.
+                // Só a MESMA gravidade guarda o esquema com que foi escrita (um G2 de antes de 2026-12
+                // mantém o rótulo histórico); uma gravidade nova lê-se com o rótulo que o formulário
+                // mostrou ao escolhê-la — o atual com a Fase 1 ligada, o histórico com ela desligada.
                 'severity_scheme' => $kind !== EvidenceKind::Incident
                     ? null
-                    : ($record->kind === EvidenceKind::Incident ? $record->severity_scheme : (self::phaseOneEnabled() ? DisciplinarySeverity::CURRENT_SCHEME : null)),
+                    : ($record->kind === EvidenceKind::Incident && $record->disciplinary_severity?->value === ($validated['disciplinary_severity'] ?? null)
+                        ? $record->severity_scheme
+                        : (self::phaseOneEnabled() ? DisciplinarySeverity::CURRENT_SCHEME : null)),
                 'homework_status' => $validated['homework_status'] ?? null,
                 'participation_level' => $validated['participation_level'] ?? null,
                 'activity_evaluation' => $validated['activity_evaluation'] ?? null,

@@ -178,6 +178,8 @@ describe('records Show — Fase 1 desligada (passo A)', () => {
         await wrapper.find('input[type="checkbox"][value="1"]').setValue(true);
 
         expect(wrapper.findAll('[data-material]')).toHaveLength(0);
+        // Nem a caixa vazia «Materiais em falta — opcional».
+        expect(wrapper.find('[data-test="materials"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="apply-warning"]').exists()).toBe(false);
     });
 

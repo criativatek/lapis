@@ -1143,7 +1143,7 @@ watch(
 
             <!-- Fase 1 — materiais: uma situação por aluno e momento, com vários materiais.
             Nada a configurar antes de usar: a lista é a efetiva do professor (catálogo do sistema). -->
-            <fieldset v-if="!isHomeworkGrid && carriesMaterials" class="space-y-1.5" data-test="materials">
+            <fieldset v-if="!isHomeworkGrid && carriesMaterials && (phaseOne || materialOptions.length > 0)" class="space-y-1.5" data-test="materials">
                 <legend class="text-xs text-muted-foreground">
                     {{ isEquipmentUnavailable ? 'Equipamento — escolha pelo menos um' : 'Materiais em falta — opcional, um ou vários' }}
                 </legend>

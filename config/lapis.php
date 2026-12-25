@@ -669,9 +669,10 @@ return [
     | DESLIGADA POR DEFEITO (plano do esquema 57, §4.2 e §5: publicação em dois
     | passos). A migração e o código que LÊ e APRESENTA os valores novos — os três
     | tipos (observação comportamental, empenho, equipamento indisponível), o TPC
-    | «não aplicável», as frases rápidas, os materiais, o motivo e a advertência
-    | (G2) associada aos factos — entram com a chave desligada (passo A). Desligada,
-    | nada disto se oferece nem se aceita numa escrita (também no servidor), por
+    | «não aplicável», as frases rápidas, os materiais, o motivo, a aula de origem,
+    | a advertência (G2) associada aos factos e o seu rótulo novo — entram com a
+    | chave desligada (passo A). Desligada, nada disto se oferece nem se aceita numa
+    | escrita (também no servidor; a aula de origem ignora-se), por
     | isso nenhum registo novo fica com um valor que o código anterior não sabe
     | ler, e reverter o código para antes da Fase 1 continua seguro. O que já foi
     | gravado lê-se sempre e mantém-se ao corrigir outra coisa; retirar um facto de

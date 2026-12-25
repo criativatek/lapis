@@ -1394,7 +1394,7 @@ de apresentação). Nunca leva `id`, `organization_id` nem `user_id`.
 
 `evidence_records[]` ganha ainda `severity_scheme`: `null` (o esquema de 2026-08 — o G2 lê-se «Advertência /
 Falta de material (G2)») ou `'2026-12'` (o G2 lê-se «Advertência (G2)»). Só numa ocorrência disciplinar
-(`incident`); qualquer outro valor, ou um ficheiro ≤54, fica `null` — a leitura histórica. O valor da
+(`incident`); qualquer outro valor, ou um ficheiro ≤56, fica `null` — a leitura histórica. O valor da
 gravidade (`g2`…`g6`) nunca muda; só o rótulo.
 
 `evidence_record_consequences[]` — `{consequence_ulid, fact_ulid, created_by_email}`: a advertência (um
@@ -1411,7 +1411,7 @@ importação conta-a em `evidence_record_consequences_dropped` (as escritas em
 ligações do ficheiro. O autor é a conta que confirma quando o ficheiro diz que foi ela; senão, o autor da
 advertência restaurada, ou a conta que confirma quando também esse é desconhecido (a coluna é obrigatória). A guarda de regimes mantém-se: nada do ensino superior entra.
 
-Um ficheiro ≤54 restaura sem ligações e com `severity_scheme` nulo.
+Um ficheiro ≤56 restaura sem ligações e com `severity_scheme` nulo.
 
 ## Retificações de classificações (schema v20)
 

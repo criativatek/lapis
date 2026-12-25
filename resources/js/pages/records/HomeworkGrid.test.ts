@@ -358,6 +358,27 @@ describe('records/HomeworkGrid.vue — a grelha', () => {
         expect((document.activeElement as HTMLElement | null)?.dataset.row).toBe('1');
     });
 
+    it('passo A (Fase 1 desligada): sem N/A — nem escolha, nem contador, legenda, coluna ou atalho 4', async () => {
+        const { wrapper } = await mountGrid(ROSTER, { allowNotApplicable: false });
+
+        expect(row(wrapper, 1).find('[role="radio"][aria-label="Não aplicável — Ana Silva"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="summary-not-applicable"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="not-applicable-legend"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('N/A');
+        expect(wrapper.text()).toContain('1, 2, 3 escolhem');
+
+        await row(wrapper, 1).find('[role="radio"]').trigger('keydown', { key: '4' });
+        expect(row(wrapper, 1).attributes('data-status')).toBe('unverified');
+    });
+
+    it('passo A: um TPC que já era N/A continua a mostrá-lo, para se poder corrigir', async () => {
+        const { wrapper } = await mountGrid([...ROSTER, { id: 4, number: 4, name: 'Diana Reis', homework_status: 'not_applicable' }], { allowNotApplicable: false });
+
+        expect(row(wrapper, 4).find('[role="radio"][aria-label="Não aplicável — Diana Reis"]').attributes('aria-checked')).toBe('true');
+        expect(row(wrapper, 1).find('[role="radio"][aria-label="Não aplicável — Ana Silva"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="summary-not-applicable"]').exists()).toBe(true);
+    });
+
     it('offers «N/A» on the same row, sends `not_applicable`, and never counts it as unverified or not done', async () => {
         const { wrapper } = await mountGrid();
 

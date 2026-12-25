@@ -25,6 +25,27 @@ enum EvidenceKind: string
     case Engagement = 'engagement';
     case EquipmentUnavailable = 'equipment_unavailable';
 
+    /** Fase 1 (esquema 57): os tipos que só esta versão sabe ler. */
+    public function isPhaseOne(): bool
+    {
+        return in_array($this, [self::BehaviourObservation, self::Engagement, self::EquipmentUnavailable], true);
+    }
+
+    /**
+     * Os tipos que se oferecem (formulários e filtros): com a Fase 1 desligada — passo A da
+     * publicação em dois passos, `lapis.records_phase_one_enabled` —, sem os três tipos novos.
+     *
+     * @return list<self>
+     */
+    public static function offeredCases(): array
+    {
+        if ((bool) config('lapis.records_phase_one_enabled', false)) {
+            return self::cases();
+        }
+
+        return array_values(array_filter(self::cases(), fn (self $kind): bool => ! $kind->isPhaseOne()));
+    }
+
     public function label(): string
     {
         return match ($this) {

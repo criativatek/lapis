@@ -544,6 +544,9 @@ function statusesFor(row: GridRow): typeof STATUSES {
     return props.allowNotApplicable || row.savedStatus === 'not_applicable' ? STATUSES : STATUSES.filter((status) => status.value !== 'not_applicable');
 }
 
+/** Passo A: «N/A» (contador, legenda, coluna, atalho) só aparece se se oferece, ou se já há algum gravado nesta data. */
+const showsNotApplicable = computed(() => props.allowNotApplicable || rows.value.some((row) => row.savedStatus === 'not_applicable'));
+
 function optionIndex(row: GridRow): number {
     const index = statusesFor(row).findIndex((status) => status.value === row.status);
 
@@ -708,14 +711,14 @@ function statusLabelOf(row: GridRow): string {
             <span class="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2.5 py-1 text-muted-foreground">
                 <span aria-hidden="true">—</span> Por verificar {{ counts.unverified }}
             </span>
-            <span class="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-muted-foreground" data-test="summary-not-applicable">
+            <span v-if="showsNotApplicable" class="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-muted-foreground" data-test="summary-not-applicable">
                 N/A {{ counts.not_applicable }}
             </span>
         </div>
-        <p class="text-xs text-muted-foreground" data-test="not-applicable-legend">N/A — não aplicável (por exemplo, faltou quando o TPC foi marcado).</p>
+        <p v-if="showsNotApplicable" class="text-xs text-muted-foreground" data-test="not-applicable-legend">N/A — não aplicável (por exemplo, faltou quando o TPC foi marcado).</p>
 
         <p v-if="!readOnly" class="hidden text-xs text-muted-foreground lg:block">
-            Teclado: Tab muda de aluno, ← → ou 1, 2, 3, 4 escolhem, 0 repõe em «Não verificado», ↑ ↓ sobem e descem na lista.
+            Teclado: Tab muda de aluno, ← → ou {{ showsNotApplicable ? '1, 2, 3, 4' : '1, 2, 3' }} escolhem, 0 repõe em «Não verificado», ↑ ↓ sobem e descem na lista.
         </p>
 
         <p v-if="loading" class="py-8 text-center text-sm text-muted-foreground">A carregar alunos…</p>
@@ -727,7 +730,7 @@ function statusLabelOf(row: GridRow): string {
 
         <div v-else class="space-y-2 lg:space-y-0 lg:overflow-hidden lg:rounded-md lg:border lg:border-border">
             <div class="hidden grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem] items-center gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:grid" aria-hidden="true">
-                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span class="text-center">N/A</span><span></span><span></span>
+                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span class="text-center">{{ showsNotApplicable ? 'N/A' : '' }}</span><span></span><span></span>
             </div>
             <div
                 v-for="(row, rowIndex) in rows"

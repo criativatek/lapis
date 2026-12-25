@@ -179,7 +179,8 @@ class ReportController extends Controller
                     'label' => $kind->label(),
                     'group' => $kind->group()->label(),
                 ],
-                EvidenceKind::cases(),
+                // Passo A (Fase 1 desligada): os três tipos novos não entram nos filtros.
+                EvidenceKind::offeredCases(),
             ),
             // §16, §17: which arrangements this teacher may start from, and
             // which one is pre-selected so a common case needs no choice.

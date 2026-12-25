@@ -267,7 +267,8 @@ class RecordConsultationController extends Controller
                 'number' => $enrollment->class_number,
                 'name' => optional($enrollment->student->identity)->display_name ?? __('(sem identidade)'),
             ])->values(),
-            'kinds' => collect(EvidenceKind::cases())->map(fn (EvidenceKind $kind) => [
+            // Passo A (Fase 1 desligada): os três tipos novos não entram nos filtros.
+            'kinds' => collect(EvidenceKind::offeredCases())->map(fn (EvidenceKind $kind) => [
                 'value' => $kind->value,
                 'label' => $kind->label(),
                 'group_label' => $kind->group()->label(),

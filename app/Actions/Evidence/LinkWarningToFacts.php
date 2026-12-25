@@ -170,6 +170,11 @@ final class LinkWarningToFacts
             throw ValidationException::withMessages(['facts' => __('O equipamento indisponível não é imputável ao aluno e não pode motivar uma advertência.')]);
         }
 
+        // Uma advertência é motivada pelo que já aconteceu: nunca por um facto de um dia posterior.
+        if ($fact->occurred_at->toDateString() > $warning->occurred_at->toDateString()) {
+            throw ValidationException::withMessages(['facts' => __('Só registos até à data da advertência podem ser associados a ela.')]);
+        }
+
         if (! $fact->isWarningEligibleFact()) {
             throw ValidationException::withMessages(['facts' => __('Só atrasos, faltas de material, TPC não realizados ou parcialmente realizados e observações comportamentais podem motivar uma advertência.')]);
         }
