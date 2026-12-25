@@ -448,6 +448,40 @@ class InstrumentGridTest extends TestCase
     }
 
     #[Test]
+    public function a_question_without_a_quota_is_printed_as_such_and_never_as_zero(): void
+    {
+        $numeros = $this->domain('Números e Operações');
+        $instrument = $this->asTenant(function () use ($numeros): Instrument {
+            $domains = [['domain_id' => $numeros->id, 'allocation_percent' => 100]];
+            $instrument = $this->makeInstrument(['title' => 'Sem cotação', 'allow_bonus' => true], [
+                ['code' => 'Q1', 'label' => 'Q1', 'points_possible' => 10, 'domains' => $domains],
+                ['code' => 'Q2', 'label' => 'Q2', 'points_possible' => null, 'domains' => $domains],
+                ['code' => 'B1', 'label' => 'Bónus', 'points_possible' => null, 'is_bonus' => true, 'domains' => $domains],
+                ['code' => 'Q3', 'label' => 'Q3', 'points_possible' => null],
+            ]);
+
+            $this->record($instrument, [[1, 'Q1', ResultState::Assessed, 7.5]]);
+
+            return $instrument;
+        });
+
+        $grid = $this->grid($instrument);
+
+        $quotas = array_column(array_slice($grid['blocks'][0]['columns'], 0, 4), 'quota');
+        $this->assertSame(['10', '—', '— · bónus', '—'], $quotas);
+        $this->assertSame(['10', 'sem cotação', 'sem cotação', 'sem cotação'], array_column($grid['legend']['questions'], 'quota'));
+        // As questões sem cotação não entram no resultado: 7,5 em 10.
+        $this->assertSame('75,0 % *', $this->cellOf($grid, '1', 'result')['text']);
+
+        // The grid on screen, Resultados and both outputs of the document, by their real routes.
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")->assertOk();
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}/resultados")->assertOk();
+        $url = "/instruments/{$instrument->ulid}/impressao";
+        $this->actingAs($this->teacher)->get($url)->assertOk();
+        $this->actingAs($this->teacher)->get($url.'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+    }
+
+    #[Test]
     public function a_student_with_nothing_assessed_has_no_score_and_never_a_zero(): void
     {
         $grid = $this->grid($this->teste1());
