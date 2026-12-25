@@ -427,7 +427,11 @@ class DemoRealDataSeparationTest extends TestCase
      */
     private function everyTableRows(): array
     {
-        $tables = array_values(array_unique(array_column(Schema::getTables(), 'name')));
+        // Só as tabelas DESTA base: em MySQL, sem esquema, o getTables() lista todos
+        // os visíveis (as bases dos outros processos do paratest incluídas).
+        $connection = DB::connection();
+        $schema = $connection->getDriverName() === 'mysql' ? $connection->getDatabaseName() : null;
+        $tables = array_values(array_unique(array_column(Schema::getTables($schema), 'name')));
         sort($tables);
         $rows = [];
 
