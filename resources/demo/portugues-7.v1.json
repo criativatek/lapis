@@ -1,0 +1,1344 @@
+{
+  "schema": 1,
+  "key": "portugues-7",
+  "regime": "escolar",
+  "notice": "Alunos, classificações e ponderações são inventados e apresentados como exemplo, sem caráter normativo.",
+  "label": "7.º X (turma fictícia)",
+  "subject": {
+    "code": "PT7DEMO",
+    "name": "Português"
+  },
+  "grade_level": "7.º",
+  "academic_year": {
+    "label": "2026/2027",
+    "starts_on": "2026-09-14",
+    "ends_on": "2027-06-30"
+  },
+  "period": {
+    "label": "1.º Período",
+    "starts_on": "2026-09-14",
+    "ends_on": "2026-12-18"
+  },
+  "scale": "Escala 1 a 5",
+  "domains": [
+    {
+      "key": "ORALIDADE",
+      "name": "Oralidade",
+      "weight": "20"
+    },
+    {
+      "key": "LEITURA",
+      "name": "Leitura",
+      "weight": "25"
+    },
+    {
+      "key": "EDUCACAOLITERARIA",
+      "name": "Educação Literária",
+      "weight": "20"
+    },
+    {
+      "key": "ESCRITA",
+      "name": "Escrita",
+      "weight": "20"
+    },
+    {
+      "key": "GRAMATICA",
+      "name": "Gramática",
+      "weight": "15"
+    }
+  ],
+  "students": [
+    {
+      "key": "s1",
+      "number": 1,
+      "name": "Alda Lápis (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s2",
+      "number": 2,
+      "name": "Bento Marcador (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s3",
+      "number": 3,
+      "name": "Celeste Caderno (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s4",
+      "number": 4,
+      "name": "Dinis Tinteiro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s5",
+      "number": 5,
+      "name": "Elmira Esquadro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s6",
+      "number": 6,
+      "name": "Fausto Borracha (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s7",
+      "number": 7,
+      "name": "Glória Régua (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s8",
+      "number": 8,
+      "name": "Horácio Compasso (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s9",
+      "number": 9,
+      "name": "Iolanda Lápis (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s10",
+      "number": 10,
+      "name": "Jacinto Marcador (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s11",
+      "number": 11,
+      "name": "Leonor Caderno (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s12",
+      "number": 12,
+      "name": "Mauro Tinteiro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s13",
+      "number": 13,
+      "name": "Noémia Esquadro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s14",
+      "number": 14,
+      "name": "Otávio Borracha (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s15",
+      "number": 15,
+      "name": "Palmira Régua (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s16",
+      "number": 16,
+      "name": "Quirino Compasso (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s17",
+      "number": 17,
+      "name": "Rosalina Lápis (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s18",
+      "number": 18,
+      "name": "Sancho Marcador (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s19",
+      "number": 19,
+      "name": "Telma Caderno (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s20",
+      "number": 20,
+      "name": "Urbano Tinteiro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s21",
+      "number": 21,
+      "name": "Violante Esquadro (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s22",
+      "number": 22,
+      "name": "Xavier Borracha (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s23",
+      "number": 23,
+      "name": "Zélia Régua (fictício)",
+      "enrolled_on": "2026-09-14"
+    },
+    {
+      "key": "s24",
+      "number": 24,
+      "name": "Amadeu Compasso (fictício)",
+      "enrolled_on": "2026-11-05"
+    }
+  ],
+  "instruments": [
+    {
+      "key": "diag",
+      "title": "Ficha diagnóstica",
+      "type": "DIAGNOSTIC",
+      "purpose": "diagnostic",
+      "applied_on": "2026-09-22",
+      "items": [
+        {
+          "code": "Q1",
+          "label": "Leitura",
+          "points": 50,
+          "allocation": {
+            "LEITURA": 100
+          }
+        },
+        {
+          "code": "Q2",
+          "label": "Gramática",
+          "points": 50,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        }
+      ]
+    },
+    {
+      "key": "tcl",
+      "title": "Teste de compreensão leitora",
+      "type": "TEST",
+      "purpose": "summative",
+      "applied_on": "2026-10-15",
+      "items": [
+        {
+          "code": "Q1",
+          "label": "Compreensão do texto",
+          "points": 40,
+          "allocation": {
+            "LEITURA": 100
+          }
+        },
+        {
+          "code": "Q2",
+          "label": "Resposta desenvolvida",
+          "points": 40,
+          "allocation": {
+            "LEITURA": 60,
+            "ESCRITA": 40
+          }
+        },
+        {
+          "code": "Q3",
+          "label": "Análise gramatical",
+          "points": 20,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        }
+      ]
+    },
+    {
+      "key": "oral",
+      "title": "Apresentação oral",
+      "type": "ORAL",
+      "purpose": "summative",
+      "applied_on": "2026-10-29",
+      "items": [
+        {
+          "code": "O1",
+          "label": "Apresentação oral",
+          "points": 20,
+          "allocation": {
+            "ORALIDADE": 100
+          }
+        }
+      ]
+    },
+    {
+      "key": "obra",
+      "title": "Ficha de leitura da obra",
+      "type": "WORKSHEET",
+      "purpose": "summative",
+      "applied_on": "2026-11-12",
+      "items": [
+        {
+          "code": "Q1",
+          "label": "Interpretação da obra",
+          "points": 30,
+          "allocation": {
+            "EDUCACAOLITERARIA": 100
+          }
+        },
+        {
+          "code": "Q2",
+          "label": "Comentário escrito",
+          "points": 20,
+          "allocation": {
+            "EDUCACAOLITERARIA": 50,
+            "ESCRITA": 50
+          }
+        }
+      ]
+    },
+    {
+      "key": "gram",
+      "title": "Questionário de gramática",
+      "type": "QUESTION_CLASS",
+      "purpose": "summative",
+      "applied_on": "2026-11-26",
+      "items": [
+        {
+          "code": "G1",
+          "label": "Classes de palavras",
+          "points": 10,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        },
+        {
+          "code": "G2",
+          "label": "Funções sintáticas",
+          "points": 10,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        },
+        {
+          "code": "G3",
+          "label": "Formação de palavras",
+          "points": 10,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        }
+      ]
+    },
+    {
+      "key": "opin",
+      "title": "Texto de opinião",
+      "type": "WRITTEN_WORK",
+      "purpose": "summative",
+      "applied_on": "2026-12-03",
+      "items": [
+        {
+          "code": "E1",
+          "label": "Texto de opinião",
+          "points": 20,
+          "allocation": {
+            "ESCRITA": 100
+          }
+        },
+        {
+          "code": "B1",
+          "label": "Apresentação cuidada (bónus)",
+          "points": 2,
+          "allocation": {
+            "ESCRITA": 100
+          },
+          "bonus": true
+        }
+      ]
+    },
+    {
+      "key": "final",
+      "title": "Teste do 1.º período",
+      "type": "TEST",
+      "purpose": "summative",
+      "applied_on": "2026-12-10",
+      "items": [
+        {
+          "code": "Q1",
+          "label": "Leitura",
+          "points": 30,
+          "allocation": {
+            "LEITURA": 100
+          }
+        },
+        {
+          "code": "Q2",
+          "label": "Educação literária",
+          "points": 30,
+          "allocation": {
+            "EDUCACAOLITERARIA": 100
+          }
+        },
+        {
+          "code": "Q3",
+          "label": "Gramática",
+          "points": 20,
+          "allocation": {
+            "GRAMATICA": 100
+          }
+        },
+        {
+          "code": "Q4",
+          "label": "Escrita",
+          "points": 20,
+          "allocation": {
+            "ESCRITA": 100
+          }
+        }
+      ]
+    },
+    {
+      "key": "part",
+      "title": "Observação da participação oral",
+      "type": "OBSERVATION",
+      "purpose": "summative",
+      "applied_on": "2026-12-15",
+      "items": [
+        {
+          "code": "P1",
+          "label": "Participação oral",
+          "points": 10,
+          "allocation": {
+            "ORALIDADE": 100
+          }
+        }
+      ]
+    }
+  ],
+  "cells": {
+    "diag": {
+      "s1": {
+        "Q1": 34.5,
+        "Q2": 36.5
+      },
+      "s2": {
+        "Q1": 22.5,
+        "Q2": 25.5
+      },
+      "s3": {
+        "Q1": 41.5,
+        "Q2": 44
+      },
+      "s4": {
+        "Q1": 28,
+        "Q2": 41
+      },
+      "s5": {
+        "Q1": 39.5,
+        "Q2": 29
+      },
+      "s6": {
+        "Q1": 21.5,
+        "Q2": 34.5
+      },
+      "s7": {
+        "Q1": 41,
+        "Q2": 42
+      },
+      "s8": {
+        "Q1": 28.0,
+        "Q2": 29.0
+      },
+      "s9": {
+        "Q1": 42.5,
+        "Q2": 30.5
+      },
+      "s10": {
+        "Q1": 38.5,
+        "Q2": 41
+      },
+      "s11": {
+        "Q1": 43.5,
+        "Q2": 33
+      },
+      "s12": {
+        "Q1": 30,
+        "Q2": 32.5
+      },
+      "s13": {
+        "Q1": 33.5,
+        "Q2": 21
+      },
+      "s14": {
+        "Q1": 27.5,
+        "Q2": 27
+      },
+      "s15": {
+        "Q1": 8.0,
+        "Q2": 6.5
+      },
+      "s16": {
+        "Q1": 48,
+        "Q2": 44
+      },
+      "s17": {
+        "Q1": 46.5,
+        "Q2": 40
+      },
+      "s18": {
+        "Q1": 27.5,
+        "Q2": 42
+      },
+      "s19": {
+        "Q1": 44,
+        "Q2": 40.5
+      },
+      "s20": {
+        "Q1": 30,
+        "Q2": 28
+      },
+      "s21": {
+        "Q1": 40.5,
+        "Q2": 41
+      },
+      "s22": {
+        "Q1": 31,
+        "Q2": 29
+      },
+      "s23": {
+        "Q1": 39,
+        "Q2": 31.5
+      }
+    },
+    "tcl": {
+      "s1": {
+        "Q1": 33,
+        "Q2": 33.5,
+        "Q3": 15
+      },
+      "s2": {
+        "Q1": 24,
+        "Q2": 18.5,
+        "Q3": 9.5
+      },
+      "s3": {
+        "Q1": 39.5,
+        "Q2": 39,
+        "Q3": 17
+      },
+      "s4": {
+        "Q1": 32,
+        "Q2": 32.5,
+        "Q3": 16
+      },
+      "s5": {
+        "Q1": 28,
+        "Q2": 29,
+        "Q3": 14
+      },
+      "s6": {
+        "Q1": 25.5,
+        "Q2": 25,
+        "Q3": 13.5
+      },
+      "s7": {
+        "Q1": 35.5,
+        "Q2": 31.5,
+        "Q3": 17
+      },
+      "s8": {
+        "Q1": 20.0,
+        "Q2": 23.0,
+        "Q3": 11.5
+      },
+      "s9": {
+        "Q1": 31.5,
+        "Q2": 25,
+        "Q3": 15.5
+      },
+      "s10": {
+        "Q1": 37.5,
+        "Q2": 26.5,
+        "Q3": 15.5
+      },
+      "s11": {
+        "Q1": 29.5,
+        "Q2": 35,
+        "Q3": 12
+      },
+      "s12": {
+        "Q1": 29,
+        "Q2": 22,
+        "Q3": 13
+      },
+      "s13": {
+        "Q1": 26.5,
+        "Q2": 18,
+        "Q3": 13
+      },
+      "s14": {
+        "Q1": 21,
+        "Q2": 15,
+        "Q3": 12.5
+      },
+      "s15": {
+        "Q1": 6.0,
+        "Q2": 8.0,
+        "Q3": 3.5
+      },
+      "s16": {
+        "Q1": 37,
+        "Q2": 38.5,
+        "Q3": 14.5
+      },
+      "s17": {
+        "Q1": 33.5,
+        "Q2": 30,
+        "Q3": 17.5
+      },
+      "s18": {
+        "Q1": 28.5,
+        "Q2": 26,
+        "Q3": 14.5
+      },
+      "s19": {
+        "Q1": 26,
+        "Q2": 30.5,
+        "Q3": 16
+      },
+      "s20": {
+        "Q1": 23.5,
+        "Q2": 21.5,
+        "Q3": 10
+      },
+      "s21": {
+        "Q1": 28.5,
+        "Q2": 29.5,
+        "Q3": 16
+      },
+      "s22": {
+        "Q1": 29,
+        "Q2": 23,
+        "Q3": 15
+      },
+      "s23": {
+        "Q1": 26.5,
+        "Q2": 24.5,
+        "Q3": 15
+      }
+    },
+    "oral": {
+      "s1": {
+        "O1": 19
+      },
+      "s2": {
+        "O1": 9.5
+      },
+      "s3": {
+        "O1": 18
+      },
+      "s4": {
+        "O1": 16
+      },
+      "s5": {
+        "O1": 12.5
+      },
+      "s6": {
+        "O1": 12.5
+      },
+      "s7": {
+        "O1": 14.5
+      },
+      "s8": {
+        "O1": 7.0
+      },
+      "s9": {
+        "O1": 14.5
+      },
+      "s10": {
+        "O1": 16.5
+      },
+      "s11": {
+        "O1": 17.5
+      },
+      "s12": {
+        "O1": "not_applicable"
+      },
+      "s13": {
+        "O1": 12
+      },
+      "s14": {
+        "O1": 12.5
+      },
+      "s15": {
+        "O1": 2.0
+      },
+      "s16": {
+        "O1": 16
+      },
+      "s17": {
+        "O1": 19
+      },
+      "s18": {
+        "O1": 13
+      },
+      "s19": {
+        "O1": 15.5
+      },
+      "s20": {
+        "O1": 10.5
+      },
+      "s21": {
+        "O1": 15.5
+      },
+      "s22": {
+        "O1": 13
+      },
+      "s23": {
+        "O1": 12.5
+      }
+    },
+    "obra": {
+      "s1": {
+        "Q1": 23.5,
+        "Q2": 19
+      },
+      "s2": {
+        "Q1": 11,
+        "Q2": 6.5
+      },
+      "s3": {
+        "Q1": 25.5,
+        "Q2": 20
+      },
+      "s4": {
+        "Q1": 22.5,
+        "Q2": 11
+      },
+      "s5": {
+        "Q1": 16.5,
+        "Q2": 11.5
+      },
+      "s6": {
+        "Q1": 13.5,
+        "Q2": 11
+      },
+      "s7": {
+        "Q1": 22.5,
+        "Q2": 15
+      },
+      "s8": {
+        "Q1": 17.0,
+        "Q2": 7.0
+      },
+      "s9": {
+        "Q1": 17,
+        "Q2": 16.5
+      },
+      "s10": {
+        "Q1": 21.5,
+        "Q2": 18.5
+      },
+      "s11": {
+        "Q1": 18,
+        "Q2": 12
+      },
+      "s12": {
+        "Q1": 24.5,
+        "Q2": 13
+      },
+      "s13": {
+        "Q1": 18,
+        "Q2": 12
+      },
+      "s14": {
+        "Q1": 10.5,
+        "Q2": 12
+      },
+      "s15": {
+        "Q1": 4.0,
+        "Q2": 2.0
+      },
+      "s16": {
+        "Q1": 23.5,
+        "Q2": 17
+      },
+      "s17": {
+        "Q1": 25.5,
+        "Q2": 17.5
+      },
+      "s18": {
+        "Q1": 21,
+        "Q2": 16.5
+      },
+      "s19": {
+        "Q1": 22,
+        "Q2": 16.5
+      },
+      "s20": {
+        "Q1": 15.5,
+        "Q2": 15.5
+      },
+      "s21": {
+        "Q1": 18.5,
+        "Q2": 15
+      },
+      "s22": {
+        "Q1": 20,
+        "Q2": 14.5
+      },
+      "s23": {
+        "Q1": 15,
+        "Q2": 13.5
+      },
+      "s24": {
+        "Q1": 17,
+        "Q2": 11.5
+      }
+    },
+    "gram": {
+      "s1": {
+        "G1": 7.5,
+        "G2": 8.5,
+        "G3": 7.5
+      },
+      "s2": {
+        "G1": 6,
+        "G2": 3.5,
+        "G3": 3.5
+      },
+      "s3": {
+        "G1": 8,
+        "G2": 9.5,
+        "G3": 9.5
+      },
+      "s4": {
+        "G1": 5.5,
+        "G2": 5.5,
+        "G3": 7.5
+      },
+      "s5": {
+        "G1": 7,
+        "G2": 7,
+        "G3": 5.5
+      },
+      "s6": {
+        "G1": 6.5,
+        "G2": 6,
+        "G3": 7
+      },
+      "s7": {
+        "G1": 7,
+        "G2": 9.5,
+        "G3": 8
+      },
+      "s8": {
+        "G1": 5.5,
+        "G2": 3.5,
+        "G3": 5.5
+      },
+      "s9": {
+        "G1": 6,
+        "G2": 6.5,
+        "G3": 6
+      },
+      "s10": {
+        "G1": 9,
+        "G2": 9,
+        "G3": 9
+      },
+      "s11": {
+        "G1": 7.5,
+        "G2": 8,
+        "G3": 8.5
+      },
+      "s12": {
+        "G1": 7,
+        "G2": 6.5,
+        "G3": 7.5
+      },
+      "s13": {
+        "G1": 5.5,
+        "G2": 4,
+        "G3": 7
+      },
+      "s14": {
+        "G1": 5.5,
+        "G2": 4.5,
+        "G3": 4
+      },
+      "s15": {
+        "G1": 2.0,
+        "G2": 2.0,
+        "G3": 1.5
+      },
+      "s16": {
+        "G1": 9.5,
+        "G2": 10,
+        "G3": 10
+      },
+      "s17": {
+        "G1": 7,
+        "G2": 8,
+        "G3": 7.5
+      },
+      "s18": {
+        "G1": 6,
+        "G2": 8,
+        "G3": 5.5
+      },
+      "s19": {
+        "G1": 9.5,
+        "G2": 7,
+        "G3": 9
+      },
+      "s20": {
+        "G1": 7.5,
+        "G2": 5.5,
+        "G3": 6
+      },
+      "s21": {
+        "G1": 8.5,
+        "G2": 7,
+        "G3": 7
+      },
+      "s22": {
+        "G1": 6.5,
+        "G2": 7.5,
+        "G3": 7.5
+      },
+      "s23": {
+        "G1": 6,
+        "G2": 7,
+        "G3": 5
+      },
+      "s24": {
+        "G1": 6,
+        "G2": 6.5,
+        "G3": 8
+      }
+    },
+    "opin": {
+      "s1": {
+        "E1": 15.5,
+        "B1": 2
+      },
+      "s2": {},
+      "s3": {
+        "E1": 14
+      },
+      "s4": {},
+      "s5": {
+        "E1": 13,
+        "B1": 2
+      },
+      "s6": {
+        "E1": 10
+      },
+      "s7": {
+        "E1": 15.5,
+        "B1": 1
+      },
+      "s8": {
+        "E1": 10.5,
+        "B1": 1
+      },
+      "s9": {},
+      "s10": {
+        "E1": 18,
+        "B1": 2
+      },
+      "s11": {},
+      "s12": {
+        "E1": 14,
+        "B1": 1
+      },
+      "s13": {
+        "E1": 14,
+        "B1": 2
+      },
+      "s14": {
+        "E1": 11.5,
+        "B1": 1
+      },
+      "s15": {
+        "E1": 3.5
+      },
+      "s16": {
+        "E1": 20
+      },
+      "s17": {
+        "B1": 1,
+        "E1": 16
+      },
+      "s18": {
+        "E1": 14,
+        "B1": 1
+      },
+      "s19": {
+        "E1": 18.5
+      },
+      "s20": {
+        "E1": 13.5,
+        "B1": 2
+      },
+      "s21": {
+        "E1": 15
+      },
+      "s22": {
+        "E1": 13
+      },
+      "s23": {
+        "E1": 11.5,
+        "B1": 2
+      },
+      "s24": {
+        "E1": 16
+      }
+    },
+    "final": {
+      "s1": {
+        "Q1": 21,
+        "Q2": 28.5,
+        "Q3": 17.5,
+        "Q4": 15
+      },
+      "s2": {
+        "Q1": 11.5,
+        "Q2": 18,
+        "Q3": 12,
+        "Q4": 7.5
+      },
+      "s3": {
+        "Q1": 23,
+        "Q2": 30,
+        "Q3": 17,
+        "Q4": 15.5
+      },
+      "s4": {
+        "Q1": 24,
+        "Q2": 24,
+        "Q3": 10.5,
+        "Q4": 14
+      },
+      "s5": {
+        "Q1": 24.5,
+        "Q2": 23,
+        "Q3": 13,
+        "Q4": 10.5
+      },
+      "s6": {
+        "Q1": 17.5,
+        "Q2": 15.5,
+        "Q3": 13.5,
+        "Q4": 10.5
+      },
+      "s7": {
+        "Q1": "absent",
+        "Q2": "absent",
+        "Q3": "absent",
+        "Q4": "absent"
+      },
+      "s8": {
+        "Q1": 14.5,
+        "Q2": 12.5,
+        "Q3": 10.0,
+        "Q4": 8.0
+      },
+      "s9": {
+        "Q1": 18.5,
+        "Q2": 21,
+        "Q3": 16.5,
+        "Q4": 16.5
+      },
+      "s10": {
+        "Q1": 27,
+        "Q2": 26.5,
+        "Q3": 17,
+        "Q4": 15.5
+      },
+      "s11": {
+        "Q1": 23,
+        "Q2": 20,
+        "Q3": 15.5,
+        "Q4": 15
+      },
+      "s12": {
+        "Q1": 22.5,
+        "Q2": 19.5,
+        "Q3": 14.5,
+        "Q4": 15
+      },
+      "s13": {
+        "Q1": 19.5,
+        "Q2": 13.5,
+        "Q3": 8.5,
+        "Q4": 13.5
+      },
+      "s14": {
+        "Q1": 16,
+        "Q2": 18.5,
+        "Q3": 7.5,
+        "Q4": 13
+      },
+      "s15": {
+        "Q1": 4.0,
+        "Q2": 4.0,
+        "Q3": 4.0,
+        "Q4": 2.5
+      },
+      "s16": {
+        "Q1": 22.5,
+        "Q2": 28.5,
+        "Q3": 16,
+        "Q4": 16
+      },
+      "s17": {
+        "Q1": 21,
+        "Q2": 29.5,
+        "Q3": 19.5,
+        "Q4": 18.5
+      },
+      "s18": {
+        "Q1": 18.5,
+        "Q2": 20,
+        "Q3": 13.5,
+        "Q4": 15
+      },
+      "s19": {
+        "Q1": 21,
+        "Q2": 27,
+        "Q3": 18,
+        "Q4": 15
+      },
+      "s20": {
+        "Q1": 19.5,
+        "Q2": 19,
+        "Q3": 10,
+        "Q4": 13
+      },
+      "s21": {
+        "Q1": 21,
+        "Q2": 19,
+        "Q3": 17,
+        "Q4": 12.5
+      },
+      "s22": {
+        "Q1": 19.5,
+        "Q2": 21.5,
+        "Q3": 13,
+        "Q4": 13
+      },
+      "s23": {
+        "Q1": 21,
+        "Q2": 19.5,
+        "Q3": 15.5,
+        "Q4": 15
+      },
+      "s24": {
+        "Q1": 25,
+        "Q2": 22,
+        "Q3": 16,
+        "Q4": 11.5
+      }
+    },
+    "part": {
+      "s1": {
+        "P1": 8
+      },
+      "s2": {
+        "P1": 5
+      },
+      "s3": {
+        "P1": 9.5
+      },
+      "s4": {
+        "P1": 8.5
+      },
+      "s5": {
+        "P1": 5.5
+      },
+      "s6": {
+        "P1": 4.5
+      },
+      "s7": {
+        "P1": 8
+      },
+      "s8": {
+        "P1": 4.0
+      },
+      "s9": {
+        "P1": 7.5
+      },
+      "s10": {
+        "P1": 7
+      },
+      "s11": {
+        "P1": 6
+      },
+      "s12": {
+        "P1": 7.5
+      },
+      "s13": {
+        "P1": 7
+      },
+      "s14": {
+        "P1": 4.5
+      },
+      "s15": {
+        "P1": 2.0
+      },
+      "s16": {
+        "P1": 7.5
+      },
+      "s17": {
+        "P1": 9
+      },
+      "s18": {
+        "P1": 7.5
+      },
+      "s19": {
+        "P1": 7
+      },
+      "s20": {
+        "P1": 5
+      },
+      "s21": {
+        "P1": 7.5
+      },
+      "s22": {
+        "P1": 7
+      },
+      "s23": {
+        "P1": 7.5
+      },
+      "s24": {
+        "P1": 8.5
+      }
+    }
+  },
+  "variations": [
+    {
+      "key": "concluir-correcao",
+      "title": "Concluir a correção do «Texto de opinião»",
+      "summary": "Registam-se as classificações que faltavam no «Texto de opinião» e a correção é concluída pela aplicação. Os valores registados são fictícios e predefinidos.",
+      "changes": [
+        {
+          "student": "s2",
+          "text": "N.º 2: «Texto de opinião» registado com 19 em 20 e 1 ponto de bónus."
+        },
+        {
+          "student": "s4",
+          "text": "N.º 4: «Texto de opinião» registado com 14 em 20 e 1 ponto de bónus."
+        },
+        {
+          "student": "s9",
+          "text": "N.º 9: «Texto de opinião» registado com 3 em 20."
+        },
+        {
+          "student": "s11",
+          "text": "N.º 11: faltou ao «Texto de opinião» (falta registada no texto e no bónus)."
+        },
+        {
+          "student": "s19",
+          "text": "N.º 19: 2 pontos de bónus na «Apresentação cuidada»."
+        },
+        {
+          "student": null,
+          "text": "Bónus sem atribuição: para a correção poder ser concluída, os restantes alunos ficam com 0 pontos de bónus, um valor fictício determinado só para este exemplo."
+        }
+      ],
+      "cells": {
+        "opin": {
+          "s2": {
+            "E1": 19,
+            "B1": 1
+          },
+          "s4": {
+            "E1": 14,
+            "B1": 1
+          },
+          "s9": {
+            "E1": 3,
+            "B1": 0
+          },
+          "s11": {
+            "E1": "absent",
+            "B1": "absent"
+          },
+          "s3": {
+            "B1": 0
+          },
+          "s6": {
+            "B1": 0
+          },
+          "s15": {
+            "B1": 0
+          },
+          "s16": {
+            "B1": 0
+          },
+          "s19": {
+            "B1": 2
+          },
+          "s21": {
+            "B1": 0
+          },
+          "s22": {
+            "B1": 0
+          },
+          "s24": {
+            "B1": 0
+          }
+        }
+      }
+    },
+    {
+      "key": "outras-ponderacoes",
+      "title": "Experimentar outras ponderações",
+      "summary": "As mesmas classificações, com outras ponderações dos domínios. Também são fictícias e sem caráter normativo.",
+      "changes": [
+        {
+          "student": null,
+          "text": "Oralidade: 20 % → 10 %."
+        },
+        {
+          "student": null,
+          "text": "Leitura: 25 % → 20 %."
+        },
+        {
+          "student": null,
+          "text": "Educação Literária: 20 % (sem alteração)."
+        },
+        {
+          "student": null,
+          "text": "Escrita: 20 % → 30 %."
+        },
+        {
+          "student": null,
+          "text": "Gramática: 15 % → 20 %."
+        }
+      ],
+      "domain_weights": {
+        "ORALIDADE": "10",
+        "LEITURA": "20",
+        "EDUCACAOLITERARIA": "20",
+        "ESCRITA": "30",
+        "GRAMATICA": "20"
+      }
+    }
+  ],
+  "experiences": {
+    "analysis": ["final", "opin"],
+    "progress": ["s9", "s7", "s24"],
+    "progress_notes": {
+      "s9": "Resultados que sobem e descem de um elemento para o seguinte, com um domínio claramente mais alto e outro mais baixo.",
+      "s7": "Faltou ao Teste do 1.º período: esse elemento fica sem resultado, não conta como zero, e o resultado do período fica com cobertura parcial.",
+      "s24": "Ingresso tardio na turma."
+    }
+  },
+  "teacher_decision_example": {
+    "student": "s18",
+    "decided_level_code": "4",
+    "reason": "Evolução consistente ao longo do período e participação oral regular (fundamentação fictícia)."
+  }
+}
