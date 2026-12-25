@@ -64,7 +64,7 @@ function detail(overrides: Partial<RequestDetail> = {}): RequestDetail {
         student: { identification: 'A. B. · 7.º B', href: null },
         student_label: 'A. B. · 7.º B',
         context_label: 'Entre contas pessoais',
-        requester: 'Você',
+        requester: 'Docente Fictício',
         recipient_label: 'Colega Fictícia',
         assignee: null,
         purpose: 'Pedir ideias para a leitura.',
@@ -80,7 +80,7 @@ function detail(overrides: Partial<RequestDetail> = {}): RequestDetail {
                 ulid: 'ev-1',
                 type: 'created',
                 label: 'Pedido criado',
-                actor: 'Você',
+                actor: 'Docente Fictício',
                 occurred_at: '2026-10-15T10:00:00+01:00',
                 note: null,
                 to_status_label: null,
@@ -110,13 +110,13 @@ describe('collaboration/Request — pedido direto ligado ao contexto de origem',
 
         const origin = wrapper.get('[data-testid="request-origin"]');
         expect(origin.text()).toContain('Ana Beatriz Fictícia');
-        expect(origin.text()).toContain('Só você vê esta ligação');
+        expect(origin.text()).toContain('Esta ligação só fica visível para si');
         expect(origin.get('a').attributes('href')).toBe('/instruments/el-1');
     });
 
     it('shows nothing of the origin without it (the recipient never receives it)', () => {
         const wrapper = mount(Request, {
-            props: { request: detail({ is_requester: false, origin: null, requester: 'Professora Fictícia', recipient_label: 'Você' }), area: { organization: false } },
+            props: { request: detail({ is_requester: false, origin: null, requester: 'Professora Fictícia', recipient_label: 'Docente Fictício' }), area: { organization: false } },
         });
 
         expect(wrapper.find('[data-testid="request-origin"]').exists()).toBe(false);

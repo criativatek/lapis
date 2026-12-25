@@ -201,7 +201,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
         $this->assertSame('47.500000', $reading['units'][1]['normalized_value']);
 
         // (77,346938 + 47,5) / 2 = 62,423469
-        $this->assertSame('62.4234690000', $reading['normalized_value']);
+        $this->assertSame('62.423469', $reading['normalized_value']);
         $this->assertSame(2, $reading['counted_units']);
 
         // E a proposta sai desta média, lida na escala do próprio perfil —
@@ -226,8 +226,8 @@ class ContinuousAssessmentByDomainTest extends TestCase
         // (60 × 40 + 80 × 60) / 100 = 72 — e NÃO 70, que é o que a média simples
         // daria. É essa a diferença que os pesos configurados fazem.
         $reading = $continuous['students'][1][$oralidade];
-        $this->assertSame('72.0000000000', $reading['normalized_value']);
-        $this->assertNotSame('70.0000000000', $reading['normalized_value']);
+        $this->assertSame('72.000000', $reading['normalized_value']);
+        $this->assertNotSame('70.000000', $reading['normalized_value']);
     }
 
     #[Test]
@@ -244,9 +244,9 @@ class ContinuousAssessmentByDomainTest extends TestCase
 
         // Três unidades porque três existem, e cada domínio com a SUA média.
         $this->assertCount(3, $continuous['units']);
-        $this->assertSame('70.0000000000', $continuous['students'][1][$oralidade]['normalized_value']);
+        $this->assertSame('70.000000', $continuous['students'][1][$oralidade]['normalized_value']);
         $this->assertSame(3, $continuous['students'][1][$oralidade]['counted_units']);
-        $this->assertSame('90.0000000000', $continuous['students'][1][$leitura]['normalized_value']);
+        $this->assertSame('90.000000', $continuous['students'][1][$leitura]['normalized_value']);
     }
 
     #[Test]
@@ -260,7 +260,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
         );
 
         // (60 × 20 + 70 × 30 + 80 × 50) / 100 = 73
-        $this->assertSame('73.0000000000', $continuous['students'][1][$oralidade]['normalized_value']);
+        $this->assertSame('73.000000', $continuous['students'][1][$oralidade]['normalized_value']);
     }
 
     #[Test]
@@ -275,7 +275,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
 
         // 60, e não 30: uma unidade sem resultado não é um zero (§13.3).
         $reading = $continuous['students'][1][$oralidade];
-        $this->assertSame('60.0000000000', $reading['normalized_value']);
+        $this->assertSame('60.000000', $reading['normalized_value']);
         $this->assertSame(1, $reading['counted_units']);
     }
 
@@ -338,14 +338,14 @@ class ContinuousAssessmentByDomainTest extends TestCase
 
         $this->assertSame('90.000000', $escrita['units'][0]['normalized_value']);
         $this->assertSame('90.000000', $escrita['units'][1]['normalized_value']);
-        $this->assertSame('90.0000000000', $escrita['normalized_value']);
+        $this->assertSame('90.000000', $escrita['normalized_value']);
         $this->assertSame(2, $escrita['counted_units']);
         $this->assertSame('5', $escrita['level']['code']);
 
         // Leitura só tem o 1.º semestre: a média é a dele, sobre UMA unidade —
         // o semestre em falta não entra no denominador nem vale zero.
         $leitura = $this->domainReading($synopsis, 'Carolina Nunes', 'Leitura');
-        $this->assertSame('93.1250000000', $leitura['normalized_value']);
+        $this->assertSame('93.125000', $leitura['normalized_value']);
         $this->assertSame(1, $leitura['counted_units']);
 
         // E um domínio sem resultado nenhum não tem média — «—», nunca zero.
@@ -380,7 +380,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
         ]);
 
         $this->assertSame(
-            '46.6379310000',
+            '46.637931',
             $continuous['students'][1][$oralidade]['normalized_value'],
         );
 
@@ -424,7 +424,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
 
         $this->assertSame('90.000000', $accumulated);
         $this->assertSame(
-            '90.0000000000',
+            '90.000000',
             $this->domainReading($synopsis, 'Carolina Nunes', 'Escrita')['normalized_value'],
         );
     }
@@ -461,7 +461,7 @@ class ContinuousAssessmentByDomainTest extends TestCase
 
         // …E NADA DO RESTO É APAGADO: a média continua a ser a média, e a
         // proposta continua a ser a que a escala dá para ela.
-        $this->assertSame('90.0000000000', $escrita['normalized_value']);
+        $this->assertSame('90.000000', $escrita['normalized_value']);
         $this->assertSame('5', $escrita['level']['code']);
     }
 

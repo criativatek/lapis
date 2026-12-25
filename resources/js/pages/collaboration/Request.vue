@@ -222,7 +222,7 @@ useUnsavedForm(form, {
                             <Link v-if="request.origin.instrument.href" :href="request.origin.instrument.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ request.origin.instrument.label }}</Link>
                             <template v-else>{{ request.origin.instrument.label }}</template>
                         </template>
-                        <span class="block text-xs text-muted-foreground">Só você vê esta ligação; o colega lê apenas o que está no pedido.</span>
+                        <span class="block text-xs text-muted-foreground">Esta ligação só fica visível para si; o colega lê apenas o que está no pedido.</span>
                     </dd>
                 </template>
                 <template v-if="request.completed_with">
@@ -243,7 +243,7 @@ useUnsavedForm(form, {
 
             <div v-if="request.schedule_notice" class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="note" data-testid="request-schedule-notice">
                 <p>{{ scheduleNoticeText(request.schedule_notice) }}</p>
-                <p class="text-xs">Só você vê este aviso, tirado do seu horário. Não impede responder ao pedido.</p>
+                <p class="text-xs">Este aviso, tirado do seu horário, só fica visível para si. Não impede responder ao pedido.</p>
             </div>
 
             <div class="space-y-3 rounded-lg border border-border p-3" data-testid="request-content">
@@ -316,7 +316,7 @@ useUnsavedForm(form, {
                             <input id="action-moment-ends" v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="moment-ends" />
                         </div>
                     </div>
-                    <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.</p>
+                    <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. Quem recebe vê, em privado, se tem aula ou apoio nesse momento.</p>
                     <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
                 </fieldset>
                 <div v-else-if="ACTIONS[chosen].note === 'student'" class="grid gap-2" data-testid="student-fields">

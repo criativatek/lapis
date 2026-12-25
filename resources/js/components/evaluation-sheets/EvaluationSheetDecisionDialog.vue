@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
@@ -278,9 +279,11 @@ function onOpenChange(open: boolean): void {
                  depois de clicar é descobri-lo tarde. -->
             <p
                 v-if="isStale"
-                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                data-testid="stale-proposal-notice"
+                class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
             >
-                <strong>Proposta desatualizada.</strong> {{ staleProposalReason(isFinalUnit === true, proposalFromContinuous === true) }}
+                <CircleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" /><strong>Proposta desatualizada.</strong>
+                {{ staleProposalReason(isFinalUnit === true, proposalFromContinuous === true) }}
                 Acima está a proposta para os dados atuais; gere-a novamente em Classificações antes de decidir.
             </p>
 
@@ -314,7 +317,7 @@ function onOpenChange(open: boolean): void {
                                 aria-hidden="true"
                             />
                             <span class="truncate">{{ row.name }}</span>
-                            <span v-if="row.warning" class="shrink-0 text-amber-600" title="Cobertura parcial ou elementos em falta.">⚠</span>
+                            <span v-if="row.warning" class="shrink-0 text-sky-700 dark:text-sky-400" title="Cobertura parcial ou elementos em falta.">⚠</span>
                         </span>
                         <span class="flex shrink-0 items-center gap-3 tabular-nums">
                             <span v-if="hasSelfAssessment" class="min-w-6 text-right text-muted-foreground">

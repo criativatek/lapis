@@ -127,7 +127,7 @@ function counted(count: number, one: string, many: string): string {
                         <tr v-for="source in state.sources" :key="source.ulid" :data-testid="`source-${source.ulid}`">
                             <td class="px-3 py-2 align-top">
                                 <span class="font-medium">{{ source.name }}</span>
-                                <span class="ml-2 text-xs font-semibold text-amber-700 dark:text-amber-400" :data-status="source.status">{{ statusLabels[source.status] }}</span>
+                                <span class="ml-2 text-xs font-semibold text-sky-800 dark:text-sky-300" :data-status="source.status">{{ statusLabels[source.status] }}</span>
                                 <span class="block text-xs text-muted-foreground">
                                     {{ source.subject ?? '—' }}<template v-if="source.note"> · {{ source.note }}</template>
                                 </span>
@@ -176,7 +176,7 @@ function counted(count: number, one: string, many: string): string {
                     {{ counted(preview.kept_result_count, 'decisão mantida', 'decisões mantidas') }}
                 </p>
 
-                <p class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                <p class="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
                     <TriangleAlert class="mt-0.5 size-4 shrink-0" />
                     Só as propostas em aberto são recalculadas. As decisões confirmadas ou publicadas e os momentos guardados não mudam, e as
                     pontuações e cotações também não. O estado anterior das associações fica registado.

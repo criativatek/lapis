@@ -155,7 +155,7 @@ final class SaveActivitySession
         // não regista nada.
         if ($summary === null && ! $details->hasContent() && in_array($action, [ActivitySessionAction::Save, ActivitySessionAction::Reopen], true)) {
             throw ValidationException::withMessages([
-                'summary' => __('Escreve o sumário antes de guardar.'),
+                'summary' => __('Falta escrever o sumário antes de guardar.'),
             ]);
         }
     }
@@ -415,7 +415,7 @@ final class SaveActivitySession
 
         if ($clash || $date === $session->occurs_on->toDateString()) {
             throw ValidationException::withMessages([
-                'reschedule_date' => __('Já existe uma sessão desta atividade nesse dia: escolhe outra data.'),
+                'reschedule_date' => __('Já existe uma sessão desta atividade nesse dia. É preciso escolher outra data.'),
             ]);
         }
 
@@ -654,7 +654,7 @@ final class SaveActivitySession
 
         if (! $row->appraisal instanceof SessionAppraisal) {
             throw ValidationException::withMessages([
-                'participants' => __('Escolhe primeiro a apreciação do aluno nesta sessão.'),
+                'participants' => __('É preciso escolher primeiro a apreciação do aluno nesta sessão.'),
             ]);
         }
 

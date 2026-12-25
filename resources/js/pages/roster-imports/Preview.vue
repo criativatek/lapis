@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, UserRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { describeOrigins } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
+import { formatDate } from '@/lib/usageFormat';
 
 /** One of the students already on the roll that a row could be about. */
 type Candidate = {
@@ -387,6 +388,13 @@ const discardHref = computed(
         `/classes/${props.schoolClassUlid}/roster-imports/${props.token}?flow=${props.flow ?? 'roster'}`,
 );
 
+/** O nome acessível de «Incluir»: com o número, dois homónimos não se confundem. */
+function includeLabel(row: Pick<FormRow, 'name' | 'class_number'>): string {
+    const name = row.name || 'esta linha';
+
+    return row.class_number === '' ? `Incluir ${name}` : `Incluir ${name} (n.º ${row.class_number})`;
+}
+
 // `limit` (App\Support\Limits\Limits::assertCanIncreaseFor, tripped by a
 // reactivation via fillFromRoster()) is never a field of this form — read
 // through a string index the same way academic-years/Form.vue does for its
@@ -410,8 +418,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
             "
             :description="
                 isPhotoCorrection
-                    ? 'Estes são os alunos que já estão nesta turma. Atribui uma foto a cada um e confirma no fim. Nenhum aluno é eliminado, criado ou alterado nas avaliações.'
-                    : 'Revê cada aluno antes de inscrever. Desmarca uma linha para a excluir.'
+                    ? 'Estes são os alunos que já estão nesta turma. Cada um recebe uma foto e a confirmação faz-se no fim. Nenhum aluno é eliminado, criado ou alterado nas avaliações.'
+                    : 'Cada aluno fica para rever antes de inscrever. Uma linha desmarcada fica excluída.'
             "
         />
         <ContextualHelp :articles="helpArticles" />
@@ -474,7 +482,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 </div>
             </dl>
             <p class="mt-3 text-xs text-muted-foreground">
-                Nada é escrito até confirmares. Avaliações, registos,
+                Nada é escrito antes da confirmação. Avaliações, registos,
                 intervenções e relatórios não são tocados por esta operação.
             </p>
         </div>
@@ -490,8 +498,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
             {{ unnamedPhotoCount }} de {{ photos.length }} fotos deste ficheiro
             não trazem nome — o ficheiro terá sido exportado sem a opção
             «colocar o nome ao lado da foto». Não são associadas
-            automaticamente, para não adivinhar de quem são: usa «escolher» na
-            coluna Foto para atribuir cada uma.
+            automaticamente, para não adivinhar de quem são: cada uma
+            atribui-se com «escolher», na coluna Foto.
         </p>
 
         <div class="space-y-6">
@@ -501,7 +509,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                         <th class="px-3 py-2.5 font-medium">Incluir</th>
                         <th class="px-3 py-2.5 font-medium">Foto</th>
                         <th class="px-3 py-2.5 font-medium">Nome</th>
-                        <th class="px-3 py-2.5 font-medium">Nº</th>
+                        <th class="px-3 py-2.5 font-medium">N.º</th>
                         <th
                             v-if="!isPhotoCorrection"
                             class="px-3 py-2.5 font-medium"
@@ -520,14 +528,18 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 <template #body>
                     <tr v-for="(row, index) in form.rows" :key="index">
                             <td class="px-3 py-2.5">
-                                <input
-                                    v-model="row.include"
-                                    type="checkbox"
-                                    :disabled="
-                                        row.ambiguous &&
-                                        row.ambiguous_choice === ''
-                                    "
-                                />
+                                <!-- A caixa mantém os 13 px; o rótulo à volta dá-lhe um alvo de toque de 37 px sem mexer na linha. -->
+                                <label class="-m-3 inline-flex cursor-pointer p-3" data-test="roster-row-include-target">
+                                    <input
+                                        v-model="row.include"
+                                        type="checkbox"
+                                        :aria-label="includeLabel(row)"
+                                        :disabled="
+                                            row.ambiguous &&
+                                            row.ambiguous_choice === ''
+                                        "
+                                    />
+                                </label>
                             </td>
                             <td class="px-3 py-2.5">
                                 <Collapsible v-model:open="photoPickerOpen[index]">
@@ -540,13 +552,17 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         />
                                         <span
                                             v-else
-                                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] text-muted-foreground"
-                                            >sem foto</span
+                                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                                            title="Sem foto"
+                                            data-test="roster-row-no-photo"
                                         >
+                                            <UserRound class="size-4" aria-hidden="true" />
+                                            <span class="sr-only">Sem foto</span>
+                                        </span>
                                         <CollapsibleTrigger as-child>
                                             <button
                                                 type="button"
-                                                class="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                                class="inline-flex min-h-6 items-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                                             >
                                                 {{
                                                     row.photo_index === null
@@ -605,7 +621,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                 </Collapsible>
                             </td>
                             <td class="px-3 py-2.5">
-                                <Input v-model="row.name" class="h-8" />
+                                <!-- min-w-52: numa reimportação, os avisos largos espremiam o nome até três letras (os avisos quebram linha, ver a última coluna). -->
+                                <Input v-model="row.name" class="h-8 min-w-52" data-test="roster-row-name" />
                                 <!-- «Nome atual → Nome novo» (§5): a mesma
                                      pessoa com a grafia corrigida, e não um
                                      segundo aluno. -->
@@ -627,7 +644,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                 v-if="!isPhotoCorrection"
                                 class="px-3 py-2.5 text-muted-foreground"
                             >
-                                {{ row.birth_date ?? '—' }}
+                                {{ formatDate(row.birth_date) }}
                             </td>
                             <td
                                 v-if="!isPhotoCorrection"
@@ -635,7 +652,11 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                             >
                                 {{ row.note ?? '—' }}
                             </td>
-                            <td class="px-3 py-2.5">
+                            <!-- Os avisos quebram linha em vez de empurrar a tabela para fora do ecrã (os selos não encolhem por omissão). -->
+                            <td
+                                class="min-w-44 px-3 py-2.5 [&_[data-slot=badge]]:shrink [&_[data-slot=badge]]:whitespace-normal"
+                                data-test="roster-row-warnings"
+                            >
                                 <!-- DOIS ALUNOS RESPONDEM A ESTA LINHA. Não se
                                      escolhe por eles: enquanto não for dito
                                      qual, a linha fica de fora (§3). -->
@@ -644,7 +665,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         variant="outline"
                                         class="border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200"
                                         >mais do que um aluno com este nome —
-                                        escolhe qual</Badge
+                                        falta escolher qual</Badge
                                     >
                                     <select
                                         class="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
@@ -710,7 +731,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                             É outro aluno: criar novo
                                         </option>
                                         <option v-else value="" disabled>
-                                            Escolhe uma ficha existente ou
+                                            Escolher uma ficha existente ou
                                             «aluno diferente»…
                                         </option>
                                         <option
@@ -735,8 +756,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         data-test="choice-required"
                                     >
                                         Há mais do que uma ficha parecida.
-                                        Escolhe uma das existentes ou indica que
-                                        é um aluno diferente.
+                                        É preciso escolher uma das existentes ou
+                                        indicar que é um aluno diferente.
                                     </p>
                                     <p
                                         v-else-if="!row.student_ulid"
@@ -844,11 +865,11 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 <p class="text-xs text-muted-foreground">
                     Ficheiro Word exportado do Inovar (modelo EB019) com as
                     fotos dos alunos. As fotos com nome são associadas por nome
-                    às linhas acima — inclui primeiro quaisquer correções de
-                    nome que já tenhas feito. As fotos sem nome ficam
-                    disponíveis para atribuíres à mão. Podes trocar de ficheiro
-                    aqui quantas vezes precisares; nada é escrito até
-                    confirmares.
+                    às linhas acima — convém incluir primeiro quaisquer
+                    correções de nome já feitas. As fotos sem nome ficam
+                    disponíveis para atribuir à mão. O ficheiro pode ser
+                    trocado aqui as vezes que for preciso; nada é escrito
+                    antes da confirmação.
                 </p>
                 <div class="flex flex-wrap items-end gap-3">
                     <div class="grid gap-2">
@@ -879,9 +900,9 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 v-if="photosFile"
                 class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
             >
-                Escolheste um ficheiro de fotos mas ainda não o adicionaste —
-                clica no botão acima antes de confirmar, ou os alunos ficam sem
-                foto.
+                Foi escolhido um ficheiro de fotos que ainda não foi adicionado
+                — falta usar o botão acima antes de confirmar, ou os alunos
+                ficam sem foto.
             </p>
 
             <div class="space-y-2">

@@ -27,7 +27,7 @@ use Tests\TestCase;
  *   Carolina, 2.º semestre   87.500000 %
  *
  *   avaliação contínua       89.401042 %   (a média dos dois)
- *   acumulado do motor       89.726562 %   (os elementos do ano reprocessados)
+ *   acumulado do motor       89.726563 %   (os elementos do ano reprocessados)
  *
  * Os dois números são verdadeiros e respondem a perguntas diferentes. O que
  * este ficheiro garante é que o primeiro é o primeiro — e que nenhuma alteração
@@ -112,16 +112,16 @@ class ContinuousAssessmentTest extends TestCase
 
         // (91.302083 + 87.5) / 2
         $this->assertSame(
-            '89.4010415000',
+            '89.401042',
             $carolina['normalized_value'],
             'A avaliação contínua é a média dos resultados formais.',
         );
         $this->assertSame(2, $carolina['counted_units']);
 
-        // E NUNCA o acumulado do motor, que é 89.726562 sobre os mesmos alunos.
+        // E NUNCA o acumulado do motor, que é 89.726563 sobre os mesmos alunos (D-3).
         // Se um dia estes dois números coincidirem, alguém trocou uma leitura
         // pela outra — e é isso que esta linha impede.
-        $this->assertNotSame('89.726562', substr((string) $carolina['normalized_value'], 0, 9));
+        $this->assertNotSame('89.726563', substr((string) $carolina['normalized_value'], 0, 9));
     }
 
     #[Test]
@@ -159,7 +159,7 @@ class ContinuousAssessmentTest extends TestCase
         $this->assertNull($filipe['units'][0]['normalized_value']);
         $this->assertFalse($filipe['units'][0]['counted']);
         $this->assertSame(1, $filipe['counted_units']);
-        $this->assertSame('62.5000000000', $filipe['normalized_value']);
+        $this->assertSame('62.500000', $filipe['normalized_value']);
     }
 
     #[Test]
@@ -213,9 +213,9 @@ class ContinuousAssessmentTest extends TestCase
         $this->assertSame('40.0000', $continuous['units'][0]['weight_percent']);
         $this->assertSame('60.0000', $continuous['units'][1]['weight_percent']);
 
-        // (91.302083 × 40 + 87.5 × 60) / 100 = 89.0208332
+        // (91.302083 × 40 + 87.5 × 60) / 100 = 89.0208332 → 89.020833 (D-3: seis casas)
         $carolina = $continuous['students'][$names['Carolina Nunes']];
-        $this->assertSame('89.0208332000', $carolina['normalized_value']);
+        $this->assertSame('89.020833', $carolina['normalized_value']);
     }
 
     #[Test]
@@ -238,7 +238,7 @@ class ContinuousAssessmentTest extends TestCase
 
         $carolina = $continuous['students'][$names['Carolina Nunes']];
         $this->assertSame(1, $carolina['counted_units']);
-        $this->assertSame('87.5000000000', $carolina['normalized_value']);
+        $this->assertSame('87.500000', $carolina['normalized_value']);
     }
 
     // -------------------------------------------------------------- 3 períodos
@@ -274,7 +274,7 @@ class ContinuousAssessmentTest extends TestCase
         // Três unidades porque três foram configuradas — não «dois semestres»
         // com uma terceira ignorada.
         $this->assertCount(3, $continuous['units']);
-        $this->assertSame('70.0000000000', $continuous['students'][1]['normalized_value']);
+        $this->assertSame('70.000000', $continuous['students'][1]['normalized_value']);
         $this->assertSame(3, $continuous['students'][1]['counted_units']);
     }
 

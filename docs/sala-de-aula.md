@@ -1,0 +1,84 @@
+# Sala de Aula (experimental, desligada)
+
+O ecrã que o professor projeta na aula: temporizador, leitura individual, ambientes, frases, sinal sonoro e cortina. **Está desligado por omissão** (`CLASSROOM_ENABLED`, `config('lapis.classroom.enabled')`). Ligá-lo num ambiente é uma decisão do responsável, não um passo técnico.
+
+## Desligada quer dizer inexistente
+
+- Todas as rotas (`sala-de-aula`, `sala-de-aula/preferencias`, `sala-de-aula/itens/*`) respondem **404** com a flag desligada. O middleware `classroom` (`EnsureClassroomEnabled`) corre antes da resolução dos parâmetros e da validação: um item que existe não se distingue de um que não existe.
+- A página da aula só mostra o botão «Sala de Aula» com a flag ligada (`classroom_url` é `null` desligada).
+- Não há entrada no menu lateral nem no Painel.
+- `.env.example` nunca a liga.
+
+## O que se projeta
+
+Só o que o professor escolhe em **«Mostrar no ecrã»** (sumário, TPC, mensagem, relógio, cortina) ou ao iniciar uma atividade. Nada volta ao ecrã sozinho:
+
+- depois de recarregar, a atividade em curso fica à espera de «Retomar» (com a cortina posta, volta tapado);
+- quando o tempo acaba, o ecrã mantém a mensagem de fim ou passa a ecrã neutro; **o sumário nunca se mostra sozinho** (a antiga preferência «mostrar o sumário» passa a ecrã neutro);
+- a lista das atividades guardadas (texto escrito pelo professor) fica fechada no ecrã de escolha até se pedir; com ela fechada, «A minha atividade inicial» diz só «Uma atividade minha»;
+- no palco, «Outra atividade» não mostra o nome da leitura nem os das atividades guardadas até se abrir «As minhas atividades».
+
+### Saída segura
+
+Sair da Sala para as páginas do professor com o projetor ainda ligado seria projetar o que o professor não escolheu. Por isso «Voltar à aula», «Sair da Sala de Aula», qualquer outra ligação para fora da Sala e o **Retroceder do navegador** passam primeiro por um ecrã neutro, só com a marca e a pergunta «Confirme que o projetor já não mostra este ecrã.» (`classroom/safeExit.ts`, desenhado no `ClassroomLayout`):
+
+- «Continuar» segue para onde ia; «Ficar na Sala de Aula» fecha o ecrã neutro, e o palco continua como estava;
+- as visitas Inertia param no evento `before`;
+- o Retroceder: ao montar, a Sala empurra uma entrada-guarda no histórico; o `popstate` é tratado pela porta do «Voltar» (`lib/popstateGate.ts`) antes do Inertia, que nem chega a desenhar a página anterior;
+- o foco vai para a pergunta, para um Enter ou Espaço premidos sem querer não saírem; os atalhos do palco não atuam por baixo; os diálogos abertos (Preferências, Mensagem, «Antes de mostrar no ecrã») fecham-se;
+- com o ecrã neutro à vista, tudo o resto da página fica `inert` (rato e teclado só chegam à pergunta e aos dois botões);
+- «Continuar» recua as duas entradas da Sala; sem nada antes no separador, segue para o Painel. Limitação conhecida: depois de **recarregar** a Sala, o recuo pode parar uma vez na própria Sala (sem dados do professor); outro Retroceder chega à página anterior.
+
+O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente. O **modo de projeção** liga-se com o palco: enquanto o palco está à vista, os avisos da aplicação esperam pela saída; no ecrã de escolha e nas preferências aparecem normalmente. Com uma gravação por fazer há mais de um segundo, ou depois de uma falhar, o ecrã de escolha mostra uma linha neutra («Há uma alteração por guardar.» / «Uma alteração à Sala de Aula não ficou guardada.»).
+
+## Onde fica cada coisa (persistência híbrida)
+
+| Camada | O quê | Onde | Duração |
+|---|---|---|---|
+| Recursos reutilizáveis | frases próprias, favoritas e ocultas; mensagem final própria; leitura; «As minhas atividades»; ambiente, som e as restantes preferências do ecrã | **Conta**: `classroom_settings` e `classroom_items` | Até o professor apagar ou a conta fechar |
+| Configuração do equipamento | volume, ecrã inteiro, contraste, esconder os controlos | `localStorage`, chave `lapispro.classroom.device.v2`, sem pessoa e **sem texto** | Permanente; não é sensível |
+| Atividade em curso | tipo, atividade guardada (ulid), aula, instantes, cortina | memória + referência **sem texto** em `sessionStorage` (`lapispro.classroom.run.v2:<storage_scope>`) | Até fechar o separador; apaga-se ao terminar a sessão |
+| Conteúdo do momento | sumário e TPC (vêm da aula), mensagem escrita no momento | só memória | Só enquanto está no ecrã |
+
+Ao retomar, o texto reconstrói-se: a leitura, o temporizador e o relógio não têm texto; uma atividade guardada traz o texto da conta; o sumário e o TPC trazem o da aula (`?aula=`). Uma mensagem escrita no momento, ou uma atividade «só desta vez», **não se retoma com texto**: aparece «Escrever de novo» (mensagem) ou «Retomar sem o texto» (atividade com tempo).
+
+Limpezas no navegador:
+
+- ao abrir a página, a chave antiga `lapispro.classroom.v1:*` (que guardava tudo, com textos) apaga-se;
+- ao terminar a sessão (menu do utilizador), apaga-se a referência da atividade em curso de todas as pessoas desse separador;
+- «Esquecer este computador», nas preferências, apaga também a configuração do equipamento.
+
+`storage_scope` é um HMAC (`app.key`) do utilizador e da organização: sem a chave da aplicação não se reconstrói a partir do id e do ulid.
+
+### Dados no servidor
+
+- `classroom_settings`: `user_id` (único), `preferences` (JSON validado por uma lista fixa de chaves e valores, com enums para ambiente, som, atividade inicial e fecho do Marcador), `revision`.
+- `classroom_items`: `ulid`, `user_id`, `kind` (`phrase` | `activity` | `reading` | `closing`), `title` (≤ 120; numa frase guarda a categoria), `body` (≤ 4000), `duration_minutes`, `ambient`, `position`, `revision`.
+- **Por pessoa, não por organização**: não usam `BelongsToOrganization`; seguem o professor em todas as organizações. A política é «só o próprio» (`ClassroomItemPolicy`, 404 para qualquer outra pessoa).
+- Revisões: gravar com uma revisão antiga responde **409** com o estado atual (outra janela ou outro computador gravou primeiro); a página fica com o do servidor e avisa.
+- `reading` e `closing` são únicos por pessoa; no máximo 200 frases e 50 atividades (a 201.ª frase e a 51.ª atividade são recusadas logo na página, sem tirar nada da lista).
+- Cada criação leva uma chave aleatória (`client_key`): se a resposta se perder e o pedido se repetir, o servidor atualiza o item já criado em vez de o duplicar. «Eliminar» um item cuja criação ficou sem resposta apaga-o também no servidor.
+- «Retomar» um sumário ou TPC volta a fazer a verificação de dados pessoais (o texto pode ter mudado na aula), também quando a página volta com a cortina posta.
+- Pedidos JSON no grupo `web` (CSRF). Uma sessão de suporte não lê nem grava estes textos (a página recebe a conta vazia; as gravações dão 403).
+- As gravações levam `X-Classroom-Scope`, um HMAC **só da pessoa**: se outra pessoa entrou entretanto no mesmo navegador, o servidor recusa (409). Mudar de organização noutro separador não o invalida.
+- As posições das frases e atividades ficam fixas (uma nova recebe a seguinte); apagar ou acrescentar não regrava as outras. As frases mostram-se por ordem crescente, as atividades a mais recente primeiro.
+- Respostas perdidas: repetir uma criação com a mesma `client_key` aplica o conteúdo mais recente; um 409 que devolve o que a própria página enviou (a resposta perdeu-se) não é conflito — aprende-se a revisão e grava-se o mais recente.
+- **Encerramento de conta**: `AnonymiseClosedAccount` apaga as duas tabelas da pessoa ([account-closure.md](account-closure.md)).
+- **Cópias da organização**: não entram (como os restantes dados de `users`); `schema_version` não muda.
+
+### Sem ligação
+
+Abrir a página precisa de Internet, como o resto da aplicação. Depois de aberta, a aula corre sem pedidos: o temporizador e a projeção não falam com o servidor. Cada alteração às preferências ou aos textos é um pedido, numa fila em memória, um de cada vez. Sem ligação, o pedido fica na fila e volta a tentar-se quando a ligação volta; uma sessão expirada não se repete e o professor é avisado de que tem de repetir a alteração. Nada fica guardado no navegador à espera.
+
+## Verificação manual (ambiente de ensaio, dados fictícios)
+
+1. `CLASSROOM_ENABLED=true` só no `.env` desse ambiente; `php artisan migrate`.
+2. Abrir uma aula e «Sala de Aula». Confirmar que o ecrã de escolha não mostra o nome nem o email do docente.
+3. Guardar uma atividade; recarregar: a lista vem fechada e, ao abrir, a atividade está lá (veio da conta).
+4. Nas ferramentas do navegador (Application → Storage): só `lapispro.classroom.device.v2` no `localStorage` (sem texto) e, durante uma atividade, `lapispro.classroom.run.v2:*` no `sessionStorage` (sem texto).
+5. Mostrar uma mensagem e recarregar: aparece «Por privacidade, o texto não ficou guardado».
+6. Iniciar a leitura, pôr a cortina (B) e recarregar: volta tapado.
+7. Terminar a sessão: o `sessionStorage` fica sem chaves da Sala de Aula. Entrar com outra conta: não vê nada da primeira.
+8. «Voltar à aula», «Sair da Sala de Aula» e o Retroceder do navegador (também com o palco aberto): aparece o ecrã neutro; «Ficar» volta à Sala, «Continuar» segue.
+9. Repetir 2–8 a 390 px de largura.
+10. Desligar a flag: `GET sala-de-aula` dá 404, as gravações (`PUT sala-de-aula/preferencias`, `POST`/`PUT`/`DELETE sala-de-aula/itens…`) dão 404 e o botão desaparece da aula. (Um `GET sala-de-aula/itens` dá 405 com a flag ligada ou desligada: essa rota só existe para gravar.)

@@ -6,6 +6,7 @@ use App\Models\AuditEvent;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\DomainAppreciationDecision;
+use App\Models\ScaleLevel;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
@@ -420,7 +421,7 @@ class ClassSynopsisExportTest extends TestCase
 
                 $rgb = $cell->getStyle()->getFill()->getStartColor()->getRGB();
 
-                if (in_array($rgb, ['D1FAE5', 'DBEAFE', 'FEF3C7', 'FEE2E2'], true)) {
+                if (in_array($rgb, ['D1FAE5', 'DBEAFE', 'FEF3C7'], true)) {
                     $tinted[$value] = $rgb;
                 }
             }
@@ -437,6 +438,37 @@ class ClassSynopsisExportTest extends TestCase
         $configuration = $this->textOf($this->open($this->download())->getSheetByName('Configuração'));
         $this->assertStringContainsString('Cor da apreciação', $configuration);
         $this->assertStringContainsString('nunca é a única informação', $configuration);
+    }
+
+    #[Test]
+    public function a_negative_level_is_never_painted_red(): void
+    {
+        // D6 (DT-14). Todos os níveis passam a negativos: qualquer tinta de
+        // nível que sobrasse seria a de um negativo.
+        ScaleLevel::query()->update(['is_negative' => true]);
+
+        $spreadsheet = $this->open($this->download());
+        $sheet = $spreadsheet->getSheetByName('Quadro Síntese');
+        $this->assertNotNull($this->rowOf($sheet, 'Carolina Nunes'));
+
+        $painted = [];
+
+        foreach ($sheet->getRowIterator() as $sheetRow) {
+            foreach ($sheetRow->getCellIterator() as $cell) {
+                $rgb = $cell->getStyle()->getFill()->getStartColor()->getRGB();
+
+                if (in_array($rgb, ['FEE2E2', 'D1FAE5', 'DBEAFE', 'FEF3C7'], true)) {
+                    $painted[$cell->getCoordinate()] = $rgb;
+                }
+            }
+        }
+
+        $this->assertSame([], $painted);
+
+        $configuration = $this->textOf($spreadsheet->getSheetByName('Configuração'));
+        $this->assertStringContainsString('Nível negativo', $configuration);
+        $this->assertStringContainsString('um nível negativo não tem cor', $configuration);
+        $this->assertStringNotContainsString('vermelho', $configuration);
     }
 
     #[Test]

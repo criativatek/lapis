@@ -36,8 +36,9 @@ const gaps = computed(() => gapSentence(props.reading.trend));
             <template v-for="(value, index) in reading.values" :key="index">
                 <span v-if="index > 0" class="mx-1 text-muted-foreground" aria-hidden="true">→</span>
                 <span
-                    :class="reading.negative[index] === true ? 'font-medium text-rose-700 dark:text-rose-400' : ''"
-                    :title="points[index]?.label"
+                    :class="reading.negative[index] === true ? 'font-medium' : ''"
+                    :title="reading.negative[index] === true && points[index]?.label ? `${points[index]?.label} · abaixo do nível positivo` : points[index]?.label"
+                    :data-negative="reading.negative[index] === true ? 'true' : undefined"
                 >{{ percent(value) }}</span>
             </template>
         </p>

@@ -121,7 +121,7 @@ class FinalDomainDecisionTest extends TestCase
     {
         $reading = $this->reading();
 
-        $this->assertSame('90.0000000000', $reading['normalized_value']);
+        $this->assertSame('90.000000', $reading['normalized_value']);
         $this->assertSame('5', $reading['level']['code']);
         $this->assertNull($reading['decision'], 'Não devia existir decisão nenhuma antes de o professor se pronunciar.');
 
@@ -145,7 +145,7 @@ class FinalDomainDecisionTest extends TestCase
         $this->assertSame('Suficiente', $reading['decision']['final']['label']);
 
         // …E NADA MAIS SE MOVE. A média é a mesma, a proposta é a mesma.
-        $this->assertSame('90.0000000000', $reading['normalized_value']);
+        $this->assertSame('90.000000', $reading['normalized_value']);
         $this->assertSame('5', $reading['level']['code']);
 
         // As parcelas de que a média é feita também não se mexem.
@@ -193,7 +193,7 @@ class FinalDomainDecisionTest extends TestCase
         $this->assertSame(1, $this->asTenant(fn (): int => DomainAppreciationDecision::count()));
 
         // E a média continua onde estava, seja qual for a decisão.
-        $this->assertSame('90.0000000000', $this->reading()['normalized_value']);
+        $this->assertSame('90.000000', $this->reading()['normalized_value']);
     }
 
     // -------------------------------------------------------- 8: limpar

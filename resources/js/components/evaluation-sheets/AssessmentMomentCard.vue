@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
+import { TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AnnulMomentDialog from '@/components/evaluation-sheets/AnnulMomentDialog.vue';
 import EvaluationSheetEntryLinks from '@/components/evaluation-sheets/EvaluationSheetEntryLinks.vue';
@@ -140,7 +141,7 @@ function submit(): void {
                     </span>
                     <span
                         v-if="valid.is_legacy"
-                        class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
+                        class="rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                         data-testid="moment-legacy-badge"
                     >
                         Histórico anterior à consolidação
@@ -195,10 +196,10 @@ function submit(): void {
                 </p>
                 <p
                     v-if="criteriaText(valid)"
-                    class="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900"
+                    class="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     data-testid="moment-criteria"
                 >
-                    {{ criteriaText(valid) }}
+                    <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ criteriaText(valid) }}
                 </p>
                 <p
                     v-if="annulled"
@@ -252,7 +253,7 @@ function submit(): void {
                     <span v-if="!reading.has_custom_interval" class="ml-2 text-xs text-muted-foreground">
                         {{ reading.scope === 'period' ? 'Só o período' : 'O ano até esta data' }}
                     </span>
-                    <span v-if="reading.warning_count > 0" class="ml-2 text-xs text-amber-800">
+                    <span v-if="reading.warning_count > 0" class="ml-2 text-xs text-sky-800 dark:text-sky-300">
                         {{ reading.warning_count }} {{ reading.warning_count === 1 ? 'aviso' : 'avisos' }}
                     </span>
                 </div>
@@ -308,7 +309,7 @@ function submit(): void {
                         </span>
                         <span
                             v-if="version.is_legacy"
-                            class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
+                            class="rounded-full border border-sky-300 bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                             data-testid="version-legacy-badge"
                         >
                             Histórico anterior à consolidação
@@ -351,7 +352,9 @@ function submit(): void {
                     <p v-if="version.rectification_reason" class="mt-1 text-xs text-muted-foreground">
                         Motivo da retificação: <span class="text-foreground">{{ version.rectification_reason }}</span>
                     </p>
-                    <p v-if="criteriaText(version)" class="mt-1 text-xs text-amber-900">{{ criteriaText(version) }}</p>
+                    <p v-if="criteriaText(version)" class="mt-1 text-xs text-sky-900 dark:text-sky-200" data-testid="version-criteria">
+                        <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ criteriaText(version) }}
+                    </p>
                 </li>
             </ul>
         </div>

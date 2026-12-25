@@ -30,9 +30,9 @@ function options(overrides: Partial<NotebookFormOptions> = {}): NotebookFormOpti
             { value: 'difficulty', label: 'Dificuldade' },
         ],
         scopes: [
-            { value: 'private', label: 'Só eu', description: 'Só tu lês este registo.' },
-            { value: 'accompaniment', label: 'Equipa de acompanhamento', description: 'Tu e quem acompanha hoje o aluno.' },
-            { value: 'student_teachers', label: 'Professores do aluno', description: 'Tu, os professores das turmas atuais do aluno e quem o acompanha hoje.' },
+            { value: 'private', label: 'Só eu', description: 'Só fica visível para si.' },
+            { value: 'accompaniment', label: 'Equipa de acompanhamento', description: 'Para si e para quem acompanha hoje o aluno.' },
+            { value: 'student_teachers', label: 'Professores do aluno', description: 'Para si, para os professores das turmas atuais do aluno e para quem o acompanha hoje.' },
         ],
         contexts: [
             { value: 'class:turma-1', label: '7.º A · Português' },
@@ -56,7 +56,7 @@ function entry(overrides: Partial<NotebookEntry> = {}): NotebookEntry {
         context_label: 'Acompanhamento · Apoio direto',
         scope: 'accompaniment',
         scope_label: 'Equipa de acompanhamento',
-        author: 'Você',
+        author: 'Docente Fictício',
         is_own: true,
         edited: false,
         can_edit: false,

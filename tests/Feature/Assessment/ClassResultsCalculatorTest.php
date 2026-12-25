@@ -90,10 +90,11 @@ class ClassResultsCalculatorTest extends TestCase
 
             // Carolina, over the whole year's raw elements — NOT the mean of her
             // two period results. Mean would be (91.302083 + 87.5)/2 = 89.401041;
-            // reprocessing the elements gives 89.726562, weighted by how many
-            // elements each domain actually has (§6.3, Q4).
+            // reprocessing the elements gives 89.726563, weighted by how many
+            // elements each domain actually has (§6.3, Q4). (D-3: rounded to six
+            // decimals; the truncating engine gave 89.726562.)
             $carolinaAccumulated = $accumulated['Carolina Nunes']['outcome'];
-            $this->assertSame('89.726562', $carolinaAccumulated->normalizedValue);
+            $this->assertSame('89.726563', $carolinaAccumulated->normalizedValue);
             $this->assertSame('90', $carolinaAccumulated->proposedValue);
             $this->assertNotSame(
                 $periodP1['Carolina Nunes']['outcome']->normalizedValue,
@@ -105,13 +106,14 @@ class ClassResultsCalculatorTest extends TestCase
             );
 
             // The literal "not average of averages": Eva's period means average to
-            // 66.302083, but her accumulated is 65.713140 — the earliest marks do
+            // 66.302083, but her accumulated is 65.713141 — the earliest marks do
             // not get the disproportionate weight an average would give them.
             $evaP1 = $periodP1['Eva Salgado']['outcome']->normalizedValue;
             $evaP2 = $periodP2['Eva Salgado']['outcome']->normalizedValue;
             $evaAccumulated = $accumulated['Eva Salgado']['outcome']->normalizedValue;
             $meanOfPeriods = bcdiv(bcadd((string) $evaP1, (string) $evaP2, 6), '2', 6);
-            $this->assertSame('65.713140', $evaAccumulated);
+            // D-3: rounded to six decimals (the truncating engine gave 65.713140).
+            $this->assertSame('65.713141', $evaAccumulated);
             $this->assertNotSame($meanOfPeriods, $evaAccumulated);
 
             // Filipe joined 03/11, after the first test: only the second-period

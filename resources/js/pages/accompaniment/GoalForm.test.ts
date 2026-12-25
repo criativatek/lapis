@@ -33,7 +33,7 @@ function props(overrides: Partial<Props> = {}): Props {
             { text: 'Organizar o material de trabalho.', source: 'Biblioteca da organização' },
         ],
         suggestionFilters: { area: null, q: '' },
-        responsibles: [{ id: 1, name: 'Você' }],
+        responsibles: [{ id: 1, name: 'Docente Fictício' }],
         defaults: { responsibles: [1], starts_on: '2026-10-15' },
         options: {
             areas: [
@@ -76,7 +76,7 @@ describe('accompaniment/GoalForm', () => {
     it('offers the library resources in the details and sends only their ulids', async () => {
         const goal = {
             ulid: 'goal-1', active: true, full: true, can_write: true, area: null, area_label: null, starts_on: '2026-09-20', due_on: null,
-            overdue: false, status: 'in_progress', status_label: 'Em curso', status_changed_on: null, shared: false, author: 'Você',
+            overdue: false, status: 'in_progress', status_label: 'Em curso', status_changed_on: null, shared: false, author: 'Docente Fictício',
             indicator: { type: 'narrative', label: 'Narrativa', unit: null, target: null, target_label: null }, observations_count: 0,
             description: 'Ler.', strategies: null, initial_situation: null, expected_outcome: null, monitoring_criteria: null,
             responsibles: [], responsible_ids: [], observations: [], reviews: [],
@@ -156,10 +156,10 @@ describe('accompaniment/GoalForm', () => {
         const goal = {
             ulid: 'goal-1', active: true, full: true, can_write: true, area: 'reading', area_label: 'Leitura',
             starts_on: '2026-09-20', due_on: '2026-12-01', overdue: false, status: 'in_progress', status_label: 'Em curso',
-            status_changed_on: null, shared: true, author: 'Você',
+            status_changed_on: null, shared: true, author: 'Docente Fictício',
             indicator: { type: 'frequency', label: 'Frequência', unit: 'vezes', target: '3', target_label: '3 vezes' },
             observations_count: 0, description: 'Ler.', strategies: 'Leitura a pares.', initial_situation: null,
-            expected_outcome: null, monitoring_criteria: null, responsibles: ['Você'], responsible_ids: [1], observations: [], reviews: [],
+            expected_outcome: null, monitoring_criteria: null, responsibles: ['Docente Fictício'], responsible_ids: [1], observations: [], reviews: [],
         } satisfies StudentGoal;
 
         const wrapper = mount(GoalForm, { props: props({ mode: 'edit', goal, suggestions: [], defaults: { responsibles: [1], starts_on: '2026-09-20' } }) });

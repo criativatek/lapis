@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -258,6 +259,26 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
     public function ownedOrganizations(): HasMany
     {
         return $this->hasMany(Organization::class, 'owner_id');
+    }
+
+    /**
+     * As preferências da Sala de Aula desta pessoa (opção C) — em todas as organizações.
+     *
+     * @return HasOne<ClassroomSetting, $this>
+     */
+    public function classroomSetting(): HasOne
+    {
+        return $this->hasOne(ClassroomSetting::class);
+    }
+
+    /**
+     * Os itens da Sala de Aula que esta pessoa escreveu (opção C) — em todas as organizações.
+     *
+     * @return HasMany<ClassroomItem, $this>
+     */
+    public function classroomItems(): HasMany
+    {
+        return $this->hasMany(ClassroomItem::class);
     }
 
     public function personalOrganization(): ?Organization

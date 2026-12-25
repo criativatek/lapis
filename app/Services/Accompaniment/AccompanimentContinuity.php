@@ -72,7 +72,7 @@ final class AccompanimentContinuity
 
         return [
             'previous' => $ended->values()->map(fn (Accompaniment $accompaniment): array => [
-                'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : ($accompaniment->professional->name ?? ''),
+                'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) $viewer->name : ($accompaniment->professional->name ?? ''),
                 'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->lastDay()?->toDateString(),
@@ -160,7 +160,7 @@ final class AccompanimentContinuity
                 'to_review' => $toReview,
                 'starts_on' => $goal->starts_on->toDateString(),
                 'ended_on' => $goal->accompaniment->lastDay()?->toDateString(),
-                'author' => $own ? (string) __('Você') : ($goal->author->name ?? ''),
+                'author' => $own ? (string) $viewer->name : ($goal->author->name ?? ''),
                 'last_observation' => $observation instanceof StudentGoalObservation ? $this->goals->observationForReading($goal, $observation, $viewer) : null,
                 'continued' => $continuation === null ? null : [
                     'ulid' => $continuation->ulid,
@@ -231,8 +231,8 @@ final class AccompanimentContinuity
                 'started_on' => $measure->started_on->toDateString(),
                 'expected_end_on' => $measure->expected_end_on?->toDateString(),
                 'strategy' => PedagogicalText::meaningful($measure->strategy_label),
-                'author' => (int) $measure->created_by === (int) $viewer->getKey() ? (string) __('Você') : ($measure->creator->name ?? ''),
-                'anchor_professional' => (int) $anchor->user_id === (int) $viewer->getKey() ? (string) __('Você') : ($anchor->professional->name ?? ''),
+                'author' => (int) $measure->created_by === (int) $viewer->getKey() ? (string) $viewer->name : ($measure->creator->name ?? ''),
+                'anchor_professional' => (int) $anchor->user_id === (int) $viewer->getKey() ? (string) $viewer->name : ($anchor->professional->name ?? ''),
                 'anchor_ended_on' => $anchor->lastDay()?->toDateString(),
                 'last_review' => $last instanceof InterventionReview ? $this->reviewRow($last, $viewer, transition: false) : null,
                 'transition_decision' => $decision instanceof InterventionReview ? $this->reviewRow($decision, $viewer, transition: true) : null,
@@ -297,7 +297,7 @@ final class AccompanimentContinuity
             'href' => route('accompaniment.syntheses.show', $report->ulid),
             'starts_on' => $report->starts_on?->toDateString(),
             'ends_on' => $report->ends_on?->toDateString(),
-            'author' => (int) $report->created_by === (int) $viewer->getKey() ? (string) __('Você') : ($report->author->name ?? ''),
+            'author' => (int) $report->created_by === (int) $viewer->getKey() ? (string) $viewer->name : ($report->author->name ?? ''),
             'finalized_on' => $report->finalized_at?->toDateString(),
         ];
     }
@@ -313,7 +313,7 @@ final class AccompanimentContinuity
             'adequacy_label' => $review->adequacy?->label(),
             'effectiveness_label' => $review->effectiveness?->label(),
             'decision_label' => $review->decision === null ? null : ($transition ? MeasureTransition::label($review->decision) : $review->decision->label()),
-            'reviewer' => (int) $review->reviewed_by === (int) $viewer->getKey() ? (string) __('Você') : ($review->reviewer->name ?? ''),
+            'reviewer' => (int) $review->reviewed_by === (int) $viewer->getKey() ? (string) $viewer->name : ($review->reviewer->name ?? ''),
         ];
     }
 

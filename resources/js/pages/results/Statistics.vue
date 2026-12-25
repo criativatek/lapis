@@ -1548,13 +1548,13 @@ const studentRows = computed(() => {
 
         <p
             v-if="printNotice"
-            class="rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden"
+            class="rounded-md border border-sky-300 bg-sky-50 px-4 py-2 text-sm text-sky-900 print:hidden dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
             data-test="print-notice"
         >
             {{ printNotice }}
         </p>
 
-        <p v-if="!schoolClass.has_profile" class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+        <p v-if="!schoolClass.has_profile" class="rounded-xl border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
             Esta turma não tem perfil de avaliação associado, por isso não há resultados a analisar.
         </p>
 
@@ -1580,7 +1580,7 @@ const studentRows = computed(() => {
             <!-- ========================================== «Dados até» (§3, §4) -->
             <div
                 class="flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 print:hidden"
-                :class="cutoff.is_open ? 'bg-muted/25' : 'border border-amber-300/70 bg-amber-50/70 dark:border-amber-900/60 dark:bg-amber-950/30'"
+                :class="cutoff.is_open ? 'bg-muted/25' : 'border border-sky-300 bg-sky-50 dark:border-sky-900 dark:bg-sky-950/40'"
             >
                 <label for="cutoff-date" class="text-sm text-muted-foreground">Dados até:</label>
                 <input
@@ -1594,7 +1594,7 @@ const studentRows = computed(() => {
                 <!-- The reader must never forget they are looking at a slice of
                      time. Said in words, beside a way out of it (§4). -->
                 <template v-if="!cutoff.is_open">
-                    <p class="text-sm font-medium text-amber-900 dark:text-amber-200" role="status">
+                    <p class="text-sm font-medium text-sky-900 dark:text-sky-200" role="status">
                         A visualizar dados até {{ cutoff.label }}
                     </p>
                     <button
@@ -1664,7 +1664,7 @@ const studentRows = computed(() => {
                             {{ interimForm.errors.name }}
                         </span>
                         <!-- Worth saying, never worth refusing (§6). -->
-                        <span v-else-if="duplicateName" class="mt-1 block text-xs text-amber-700 dark:text-amber-400">
+                        <span v-else-if="duplicateName" class="mt-1 block text-xs text-sky-800 dark:text-sky-300">
                             Já existe uma avaliação intercalar com este nome neste período. Pode continuar.
                         </span>
                     </label>
@@ -2435,7 +2435,7 @@ const studentRows = computed(() => {
                                             {{ student.class_number ?? '—' }}
                                         </span>
                                         <span class="truncate">{{ student.name }}</span>
-                                        <CircleAlert v-if="student.coverage_warning && student.weighted_average !== null" class="size-3 shrink-0 text-amber-500" />
+                                        <CircleAlert v-if="student.coverage_warning && student.weighted_average !== null" class="size-3 shrink-0 text-sky-700 dark:text-sky-400" />
                                         <!-- H3: discreto, mas presente — a classificação
                                              desta linha pode vir de um resultado externo,
                                              nunca desta disciplina. -->
@@ -2625,7 +2625,7 @@ const studentRows = computed(() => {
                         </div>
                     </div>
 
-                    <p v-if="selected.coverage_warning" class="mt-3 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+                    <p v-if="selected.coverage_warning" class="mt-3 flex items-start gap-2 rounded-xl border border-sky-300 bg-sky-50 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
                         <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
                         <span v-if="selected.weighted_average !== null">
                             O resultado deste período foi calculado com informação parcial.

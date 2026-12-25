@@ -2,6 +2,7 @@ import type { Component } from 'vue';
 import AdminLayout from '@/layouts/AdminLayout.vue';
 import AppLayout from '@/layouts/AppLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
+import ClassroomLayout from '@/layouts/ClassroomLayout.vue';
 import SettingsLayout from '@/layouts/settings/Layout.vue';
 
 /**
@@ -55,6 +56,11 @@ export function resolveLayout(name: string): Component | Component[] | null {
             return AuthLayout;
         case name.startsWith('admin/'):
             return AdminLayout;
+        // A Sala de Aula pode estar a ser projetada à turma: nada do que é só do
+        // professor (menu, faixas da conta e do suporte, toasts, «Reportar
+        // problema»). Ver resources/js/lib/projection.ts.
+        case name.startsWith('classroom/'):
+            return ClassroomLayout;
         case name.startsWith('settings/'):
             return [AppLayout, SettingsLayout];
         default:

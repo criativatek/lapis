@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment;
 
+use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
@@ -27,6 +28,13 @@ class CompleteCorrection
 {
     /** How many empty bonus cells the last assisted completion recorded as «no bonus», for the audit line. */
     public int $bonusCellsRecorded = 0;
+
+    /**
+     * How many «sem bónus atribuído» cells the last reopen left as they were
+     * because the student no longer accepts marks on this element (T5) — for
+     * the message and the audit line.
+     */
+    public int $bonusCellsKeptForFormerStudents = 0;
 
     public function __construct(
         protected InstrumentCompleteness $completeness,
@@ -116,6 +124,8 @@ class CompleteCorrection
             throw CorrectionWorkflowException::notCompleted($instrument->status->label());
         }
 
+        $this->bonusCellsKeptForFormerStudents = 0;
+
         return DB::transaction(function () use ($instrument, $teacher): Instrument {
             $instrument->update([
                 'status' => InstrumentStatus::InCorrection,
@@ -173,6 +183,15 @@ class CompleteCorrection
      * Reopening gives the decision back: only the cells still carrying the
      * marker, still «avaliado» and still 0 return to «por avaliar». A cell the
      * teacher has since edited lost the marker and stays as they left it.
+     *
+     * T5 — a student who has since left the class without an exit date (or
+     * whose exit date does not prove the element predates it) no longer accepts
+     * marks on this element, and RecordScores refuses ANY write for them —
+     * reopening used to fail whole with a 500. Their cell is left exactly as it
+     * is, «sem bónus atribuído» (a 0 in a bonus question, which adds nothing):
+     * it preserves the record, writes nothing the former-student guard forbids,
+     * and the reopening goes ahead for the rest of the class. The count is
+     * reported so the teacher is told, never silently.
      */
     protected function undoNoBonus(Instrument $instrument, User $teacher): void
     {
@@ -182,6 +201,17 @@ class CompleteCorrection
             ->where('result_state', ResultState::Assessed->value)
             ->where('points_earned', 0)
             ->get(['enrollment_id', 'instrument_item_id', 'lock_version']);
+
+        $refusing = Enrollment::refusingScoresAppliedOn(
+            $marked->pluck('enrollment_id')->map(intval(...))->all(),
+            $instrument->applied_on,
+        )->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey())->all();
+
+        if ($refusing !== []) {
+            $isRefusing = fn (StudentItemScore $score): bool => in_array((int) $score->enrollment_id, $refusing, true);
+            $this->bonusCellsKeptForFormerStudents = $marked->filter($isRefusing)->count();
+            $marked = $marked->reject($isRefusing)->values();
+        }
 
         if ($marked->isEmpty()) {
             return;

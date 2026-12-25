@@ -34,6 +34,6 @@ withDefaults(
                 </Link>
             </li>
         </ul>
-        <p class="text-xs text-muted-foreground">Só você vê esta ligação; quem recebe lê apenas o que escreveu no pedido.</p>
+        <p class="text-xs text-muted-foreground">Esta ligação só fica visível para si; quem recebe lê apenas o que está escrito no pedido.</p>
     </section>
 </template>

@@ -9,6 +9,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { isDemoPath } from '@/lib/demoPath';
 import { navIcon } from '@/lib/navIcons';
 import type { SharedNavSection } from '@/types';
 
@@ -45,6 +46,11 @@ const page = usePage();
  * once, next to the entry itself (§36).
  */
 function isActive(item: SharedNavItem): boolean {
+    // Na turma de demonstração nenhuma entrada real fica ativa (dados fictícios, não uma área real).
+    if (isDemoPath(currentUrl.value)) {
+        return false;
+    }
+
     if (item.href && item.href.includes('?')) {
         // Uma vista do mesmo painel (`/superior?vista=anos`): é a atual com os MESMOS parâmetros,
         // seja qual for a ordem — ou numa página que a entrada declara em `match` (uma UC).

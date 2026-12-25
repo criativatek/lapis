@@ -246,3 +246,34 @@ describe('results/Show — vazio com o passo seguinte', () => {
         expect(wrapper.get('[data-test="class-reading-empty"] a').attributes('href')).toBe('/classes/cls-1');
     });
 });
+
+describe('results/Show — quem faltou a tudo (D-6)', () => {
+    it('diz «Faltou · 0,0%» na Média Ponderada e nos domínios, sem mudar o número', async () => {
+        const wrapper = mountWith(null as never);
+        const [row] = wrapper.props('rows') as Array<Record<string, unknown>>;
+
+        await wrapper.setProps({
+            domains: [{ id: 7, name: 'Leitura' }],
+            rows: [
+                {
+                    ...row,
+                    overall: '0.000000',
+                    full_absence: 'absent',
+                    domains: [{ domain_id: 7, value: '0.000000', full_absence: 'absent', warning: false, coverage: { absences: [], no_elements: false, excluded_domain_ids: [] }, evolution: null }],
+                },
+            ] as never,
+        });
+
+        const cells = wrapper.findAll('tbody td').map((cell) => cell.text());
+        expect(cells.filter((text) => text.includes('Faltou · 0,0%'))).toHaveLength(2);
+    });
+
+    it('com as faltas excluídas, diz «Faltou» em vez de um traço mudo', async () => {
+        const wrapper = mountWith(null as never);
+        const [row] = wrapper.props('rows') as Array<Record<string, unknown>>;
+
+        await wrapper.setProps({ rows: [{ ...row, overall: null, has_value: false, full_absence: 'absent_justified' }] as never });
+
+        expect(wrapper.find('tbody').text()).toContain('Faltou');
+    });
+});

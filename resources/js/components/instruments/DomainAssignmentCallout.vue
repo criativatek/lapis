@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import StructureImpactDialog from '@/components/instruments/StructureImpactDialog.vue';
+import type { StructureImpact } from '@/components/instruments/StructureImpactDialog.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -23,6 +25,8 @@ import {
 export type DomainAssignment = {
     needed: boolean;
     can_assign: boolean;
+    /** Correção concluída ou elemento publicado: porque é que não se associa agora. */
+    locked_reason?: string | null;
     items_without_domain: number;
     groups: {
         ulid: string;
@@ -57,7 +61,14 @@ function openDialog(): void {
     open.value = true;
 }
 
-const form = useForm({ assignments: [] as { group: string; domain_id: number }[] });
+const form = useForm({ assignments: [] as { group: string; domain_id: number }[], impact_fingerprint: null as string | null });
+const page = usePage();
+
+// R7: numa grelha que já conta, dar um domínio às perguntas muda resultados.
+// O servidor devolve, sem guardar, quem e o que muda; confirmar reenvia a
+// mesma associação com a impressão digital desse impacto.
+const structureImpact = ref<StructureImpact | null>(null);
+const structureImpactOpen = ref(false);
 
 const complete = computed(() =>
     pendingGroups.value.every((group) => chosen.value[group.ulid] !== null && chosen.value[group.ulid] !== undefined),
@@ -67,17 +78,47 @@ function groupName(group: DomainAssignment['groups'][number], index: number): st
     return group.label?.trim() || `Grupo ${index + 1}`;
 }
 
+function post(): void {
+    form.post(props.postUrl, {
+        preserveScroll: true,
+        onSuccess: () => {
+            open.value = false;
+            structureImpact.value = null;
+            structureImpactOpen.value = false;
+        },
+        onError: () => {
+            const impact = (page.flash as { structureImpact?: StructureImpact } | undefined)?.structureImpact;
+
+            if (impact) {
+                open.value = false;
+                structureImpact.value = impact;
+                structureImpactOpen.value = true;
+
+                return;
+            }
+
+            // Recusado de outra forma (a correção foi concluída ou o elemento
+            // anulado entretanto): o impacto deixa de valer, e o motivo diz-se
+            // no passo de associar, onde o erro se lê.
+            structureImpact.value = null;
+            structureImpactOpen.value = false;
+            open.value = true;
+        },
+    });
+}
+
 function submit(): void {
     form.assignments = pendingGroups.value.map((group) => ({
         group: group.ulid,
         domain_id: chosen.value[group.ulid] as number,
     }));
-    form.post(props.postUrl, {
-        preserveScroll: true,
-        onSuccess: () => {
-            open.value = false;
-        },
-    });
+    form.impact_fingerprint = null;
+    post();
+}
+
+function confirmImpact(fingerprint: string): void {
+    form.impact_fingerprint = fingerprint;
+    post();
 }
 </script>
 
@@ -101,7 +142,10 @@ function submit(): void {
                 <p class="mt-1">
                     Sem domínio, as classificações não entram no cálculo: não há classificação
                     oficial, resultados por domínio nem acompanhamento da turma.
-                    <template v-if="assignment.can_assign">
+                    <template v-if="assignment.locked_reason">
+                        {{ assignment.locked_reason }}
+                    </template>
+                    <template v-else-if="assignment.can_assign">
                         Associe cada grupo a um domínio do perfil da turma — uma vez, sem voltar a
                         introduzir classificações.
                     </template>
@@ -112,7 +156,7 @@ function submit(): void {
             </div>
         </div>
         <Button
-            v-if="assignment.can_assign && canEdit"
+            v-if="assignment.can_assign && canEdit && !assignment.locked_reason"
             type="button"
             size="sm"
             data-testid="domain-assignment-open"
@@ -170,5 +214,12 @@ function submit(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <StructureImpactDialog
+            v-model:open="structureImpactOpen"
+            :impact="structureImpact"
+            :processing="form.processing"
+            @confirm="confirmImpact"
+        />
     </div>
 </template>

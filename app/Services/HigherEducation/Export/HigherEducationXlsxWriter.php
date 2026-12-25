@@ -393,7 +393,7 @@ class HigherEducationXlsxWriter
                 'Limiar global de aprovação: '.$rule((string) $regime['global_minimum']),
                 'Acréscimo de melhoria máximo: '.$rule((string) $regime['improvement_max']),
                 'Exame — mínimo: '.$rule((string) $regime['exam_minimum']).' em '.$rule((string) $regime['exam_max_score']),
-                'Portefólio — teto: '.$rule((string) $regime['portfolio_cap']),
+                'Máximo da carteira: '.$rule((string) $regime['portfolio_cap']),
             ];
 
             foreach ($components as $component) {

@@ -52,7 +52,7 @@ class SaveLessonAttendanceDraft
 
         if ($lockedLesson->attendanceRecorded()) {
             throw ValidationException::withMessages([
-                'absent' => __('A assiduidade desta aula já foi registada — usa a correção em vez do rascunho.'),
+                'absent' => __('A assiduidade desta aula já foi registada: a alteração faz-se pela correção, não pelo rascunho.'),
             ]);
         }
 

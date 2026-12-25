@@ -81,7 +81,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
             $carolina = $this->valueOf($proposed, 'Carolina Nunes');
 
             // (91.302083 + 87.5) / 2 — o mesmo número de sempre.
-            $this->assertSame('89.4010415000', $carolina);
+            $this->assertSame('89.401042', $carolina);
             $this->assertTrue(app(FormalProposalBasis::class)->isFromContinuous($class, $second));
             $this->assertTrue(app(FormalProposalBasis::class)->isFinalUnit($class, $second));
         });
@@ -114,7 +114,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
             $rows = $basis->forScope($class, $periods[1]);
             $outcome = $rows[0]['outcome'];
 
-            $this->assertSame('60.0000000000', $outcome->normalizedValue);
+            $this->assertSame('60.000000', $outcome->normalizedValue);
             $this->assertSame('continuous_assessment', $outcome->explanation['basis']);
             $this->assertTrue($basis->isFromContinuous($class, $periods[1]));
             $this->assertFalse($basis->isFinalUnit($class, $periods[1]));
@@ -145,7 +145,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
                 (int) $periods[2]->getKey() => [$this->enrollmentId($class) => '30'],
             ]);
 
-            $this->assertSame('50.0000000000', $rows[0]['outcome']->normalizedValue);
+            $this->assertSame('50.000000', $rows[0]['outcome']->normalizedValue);
             $this->assertSame($direct['students'][$this->enrollmentId($class)]['normalized_value'], $rows[0]['outcome']->normalizedValue);
             $this->assertTrue($basis->isFinalUnit($class, $periods[2]));
         });
@@ -165,7 +165,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
 
             $rows = $basis->forScope($class, $periods[1]);
 
-            $this->assertSame('60.0000000000', $rows[0]['outcome']->normalizedValue);
+            $this->assertSame('60.000000', $rows[0]['outcome']->normalizedValue);
             $this->assertSame([ClassificationScope::Period], array_unique($fake->scopesAsked, SORT_REGULAR));
             $this->assertNotContains($periods[2]->getKey(), $fake->periodsAsked, 'Uma unidade posterior não é lida.');
 
@@ -174,7 +174,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
 
             $weighted = $basis->forScope($class->fresh(), $periods[1]);
 
-            $this->assertSame('56.0000000000', $weighted[0]['outcome']->normalizedValue);
+            $this->assertSame('56.000000', $weighted[0]['outcome']->normalizedValue);
         });
     }
 
@@ -188,7 +188,7 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
             $outcome = $basis->forScope($class, $periods[1])[0]['outcome'];
 
             // A proposta é o resultado da própria unidade: nada de 20 (média com um zero).
-            $this->assertSame('40.0000000000', $outcome->normalizedValue);
+            $this->assertSame('40.000000', $outcome->normalizedValue);
             $this->assertSame(1, $outcome->explanation['continuous']['counted_units']);
         });
     }

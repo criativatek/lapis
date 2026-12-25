@@ -340,7 +340,7 @@ class StudentGoalController extends Controller
 
         foreach ($goal->responsibles as $responsible) {
             if (! in_array((int) $responsible->getKey(), $known, true)) {
-                $possible[] = ['id' => (int) $responsible->getKey(), 'name' => (int) $responsible->getKey() === (int) $viewer->getKey() ? (string) __('Você') : $responsible->name];
+                $possible[] = ['id' => (int) $responsible->getKey(), 'name' => (int) $responsible->getKey() === (int) $viewer->getKey() ? (string) $viewer->name : $responsible->name];
             }
         }
 

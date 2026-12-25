@@ -6,7 +6,9 @@ use App\Models\Domain;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
+use App\Models\InstrumentStatus;
 use App\Models\ItemDomainAllocation;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -30,7 +32,20 @@ use Illuminate\Validation\ValidationException;
  */
 class AssignGroupDomains
 {
-    public function __construct(protected InstrumentBuilder $builder) {}
+    /**
+     * What the last assign() changed in the calculation, for the audit line —
+     * the same shape as InstrumentBuilder::$lastChange. Null when nothing was
+     * allocated or the element is a draft.
+     *
+     * @var array{structure_before: array<string, mixed>, structure_after: array<string, mixed>, affected_enrollment_count: int, changed_result_count: int, impact_fingerprint: string|null}|null
+     */
+    public ?array $lastChange = null;
+
+    public function __construct(
+        protected InstrumentBuilder $builder,
+        protected InstrumentStructureLock $structureLock,
+        protected InstrumentChangeImpact $impact,
+    ) {}
 
     /**
      * What the grid needs to say about its missing domains, and what it can
@@ -39,6 +54,7 @@ class AssignGroupDomains
      * @return array{
      *     needed: bool,
      *     can_assign: bool,
+     *     locked_reason: string|null,
      *     items_without_domain: int,
      *     groups: list<array{ulid: string, label: string|null, items: int, items_without_domain: int, suggested_domain_id: int|null}>,
      *     domains: list<array{id: int, name: string}>
@@ -69,6 +85,8 @@ class AssignGroupDomains
         return [
             'needed' => $without > 0,
             'can_assign' => $domains !== [],
+            // R7: dar um domínio a uma questão muda resultados.
+            'locked_reason' => $without > 0 ? $this->structureLock->reason($instrument) : null,
             'items_without_domain' => $without,
             'groups' => $groups,
             'domains' => array_map(fn (Domain $domain): array => ['id' => (int) $domain->getKey(), 'name' => $domain->name], $domains),
@@ -82,11 +100,19 @@ class AssignGroupDomains
      *
      * @param  array<string, int>  $domainByGroupUlid  section ulid => domain id
      *
+     * R7: on an element that already counts, the allocation is measured like any
+     * other structural change (InstrumentChangeImpact::measured). With
+     * `$requireImpactConfirmation` (the grid), an allocation that changes any
+     * result is only kept when `$impactFingerprint` is the impact the teacher
+     * was shown.
+     *
      * @throws ValidationException when a section is not this grid's or a domain is not in the class's profile
+     * @throws InstrumentImpactConfirmationRequired
      */
-    public function assign(Instrument $instrument, array $domainByGroupUlid): int
+    public function assign(Instrument $instrument, array $domainByGroupUlid, bool $requireImpactConfirmation = false, ?string $impactFingerprint = null): int
     {
-        $instrument->loadMissing(['items.domainAllocations', 'groups', 'schoolClass.profileVersion']);
+        $this->lastChange = null;
+        $instrument->loadMissing(['schoolClass.profileVersion']);
 
         $allowed = $this->builder->domainsFor($instrument->schoolClass)->pluck('id')->map(intval(...))->all();
 
@@ -94,40 +120,72 @@ class AssignGroupDomains
             throw ValidationException::withMessages(['assignments' => 'Esta turma não tem um perfil de avaliação ativo — não há domínios a que associar as perguntas.']);
         }
 
-        $groupsByUlid = $instrument->groups->keyBy('ulid');
+        return DB::transaction(function () use ($instrument, $domainByGroupUlid, $allowed, $requireImpactConfirmation, $impactFingerprint): int {
+            // R7: como na edição, o estado, os grupos e as questões releem-se com
+            // o elemento bloqueado, e escreve-se na instância bloqueada.
+            $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
 
-        foreach ($domainByGroupUlid as $ulid => $domainId) {
-            if (! $groupsByUlid->has($ulid)) {
-                throw ValidationException::withMessages(['assignments' => 'O grupo selecionado não pertence a esta grelha de correção.']);
+            if ($current->status === InstrumentStatus::Cancelled) {
+                throw ValidationException::withMessages(['assignments' => 'Este elemento de avaliação está anulado — reverta a anulação antes de o editar ou lançar notas.']);
             }
 
-            if (! in_array($domainId, $allowed, true)) {
-                throw ValidationException::withMessages(['assignments' => 'O domínio selecionado não pertence ao perfil ativo da turma.']);
-            }
-        }
+            $current->load(['items.domainAllocations', 'groups']);
+            $groupsByUlid = $current->groups->keyBy('ulid');
 
-        return DB::transaction(function () use ($instrument, $domainByGroupUlid, $groupsByUlid): int {
-            $created = 0;
+            foreach ($domainByGroupUlid as $ulid => $domainId) {
+                if (! $groupsByUlid->has($ulid)) {
+                    throw ValidationException::withMessages(['assignments' => 'O grupo selecionado não pertence a esta grelha de correção.']);
+                }
+
+                if (! in_array($domainId, $allowed, true)) {
+                    throw ValidationException::withMessages(['assignments' => 'O domínio selecionado não pertence ao perfil ativo da turma.']);
+                }
+            }
+
+            /** @var list<array{item: InstrumentItem, domain_id: int}> $pending */
+            $pending = [];
 
             foreach ($domainByGroupUlid as $ulid => $domainId) {
                 /** @var InstrumentGroup $group */
                 $group = $groupsByUlid->get($ulid);
 
-                foreach ($instrument->items->where('instrument_group_id', $group->id) as $item) {
-                    if ($item->domainAllocations->isNotEmpty()) {
-                        continue;
+                foreach ($current->items->where('instrument_group_id', $group->id) as $item) {
+                    if ($item->domainAllocations->isEmpty()) {
+                        $pending[] = ['item' => $item, 'domain_id' => $domainId];
                     }
-
-                    ItemDomainAllocation::create([
-                        'instrument_item_id' => $item->getKey(),
-                        'domain_id' => $domainId,
-                        'allocation_percent' => '100',
-                    ]);
-                    $created++;
                 }
             }
 
-            return $created;
+            if ($pending === []) {
+                return 0;
+            }
+
+            $lockReason = $this->structureLock->reason($current);
+
+            if ($lockReason !== null) {
+                throw ValidationException::withMessages(['assignments' => $lockReason]);
+            }
+
+            $write = function () use ($pending): void {
+                foreach ($pending as $allocation) {
+                    ItemDomainAllocation::create([
+                        'instrument_item_id' => $allocation['item']->getKey(),
+                        'domain_id' => $allocation['domain_id'],
+                        'allocation_percent' => '100',
+                    ]);
+                }
+            };
+
+            // Dar um domínio a uma questão faz contar o que nela se lançou: o
+            // mesmo impacto, a mesma confirmação e o mesmo rastreio da edição
+            // (R7). Um rascunho não entra no cálculo.
+            if ($current->status === InstrumentStatus::Draft) {
+                $write();
+            } else {
+                $this->lastChange = $this->impact->measured($current, $write, $requireImpactConfirmation, $impactFingerprint);
+            }
+
+            return count($pending);
         });
     }
 

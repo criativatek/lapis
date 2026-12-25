@@ -700,7 +700,11 @@ class ImportCorrectionGrid
             throw CorrectionImportException::instrumentNotChosen();
         }
 
-        $instrument = Instrument::query()->whereKey($mapping->instrumentId)->first();
+        // Locked here, at the start of the import transaction: the cotações and
+        // the state read below and by RecordScores are the ones the import
+        // writes against — under REPEATABLE READ a plain read taken before
+        // RecordScores' own lock could be stale (R7, T7).
+        $instrument = Instrument::query()->whereKey($mapping->instrumentId)->lockForUpdate()->first();
 
         if ($instrument === null || $instrument->class_id !== $import->class_id) {
             throw CorrectionImportException::instrumentNotInClass();

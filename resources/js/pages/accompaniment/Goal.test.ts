@@ -29,18 +29,18 @@ function goal(overrides: Partial<StudentGoal> = {}): StudentGoal {
     return {
         ulid: 'goal-1', active: true, full: true, can_write: true, area: 'reading', area_label: 'Leitura',
         starts_on: '2026-09-20', due_on: '2026-12-01', overdue: false, status: 'in_progress', status_label: 'Em curso',
-        status_changed_on: null, shared: false, author: 'Você',
+        status_changed_on: null, shared: false, author: 'Docente Fictício',
         indicator: { type: 'percentage', label: 'Percentagem', unit: null, target: '80', target_label: '80 %' },
         observations_count: 1, description: 'Ler instruções curtas.', strategies: null, initial_situation: 'Lê com apoio.',
-        expected_outcome: null, monitoring_criteria: null, responsibles: ['Você'], responsible_ids: [1],
+        expected_outcome: null, monitoring_criteria: null, responsibles: ['Docente Fictício'], responsible_ids: [1],
         observations: [
             {
                 ulid: 'obs-1', observed_on: '2026-10-10', value: '75', value_label: '75 %', scale_level: null, scale_label: null,
                 autonomy_level: 'full_support', autonomy_label: 'Apoio total', performance: 'above_expected', performance_label: 'Acima do esperado',
-                note: null, author: 'Você', is_own: true, can_remove: true, session_on: null,
+                note: null, author: 'Docente Fictício', is_own: true, can_remove: true, session_on: null,
             },
         ],
-        reviews: [{ ulid: 'rev-1', reviewed_on: '2026-10-11', decision: 'keep', decision_label: 'Manter', grounds: 'Está a evoluir.', reviewer: 'Você' }],
+        reviews: [{ ulid: 'rev-1', reviewed_on: '2026-10-11', decision: 'keep', decision_label: 'Manter', grounds: 'Está a evoluir.', reviewer: 'Docente Fictício' }],
         ...overrides,
     };
 }

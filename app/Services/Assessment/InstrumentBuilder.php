@@ -7,8 +7,11 @@ use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
+use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use App\Support\Assessment\InstrumentValidationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -22,6 +25,20 @@ use Illuminate\Support\Facades\DB;
  */
 class InstrumentBuilder
 {
+    /**
+     * What the last update() changed in the calculation, for the audit line
+     * (T4): the structure before and after and how many students saw a result
+     * change. Null when nothing that counts changed.
+     *
+     * @var array{structure_before: array<string, mixed>, structure_after: array<string, mixed>, affected_enrollment_count: int, changed_result_count: int, impact_fingerprint: string|null}|null
+     */
+    public ?array $lastChange = null;
+
+    public function __construct(
+        protected InstrumentStructureLock $structureLock,
+        protected InstrumentChangeImpact $impact,
+    ) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      * @param  list<array{code: string, label?: ?string, points_possible: ?float, domains?: list<array{domain_id: int, allocation_percent: float}>, is_bonus?: bool}>  $items
@@ -73,39 +90,208 @@ class InstrumentBuilder
      * is updated in place (its id, and any scores against it, survive). An item
      * is only ever removed when the client stops sending its `ulid` back, and
      * only when it has no score recorded — otherwise the whole update is
-     * rejected before anything is written. Lowering a scored item's
-     * points_possible below its highest recorded points_earned, or clearing it,
-     * is rejected the same way. These rejection checks run BEFORE the transaction starts, so a
-     * rejected update never partially applies.
+     * rejected. Lowering a scored item's points_possible below its highest
+     * recorded points_earned, or clearing it, is rejected the same way (D3, por
+     * decidir: a conversão proporcional; até lá recusa-se e diz-se a questão).
+     *
+     * Every check that reads scores or the state runs INSIDE the transaction,
+     * after the instrument row is locked (T7): RecordScores and «Concluir» lock
+     * the same row, so no score can land, and no correction can be closed,
+     * between the check and the write. A rejected update rolls back whole.
+     *
+     * R7 — when the edit changes what enters the calculation and the element
+     * already has results, the impact is computed in this same transaction,
+     * student by student (InstrumentChangeImpact). With
+     * `$requireImpactConfirmation` (the edit screen), an impact that changes any
+     * result is only applied when `$impactFingerprint` is the one the teacher
+     * was shown; otherwise InstrumentImpactConfirmationRequired is thrown and
+     * the transaction undoes everything — that refused pass IS the preview.
+     * Internal callers (tests, tooling) keep the old behaviour; the lock on a
+     * completed, published or archived element applies to every caller.
      *
      * @param  array<string, mixed>  $attributes
      * @param  list<array{ulid?: ?string, code: string, label?: ?string, points_possible: ?float, is_bonus?: bool, domains?: list<array{domain_id: int, allocation_percent: float}>}>  $items
      * @param  list<array<string, mixed>>  $groups
+     *
+     * @throws InstrumentValidationException
+     * @throws InstrumentImpactConfirmationRequired
      */
-    public function update(Instrument $instrument, array $attributes, array $items, array $groups = []): Instrument
-    {
+    public function update(
+        Instrument $instrument,
+        array $attributes,
+        array $items,
+        array $groups = [],
+        bool $requireImpactConfirmation = false,
+        ?string $impactFingerprint = null,
+    ): Instrument {
         $this->guard($attributes, $items, $groups);
 
-        $attributes = $this->applyDiagnosticDefault($attributes, $instrument);
+        $this->lastChange = null;
 
-        $existingItems = $instrument->items()->get()->keyBy('ulid');
+        return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $requireImpactConfirmation, $impactFingerprint): Instrument {
+            // R7: o estado relê-se com o elemento bloqueado, que é o que
+            // «Concluir» e o lançamento de notas também bloqueiam — outro
+            // separador pode ter concluído, lançado ou anulado entretanto. Tudo
+            // o que se segue lê e escreve a instância bloqueada (P6).
+            $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($current->status === InstrumentStatus::Cancelled) {
+                throw InstrumentValidationException::cancelled();
+            }
+
+            $attributes = $this->applyStatusTransition($this->applyDiagnosticDefault($attributes, $current), $current);
+            $lockReason = $this->structureLock->reason($current);
+            $changesStructure = $this->changesStructure($current, $attributes, $items);
+
+            if ($lockReason !== null && $changesStructure) {
+                throw InstrumentValidationException::structureLocked($lockReason);
+            }
+
+            $existingItems = $current->items()->get()->keyBy('ulid');
+            $this->guardScoredItems($existingItems, $items);
+
+            $submittedUlids = collect($items)->pluck('ulid')->filter()->all();
+            $toRemove = $existingItems->reject(
+                fn (InstrumentItem $item) => in_array($item->ulid, $submittedUlids, true),
+            );
+
+            // Sem mudança no que entra no cálculo (fechado ou não): as colunas e
+            // as alocações que contam nem sequer se reescrevem. O formulário
+            // converte percentagens em pontos e de volta, e um arredondamento
+            // na ida e volta não pode mexer num resultado.
+            $keepWeights = ! $changesStructure;
+
+            if ($keepWeights) {
+                unset($attributes['total_points'], $attributes['allow_bonus']);
+            }
+
+            $write = function () use ($current, $attributes, $items, $groups, $toRemove, $existingItems, $keepWeights): void {
+                $current->update($attributes);
+
+                // Items leave before groups are reconciled, so a group emptied in
+                // this same edit can be removed rather than reported as occupied.
+                foreach ($toRemove as $item) {
+                    $item->delete();
+                }
+
+                $groupsByIndex = $this->syncGroups($current, $groups);
+
+                // Two kept/edited items can swap codes in the same update (A -> B,
+                // B -> A). MySQL has no deferred unique constraints, so writing
+                // either one's real final code straight away can collide with the
+                // other's still-current code. Every kept/edited item is first
+                // parked under a code derived from its own (always-unique) id
+                // before any of them receives its real final code — that way no
+                // intermediate state can ever collide with the unique constraint
+                // on (instrument_id, code).
+                foreach ($items as $itemData) {
+                    if (! isset($itemData['ulid'])) {
+                        continue;
+                    }
+
+                    $existing = $existingItems->get($itemData['ulid']);
+
+                    if ($existing !== null) {
+                        $existing->update(['code' => '__tmp_'.$existing->id]);
+                    }
+                }
+
+                foreach ($items as $index => $itemData) {
+                    $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
+
+                    if ($existing !== null) {
+                        $itemAttributes = $this->itemAttributes($itemData);
+
+                        if ($keepWeights) {
+                            unset($itemAttributes['points_possible'], $itemAttributes['is_bonus'], $itemAttributes['scoring_mode']);
+                        }
+
+                        $existing->update([
+                            ...$itemAttributes,
+                            'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
+                            'sequence' => $index + 1,
+                        ]);
+
+                        if (! $keepWeights) {
+                            $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
+                            $this->syncAllocations($existing, $itemData['domains'] ?? []);
+                        }
+                    } else {
+                        $created = $current->items()->create([
+                            ...$this->itemAttributes($itemData),
+                            'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
+                            'sequence' => $index + 1,
+                        ]);
+                        $this->syncAllocations($created, $itemData['domains'] ?? []);
+                    }
+                }
+            };
+
+            // Um rascunho não entra no cálculo: não há antes nem depois a
+            // medir. De resto, uma mudança no que conta mede-se (e, pedida a
+            // confirmação, só fica se for a do impacto mostrado).
+            if ($changesStructure && $current->status !== InstrumentStatus::Draft) {
+                $this->lastChange = $this->impact->measured($current, $write, $requireImpactConfirmation, $impactFingerprint);
+            } else {
+                $write();
+            }
+
+            // Quem chamou guarda a sua referência: fica em dia com o que se escreveu.
+            $instrument->refresh();
+
+            return $current->refresh();
+        });
+    }
+
+    /**
+     * N1 — a edição só faz uma transição de estado: rascunho → preparado
+     * (InstrumentController::attributesForSubmission). O estado que o pedido
+     * calculou foi lido ANTES do bloqueio e pode estar obsoleto: um «Concluir»
+     * ou uma publicação feitos entretanto não se desfazem por se ter mudado o
+     * título. Por isso, fora de um rascunho, o estado nunca se escreve aqui; num
+     * rascunho, só fica (ou passa a preparado).
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function applyStatusTransition(array $attributes, Instrument $current): array
+    {
+        if (! array_key_exists('status', $attributes)) {
+            return $attributes;
+        }
+
+        $requested = $attributes['status'] instanceof InstrumentStatus
+            ? $attributes['status']
+            : InstrumentStatus::tryFrom((string) $attributes['status']);
+
+        if ($current->status !== InstrumentStatus::Draft
+            || ! in_array($requested, [InstrumentStatus::Draft, InstrumentStatus::Prepared], true)) {
+            unset($attributes['status']);
+        }
+
+        return $attributes;
+    }
+
+    /**
+     * A scored question is never removed, never left without a cotação and
+     * never given one below the highest mark already recorded. Read under the
+     * instrument lock (T7).
+     *
+     * @param  Collection<string, InstrumentItem>  $existingItems
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function guardScoredItems(Collection $existingItems, array $items): void
+    {
         $submittedUlids = collect($items)->pluck('ulid')->filter()->all();
-        $toRemove = $existingItems->reject(
-            fn (InstrumentItem $item) => in_array($item->ulid, $submittedUlids, true),
-        );
 
-        foreach ($toRemove as $item) {
-            if ($item->scores()->exists()) {
+        foreach ($existingItems as $item) {
+            if (! in_array($item->ulid, $submittedUlids, true) && $item->scores()->exists()) {
                 throw InstrumentValidationException::cannotRemoveScoredItem($item->code);
             }
         }
 
         foreach ($items as $itemData) {
-            if (! isset($itemData['ulid'])) {
-                continue;
-            }
-
-            $existing = $existingItems->get($itemData['ulid']);
+            $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
 
             if ($existing === null) {
                 continue;
@@ -118,6 +304,8 @@ class InstrumentBuilder
                 throw InstrumentValidationException::pointsPossibleRequiredForScoredItem($existing->code);
             }
 
+            // D3 (por decidir): a conversão proporcional quando a nova cotação
+            // fica abaixo dos pontos dados. Até lá recusa-se, dizendo a questão.
             if ($highestScore !== null && (float) $itemData['points_possible'] < (float) $highestScore) {
                 throw InstrumentValidationException::pointsPossibleBelowExistingScore(
                     $existing->code,
@@ -125,61 +313,132 @@ class InstrumentBuilder
                 );
             }
         }
+    }
 
-        return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $toRemove, $existingItems): Instrument {
-            $instrument->update($attributes);
+    /**
+     * Se o que se submeteu muda o que entra no cálculo: a cotação total, o
+     * bónus, as questões (acrescentadas ou retiradas) e, em cada uma, a
+     * cotação, o bónus, o modo e os domínios — e, no próprio elemento, se conta
+     * para a classificação, a finalidade, o período e a data (T1: a data decide
+     * a que alunos o elemento se aplica e o período em que pauta entra).
+     * Títulos, códigos, conteúdos, critérios de correção, tipo, grupos e ordem
+     * não contam.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function changesStructure(Instrument $instrument, array $attributes, array $items): bool
+    {
+        if (array_key_exists('total_points', $attributes)
+            && $this->decimal($attributes['total_points']) !== $this->decimal($instrument->total_points)) {
+            return true;
+        }
 
-            // Items leave before groups are reconciled, so a group emptied in
-            // this same edit can be removed rather than reported as occupied.
-            foreach ($toRemove as $item) {
-                $item->delete();
+        if (array_key_exists('allow_bonus', $attributes) && (bool) $attributes['allow_bonus'] !== $instrument->allow_bonus) {
+            return true;
+        }
+
+        if ($this->changesPlacement($instrument, $attributes)) {
+            return true;
+        }
+
+        $existing = $instrument->items()->with('domainAllocations')->get()->keyBy('ulid');
+
+        if (count($items) !== $existing->count()) {
+            return true;
+        }
+
+        $seen = [];
+
+        foreach ($items as $itemData) {
+            $item = isset($itemData['ulid']) ? $existing->get($itemData['ulid']) : null;
+
+            if ($item === null || isset($seen[$item->getKey()])) {
+                return true;
             }
 
-            $groupsByIndex = $this->syncGroups($instrument, $groups);
+            $seen[$item->getKey()] = true;
 
-            // Two kept/edited items can swap codes in the same update (A -> B,
-            // B -> A). MySQL has no deferred unique constraints, so writing
-            // either one's real final code straight away can collide with the
-            // other's still-current code. Every kept/edited item is first
-            // parked under a code derived from its own (always-unique) id
-            // before any of them receives its real final code — that way no
-            // intermediate state can ever collide with the unique constraint
-            // on (instrument_id, code).
-            foreach ($items as $itemData) {
-                if (! isset($itemData['ulid'])) {
-                    continue;
-                }
+            if ($this->decimal($itemData['points_possible'] ?? null) !== $this->decimal($item->points_possible)
+                || (bool) ($itemData['is_bonus'] ?? false) !== (bool) $item->is_bonus
+                || (isset($itemData['scoring_mode']) && $itemData['scoring_mode'] !== $item->scoring_mode)
+                || $this->changesAllocations($item, $itemData['domains'] ?? [])) {
+                return true;
+            }
+        }
 
-                $existing = $existingItems->get($itemData['ulid']);
+        return false;
+    }
 
-                if ($existing !== null) {
-                    $existing->update(['code' => '__tmp_'.$existing->id]);
-                }
+    /**
+     * T1: se conta para a classificação (já com a regra do diagnóstico
+     * aplicada), a finalidade, o período e a data.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function changesPlacement(Instrument $instrument, array $attributes): bool
+    {
+        if (array_key_exists('counts_toward_classification', $attributes)
+            && (bool) $attributes['counts_toward_classification'] !== (bool) $instrument->counts_toward_classification) {
+            return true;
+        }
+
+        if (array_key_exists('purpose', $attributes) && ($attributes['purpose'] ?? null) !== $instrument->purpose) {
+            return true;
+        }
+
+        if (array_key_exists('academic_period_id', $attributes)
+            && (int) $attributes['academic_period_id'] !== (int) $instrument->academic_period_id) {
+            return true;
+        }
+
+        return array_key_exists('applied_on', $attributes)
+            && Carbon::parse((string) $attributes['applied_on'])->toDateString() !== $instrument->applied_on->toDateString();
+    }
+
+    /**
+     * Os mesmos domínios, na mesma repartição. A repartição compara-se como o
+     * formulário a escreve: em pontos, com duas casas (uma percentagem guardada
+     * como 33,3333 volta como 33,3).
+     *
+     * @param  list<array{domain_id: int, allocation_percent: float}>  $domains
+     */
+    protected function changesAllocations(InstrumentItem $item, array $domains): bool
+    {
+        $stored = $item->domainAllocations->mapWithKeys(
+            fn (ItemDomainAllocation $allocation): array => [(int) $allocation->domain_id => (float) $allocation->allocation_percent],
+        );
+
+        if (count($domains) !== $stored->count()) {
+            return true;
+        }
+
+        $points = (float) $item->points_possible;
+
+        foreach ($domains as $allocation) {
+            $current = $stored->get((int) $allocation['domain_id']);
+
+            if ($current === null) {
+                return true;
             }
 
-            foreach ($items as $index => $itemData) {
-                $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
+            $submitted = (float) $allocation['allocation_percent'];
 
-                if ($existing !== null) {
-                    $existing->update([
-                        ...$this->itemAttributes($itemData),
-                        'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
-                        'sequence' => $index + 1,
-                    ]);
-                    $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
-                    $this->syncAllocations($existing, $itemData['domains'] ?? []);
-                } else {
-                    $created = $instrument->items()->create([
-                        ...$this->itemAttributes($itemData),
-                        'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
-                        'sequence' => $index + 1,
-                    ]);
-                    $this->syncAllocations($created, $itemData['domains'] ?? []);
-                }
+            if (abs($submitted - $current) <= 0.0001) {
+                continue;
             }
 
-            return $instrument->refresh();
-        });
+            if ($points <= 0.0 || round($points * $submitted / 100, 2) !== round($points * $current / 100, 2)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function decimal(mixed $value): ?string
+    {
+        return $value === null || $value === '' ? null : number_format((float) $value, 4, '.', '');
     }
 
     /**

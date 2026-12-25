@@ -33,7 +33,7 @@ function row(overrides: Partial<GoalRow> = {}): GoalRow {
         shared: false,
         observations_count: 7,
         last_observed_on: '2026-10-10',
-        author: 'Você',
+        author: 'Docente Fictício',
         href: '/acompanhamento/objetivos/goal-1',
         ...overrides,
     };
