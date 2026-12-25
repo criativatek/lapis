@@ -9,14 +9,12 @@ use Tests\TestCase;
 
 /**
  * O bónus acima da cotação máxima, CHAMADO DIRETAMENTE AO DemoCalculator (o
- * motor real, em memória) — o pedido HTTP recusa este caso à entrada.
+ * motor real, em memória). O pedido HTTP aceita o mesmo caso, como a pauta real.
  *
- * Desde o motor 1.2 (0.334.6, DEC-RESP-20261224-C/D) o bónus só conta até à
- * margem do elemento no domínio. Este teste fixava o comportamento da v1.1
- * (Escrita a 103,030303 %, sem nível) e falhou, como previsto, quando o teto
- * entrou. A validação de entrada da demo
- * (`RecalculateDemoRequest::validateBonusCeiling`) continua a recusar o caso no
- * pedido HTTP; retirá-la fica por decidir.
+ * Desde o motor 1.2 (0.334.6) o bónus só conta até à margem do elemento no
+ * domínio, por aluno. Este teste fixava o comportamento da v1.1 (Escrita a
+ * 103,030303 %, sem nível) e falhou, como previsto, quando o teto entrou; com
+ * ele saiu a validação temporária de entrada da demonstração.
  *
  * O n.º 18 com todas as cotações no máximo e os 2 pontos de bónus no «Texto de
  * opinião»: a Escrita e o global ficam nos 100 %, com nível.

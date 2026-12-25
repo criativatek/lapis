@@ -226,9 +226,10 @@ métodos reais (`DemoCalculationFrame`).
 variações pelos serviços reais na SQLite em memória do gerador e compara, aluno
 a aluno e campo a campo, com o recálculo em memória (e com o pedido HTTP).
 
-**Limitação temporária da demonstração.** O pedido recusa uma alteração em que
-os pontos de um aluno num elemento, somados ao bónus, passem a cotação máxima
-do elemento (`RecalculateDemoRequest::validateBonusCeiling`). Hoje o motor
-deixa o bónus passar a cotação e um aluno com tudo certo fica acima de 100 % e
-sem nível (`DemoBonusAboveCeilingEngineBehaviourTest`). Quando o teto aprovado
-entrar no motor (lapis-31), esse teste falha de propósito e a validação sai.
+**Bónus (motor 1.2).** Como na pauta real (`RecordScores`), o pedido só limita
+cada item à sua cotação (o bónus ao seu próprio máximo). Um bónus que leve o
+elemento acima da cotação é aceite, e o motor só o conta até à margem do
+elemento em cada domínio, por aluno: um aluno com tudo certo fica nos 100 %,
+com nível (`DemoBonusAboveCeilingEngineBehaviourTest`). A paridade cobre esse
+caso também pelo pedido HTTP. A antiga validação temporária
+(`validateBonusCeiling`) saiu com o motor 1.2.

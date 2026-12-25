@@ -96,20 +96,8 @@ class DemoRecalculationParityTest extends TestCase
                 $this->assertSame($canonical['students'], $memory['sheet']['students'], 'O caso canónico tem de reproduzir o snapshot.');
             }
 
-            // O mesmo caso pelo pedido HTTP: o Form Request tem de dar a mesma variação.
-            // O caso acima da cotação é a exceção: a demonstração recusa-o à entrada
-            // (limitação temporária, RecalculateDemoRequest::validateBonusCeiling),
-            // embora o motor o calcule — a paridade acima continua a cobri-lo.
-            if ($case['refused_over_http']) {
-                $this->actingAs($teacher)
-                    ->postJson('/demonstracao/recalcular', $case['body'])
-                    ->assertStatus(422)
-                    ->assertJsonFragment(['Na demonstração, o bónus não pode levar um elemento acima da cotação máxima (limitação temporária da demonstração).']);
-                $casesCompared++;
-
-                continue;
-            }
-
+            // O mesmo caso pelo pedido HTTP: o Form Request tem de dar a mesma variação,
+            // incluindo o bónus acima da cotação, que o motor 1.2 limita como nas turmas reais.
             $response = $this->actingAs($teacher)
                 ->postJson('/demonstracao/recalcular', $case['body'])
                 ->assertOk();
@@ -156,7 +144,7 @@ class DemoRecalculationParityTest extends TestCase
      * Os casos: o canónico e nove variações. Cada um na forma de variação do
      * cenário (a que o gerador lê) e na forma do pedido HTTP.
      *
-     * @return list<array{title: string, variation: array<string, mixed>, body: array<string, mixed>, changes_results: bool, refused_over_http: bool}>
+     * @return list<array{title: string, variation: array<string, mixed>, body: array<string, mixed>, changes_results: bool}>
      */
     private function cases(DemoScenario $scenario): array
     {
@@ -181,7 +169,7 @@ class DemoRecalculationParityTest extends TestCase
             ['Células por registar', ['final' => ['s1' => ['Q1' => null, 'Q2' => null, 'Q3' => null, 'Q4' => null]], 'gram' => ['s6' => ['G1' => null]]], null, true],
             ['Zeros não são vazios', ['gram' => ['s4' => ['G1' => 0, 'G2' => 0, 'G3' => 0]], 'oral' => ['s12' => ['O1' => 0]]], null, true],
             ['Um domínio com ponderação 0 e pontos decimais', ['obra' => ['s7' => ['Q1' => 27.25, 'Q2' => 0.5]]], ['ORALIDADE' => '25', 'LEITURA' => '25', 'EDUCACAOLITERARIA' => '25', 'ESCRITA' => '25', 'GRAMATICA' => '0'], true],
-            ['Todos os máximos e o bónus (acima de 100 % na Escrita)', $allMaxima, null, true],
+            ['Todos os máximos e o bónus (o motor 1.2 fica nos 100 % na Escrita)', $allMaxima, null, true],
         ];
 
         $cases = [];
@@ -196,7 +184,6 @@ class DemoRecalculationParityTest extends TestCase
                 'variation' => $variation,
                 'body' => $this->body($cells, $weights),
                 'changes_results' => $changesResults,
-                'refused_over_http' => str_starts_with($title, 'Todos os máximos'),
             ];
         }
 

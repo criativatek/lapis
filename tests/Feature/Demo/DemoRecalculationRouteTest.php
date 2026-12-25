@@ -215,14 +215,10 @@ class DemoRecalculationRouteTest extends TestCase
             'domínio inventado' => [['weights' => ['ORALIDADE' => 20, 'LEITURA' => 25, 'EDUCACAOLITERARIA' => 20, 'ESCRITA' => 20, 'MATEMATICA' => 15]], 'weights'],
             'só quatro domínios' => [['weights' => ['ORALIDADE' => 25, 'LEITURA' => 25, 'EDUCACAOLITERARIA' => 25, 'ESCRITA' => 25]], 'weights'],
             'alterações a mais' => [['cells' => $this->manyCells(RecalculateDemoRequest::MAX_CHANGES + 1)], 'cells'],
-            // O n.º 16 tem 20/20 no texto: 1 ponto de bónus levava o elemento a 21/20.
-            'bónus acima da cotação do elemento' => [$cell(['student' => 's16', 'item' => 'B1', 'points' => 1]), 'cells.0.points'],
-            // O n.º 10 tem 18 + 2 de bónus: subir o texto para 19 levava o elemento a 21/20.
-            'base que, com o bónus, passa a cotação' => [$cell(['student' => 's10', 'points' => 19]), 'cells.0.points'],
         ];
 
         $refused = 0;
-        // 25 recusas + 3 aceites: abaixo do limite por minuto, para o throttle não se meter.
+        // 23 recusas + 5 aceites: abaixo do limite por minuto, para o throttle não se meter.
         foreach ($refusals as $title => [$overrides, $field]) {
             $response = $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body($overrides));
             $this->assertSame(422, $response->status(), "«{$title}» devia ser recusado.");
@@ -230,14 +226,25 @@ class DemoRecalculationRouteTest extends TestCase
             $refused++;
         }
 
-        $this->assertSame(25, $refused);
+        $this->assertSame(23, $refused);
 
-        $ceiling = 'Na demonstração, o bónus não pode levar um elemento acima da cotação máxima (limitação temporária da demonstração).';
-        $this->actingAs($teacher)
-            ->postJson('/demonstracao/recalcular', $this->body($cell(['student' => 's16', 'item' => 'B1', 'points' => 1])))
-            ->assertJsonPath('errors', ['cells.0.points' => [$ceiling]]);
+        // Um bónus que leve o elemento acima da cotação é ACEITE, como nas turmas reais
+        // (RecordScores só limita cada item): o motor 1.2 conta-o só até à margem do
+        // elemento no domínio. O n.º 16 tem 20/20 no texto; o n.º 10 tem 18 + 2 de bónus.
+        foreach ([
+            [$cell(['student' => 's16', 'item' => 'B1', 'points' => 1]), 16],
+            [$cell(['student' => 's10', 'points' => 19]), 10],
+        ] as [$body, $number]) {
+            $students = $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body($body))->assertOk()->json('sheet.students');
+            $student = collect($students)->firstWhere('class_number', $number);
+            $this->assertIsArray($student);
 
-        // No limite exato é aceite: 18 + 2 = 20/20; e baixar o texto liberta o bónus.
+            foreach ($student['domains'] as $domain) {
+                $this->assertTrue($domain['normalized_value'] === null || bccomp((string) $domain['normalized_value'], '100', 6) <= 0, "N.º {$number}: {$domain['name']} acima de 100 %.");
+            }
+        }
+
+        // No limite exato também: 18 + 2 = 20/20; e baixar o texto liberta o bónus.
         $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body($cell(['student' => 's10', 'points' => 18])))->assertOk();
         $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body(['cells' => [
             ['instrument' => 'opin', 'student' => 's16', 'item' => 'E1', 'state' => 'assessed', 'points' => 18],
