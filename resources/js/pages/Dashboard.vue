@@ -8,6 +8,7 @@ import DashboardHero from '@/components/dashboard/DashboardHero.vue';
 import DashboardLayoutEditor from '@/components/dashboard/DashboardLayoutEditor.vue';
 import DayRuler from '@/components/dashboard/DayRuler.vue';
 import DoneToday from '@/components/dashboard/DoneToday.vue';
+import NextUp from '@/components/dashboard/NextUp.vue';
 import PedagogicalAttention from '@/components/dashboard/PedagogicalAttention.vue';
 import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
@@ -21,6 +22,8 @@ import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
 import type { BlockId, BlockWidth } from '@/lib/dashboardLayout';
 import { BLOCK_WIDTH, DEFAULT_ORDER, layoutStorageKey } from '@/lib/dashboardLayout';
+import { buildNextUp } from '@/lib/nextUp';
+import type { NextUpStep } from '@/lib/nextUp';
 import { readinessDismissalKey } from '@/lib/readinessDismissal';
 
 // Same shape as ReadinessItem minus `is_next` — "Primeiros passos" is a
@@ -165,6 +168,32 @@ const heroNextStep = computed(() => props.readiness.items.find((item) => item.is
 const heroWaitingFor = computed(() => (heroNextStep.value ? null : (props.readiness.items.find((item) => !item.completed && !item.can_act)?.description ?? null)));
 const canRestoreReadiness = computed(() => props.readiness.can_work && !props.readiness.is_ready && readinessHidden.value);
 
+// «A SEGUIR» (bc-8): acrescenta-se ao Painel, sem substituir os três cartões.
+// Respeita o que o professor dispensou: um cartão fechado não volta por aqui.
+const stepBlocks = computed(() => !props.readiness.can_work || (noClass.value && props.readiness.accompaniment_only !== true));
+const nextStepOfYear = computed<NextUpStep | null>(() => {
+    const item = props.readiness.items.find((candidate) => candidate.is_next && candidate.cta);
+
+    return item?.cta ? { id: item.id, name: item.name, description: item.description, cta: item.cta } : null;
+});
+const pendingStep = computed<NextUpStep | null>(() => {
+    if (!props.readiness.can_work) {
+        return nextStepOfYear.value;
+    }
+
+    const first = showFirstSteps.value ? firstStepItems.value.find((item) => !item.completed && item.cta) : undefined;
+
+    if (first?.cta) {
+        return { id: first.id, name: first.name, description: first.description, cta: first.cta };
+    }
+
+    return props.readiness.is_ready || readinessHidden.value ? null : nextStepOfYear.value;
+});
+const nextUp = computed(() => buildNextUp({ data: data.value, queue: queue.value, step: pendingStep.value, stepBlocks: stepBlocks.value }));
+// O mesmo passo não pode ter dois botões principais nem duas frases no topo.
+const stepInNextUp = computed(() => nextUp.value !== null && nextStepOfYear.value !== null && nextUp.value.main.href === nextStepOfYear.value.cta.href);
+const hero = ref<InstanceType<typeof DashboardHero> | null>(null);
+
 function dismissReadiness(): void {
     if (readinessCollapsedByDefault.value) {
         readinessOpened.value = false;
@@ -191,15 +220,20 @@ function restoreReadiness(): void {
 
     <div class="flex flex-col gap-6 p-4 sm:p-5 lg:px-6">
         <DashboardHero
+            ref="hero"
             :teacher-name="teacherName"
             :data="data"
             :queue="queue"
             :can-open-assessments="canOpenAssessments"
             :can-open-records="canOpenRecords"
-            :next-step="heroNextStep"
+            :next-step="stepInNextUp ? null : heroNextStep"
             :waiting-for="heroWaitingFor"
             :new-accompaniment="readiness.new_accompaniment ?? null"
-        />
+        >
+            <template v-if="nextUp" #next>
+                <NextUp :next="nextUp" @show-pending="hero?.showPending()" />
+            </template>
+        </DashboardHero>
 
         <!-- A ligação à «Visão geral» do Acompanhamento: uma linha, só com o módulo e só para quem acompanha. -->
         <AccompanimentGlance :glance="data.accompaniment" />
@@ -250,6 +284,7 @@ function restoreReadiness(): void {
         <ReadinessChecklist
             v-if="!readiness.is_ready && !readiness.can_work"
             :items="readiness.items"
+            :quiet-next="stepInNextUp"
             :can-work="false"
             :collapse-assess="noClass"
             :show-getting-started-link="!showFirstSteps"
@@ -261,6 +296,7 @@ function restoreReadiness(): void {
         <ReadinessChecklist
             v-if="readinessOnTop"
             :items="readiness.items"
+            :quiet-next="stepInNextUp"
             :can-work="true"
             dismissible
             collapse-assess
@@ -312,6 +348,7 @@ function restoreReadiness(): void {
             <ReadinessChecklist
                 v-if="showReadiness && !readinessOnTop"
                 :items="readiness.items"
+                :quiet-next="stepInNextUp"
                 :can-work="true"
                 dismissible
                 :accompaniment-only="readiness.accompaniment_only === true"

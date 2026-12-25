@@ -39,6 +39,8 @@ const props = defineProps<{
     collapseAssess?: boolean;
     /** Um ano letivo posterior a outro e ainda por preparar: leva à página «Preparar este ano letivo». */
     prepareYear?: { label: string; href: string } | null;
+    /** O «A seguir» já mostra o próximo passo como ação principal: aqui o botão fica secundário. */
+    quietNext?: boolean;
 }>();
 
 const mainItems = computed(() => {
@@ -114,7 +116,8 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                         <Link
                             v-if="item.cta"
                             :href="item.cta.href"
-                            class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-0"
+                            class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
+                            :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
                         >
                             {{ item.cta.label }}
                             <ArrowRight class="size-4" aria-hidden="true" />
@@ -148,7 +151,8 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                             <Link
                                 v-if="item.cta"
                                 :href="item.cta.href"
-                                class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-0"
+                                class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
+                            :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
                             >
                                 {{ item.cta.label }}
                                 <ArrowRight class="size-4" aria-hidden="true" />
