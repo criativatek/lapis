@@ -243,6 +243,8 @@ class ValidateBackupPayload
                 'ulid', 'class_ulid', 'enrollment_ulid', 'academic_period_ulid', 'domain_ulid', 'quick_rating_scale_level',
                 'occurred_at', 'kind', 'description', 'activity_include_in_report', 'homework_status',
                 'participation_level', 'activity_evaluation', 'disciplinary_severity', 'created_by_email',
+                // v57 (Fase 1 dos registos).
+                'unavailability_reason', 'quick_phrases', 'lesson_ulid', 'materials', 'severity_scheme',
             ], function (array $row) use (&$rowIssues): ?array {
                 return $this->validEvidenceRecordRow($row, $rowIssues);
             }),
@@ -368,6 +370,14 @@ class ValidateBackupPayload
         $resources = app(ValidatePedagogicalResourceRows::class)->validate($decoded, $rowIssues);
         $canonical['pedagogical_resources'] = $resources['pedagogical_resources'];
         $canonical['pedagogical_resource_links'] = $resources['pedagogical_resource_links'];
+
+        // Schema v57 (Fase 1 dos registos) — the exporter's own customisation of the materials
+        // catalogue. Absent in a backup ≤56: zero rows, never an error.
+        $canonical['record_material_preferences'] = app(ValidateRecordPhaseOneRows::class)->preferences($decoded['record_material_preferences'] ?? []);
+
+        // Schema v57 — «Advertência (G2) associada aos factos». Only the shape here; whether a link
+        // is written is decided when both records are written (WritePedagogicalRecords).
+        $canonical['evidence_record_consequences'] = app(ValidateRecordPhaseOneRows::class)->consequences($decoded['evidence_record_consequences'] ?? []);
 
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
@@ -1769,6 +1779,8 @@ class ValidateBackupPayload
             'activity_evaluation' => ActivityEvaluation::tryFrom((string) $activityEvaluation)?->value,
             'disciplinary_severity' => DisciplinarySeverity::tryFrom((string) $disciplinarySeverity)?->value,
             'created_by_email' => $this->nullableString($row['created_by_email'] ?? null),
+            // v57 — absent in a backup ≤56: null and no materials, exactly as before.
+            ...app(ValidateRecordPhaseOneRows::class)->evidenceFields($row, $kind),
         ];
     }
 

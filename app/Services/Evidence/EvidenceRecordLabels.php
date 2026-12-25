@@ -22,6 +22,8 @@ final class EvidenceRecordLabels
             EvidenceKind::Participation => $record->participation_level?->label(),
             EvidenceKind::Progress, EvidenceKind::Difficulty => $record->domain?->name,
             EvidenceKind::Activity => $record->activity_evaluation === null ? null : ($record->activity_evaluation->label().' — '.($record->activity_include_in_report === false ? __('Excluída dos relatórios') : __('Incluída nos relatórios'))),
+            // Fase 1: o motivo diz porque é que o equipamento não estava disponível.
+            EvidenceKind::EquipmentUnavailable => $record->unavailability_reason?->label(),
             default => null,
         };
     }

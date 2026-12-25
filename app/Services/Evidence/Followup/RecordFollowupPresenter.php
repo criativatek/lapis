@@ -332,7 +332,8 @@ final class RecordFollowupPresenter
             'done' => $byStatus->get(HomeworkStatus::Done->value, 0),
             'partially_done' => $byStatus->get(HomeworkStatus::PartiallyDone->value, 0),
             'not_done' => $byStatus->get(HomeworkStatus::NotDone->value, 0),
-            'verified' => $byStatus->sum(),
+            // «Não aplicável» (Fase 1) não é uma verificação.
+            'verified' => $byStatus->except([HomeworkStatus::NotApplicable->value])->sum(),
             'class_days' => $classDays->count(),
             'unmarked_days' => $classDays->diff($ownDays)->count(),
         ];

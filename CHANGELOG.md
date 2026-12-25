@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.13] — 2026-12-25
+
+> **Lote: Esquema 57 com a chave desligada (#494, D-9).** Revisão independente favorável (três rondas). **1
+> migração nova** (`2027_03_12_000200_add_phase_one_fields_to_evidence_records`), só na main: publicá-la exige
+> autorização expressa do responsável. Com a chave desligada, o professor não vê nada de novo. Não publicado.
+
+### Adicionado
+- **Fase 1 dos registos e advertências G2**, atrás de `LAPIS_RECORDS_PHASE_ONE_ENABLED` (desligada por omissão).
+  Inclui:
+  - tipos novos de registo e «Não aplicável» nos TPC;
+  - materiais em falta;
+  - frases rápidas;
+  - aula de origem;
+  - advertências associadas a factos, com auditoria e datas coerentes.
+
+  O G2 histórico nunca se associa (#494).
+- **Cópias de segurança no esquema 57.** Uma cópia ≤56 restaura como antes, e uma cópia 57 é recusada por código
+  anterior. O rótulo dos materiais fica cifrado em repouso. A migração retoma-se peça a peça (#494).
+
+### Corrigido
+- «Minha atividade» mostra um rótulo próprio para as advertências aplicadas, associadas e retiradas.
+
 ## [0.334.12] — 2026-12-25
 
 > **Lote: cotação depois de concluir (13.2), nomes ocultos (D-7) e Sala de Aula desligada (#476, #486, #495).**

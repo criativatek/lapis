@@ -7,7 +7,26 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (56) is what GenerateDataExport writes today. Version 56 (Ensino Superior, E5) makes the academic year
+ * CURRENT (57) is what GenerateDataExport writes today. Version 57 (Fase 1 dos registos — quick phrases, the
+ * materials of a situation, the unavailable equipment, the lesson of origin) adds VALUES — the kinds
+ * `behaviour_observation`, `engagement` and `equipment_unavailable` in `evidence_records[].kind` and
+ * `not_applicable` in `homework_status` — and four FIELDS to each `evidence_records` row: `unavailability_reason`
+ * (only for `equipment_unavailable`), `quick_phrases` (the KEYS of the chosen phrases, never text),
+ * `lesson_ulid` (linked after the lessons are written, only when that lesson travels and is of the same class)
+ * and `materials` (`{material_key, label}`, the label as it was when recorded). The materials travel INSIDE
+ * their record and are written only with a record written as new: an existing, deleted or invalid record
+ * never receives materials from the file. It also adds the `record_material_preferences` collection (the
+ * exporter's own customisation of the materials catalogue in the exported organization), written for the
+ * account that confirms and only where it has no choice of its own yet. The same increment adds `severity_scheme`
+ * to each `evidence_records` row (null = the historical G2 label, '2026-12' = «Advertência (G2)») and the
+ * `evidence_record_consequences` collection (`consequence_ulid`, `fact_ulid`, `created_by_email`: a warning G2 and
+ * the fact that motivated it), written only between two records the same restore writes as new and valid — any
+ * other link is dropped and counted in the summary. Absent in a backup ≤56 ⇒ null, no materials, no preferences
+ * and no links.
+ * Earlier code refuses a v57 backup (unsupported newer) — it would read the new kinds as unknown and drop the
+ * records.
+ *
+ * Version 56 (Ensino Superior, E5) makes the academic year
  * identified by (level, institution, designation) instead of the designation alone: every row that points at a
  * year (`academic_periods`, `assessment_profiles`, `classes`, `reports`) carries, next to the `academic_year`
  * designation, the stable reference `academic_year_ulid`; every `academic_years` row carries `institution_key`
@@ -435,7 +454,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 56;
+    public const int CURRENT = 57;
 
     public const int MINIMUM_SUPPORTED = 2;
 

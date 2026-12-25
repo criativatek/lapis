@@ -25,19 +25,19 @@ class EvidenceKindGroupTest extends TestCase
     }
 
     #[Test]
-    public function the_learning_group_holds_exactly_the_four_academic_kinds(): void
+    public function the_learning_group_holds_the_academic_kinds_and_engagement(): void
     {
         $this->assertSame(
-            [EvidenceKind::Homework, EvidenceKind::Participation, EvidenceKind::Progress, EvidenceKind::Difficulty],
+            [EvidenceKind::Homework, EvidenceKind::Participation, EvidenceKind::Progress, EvidenceKind::Difficulty, EvidenceKind::Engagement],
             $this->kindsInGroup(EvidenceInternalGroup::Learning),
         );
     }
 
     #[Test]
-    public function the_behavior_attitudes_group_holds_incident_positive_behaviour_lateness_and_missing_material(): void
+    public function the_behavior_attitudes_group_holds_conduct_lateness_and_the_material_kinds(): void
     {
         $this->assertSame(
-            [EvidenceKind::Incident, EvidenceKind::PositiveBehaviour, EvidenceKind::Lateness, EvidenceKind::MissingMaterial],
+            [EvidenceKind::Incident, EvidenceKind::PositiveBehaviour, EvidenceKind::Lateness, EvidenceKind::MissingMaterial, EvidenceKind::BehaviourObservation, EvidenceKind::EquipmentUnavailable],
             $this->kindsInGroup(EvidenceInternalGroup::BehaviorAttitudes),
         );
     }
