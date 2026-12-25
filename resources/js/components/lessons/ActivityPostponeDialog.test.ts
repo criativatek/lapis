@@ -174,7 +174,7 @@ describe('ActivityPostponeDialog', () => {
         const wrapper = await mountDialog();
 
         expect(wrapper.text()).toContain('Fica registado nesta aula');
-        expect(wrapper.text()).toContain('É o que vês ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada');
+        expect(wrapper.text()).toContain('É o que vê ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada');
         expect(wrapper.find('[data-testid="postpone-notes-stay"]').exists()).toBe(false);
     });
 
