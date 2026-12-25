@@ -152,6 +152,7 @@ Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, ante
 | Política de conservação, encerramento de conta com janela e esvaziamento da identidade, exportação pessoal, anonimização de pedidos de suporte | R10, R12 |
 | Acesso técnico de suporte temporário e auditado ([ADR-0014](adr/0014-technical-support-access.md)) | R2 |
 | Textos públicos sobre privacidade, subcontratantes e IA | transparência |
+| Rascunho local do comentário do professor sobre um aluno (grelha): `sessionStorage` do separador, nunca `localStorage`; a chave só tem ULIDs (instrumento e inscrição), nunca o nome do aluno; guarda o dono (utilizador × organização), o texto, a data e a versão do comentário em que se baseia; caduca às 8 h e é varrido (de outro dono, caducado ou ilegível) uma vez por página; apagado ao gravar, em todas as saídas de sessão, na troca de organização e no fim da personificação. O texto fica em claro no separador (no servidor é cifrado) | R1, R2 |
 
 **Lacuna conhecida (em curso).** Parte do texto livre das medidas (título, descrição, objetivo, designações,
 frequência), das revisões das medidas e da descrição dos registos pedagógicos **ainda não está cifrada** em

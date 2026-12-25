@@ -29,9 +29,15 @@ class InstrumentStudentComment extends Model
 {
     use BelongsToOrganization, HasUlids;
 
-    /** O que o professor vê (caracteres) e o que a coluna TEXT guarda (bytes). */
-    public const int BODY_MAX_LENGTH = 2000;
+    /** O que o professor vê: caracteres do comentário (0.331: de 2 000 para 10 000, sem migração). */
+    public const int BODY_MAX_LENGTH = 10000;
 
+    /**
+     * O que a coluna TEXT do MySQL guarda: 65 535 BYTES — e o que se mede é o texto JÁ CIFRADO. O cast
+     * `encrypted` grava base64(JSON{iv, value: base64(cifra), mac}), que ocupa ≈ 16/9 do texto original:
+     * 10 000 caracteres de 4 bytes (emojis) dariam ≈ 71 KB e não cabem. Por isso o limite em caracteres
+     * não basta, e o tamanho cifrado é verificado ANTES de gravar (`bodyLimitViolation`).
+     */
     public const int BODY_MAX_BYTES = 65535;
 
     /**
@@ -44,11 +50,22 @@ class InstrumentStudentComment extends Model
             return 'characters';
         }
 
-        if (strlen($body) > self::BODY_MAX_BYTES) {
+        if (strlen(self::sealBody($body)) > self::BODY_MAX_BYTES) {
             return 'bytes';
         }
 
         return null;
+    }
+
+    /**
+     * Quebras de linha de Windows/Mac passam a «\n» e as pontas aparadas: o servidor guarda sempre a
+     * mesma forma, cada quebra conta como UM carácter (o contador do navegador já assim o faz) e
+     * um texto colado do Word não duplica a contagem. Tudo o resto (NBSP, tabulações, linhas em
+     * branco, listas) fica exatamente como foi escrito.
+     */
+    public static function normalizeBody(string $body): string
+    {
+        return trim(str_replace(["\r\n", "\r"], "\n", $body));
     }
 
     /**

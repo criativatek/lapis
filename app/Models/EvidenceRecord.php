@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
     'class_id', 'enrollment_id', 'academic_period_id', 'domain_id',
     'quick_rating_scale_level_id', 'occurred_at', 'kind', 'disciplinary_severity',
     'homework_status', 'participation_level', 'activity_evaluation', 'activity_include_in_report',
-    'description', 'created_by',
+    'description', 'created_by', 'submission_key', 'submission_slot',
 ])]
 class EvidenceRecord extends Model
 {
@@ -121,12 +121,51 @@ class EvidenceRecord extends Model
     }
 
     /**
+     * OS REGISTOS QUE OCORRERAM NO PERÍODO, PELA DATA DA OCORRÊNCIA (V1).
+     *
+     * A data é a única fonte. `academic_period_id` nunca foi preenchido pela interface (nem pelo
+     * formulário, nem pela grelha de TPC), e um filtro por essa coluna deixava os relatórios de
+     * período sem registos. Um registo retroativo, importado ou feito noutro dispositivo entra pelo
+     * dia em que aconteceu, e uma mudança das datas do período é lida no momento da composição.
+     *
+     * OS DOIS LIMITES ENTRAM, DIA INTEIRO. `ends_on` é uma data (00:00): um `whereBetween` sobre ela
+     * deixava de fora tudo o que foi registado no último dia depois da meia-noite. Por isso o fim é
+     * o início do dia seguinte, exclusivo.
+     *
      * @param  Builder<EvidenceRecord>  $query
      * @return Builder<EvidenceRecord>
      */
     public function scopeInPeriod(Builder $query, AcademicPeriod $period): Builder
     {
-        return $query->whereBetween('occurred_at', [$period->starts_on, $period->ends_on]);
+        return $query
+            ->where('occurred_at', '>=', $period->starts_on->copy()->startOfDay())
+            ->where('occurred_at', '<', $period->ends_on->copy()->addDay()->startOfDay());
+    }
+
+    /**
+     * Os registos cuja data não cai em NENHUM dos períodos dados — tipicamente as interrupções
+     * letivas, ou os dias antes do início do primeiro período. Não pertencem a nenhum relatório de
+     * período; os relatórios do período dizem quantos são, para que ninguém os dê por perdidos.
+     *
+     * @param  Builder<EvidenceRecord>  $query
+     * @param  iterable<AcademicPeriod>  $periods
+     * @return Builder<EvidenceRecord>
+     */
+    public function scopeOutsidePeriods(Builder $query, iterable $periods): Builder
+    {
+        return $query->whereNot(function (Builder $inAny) use ($periods): void {
+            $any = false;
+
+            foreach ($periods as $period) {
+                $any = true;
+                $inAny->orWhere(fn (Builder $inThis) => $inThis->inPeriod($period));
+            }
+
+            if (! $any) {
+                // Sem períodos, nada está dentro de um: a negação de «falso» deixa passar tudo.
+                $inAny->whereRaw('1 = 0');
+            }
+        });
     }
 
     /**
@@ -147,17 +186,19 @@ class EvidenceRecord extends Model
     }
 
     /**
-     * Which records a future report-preparation screen could pre-select
-     * without the teacher's say-so (§12): today that is exactly Activity
-     * records explicitly flagged "Incluir no relatório = Sim" — never
-     * Contact/Note/Support, however their fields happen to be set, and never
-     * an Activity left at "Não" or unset.
+     * O QUE PODE ENTRAR NUM RELATÓRIO — a regra única de todas as fontes (totais, tipos,
+     * sentidos, cronologia e texto). Só uma ATIVIDADE pode ser excluída («Excluir dos
+     * relatórios»), e só com um `false` explícito: sem escolha, é incluída (Q9). Nos outros
+     * tipos o campo não significa nada — um restauro antigo gravou `false` em todos.
      *
      * @param  Builder<EvidenceRecord>  $query
      * @return Builder<EvidenceRecord>
      */
-    public function scopeAutoSelectableForReport(Builder $query): Builder
+    public function scopeReportable(Builder $query): Builder
     {
-        return $query->where('kind', EvidenceKind::Activity->value)->where('activity_include_in_report', true);
+        return $query->where(fn (Builder $reportable) => $reportable
+            ->where('kind', '!=', EvidenceKind::Activity->value)
+            ->orWhereNull('activity_include_in_report')
+            ->orWhere('activity_include_in_report', true));
     }
 }

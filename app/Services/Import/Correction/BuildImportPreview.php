@@ -16,6 +16,7 @@ use App\Models\CorrectionImport;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
+use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Services\Assessment\ClassCohort;
@@ -51,6 +52,7 @@ class BuildImportPreview
     public function __construct(
         protected MatchSourceStudents $matcher,
         protected FindBlockedStudents $blockedStudents,
+        protected ImportCorrectionGrid $importer,
     ) {}
 
     /**
@@ -83,6 +85,10 @@ class BuildImportPreview
         };
 
         $issues = $this->issues($grid, $mapping, $students, $items, $class, $instrument);
+
+        foreach ($this->keptStateIssues($import) as $issue) {
+            $issues[] = $issue;
+        }
         $blocking = array_values(array_filter($issues, fn (array $issue): bool => $issue['severity'] === 'error'));
         $blocked = $this->blocked($students, $this->appliedOn($mapping, $instrument));
 
@@ -909,6 +915,43 @@ class BuildImportPreview
     }
 
     /**
+     * Cells where the grid records a state — «ausente», «dispensado»… — and the
+     * file carries a mark. The confirmation keeps the state; this says so
+     * before the teacher confirms, in a sentence of its own, rather than
+     * folding it into the count of mark conflicts. Never blocks: keeping what
+     * the teacher recorded is the safe outcome, and the rest of the file still
+     * imports.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function keptStateIssues(CorrectionImport $import): array
+    {
+        $kept = $this->importer->statesKeptBy($import);
+
+        if ($kept === []) {
+            return [];
+        }
+
+        $states = [];
+
+        foreach ($kept as $cell) {
+            $state = ResultState::tryFrom($cell['result_state']);
+            $states[$cell['result_state']] = mb_strtolower($state?->label() ?? $cell['result_state']);
+        }
+
+        return [ImportIssue::make(
+            IssueCode::StateKept,
+            trans_choice(
+                '{1}1 célula tem um estado registado na grelha (:states) e o ficheiro traz uma nota. Mantém-se o estado registado. Para importar a nota, limpe primeiro o estado na grelha e volte a importar.'
+                    .'|[2,*]:count células têm um estado registado na grelha (:states) e o ficheiro traz uma nota. Mantêm-se os estados registados. Para importar as notas, limpe primeiro os estados na grelha e volte a importar.',
+                count($kept),
+                ['count' => count($kept), 'states' => implode(', ', $states)],
+            ),
+            ['cells' => count($kept)],
+        )->toArray()];
+    }
+
+    /**
      * A number as a teacher writes it: «50», «12,5». For sentences only.
      */
     protected function decimal(string $value): string
@@ -1140,8 +1183,12 @@ class BuildImportPreview
 
         $grid = CanonicalCorrectionGridSnapshot::rehydrate($import->canonical_snapshot ?? []);
 
+        // Marks only. A cell with a state and no mark («ausente»…) has nothing
+        // to compare a number against; keptStateIssues() says what happens to
+        // it. Reading its NULL as «» used to throw here (lapis-31, D1).
         $existing = StudentItemScore::query()
             ->where('instrument_id', $instrument->getKey())
+            ->whereNotNull('points_earned')
             ->get(['enrollment_id', 'instrument_item_id', 'points_earned'])
             ->mapWithKeys(fn (StudentItemScore $score): array => [
                 $score->enrollment_id.':'.$score->instrument_item_id => (string) $score->points_earned,

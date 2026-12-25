@@ -73,7 +73,7 @@ function onDateChange(event: Event): void {
                     </label>
                     <label class="text-sm">
                         <span class="mb-1 block text-xs font-medium text-muted-foreground">Data do TPC</span>
-                        <input :value="register.date" type="date" class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" data-test="register-date" @change="onDateChange" />
+                        <input :value="register.date" :max="register.today" type="date" class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" data-test="register-date" @change="onDateChange" />
                     </label>
                 </div>
                 <button

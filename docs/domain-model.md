@@ -397,6 +397,27 @@ avaliação». São a mesma coisa.
 - **`instrument_items`** (§4.2): as questões, com cotação, modo de pontuação,
   marca de bónus e `criterion_note` (comentário privado do professor sobre a
   questão; acompanha a grelha quando esta é copiada para outra turma).
+  **Bónus no motor v1.2** (`CalculationEngine::VERSION`; adenda definitiva do
+  bónus e DEC-RESP-20261224-C/D). O limite é por aluno × elemento × domínio: o
+  bónus soma ao numerador, nunca ao denominador, e só até à margem
+  (cotação normal aplicável − pontos normais obtidos). O excedente não passa a
+  outro domínio, elemento ou momento, e vários bónus do mesmo domínio somam-se
+  antes do limite. Espera enquanto houver uma questão normal desse domínio e
+  elemento por corrigir ou em revisão (o resultado fica parcial). Não se aplica
+  sem cotação normal aplicável nem a quem faltou a todas as normais. A margem
+  conta-se antes do desconto, e um desconto nunca leva o elemento abaixo de 0
+  no domínio. As células ficam como o professor as lançou. A explicação leva,
+  por domínio, `bonus` (atribuído, aplicado, estado, descontos, piso e
+  `adjustment`) e, no topo, `bonus_without_domain`, só onde existem.
+  As superfícies não refazem a regra: a grelha de correção, «Avaliações» e o
+  PDF da grelha leem o `BonusSummary` do servidor (atribuído, aplicado,
+  contributos por questão, `adjustment`, estados). O total da grelha são os
+  pontos lançados mais o `adjustment`, com até 2 casas no «Bónus atribuído ·
+  Aplicado». Com células por guardar, o total espera pela gravação. Os
+  subtotais de grupo com bónus são só descritivos (sem menção). No PDF, a
+  pontuação bruta continua a ser a soma das células, com uma nota quando o
+  resultado aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
+  de cada elemento.
 - **`item_domain_allocations`** (§4.3): que percentagem de cada questão conta
   para cada domínio.
 - **`student_item_scores`** (§4.4): a pontuação de uma inscrição numa questão,
@@ -557,6 +578,22 @@ guardadas, incluindo as guardadas pela exportação para o Inovar) são
 informativas. Nenhuma é fonte de uma exportação para o Inovar (§6.4, decisão de
 2026-12-21): o Quadro Síntese e a linha temporal leem-nas, as fontes da
 exportação não.
+
+### 6.7-A Análise por questão (leitura descritiva, F1-C)
+
+`InstrumentItemAnalysis` descreve, por questão, grupo, domínio e conteúdo, o que
+o elemento pediu aos alunos avaliados. **Não é resultado**: o motor nunca a lê.
+É aritmética decimal (`Bc`) sobre as células e a única fonte da «Média por
+questão» do ecrã Resultados e do PDF da grelha. A turma é a do motor (as
+inscrições menos quem entrou depois da data de aplicação, saiu antes ou não
+frequentava a disciplina nesse dia). Só entra na média uma célula `assessed`
+com pontos; ausência, dispensa, «não aplicável» e por avaliar ficam fora da
+média e contam-se como cobertura («vazio não é zero»). Média = pontos obtidos ÷
+cotação entre os avaliados, a 1 casa, half_up; o bónus não é limitado a 100 %.
+As agregações juntam as células avaliadas (Σ obtidos ÷ Σ possíveis): o bónus soma
+ao numerador e nunca ao denominador (§4.2 do motor) e, por domínio, cada questão
+pesa pela sua atribuição percentual ao domínio. Não há sinais interpretativos:
+os limiares são uma decisão por tomar (DR-7) e `signals` é uma lista vazia.
 
 ### 6.8 O que é persistido e o que é calculado
 
