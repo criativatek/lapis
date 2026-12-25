@@ -275,8 +275,9 @@ class InstrumentCompleteness
      * correction being blocked — or the cell being silently read as zero.
      *
      * Per student and per cell, over the students a decision is owed for (the
-     * same `owesDecision` as everywhere here). «Under review» anywhere blocks,
-     * as it always did. `bonus_fingerprint` identifies the exact set of empty
+     * same `owesDecision` as everywhere here, non-attendance windows included).
+     * «Under review» anywhere blocks, as it always did. A student absent from
+     * every applicable mandatory question owes no bonus decision (B2). `bonus_fingerprint` identifies the exact set of empty
      * bonus cells, so a confirmation given on an outdated screen is refused
      * rather than applied to cells the teacher never saw.
      *
@@ -296,8 +297,11 @@ class InstrumentCompleteness
         $enrollments = Enrollment::query()
             ->where('class_id', $instrument->class_id)
             ->inClassOrder()
-            ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
-            ->filter(fn (Enrollment $enrollment): bool => $this->owesDecision($enrollment, $instrument));
+            ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at']);
+
+        $windows = ClassCohort::windowsFor($enrollments->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
+        $enrollments = $enrollments->filter(fn (Enrollment $enrollment): bool => $this->owesDecision($enrollment, $instrument, $windows));
+        $bonusIds = $bonusItems->pluck('id');
 
         $mandatoryPending = 0;
         $underReview = 0;
@@ -316,10 +320,16 @@ class InstrumentCompleteness
                 continue;
             }
 
-            if ($this->unresolvedItems($enrollment, $mandatory, $scores) > 0) {
+            if ($this->unresolvedItems($enrollment, $mandatory, $bonusIds, $scores) > 0) {
                 $mandatoryPending++;
                 $blockingIds[] = (int) $enrollment->getKey();
 
+                continue;
+            }
+
+            // Ausência integral (decisão B2): o bónus não se aplica a quem faltou. A célula em branco
+            // fica de fora — não bloqueia, não se pede confirmação e nunca recebe um 0 «classificado».
+            if (self::isFullAbsence(array_values($mandatory->map(fn ($itemId): ResultState => $states[$itemId] ?? ResultState::Pending)->all()))) {
                 continue;
             }
 

@@ -8,6 +8,9 @@ use App\Models\InstrumentStatus;
 use App\Models\InstrumentType;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
+use App\Models\SubjectParticipation;
+use App\Models\SubjectParticipationReason;
+use App\Models\SubjectParticipationState;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
@@ -306,6 +309,93 @@ class AssistedBonusCompletionTest extends CorrectionWorkflowTest
             $this->actingAs($this->user)->post("/instruments/{$instrument->ulid}/complete", ['confirm_empty_bonus' => true, 'bonus_fingerprint' => $fingerprint])->assertSessionHasErrors('status');
 
             $this->assertSame($after, $this->cells($instrument));
+        });
+    }
+
+    #[Test]
+    public function a_ausencia_integral_nao_pede_bonus_nem_recebe_zero(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            [$present, $absent, $mixed] = [$this->enroll($class), $this->enroll($class), $this->enroll($class)];
+            $instrument = $this->withBonus($class);
+            $bonus = $instrument->items()->where('code', 'B')->firstOrFail();
+            $this->mark($instrument, [
+                $present->id => ['Q1' => 40, 'Q2' => 45],
+                $absent->id => ['Q1' => 'absent', 'Q2' => 'absent_justified'],
+                // Falta e dispensa: a dispensa não é aplicável, continua a ser ausência integral.
+                $mixed->id => ['Q1' => 'absent', 'Q2' => 'exempt'],
+            ]);
+
+            $state = $this->completion($instrument);
+            $this->assertSame(InstrumentCompleteness::COMPLETION_BONUS_ONLY, $state['state']);
+            $this->assertSame([['enrollment_id' => $present->id, 'instrument_item_id' => $bonus->id]], $state['empty_bonus_cells']);
+            $this->assertSame(1, $state['bonus_pending_students']);
+            $this->assertSame([], $state['blocking_enrollment_ids']);
+
+            app(CompleteCorrection::class)->complete($instrument, $this->user, true, $state['bonus_fingerprint']);
+
+            $this->assertSame(InstrumentStatus::Completed, $instrument->fresh()->status);
+            $this->assertSame(0, StudentItemScore::where('instrument_item_id', $bonus->id)->whereIn('enrollment_id', [$absent->id, $mixed->id])->count(), 'Quem faltou a tudo nunca recebe um 0 «classificado».');
+        });
+    }
+
+    #[Test]
+    public function so_ausentes_com_bonus_em_branco_conclui_sem_confirmacao(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            $a = $this->enroll($class);
+            $instrument = $this->withBonus($class);
+            $this->mark($instrument, [$a->id => ['Q1' => 'absent', 'Q2' => 'absent']]);
+            $before = $this->cells($instrument);
+
+            $this->assertSame(InstrumentCompleteness::COMPLETION_READY, $this->completion($instrument)['state']);
+            $this->assertTrue(app(InstrumentCompleteness::class)->for($instrument)['complete']);
+            $this->actingAs($this->user)->post("/instruments/{$instrument->ulid}/complete")->assertSessionHasNoErrors();
+
+            $this->assertSame(InstrumentStatus::Completed, $instrument->fresh()->status);
+            $this->assertSame($before, $this->cells($instrument));
+        });
+    }
+
+    #[Test]
+    public function uma_ausencia_parcial_continua_a_pedir_a_decisao_sobre_o_bonus(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            $a = $this->enroll($class);
+            $instrument = $this->withBonus($class);
+            $this->mark($instrument, [$a->id => ['Q1' => 'absent', 'Q2' => 45]]);
+
+            $state = $this->completion($instrument);
+            $this->assertSame(InstrumentCompleteness::COMPLETION_BONUS_ONLY, $state['state']);
+            $this->assertSame(1, $state['bonus_pending_cells']);
+        });
+    }
+
+    #[Test]
+    public function quem_nao_frequentava_na_data_nao_bloqueia_nem_recebe_zero(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            [$a, $away] = [$this->enroll($class), $this->enroll($class)];
+            $instrument = $this->withBonus($class);
+            SubjectParticipation::create([
+                'enrollment_id' => $away->id, 'state' => SubjectParticipationState::NotAttending,
+                'reason' => SubjectParticipationReason::AlternativeSubject, 'reason_detail' => 'PLNM',
+                'effective_from' => '2026-10-01', 'effective_until' => null,
+            ]);
+            $this->mark($instrument, [$a->id => ['Q1' => 40, 'Q2' => 45]]);
+
+            $state = $this->completion($instrument);
+            $this->assertSame(InstrumentCompleteness::COMPLETION_BONUS_ONLY, $state['state']);
+            $this->assertSame(0, $state['mandatory_pending_students']);
+            $this->assertSame(1, $state['bonus_pending_cells']);
+
+            app(CompleteCorrection::class)->complete($instrument, $this->user, true, $state['bonus_fingerprint']);
+
+            $this->assertSame(0, StudentItemScore::where('enrollment_id', $away->id)->count());
         });
     }
 }
