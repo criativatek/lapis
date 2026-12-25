@@ -493,7 +493,7 @@ function print(): void {
                             <th scope="row" class="px-3 py-1 text-left font-normal">
                                 <span class="mr-1.5 tabular-nums text-xs text-muted-foreground">{{ student.class_number ?? '—' }}</span>
                                 {{ student.name_snapshot }}
-                                <CircleAlert v-if="student.coverage_warning && student.weighted_average !== null" class="ml-1 inline size-3 text-amber-500" />
+                                <CircleAlert v-if="student.coverage_warning && student.weighted_average !== null" class="ml-1 inline size-3 text-sky-700 dark:text-sky-400" />
                             </th>
                             <td v-for="domain in snapshot.domains" :key="domain.domain_id" class="px-1.5 py-1 text-center">
                                 <span

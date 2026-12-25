@@ -1140,7 +1140,7 @@ function deleteResult(student: Student): void {
                     <p
                         v-if="otherSubjectChosen"
                         data-testid="other-subject-note"
-                        class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                        class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     >
                         Este perfil é de outra disciplina, com outros domínios.
                         Os elementos de avaliação desta turma estão associados
@@ -1162,7 +1162,7 @@ function deleteResult(student: Student): void {
         </div>
         <div
             v-else
-            class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            class="space-y-2 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
         >
             <p>Esta turma ainda não tem perfil de avaliação associado.</p>
             <p
@@ -1179,7 +1179,7 @@ function deleteResult(student: Student): void {
             >
                 <select
                     v-model.number="profileForm.assessment_profile_version_id"
-                    class="h-9 rounded-md border border-amber-300 bg-white px-3 text-sm text-foreground"
+                    class="h-9 rounded-md border border-sky-300 bg-white px-3 text-sm text-foreground dark:border-sky-900 dark:bg-background"
                 >
                     <option :value="null" disabled>Escolher perfil…</option>
                     <optgroup

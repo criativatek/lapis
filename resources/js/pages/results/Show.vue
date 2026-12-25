@@ -550,7 +550,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                  aqui antes de se clicar. A mesma regra da Pauta. -->
                             <span
                                 v-if="row.proposal_is_stale && row.classification?.can_confirm"
-                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-sky-300 bg-sky-50 px-1 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                                 :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Gere-a novamente em «Gerir classificações» antes de usar a proposta.`"
                                 data-test="stale-proposal"
                             >
@@ -780,7 +780,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                 médias do próprio período — nunca acumuladas — e é independente da cor
                 do nível, que indica <strong>desempenho</strong>.
                 "—" significa sem elementos, nunca zero. O
-                <CircleAlert class="inline size-3 text-amber-500" /> assinala
+                <CircleAlert class="inline size-3 text-sky-700 dark:text-sky-400" /> assinala
                 <strong>cobertura parcial</strong> — há resultado, mas assenta apenas em parte dos
                 elementos aplicáveis — ou a ausência de elementos avaliados. Passa o rato ou o foco
                 por cima para ver o detalhe.

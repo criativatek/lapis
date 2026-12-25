@@ -66,6 +66,9 @@
   `lib/qualitativeTone.ts` (verde/azul/âmbar/vermelho/neutro sobre a paleta da
   casa) — as PÍLULAS de dados não mudam. O âmbar-marca vive no CHROME (item
   activo, foco, régua de secção, coluna activa, pilha do feito).
+- **Avisos informativos = azul-céu** (`sky-50` com borda `sky-300` e texto
+  `sky-900`; escuro `sky-950`/`sky-200`): o que pede atenção sem ser erro do
+  sistema. A aplicação é progressiva; ainda há avisos âmbar noutras áreas.
 - **«O vermelho nunca toca numa nota.»** Resultados baixos são tinta como os
   outros — a caneta vermelha é do professor, não da app. Vermelho = só erros
   de sistema. Corolário: zero gamificação (sem streaks, badges, mascotes).
