@@ -117,7 +117,7 @@ describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
         const instruments = sheetPage().find('[data-testid="demo-instruments"]').text();
 
         expect(instruments).toContain('Diagnóstico · não conta para a classificação');
-        expect(instruments).toContain('classificações por registar');
+        expect(instruments).toContain('alunos com questões obrigatórias por corrigir');
     });
 
     it('acessibilidade: um h1, regiões com nome, navegação com página atual e tabelas com cabeçalhos', () => {
