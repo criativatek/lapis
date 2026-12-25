@@ -19,7 +19,6 @@ return [
     'title' => 'Minha atividade e auditoria da organização',
     'summary' => 'Confirmar as principais ações que realizou e, no plano Institucional, consultar a atividade de toda a organização.',
     'category' => 'Conta e dados',
-    'audience' => 'all',
     'order' => 20,
     'content' => [
         '«Minha atividade» mostra as principais ações pedagógicas e de configuração realizadas por si na organização em que está a trabalhar, das mais recentes para as mais antigas. Abre-se a partir do Painel do Professor e está disponível em qualquer plano.',

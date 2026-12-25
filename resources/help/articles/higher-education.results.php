@@ -16,7 +16,7 @@ return [
         'O separador «Resultados e pauta» mostra o resultado de cada estudante e o que o determinou: provas, mínimos, acréscimo de melhoria e exames.',
         '«Imprimir» produz a pauta em papel ou em PDF e «Exportar Excel» leva os resultados para uma folha de cálculo.',
         'A pauta é um documento de apoio à avaliação e não substitui a pauta oficial da instituição. Confira os resultados antes de os lançar no sistema oficial.',
-        'Em «Configurações», «Perfil», «Exportar os meus dados» gera uma cópia dos seus dados, com as classificações e o histórico, e uma folha de Excel por unidade curricular que leciona. Faça-o antes de terminar o período de acesso: a área fecha nessa altura, mas a exportação continua disponível.',
+        'Em «Configurações», «Perfil», «Exportar os meus dados» gera uma cópia dos seus dados, com as classificações e o histórico, e uma folha de Excel por unidade curricular que leciona. A área fecha quando o período de acesso termina, mas a exportação continua disponível.',
     ],
     'keywords' => ['pauta', 'resultados', 'excel', 'imprimir', 'exportar', 'cópia de segurança', 'ensino superior'],
     'related' => ['higher-education.grades', 'data.export'],

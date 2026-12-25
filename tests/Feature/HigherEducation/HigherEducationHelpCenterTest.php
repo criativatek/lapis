@@ -32,10 +32,13 @@ class HigherEducationHelpCenterTest extends TestCase
         $this->assertNotContains('getting-started', $ids);
         $this->assertNotContains('classes.create', $ids);
         $this->assertNotContains('ai.assistant', $ids);
+        // Promete notas e classificações em «Minha atividade», o que no superior não acontece.
+        $this->assertNotContains('account.activity', $ids);
 
         $school = $this->listedIds(HigherEducationContext::SCHOOL);
         $this->assertContains('getting-started', $school);
         $this->assertContains('data.export', $school);
+        $this->assertContains('account.activity', $school);
         $this->assertNotContains('higher-education.getting-started', $school);
     }
 
