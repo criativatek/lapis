@@ -8,8 +8,8 @@ import ProfileRequirementResolver from '@/components/assessment/ProfileRequireme
 import RectificationHistory from '@/components/classifications/RectificationHistory.vue';
 import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
 import CoverageWarning from '@/components/CoverageWarning.vue';
-import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
@@ -465,7 +465,11 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
             :return-label="`Voltar aos resultados de ${schoolClass.label}`"
         />
 
-        <EmptyState v-else-if="rows.length === 0" title="Sem alunos ou sem resultados neste período." />
+        <ClassReadingEmptyState
+            v-else-if="rows.length === 0"
+            :class-ulid="schoolClass.ulid"
+            :has-periods="periods.length > 0"
+        />
 
         <div v-else class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full text-sm">

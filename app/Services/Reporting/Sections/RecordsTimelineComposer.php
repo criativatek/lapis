@@ -39,7 +39,7 @@ class RecordsTimelineComposer implements SectionComposer
         }
 
         $lead = Phrase::sentence(
-            'Listagem cronológica dos',
+            count($timeline) === 1 ? 'Listagem cronológica de' : 'Listagem cronológica dos',
             Phrase::records(count($timeline)),
             $context->fact('filters.names_students') === true
                 ? 'com identificação dos alunos'

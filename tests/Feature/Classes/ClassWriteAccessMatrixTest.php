@@ -169,6 +169,8 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'interventions.batch.destroy' => [[$intervention], [], self::ARCHIVED],
             'records.update' => [[$record], ['kind' => 'participation', 'participation_level' => 'positive', 'description' => 'Alterado.', 'occurred_at' => '2026-12-10', 'enrollment_id' => $e1->id], self::ARCHIVED],
             'records.destroy' => [[$record], [], self::ARCHIVED],
+            // «Desfazer» do último registo (Fase 0): apaga só o que a própria pessoa criou há pouco — writeRecords.
+            'records.undo' => [[$class], ['records' => [$record->ulid]], self::ARCHIVED],
             // Avaliações intercalares (editar o nome, apagar)
             'interim-assessments.update' => [[$class, $interim], ['name' => 'Outro nome'], self::ARCHIVED],
             'interim-assessments.destroy' => [[$class, $interim], [], self::ARCHIVED],
@@ -221,7 +223,7 @@ Ana;1
             'interventions.store', 'interventions.bulk-status',
             'records.store', 'records.incident.rewrite', 'records.homework-batch.update', 'records.homework-batch.destroy',
             'interventions.update', 'interventions.status.update', 'interventions.reviews.store', 'interventions.destroy',
-            'interventions.batch.destroy', 'records.update', 'records.destroy',
+            'interventions.batch.destroy', 'records.update', 'records.destroy', 'records.undo',
             'interim-assessments.update', 'interim-assessments.destroy',
             'correction-imports.update', 'correction-imports.confirm', 'correction-imports.destroy',
             'classes.participations.store', 'classes.participations.reactivate', 'classes.external-results.store',
