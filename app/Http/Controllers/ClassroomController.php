@@ -68,7 +68,11 @@ class ClassroomController extends Controller
             // não são segredos, e sem a chave ninguém reconstrói o âmbito a partir deles (nem
             // reconhece, num navegador partilhado, de quem é cada chave guardada).
             'storage_scope' => self::storageScope($user, $organization),
-            'account' => $this->account($user),
+            'account_scope' => self::accountScope($user),
+            // Uma sessão de suporte não lê os textos privados do professor («só o próprio»).
+            'account' => $request->session()->has('impersonator_id')
+                ? ['preferences' => null, 'revision' => 0, 'items' => []]
+                : $this->account($user),
         ]);
 
         // Sem cópia em cache nem na cache de retrocesso do navegador: «Atrás» depois de
@@ -80,13 +84,23 @@ class ClassroomController extends Controller
     }
 
     /**
-     * O âmbito opaco desta pessoa nesta organização. As gravações enviam-no no cabeçalho
-     * `X-Classroom-Scope`: um separador antigo com uma alteração por gravar não escreve na
-     * conta de outra pessoa que entretanto entrou no mesmo navegador.
+     * O âmbito opaco desta pessoa nesta organização: a chave da atividade em curso no
+     * `sessionStorage` do separador.
      */
     public static function storageScope(User $user, CurrentOrganization $organization): string
     {
         return substr(hash_hmac('sha256', $user->getKey().'|'.$organization->get()->ulid, (string) config('app.key')), 0, 20);
+    }
+
+    /**
+     * O âmbito opaco só da pessoa (os textos são da pessoa, não da organização). As gravações
+     * enviam-no no cabeçalho `X-Classroom-Scope`: um separador antigo com uma alteração por
+     * gravar não escreve na conta de outra pessoa que entretanto entrou no mesmo navegador —
+     * e mudar de organização noutro separador não o invalida.
+     */
+    public static function accountScope(User $user): string
+    {
+        return substr(hash_hmac('sha256', 'classroom-account|'.$user->getKey(), (string) config('app.key')), 0, 20);
     }
 
     /**

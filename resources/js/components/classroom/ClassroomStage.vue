@@ -50,7 +50,7 @@ import { isExitPending } from '@/classroom/safeExit';
 import { audioReady, playSound, unlockAudio } from '@/classroom/sound';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import AppLogoWordmark from '@/components/AppLogoWordmark.vue';
-import { useProjectionNotice } from '@/lib/projection';
+import { useProjectionNotice, useProjectionScope } from '@/lib/projection';
 
 /**
  * O PALCO — o que a turma vê no projetor, e os controlos discretos do
@@ -89,6 +89,11 @@ const instanceId = useId() ?? 'stage';
 const menu = ref<'none' | 'more' | 'other'>('none');
 const showMoreAmbients = ref(false);
 const helpOpen = ref(false);
+// O modo de projeção liga-se com o palco (o que se projeta): enquanto está à
+// vista, os avisos só do professor esperam pela saída. No ecrã de escolha e nas
+// preferências, os avisos mostram-se normalmente.
+useProjectionScope();
+
 const { notice: projectionNotice, dismiss: dismissProjectionNotice } =
     useProjectionNotice();
 // Um sumário ou TPC com o que parece um dado pessoal espera aqui pela confirmação.
@@ -236,6 +241,7 @@ const showAllAmbients = computed(
         showMoreAmbients.value || !FEATURED_AMBIENTS.includes(ambient.value.id),
 );
 const myActivities = computed(() => props.store.state.minhas.slice(0, 6));
+const mineOpen = ref(false);
 const canFullscreen = computed(
     () =>
         typeof document !== 'undefined' &&
@@ -1703,16 +1709,35 @@ defineExpose({ tick });
                     data-test="stage-other-reading"
                     @click="startReading"
                 >
-                    <span>{{ store.state.leitura.nome }}</span
+                    <!-- D-7: o palco está projetado; o nome que o professor deu à
+                         leitura não aparece aqui. -->
+                    <span>Leitura</span
                     ><span class="muted"
                         >{{ store.state.leitura.dur }} min</span
                     >
                 </button>
+                <!-- D-7: os nomes das atividades guardadas só aparecem se o
+                     professor abrir a lista (o palco está projetado). -->
                 <button
-                    v-for="item in myActivities"
+                    v-if="myActivities.length"
+                    type="button"
+                    role="menuitem"
+                    :aria-expanded="mineOpen"
+                    data-test="stage-other-mine-toggle"
+                    @click="mineOpen = !mineOpen"
+                >
+                    <span>{{
+                        mineOpen
+                            ? 'Esconder as minhas atividades'
+                            : `As minhas atividades (${myActivities.length})`
+                    }}</span>
+                </button>
+                <button
+                    v-for="item in mineOpen ? myActivities : []"
                     :key="item.id"
                     type="button"
                     role="menuitem"
+                    data-test="stage-other-mine"
                     @click="startMine(item.id)"
                 >
                     <span>{{ item.nome }}</span

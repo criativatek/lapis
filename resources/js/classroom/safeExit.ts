@@ -132,16 +132,15 @@ export function proceedExit(router: InertiaRouter): void {
         return;
     }
 
-    // A guarda e a entrada da Sala. Se não houver nada antes (separador novo),
-    // fica o Painel.
-    const before = window.location.href;
-
-    window.history.go(-2);
-    window.setTimeout(() => {
-        if (window.location.href === before && leaving) {
-            router.visit('/dashboard');
-        }
-    }, 600);
+    // A guarda e a entrada da Sala. Sem nada antes delas no separador (aberto
+    // diretamente na Sala), segue para o Painel. Não há temporizador: depois de
+    // recarregar, o recuo para outro documento pode demorar (servidor lento) e um
+    // temporizador mandava para o Painel a meio.
+    if (window.history.length > 2) {
+        window.history.go(-2);
+    } else {
+        router.visit('/dashboard');
+    }
 }
 
 /** «Ficar na Sala de Aula». */

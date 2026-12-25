@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, readonly } from 'vue';
 import type {
     ClassroomAccount,
     ClassroomAccountItem,
@@ -122,7 +122,7 @@ export type ClassroomState = {
 
 export { MAX_MINUTES };
 export const MAX_MY_ACTIVITIES = 50;
-const MAX_OWN_PHRASES = 200;
+export const MAX_OWN_PHRASES = 200;
 
 export function defaultPreferences(): ClassroomPreferences {
     return {
@@ -496,6 +496,7 @@ export function stateFromAccount(
             recentes: [],
             proprias: items
                 .filter((item) => item.kind === 'phrase')
+                .sort((a, b) => a.position - b.position)
                 .map((item) => ({
                     id: item.ulid,
                     category: item.title,
@@ -510,9 +511,11 @@ export function stateFromAccount(
                   amb: reading.ambient,
               })
             : defaultReading(),
+        // A atividade mais recente primeiro (posição maior), como na página.
         minhas: parseMyActivities(
             items
                 .filter((item) => item.kind === 'activity')
+                .sort((a, b) => b.position - a.position)
                 .map((item) => ({
                     id: item.ulid,
                     nome: item.title,
@@ -544,6 +547,8 @@ export type ClassroomStoreOptions = {
     transport?: ClassroomTransport;
     notify?: (message: string) => void;
     local?: Storage | null;
+    /** O âmbito só da pessoa, enviado nas gravações (`X-Classroom-Scope`). */
+    accountScope?: string;
     session?: Storage | null;
 };
 
@@ -552,7 +557,38 @@ type TrackedItem = {
     revision: number;
     /** A chave de idempotência da criação, a mesma em todas as tentativas. */
     clientKey?: string;
+    /** O último conteúdo enviado (para saber o ulid de uma criação sem resposta). */
+    lastPayload?: ClassroomItemPayload;
+    /** O que se enviou e ainda não teve resposta, em forma comparável. */
+    unacked?: Set<string>;
 };
+
+/** O conteúdo de um item tal como o servidor o guarda ('' passa a null). */
+function comparable(item: ClassroomItemPayload | ClassroomAccountItem): string {
+    const empty = (value: string | null) => (value === '' ? null : value);
+
+    return JSON.stringify([
+        item.kind,
+        empty(item.title),
+        empty(item.body),
+        item.duration_minutes ?? null,
+        item.ambient ?? null,
+        item.position,
+    ]);
+}
+
+/** JSON com as chaves por ordem (o MySQL devolve o JSON reordenado). */
+function canonical(value: unknown): string {
+    return JSON.stringify(value, (_key, item: unknown) =>
+        isRecord(item)
+            ? Object.fromEntries(
+                  Object.keys(item)
+                      .sort()
+                      .map((key) => [key, item[key]]),
+              )
+            : item,
+    );
+}
 
 const sameList = (a: string[], b: string[]) =>
     a.length === b.length && a.every((item, index) => item === b[index]);
@@ -567,11 +603,20 @@ export function createClassroomStore(
     options: ClassroomStoreOptions = {},
 ) {
     const account = options.account ?? emptyAccount();
-    const transport = options.transport ?? createHttpTransport(scope);
+    const transport =
+        options.transport ?? createHttpTransport(options.accountScope ?? scope);
     const context = options.context ?? null;
     const state = reactive<ClassroomState>(stateFromAccount(account));
-    const queue = createSyncQueue(options.notify ?? (() => undefined));
+    // O estado das gravações, para a página mostrar uma linha neutra (sem
+    // conteúdo) enquanto há alguma por fazer ou depois de uma falhar.
+    const sync = reactive({ pending: 0, problem: null as string | null });
+    const queue = createSyncQueue((message) => {
+        sync.problem = message;
+        options.notify?.(message);
+    });
     let settingsRevision = account.revision ?? 0;
+    // O que se enviou e ainda não teve resposta (preferências, em forma canónica).
+    const unackedSettings = new Set<string>();
     // Cada item escrito pelo professor, pelo id que o estado usa. Um item criado
     // agora tem um id provisório até o servidor responder com o ulid.
     const tracked = new Map<string, TrackedItem>();
@@ -584,8 +629,27 @@ export function createClassroomStore(
     let closingId: string | null = null;
     let sequence = 0;
 
+    const positions = new Map<string, number>();
+    let nextPhrasePosition = 0;
+    let nextActivityPosition = 0;
+
     for (const item of account.items ?? []) {
         tracked.set(item.ulid, { ulid: item.ulid, revision: item.revision });
+        positions.set(item.ulid, item.position);
+
+        if (item.kind === 'phrase') {
+            nextPhrasePosition = Math.max(
+                nextPhrasePosition,
+                item.position + 1,
+            );
+        }
+
+        if (item.kind === 'activity') {
+            nextActivityPosition = Math.max(
+                nextActivityPosition,
+                item.position + 1,
+            );
+        }
 
         if (item.kind === 'reading') {
             readingId = item.ulid;
@@ -607,7 +671,7 @@ export function createClassroomStore(
 
         queuedKeys.add(key);
 
-        return queue.push(async () => {
+        const done = queue.push(async () => {
             queuedKeys.delete(key);
             const outcome = await job();
 
@@ -616,7 +680,22 @@ export function createClassroomStore(
                 queuedKeys.add(key);
             }
 
+            if (outcome === 'done') {
+                sync.problem = null;
+            }
+
+            // Depois de a fila tirar (ou não) este pedido.
+            setTimeout(() => {
+                sync.pending = queue.pending;
+            }, 0);
+
             return outcome;
+        });
+
+        sync.pending = queue.pending;
+
+        return done.then(() => {
+            sync.pending = queue.pending;
         });
     }
 
@@ -687,6 +766,13 @@ export function createClassroomStore(
             tracked.set(to, entry);
         }
 
+        const position = positions.get(from);
+
+        if (position !== undefined) {
+            positions.delete(from);
+            positions.set(to, position);
+        }
+
         if (readingId === from) {
             readingId = to;
         }
@@ -703,13 +789,40 @@ export function createClassroomStore(
     // ── Preferências da conta ──
     function saveSettings(): void {
         void enqueue('settings', async () => {
+            const sending = accountPreferencesOf(state as ClassroomState);
+
+            unackedSettings.add(canonical(sending));
+
             const result = await transport.saveSettings(
-                accountPreferencesOf(state as ClassroomState),
+                sending,
                 settingsRevision,
             );
 
             if (result.ok) {
                 settingsRevision = result.data.revision;
+                unackedSettings.clear();
+
+                return 'done';
+            }
+
+            // Uma resposta perdida: o servidor gravou o que esta página enviou, e a
+            // repetição chega com a revisão antiga. Não é um conflito — é a própria
+            // gravação. Aprende-se a revisão e grava-se o que houver de mais recente.
+            if (
+                result.status === 409 &&
+                isRecord(result.data) &&
+                isRecord(result.data.preferences) &&
+                unackedSettings.has(canonical(result.data.preferences))
+            ) {
+                settingsRevision = Number(result.data.revision) || 0;
+                unackedSettings.clear();
+
+                if (
+                    canonical(accountPreferencesOf(state as ClassroomState)) !==
+                    canonical(result.data.preferences)
+                ) {
+                    saveSettings();
+                }
 
                 return 'done';
             }
@@ -828,6 +941,32 @@ export function createClassroomStore(
         }
     }
 
+    /**
+     * Uma criação já enviada cuja resposta se perdeu: volta a enviar-se o mesmo
+     * conteúdo com a mesma chave, e o servidor devolve o item (sem duplicar).
+     */
+    async function learnUlid(
+        id: string,
+        entry: TrackedItem,
+    ): Promise<'done' | 'retry' | 'drop' | 'known'> {
+        if (entry.ulid || !entry.clientKey || !entry.lastPayload) {
+            return 'known';
+        }
+
+        const result = await transport.createItem({
+            ...entry.lastPayload,
+            client_key: entry.clientKey,
+        });
+
+        if (result.ok) {
+            adoptServerItem(id, result.data.item);
+
+            return 'known';
+        }
+
+        return queue.failure(result.status);
+    }
+
     function syncItem(
         clientId: string,
         payloadOf: () => ClassroomItemPayload | null,
@@ -842,9 +981,20 @@ export function createClassroomStore(
             const entry = tracked.get(id);
             const payload = payloadOf();
 
-            if (!entry || !payload) {
+            if (!entry) {
                 return 'done';
             }
+
+            if (!payload) {
+                // Apagado entretanto: se a criação pode ter chegado ao servidor,
+                // aprende-se o ulid para o «Eliminar» que vem a seguir o apagar lá.
+                const learned = await learnUlid(id, entry);
+
+                return learned === 'known' ? 'done' : learned;
+            }
+
+            entry.lastPayload = payload;
+            (entry.unacked ??= new Set()).add(comparable(payload));
 
             const result = entry.ulid
                 ? await transport.updateItem(entry.ulid, {
@@ -865,24 +1015,37 @@ export function createClassroomStore(
             const conflict = isRecord(result.data) ? result.data : null;
 
             if (result.status === 409 && conflict && isRecord(conflict.item)) {
+                const item = conflict.item as ClassroomAccountItem;
+
+                // A própria gravação, cuja resposta se perdeu: a repetição chegou
+                // com a revisão antiga. Aprende-se a revisão e grava-se o mais recente.
+                if (entry.ulid && entry.unacked?.has(comparable(item))) {
+                    entry.revision = item.revision;
+                    entry.unacked.clear();
+
+                    const latest = payloadOf();
+
+                    if (latest && comparable(latest) !== comparable(item)) {
+                        syncItem(id, payloadOf);
+                    }
+
+                    return 'done';
+                }
+
                 // A leitura ou a mensagem de fecho já existiam (outra janela criou
                 // primeiro): fica a saber-se qual é, e grava-se lá o que se escreveu.
                 if (
                     !entry.ulid &&
                     (payload.kind === 'reading' || payload.kind === 'closing')
                 ) {
-                    adoptServerItem(id, conflict.item as ClassroomAccountItem);
+                    adoptServerItem(id, item);
                     syncItem(resolve(id), payloadOf);
 
                     return 'done';
                 }
 
-                // Atualizado noutro sítio, ou já existia (leitura, fecho): fica o do servidor.
-                adoptServerItem(
-                    id,
-                    conflict.item as ClassroomAccountItem,
-                    true,
-                );
+                // Atualizado noutro sítio: fica o do servidor.
+                adoptServerItem(id, item, true);
 
                 if (typeof conflict.message === 'string') {
                     options.notify?.(conflict.message);
@@ -904,22 +1067,53 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            if (!value.ulid) {
-                tracked.delete(key);
+            // Uma criação sem resposta pode ter chegado: primeiro o ulid, depois apagar.
+            const learned = await learnUlid(key, value);
+
+            if (learned !== 'known') {
+                return learned;
+            }
+
+            const current = tracked.get(resolve(key));
+
+            if (!current?.ulid) {
+                tracked.delete(resolve(key));
 
                 return 'done';
             }
 
-            const result = await transport.deleteItem(value.ulid);
+            const result = await transport.deleteItem(current.ulid);
 
             if (result.ok || result.status === 404) {
-                tracked.delete(key);
+                tracked.delete(resolve(key));
 
                 return 'done';
             }
 
             return queue.failure(result.status);
         });
+    }
+
+    /**
+     * A posição de cada frase ou atividade fica fixa: uma nova recebe a seguinte
+     * à maior. Apagar ou acrescentar não renumera as outras (nada de dezenas de
+     * pedidos por um clique). As frases mostram-se por ordem crescente; as
+     * atividades, a mais recente primeiro.
+     */
+    function positionOf(id: string, kind: 'phrase' | 'activity'): number {
+        const key = resolve(id);
+        const known = positions.get(key);
+
+        if (known !== undefined) {
+            return known;
+        }
+
+        const next =
+            kind === 'phrase' ? nextPhrasePosition++ : nextActivityPosition++;
+
+        positions.set(key, next);
+
+        return next;
     }
 
     const phrasePayload = (id: string) => (): ClassroomItemPayload | null => {
@@ -935,7 +1129,7 @@ export function createClassroomStore(
                   body: phrase.text,
                   duration_minutes: null,
                   ambient: null,
-                  position: index,
+                  position: positionOf(phrase.id, 'phrase'),
               }
             : null;
     };
@@ -953,7 +1147,7 @@ export function createClassroomStore(
                   body: activity.instr,
                   duration_minutes: activity.dur,
                   ambient: activity.amb === 'pref' ? null : activity.amb,
-                  position: index,
+                  position: positionOf(activity.id, 'activity'),
               }
             : null;
     };
@@ -1122,7 +1316,19 @@ export function createClassroomStore(
                 syncClosing();
             }
         },
-        updatePhrases(patch: Partial<PhraseLibraryState>): void {
+        /**
+         * Devolve `false` (e não muda nada) se acrescentar frases próprias para
+         * lá do máximo: o servidor recusá-las-ia e ficariam só na página.
+         */
+        updatePhrases(patch: Partial<PhraseLibraryState>): boolean {
+            if (
+                patch.proprias &&
+                patch.proprias.length > MAX_OWN_PHRASES &&
+                patch.proprias.length > state.frases.proprias.length
+            ) {
+                return false;
+            }
+
             const before = state.frases;
             const next = { ...state.frases, ...patch };
 
@@ -1149,15 +1355,14 @@ export function createClassroomStore(
                     }
                 }
 
-                next.proprias.forEach((phrase, index) => {
+                // Só as novas e as alteradas: apagar uma não regrava as outras.
+                next.proprias.forEach((phrase) => {
                     const old = previous.get(phrase.id);
-                    const oldIndex = before.proprias.indexOf(old as Phrase);
 
                     if (
                         !old ||
                         old.text !== phrase.text ||
-                        old.category !== phrase.category ||
-                        oldIndex !== index
+                        old.category !== phrase.category
                     ) {
                         syncItem(phrase.id, phrasePayload(phrase.id));
                     }
@@ -1165,6 +1370,8 @@ export function createClassroomStore(
             }
             // `recentes` fica só em memória: não é preferência, e começar uma
             // atividade não faz pedidos.
+
+            return true;
         },
         updateReading(patch: Partial<ReadingActivity>): void {
             state.leitura = parseReading({ ...state.leitura, ...patch });
@@ -1179,7 +1386,6 @@ export function createClassroomStore(
             // O formulário pode ainda ter o id provisório (editado antes de o
             // servidor responder): é a mesma atividade.
             const activity = { ...input, id: resolve(input.id) };
-            const before = state.minhas.map((item) => item.id);
             const index = state.minhas.findIndex(
                 (item) => item.id === activity.id,
             );
@@ -1198,13 +1404,9 @@ export function createClassroomStore(
 
             state.minhas = parseMyActivities(next);
 
-            // A posição de cada atividade também se grava: a primeira é a
-            // «atividade minha» inicial e tem de ser a mesma depois de recarregar.
-            state.minhas.forEach((item, position) => {
-                if (item.id === activity.id || before[position] !== item.id) {
-                    syncItem(item.id, activityPayload(item.id));
-                }
-            });
+            // Só a atividade guardada: a posição das outras não muda (a nova fica
+            // com a posição seguinte e aparece primeiro, também depois de recarregar).
+            syncItem(activity.id, activityPayload(activity.id));
 
             return true;
         },
@@ -1216,12 +1418,16 @@ export function createClassroomStore(
         },
         /** Volta a tentar o que ficou por guardar (a ligação voltou). */
         retrySync(): Promise<void> {
-            return queue.retry();
+            return queue.retry().then(() => {
+                sync.pending = queue.pending;
+            });
         },
         /** Resolve quando não há pedidos a correr (testes). */
         settled(): Promise<void> {
             return queue.idle();
         },
+        /** `pending` (pedidos por fazer) e `problem` (a última falha), reativos. */
+        sync: readonly(sync),
         get pendingSync(): number {
             return queue.pending;
         },

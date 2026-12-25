@@ -43,7 +43,7 @@ class ClassroomItemController extends Controller
             // nem passam os dois o limite.
             User::query()->whereKey($user->getKey())->lockForUpdate()->first();
 
-            // O mesmo pedido outra vez (a resposta perdeu-se): devolve o que já se criou.
+            // O mesmo pedido outra vez (a resposta perdeu-se): o item já existe.
             $clientKey = $data['client_key'] ?? null;
 
             if (is_string($clientKey) && $clientKey !== '') {
@@ -52,7 +52,11 @@ class ClassroomItemController extends Controller
                     ->where('client_key', $clientKey)
                     ->first();
 
-                if ($repeated instanceof ClassroomItem) {
+                // Aplica o conteúdo desta tentativa: entre o pedido perdido e a repetição o
+                // professor pode ter continuado a escrever, e o texto mais recente é este.
+                if ($repeated instanceof ClassroomItem && $repeated->kind === $kind) {
+                    $repeated->forceFill($this->attributes($data) + ['revision' => $repeated->revision + 1])->save();
+
                     return response()->json(['item' => $repeated->toClassroomArray()]);
                 }
             }

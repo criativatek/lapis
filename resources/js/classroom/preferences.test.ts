@@ -44,6 +44,8 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
     let offline = false;
     let status: number | null = null;
     let loseNextResponse = false;
+    let loseNextUpdate = false;
+    let loseNextSettings = false;
     const byClientKey = new Map<string, string>();
 
     const transport: ClassroomTransport = {
@@ -69,6 +71,12 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
             settings.preferences = preferences;
             settings.revision += 1;
 
+            if (loseNextSettings) {
+                loseNextSettings = false;
+
+                return { ok: false, status: 0, data: null };
+            }
+
             return {
                 ok: true,
                 data: { revision: settings.revision, preferences },
@@ -88,7 +96,20 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
                 : undefined;
 
             if (repeated) {
-                return { ok: true, data: { item: items.get(repeated)! } };
+                // Como o servidor: aplica o conteúdo desta tentativa.
+                const latest: Partial<typeof payload> = { ...payload };
+
+                delete latest.client_key;
+                const current = items.get(repeated)!;
+                const item = {
+                    ...current,
+                    ...latest,
+                    revision: current.revision + 1,
+                };
+
+                items.set(repeated, item);
+
+                return { ok: true, data: { item } };
             }
 
             const existing = [...items.values()].find(
@@ -155,6 +176,12 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
 
             items.set(ulid, item);
 
+            if (loseNextUpdate) {
+                loseNextUpdate = false;
+
+                return { ok: false, status: 0, data: null };
+            }
+
             return { ok: true, data: { item } };
         },
         async deleteItem(ulid) {
@@ -172,6 +199,8 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
         calls,
         goOffline: (value = true) => (offline = value),
         loseNextResponse: () => (loseNextResponse = true),
+        loseNextUpdate: () => (loseNextUpdate = true),
+        loseNextSettings: () => (loseNextSettings = true),
         failWith: (code: number | null) => (status = code),
         account: (): ClassroomAccount => ({
             preferences: settings.preferences,
@@ -778,6 +807,180 @@ describe('opção C — pontos baixos da revisão', () => {
         expect(
             store.saveActivity({ ...store.state.minhas[0], nome: 'Alterada' }),
         ).toBe(true);
+    });
+});
+
+describe('opção C — respostas perdidas, apagar e limites (revisão de e46ac39e)', () => {
+    it('criação sem resposta e edição a seguir: a repetição grava a edição (não a versão antiga)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.loseNextResponse();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares, editada',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.retrySync();
+        await store.settled();
+
+        expect(server.items.size).toBe(1);
+        expect([...server.items.values()][0].title).toBe('Pares, editada');
+        expect(store.state.minhas[0].nome).toBe('Pares, editada');
+    });
+
+    it('alteração sem resposta e outra a seguir: o 409 da repetição não repõe a versão antiga', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'A1',
+            nome: 'V1',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        const id = store.state.minhas[0].id;
+
+        server.loseNextUpdate();
+        store.saveActivity({ id, nome: 'V2', dur: 5, instr: '', amb: 'pref' });
+        await store.settled();
+        store.saveActivity({ id, nome: 'V3', dur: 5, instr: '', amb: 'pref' });
+        await store.retrySync();
+        await store.settled();
+
+        expect(store.state.minhas[0].nome).toBe('V3');
+        expect(server.items.get(id)!.title).toBe('V3');
+    });
+
+    it('preferências sem resposta e outra alteração: o 409 da repetição não repõe as antigas', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.loseNextSettings();
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+        store.updatePrefs({ ambiente: 'marcador' });
+        await store.retrySync();
+        await store.settled();
+
+        expect(store.state.prefs.ambiente).toBe('marcador');
+        expect(server.settings.preferences).toMatchObject({
+            ambiente: 'marcador',
+        });
+    });
+
+    it('«Eliminar» depois de uma criação sem resposta apaga também no servidor', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.loseNextResponse();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Apoio',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        expect(server.items.size).toBe(1);
+
+        store.removeActivity('A1');
+        await store.retrySync();
+        await store.settled();
+
+        expect(server.items.size).toBe(0);
+        expect(store.state.minhas).toEqual([]);
+    });
+
+    it('a 201.ª frase própria é recusada e não fica só na página', () => {
+        const store = createClassroomStore('scope-a', {
+            transport: fakeServer().transport,
+        });
+        const phrases = Array.from({ length: 200 }, (_, index) => ({
+            id: `P${index}`,
+            category: 'leitura' as const,
+            text: `Frase ${index}`,
+            origin: 'professor' as const,
+        }));
+
+        expect(store.updatePhrases({ proprias: phrases })).toBe(true);
+        expect(
+            store.updatePhrases({
+                proprias: [
+                    ...phrases,
+                    {
+                        id: 'P200',
+                        category: 'leitura',
+                        text: 'A mais',
+                        origin: 'professor',
+                    },
+                ],
+            }),
+        ).toBe(false);
+        expect(store.state.frases.proprias).toHaveLength(200);
+    });
+
+    it('apagar uma frase entre muitas faz um só pedido (as outras não se regravam)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updatePhrases({
+            proprias: Array.from({ length: 5 }, (_, index) => ({
+                id: `P${index}`,
+                category: 'leitura' as const,
+                text: `Frase ${index}`,
+                origin: 'professor' as const,
+            })),
+        });
+        await store.settled();
+        server.calls.length = 0;
+
+        store.updatePhrases({ proprias: store.state.frases.proprias.slice(1) });
+        await store.settled();
+
+        expect(server.calls).toEqual(['delete']);
+    });
+
+    it('a linha de estado: pedidos por fazer e a última falha', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.goOffline();
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+        await Promise.resolve();
+        expect(store.sync.pending).toBe(1);
+        expect(store.sync.problem).toBe(SYNC_MESSAGES.offline);
+
+        server.goOffline(false);
+        await store.retrySync();
+        await Promise.resolve();
+        expect(store.sync.pending).toBe(0);
+        expect(store.sync.problem).toBeNull();
     });
 });
 

@@ -16,7 +16,7 @@ import type {
     ClassroomStore,
     InitialActivity,
 } from '@/classroom/preferences';
-import { parseMinutes } from '@/classroom/preferences';
+import { MAX_OWN_PHRASES, parseMinutes } from '@/classroom/preferences';
 import type { SoundPreference } from '@/classroom/sound';
 import { playSound, SOUNDS, unlockAudio } from '@/classroom/sound';
 import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
@@ -88,6 +88,7 @@ type PhraseTab = PhraseCategory | 'proprias';
 const phraseTab = ref<PhraseTab>('leitura');
 const phraseQuery = ref('');
 const newPhrase = ref('');
+const phraseError = ref('');
 const newPhraseCategory = ref<PhraseCategory>('leitura');
 const categoryEntries = Object.entries(PHRASE_CATEGORIES) as [
     PhraseCategory,
@@ -151,7 +152,7 @@ function addPhrase(): void {
         return;
     }
 
-    props.store.updatePhrases({
+    const added = props.store.updatePhrases({
         proprias: [
             ...library.value.proprias,
             {
@@ -162,6 +163,14 @@ function addPhrase(): void {
             },
         ],
     });
+
+    if (!added) {
+        phraseError.value = `Chegou ao limite de ${MAX_OWN_PHRASES} frases próprias: apague as que já não usa.`;
+
+        return;
+    }
+
+    phraseError.value = '';
     newPhrase.value = '';
     phraseTab.value = 'proprias';
 }
@@ -835,6 +844,14 @@ function removePhrase(id: string): void {
                 </div>
                 <Button type="submit" variant="outline">Acrescentar</Button>
             </form>
+            <p
+                v-if="phraseError"
+                class="text-sm text-destructive"
+                role="alert"
+                data-test="classroom-phrase-error"
+            >
+                {{ phraseError }}
+            </p>
             <p class="text-xs text-muted-foreground">
                 Frases originais, exceto as dadas como exemplo pelo responsável
                 pelo produto. Nenhuma é citação de autor. As frases são

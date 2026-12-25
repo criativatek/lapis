@@ -8,15 +8,16 @@ import {
     useExitPending,
 } from '@/classroom/safeExit';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import { useProjectionNotice, useProjectionScope } from '@/lib/projection';
+import { Toaster } from '@/components/ui/sonner';
+import { useProjectionMode, useProjectionNotice } from '@/lib/projection';
 import { dashboard } from '@/routes';
 
 /**
  * O layout da Sala de Aula: o ecrã pode estar a ser projetado à turma, por isso
  * não monta nada do que é só do professor — nem o menu lateral (com o nome e o
  * email), nem as faixas da conta, do encerramento, do acesso técnico ou do
- * suporte, nem os toasts, nem o «Reportar problema». Esses avisos continuam a
- * existir: aparecem quando o professor sai da Sala de Aula (`lib/projection.ts`).
+ * suporte, nem o «Reportar problema». Os toasts só existem fora do palco: com o
+ * palco à vista esperam pela saída (`lib/projection.ts`).
  *
  * Fica só uma saída para o painel e, se a ligação falhar, uma linha neutra.
  *
@@ -24,9 +25,10 @@ import { dashboard } from '@/routes';
  * ligação e o Retroceder do navegador passam primeiro por um ecrã neutro — só a
  * marca e a pergunta — antes das páginas do professor (`classroom/safeExit.ts`).
  */
-useProjectionScope();
-
 const { notice, dismiss } = useProjectionNotice();
+// O modo de projeção é do palco (ClassroomStage). Fora dele — o ecrã de escolha,
+// as preferências — os avisos (gravar falhou, etc.) aparecem como no resto da app.
+const { active: projecting } = useProjectionMode();
 const exitPending = useExitPending();
 const exitHeading = ref<HTMLElement | null>(null);
 let uninstall: (() => void) | null = null;
@@ -36,13 +38,44 @@ onMounted(() => {
 });
 onBeforeUnmount(() => uninstall?.());
 
-// O foco vai para a pergunta (e não para «Continuar»): um Enter ou um Espaço
-// premidos sem querer não saem.
+// Com o ecrã neutro à vista, tudo o resto fica `inert` (o hub, o palco, um
+// diálogo que estivesse aberto): o rato e o teclado só chegam à pergunta e aos
+// dois botões. O foco vai para a pergunta (e não para «Continuar»): um Enter ou
+// um Espaço premidos sem querer não saem.
+const exitOverlay = ref<HTMLElement | null>(null);
+let inerted: HTMLElement[] = [];
+
+function releaseInert(): void {
+    inerted.forEach((element) => {
+        element.inert = false;
+    });
+    inerted = [];
+}
+
 watch(exitPending, (target) => {
-    if (target) {
-        void nextTick(() => exitHeading.value?.focus());
+    releaseInert();
+
+    if (!target) {
+        return;
     }
+
+    void nextTick(() => {
+        for (const element of Array.from(document.body.children)) {
+            if (
+                element instanceof HTMLElement &&
+                element !== exitOverlay.value &&
+                !element.inert
+            ) {
+                element.inert = true;
+                inerted.push(element);
+            }
+        }
+
+        exitHeading.value?.focus();
+    });
 });
+
+onBeforeUnmount(releaseInert);
 
 function continueExit(): void {
     proceedExit(router);
@@ -87,12 +120,14 @@ function continueExit(): void {
         <main class="flex flex-1 flex-col">
             <slot />
         </main>
+        <Toaster v-if="!projecting" />
     </div>
 
     <Teleport to="body">
         <div
             v-if="exitPending"
-            class="fixed inset-0 z-[2147483647] flex flex-col bg-background text-foreground"
+            ref="exitOverlay"
+            class="pointer-events-auto fixed inset-0 z-[2147483647] flex flex-col bg-background text-foreground"
             role="alertdialog"
             aria-modal="true"
             aria-labelledby="classroom-exit-title"

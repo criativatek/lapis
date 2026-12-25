@@ -3,6 +3,7 @@
 namespace Tests\Feature\Classroom;
 
 use App\Actions\Accounts\AnonymiseClosedAccount;
+use App\Http\Controllers\ClassroomController;
 use App\Models\ClassroomItem;
 use App\Models\ClassroomItemKind;
 use App\Models\ClassroomSetting;
@@ -625,7 +626,7 @@ class ClassroomAccountStorageTest extends TestCase
         $this->enable();
         // A página foi aberta por outra pessoa neste navegador: o cabeçalho traz o âmbito dela.
         $stranger = User::factory()->create();
-        $theirs = substr(hash_hmac('sha256', $stranger->getKey().'|'.$stranger->personalOrganization()->ulid, (string) config('app.key')), 0, 20);
+        $theirs = ClassroomController::accountScope($stranger);
 
         $this->asTeacher()->withHeader('X-Classroom-Scope', $theirs)
             ->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Frase de outra pessoa'])
@@ -633,7 +634,7 @@ class ClassroomAccountStorageTest extends TestCase
         $this->assertSame(0, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
 
         // A da própria pessoa passa.
-        $mine = $this->asTeacher()->get('/sala-de-aula')->assertOk()->viewData('page')['props']['storage_scope'];
+        $mine = $this->asTeacher()->get('/sala-de-aula')->assertOk()->viewData('page')['props']['account_scope'];
         $this->asTeacher()->withHeader('X-Classroom-Scope', $mine)
             ->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'A minha frase'])
             ->assertCreated();
@@ -657,9 +658,12 @@ class ClassroomAccountStorageTest extends TestCase
         $payload = ['kind' => 'activity', 'title' => 'Pares', 'client_key' => '9b2f4c1e-7a3d-4e8b-9c0f-1d2e3f4a5b6c'];
 
         $first = $this->postItem($payload)->assertCreated()->json('item.ulid');
-        $again = $this->postItem($payload)->assertOk()->json('item.ulid');
+        // A repetição traz o texto mais recente (o professor continuou a escrever): fica esse.
+        $again = $this->postItem(['title' => 'Pares, editada'] + $payload)->assertOk();
 
-        $this->assertSame($first, $again);
+        $this->assertSame($first, $again->json('item.ulid'));
+        $this->assertSame('Pares, editada', $again->json('item.title'));
+        $this->assertSame(2, $again->json('item.revision'));
         $this->assertSame(1, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
 
         // A mesma chave noutra pessoa é outra criação.
@@ -668,5 +672,38 @@ class ClassroomAccountStorageTest extends TestCase
             ->postJson('/sala-de-aula/itens', $payload)->assertCreated();
 
         $this->postItem(['kind' => 'activity', 'title' => 'X', 'client_key' => 'não-é-uuid'])->assertUnprocessable();
+    }
+
+    #[Test]
+    public function the_account_scope_is_the_persons_in_every_organization(): void
+    {
+        $this->enable();
+        $institution = User::factory()->create()->personalOrganization();
+        $institution->members()->attach($this->teacher, ['joined_at' => now()]);
+
+        $here = $this->asTeacher()->get('/sala-de-aula')->assertOk()->viewData('page')['props'];
+        $there = $this->asUser($this->teacher, $institution)->get('/sala-de-aula')->assertOk()->viewData('page')['props'];
+
+        // Uma chave de separador por organização, mas o mesmo âmbito da conta.
+        $this->assertNotSame($here['storage_scope'], $there['storage_scope']);
+        $this->assertSame($here['account_scope'], $there['account_scope']);
+
+        // Uma página aberta na outra organização grava na conta da mesma pessoa.
+        $this->asTeacher()->withHeader('X-Classroom-Scope', $there['account_scope'])
+            ->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'De outra organização'])
+            ->assertCreated();
+    }
+
+    #[Test]
+    public function a_support_session_does_not_read_the_teachers_texts(): void
+    {
+        $this->enable();
+        $this->itemFor($this->teacher, ClassroomItemKind::Activity, ['title' => 'TEXTO-PRIVADO']);
+        $this->asTeacher()->putJson('/sala-de-aula/preferencias', ['preferences' => $this->preferences(), 'revision' => 0])->assertOk();
+
+        $page = $this->asTeacher()->withSession(['impersonator_id' => 999])->get('/sala-de-aula')->assertOk()->viewData('page');
+
+        $this->assertSame(['preferences' => null, 'revision' => 0, 'items' => []], $page['props']['account']);
+        $this->assertStringNotContainsString('TEXTO-PRIVADO', (string) json_encode($page));
     }
 }

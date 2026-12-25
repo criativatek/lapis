@@ -144,3 +144,24 @@ describe('saída segura da Sala de Aula (D-7)', () => {
         go.mockRestore();
     });
 });
+
+describe('saída segura — separador sem página anterior', () => {
+    it('«Continuar» depois do Retroceder vai para o Painel quando não há nada antes da Sala', () => {
+        resetSafeExitForTests();
+
+        const length = vi
+            .spyOn(window.history, 'length', 'get')
+            .mockReturnValue(2);
+        const router = fakeRouter();
+        const stop = installSafeExit(router);
+
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        proceedExit(router);
+
+        expect(router.visit).toHaveBeenCalledWith('/dashboard');
+        length.mockRestore();
+        stop();
+    });
+});

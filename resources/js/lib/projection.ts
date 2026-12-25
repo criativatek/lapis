@@ -8,8 +8,8 @@ import { toast } from 'vue-sonner';
  * — mostra-se quando ele sai.
  *
  * O contrato (D14) é LER o estado com `useProjectionMode()`; ligá-lo e desligá-lo
- * não é dos consumidores. Por agora SÓ a Sala de Aula o liga, pelo seu layout
- * (`useProjectionScope`). Estendê-lo aos ecrãs de trabalho (grelhas, registos…,
+ * não é dos consumidores. Por agora SÓ a Sala de Aula o liga, pelo seu palco
+ * (`ClassroomStage`, `useProjectionScope`). Estendê-lo aos ecrãs de trabalho (grelhas, registos…,
  * a proteção A do D14) depende da aprovação do responsável — até lá, mais ninguém
  * chama `useProjectionScope`.
  *
@@ -113,7 +113,7 @@ function leave(): void {
 
 /**
  * Liga o modo enquanto o componente que o chama estiver montado. Só para o
- * layout da Sala de Aula (ver o topo do ficheiro).
+ * palco da Sala de Aula (ver o topo do ficheiro).
  */
 export function useProjectionScope(): void {
     onMounted(enter);

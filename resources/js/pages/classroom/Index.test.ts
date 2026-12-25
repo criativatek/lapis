@@ -600,3 +600,125 @@ describe('classroom/Index — «Retomar» volta a verificar o sumário', () => {
         second.unmount();
     });
 });
+
+describe('classroom/Index — saída segura com um diálogo aberto e nomes fora da vista', () => {
+    const flush = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+
+    it('o ecrã neutro de saída fecha as Preferências e a Mensagem (que prendiam o foco e o rato)', async () => {
+        const { requestExit, resetSafeExitForTests } =
+            await import('@/classroom/safeExit');
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-exit' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+        expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+
+        requestExit({ kind: 'back' });
+        await flush();
+        expect(document.querySelector('[role="dialog"]')).toBeNull();
+
+        resetSafeExitForTests();
+        await wrapper
+            .find('[data-test="classroom-project-message"]')
+            .trigger('click');
+        await flush();
+        expect(document.querySelector('#classroom-message')).not.toBeNull();
+        requestExit({ kind: 'visit', href: '/lessons/01JTEST' });
+        await flush();
+        expect(document.querySelector('#classroom-message')).toBeNull();
+
+        resetSafeExitForTests();
+        wrapper.unmount();
+    });
+
+    it('«Uma atividade minha» em destaque não mostra o nome com a lista fechada', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-initial',
+                account: {
+                    preferences: { inicial: 'personalizada' },
+                    revision: 1,
+                    items: [
+                        {
+                            ulid: '01ACT',
+                            kind: 'activity' as const,
+                            title: 'Apoio ao aluno Martim',
+                            body: null,
+                            duration_minutes: 10,
+                            ambient: null,
+                            position: 0,
+                            revision: 1,
+                        },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-initial"]').text(),
+        ).toContain('Uma atividade minha');
+        expect(wrapper.text()).not.toContain('Martim');
+
+        await wrapper
+            .find('[data-test="classroom-my-activities-toggle"]')
+            .trigger('click');
+        expect(
+            wrapper.find('[data-test="classroom-initial"]').text(),
+        ).toContain('Apoio ao aluno Martim');
+        wrapper.unmount();
+    });
+
+    it('com a cortina posta, recarregar um sumário que agora parece ter um dado pessoal pergunta antes', async () => {
+        const first = mount(Index, {
+            props: { context, storage_scope: 'scope-curtain' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await first
+            .find('[data-test="classroom-project-summary"]')
+            .trigger('click');
+        await flush();
+        document.dispatchEvent(
+            new KeyboardEvent('keydown', {
+                key: '.',
+                ctrlKey: true,
+                bubbles: true,
+            }),
+        );
+        await flush();
+        first.unmount();
+        document.body.innerHTML = '';
+
+        const changed = {
+            ...context,
+            summary: 'Telefonar à família: 913 222 111.',
+        };
+        const second = mount(Index, {
+            props: { context: changed, storage_scope: 'scope-curtain' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-projection-check"]'),
+        ).not.toBeNull();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+        second.unmount();
+    });
+});

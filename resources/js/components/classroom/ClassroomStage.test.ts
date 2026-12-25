@@ -755,3 +755,50 @@ describe('ClassroomStage — Esc sem cortina', () => {
         wrapper.unmount();
     });
 });
+
+describe('ClassroomStage — D-7: nomes guardados fora do ecrã projetado', () => {
+    it('«Outra atividade» não mostra os nomes das atividades guardadas nem o da leitura até se abrir a lista', async () => {
+        const { store, wrapper } = setup();
+
+        store.state.minhas = [
+            {
+                id: 'a1',
+                nome: 'Apoio ao aluno Martim',
+                dur: 10,
+                instr: '',
+                amb: 'pref',
+            },
+        ];
+        store.state.leitura = {
+            ...store.state.leitura,
+            nome: 'Leitura do Martim',
+        };
+        await nextTick();
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+
+        expect(
+            wrapper.find('[data-test="stage-other-menu"]').text(),
+        ).not.toContain('Martim');
+        expect(wrapper.find('[data-test="stage-other-mine"]').exists()).toBe(
+            false,
+        );
+
+        await wrapper
+            .find('[data-test="stage-other-mine-toggle"]')
+            .trigger('click');
+        expect(wrapper.find('[data-test="stage-other-mine"]').text()).toContain(
+            'Apoio ao aluno Martim',
+        );
+        wrapper.unmount();
+    });
+
+    it('com o palco montado, o modo de projeção está ligado; ao sair, desliga', async () => {
+        const { useProjectionMode } = await import('@/lib/projection');
+        const { active } = useProjectionMode();
+        const { wrapper } = setup();
+
+        expect(active.value).toBe(true);
+        wrapper.unmount();
+        expect(active.value).toBe(false);
+    });
+});

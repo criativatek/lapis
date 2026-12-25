@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { resolveLayout } from '@/inertia';
 import {
+    projectionForTests,
     reportProjectionNotice,
     resetProjectionForTests,
     useProjectionMode,
@@ -42,7 +43,7 @@ describe('ClassroomLayout — a projeção sem nada do que é só do professor',
         expect(resolveLayout('dashboard/Index')).toBe(AppLayout);
     });
 
-    it('não monta menu, faixas, toasts nem «Reportar problema»', () => {
+    it('não monta menu, faixas nem «Reportar problema»', () => {
         const wrapper = mount(ClassroomLayout, {
             slots: { default: '<p data-test="page">Página</p>' },
             attachTo: document.body,
@@ -57,7 +58,6 @@ describe('ClassroomLayout — a projeção sem nada do que é só do professor',
         for (const absent of [
             '[data-sidebar]',
             '[data-support-reply-banner]',
-            '[data-sonner-toaster]',
             '[data-issue-reporter-clearance]',
             'nav',
         ]) {
@@ -77,19 +77,28 @@ describe('ClassroomLayout — a projeção sem nada do que é só do professor',
         wrapper.unmount();
     });
 
-    it('liga o modo de projeção enquanto está montado, e desliga ao sair', () => {
+    it('não liga o modo de projeção (é o palco que o liga); os avisos só existem fora dele', async () => {
         const { active } = useProjectionMode();
-
-        expect(active.value).toBe(false);
         const wrapper = mount(ClassroomLayout, { attachTo: document.body });
 
-        expect(active.value).toBe(true);
-        wrapper.unmount();
         expect(active.value).toBe(false);
+        expect(document.querySelector('[data-sonner-toaster]')).not.toBeNull();
+
+        // Com o palco à vista, os avisos esperam: o Toaster sai.
+        projectionForTests.enter();
+        await wrapper.vm.$nextTick();
+        expect(document.querySelector('[data-sonner-toaster]')).toBeNull();
+
+        projectionForTests.leave();
+        await wrapper.vm.$nextTick();
+        wrapper.unmount();
     });
 
     it('mostra a linha neutra quando a ligação falha, e deixa fechá-la', async () => {
         const wrapper = mount(ClassroomLayout, { attachTo: document.body });
+
+        // A linha só existe com o palco à vista (modo de projeção ligado).
+        projectionForTests.enter();
 
         reportProjectionNotice('Não foi possível falar com a aplicação.');
         await wrapper.vm.$nextTick();

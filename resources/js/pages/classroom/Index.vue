@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Settings2 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import type { ClassroomAccount } from '@/classroom/account';
 import type { ClassroomContext } from '@/classroom/activities';
@@ -40,7 +40,7 @@ import {
     privacyHints,
     projectedTextOf,
 } from '@/classroom/privacy';
-import { isExitPending } from '@/classroom/safeExit';
+import { isExitPending, useExitPending } from '@/classroom/safeExit';
 import { SOUNDS, unlockAudio } from '@/classroom/sound';
 import ClassroomPreferences from '@/components/classroom/ClassroomPreferences.vue';
 import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
@@ -74,6 +74,7 @@ import { deferWhileProjecting } from '@/lib/projection';
 const props = defineProps<{
     context: ClassroomContext;
     storage_scope: string;
+    account_scope?: string;
     account?: ClassroomAccount | null;
 }>();
 
@@ -92,6 +93,7 @@ const stale = useServerCopyOnly();
 
 const store = createClassroomStore(props.storage_scope, {
     account: props.account ?? null,
+    accountScope: props.account_scope,
     context: props.context,
     notify,
 });
@@ -105,6 +107,49 @@ const restorable = ref<StageSession | null>(null);
 // O texto de uma mensagem (ou de uma atividade «só desta vez») não se guarda:
 // depois de recarregar, retoma-se sem ele ou escreve-se de novo.
 const restorableWithoutText = ref(false);
+
+// Saída segura à vista: fecham-se os diálogos, que prendiam o foco e o rato
+// por baixo do ecrã neutro.
+const exitPending = useExitPending();
+
+watch(exitPending, (target) => {
+    if (target) {
+        preferencesOpen.value = false;
+        messageOpen.value = false;
+        cancelPendingText();
+    }
+});
+
+// Uma linha neutra, sem conteúdo, quando há uma gravação por fazer (só se
+// demorar, para não piscar a cada clique) ou quando uma falhou.
+const slowPending = ref(false);
+let slowTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(
+    () => store.sync.pending,
+    (pending) => {
+        if (slowTimer) {
+            clearTimeout(slowTimer);
+            slowTimer = null;
+        }
+
+        if (pending === 0) {
+            slowPending.value = false;
+
+            return;
+        }
+
+        slowTimer = setTimeout(() => (slowPending.value = true), 1200);
+    },
+);
+
+const syncLine = computed(() =>
+    slowPending.value && store.sync.pending > 0
+        ? 'Há uma alteração por guardar.'
+        : store.sync.problem
+          ? 'Uma alteração à Sala de Aula não ficou guardada.'
+          : '',
+);
 
 function retrySync(): void {
     void store.retrySync();
@@ -125,6 +170,17 @@ onMounted(() => {
         restorable.value = state.run;
         restorableWithoutText.value = store.restoredWithoutText;
         store.setRun(null);
+    } else if (
+        state.run &&
+        !store.restoredWithoutText &&
+        configNeedsProjectionCheck(state.run.cfg)
+    ) {
+        // Com a cortina posta, mas o sumário (lido outra vez da aula) parece ter
+        // um dado pessoal: a mesma pergunta do «Retomar», antes de voltar ao ecrã.
+        restorable.value = state.run;
+        restorableWithoutText.value = false;
+        store.setRun(null);
+        resume();
     } else if (state.run && store.restoredWithoutText) {
         // Com a cortina posta volta tapado, mas sem o texto: fica o ecrã neutro.
         const { session } = beginSession(
@@ -528,6 +584,15 @@ function previewAmbient(ambient: string): void {
             </div>
         </header>
 
+        <p
+            v-if="syncLine"
+            class="rounded-md border px-3 py-2 text-sm"
+            role="status"
+            data-test="classroom-sync-status"
+        >
+            {{ syncLine }}
+        </p>
+
         <section
             v-if="restorable"
             class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 card-soft"
@@ -702,11 +767,16 @@ function previewAmbient(ambient: string): void {
                 </template>
 
                 <template v-else-if="firstActivity">
+                    <!-- D-7: o nome só aparece com a lista das atividades aberta. -->
                     <h2
                         id="classroom-initial"
                         class="font-serif text-2xl font-normal"
                     >
-                        {{ firstActivity.nome }}
+                        {{
+                            activitiesOpen
+                                ? firstActivity.nome
+                                : 'Uma atividade minha'
+                        }}
                     </h2>
                     <Button
                         size="lg"
