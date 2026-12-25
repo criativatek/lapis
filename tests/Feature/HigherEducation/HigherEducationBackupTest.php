@@ -417,7 +417,8 @@ class HigherEducationBackupTest extends TestCase
             'a weight that is not a number' => [
                 'higher_education_components',
                 function (array $json): array {
-                    $json['higher_education_components'][0]['weight'] = 'abc';
+                    // Maiúsculas com «O» e «I»: não pode aparecer num ULID (minúsculas, sem i/l/o/u).
+                    $json['higher_education_components'][0]['weight'] = 'PESO-INVALIDO';
 
                     return $json;
                 },
@@ -497,7 +498,7 @@ class HigherEducationBackupTest extends TestCase
             $this->assertContains($domain, $issues->pluck('domain')->all(), "Refused: {$name}.");
             $this->assertNotEmpty($issues->firstWhere('domain', $domain)['reason'], $name);
             // The sentence is fixed: it never repeats a value of the file.
-            $this->assertStringNotContainsString('abc', (string) json_encode($issues->all()), $name);
+            $this->assertStringNotContainsString('PESO-INVALIDO', (string) json_encode($issues->all()), $name);
         }
 
         // A refused row falls on its own: the rest of the file still restores.

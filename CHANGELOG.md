@@ -56,6 +56,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   equivalência e teste de arquitetura (#480).
 - Teste da análise do instrumento com marcador sem acentos; `docs/status.md` e `product-direction.md` §7 deixam de
   dizer que «preparar o ano seguinte» é só proposta (existe desde a 0.268.0 e a 0.272.0).
+- Dois testes que falhavam ao acaso deixam de depender do sorteio: o nome do utilizador no email de confirmação do
+  suporte e o peso inválido do backup do Ensino Superior (que podia coincidir com um ULID).
 
 ## [0.334.7] — 2026-12-25
 
