@@ -7,9 +7,11 @@ import DemoInstruments from '@/components/demo/DemoInstruments.vue';
 import DemoProfileStarter from '@/components/demo/DemoProfileStarter.vue';
 import DemoScaleLegend from '@/components/demo/DemoScaleLegend.vue';
 import DemoTeacherDecision from '@/components/demo/DemoTeacherDecision.vue';
+import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import type { DemoPageProps } from '@/lib/demo';
+import type { DemoRecalculationResult } from '@/lib/demoRecalculation';
 
 /**
  * A pauta da turma de demonstração — SÓ LEITURA.
@@ -19,10 +21,17 @@ import type { DemoPageProps } from '@/lib/demo';
  * (`decidable` desligado): os interruptores só escondem colunas. Sem
  * `scaleBands`, como a pauta guardada: os níveis não ganham cor (nenhum aluno
  * fictício aparece marcado a vermelho).
+ *
+ * «Experimente alterar» (DemoTryChanges) recalcula a pauta no servidor, em
+ * memória, com o motor real; a grelha passa a mostrar esse resultado até
+ * «Repor o exemplo». Nada é guardado.
  */
 const props = defineProps<DemoPageProps>();
 
-const shown = computed(() => props.variation?.sheet ?? props.sheet);
+// O recálculo livre, quando existe, vem à frente: é o que o professor acabou de pedir.
+const recalculated = ref<DemoRecalculationResult | null>(null);
+const shown = computed(() => recalculated.value?.sheet ?? props.variation?.sheet ?? props.sheet);
+const shownDomains = computed(() => recalculated.value?.domains ?? props.variation?.domains ?? props.domains);
 const shownInstruments = computed(() => props.variation?.instruments ?? props.instruments);
 
 const showQuantitative = ref(true);
@@ -52,8 +61,10 @@ const showSelfAssessment = ref(false);
 
         <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />
 
+        <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
+
         <div class="grid gap-4 lg:grid-cols-2">
-            <DemoScaleLegend :scale="scale" :domains="variation?.domains ?? domains" :sheet="shown" />
+            <DemoScaleLegend :scale="scale" :domains="shownDomains" :sheet="shown" />
             <DemoTeacherDecision :example="teacherDecisionExample" :sheet="sheet" :student-keys="studentKeys" :scale="scale" />
         </div>
 
@@ -61,7 +72,13 @@ const showSelfAssessment = ref(false);
 
         <section aria-labelledby="demo-sheet-title" class="space-y-3">
             <h2 id="demo-sheet-title" class="text-[17px] leading-6 font-semibold">
-                {{ variation ? `Pauta com o exemplo «${variation.title}»` : 'Pauta do exemplo original' }}
+                {{
+                    recalculated
+                        ? 'Pauta com as alterações experimentadas (recálculo sobre dados fictícios, não guardado)'
+                        : variation
+                          ? `Pauta com o exemplo «${variation.title}»`
+                          : 'Pauta do exemplo original'
+                }}
             </h2>
 
             <EvaluationSheetViewControls

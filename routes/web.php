@@ -54,6 +54,7 @@ use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\Demo\DemoClassController;
 use App\Http\Controllers\Demo\DemoProfileController;
+use App\Http\Controllers\Demo\DemoRecalculationController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -561,6 +562,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // mesmo módulo que a criação de perfis; a Policy está no Form Request.
         Route::post('perfil', [DemoProfileController::class, 'store'])
             ->middleware('module:assessment_profiles')->name('profile.store');
+        // O recálculo livre (D-C3): em memória, sobre o cenário fictício, sem guardar nada.
+        // Limite próprio, por utilizador (`demo-recalculation`, AppServiceProvider).
+        Route::post('recalcular', DemoRecalculationController::class)
+            ->middleware('throttle:demo-recalculation')
+            ->name('recalculate');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

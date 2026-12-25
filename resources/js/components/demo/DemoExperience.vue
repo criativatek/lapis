@@ -3,8 +3,8 @@ import { Link } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
 import { computed } from 'vue';
 import { compareSheets, demoHref } from '@/lib/demo';
-import type { DemoPage, DemoReading, DemoSheet, DemoVariation, DemoVariationSummary } from '@/lib/demo';
-import { pct } from '@/lib/results';
+import type { DemoPage, DemoSheet, DemoVariation, DemoVariationSummary } from '@/lib/demo';
+import DemoComparison from './DemoComparison.vue';
 
 /**
  * «Experimente concluir esta avaliação e descubra o que muda.»
@@ -12,7 +12,7 @@ import { pct } from '@/lib/results';
  * SÃO EXEMPLOS PREDEFINIDOS. Cada variação foi semeada e calculada no gerador
  * pelos serviços reais, como o resto da pauta; aqui só se escolhe qual se vê e
  * se põe lado a lado o que o motor deu antes e depois. Não há recálculo nesta
- * página, e é isso que o texto diz a quem a usa.
+ * caixa: o recálculo livre é o «Experimente alterar» (DemoTryChanges).
  *
  * «Repor o exemplo» é uma ligação para a pauta sem variação: não há nada
  * guardado para repor.
@@ -25,12 +25,6 @@ const props = defineProps<{
 }>();
 
 const comparison = computed(() => (props.variation === null ? [] : compareSheets(props.canonical, props.variation.sheet)));
-
-function readingText(value: DemoReading): string {
-    const level = value.level === null ? 'sem nível' : `nível ${value.level}${value.levelLabel ? ` (${value.levelLabel})` : ''}`;
-
-    return `${pct(value.normalized)} · ${level}`;
-}
 </script>
 
 <template>
@@ -44,8 +38,8 @@ function readingText(value: DemoReading): string {
                 Experimente concluir esta avaliação e descubra o que muda.
             </h2>
             <p class="text-sm text-muted-foreground">
-                São exemplos predefinidos, calculados pela aplicação a partir dos dados fictícios. Ainda não é possível
-                alterar os valores livremente.
+                São exemplos predefinidos, calculados pela aplicação a partir dos dados fictícios. Para alterar os
+                valores livremente, use «Experimente alterar», mais abaixo.
             </p>
         </div>
 
@@ -83,53 +77,7 @@ function readingText(value: DemoReading): string {
                 </ul>
             </div>
 
-            <div>
-                <h3 class="text-sm font-semibold">O que muda na pauta ({{ comparison.length }} {{ comparison.length === 1 ? 'aluno' : 'alunos' }})</h3>
-                <p v-if="comparison.length === 0" class="mt-1 text-sm text-muted-foreground">Nenhum resultado muda com este exemplo.</p>
-                <!-- No telemóvel, uma lista: cinco colunas não cabem em 390 px sem esconder o «depois». -->
-                <ul v-if="comparison.length" class="mt-2 divide-y divide-border text-sm sm:hidden" data-testid="demo-comparison-list">
-                    <li v-for="row in comparison" :key="row.enrollmentId" class="space-y-0.5 py-2">
-                        <p class="font-medium">{{ row.number ?? '—' }}. {{ row.name }}</p>
-                        <p><span class="text-muted-foreground">Antes:</span> {{ readingText(row.before) }}</p>
-                        <p><span class="text-muted-foreground">Depois:</span> <span class="font-medium">{{ readingText(row.after) }}</span></p>
-                        <p class="text-muted-foreground">
-                            {{ row.levelChanged ? 'Muda o nível proposto.' : 'Muda a percentagem; o nível mantém-se.' }}
-                            <template v-if="row.coverageChanged">
-                                {{ row.after.coverageWarning ? ' Passa a ter aviso de cobertura.' : ' Deixa de ter aviso de cobertura.' }}
-                            </template>
-                        </p>
-                    </li>
-                </ul>
-                <div v-if="comparison.length" class="mt-2 hidden overflow-x-auto sm:block" tabindex="0" role="region" aria-label="Valores antes e depois">
-                    <table class="w-full min-w-[34rem] text-sm tabular-nums" data-testid="demo-comparison">
-                        <caption class="sr-only">Resultado global de cada aluno antes e depois do exemplo</caption>
-                        <thead>
-                            <tr class="border-b border-border text-left text-xs text-muted-foreground">
-                                <th scope="col" class="py-2 pr-3 font-semibold">N.º</th>
-                                <th scope="col" class="py-2 pr-3 font-semibold">Aluno</th>
-                                <th scope="col" class="py-2 pr-3 font-semibold">Antes</th>
-                                <th scope="col" class="py-2 pr-3 font-semibold">Depois</th>
-                                <th scope="col" class="py-2 font-semibold">O que mudou</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr v-for="row in comparison" :key="row.enrollmentId" class="border-b border-border last:border-0">
-                                <td class="py-2 pr-3">{{ row.number ?? '—' }}</td>
-                                <th scope="row" class="py-2 pr-3 text-left font-medium">{{ row.name }}</th>
-                                <td class="py-2 pr-3">{{ readingText(row.before) }}</td>
-                                <td class="py-2 pr-3 font-medium">{{ readingText(row.after) }}</td>
-                                <td class="py-2">
-                                    <span v-if="row.levelChanged">Muda o nível proposto.</span>
-                                    <span v-else>Muda a percentagem; o nível mantém-se.</span>
-                                    <span v-if="row.coverageChanged">
-                                        {{ row.after.coverageWarning ? ' Passa a ter aviso de cobertura.' : ' Deixa de ter aviso de cobertura.' }}
-                                    </span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+            <DemoComparison :comparison="comparison" caption="Resultado global de cada aluno antes e depois do exemplo" />
 
             <Link
                 :href="demoHref(page, null)"

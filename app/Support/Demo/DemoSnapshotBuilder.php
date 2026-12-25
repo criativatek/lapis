@@ -105,6 +105,28 @@ class DemoSnapshotBuilder
     }
 
     /**
+     * Várias variações NÃO PUBLICADAS de uma vez (para o teste de paridade do
+     * recálculo livre): o mesmo gerador e a mesma SQLite em memória isolada, uma
+     * transação revertida por variação, sem pagar uma migração por cada uma.
+     * Devolve a pauta de cada variação, pela mesma ordem.
+     *
+     * @param  list<array<string, mixed>>  $variations
+     * @return list<array<string, mixed>>
+     */
+    public function unpublishedVariations(DemoScenario $scenario, array $variations): array
+    {
+        return $this->withinGeneratorDatabase(function () use ($scenario, $variations): array {
+            $sheets = [];
+
+            foreach ($variations as $variation) {
+                $sheets[] = $this->run($scenario->withVariation($variation), withElements: true)['sheet'];
+            }
+
+            return $sheets;
+        });
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function assemble(DemoScenario $scenario): array
@@ -163,6 +185,9 @@ class DemoSnapshotBuilder
             'teacher_decision_example' => $example,
             'experiences' => $canonical['experiences'],
             'variations' => $variations,
+            // O que o recálculo livre precisa de saber da base de dados e não
+            // pode adivinhar: ver DemoCalculationFrame.
+            'calculation' => $canonical['calculation'],
         ];
     }
 
@@ -410,6 +435,7 @@ class DemoSnapshotBuilder
                 'scale' => $sheet['scale'],
             ],
             'experiences' => $read,
+            'calculation' => DemoCalculationFrame::capture($class, $period, $version, $keyByEnrollment, $instruments, $domainIds),
         ];
     }
 

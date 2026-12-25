@@ -74,7 +74,12 @@ class DemoScenario
 
     /**
      * O cenário com uma variação aplicada: as células e as ponderações da
-     * variação substituem as do cenário; tudo o resto fica igual.
+     * variação substituem as do cenário; tudo o resto fica igual. Uma célula a
+     * `null` volta a ficar por registar.
+     *
+     * É O MESMO CAMINHO para as variações pré-calculadas (o gerador), para as
+     * variações de teste e para o recálculo livre (`DemoCalculator`): os dois
+     * lados da paridade leem os mesmos factos.
      *
      * @param  array<string, mixed>  $variation
      * @return array<string, mixed>
@@ -86,6 +91,14 @@ class DemoScenario
         foreach ((array) ($variation['cells'] ?? []) as $instrumentKey => $rows) {
             foreach ((array) $rows as $studentKey => $row) {
                 foreach ((array) $row as $itemCode => $value) {
+                    // `null` numa variação = «por registar»: a célula deixa de existir,
+                    // exatamente como uma célula que nunca foi marcada.
+                    if ($value === null) {
+                        unset($data['cells'][$instrumentKey][$studentKey][$itemCode]);
+
+                        continue;
+                    }
+
                     $data['cells'][$instrumentKey][$studentKey][$itemCode] = $value;
                 }
             }
@@ -133,7 +146,7 @@ class DemoScenario
                 throw new InvalidArgumentException('Cada variação da demonstração precisa de «key» e «title».');
             }
 
-            $this->validateCells((array) ($variation['cells'] ?? []), $items, $studentKeys);
+            $this->validateCells((array) ($variation['cells'] ?? []), $items, $studentKeys, allowPending: true);
 
             $weights = (array) ($variation['domain_weights'] ?? []);
 
@@ -171,8 +184,9 @@ class DemoScenario
      * @param  array<array-key, mixed>  $cells
      * @param  array<string, array<string, float>>  $items
      * @param  list<string>  $studentKeys
+     * @param  bool  $allowPending  só nas variações: `null` = a célula volta a ficar por registar
      */
-    private function validateCells(array $cells, array $items, array $studentKeys): void
+    private function validateCells(array $cells, array $items, array $studentKeys, bool $allowPending = false): void
     {
         foreach ($cells as $instrumentKey => $rows) {
             if (! isset($items[$instrumentKey])) {
@@ -190,6 +204,10 @@ class DemoScenario
                     }
 
                     if (is_string($value) && in_array($value, self::CELL_STATES, true)) {
+                        continue;
+                    }
+
+                    if ($value === null && $allowPending) {
                         continue;
                     }
 
