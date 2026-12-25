@@ -1904,6 +1904,8 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
 
         expect(notice.text()).toContain('Este momento já está consolidado. Para o atualizar, retifique-o no histórico da pauta.');
         expect(notice.get('a').attributes('href')).toBe('/classes/class-1/pauta-avaliacao/historico');
+        expect(notice.find('svg').classes()).toContain('lucide-triangle-alert');
+        expect(notice.classes().join(' ')).not.toMatch(/amber-/);
 
         // Escolher outro título (a intercalar) tira o aviso.
         await wrapper.get('#moment-title').setValue('Intercalar 1.º Semestre');

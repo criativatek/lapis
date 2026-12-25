@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Download, ListChecks, PackageOpen, Printer, Table2 } from '@lucide/vue';
+import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
@@ -924,7 +924,7 @@ function submitSave(): void {
                 class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 data-testid="already-consolidated"
             >
-                Este momento já está consolidado. Para o atualizar, retifique-o no
+                <TriangleAlert class="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />Este momento já está consolidado. Para o atualizar, retifique-o no
                 <Link :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`" class="font-medium underline">histórico da pauta</Link>.
             </p>
             <p

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
+import { TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AnnulMomentDialog from '@/components/evaluation-sheets/AnnulMomentDialog.vue';
 import EvaluationSheetEntryLinks from '@/components/evaluation-sheets/EvaluationSheetEntryLinks.vue';
@@ -198,7 +199,7 @@ function submit(): void {
                     class="rounded-md border border-sky-300 bg-sky-50 px-2 py-1 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     data-testid="moment-criteria"
                 >
-                    {{ criteriaText(valid) }}
+                    <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ criteriaText(valid) }}
                 </p>
                 <p
                     v-if="annulled"
@@ -351,7 +352,9 @@ function submit(): void {
                     <p v-if="version.rectification_reason" class="mt-1 text-xs text-muted-foreground">
                         Motivo da retificação: <span class="text-foreground">{{ version.rectification_reason }}</span>
                     </p>
-                    <p v-if="criteriaText(version)" class="mt-1 text-xs text-sky-900 dark:text-sky-200">{{ criteriaText(version) }}</p>
+                    <p v-if="criteriaText(version)" class="mt-1 text-xs text-sky-900 dark:text-sky-200" data-testid="version-criteria">
+                        <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ criteriaText(version) }}
+                    </p>
                 </li>
             </ul>
         </div>

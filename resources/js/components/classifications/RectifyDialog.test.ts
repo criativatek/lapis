@@ -184,6 +184,44 @@ describe('RectifyDialog — o diálogo', () => {
         );
     });
 
+    it('os avisos de consequência têm ícone, e não só a cor da caixa (D-4, 13.3)', async () => {
+        const notice = details({ at: '2026-10-20T10:00:00+01:00', adapter: 'inovar', moment_label: '1.º período' });
+        const wrapper = await mountDialog(state(), { notice });
+        await open(wrapper);
+
+        for (const testid of ['rectify-notice-generic', 'rectify-notice-export']) {
+            const icon = wrapper.get(`[data-testid="${testid}"]`).find('svg');
+            expect(icon.exists(), testid).toBe(true);
+            expect(icon.classes()).toContain('lucide-triangle-alert');
+            expect(icon.attributes('aria-hidden')).toBe('true');
+        }
+    });
+
+    it('a falha ao carregar os avisos é um erro, com o estilo e o ícone de erro, fora da caixa informativa', async () => {
+        vi.mocked(fetch).mockResolvedValue(jsonResponse({}, 500));
+        const wrapper = mount(RectifyDialog, {
+            props: {
+                rectification: state(),
+                scale: { label: 'Nível atribuído', classifies_by_level: true, levels, min_value: '0', max_value: '20' },
+                reasons,
+                current: { text: '4 — Bom', levelId: 4, value: null },
+                studentName: 'Carolina Nunes',
+                submitUrl: '/classes/c1/classifications/p1/e1/rectify',
+                detailsUrl: '/classes/c1/classifications/cla-1/rectification',
+            },
+            attachTo: document.body,
+        });
+        wrappers.push(wrapper);
+        await open(wrapper);
+
+        const error = wrapper.get('[data-testid="rectify-notice-error"]');
+        expect(error.attributes('role')).toBe('alert');
+        expect(error.text()).toBe('Não foi possível carregar os avisos desta classificação.');
+        expect(error.classes()).toContain('text-destructive');
+        expect(error.classes().join(' ')).not.toMatch(/sky-/);
+        expect(error.find('svg').classes()).toContain('lucide-circle-alert');
+    });
+
     it('a caixa de confirmação só existe com needs_confirmation e bloqueia o botão enquanto desmarcada', async () => {
         const plain = await mountDialog(state());
         await open(plain);

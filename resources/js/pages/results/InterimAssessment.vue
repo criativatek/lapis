@@ -193,6 +193,18 @@ function printedDomainCell(student: Snapshot['students'][number], domainId: numb
     return mention === null ? pct(value) : `${pct(value)} · ${mentionShortOf(mention)}`;
 }
 
+/** A menção por extenso de uma célula de domínio, para o `title`; «Sem resultado» quando não havia nada. */
+function domainCellTitle(student: Snapshot['students'][number], domainId: number): string {
+    const cell = student.domains.find((candidate) => candidate.domain_id === domainId);
+    const label = cell?.mention?.label_snapshot ?? null;
+
+    if (label !== null && label !== '') {
+        return label;
+    }
+
+    return cell?.weighted_average === null || cell?.weighted_average === undefined ? 'Sem resultado' : 'Sem menção';
+}
+
 /** «3 · S» — o código e a sigla da menção guardada; «—» sem menção. */
 function printedMention(student: Snapshot['students'][number]): string {
     if (student.band === null) {
@@ -499,8 +511,12 @@ function print(): void {
                                 <span
                                     class="inline-flex min-w-16 items-center justify-center rounded-lg px-2 py-1.5 text-xs tabular-nums"
                                     :class="toneClass(student.domains.find((cell) => cell.domain_id === domain.domain_id)?.mention ?? null)"
+                                    :title="domainCellTitle(student, domain.domain_id)"
+                                    data-test="interim-domain-cell"
                                 >
-                                    {{ pct(student.domains.find((cell) => cell.domain_id === domain.domain_id)?.weighted_average ?? null) }}
+                                    <!-- A cor nunca é a única informação: a sigla da menção vai
+                                         escrita ao lado do valor, como no papel (D-4). -->
+                                    {{ printedDomainCell(student, domain.domain_id) }}
                                 </span>
                             </td>
                             <td class="px-3 py-1 text-center">

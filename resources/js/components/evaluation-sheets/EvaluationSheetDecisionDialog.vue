@@ -279,6 +279,7 @@ function onOpenChange(open: boolean): void {
                  depois de clicar é descobri-lo tarde. -->
             <p
                 v-if="isStale"
+                data-testid="stale-proposal-notice"
                 class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
             >
                 <CircleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" /><strong>Proposta desatualizada.</strong>

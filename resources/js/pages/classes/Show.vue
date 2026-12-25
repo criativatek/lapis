@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, UserPlus } from '@lucide/vue';
+import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
@@ -1159,7 +1159,7 @@ const shortcutGroups = computed(() =>
                         data-testid="other-subject-note"
                         class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     >
-                        Este perfil é de outra disciplina, com outros domínios.
+                        <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />Este perfil é de outra disciplina, com outros domínios.
                         Os elementos de avaliação desta turma estão associados
                         aos domínios de {{ schoolClass.subject }} e deixam de
                         contar para as propostas até serem associados aos
@@ -1224,7 +1224,7 @@ const shortcutGroups = computed(() =>
                     data-testid="other-subject-note"
                     class="basis-full text-xs"
                 >
-                    Este perfil é de outra disciplina, com outros domínios. Os
+                    <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />Este perfil é de outra disciplina, com outros domínios. Os
                     elementos de avaliação desta turma estão associados aos
                     domínios de {{ schoolClass.subject }} e deixam de contar
                     para as propostas até serem associados aos domínios do novo
