@@ -198,7 +198,10 @@ class StudentSynthesisComposer implements SectionComposer
      */
     protected function coverageSentence(array $student): ?string
     {
-        if (($student['coverage_warning'] ?? false) !== true) {
+        // O aviso é o do PERÍODO, e o motor também o levanta quando nada produziu resultado (ex.:
+        // faltou a tudo com `exclude_all`). Sem valor no período não há «este resultado» de que
+        // falar — a mesma regra de `partial_coverage_count` em BuildClassStatistics::summary().
+        if (($student['coverage_warning'] ?? false) !== true || ($student['weighted_average'] ?? null) === null) {
             return null;
         }
 

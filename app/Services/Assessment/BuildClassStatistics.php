@@ -1017,7 +1017,7 @@ class BuildClassStatistics
         ));
         $withoutResult = count($withoutExternal) - count($this->valuesOf($withoutExternal, 'weighted_average'));
 
-        $absences = $this->absenceCounts($rows, $withoutExternal, $primaryKind);
+        $absences = $this->absenceCounts($rows, $primaryKind);
 
         $partial = 0;
 
@@ -1085,37 +1085,52 @@ class BuildClassStatistics
      * - `absent_without_result_count`: faltaram na leitura principal e não têm resultado nela;
      * - `absent_period_only_*`: com leitura acumulada, faltaram só neste período — contam na
      *   acumulada com o que já tinham, e no período com 0 % (`counted`) ou não (`without_count`);
-     * - `absent_period_without_result_count`: quantos dos «sem resultado no período» são faltas
-     *   (só quando difere de `absent_without_result_count`).
+     * - `absent_period_without_result_count`: quantos dos `students_without_result` JÁ ESTÃO numa
+     *   das frases acima (só quando difere de `absent_without_result_count`).
+     *
+     * O relatório da turma diz «ainda sem resultado apurado» de `students_without_result` menos
+     * este último número. Por isso ele conta exatamente os que entraram numa frase de falta E
+     * estão no `students_without_result` (mesmo teste: sem resultado externo e sem
+     * `weighted_average`) — nunca quem faltou sem entrar em frase nenhuma. Ex.: na leitura
+     * acumulada, quem não tem registos no 1.º período e faltou a tudo no 2.º não faltou na
+     * leitura principal nem tem valor nela; não está em frase de falta, fica no «ainda sem
+     * resultado». Assim cada aluno sem resultado está em exatamente uma frase, em qualquer
+     * leitura e com qualquer regra de faltas.
      *
      * @param  list<array<string, mixed>>  $rows
-     * @param  list<array<string, mixed>>  $withoutExternal
      * @return array<string, int>
      */
-    protected function absenceCounts(array $rows, array $withoutExternal, string $primaryKind): array
+    protected function absenceCounts(array $rows, string $primaryKind): array
     {
         $counts = ['absent_counted_count' => 0, 'absent_without_result_count' => 0, 'absent_period_only_counted_count' => 0, 'absent_period_only_without_count' => 0];
+        $saidWithoutResult = 0;
 
         foreach ($rows as $row) {
             $value = $this->primaryValueOf($row, $primaryKind);
+            $sentence = null;
 
             if ($this->primaryAbsenceOf($row, $primaryKind) !== null) {
-                $counts[$value !== null ? 'absent_counted_count' : 'absent_without_result_count']++;
+                $sentence = $value !== null ? 'absent_counted_count' : 'absent_without_result_count';
             } elseif (($row['period']['full_absence'] ?? null) !== null && $value !== null) {
-                $counts[($row['period']['weighted_average'] ?? null) !== null ? 'absent_period_only_counted_count' : 'absent_period_only_without_count']++;
+                $sentence = ($row['period']['weighted_average'] ?? null) !== null ? 'absent_period_only_counted_count' : 'absent_period_only_without_count';
+            }
+
+            if ($sentence === null) {
+                continue;
+            }
+
+            $counts[$sentence]++;
+
+            // O mesmo teste que `students_without_result` usa em `summary()`.
+            if (($row['period']['external'] ?? null) === null && ($row['period']['weighted_average'] ?? null) === null) {
+                $saidWithoutResult++;
             }
         }
 
-        $periodWithoutResult = count(array_filter(
-            $withoutExternal,
-            fn (array $row): bool => ($row['period']['weighted_average'] ?? null) === null
-                && (($row['period']['full_absence'] ?? null) !== null || $this->primaryAbsenceOf($row, $primaryKind) !== null),
-        ));
-
         $present = array_filter($counts);
 
-        if ($periodWithoutResult !== $counts['absent_without_result_count']) {
-            $present['absent_period_without_result_count'] = $periodWithoutResult;
+        if ($saidWithoutResult !== $counts['absent_without_result_count']) {
+            $present['absent_period_without_result_count'] = $saidWithoutResult;
         }
 
         return $present;

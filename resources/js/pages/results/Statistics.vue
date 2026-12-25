@@ -60,6 +60,9 @@ type DomainCell = {
     evolution: Evolution;
     self_assessment: SelfAssessmentReading;
     mention: Band;
+    /** Faltou a tudo neste domínio, no período / até ele (B2). Só quando é verdade. */
+    full_absence?: FullAbsenceState;
+    accumulated_full_absence?: FullAbsenceState;
 };
 
 type Student = {
@@ -71,6 +74,7 @@ type Student = {
     primary_average: string | null;
     supplementary_average: string | null;
     full_absence?: FullAbsenceState;
+    accumulated_full_absence?: FullAbsenceState;
     primary_full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     evolution: Evolution;
@@ -659,6 +663,11 @@ function readingValueOf(student: Student): string | null {
     return usingAccumulated.value ? student.accumulated_average : student.weighted_average;
 }
 
+/** «Faltou» da mesma leitura que `readingValueOf()` mostra. */
+function readingAbsenceOf(student: Student): FullAbsenceState | undefined {
+    return usingAccumulated.value ? student.accumulated_full_absence : student.full_absence;
+}
+
 /**
  * The calculated distribution starts folded.
  *
@@ -1058,7 +1067,8 @@ const spectrum = computed<SpectrumPoint[]>(() => stats.value.students
         // and a period one on the same line would place two students side by
         // side who are not comparable at all (§26).
         percent: Number(readingValueOf(student)),
-        display: pct(readingValueOf(student)),
+        // Quem faltou e tem o 0% da regra fica no seu ponto, mas diz-se que foi falta (B2).
+        display: withFullAbsence(readingAbsenceOf(student), pct(readingValueOf(student))),
         mention: student.band?.label ?? null,
         mentionClass: toneClass(student.band),
         classNumber: student.class_number,
@@ -1318,6 +1328,13 @@ function heatValue(student: Student, domainId: number): string | null {
     return usingAccumulated.value ? cell.accumulated_average : cell.weighted_average;
 }
 
+/** «Faltou» da mesma leitura que `heatValue()` mostra. */
+function heatAbsence(student: Student, domainId: number): FullAbsenceState | undefined {
+    const cell = heatCell(student, domainId);
+
+    return usingAccumulated.value ? cell?.accumulated_full_absence : cell?.full_absence;
+}
+
 function heatCell(student: Student, domainId: number): DomainCell | undefined {
     return student.domains.find((domain) => domain.domain_id === domainId);
 }
@@ -1387,8 +1404,8 @@ const studentTooltip = (index: number, datasetIndex: number): TooltipContent | n
 
     const cell = heatCell(student, domain.id);
     const lines: TooltipContent['rows'] = [
-        { label: 'Média do período', value: pct(cell?.weighted_average ?? null), strong: datasetIndex === 0, swatch: inks.value[domain.id] },
-        { label: 'Média acumulada', value: pct(cell?.accumulated_average ?? null), strong: datasetIndex === 1 },
+        { label: 'Média do período', value: withFullAbsence(cell?.full_absence, pct(cell?.weighted_average ?? null)), strong: datasetIndex === 0, swatch: inks.value[domain.id] },
+        { label: 'Média acumulada', value: withFullAbsence(cell?.accumulated_full_absence, pct(cell?.accumulated_average ?? null)), strong: datasetIndex === 1 },
     ];
 
     if (cell?.mention) {
@@ -1421,7 +1438,9 @@ const studentRows = computed(() => {
         const cell = heatCell(student, domain.id);
 
         return [
-            domain.name, pct(cell?.weighted_average ?? null), pct(cell?.accumulated_average ?? null),
+            domain.name,
+            withFullAbsence(cell?.full_absence, pct(cell?.weighted_average ?? null)),
+            withFullAbsence(cell?.accumulated_full_absence, pct(cell?.accumulated_average ?? null)),
             cell?.mention?.label ?? '—',
             cell?.self_assessment == null ? '—' : compactText(cell.self_assessment),
         ];
@@ -2452,9 +2471,9 @@ const studentRows = computed(() => {
                                             selectedDomainId === domain.id ? 'ring-1 ring-primary/40' : '',
                                             prefersReducedMotion() ? '' : 'transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_3px_6px_-2px_rgba(0,0,0,0.25)]',
                                         ]"
-                                        :title="heatCell(student, domain.id)?.mention?.label ?? 'Sem resultado'"
+                                        :title="heatCell(student, domain.id)?.mention?.label ?? (heatAbsence(student, domain.id) ? 'Faltou' : 'Sem resultado')"
                                     >
-                                        {{ pct(heatValue(student, domain.id)) }}
+                                        {{ withFullAbsence(heatAbsence(student, domain.id), pct(heatValue(student, domain.id))) }}
                                         <!-- A COR NUNCA É A ÚNICA INFORMAÇÃO NO PAPEL: a menção
                                              da célula só se distingue pelo tom, e um tom perde-se
                                              numa impressão a preto e branco. -->

@@ -20,6 +20,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
@@ -112,6 +113,11 @@ class AbsenceReadingsTest extends TestCase
                 $this->assertStringNotContainsString('aos elementos de avaliação considerados', $text, $label);
                 $this->assertStringNotContainsString('em síntese, o aluno faltou', mb_strtolower($text), $label);
                 $this->assertDoesNotMatchRegularExpression('/Em síntese,[^.]*faltou/u', $text, $label);
+
+                if ($mode === 'exclude_all') {
+                    // Sem resultado neste período, não há «este resultado» de que a cobertura parcial fale.
+                    $this->assertStringNotContainsString('Este resultado assenta em parte dos instrumentos previstos', $text, $label);
+                }
             }
 
             $classes = [
@@ -155,6 +161,54 @@ class AbsenceReadingsTest extends TestCase
         });
     }
 
+    /**
+     * Revisão de 4fcda43b: na leitura acumulada com `exclude_all`, um aluno SEM registos no
+     * 1.º semestre e que faltou a tudo no 2.º não faltou na leitura principal (o 1.º está vazio,
+     * não em falta) — não entrava em frase de falta nenhuma, mas era descontado do «ainda sem
+     * resultado apurado». Ficava fora de todas as frases. Todo o aluno sem resultado tem de estar
+     * em exatamente UMA: a da falta ou a do «ainda sem resultado».
+     */
+    #[Test]
+    #[DataProvider('modes')]
+    public function todo_o_aluno_sem_resultado_esta_numa_so_frase_do_relatorio_da_turma(string $mode): void
+    {
+        $this->travelTo(Carbon::parse('2027-04-10 10:00:00'));
+        $class = $this->scenario($mode, [['name' => 'Leitura', 'weight' => 100]], 3);
+
+        $this->asTenant(function () use ($class, $mode): void {
+            $items = [['code' => 'Q1', 'points_possible' => 10, 'domains' => $this->domain('Leitura')]];
+            $ok = [[ResultState::Assessed, 8.0]];
+            $absent = [[ResultState::Absent, null]];
+            // 1: nada no 1.º semestre, faltou a tudo no 2.º · 2: avaliado · 3: faltou o ano inteiro.
+            $this->instrument($class, $this->period(1), 'T1', '2026-10-15', $items, [2 => $ok, 3 => $absent]);
+            $this->instrument($class, $this->period(2), 'T2', '2027-03-15', $items, [1 => $absent, 2 => $ok, 3 => $absent]);
+
+            foreach ([1, 2] as $sequence) {
+                $period = $this->period($sequence);
+                $statistics = app(BuildClassStatistics::class)->for($class, $period);
+                $summary = $statistics['summary'];
+                $text = $this->textOf(app(CreateReport::class)->forClass($class, $this->teacher, $period));
+                $label = "{$mode} · período {$sequence}";
+
+                preg_match_all('/(\d+) alunos? (?:faltou|faltaram) no [^.:]*? e não (?:tem|têm) resultado/u', $text, $absentWithout);
+                preg_match_all('/(\d+) alunos? não (?:tem|têm) ainda resultado apurado/u', $text, $stillWithout);
+                $absentTotal = array_sum(array_map('intval', $absentWithout[1]));
+                $stillTotal = array_sum(array_map('intval', $stillWithout[1]));
+
+                // As contas das frases somam exatamente os alunos sem resultado: nem zero frases, nem duas.
+                $this->assertSame((int) $summary['students_without_result'], $absentTotal + $stillTotal, $label.': '.$text);
+
+                if ($mode === 'exclude_all' && $sequence === 2) {
+                    $this->assertSame('accumulated', $statistics['primary']['kind'], $label);
+                    $this->assertSame(2, (int) $summary['students_without_result'], $label);
+                    $this->assertSame(1, (int) $summary['students_with_result'], $label);
+                    $this->assertStringContainsString('1 aluno faltou no', $text, $label);
+                    $this->assertStringContainsString('1 aluno não tem ainda resultado apurado', $text, $label);
+                }
+            }
+        });
+    }
+
     private function secondSemesterAbsence(string $mode): SchoolClass
     {
         $class = $this->scenario($mode, [['name' => 'Leitura', 'weight' => 100]]);
@@ -170,14 +224,14 @@ class AbsenceReadingsTest extends TestCase
     }
 
     /** @param  list<array{name: string, weight: int}>  $domains */
-    private function scenario(string $mode, array $domains): SchoolClass
+    private function scenario(string $mode, array $domains, int $students = 2): SchoolClass
     {
         $this->teacher = User::factory()->create();
         $this->organization = $this->teacher->personalOrganization();
         $this->seed(SystemScalesSeeder::class);
         $this->seed(InstrumentTypesSeeder::class);
 
-        return $this->asTenant(function () use ($mode, $domains): SchoolClass {
+        return $this->asTenant(function () use ($mode, $domains, $students): SchoolClass {
             $year = AcademicYear::create(['label' => '2026/2027', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30', 'status' => 'active', 'country_code' => 'PT']);
             $year->periods()->create(['label' => '1.º Semestre', 'kind' => 'term', 'sequence' => 1, 'starts_on' => '2026-09-14', 'ends_on' => '2027-01-29', 'status' => 'open']);
             $year->periods()->create(['label' => '2.º Semestre', 'kind' => 'term', 'sequence' => 2, 'starts_on' => '2027-02-01', 'ends_on' => '2027-06-30', 'status' => 'open']);
@@ -194,7 +248,7 @@ class AbsenceReadingsTest extends TestCase
             ]);
             $class->teachers()->attach($this->teacher, ['role' => 'owner']);
 
-            foreach ([1, 2] as $number) {
+            foreach (range(1, $students) as $number) {
                 app(StudentEnrollmentService::class)->enrollNew($class, ['name' => "Ficticio {$number}", 'class_number' => $number, 'enrolled_on' => '2026-09-14']);
             }
 
