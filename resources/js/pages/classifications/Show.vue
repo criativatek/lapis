@@ -495,7 +495,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                          fonte da Pauta, dita antes de se clicar. -->
                                     <span
                                         v-if="row.classification?.proposal_is_stale"
-                                        class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                        class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                                         :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Use «Gerar / atualizar propostas» antes de a usar.`"
                                         data-test="stale-proposal"
                                     >

@@ -708,7 +708,7 @@ class ReconcileLessonsWithCalendarExceptions
         if ($scope->kind === CalendarReconciliationScope::TEACHER) {
             // O professor só reconcilia as SUAS turmas: o âmbito é dele.
             if ($scope->teacher === null || (int) $scope->teacher->getKey() !== (int) $actor->getKey()) {
-                throw new AuthorizationException(__('Só podes reconciliar as tuas turmas.'));
+                throw new AuthorizationException(__('Só pode reconciliar as suas turmas.'));
             }
         } elseif (! $actor->owns($tenant->get())) {
             throw new AuthorizationException(__('Só o responsável da organização pode reconciliar todas as turmas.'));
@@ -926,7 +926,7 @@ class ReconcileLessonsWithCalendarExceptions
     {
         return ValidationException::withMessages([
             'plan_token' => $scope->shiftsPlanning()
-                ? __('O calendário ou as aulas mudaram desde a pré-visualização. Revê e confirma de novo.')
+                ? __('O calendário ou as aulas mudaram desde a pré-visualização. Reveja e confirme de novo.')
                 : __('O calendário ou as aulas mudaram desde a pré-visualização. Reveja e confirme de novo.'),
         ]);
     }

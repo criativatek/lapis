@@ -173,7 +173,7 @@ describe('Dashboard — a fila e o arrumado', () => {
         pageProps.readOnlyModules = [];
     });
 
-    it('as pendências abrem-se por baixo dos cartões, planas e na ordem, sem «Agora»/«A seguir»/ação primária', async () => {
+    it('as pendências abrem-se por baixo dos cartões, planas e na ordem, sem «Agora»/«Mais tarde»/ação primária na lista', async () => {
         const pending: PendingWork = {
             ...emptyPending,
             summaries: { available: true, recent: [{ ulid: 'l9', starts_at: '2026-10-23T10:00:00+00:00', date: '2026-10-23', start_time: '10:00', label: '7.º A', number: '12', class: turma, attendance_recorded: false, href: '/lessons/l9' }], recent_count: 1, older_count: 0, older_href: null },
@@ -189,7 +189,7 @@ describe('Dashboard — a fila e o arrumado', () => {
         expect(links.map((link) => link.attributes('href'))).toEqual(['/lessons/l9', '/classes/c7a/classifications']);
         expect(wrapper.find('[data-testid="closing-line"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="primary-action"]').exists()).toBe(false);
-        expect(wrapper.text()).not.toMatch(/Agora|A seguir|Mais tarde|próximo passo/);
+        expect(wrapper.get('[data-testid="pending-panel"]').text()).not.toMatch(/Agora|A seguir|Mais tarde|próximo passo/);
     });
 
     it('ao regressar do histórico revalida uma vez e a lista continua aberta com o número novo', async () => {
@@ -634,11 +634,11 @@ describe('Dashboard — primeiro contacto (sem turma)', () => {
         expect(mountFirstContact({ has_class: true }, true).find('ul[aria-label="Primeiros passos"]').exists()).toBe(true);
     });
 
-    it('a frase do topo leva ao próximo passo da lista e não a /classes', () => {
+    it('o topo leva ao próximo passo da lista, uma só vez, e não a /classes', () => {
         const wrapper = mountFirstContact();
 
-        expect(wrapper.get('[data-testid="hero-next-step"]').attributes('href')).toBe('/subjects');
-        expect(wrapper.get('[data-testid="no-classes"]').text()).toContain('Configurar disciplinas');
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/subjects');
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="no-classes"] a[href="/classes"]').exists()).toBe(false);
     });
 
@@ -654,7 +654,7 @@ describe('Dashboard — primeiro contacto (sem turma)', () => {
         const wrapper = mountFirstContact({ new_accompaniment: { label: 'Novo acompanhamento', href: '/acompanhamento/novo' } });
 
         expect(wrapper.get('[data-testid="hero-new-accompaniment"]').attributes('href')).toBe('/acompanhamento/novo');
-        // Continua a haver uma só lista e nenhum bloco novo.
+        // Continua a haver uma só lista.
         expect(wrapper.findAll('[data-testid="readiness-checklist"]')).toHaveLength(1);
     });
 
@@ -670,6 +670,44 @@ describe('Dashboard — primeiro contacto (sem turma)', () => {
 
         expect(wrapper.find('[data-testid="dashboard-blocks"]').exists()).toBe(false);
         expect(wrapper.get('[data-testid="readiness-checklist"]').find('[data-testid="readiness-optional"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="hero-next-step"]').attributes('href')).toBe('/academic-years/create');
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/academic-years/create');
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+    });
+});
+
+describe('Dashboard — «A seguir»', () => {
+    it('acrescenta-se ao Painel sem retirar os três cartões', () => {
+        const wrapper = dashboard({
+            pending: {
+                ...emptyPending,
+                corrections: { items: [{ ulid: 'i1', title: 'Ficha 2', applied_on: null, pending_students: 3, applicable_students: 26, class: turma, href: '/instruments/i1' }], applied_without_correction: 0 },
+            },
+        });
+
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/instruments/i1');
+
+        for (const card of ['hero-today', 'hero-summaries', 'hero-pending']) {
+            expect(wrapper.find(`[data-testid="${card}"]`).exists()).toBe(true);
+        }
+    });
+
+    it('sem turma, o passo é o botão principal do bloco e o da lista passa a secundário', () => {
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: {
+                    is_ready: false,
+                    can_work: true,
+                    has_class: false,
+                    items: [{ id: 'class', tier: 'work', name: 'Turma criada', description: 'Crie a primeira turma deste ano.', completed: false, can_act: true, is_next: true, cta: { label: 'Criar turma', href: '/classes/create' } }],
+                },
+                firstSteps: { dismissed: false, all_done: false, items: [] },
+                dashboard: data({ context: { ...data().context, has_classes: false, class_count: 0 } }),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/classes/create');
+        expect(wrapper.get('[data-testid="readiness-checklist"] a[href="/classes/create"]').classes()).not.toContain('bg-primary');
+        expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
     });
 });

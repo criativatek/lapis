@@ -40,10 +40,10 @@ class AnnulTaughtLessonRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'cause.required' => __('Indica a causa da aula não realizada.'),
+            'cause.required' => __('Indique a causa da aula não realizada.'),
             'cause_note.required' => __('Descreve a outra causa.'),
-            'rectification_note.required' => __('Indica o motivo da correção.'),
-            'rectification_note.min' => __('Indica o motivo da correção (pelo menos 3 carateres).'),
+            'rectification_note.required' => __('Indique o motivo da correção.'),
+            'rectification_note.min' => __('Indique o motivo da correção (pelo menos 3 carateres).'),
             'rectification_note.max' => __('O motivo da correção tem no máximo 200 carateres.'),
         ];
     }

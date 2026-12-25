@@ -23,7 +23,7 @@ withDefaults(defineProps<{ variant?: 'default' | 'sidebar' }>(), {
              capped, so it always breaks between them, never mid-sentence, and
              never gets an ellipsis. -->
         <span
-            class="mt-0.5 max-w-44 text-[0.6875rem] leading-snug text-pretty"
+            class="mt-0.5 max-w-44 text-xs leading-snug text-pretty"
             :class="
                 variant === 'sidebar'
                     ? 'text-sidebar-foreground/90'

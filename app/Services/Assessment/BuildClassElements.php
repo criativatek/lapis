@@ -241,7 +241,9 @@ class BuildClassElements
             $inputs[] = new ScoreInput(
                 instrumentId: (int) $instrument->getKey(),
                 itemCode: $item->code,
-                pointsPossible: (string) $item->points_possible,
+                // Questão sem cotação e sem pontos: pesa 0 em 0 (como em ClassResultsCalculator).
+                // Com pontos já lançados não se inventa um denominador: fica vazio e o motor recusa.
+                pointsPossible: (string) ($item->points_possible ?? ((float) $score?->points_earned === 0.0 ? '0' : '')),
                 state: $state,
                 pointsEarned: $score !== null ? $score->points_earned : null,
                 isBonus: $item->is_bonus,

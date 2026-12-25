@@ -241,7 +241,7 @@ class CalendarConflictsHttpTest extends TestCase
         $this->assertStringContainsString('1 aula vazia', $response->json('message'));
         // O planeamento passou para a aula seguinte — e não «aulas com planeamento foram retiradas» sozinho.
         $this->assertStringContainsString('O planeamento de 1 aula em dia sem aulas passou para a aula seguinte, sem se perder nada, e essa aula foi retirada.', $response->json('message'));
-        $this->assertStringContainsString('1 aula fica como está, para a reveres.', $response->json('message'));
+        $this->assertStringContainsString('1 aula fica como está, para a rever.', $response->json('message'));
         $this->assertNoSentinel($response);
 
         // As suas: 22 (A) e 29 (B) saíram; o planeamento da B desceu para 05/11; a C ficou.
@@ -963,7 +963,7 @@ class CalendarConflictsHttpTest extends TestCase
 
         $this->asTeacher()->postJson('/lessons/calendar-conflicts/regularize', ['plan_token' => str_repeat('z', 64)])
             ->assertUnprocessable()
-            ->assertJsonPath('errors.plan_token.0', 'A pré-visualização é inválida. Pede-a de novo.');
+            ->assertJsonPath('errors.plan_token.0', 'A pré-visualização é inválida. Peça-a de novo.');
 
         for ($attempt = 2; $attempt <= 10; $attempt++) {
             $this->asTeacher()->postJson('/lessons/calendar-conflicts/regularize', ['plan_token' => str_repeat('z', 64)])->assertUnprocessable();

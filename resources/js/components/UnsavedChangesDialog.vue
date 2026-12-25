@@ -42,7 +42,7 @@ const props = withDefaults(
     }>(),
     {
         lead: null,
-        consequence: 'Se continuares sem guardar, perdes o que escreveste.',
+        consequence: 'Se continuar sem guardar, perde o que escreveu.',
         savingText: 'A guardar…',
         canSave: true,
     },
@@ -82,7 +82,7 @@ watch(
             "
         >
             <DialogHeader class="space-y-2">
-                <DialogTitle>Tens alterações por guardar</DialogTitle>
+                <DialogTitle>Tem alterações por guardar</DialogTitle>
                 <DialogDescription>
                     <!-- Os espaços vão dentro das interpolações: o compilador apara os que ficam
                          soltos no fim de um `template`, e as palavras colavam-se. -->

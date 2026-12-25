@@ -72,7 +72,7 @@ function change(slope: Slope): number | null {
         <div class="flex items-start gap-3">
             <!-- Left column: where each series started. -->
             <div class="hidden w-36 shrink-0 pt-[18px] sm:block">
-                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ fromLabel }}</p>
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ fromLabel }}</p>
             </div>
 
             <div class="relative min-w-0 flex-1">
@@ -106,7 +106,7 @@ function change(slope: Slope): number | null {
             </div>
 
             <div class="hidden w-36 shrink-0 pt-[18px] text-right sm:block">
-                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ toLabel }}</p>
+                <p class="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ toLabel }}</p>
             </div>
         </div>
 
@@ -143,11 +143,11 @@ function change(slope: Slope): number | null {
                         {{ change(slope)! > 0 ? '↑' : change(slope)! < 0 ? '↓' : '→' }}
                         {{ formatPoints(change(slope)) }} p.p.
                     </span>
-                    <span v-else class="w-24 shrink-0 text-right text-[11px] text-muted-foreground">sem comparação</span>
+                    <span v-else class="w-24 shrink-0 text-right text-xs text-muted-foreground">sem comparação</span>
 
                     <span
                         v-if="slope.badge"
-                        class="hidden shrink-0 rounded-md px-2 py-0.5 text-[11px] font-medium sm:inline-block"
+                        class="hidden shrink-0 rounded-md px-2 py-0.5 text-xs font-medium sm:inline-block"
                         :class="slope.badgeClass"
                     >{{ slope.badge }}</span>
                 </button>

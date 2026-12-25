@@ -454,7 +454,9 @@ class ClassResultsCalculator
                 $inputs[] = new ScoreInput(
                     instrumentId: $instrument->id,
                     itemCode: $item->code,
-                    pointsPossible: (string) $item->points_possible,
+                    // Questão sem cotação e sem pontos: pesa 0 em 0 (como em InstrumentPointsSummary).
+                    // Com pontos já lançados não se inventa um denominador: fica vazio e o motor recusa.
+                    pointsPossible: (string) ($item->points_possible ?? ((float) $score?->points_earned === 0.0 ? '0' : '')),
                     // No row means the cell was never marked — that is `pending`
                     // (§4.4), which the engine excludes without penalty.
                     state: $score !== null ? $score->result_state : ResultState::Pending,

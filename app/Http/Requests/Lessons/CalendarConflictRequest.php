@@ -30,9 +30,9 @@ class CalendarConflictRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'plan_token.required' => __('Pede primeiro a pré-visualização e confirma o que ela mostra.'),
-            'plan_token.size' => __('A pré-visualização é inválida. Pede-a de novo.'),
-            'plan_token.regex' => __('A pré-visualização é inválida. Pede-a de novo.'),
+            'plan_token.required' => __('Peça primeiro a pré-visualização e confirme o que ela mostra.'),
+            'plan_token.size' => __('A pré-visualização é inválida. Peça-a de novo.'),
+            'plan_token.regex' => __('A pré-visualização é inválida. Peça-a de novo.'),
         ];
     }
 }

@@ -46,8 +46,8 @@ class PostponeLessonForActivityRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'calendar_event.required' => __('Escolhe o acontecimento do calendário.'),
-            'plan_token.required' => __('Pede primeiro a pré-visualização e confirma o que ela mostra.'),
+            'calendar_event.required' => __('Escolha o acontecimento do calendário.'),
+            'plan_token.required' => __('Peça primeiro a pré-visualização e confirme o que ela mostra.'),
         ];
     }
 }

@@ -2,7 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { CalendarDays, ClipboardCheck, ListChecks, NotebookPen, PenLine } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import HeroStat from '@/components/dashboard/HeroStat.vue';
 import PendingList from '@/components/dashboard/PendingList.vue';
 import { Button } from '@/components/ui/button';
@@ -69,6 +69,15 @@ const showPanel = computed(() => open.value && props.queue.length > 0);
 
 // Só para leitores de ecrã: o contador muda depois de uma revalidação.
 const announcement = computed(() => `${props.queue.length} ${props.queue.length === 1 ? 'pendência' : 'pendências'}`);
+
+// «Ver restantes» do «A seguir»: abre a mesma lista que o cartão «Pendentes» e leva lá o foco.
+async function showPending(): Promise<void> {
+    open.value = true;
+    await nextTick();
+    document.getElementById(PANEL_ID)?.focus();
+}
+
+defineExpose({ showPending });
 </script>
 
 <template>
@@ -114,6 +123,9 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
                 </Button>
             </div>
 
+            <!-- «A seguir» (bc-8) entra aqui, logo abaixo da saudação e antes dos cartões. -->
+            <slot name="next" />
+
             <!-- Sem turmas não há cartões (nada para contar), mas a orientação que o
                  painel já dava não se perde: uma linha, sem cartão. -->
             <!-- Quem vive dos acompanhamentos e não tem turmas não é empurrado para criar uma. -->
@@ -157,7 +169,7 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
 
             <p v-if="cards" class="sr-only" aria-live="polite" data-testid="pending-live">{{ announcement }}</p>
 
-            <section v-if="cards && showPanel" :id="PANEL_ID" role="region" aria-label="Pendências" class="rounded-2xl border border-border bg-card px-3 py-1 sm:px-4" data-testid="pending-panel">
+            <section v-if="cards && showPanel" :id="PANEL_ID" role="region" aria-label="Pendências" tabindex="-1" class="rounded-2xl border border-border bg-card px-3 py-1 sm:px-4" data-testid="pending-panel">
                 <PendingList :items="queue" />
             </section>
         </div>

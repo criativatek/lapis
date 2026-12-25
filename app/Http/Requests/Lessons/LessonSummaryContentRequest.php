@@ -62,7 +62,7 @@ class LessonSummaryContentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'content.required' => __('Escreve o sumário desta aula.'),
+            'content.required' => __('Escreva o sumário desta aula.'),
             ...$this->lessonNumberMessages('lesson_number', 'lesson_number_end'),
         ];
     }

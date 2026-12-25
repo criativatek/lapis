@@ -1335,3 +1335,91 @@ describe('InstrumentForm re-aligns with the server after an accepted save', () =
         wrapper.unmount();
     });
 });
+
+describe('InstrumentForm: o período deduzido da data (bc-10)', () => {
+    const periods = [
+        { id: 3, label: '1.º período', starts_on: '2026-09-01', ends_on: '2026-12-18' },
+        { id: 4, label: '2.º período', starts_on: '2027-01-04', ends_on: '2027-03-26' },
+        { id: 5, label: 'Intensivo', starts_on: '2027-03-01', ends_on: '2027-03-12' },
+    ];
+
+    function mountDated(extra: Record<string, unknown> = {}) {
+        return mountForm({ periods, today: '2026-10-10', defaultAcademicPeriodId: null, ...extra });
+    }
+
+    const select = (wrapper: ReturnType<typeof mountForm>) => wrapper.get<HTMLSelectElement>('#quick-period').element;
+    const hint = (wrapper: ReturnType<typeof mountForm>) => wrapper.find('[data-testid="period-hint"]');
+    const chosen = (wrapper: ReturnType<typeof mountForm>) => select(wrapper).selectedOptions[0]?.textContent?.trim();
+
+    it('opens on the period that contains today and follows the date, both limits included', async () => {
+        const wrapper = mountDated();
+
+        expect(chosen(wrapper)).toBe('1.º período');
+        expect(hint(wrapper).exists()).toBe(false);
+
+        await wrapper.get('#quick-applied-on').setValue('2027-01-04');
+        expect(chosen(wrapper)).toBe('2.º período');
+        expect(hint(wrapper).text()).toContain('determinado pela data');
+
+        await wrapper.get('#quick-applied-on').setValue('2026-12-18');
+        expect(chosen(wrapper)).toBe('1.º período');
+    });
+
+    it('chooses nothing and says why when the date is in no period or in two', async () => {
+        const wrapper = mountDated();
+
+        await wrapper.get('#quick-applied-on').setValue('2026-12-25');
+        expect(chosen(wrapper)).toBe('Escolher…');
+        expect(hint(wrapper).text()).toContain('fora de todos os períodos');
+
+        await wrapper.get('#quick-applied-on').setValue('2027-03-05');
+        expect(chosen(wrapper)).toBe('Escolher…');
+        expect(hint(wrapper).text()).toContain('mais do que um período («2.º período» e «Intensivo»)');
+    });
+
+    it('keeps what the teacher chose when the date changes afterwards', async () => {
+        const wrapper = mountDated();
+
+        await wrapper.get('#quick-period').setValue(4);
+        await wrapper.get('#quick-applied-on').setValue('2026-11-02');
+
+        expect(chosen(wrapper)).toBe('2.º período');
+        expect(hint(wrapper).text()).toBe('A data pertence a «1.º período».');
+    });
+
+    it('keeps the period already asked for by the list filter', async () => {
+        const wrapper = mountDated({ defaultAcademicPeriodId: 4 });
+
+        await wrapper.get('#quick-applied-on').setValue('2026-11-02');
+
+        expect(chosen(wrapper)).toBe('2.º período');
+    });
+
+    it('never changes an element that is already saved', async () => {
+        const wrapper = mountDated({
+            method: 'put',
+            initial: {
+                title: 'Teste',
+                academic_period_id: 4,
+                instrument_type_id: 5,
+                custom_instrument_type_name: '',
+                applied_on: '2026-11-02',
+                purpose: 'summative',
+                counts_toward_classification: true,
+                total_points: 100,
+                allow_bonus: false,
+                submission_intent: 'prepare',
+                groups: [{ label: '' }],
+                items: [{ ulid: 'i', group_index: 0, code: 'Q1', label: '', points_possible: 100, is_bonus: false, domains: [] }],
+            },
+        });
+        const period = () => wrapper.get<HTMLSelectElement>('#academic_period_id, #quick-period').element.selectedOptions[0]?.textContent?.trim();
+
+        expect(period()).toBe('2.º período');
+
+        await wrapper.get('#applied_on, #quick-applied-on').setValue('2026-12-25');
+
+        expect(period()).toBe('2.º período');
+        expect(hint(wrapper).text()).toContain('fora de todos os períodos');
+    });
+});

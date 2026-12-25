@@ -550,7 +550,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                  aqui antes de se clicar. A mesma regra da Pauta. -->
                             <span
                                 v-if="row.proposal_is_stale && row.classification?.can_confirm"
-                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                                 :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Gere-a novamente em «Gerir classificações» antes de usar a proposta.`"
                                 data-test="stale-proposal"
                             >
@@ -703,7 +703,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                 <button
                                     v-if="row.classification?.can_confirm"
                                     type="button"
-                                    class="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted/40 disabled:opacity-50"
+                                    class="rounded border border-border px-1.5 py-0.5 text-xs hover:bg-muted/40 disabled:opacity-50"
                                     :disabled="savingUlid !== null"
                                     :title="row.proposal_is_stale ? 'A proposta está desatualizada e será recusada: gere-a novamente em «Gerir classificações».' : 'Adotar a proposta do Lapispro'"
                                     @click="useProposal(row)"

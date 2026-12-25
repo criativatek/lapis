@@ -215,7 +215,7 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
             <!-- ----------------------------------------------- o resultado global -->
             <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2" data-test="year-result">
                 <div class="rounded-lg border border-border/70 p-3">
-                    <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resultado global</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Resultado global</dt>
                     <dd class="mt-1 tabular-nums">
                         {{ percent(reading.result.from?.value) }}
                         <span class="mx-1 text-muted-foreground">→</span>
@@ -230,7 +230,7 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
                     </dd>
                 </div>
                 <div class="rounded-lg border border-border/70 p-3">
-                    <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Nível</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nível</dt>
                     <dd class="mt-1 text-sm" data-test="year-result-level">{{ levelChangeText(reading.result.level) }}</dd>
                     <dd v-if="reading.assigned && (reading.assigned.from || reading.assigned.to)" class="mt-2 border-t border-border/60 pt-2 text-xs" data-test="year-assigned">
                         <span class="text-muted-foreground">Nível atribuído:</span>
@@ -241,13 +241,13 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
 
             <!-- --------------------------------------------------- por domínio -->
             <div v-if="reading.domains.length" class="mt-5 border-t border-border/60 pt-4">
-                <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Por domínio</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Por domínio</h3>
                 <table class="mt-2 w-full text-sm" data-test="year-domains">
                     <caption class="sr-only">
                         Resultado por domínio de {{ studentName }} nos dois momentos, variação e mudança de nível.
                     </caption>
                     <thead>
-                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <tr class="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             <th scope="col" class="pb-2">Domínio</th>
                             <th scope="col" class="pb-2 text-right">{{ reading.from.label }}</th>
                             <th scope="col" class="pb-2 text-right">{{ reading.to.label }}</th>
@@ -277,7 +277,7 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
 
             <!-- ------------------------------------------------ gráfico factual -->
             <div class="mt-5 border-t border-border/60 pt-4" data-test="year-chart">
-                <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resultado e domínios em cada momento</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Resultado e domínios em cada momento</h3>
                 <template v-if="chart.enough">
                     <StatChart
                         class="mt-3 block"
@@ -304,7 +304,7 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
 
             <!-- ------------------------------ tendências e persistência (D4) -->
             <div v-if="reading.trends" class="mt-5 border-t border-border/60 pt-4" data-test="year-trends">
-                <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tendências e resultados abaixo do nível positivo</h3>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tendências e resultados abaixo do nível positivo</h3>
                 <p class="mt-1 text-xs text-muted-foreground">
                     Uma tendência precisa de 3 momentos comparáveis com valor; estar abaixo do nível positivo em momentos seguidos, incluindo o
                     mais recente, precisa de 2. São duas perguntas diferentes e nenhuma é um diagnóstico.
@@ -332,11 +332,11 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
 
                 <div class="mt-3 grid gap-4 sm:grid-cols-2">
                     <div class="space-y-1" data-test="year-trends-result">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Resultado global</p>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Resultado global</p>
                         <TrajectorySummary :reading="reading.trends.result" :points="reading.trends.points" />
                     </div>
                     <div v-for="domain in reading.trends.domains" :key="domain.ulid" class="space-y-1" data-test="year-trends-domain">
-                        <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ domain.name }}</p>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ domain.name }}</p>
                         <TrajectorySummary :reading="domain" :points="reading.trends.points" />
                     </div>
                 </div>

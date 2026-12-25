@@ -1697,7 +1697,7 @@ const studentRows = computed(() => {
 
             <!-- A lista do que já foi guardado (§21). -->
             <section v-if="interimAssessments.length" class="rounded-xl bg-muted/25 p-5 print:hidden">
-                <h2 class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <h2 class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Avaliações intercalares
                 </h2>
                 <ul class="divide-y divide-border/60">
@@ -1806,7 +1806,7 @@ const studentRows = computed(() => {
                     </button>
                 </div>
 
-                <p class="text-[11px] text-muted-foreground" role="status">
+                <p class="text-xs text-muted-foreground" role="status">
                     <template v-if="continuousView">
                         O acumulado do ano até aqui — a leitura que a classificação acompanha.
                     </template>
@@ -1831,7 +1831,7 @@ const studentRows = computed(() => {
                 >
                     <div
                         v-if="stats.primary.has_supplementary"
-                        class="mt-3 border-t border-border/50 pt-2.5 text-[11px]"
+                        class="mt-3 border-t border-border/50 pt-2.5 text-xs"
                     >
                         <p class="flex items-baseline gap-2">
                             <span class="min-w-0 text-muted-foreground">{{ supplementaryLabel }}</span>
@@ -1858,7 +1858,7 @@ const studentRows = computed(() => {
                 >
                     <p
                         v-if="stats.summary.success.without_classification > 0"
-                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-[11px]"
+                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
                     >
                         <span class="text-muted-foreground">Por classificar</span>
                         <span class="ml-auto font-semibold tabular-nums">{{ stats.summary.success.without_classification }}</span>
@@ -1877,7 +1877,7 @@ const studentRows = computed(() => {
                 >
                     <p
                         v-if="stats.summary.partial_coverage_count > 0"
-                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-[11px]"
+                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
                     >
                         <span class="text-muted-foreground">Com informação parcial</span>
                         <span class="ml-auto font-semibold tabular-nums">{{ stats.summary.partial_coverage_count }}</span>
@@ -1889,7 +1889,7 @@ const studentRows = computed(() => {
                          aparecem na lista, e a frase seria redundante. -->
                     <p
                         v-if="stats.universe.value === 'all_class_students' && stats.cohort.not_attending_without_result > 0"
-                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-[11px]"
+                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
                     >
                         <span class="text-muted-foreground">
                             {{ stats.cohort.not_attending_without_result === 1
@@ -2068,7 +2068,7 @@ const studentRows = computed(() => {
                                 class="size-3.5 shrink-0 text-muted-foreground transition-transform"
                                 :class="showCalculatedDistribution ? 'rotate-90' : ''"
                             />
-                            <span class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                            <span class="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                 Leitura secundária · onde caem os resultados calculados
                             </span>
                             <span aria-hidden="true" class="ml-2 h-px flex-1 bg-border/70"></span>
@@ -2151,7 +2151,7 @@ const studentRows = computed(() => {
                                 class="fill-emerald-600 dark:fill-emerald-400"
                             />
                         </svg>
-                        <p class="mt-1 text-center text-[10px] text-muted-foreground">{{ trendLabel }}</p>
+                        <p class="mt-1 text-center text-xs text-muted-foreground">{{ trendLabel }}</p>
                     </div>
 
                     <!-- The other reading, deliberately small (§23) — and named
@@ -2160,11 +2160,11 @@ const studentRows = computed(() => {
                         v-if="stats.primary.has_supplementary"
                         class="rounded-2xl bg-background/70 px-4 py-3 dark:bg-background/30"
                     >
-                        <p class="text-[10px] font-semibold uppercase leading-tight tracking-[0.1em] text-muted-foreground">
+                        <p class="text-xs font-semibold uppercase leading-tight tracking-[0.1em] text-muted-foreground">
                             {{ supplementaryLabel }}
                         </p>
                         <p class="mt-1 text-xl font-semibold tabular-nums">{{ pct(supplementaryAverage) }}</p>
-                        <p v-if="readingGap !== null" class="mt-0.5 text-[10px] tabular-nums text-muted-foreground">
+                        <p v-if="readingGap !== null" class="mt-0.5 text-xs tabular-nums text-muted-foreground">
                             {{ readingGapCaption }}
                         </p>
                     </div>
@@ -2240,7 +2240,7 @@ const studentRows = computed(() => {
                 <div v-if="trendShape === 'slope'" class="grid gap-5 lg:grid-cols-5">
                     <!-- The class itself, at full size: it is the headline. -->
                     <div :class="[INSET, 'flex flex-col justify-center p-4 lg:col-span-2']">
-                        <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             {{ slopeEnds!.from.label }}
                         </p>
                         <p class="mt-0.5 text-xl font-semibold tabular-nums text-muted-foreground">
@@ -2257,7 +2257,7 @@ const studentRows = computed(() => {
                             <span class="text-sm font-normal text-muted-foreground">p.p.</span>
                         </p>
 
-                        <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             {{ slopeEnds!.to.label }}
                         </p>
                         <p class="mt-0.5 text-[2rem] font-semibold leading-none tabular-nums tracking-tight">
@@ -2278,7 +2278,7 @@ const studentRows = computed(() => {
 
                 <div v-else class="grid gap-6 lg:grid-cols-2">
                     <div>
-                        <p class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">A turma</p>
+                        <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">A turma</p>
                         <StatChart
                             :config="classTrendChart"
                             :tooltip="classTrendTooltip"
@@ -2290,7 +2290,7 @@ const studentRows = computed(() => {
                     </div>
 
                     <div>
-                        <p class="mb-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Cada domínio</p>
+                        <p class="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Cada domínio</p>
                         <StatChart
                             :config="domainSeriesChart"
                             :tooltip="domainSeriesTooltip"
@@ -2365,7 +2365,7 @@ const studentRows = computed(() => {
                     <table class="w-max min-w-full border-separate border-spacing-y-1 text-sm" data-heatmap>
                         <thead>
                             <tr class="text-left">
-                                <th scope="col" class="sticky left-0 z-10 bg-card px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                <th scope="col" class="sticky left-0 z-10 bg-card px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Aluno
                                 </th>
                                 <th
@@ -2376,7 +2376,7 @@ const studentRows = computed(() => {
                                 >
                                     <button
                                         type="button"
-                                        class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-semibold uppercase tracking-wider transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-semibold uppercase tracking-wider transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         :class="selectedDomainId === domain.id ? 'bg-primary/10 text-foreground' : 'text-muted-foreground hover:bg-muted/50'"
                                         :aria-pressed="selectedDomainId === domain.id"
                                         @click="toggleDomain(domain.id)"
@@ -2388,7 +2388,7 @@ const studentRows = computed(() => {
                                         {{ domain.name }}
                                     </button>
                                 </th>
-                                <th scope="col" class="px-3 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                <th scope="col" class="px-3 pb-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Menção
                                 </th>
                             </tr>
@@ -2422,7 +2422,7 @@ const studentRows = computed(() => {
                                              nunca desta disciplina. -->
                                         <span
                                             v-if="student.external"
-                                            class="shrink-0 rounded px-1 py-0.5 text-[10px] leading-none text-muted-foreground"
+                                            class="shrink-0 rounded px-1 py-0.5 text-xs leading-none text-muted-foreground"
                                             :title="`Classificação externa · ${student.external.origin}`"
                                         >
                                             externo
@@ -2460,7 +2460,7 @@ const studentRows = computed(() => {
                                              numa impressão a preto e branco. -->
                                         <span
                                             v-if="heatCell(student, domain.id)?.mention"
-                                            class="hidden text-[9px] leading-none print:block"
+                                            class="hidden text-xs leading-none print:block"
                                             data-test="print-cell-mention"
                                         >
                                             {{ heatCell(student, domain.id)!.mention!.code }}
@@ -2523,13 +2523,13 @@ const studentRows = computed(() => {
                         <div
                             class="rounded-xl border border-violet-200/70 bg-violet-50/60 p-3 dark:border-violet-900/50 dark:bg-violet-950/25"
                         >
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">
                                 {{ stats.primary.kind === 'accumulated' ? 'Desempenho acumulado' : 'Resultado' }}
                             </p>
                             <p class="mt-0.5 text-2xl font-semibold tabular-nums">{{ withFullAbsence(selected.primary_full_absence, pct(selected.primary_average)) }}</p>
                         </div>
                         <div v-if="stats.primary.has_supplementary" class="rounded-xl border border-border p-3">
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">
                                 {{ stats.primary.supplementary_label }}
                             </p>
                             <p class="mt-0.5 text-xl font-semibold tabular-nums text-muted-foreground">
@@ -2537,7 +2537,7 @@ const studentRows = computed(() => {
                             </p>
                         </div>
                         <div class="rounded-xl border border-border p-3">
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">
                                 {{ stats.primary.has_supplementary ? 'Evolução contínua' : 'Evolução' }}
                             </p>
                             <p
@@ -2547,10 +2547,10 @@ const studentRows = computed(() => {
                             >
                                 {{ studentMovement ? formatPoints(studentMovement.points) : '—' }}
                             </p>
-                            <p class="text-[11px] text-muted-foreground">p.p.</p>
+                            <p class="text-xs text-muted-foreground">p.p.</p>
                         </div>
                         <div class="rounded-xl border border-border p-3">
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">Menção</p>
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">Menção</p>
                             <p v-if="selected.band" class="mt-1 inline-block rounded-md px-2 py-0.5 text-sm font-medium" :class="toneClass(selected.band)">
                                 {{ selected.band.label }}
                             </p>
@@ -2560,7 +2560,7 @@ const studentRows = computed(() => {
 
                     <div class="mt-4 grid gap-3 sm:grid-cols-2">
                         <div class="rounded-xl border border-border p-3.5">
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">{{ decision.label }}</p>
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">{{ decision.label }}</p>
                             <p v-if="selected.classification?.final" class="mt-1 text-sm font-medium">
                                 {{ selected.classification.final.code }} — {{ selected.classification.final.label }}
                                 <!-- H3: discreto, mas presente — nunca deixar
@@ -2595,7 +2595,7 @@ const studentRows = computed(() => {
                             <p v-else class="mt-1 text-sm text-muted-foreground">Ainda sem decisão registada</p>
                         </div>
                         <div class="rounded-xl border border-border p-3.5">
-                            <p class="text-[11px] uppercase tracking-wider text-muted-foreground">Autoavaliação do aluno</p>
+                            <p class="text-xs uppercase tracking-wider text-muted-foreground">Autoavaliação do aluno</p>
                             <p v-if="selected.self_assessment" class="mt-1 text-sm font-medium">
                                 {{ detailText(selected.self_assessment) }}
                             </p>
@@ -2641,7 +2641,7 @@ const studentRows = computed(() => {
 
                     <section class="mt-6">
                         <h3 class="mb-1 text-sm font-semibold">Como evoluiu ao longo do ano</h3>
-                        <p class="mb-3 text-[11px] text-muted-foreground">
+                        <p class="mb-3 text-xs text-muted-foreground">
                             O resultado que respondia em cada momento — a partir do segundo, o acumulado.
                         </p>
 
@@ -2659,7 +2659,7 @@ const studentRows = computed(() => {
 
                         <div v-else-if="studentShape === 'slope'" :class="[INSET, 'flex items-center gap-4 px-4 py-3']">
                             <div>
-                                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     {{ studentEnds!.from.period_label }}
                                 </p>
                                 <p class="text-xl font-semibold tabular-nums text-muted-foreground">
@@ -2677,7 +2677,7 @@ const studentRows = computed(() => {
                             </p>
 
                             <div class="ml-auto text-right">
-                                <p class="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     {{ studentEnds!.to.period_label }}
                                 </p>
                                 <p class="text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight">
@@ -2703,7 +2703,7 @@ const studentRows = computed(() => {
                                     {{ moment.evolution.direction === 'up' ? '↑' : moment.evolution.direction === 'down' ? '↓' : '→' }}
                                     {{ formatPoints(moment.evolution.points) }}
                                 </span>
-                                <span v-else class="w-20 text-right text-[11px] text-muted-foreground">—</span>
+                                <span v-else class="w-20 text-right text-xs text-muted-foreground">—</span>
                             </li>
                         </ul>
 
@@ -2757,7 +2757,7 @@ const studentRows = computed(() => {
         </div>
 
         <!-- O RODAPÉ DO PAPEL: a nota da escola e a data de emissão. -->
-        <footer class="hidden border-t border-border pt-2 text-[11px] print:block" data-test="print-footer">
+        <footer class="hidden border-t border-border pt-2 text-xs print:block" data-test="print-footer">
             <p v-if="printDocument.identity.footer_note">{{ printDocument.identity.footer_note }}</p>
             <p>{{ printDocument.issued_label }}</p>
         </footer>

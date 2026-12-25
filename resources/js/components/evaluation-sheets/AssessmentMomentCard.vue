@@ -135,18 +135,18 @@ function submit(): void {
             <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="font-medium">{{ valid.title }}</h2>
-                    <span class="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium">
+                    <span class="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-xs font-medium">
                         {{ valid.kind_label }}
                     </span>
                     <span
                         v-if="valid.is_legacy"
-                        class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                        class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
                         data-testid="moment-legacy-badge"
                     >
                         Histórico anterior à consolidação
                     </span>
                     <span
-                        class="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                        class="rounded-full border px-2 py-0.5 text-xs font-medium"
                         :class="
                             valid.is_valid
                                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
@@ -252,7 +252,7 @@ function submit(): void {
                     <span v-if="!reading.has_custom_interval" class="ml-2 text-xs text-muted-foreground">
                         {{ reading.scope === 'period' ? 'Só o período' : 'O ano até esta data' }}
                     </span>
-                    <span v-if="reading.warning_count > 0" class="ml-2 text-[11px] text-amber-800">
+                    <span v-if="reading.warning_count > 0" class="ml-2 text-xs text-amber-800">
                         {{ reading.warning_count }} {{ reading.warning_count === 1 ? 'aviso' : 'avisos' }}
                     </span>
                 </div>
@@ -303,12 +303,12 @@ function submit(): void {
                     class="rounded-md border border-dashed border-border bg-muted/20 px-3 py-2 text-sm"
                 >
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        <span class="rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">
                             {{ versionLabel(version) }}
                         </span>
                         <span
                             v-if="version.is_legacy"
-                            class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                            class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-900"
                             data-testid="version-legacy-badge"
                         >
                             Histórico anterior à consolidação

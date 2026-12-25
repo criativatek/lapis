@@ -26,6 +26,7 @@ import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
 type Option = { id: number; label: string; default_purpose?: string };
+type PeriodOption = Option & { starts_on?: string; ends_on?: string };
 
 // A sentinel, never a real id (those start at 1) — selecting it reveals the
 // custom-name input below, and the server resolves/creates the teacher's own
@@ -124,7 +125,9 @@ type ImportableInstrument = {
 
 const props = defineProps<{
     schoolClass: { ulid: string; label: string };
-    periods: Option[];
+    periods: PeriodOption[];
+    // Hoje, no fuso da aplicação: só ao criar, enquanto não há data no elemento.
+    today?: string;
     types: Option[];
     domains: Option[];
     initial?: WireInstrumentData;
@@ -187,13 +190,29 @@ function uiFromInitial(initial: WireInstrumentData): InstrumentData {
     };
 }
 
+// bc-10: o período deduzido da data, só quando é inequívoco. Os dois limites contam
+// (datas ISO, comparáveis como texto). Não escolhe nada quando nenhum ou mais do que
+// um período contém a data.
+function periodsContaining(date: string): PeriodOption[] {
+    return date === ''
+        ? []
+        : props.periods.filter((period) => !!period.starts_on && !!period.ends_on && period.starts_on <= date && date <= period.ends_on);
+}
+
+function solePeriodId(date: string): number | null {
+    const matches = periodsContaining(date);
+
+    return matches.length === 1 ? matches[0].id : null;
+}
+
 const form = useForm<InstrumentData>(
     props.initial
         ? uiFromInitial(props.initial)
         : {
               groups: [{ label: '' }],
               title: '',
-              academic_period_id: props.defaultAcademicPeriodId ?? null,
+              // No próprio estado inicial, para um formulário intocado não contar como alterado.
+              academic_period_id: props.defaultAcademicPeriodId ?? solePeriodId(props.today ?? ''),
               instrument_type_id: null,
               custom_instrument_type_name: '',
               applied_on: '',
@@ -214,6 +233,45 @@ const form = useForm<InstrumentData>(
               ],
           },
 );
+
+// Um período escolhido pelo professor (no campo, ou já vindo do filtro da lista) nunca é
+// substituído pela data. Um elemento já gravado também não.
+const periodChosen = ref(props.defaultAcademicPeriodId != null);
+
+watch(
+    () => form.applied_on,
+    (date) => {
+        if (props.initial || periodChosen.value || !props.periods.some((period) => period.starts_on)) {
+            return;
+        }
+
+        form.academic_period_id = solePeriodId(date || (props.today ?? ''));
+    },
+);
+
+const periodHint = computed((): { text: string; warning: boolean } | null => {
+    if (!form.applied_on || !props.periods.some((period) => period.starts_on)) {
+        return null;
+    }
+
+    const matches = periodsContaining(form.applied_on);
+
+    if (matches.length === 0) {
+        return { text: 'A data está fora de todos os períodos letivos. Confirme o período.', warning: true };
+    }
+
+    if (matches.length > 1) {
+        const labels = matches.map((period) => `«${period.label}»`).join(' e ');
+
+        return { text: `A data está dentro de mais do que um período (${labels}). Confirme o período.`, warning: true };
+    }
+
+    if (form.academic_period_id !== matches[0].id) {
+        return { text: `A data pertence a «${matches[0].label}».`, warning: false };
+    }
+
+    return props.initial || periodChosen.value ? null : { text: 'Período determinado pela data. Pode alterá-lo.', warning: false };
+});
 
 type CreationMode = 'quick' | 'detailed';
 const creationMode = ref<CreationMode>(
@@ -1458,6 +1516,8 @@ function applyDraft(draft: InstrumentDraft): void {
     const knownDomainIds = new Set(props.domains.map((domain) => domain.id));
     const { items, groups, ...fields } = draft.form;
 
+    // Um rascunho com um período diferente do que a data dá foi uma escolha do professor.
+    periodChosen.value = fields.academic_period_id != null && fields.academic_period_id !== solePeriodId(fields.applied_on || (props.today ?? ''));
     Object.assign(form, fields);
     form.groups = Array.isArray(groups) && groups.length ? groups.map((group) => ({ ulid: undefined, label: String(group.label ?? '') })) : [{ label: '' }];
     form.items = items.map((item) => ({
@@ -1614,6 +1674,8 @@ function discardRestoredDraft(): void {
     previousSelectedDomainIds = [];
     selectedDomainIds.value = [];
     form.reset();
+    // O rascunho descartado não deixa uma escolha de período por trás: volta a valer a data (#474).
+    periodChosen.value = props.defaultAcademicPeriodId != null;
     creationMode.value = props.defaultCreationMode ?? 'quick';
     restoredDraft.value = false;
 }
@@ -2010,10 +2072,15 @@ function submit(intent: 'save' | 'prepare'): void {
                         id="quick-period"
                         v-model.number="form.academic_period_id"
                         class="h-10 rounded-md border border-input bg-transparent px-3 text-sm"
+                        :aria-describedby="periodHint ? 'quick-period-hint' : undefined"
+                        @change="periodChosen = true"
                     >
                         <option :value="null" disabled>Escolher…</option>
                         <option v-for="period in periods" :key="period.id" :value="period.id">{{ period.label }}</option>
                     </select>
+                    <p v-if="periodHint" id="quick-period-hint" data-testid="period-hint" role="status" class="text-xs" :class="periodHint.warning ? 'text-foreground' : 'text-muted-foreground'">
+                        {{ periodHint.text }}
+                    </p>
                     <InputError :message="form.errors.academic_period_id" />
                 </div>
                 <div class="grid gap-2">
@@ -2239,6 +2306,8 @@ function submit(intent: 'save' | 'prepare'): void {
                     id="academic_period_id"
                     v-model.number="form.academic_period_id"
                     class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                    :aria-describedby="periodHint ? 'period-hint' : undefined"
+                    @change="periodChosen = true"
                 >
                     <option :value="null" disabled>Escolher…</option>
                     <option
@@ -2249,6 +2318,9 @@ function submit(intent: 'save' | 'prepare'): void {
                         {{ period.label }}
                     </option>
                 </select>
+                <p v-if="periodHint" id="period-hint" data-testid="period-hint" role="status" class="text-xs" :class="periodHint.warning ? 'text-foreground' : 'text-muted-foreground'">
+                    {{ periodHint.text }}
+                </p>
                 <InputError :message="form.errors.academic_period_id" />
             </div>
             <div class="grid gap-2">

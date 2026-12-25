@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -10,7 +11,9 @@ import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
-const sidebarNavItems: NavItem[] = [
+const page = usePage();
+
+const baseNavItems: NavItem[] = [
     {
         title: 'Perfil',
         href: editProfile(),
@@ -34,6 +37,17 @@ const sidebarNavItems: NavItem[] = [
         href: '/settings/school-identity',
     },
 ];
+
+// «Níveis de ensino» só existe para quem tem a capacidade do Ensino Superior: sem ela a chave
+// `higherEducation` não é partilhada e o menu é o de sempre.
+const sidebarNavItems = computed<NavItem[]>(() =>
+    page.props.higherEducation
+        ? [
+              ...baseNavItems,
+              { title: 'Níveis de ensino', href: '/settings/education-levels' },
+          ]
+        : baseNavItems,
+);
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>

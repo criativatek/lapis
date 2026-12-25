@@ -179,7 +179,7 @@ const priorityClasses =
                 </SidebarMenuButton>
                 <SidebarMenuBadge
                     v-if="item.href && badge(item) > 0"
-                    class="rounded-full bg-blue-400 text-[11px] font-semibold text-slate-950"
+                    class="rounded-full bg-blue-400 text-xs font-semibold text-slate-950"
                     aria-hidden="true"
                     :data-testid="`nav-badge-${item.key}`"
                     >{{ badge(item) }}</SidebarMenuBadge
@@ -197,7 +197,7 @@ const priorityClasses =
                     <component :is="navIcon(item.icon)" />
                     <span>{{ item.label }}</span>
                     <span
-                        class="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground group-data-[collapsible=icon]:hidden"
+                        class="ml-auto rounded-full bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground group-data-[collapsible=icon]:hidden"
                         >em breve</span
                     >
                 </SidebarMenuButton>

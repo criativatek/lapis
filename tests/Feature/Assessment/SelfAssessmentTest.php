@@ -91,6 +91,30 @@ class SelfAssessmentTest extends TestCase
     }
 
     #[Test]
+    public function without_a_choice_the_screen_opens_on_the_period_that_contains_today(): void
+    {
+        [$classUlid, $firstUlid] = $this->seedContext();
+        $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
+
+        [$secondUlid, $insideSecond] = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($classUlid): array {
+            $second = SchoolClass::where('ulid', $classUlid)->firstOrFail()->academicYear->periods()->where('sequence', 2)->firstOrFail();
+
+            return [$second->ulid, $second->starts_on->copy()->addDays(3)->setTime(10, 0)];
+        });
+
+        $this->travelTo($insideSecond);
+
+        $selected = fn (string $ulid) => fn ($periods): bool => collect($periods)->firstWhere('selected', true)['ulid'] === $ulid;
+
+        $this->actingAs($teacher)->get("/classes/{$classUlid}/self-assessments")
+            ->assertInertia(fn ($page) => $page->where('periods', $selected($secondUlid)));
+
+        // Uma escolha explícita prevalece sobre a data.
+        $this->actingAs($teacher)->get("/classes/{$classUlid}/self-assessments/{$firstUlid}")
+            ->assertInertia(fn ($page) => $page->where('periods', $selected($firstUlid)));
+    }
+
+    #[Test]
     public function the_edit_view_never_shows_the_student_a_calculated_result(): void
     {
         [$classUlid, $periodUlid, $enrollmentUlid] = $this->seedContext();
