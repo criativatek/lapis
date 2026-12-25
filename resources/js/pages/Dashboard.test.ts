@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/vue3';
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import { resetDemoEntryForTests } from '@/composables/useDemoEntry';
 import type { DashboardData, DoneItem, PendingWork } from '@/lib/dashboard';
 import { resetHistoryRestorationForTests, startHistoryRestorationTracking } from '@/lib/historyRestoration';
@@ -710,6 +711,146 @@ describe('Dashboard — «A seguir»', () => {
         expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/classes/create');
         expect(wrapper.get('[data-testid="readiness-checklist"] a[href="/classes/create"]').classes()).not.toContain('bg-primary');
         expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+    });
+});
+
+/**
+ * D-7: o Painel pode estar projetado na aula. A medida a rever não diz a quem
+ * se aplica enquanto o professor não carregar em «Mostrar nomes», e o gesto
+ * não se lembra — voltar ao Painel repõe os nomes ocultos.
+ */
+describe('Dashboard — nomes ocultos nas pendências (D-7)', () => {
+    const withReview: PendingWork = {
+        ...emptyPending,
+        reviews: [{ ulid: 'i1', title: 'Leitura orientada', target_label: 'Aluno Fictício', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' }],
+    };
+
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        window.localStorage.clear();
+        pageProps.modules = [];
+        pageProps.readOnlyModules = [];
+    });
+
+    async function openPending(wrapper: ReturnType<typeof dashboard>) {
+        await wrapper.find('[data-testid="hero-pending"]').trigger('click');
+
+        return wrapper.get('[data-testid="pending-panel"]');
+    }
+
+    it('oculta o nome por omissão e mantém a medida, a turma e a data', async () => {
+        const wrapper = dashboard({ pending: withReview });
+        const panel = await openPending(wrapper);
+
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        expect(panel.text()).toContain('Rever uma medida');
+        expect(panel.text()).toContain('Leitura orientada');
+        expect(panel.text()).toContain('7.º A');
+        expect(panel.text()).toContain('revisão prevista para Sex 23');
+
+        const toggle = panel.get('[data-test="names-toggle"]');
+        expect(toggle.element.tagName).toBe('BUTTON');
+        expect(toggle.text()).toBe('Mostrar nomes');
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+        wrapper.unmount();
+    });
+
+    it('«Mostrar nomes» revela, e um segundo toque volta a ocultar', async () => {
+        const wrapper = dashboard({ pending: withReview });
+        const panel = await openPending(wrapper);
+
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(panel.text()).toContain('Rever a medida de Aluno Fictício');
+        expect(panel.get('[data-test="names-toggle"]').attributes('aria-pressed')).toBe('true');
+
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        expect(panel.get('[data-test="names-toggle"]').attributes('aria-pressed')).toBe('false');
+        wrapper.unmount();
+    });
+
+    it('não se lembra: voltar a montar o Painel repõe os nomes ocultos, sem guardar nada no browser', async () => {
+        const first = dashboard({ pending: withReview });
+        const panel = await openPending(first);
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(first.text()).toContain('Aluno Fictício');
+        first.unmount();
+
+        // A lista aberta lembra-se (sessionStorage); os nomes não.
+        const again = dashboard({ pending: withReview });
+        expect(again.find('[data-testid="pending-panel"]').exists()).toBe(true);
+        expect(again.text()).not.toContain('Aluno Fictício');
+        expect(again.get('[data-test="names-toggle"]').attributes('aria-pressed')).toBe('false');
+        expect(JSON.stringify({ ...window.sessionStorage })).not.toContain('Aluno');
+        expect(window.localStorage.length).toBe(0);
+        again.unmount();
+    });
+
+    it('as medidas da turma inteira e de um grupo ficam como eram, e sem nenhuma de um aluno não há botão', async () => {
+        const wrapper = dashboard({
+            pending: {
+                ...emptyPending,
+                reviews: [
+                    { ulid: 'i2', title: 'Tutoria de turma', target_label: 'Turma inteira', target_type: 'class', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                    { ulid: 'i3', title: 'Grupo de leitura', target_label: '3 alunos', target_type: 'group', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                ],
+            },
+        });
+        const panel = await openPending(wrapper);
+
+        expect(panel.text()).toContain('Rever a medida de Turma inteira');
+        expect(panel.text()).toContain('Rever a medida de 3 alunos');
+        expect(panel.find('[data-test="names-toggle"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('só a medida de um aluno se oculta, ao lado de uma de grupo', async () => {
+        const wrapper = dashboard({
+            pending: {
+                ...emptyPending,
+                reviews: [
+                    { ...withReview.reviews[0], target_type: 'student' },
+                    { ulid: 'i3', title: 'Grupo de leitura', target_label: '3 alunos', target_type: 'group', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                ],
+            },
+        });
+        const panel = await openPending(wrapper);
+
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        expect(panel.text()).toContain('Rever a medida de 3 alunos');
+        expect(panel.find('[data-test="names-toggle"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('fechar a lista ou esconder o separador volta a ocultar os nomes', async () => {
+        const wrapper = dashboard({ pending: withReview });
+        let panel = await openPending(wrapper);
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.text()).toContain('Aluno Fictício');
+
+        // Fechar e reabrir.
+        await wrapper.find('[data-testid="hero-pending"]').trigger('click');
+        panel = await openPending(wrapper);
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+
+        // Revelar e esconder o separador.
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.text()).toContain('Aluno Fictício');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await nextTick();
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        wrapper.unmount();
+    });
+
+    it('sem medidas a rever não há botão: nada a mostrar', async () => {
+        const recent = { ulid: 'l8', starts_at: '2026-10-23T10:00:00+00:00', date: '2026-10-23', start_time: '10:00', label: '7.º A', number: '12', class: turma, attendance_recorded: false, href: '/lessons/l8' };
+        const wrapper = dashboard({ pending: { ...emptyPending, summaries: { available: true, recent: [recent], recent_count: 1, older_count: 0, older_href: null } } });
+        const panel = await openPending(wrapper);
+
+        expect(panel.find('[data-test="names-toggle"]').exists()).toBe(false);
+        wrapper.unmount();
     });
 });
 
