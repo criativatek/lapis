@@ -156,13 +156,13 @@ const note = computed(() => {
                             ]"
                         >
                             <span class="truncate font-semibold">{{ item.title }}</span>
-                            <span class="truncate text-[11px] opacity-90">{{ detail(item) }}</span>
+                            <span class="truncate text-xs opacity-90">{{ detail(item) }}</span>
                             <Check v-if="item.state === 'done'" class="absolute top-1.5 right-1.5 size-3.5 text-amber-700 dark:text-amber-300" aria-hidden="true" />
                             <span class="sr-only">{{ STATE_LABEL[item.state] }}</span>
                         </Link>
                     </li>
                     <span v-if="nowLeft !== null" class="absolute -inset-y-1 w-0.5 rounded bg-primary" :style="{ left: `${nowLeft}%` }" aria-hidden="true">
-                        <span class="absolute -bottom-4 -left-5 text-[10px] font-bold whitespace-nowrap text-primary tabular-nums">{{ nowLabel }}</span>
+                        <span class="absolute -bottom-4 -left-5 text-xs font-bold whitespace-nowrap text-primary tabular-nums">{{ nowLabel }}</span>
                     </span>
                 </ol>
             </div>
@@ -181,8 +181,8 @@ const note = computed(() => {
                             <span class="block truncate text-xs text-muted-foreground">{{ detail(item) }}</span>
                         </span>
                         <span v-if="item.state === 'done'" class="rounded-full bg-amber-100 p-1 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200" aria-hidden="true"><Check class="size-3.5" /></span>
-                        <span v-else-if="item.state === 'current'" class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground">a decorrer</span>
-                        <span v-else-if="item.state === 'pending'" class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">por registar</span>
+                        <span v-else-if="item.state === 'current'" class="rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">a decorrer</span>
+                        <span v-else-if="item.state === 'pending'" class="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-900/50 dark:text-amber-200">por registar</span>
                         <span class="sr-only">{{ STATE_LABEL[item.state] }}</span>
                     </Link>
                 </li>
