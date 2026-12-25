@@ -5,6 +5,7 @@ import {
     installSafeExit,
     proceedExit,
     stayInClassroom,
+    useExitNote,
     useExitPending,
 } from '@/classroom/safeExit';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
@@ -30,6 +31,7 @@ const { notice, dismiss } = useProjectionNotice();
 // as preferências — os avisos (gravar falhou, etc.) aparecem como no resto da app.
 const { active: projecting } = useProjectionMode();
 const exitPending = useExitPending();
+const exitNote = useExitNote();
 const exitHeading = ref<HTMLElement | null>(null);
 let uninstall: (() => void) | null = null;
 
@@ -170,6 +172,13 @@ function continueExit(): void {
                 </h2>
                 <p class="text-sm text-muted-foreground">
                     A seguir aparecem as páginas do professor.
+                </p>
+                <p
+                    v-if="exitNote"
+                    class="rounded-md border px-3 py-2 text-sm"
+                    data-test="classroom-exit-note"
+                >
+                    {{ exitNote }}
                 </p>
                 <div class="flex flex-col gap-2 sm:flex-row sm:justify-center">
                     <button

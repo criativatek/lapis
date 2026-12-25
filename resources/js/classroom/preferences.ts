@@ -561,7 +561,31 @@ type TrackedItem = {
     lastPayload?: ClassroomItemPayload;
     /** O que se enviou e ainda não teve resposta, em forma comparável. */
     unacked?: Set<string>;
+    /** Uma gravação que ficou por fazer porque o item saiu da página (apagar). */
+    dropped?: boolean;
 };
+
+/** A leitura ou a mensagem final com duas versões: a desta página e a do servidor. */
+export type ClassroomConflict = {
+    id: string;
+    kind: 'reading' | 'closing';
+    mine: ClassroomItemPayload;
+    theirs: ClassroomAccountItem;
+};
+
+const REINSTATED_MESSAGE =
+    'Este texto foi alterado noutro aparelho depois de o apagar aqui. Voltou a versão mais recente; pode apagá-lo outra vez, se quiser.';
+
+/** O mesmo texto (sem contar a posição). */
+function sameContent(
+    mine: ClassroomItemPayload,
+    theirs: ClassroomAccountItem,
+): boolean {
+    return (
+        comparable({ ...mine, position: 0 }) ===
+        comparable({ ...theirs, position: 0 })
+    );
+}
 
 /** O conteúdo de um item tal como o servidor o guarda ('' passa a null). */
 function comparable(item: ClassroomItemPayload | ClassroomAccountItem): string {
@@ -614,11 +638,26 @@ export function createClassroomStore(
     const state = reactive<ClassroomState>(stateFromAccount(account));
     // O estado das gravações, para a página mostrar uma linha neutra (sem
     // conteúdo) enquanto há alguma por fazer ou depois de uma falhar.
-    const sync = reactive({ pending: 0, problem: null as string | null });
+    const sync = reactive({
+        pending: 0,
+        problem: null as string | null,
+        /** O instante da última gravação com êxito (para o «Guardado»). */
+        savedAt: 0,
+    });
+    const markSaved = () => {
+        sync.savedAt = Date.now();
+    };
     const queue = createSyncQueue((message) => {
         sync.problem = message;
         options.notify?.(message);
     });
+    const report = (message: string) => options.notify?.(message);
+    /**
+     * A leitura ou a mensagem final alteradas aqui e noutro dispositivo ao mesmo
+     * tempo: nenhuma das duas versões se perde em silêncio — o professor escolhe.
+     */
+    const conflicts = reactive<ClassroomConflict[]>([]);
+    const deleteGenerations = new Map<string, number>();
     let settingsRevision = account.revision ?? 0;
     // O que se enviou e ainda não teve resposta (preferências, em forma canónica).
     const unackedSettings = new Set<string>();
@@ -806,6 +845,7 @@ export function createClassroomStore(
             if (result.ok) {
                 settingsRevision = result.data.revision;
                 unackedSettings.clear();
+                markSaved();
 
                 return 'done';
             }
@@ -954,7 +994,7 @@ export function createClassroomStore(
     async function learnUlid(
         id: string,
         entry: TrackedItem,
-    ): Promise<'done' | 'retry' | 'drop' | 'known'> {
+    ): Promise<'done' | 'retry' | 'drop' | 'known' | 'changed'> {
         if (entry.ulid || !entry.clientKey || !entry.lastPayload) {
             return 'known';
         }
@@ -970,7 +1010,105 @@ export function createClassroomStore(
             return 'known';
         }
 
+        // Criado aqui (a resposta perdeu-se) e alterado noutro dispositivo
+        // entretanto: não se apaga em silêncio. Volta a versão mais recente.
+        if (
+            result.status === 409 &&
+            isRecord(result.data) &&
+            isRecord(result.data.item)
+        ) {
+            reinstate(id, result.data.item as ClassroomAccountItem);
+
+            return 'changed';
+        }
+
         return queue.failure(result.status);
+    }
+
+    function inConflict(id: string): boolean {
+        const key = resolve(id);
+
+        return conflicts.some(
+            (conflict) => conflict.id === key || resolve(conflict.id) === key,
+        );
+    }
+
+    function openConflict(
+        id: string,
+        mine: ClassroomItemPayload,
+        theirs: ClassroomAccountItem,
+    ): void {
+        const existing = conflicts.findIndex((conflict) => conflict.id === id);
+        const conflict: ClassroomConflict = {
+            id,
+            kind: theirs.kind as 'reading' | 'closing',
+            mine,
+            theirs,
+        };
+
+        if (existing >= 0) {
+            conflicts.splice(existing, 1, conflict);
+        } else {
+            conflicts.push(conflict);
+        }
+    }
+
+    /**
+     * Um item que o professor apagou aqui, mas que outro dispositivo alterou
+     * entretanto: volta à página na versão mais recente, com um aviso. Apagá-lo
+     * outra vez é uma decisão do professor, já a conhecer essa versão.
+     */
+    function reinstate(id: string, item: ClassroomAccountItem): void {
+        // Um «Eliminar» deste item que ainda esperava na fila já não vale: foi
+        // pedido sem conhecer a versão mais recente.
+        const generation = (deleteGenerations.get(resolve(id)) ?? 0) + 1;
+
+        deleteGenerations.set(id, generation);
+        deleteGenerations.set(item.ulid, generation);
+        tracked.set(id, { ulid: item.ulid, revision: item.revision });
+        renameId(id, item.ulid);
+        positions.set(item.ulid, item.position);
+
+        if (item.kind === 'activity') {
+            if (!state.minhas.some((activity) => activity.id === item.ulid)) {
+                state.minhas = parseMyActivities([
+                    {
+                        id: item.ulid,
+                        nome: item.title,
+                        dur: item.duration_minutes,
+                        instr: item.body ?? '',
+                        amb: item.ambient ?? 'pref',
+                    },
+                    ...state.minhas,
+                ]);
+            }
+        } else if (item.kind === 'phrase') {
+            if (
+                !state.frases.proprias.some((phrase) => phrase.id === item.ulid)
+            ) {
+                state.frases = {
+                    ...state.frases,
+                    proprias: parsePhraseLibrary({
+                        proprias: [
+                            ...state.frases.proprias,
+                            {
+                                id: item.ulid,
+                                category: item.title,
+                                text: item.body ?? '',
+                            },
+                        ],
+                    }).proprias,
+                };
+            }
+        } else {
+            adoptServerItem(item.ulid, item, true);
+        }
+
+        if (item.kind === 'closing') {
+            closingId = item.ulid;
+        }
+
+        report(REINSTATED_MESSAGE);
     }
 
     function syncItem(
@@ -991,12 +1129,23 @@ export function createClassroomStore(
                 return 'done';
             }
 
+            // Em conflito: nada se envia até o professor escolher (o texto desta
+            // página fica na página; a escolha decide o que vai para o servidor).
+            if (inConflict(id)) {
+                return 'done';
+            }
+
             if (!payload) {
+                // Fica registado: se o «Anular» o devolver, esta gravação refaz-se.
+                entry.dropped = true;
+
                 // Apagado entretanto: se a criação pode ter chegado ao servidor,
                 // aprende-se o ulid para o «Eliminar» que vem a seguir o apagar lá.
                 const learned = await learnUlid(id, entry);
 
-                return learned === 'known' ? 'done' : learned;
+                return learned === 'known' || learned === 'changed'
+                    ? 'done'
+                    : learned;
             }
 
             entry.lastPayload = payload;
@@ -1014,6 +1163,7 @@ export function createClassroomStore(
 
             if (result.ok) {
                 adoptServerItem(id, result.data.item);
+                markSaved();
 
                 return 'done';
             }
@@ -1038,14 +1188,19 @@ export function createClassroomStore(
                     return 'done';
                 }
 
-                // A leitura ou a mensagem de fecho já existiam (outra janela criou
-                // primeiro): fica a saber-se qual é, e grava-se lá o que se escreveu.
-                if (
-                    !entry.ulid &&
-                    (payload.kind === 'reading' || payload.kind === 'closing')
-                ) {
-                    adoptServerItem(id, item);
-                    syncItem(resolve(id), payloadOf);
+                // A leitura ou a mensagem final: já existia (outro dispositivo criou
+                // primeiro) ou foi alterada noutro sítio. Se o texto for o mesmo,
+                // fica; se não, o professor escolhe qual das duas versões fica.
+                if (payload.kind === 'reading' || payload.kind === 'closing') {
+                    if (sameContent(payload, item)) {
+                        adoptServerItem(id, item);
+                    } else {
+                        // A revisão fica a antiga até o professor escolher: outra
+                        // gravação entretanto volta a dar conflito, não sobrescreve.
+                        tracked.set(id, { ...entry, ulid: item.ulid });
+                        renameId(id, item.ulid);
+                        openConflict(item.ulid, payload, item);
+                    }
 
                     return 'done';
                 }
@@ -1065,16 +1220,31 @@ export function createClassroomStore(
     }
 
     function deleteItem(clientId: string): void {
+        const generation = deleteGenerations.get(resolve(clientId)) ?? 0;
+
         void enqueue(`delete:${clientId}`, async () => {
             const key = resolve(clientId);
             const value = tracked.get(key);
+
+            if ((deleteGenerations.get(key) ?? 0) !== generation) {
+                return 'done';
+            }
 
             if (!value) {
                 return 'done';
             }
 
+            // Em conflito: apagar também espera pela escolha do professor.
+            if (inConflict(key)) {
+                return 'done';
+            }
+
             // Uma criação sem resposta pode ter chegado: primeiro o ulid, depois apagar.
             const learned = await learnUlid(key, value);
+
+            if (learned === 'changed') {
+                return 'done';
+            }
 
             if (learned !== 'known') {
                 return learned;
@@ -1088,10 +1258,30 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            const result = await transport.deleteItem(current.ulid);
+            // Sempre com a revisão vista: o servidor recusa apagar o que outro
+            // aparelho alterou (também se a revisão conhecida for 0).
+            const result = await transport.deleteItem(
+                current.ulid,
+                current.revision,
+            );
 
             if (result.ok || result.status === 404) {
                 tracked.delete(resolve(key));
+                markSaved();
+
+                return 'done';
+            }
+
+            // Alterado noutro dispositivo desde que esta página o viu.
+            if (
+                result.status === 409 &&
+                isRecord(result.data) &&
+                isRecord(result.data.item)
+            ) {
+                reinstate(
+                    resolve(key),
+                    result.data.item as ClassroomAccountItem,
+                );
 
                 return 'done';
             }
@@ -1197,6 +1387,86 @@ export function createClassroomStore(
                   }
                 : null;
         });
+    }
+
+    // ── Apagar com «Anular» ──
+    type PendingRemoval = {
+        kind: 'activity' | 'phrase';
+        fire: () => void;
+        timer: ReturnType<typeof setTimeout>;
+    };
+    const pendingRemovals = new Map<string, PendingRemoval>();
+
+    function schedulePendingRemoval(
+        kind: 'activity' | 'phrase',
+        id: string,
+        delayMs: number,
+        fire: () => void,
+        restore: () => void,
+    ): () => void {
+        const removal: PendingRemoval = {
+            kind,
+            fire,
+            timer: setTimeout(() => {
+                pendingRemovals.delete(id);
+                fire();
+            }, delayMs),
+        };
+
+        pendingRemovals.set(id, removal);
+
+        return () => {
+            const waiting = pendingRemovals.get(id) === removal;
+
+            clearTimeout(removal.timer);
+            pendingRemovals.delete(id);
+            restore();
+
+            // Já tinha ido ao servidor (o limite obrigou): volta como item novo.
+            if (!waiting) {
+                tracked.delete(resolve(id));
+            }
+        };
+    }
+
+    /**
+     * No limite (50 atividades, 200 frases), um apagar ainda à espera do «Anular»
+     * conta no servidor: antes de acrescentar, vai já (senão o servidor recusa).
+     */
+    function flushPendingRemovals(kind: 'activity' | 'phrase'): void {
+        for (const [id, removal] of [...pendingRemovals.entries()]) {
+            if (removal.kind === kind) {
+                clearTimeout(removal.timer);
+                pendingRemovals.delete(id);
+                removal.fire();
+            }
+        }
+    }
+
+    /**
+     * Depois do «Anular»: o item volta à fila de gravação se tinha uma gravação
+     * por fazer (sem ligação, a fila correu sem ele) ou se nunca chegou ao
+     * servidor. Sem nada pendente, não se faz pedido nenhum.
+     */
+    function resyncIfNeeded(
+        id: string,
+        payloadOf: () => ClassroomItemPayload | null,
+    ): void {
+        const entry = tracked.get(resolve(id));
+
+        if (!entry || !entry.ulid || entry.dropped) {
+            if (entry) {
+                entry.dropped = false;
+            }
+
+            syncItem(resolve(id), payloadOf);
+        }
+    }
+
+    function pendingCount(kind: 'activity' | 'phrase'): number {
+        return [...pendingRemovals.values()].filter(
+            (removal) => removal.kind === kind,
+        ).length;
     }
 
     // ── A atividade em curso (só a referência, sem texto, no separador) ──
@@ -1335,6 +1605,14 @@ export function createClassroomStore(
                 return false;
             }
 
+            if (
+                patch.proprias &&
+                patch.proprias.length > state.frases.proprias.length &&
+                patch.proprias.length + pendingCount('phrase') > MAX_OWN_PHRASES
+            ) {
+                flushPendingRemovals('phrase');
+            }
+
             const before = state.frases;
             const next = { ...state.frases, ...patch };
 
@@ -1400,6 +1678,14 @@ export function createClassroomStore(
                 return false;
             }
 
+            if (
+                index < 0 &&
+                state.minhas.length + pendingCount('activity') >=
+                    MAX_MY_ACTIVITIES
+            ) {
+                flushPendingRemovals('activity');
+            }
+
             const next = [...state.minhas];
 
             if (index >= 0) {
@@ -1422,6 +1708,93 @@ export function createClassroomStore(
             state.minhas = state.minhas.filter((item) => item.id !== id);
             deleteItem(id);
         },
+        /**
+         * Apagar com «Anular»: sai já da lista, mas o pedido ao servidor só vai
+         * ao fim de `delayMs`. Devolve a função que o anula: volta ao mesmo
+         * lugar e entra outra vez na fila de gravação (o que tinha ficado por
+         * guardar antes de apagar não se perde). Se a página fechar antes, nada
+         * se apaga.
+         */
+        removeActivityWithUndo(input: string, delayMs = 8000): () => void {
+            const id = resolve(input);
+            const index = state.minhas.findIndex((item) => item.id === id);
+            const removed = state.minhas[index];
+
+            if (!removed) {
+                return () => undefined;
+            }
+
+            state.minhas = state.minhas.filter((item) => item.id !== id);
+
+            return schedulePendingRemoval(
+                'activity',
+                id,
+                delayMs,
+                () => deleteItem(id),
+                () => {
+                    if (!state.minhas.some((item) => item.id === resolve(id))) {
+                        const next = [...state.minhas];
+
+                        next.splice(Math.min(index, next.length), 0, removed);
+                        state.minhas = next;
+                    }
+
+                    resyncIfNeeded(id, activityPayload(resolve(id)));
+                },
+            );
+        },
+        /** O mesmo para uma frase própria (e as favoritas que a tinham). */
+        removePhraseWithUndo(input: string, delayMs = 8000): () => void {
+            const id = resolve(input);
+            const before = state.frases;
+            const index = before.proprias.findIndex(
+                (phrase) => phrase.id === id,
+            );
+            const removed = before.proprias[index];
+
+            if (!removed) {
+                return () => undefined;
+            }
+
+            const wasFavourite = before.fav.includes(id);
+            const wasHidden = before.ocultas.includes(id);
+
+            state.frases = {
+                ...before,
+                proprias: before.proprias.filter((phrase) => phrase.id !== id),
+            };
+
+            const fire = () => {
+                const current = state.frases;
+
+                state.frases = {
+                    ...current,
+                    fav: current.fav.filter((item) => item !== id),
+                    ocultas: current.ocultas.filter((item) => item !== id),
+                };
+
+                if (wasFavourite || wasHidden) {
+                    saveSettings();
+                }
+
+                deleteItem(id);
+            };
+
+            return schedulePendingRemoval('phrase', id, delayMs, fire, () => {
+                if (
+                    !state.frases.proprias.some(
+                        (phrase) => phrase.id === resolve(id),
+                    )
+                ) {
+                    const next = [...state.frases.proprias];
+
+                    next.splice(Math.min(index, next.length), 0, removed);
+                    state.frases = { ...state.frases, proprias: next };
+                }
+
+                resyncIfNeeded(id, phrasePayload(resolve(id)));
+            });
+        },
         /** Volta a tentar o que ficou por guardar (a ligação voltou). */
         retrySync(): Promise<void> {
             return queue.retry().then(() => {
@@ -1431,6 +1804,43 @@ export function createClassroomStore(
         /** Resolve quando não há pedidos a correr (testes). */
         settled(): Promise<void> {
             return queue.idle();
+        },
+        /** Conflitos por decidir (leitura e mensagem final), reativos. */
+        conflicts: readonly(conflicts),
+        /**
+         * «mine»: grava o texto desta página por cima da versão do outro
+         * dispositivo, que o professor já viu. «theirs»: fica a do outro.
+         */
+        resolveConflict(id: string, choice: 'mine' | 'theirs'): void {
+            const index = conflicts.findIndex((conflict) => conflict.id === id);
+
+            if (index < 0) {
+                return;
+            }
+
+            const [conflict] = conflicts.splice(index, 1);
+
+            if (choice === 'theirs') {
+                adoptServerItem(conflict.id, conflict.theirs, true);
+
+                return;
+            }
+
+            const entry = tracked.get(resolve(conflict.id));
+
+            if (entry) {
+                entry.revision = conflict.theirs.revision;
+                entry.unacked?.clear();
+            }
+
+            if (conflict.kind === 'reading') {
+                syncReading();
+            } else {
+                // A mensagem final daqui pode ter ficado vazia: apagar, mas com a
+                // revisão da versão do outro aparelho que o professor viu.
+                closingId = conflict.id;
+                syncClosing();
+            }
         },
         /** `pending` (pedidos por fazer) e `problem` (a última falha), reativos. */
         sync: readonly(sync),
