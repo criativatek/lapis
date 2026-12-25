@@ -405,4 +405,29 @@ describe('higher-education/Unit', () => {
         expect(section().text()).not.toContain('Copie as colunas do Excel');
         expect(section().text()).toContain('Copie a lista do Excel');
     });
+
+    it('cada folha impressa da pauta leva a unidade, o aviso, a página e a data de impressão', async () => {
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                unit: { ...base.unit, institution_name: 'Instituição Teste' },
+            },
+        });
+        await wrapper.get('[data-test="tab-resultados"]').trigger('click');
+
+        // A folha desta montagem é a última (outras montagens deste ficheiro podem ter deixado a sua).
+        const sheets = document.head.querySelectorAll(
+            'style[data-document-print-page]',
+        );
+        const rule = sheets[sheets.length - 1]?.textContent ?? '';
+        expect(rule).toContain(
+            '@top-left { content: "Unidade Teste (UT1) · 1.º semestre · 2026/2027 · Instituição Teste"',
+        );
+        expect(rule).toContain(
+            '@bottom-left { content: "Documento de apoio à avaliação. Não substitui a pauta oficial da instituição."',
+        );
+        expect(rule).toContain('@top-right { content: "Impresso em ');
+        expect(rule).toContain('counter(page)');
+        wrapper.unmount();
+    });
 });

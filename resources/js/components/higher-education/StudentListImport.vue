@@ -802,13 +802,48 @@ function decisionOptions(
     // que o estudante já está na unidade, quando ainda não está; a decisão é a mesma (não inscrever).
     const sameLabel =
         row.match === null && row.related_lines.length > 0
-            ? `É o mesmo estudante da linha ${row.related_lines.join(', ')}: não inscrever outra vez`
+            ? sameAsLinesLabel(row.related_lines)
             : 'É o mesmo estudante já inscrito';
 
     return [
         { value: 'same', label: sameLabel },
         { value: 'other', label: 'É outra pessoa: inscrever' },
     ];
+}
+
+/** «da linha 2», «das linhas 2 e 3», «das linhas 2, 3 e 5». */
+function linesPhrase(lines: number[]): string {
+    if (lines.length === 1) {
+        return `da linha ${lines[0]}`;
+    }
+
+    return `das linhas ${lines.slice(0, -1).join(', ')} e ${lines[lines.length - 1]}`;
+}
+
+/**
+ * «Não inscrever outra vez» supõe que a outra linha inscreve o estudante. Se nenhuma das linhas
+ * relacionadas pode ser inscrita (conflito de número, linha inválida), diz-se que esta também fica
+ * de fora — a decisão enviada é a mesma, só o texto muda.
+ */
+function sameAsLinesLabel(lines: number[]): string {
+    const related = (preview.value?.rows ?? []).filter((candidate) =>
+        lines.includes(candidate.line_number),
+    );
+    const noneEnrolled =
+        related.length > 0 &&
+        related.every(
+            (candidate) =>
+                candidate.category === 'conflict' ||
+                candidate.category === 'invalid',
+        );
+
+    if (noneEnrolled) {
+        return lines.length === 1
+            ? `É o mesmo estudante da linha ${lines[0]}, que tem um problema e não é inscrita: esta linha também fica de fora`
+            : `É o mesmo estudante ${linesPhrase(lines)}, que têm um problema e não são inscritas: esta linha também fica de fora`;
+    }
+
+    return `É o mesmo estudante ${linesPhrase(lines)}: não inscrever outra vez`;
 }
 
 /** O motivo é só o selo com ponto final (ex.: «Nova inscrição.»): não acrescenta nada. */

@@ -1524,8 +1524,44 @@ const decisionErrors = computed(
     () => decisionForm.errors as Record<string, string | undefined>,
 );
 
+/*
+ * O QUE CADA FOLHA DA PAUTA LEVA. Com 30 estudantes são várias folhas, e uma folha solta tem
+ * nomes e notas: cada uma diz a unidade, o aviso de que não é a pauta oficial, a página e a data
+ * de impressão (caixas de margem do `@page`, via PrintableDocument; só o Chromium as desenha —
+ * nos outros navegadores fica o cabeçalho da primeira folha).
+ */
+const PAUTA_NOTICE =
+    'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.';
+const pautaSheetHeader = computed(
+    () =>
+        `${props.unit.name} (${props.unit.code}) · ${props.unit.label} · ${props.unit.year_label}` +
+        (props.unit.institution_name ? ` · ${props.unit.institution_name}` : ''),
+);
+const printedAt = ref(new Date());
+const pautaSheetStamp = computed(
+    () =>
+        `Impresso em ${printedAt.value.toLocaleString('pt-PT', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })}`,
+);
+
+/* Também com Ctrl+P: a data é a do momento em que se imprime, não a de quando a página abriu. */
+function refreshPrintedAt(): void {
+    printedAt.value = new Date();
+}
+
+onMounted(() => window.addEventListener('beforeprint', refreshPrintedAt));
+onBeforeUnmount(() =>
+    window.removeEventListener('beforeprint', refreshPrintedAt),
+);
+
 function printPage(): void {
-    window.print();
+    refreshPrintedAt();
+    void nextTick(() => window.print());
 }
 </script>
 
@@ -3109,6 +3145,10 @@ function printPage(): void {
             aria-labelledby="tab-resultados"
             orientation="landscape"
             compact
+            page-numbers
+            :header="pautaSheetHeader"
+            :footer="PAUTA_NOTICE"
+            :stamp="pautaSheetStamp"
             class="he-pauta-print space-y-4"
         >
             <!-- No papel a página não tem cabeçalho: a unidade identifica-se aqui. -->
@@ -3129,9 +3169,7 @@ function printPage(): void {
                 <p class="font-semibold">
                     Pauta de avaliação — Ensino Superior
                 </p>
-                <p data-test="pauta-notice">
-                    Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
-                </p>
+                <p data-test="pauta-notice">{{ PAUTA_NOTICE }}</p>
             </div>
 
             <EmptyState
