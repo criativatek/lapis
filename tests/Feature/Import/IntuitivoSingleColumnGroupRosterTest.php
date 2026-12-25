@@ -10,6 +10,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\RecordScores;
 use App\Support\Tenancy\CurrentOrganization;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Fixtures\Import\IntuitivoWorkbookBuilder;
@@ -513,7 +514,13 @@ class IntuitivoSingleColumnGroupRosterTest extends IntuitivoPartialRosterTest
             $assignments[] = ['group' => $groups[$index], 'domain_id' => $profile[$name]];
         }
 
-        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", ['assignments' => $assignments])->assertRedirect();
+        // R7: as classificações passam a contar — primeiro mostra-se quem e o
+        // que muda, sem escrever; confirmado esse impacto, associa-se.
+        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", ['assignments' => $assignments])->assertSessionHasErrors('impact');
+        $this->assertSame(0, $this->allocationsOf($instrument));
+        $impact = session(SessionKey::FLASH_DATA)['structureImpact'];
+        $this->assertGreaterThan(0, $impact['affected_enrollment_count']);
+        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", ['assignments' => $assignments, 'impact_fingerprint' => $impact['fingerprint']])->assertRedirect();
         $this->assertSame(17, $this->allocationsOf($instrument), 'Cada pergunta ficou com exatamente uma alocação a 100 %.');
 
         $after = $props();

@@ -61,6 +61,8 @@ function mountEdit() {
             alreadyPrepared: true,
             initial: {
                 title: 'Teste',
+                custom_instrument_type_name: '',
+                submission_intent: 'prepare' as const,
                 academic_period_id: 3,
                 instrument_type_id: 5,
                 applied_on: '2026-10-01',
