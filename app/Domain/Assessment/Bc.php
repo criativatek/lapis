@@ -6,9 +6,10 @@ namespace App\Domain\Assessment;
  * BCMath over decimal strings — never float (§24.4).
  *
  * All engine arithmetic goes through here at scale 10, so no intermediate float
- * ever touches a grade. The engine truncates to 6 decimals only when it hands a
- * value out (the canonical internal unit), and rounds exactly once, at the
- * proposal stage, with the profile version's rule.
+ * ever touches a grade. The engine rounds half up to 6 decimals only when it
+ * hands a canonical value out (CalculationEngine::canonical(), D-3), and applies
+ * the pedagogical rounding exactly once, at the proposal stage, with the profile
+ * version's rule.
  */
 final class Bc
 {
@@ -89,8 +90,8 @@ final class Bc
     }
 
     /**
-     * Truncate (not round) to n decimals — the persistence step for the canonical
-     * value. The one real rounding lives in round().
+     * Truncate (not round) to n decimals. Points and shares use it; the canonical
+     * percentage does not since D-3 (CalculationEngine::canonical() rounds it).
      *
      * @param  numeric-string  $a
      * @return numeric-string

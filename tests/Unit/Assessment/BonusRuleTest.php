@@ -614,20 +614,21 @@ class BonusRuleTest extends TestCase
 
             $outcome = $this->calculate($scores);
             $explanation = $this->domainExplanation($outcome, self::ESCRITA);
-            $expected = bccomp($possible, '0', 4) === 0 ? null : bcadd(bcmul(bcdiv($earned, $possible, 20), '100', 20), '0', 6);
+            // D-3: o valor canónico arredonda a meio para cima a seis casas (antes truncava).
+            $expected = bccomp($possible, '0', 4) === 0 ? null : bcadd(bcadd(bcmul(bcdiv($earned, $possible, 20), '100', 20), '0.0000005', 20), '0', 6);
 
             $this->assertSame($expected, $explanation['normalized_value'], "corrida {$run}");
             $this->assertArrayNotHasKey('bonus', $explanation);
             $this->assertArrayNotHasKey('bonus_without_domain', $outcome->explanation);
 
-            // E o resultado inteiro (valores, explicação, avisos) é o da v1.1, byte a byte.
+            // E o resultado inteiro (valores, explicação, avisos) é o da v1.1, byte a byte, salvo a
+            // sexta casa dos valores canónicos, que a D-3 arredonda: aí a v1.2 está 0 ou 0,000001
+            // acima da v1.1 (que truncava), e a proposta é a mesma.
             foreach (['exclude_all_warn', 'zero_all', 'zero_unjustified_only'] as $absence) {
                 $rule = new CalculationRule(absenceMode: $absence, roundingMode: 'half_up', roundingScale: 0);
-                $this->assertSame(
-                    json_encode((new CalculationEngineV11)->calculate($scores, [self::ESCRITA => '100'], $rule)),
-                    json_encode($this->engine->calculate($scores, [self::ESCRITA => '100'], $rule)),
-                    "corrida {$run}, {$absence}",
-                );
+                $v11 = json_decode((string) json_encode((new CalculationEngineV11)->calculate($scores, [self::ESCRITA => '100'], $rule)), true);
+                $v12 = json_decode((string) json_encode($this->engine->calculate($scores, [self::ESCRITA => '100'], $rule)), true);
+                $this->assertSame($v12, $this->withCanonicalFrom($v11, $v12, "corrida {$run}, {$absence}"), "corrida {$run}, {$absence}");
             }
         }
     }
@@ -680,7 +681,8 @@ class BonusRuleTest extends TestCase
                 $earnedSum = bcadd($earnedSum, bcadd($earned, $applied, 4), 4);
                 $possibleSum = bcadd($possibleSum, $possible, 4);
             }
-            $expected = bccomp($possibleSum, '0', 4) === 0 ? null : bcadd(bcmul(bcdiv($earnedSum, $possibleSum, 20), '100', 20), '0', 6);
+            // D-3: o valor canónico arredonda a meio para cima a seis casas (antes truncava).
+            $expected = bccomp($possibleSum, '0', 4) === 0 ? null : bcadd(bcadd(bcmul(bcdiv($earnedSum, $possibleSum, 20), '100', 20), '0.0000005', 20), '0', 6);
 
             $this->assertSame($expected, $escrita, "corrida {$run}");
 
@@ -690,5 +692,31 @@ class BonusRuleTest extends TestCase
 
             $this->assertSame($this->domainValue($without, self::LEITURA), $this->domainValue($with, self::LEITURA), "corrida {$run}");
         }
+    }
+
+    /**
+     * A v1.1 com os valores canónicos (`normalizedValue`, `normalized_value`) da v1.2, depois de
+     * verificar que cada um está 0 ou 0,000001 acima do da v1.1 — a única diferença da D-3.
+     *
+     * @param  array<mixed>  $v11
+     * @param  array<mixed>  $v12
+     * @return array<mixed>
+     */
+    private function withCanonicalFrom(array $v11, array $v12, string $message): array
+    {
+        foreach ($v11 as $key => $value) {
+            if (is_array($value) && is_array($v12[$key] ?? null)) {
+                $v11[$key] = $this->withCanonicalFrom($value, $v12[$key], $message);
+
+                continue;
+            }
+
+            if (in_array($key, ['normalizedValue', 'normalized_value'], true) && is_string($value) && is_string($v12[$key] ?? null)) {
+                $this->assertContains(bcsub($v12[$key], $value, 6), ['0.000000', '0.000001'], "{$message}: {$key}");
+                $v11[$key] = $v12[$key];
+            }
+        }
+
+        return $v11;
     }
 }
