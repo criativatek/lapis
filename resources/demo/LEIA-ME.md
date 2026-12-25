@@ -70,7 +70,7 @@ Valores do `normalized_value` (resultado global, em %) tal como o snapshot os tr
 | 3 | A proposta de classificação muda | N.º 9, Iolanda Lápis (fictício) | 71,098310 % · nível 4 | 67,429008 % · nível 3 | Concluir a correção |
 | 4 | Outras ponderações: uns mudam de nível, outros não | N.º 3, Celeste Caderno (fictício): 5 → 4; N.º 18, Sancho Marcador (fictício): 3 → 4; os outros 22 mudam só a percentagem (por exemplo, N.º 1: 84,066753 % → 83,519203 %, nível 4) | N.º 3: 89,661761 % · 5; N.º 18: 69,308026 % · 3 | N.º 3: 88,631573 % · 4; N.º 18: 69,908975 % · 4 | Outras ponderações |
 | 5 | A cobertura muda por uma falta | N.º 11, Leonor Caderno (fictício) | 74,039072 % · nível 4 · sem aviso | 74,039072 % · nível 4 · **com aviso de cobertura** | Concluir a correção |
-| 6 | O efeito de um bónus (abaixo do máximo) | N.º 19, Telma Caderno (fictício) | 77,822648 % · nível 4 | 78,428709 % · nível 4 | Concluir a correção |
+| 6 | O efeito de um bónus (abaixo do máximo) | N.º 19, Telma Caderno (fictício) | 77,822648 % · nível 4 | 78,277194 % · nível 4 | Concluir a correção |
 | 7 | Proposta calculada ≠ decisão do professor | N.º 18, Sancho Marcador (fictício) | Proposta: 69,308026 % · nível 3 (Suficiente) | Decisão fictícia: 4 (Bom), só apresentada, nunca gravada | Exemplo original |
 
 Os casos difíceis do exemplo original: n.º 24 (ingresso tardio) com 74,869047 %
