@@ -79,6 +79,14 @@ class InstrumentValidationException extends RuntimeException
         ));
     }
 
+    public static function pointsPossibleRequiredForScoredItem(string $itemCode): self
+    {
+        return new self(__(
+            'A questão :code já tem pontos lançados e não pode ficar sem cotação. Indique a cotação da questão.',
+            ['code' => $itemCode],
+        ));
+    }
+
     public static function pointsPossibleBelowExistingScore(string $itemCode, string $minValue): self
     {
         return new self(__(

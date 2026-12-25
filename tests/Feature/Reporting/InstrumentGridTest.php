@@ -21,6 +21,7 @@ use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
+use App\Services\Assessment\Moments\CaptureYearSynthesis;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\RecordScores;
 use App\Services\Reporting\ClassDocuments\InstrumentGrid;
@@ -479,6 +480,13 @@ class InstrumentGridTest extends TestCase
         $url = "/instruments/{$instrument->ulid}/impressao";
         $this->actingAs($this->teacher)->get($url)->assertOk();
         $this->actingAs($this->teacher)->get($url.'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // O Quadro Síntese, o seu ficheiro e a síntese que o momento formal guarda usam outro adaptador.
+        $summary = "/classes/{$this->asTenant(fn (): string => $this->class()->ulid)}/results/quadro-sintese";
+        $this->actingAs($this->teacher)->get($summary)->assertOk();
+        $this->actingAs($this->teacher)->get($summary.'/xlsx')->assertOk();
+        // `capture()` engole a falha e devolve null: exigir o documento é o que a denuncia.
+        $this->assertNotNull($this->asTenant(fn (): ?array => app(CaptureYearSynthesis::class)->capture($this->class())));
     }
 
     #[Test]
