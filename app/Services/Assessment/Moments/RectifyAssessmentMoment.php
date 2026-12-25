@@ -221,7 +221,36 @@ class RectifyAssessmentMoment
 
     protected function sameSheet(EvaluationSheetExport $new, EvaluationSheetExport $old): bool
     {
-        return $this->fingerprint($new->payload, ['author']) === $this->fingerprint($old->payload, ['author']);
+        return $this->fingerprint(self::withoutPresentationKeys($new->payload), ['author'])
+            === $this->fingerprint(self::withoutPresentationKeys($old->payload), ['author']);
+    }
+
+    /**
+     * Chaves que só dizem COMO se lê um facto já guardado (13.6: o motivo de «não aplicável» e o porquê do
+     * ⚠ sem valor), acrescentadas depois de haver momentos consolidados. Uma pauta guardada antes não as
+     * tem: sem as tirar, «nada mudou» deixava de ser reconhecido só por a apresentação ter crescido.
+     */
+    private const PRESENTATION_KEYS = ['unassessed', 'not_applicable_reason'];
+
+    /**
+     * @param  array<array-key, mixed>  $payload
+     * @return array<array-key, mixed>
+     */
+    private static function withoutPresentationKeys(array $payload): array
+    {
+        foreach ($payload as $key => $value) {
+            if (is_string($key) && in_array($key, self::PRESENTATION_KEYS, true)) {
+                unset($payload[$key]);
+
+                continue;
+            }
+
+            if (is_array($value)) {
+                $payload[$key] = self::withoutPresentationKeys($value);
+            }
+        }
+
+        return $payload;
     }
 
     /**
