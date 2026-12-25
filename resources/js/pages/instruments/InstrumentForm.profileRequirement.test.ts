@@ -1095,7 +1095,7 @@ describe('o rascunho enquanto se copiam os comentários importados', () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="import-note"]').text()).toContain(
-            'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
+            'Os critérios de correção das questões não foram copiados: não foi possível lê-los. O resto foi importado.',
         );
         expect(stored()?.title).toBe('Apresentações orais');
         expect(stored()?.items.map((item) => [item.code, item.criterion_note])).toEqual([

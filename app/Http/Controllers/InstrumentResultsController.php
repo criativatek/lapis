@@ -9,6 +9,8 @@ use App\Models\User;
 use App\Rules\ResultsAnalysisNoteBody;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssignGroupDomains;
+use App\Services\Assessment\InstrumentItemAnalysis;
+use App\Services\Assessment\PlickersResponseDistribution;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,7 +27,11 @@ use Inertia\Response;
  */
 class InstrumentResultsController extends Controller
 {
-    public function __construct(protected BuildResultsAnalysis $builder) {}
+    public function __construct(
+        protected BuildResultsAnalysis $builder,
+        protected InstrumentItemAnalysis $itemAnalysis,
+        protected PlickersResponseDistribution $plickersDistribution,
+    ) {}
 
     public function show(Instrument $instrument): Response|RedirectResponse
     {
@@ -39,6 +45,17 @@ class InstrumentResultsController extends Controller
         // Same reason as the grid: questions without a domain produce no result,
         // and this page is where «Por classificar» is read as a verdict.
         $props['domainAssignment'] = app(AssignGroupDomains::class)->state($instrument);
+        // Descriptive per-question figures, available while the instrument is still being
+        // corrected (the coverage shows what is missing). Same access as the page itself.
+        $itemAnalysis = $this->itemAnalysis->forInstrument($instrument);
+
+        // What the students answered in a confirmed Plickers import, when there is one:
+        // read-only and aggregated, under the same authorization as the page.
+        if ($itemAnalysis !== null && ($plickers = $this->plickersDistribution->forInstrument($instrument)) !== null) {
+            $itemAnalysis['plickers'] = $plickers;
+        }
+
+        $props['item_analysis'] = $itemAnalysis;
 
         return Inertia::render('instruments/Results', $props);
     }

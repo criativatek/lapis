@@ -54,6 +54,9 @@ enum IssueCode: string
     /** Each student's total is in points out of something other than 100, and is converted to a percentage. */
     case ConvertedSourceScale = 'converted_source_scale';
 
+    /** The grid records a state («ausente»…) where the file carries a mark; the state is kept. */
+    case StateKept = 'state_kept';
+
     public function defaultSeverity(): IssueSeverity
     {
         return match ($this) {
@@ -68,6 +71,7 @@ enum IssueCode: string
             self::SourceTotalMismatch,
             self::NotApplicableStudent,
             self::ScoreConflict,
+            self::StateKept,
             self::DuplicateFile => IssueSeverity::Warning,
 
             self::StudentMissingFromSource,

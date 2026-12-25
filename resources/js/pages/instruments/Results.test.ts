@@ -372,4 +372,26 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         expect(cells[2].attributes('colspan')).toBe('2');
         expect(cells[3].text()).toBe('Não abrangido');
     });
+    it('mostra a «Análise por questão» também durante a correção, e nada quando não vem', () => {
+        const item = {
+            code: 'Q1', content: 'Frações', group_id: 1, quota: '10', is_bonus: false, without_quota: false,
+            covered: 4, assessed: 1, mean_points: '8', mean_percent: '80.0', full: 0, partial: 1, zero: 0,
+            minimum: '8', maximum: '8', pending: 3, absent: 0, exempt: 0, not_applicable: 0, other: 0,
+        };
+        const base = baseProps();
+        const inCorrection = mount(Results, {
+            props: {
+                ...base,
+                availability: { official: false, status: 'in_correction', status_label: 'Em correção', message: 'Ainda em correção.' },
+                item_analysis: {
+                    covered: 4, caution: null, note: 'Nota.', domain_note: '', bonus_note: '', questions_without_domain: 0,
+                    questions: [item], groups: [], domains: [], contents: [], signals: [],
+                },
+            },
+        });
+
+        expect(inCorrection.get('[data-testid="item-analysis"]').text()).toContain('1 de 4');
+        expect(inCorrection.text()).not.toContain('Resultados por aluno');
+        expect(mount(Results, { props: baseProps() }).find('[data-testid="item-analysis"]').exists()).toBe(false);
+    });
 });
