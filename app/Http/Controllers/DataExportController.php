@@ -68,7 +68,8 @@ class DataExportController extends Controller
                 ->get()
                 ->map(fn (DataExport $export): array => [
                     'ulid' => $export->ulid,
-                    'created_at' => $export->created_at?->toDateTimeString(),
+                    // Lida pelo professor: dia e hora em pt-PT, na hora de Lisboa (o fuso da aplicação).
+                    'created_at' => $export->created_at?->format('d/m/Y H:i'),
                     'expires_at' => $export->expires_at?->toDateTimeString(),
                     'ready' => $export->isReady() && ! $export->isExpired(),
                     'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted,

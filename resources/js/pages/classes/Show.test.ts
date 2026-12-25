@@ -1020,6 +1020,8 @@ describe('classes/Show — mudar de perfil', () => {
 
         expect(note.text()).toContain('Este perfil é de outra disciplina, com outros domínios.');
         expect(note.text()).toContain('domínios de Matemática');
+        // Os elementos deixam de contar para as propostas: o aviso tem ícone, não só cor.
+        expect(note.find('svg').classes()).toContain('lucide-triangle-alert');
         expect(wrapper.get('[data-testid="change-profile"] button[type="submit"]').attributes('disabled')).toBeUndefined();
 
         form.assessment_profile_version_id = 11;

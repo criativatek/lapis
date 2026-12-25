@@ -823,7 +823,7 @@ function proposalText(proposal: Proposal | undefined): string {
             </div>
         </div>
 
-        <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p v-if="!schoolClass.has_profile" class="rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
             Esta turma não tem perfil de avaliação associado, por isso não há resultados a sintetizar.
         </p>
 
@@ -924,7 +924,7 @@ function proposalText(proposal: Proposal | undefined): string {
 
             <p
                 v-if="printNotice"
-                class="rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 print:hidden"
+                class="rounded-md border border-sky-300 bg-sky-50 px-4 py-2 text-sm text-sky-900 print:hidden dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 data-test="print-notice"
             >
                 {{ printNotice }}
@@ -1244,7 +1244,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                     </span>
                                     <CircleAlert
                                         v-if="domainCell(period, domain.id)?.coverage_warning"
-                                        class="ml-0.5 inline size-3 text-amber-500"
+                                        class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400"
                                         title="Cobertura parcial — o resultado assenta apenas em parte dos elementos aplicáveis."
                                     />
                                     <!-- A DECISÃO DO PROFESSOR para este domínio nesta
@@ -1335,7 +1335,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                 <span :class="{ 'text-muted-foreground': period.weighted_average === null }">{{ withFullAbsence(period.full_absence, pct(period.weighted_average)) }}</span>
                                 <CircleAlert
                                     v-if="period.coverage_warning"
-                                    class="ml-0.5 inline size-3 text-amber-500"
+                                    class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400"
                                     title="Cobertura parcial — o resultado assenta apenas em parte dos elementos aplicáveis."
                                 />
                             </td>

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { PencilLine } from '@lucide/vue';
+import { CircleAlert, PencilLine, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import {
@@ -252,13 +252,23 @@ const valueError = computed(() => errors.value.final_value ?? errors.value.final
                     <InputError :message="errors.note" />
                 </div>
 
-                <div class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+                <p
+                    v-if="loadFailed"
+                    role="alert"
+                    class="flex items-start gap-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                    data-testid="rectify-notice-error"
+                >
+                    <CircleAlert class="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                    <span>Não foi possível carregar os avisos desta classificação.</span>
+                </p>
+                <div v-else class="space-y-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
                     <p v-if="loading">A verificar se esta classificação foi comunicada…</p>
-                    <p v-else-if="loadFailed" role="alert">Não foi possível carregar os avisos desta classificação.</p>
                     <template v-else-if="details">
-                        <p data-testid="rectify-notice-generic">{{ details.notice.generic }}</p>
+                        <p data-testid="rectify-notice-generic">
+                            <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ details.notice.generic }}
+                        </p>
                         <p v-if="details.notice.export" class="font-medium" data-testid="rectify-notice-export">
-                            {{ exportNoticeText(details.notice.export) }}
+                            <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ exportNoticeText(details.notice.export) }}
                         </p>
                     </template>
                 </div>

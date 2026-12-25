@@ -16,6 +16,8 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
 import { pct, TREND_SHAPE, trendArrow, trendClasses, trendTitle } from '@/lib/results';
@@ -55,6 +57,8 @@ type Level = { code: string; label: string; sequence: number; is_negative: boole
 type DomainValue = {
     domain_id: number;
     value: string | null;
+    /** Faltou a tudo neste domínio (D-6): só existe quando é verdade. */
+    full_absence?: FullAbsenceState;
     warning: boolean;
     coverage: Coverage;
     evolution: Evolution;
@@ -74,6 +78,8 @@ type Row = {
     /** A proposta guardada já não corresponde aos dados de hoje — «Usar proposta» seria recusada. */
     proposal_is_stale?: boolean;
     has_value: boolean;
+    /** Faltou a tudo no período (D-6): só existe quando é verdade. */
+    full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     coverage: Coverage;
     domains: DomainValue[];
@@ -509,7 +515,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                         >
                             <span :class="[TREND_SHAPE, trendClasses(domainValue(row, domain.id)?.evolution ?? null)]">
                                 <span :class="{ 'text-muted-foreground': domainValue(row, domain.id)?.value === null }">
-                                    {{ pct(domainValue(row, domain.id)?.value ?? null) }}
+                                    {{ withFullAbsence(domainValue(row, domain.id)?.full_absence, pct(domainValue(row, domain.id)?.value ?? null)) }}
                                 </span>
                                 <span class="text-xs">{{ trendArrow(domainValue(row, domain.id)?.evolution ?? null) }}</span>
                             </span>
@@ -524,7 +530,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                         </td>
                         <td class="px-2 py-2 text-right tabular-nums" :title="trendTitle(row.evolution, row.accumulated)">
                             <span :class="[TREND_SHAPE, 'font-semibold', trendClasses(row.evolution)]">
-                                <span :class="{ 'text-muted-foreground': !row.has_value }">{{ pct(row.overall) }}</span>
+                                <span :class="{ 'text-muted-foreground': !row.has_value }">{{ withFullAbsence(row.full_absence, pct(row.overall)) }}</span>
                                 <span class="text-xs font-normal">{{ trendArrow(row.evolution) }}</span>
                             </span>
                             <CoverageWarning
@@ -550,7 +556,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                  aqui antes de se clicar. A mesma regra da Pauta. -->
                             <span
                                 v-if="row.proposal_is_stale && row.classification?.can_confirm"
-                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-sky-300 bg-sky-50 px-1 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                                 :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Gere-a novamente em «Gerir classificações» antes de usar a proposta.`"
                                 data-test="stale-proposal"
                             >
@@ -780,7 +786,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                 médias do próprio período — nunca acumuladas — e é independente da cor
                 do nível, que indica <strong>desempenho</strong>.
                 "—" significa sem elementos, nunca zero. O
-                <CircleAlert class="inline size-3 text-amber-500" /> assinala
+                <CircleAlert class="inline size-3 text-sky-700 dark:text-sky-400" /> assinala
                 <strong>cobertura parcial</strong> — há resultado, mas assenta apenas em parte dos
                 elementos aplicáveis — ou a ausência de elementos avaliados. Passa o rato ou o foco
                 por cima para ver o detalhe.

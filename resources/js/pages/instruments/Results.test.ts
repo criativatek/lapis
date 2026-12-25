@@ -178,6 +178,17 @@ describe('Results.vue', () => {
         expect(wrapper.text()).toContain('50,0 %');
     });
 
+    it('D-4: o nível negativo da distribuição qualitativa é dito pelo nome, sem selo «abaixo do limiar» nem listras', () => {
+        const wrapper = mount(Results, { props: baseProps() });
+        const qualitative = wrapper.findAll('figure').find((figure) => figure.text().includes('Distribuição qualitativa'));
+
+        expect(qualitative).toBeDefined();
+        expect(qualitative!.text()).toContain('Insuficiente');
+        expect(qualitative!.text()).not.toContain('abaixo do limiar');
+        expect(qualitative!.find('.bar-stripe').exists()).toBe(false);
+        expect(qualitative!.html()).not.toMatch(/rose-|red-/);
+    });
+
     it('mostra só as categorias de «sem classificação» com contagem diferente de zero', () => {
         const wrapper = mount(Results, { props: baseProps() });
 

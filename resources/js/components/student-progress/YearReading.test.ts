@@ -251,6 +251,11 @@ describe('YearReading', () => {
 
         expect(wrapper.find('[data-test="year-trends"]').text()).toContain('Uma tendência precisa de 3 momentos');
         expect(flat(result.find('[data-test="trajectory-values"]').text())).toBe(flat('60,0% → 55,0% → 47,0%'));
+        // D-4: os valores abaixo do nível positivo ficam em tinta neutra, ditos no title, nunca a rosa.
+        const negatives = result.findAll('[data-test="trajectory-values"] [data-negative="true"]');
+        expect(negatives).toHaveLength(2);
+        expect(negatives[0].attributes('title')).toBe('Fotografia de dezembro · abaixo do nível positivo');
+        expect(result.find('[data-test="trajectory-values"]').html()).not.toMatch(/rose-|red-/);
         expect(result.find('[data-test="trajectory-trend"]').text()).toContain('Regressão consistente');
         expect(result.find('[data-test="trajectory-trend"]').text()).toContain('Desceu em 2 de 2 passos');
         expect(result.find('[data-test="trajectory-persistent"]').text()).toContain('Abaixo do nível positivo em 2 momentos seguidos, incluindo o mais recente.');

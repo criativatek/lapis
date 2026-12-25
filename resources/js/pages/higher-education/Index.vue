@@ -345,8 +345,8 @@ function onUnitNameInput(): void {
                     <DialogHeader>
                         <DialogTitle>Nova unidade curricular</DialogTitle>
                         <DialogDescription
-                            >O nome chega. O código é opcional: se o deixar
-                            vazio, é gerado.</DialogDescription
+                            >Bastam o nome e a edição. O código é opcional: se
+                            o deixar vazio, é gerado.</DialogDescription
                         >
                     </DialogHeader>
                     <div class="grid gap-4 py-4">

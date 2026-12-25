@@ -71,6 +71,7 @@ const labels: Record<string, string> = {
     'record.created': 'Registo criado',
     'record.updated': 'Registo atualizado',
     'record.deleted': 'Registo eliminado',
+    'record.undone': 'Registo desfeito',
     'record.homework_batch_updated': 'Trabalho de casa guardado',
     'record.homework_batch_deleted': 'Trabalho de casa eliminado',
     'record_followup.confirmed': 'Marcado como registado no Inovar',

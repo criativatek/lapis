@@ -25,6 +25,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.9] — 2026-12-25
+
+> **Lote: cor, Ensino Superior, «Novidades» e validação no browser (#485, #487, #490, #492).** Medidas aprovadas
+> (D-4, D-6, 13.3) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado na main;
+> não publicado.
+
+### Alterado
+- **Nível negativo em tom neutro (D-4).** Pauta, Quadro Síntese, distribuição qualitativa, anel das classificações e
+  trajetória. Os avisos da turma e dos resultados passam de âmbar a azul-céu. Os que pedem uma ação mantêm um ícone
+  de alerta, e nada depende só da cor (#485).
+- **Ensino Superior.**
+  - A pauta impressa sai em A4 paisagem, com a coluna «Resultado». Cada folha leva a unidade curricular, a data de
+    impressão, a página e o aviso «Não substitui a pauta oficial».
+  - O primeiro clique em «⋯» e «Histórico» já não se perde.
+  - Textos da lista de estudantes mais claros e «Máximo da carteira» no Excel.
+  - A exportação dos dados pessoais mostra a data legível e mantém-se no Ensino Superior (#487).
+- **«Novidades»** mostra as 30 versões mais recentes, com as frases inteiras e sem secções técnicas (#490).
+- **«Faltou»** aparece na grelha de resultados e nas classificações da turma (D-6). Nos registos, um toque no texto
+  de ajuda já não troca para «Turma inteira». A Estatística usa vírgula decimal. A edição de um elemento concluído
+  deixa de mostrar os textos de criação. Usa-se «Configurações» e «grelha do INOVAR» (#492).
+
+### Corrigido
+- «Minha atividade» mostra «Registo desfeito» em vez de «Ação registada» (#490).
+
+### Interno
+- Testes que falhavam ao acaso com nomes sorteados passam a usar nomes fixos (#490).
+
 ## [0.334.8] — 2026-12-25
 
 > **Lote: «Faltou» à parte do resultado, critérios na análise, elegibilidade e leveza (#477, #478, #480, #481, #482,
@@ -170,7 +197,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Só infraestrutura de CI: a bateria completa passa a correr em quatro máquinas em paralelo (#452).** Sem
 > alterações à aplicação nem migrações.
 
-### Alterado
+### Infraestrutura (CI)
 - O PHPUnit completo em MySQL passa a dividir-se em quatro fatias determinísticas, equilibradas por tempos medidos,
   cada uma com o seu MySQL; o job `ci` passa a agregar as fatias e só fica verde quando todas passam.
 - Prova de cobertura em cada execução: a lista completa do `phpunit.xml` é comparada com os testes executados, e a
@@ -242,7 +269,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Só infraestrutura de CI: o grupo «serial» da bateria rápida volta a correr (#444).** Sem alterações à aplicação
 > nem migrações.
 
-### Corrigido
+### Infraestrutura (CI)
 - No job `ci-rapida` (rascunhos), os testes do grupo `serial` passam a correr diretamente com o PHPUnit. Sem
   `--parallel`, o `artisan test` passava dois `--configuration` e o PHPUnit recusava-os («cannot be used more than
   once», exit 1), o que fazia falhar o passo mesmo com os testes verdes. Quando a seleção não tem testes desse grupo,
@@ -310,7 +337,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
 > testes: nenhum comportamento da aplicação muda.
 
-### Alterado
+### Interno
 - `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
   serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
   operacional privado, fora do repositório.
@@ -321,7 +348,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
 > comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
 
-### Alterado
+### Infraestrutura (CI)
 - **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
   testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
   obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
@@ -9751,6 +9778,8 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
   de novo — só nasce a inscrição. A turma de origem fica exatamente como estava.
   Homónimos aparecem separados, cada um com a sua turma, n.º e processo.
   Adicionar e importar alunos novos continua disponível logo abaixo.
+- A inscrição de apoio entra com a data de hoje (limitada ao ano letivo), para
+  que instrumentos e aulas anteriores não passem a contar ao aluno (§11.4).
 
 ### Segurança e privacidade
 
@@ -9766,8 +9795,6 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
 
 - Migration aditiva `classes.is_support_class` (boolean, default false, sem
   backfill, reversível).
-- A inscrição de apoio entra com a data de hoje (limitada ao ano letivo), para
-  que instrumentos e aulas anteriores não passem a contar ao aluno (§11.4).
 - Remover da turma de apoio usa as regras de sempre (`EnrollmentHistory`): nada
   do aluno nem das outras inscrições é apagado.
 - **Cópia de segurança, `schema_version` 8.** `classes[].is_support_class`
@@ -11185,16 +11212,19 @@ que só se descobre no dia em que corre mal.
   responder, por redirect — um bookmark não deixa de valer só porque o ecrã
   mudou de sítio.
 
+### Corrigido
+
+- Corrigido pelo caminho: a extensão do ficheiro exportado era lida do caminho
+  do upload, que é sempre `template.xls`, e por isso uma grelha `.xlsx` saía
+  com nome `.xls` — o que o INOVAR recusa importar. Passa a ser perguntada ao
+  próprio ficheiro.
+
 ### Interno
 
 - O exportador do INOVAR é reutilizado tal como estava: o leitor da grelha, o
   preenchimento, os códigos e a pré-validação são os mesmos que o fluxo antigo
   usa, e esse fluxo continua a funcionar. A grelha que o professor carrega
   nunca é alterada — fórmulas, estilos e células mescladas voltam intactas.
-- Corrigido pelo caminho: a extensão do ficheiro exportado era lida do caminho
-  do upload, que é sempre `template.xls`, e por isso uma grelha `.xlsx` saía
-  com nome `.xls` — o que o INOVAR recusa importar. Passa a ser perguntada ao
-  próprio ficheiro.
 - `docs/domain-model.md` descrevia um filtro dos registos do professor nos
   relatórios que nunca existiu em código. As colunas mantêm-se e os dados
   também; o que se corrigiu foi o documento.

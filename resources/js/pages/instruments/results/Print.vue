@@ -87,7 +87,8 @@ function qualitativeCategories(analysis: Analysis) {
         count: category.count,
         percent: category.percent,
         tone: qualitativeToneFor(category, props.context.scale.bands),
-        emphasis: category.is_negative ? ('below' as const) : null,
+        // D-4: um nível negativo é dito pelo seu nome, sem selo «abaixo do limiar» nem listras.
+        emphasis: null,
     }));
 
     if (analysis.qualitative.unplaced > 0) {
