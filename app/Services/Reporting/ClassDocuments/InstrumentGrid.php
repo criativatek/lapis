@@ -150,7 +150,8 @@ class InstrumentGrid
             'code' => $item->code,
             'short' => Abbreviations::questionNumber($item->code),
             'group' => $instrument->groups->firstWhere('id', $item->instrument_group_id)?->label,
-            'quota' => $this->number($item->points_possible).($item->is_bonus ? ' · '.__('bónus') : ''),
+            // Sem cotação não é zero: traço na coluna, por extenso na legenda das questões.
+            'quota' => ($item->points_possible === null ? self::DASH : $this->number($item->points_possible)).($item->is_bonus ? ' · '.__('bónus') : ''),
             'bonus' => (bool) $item->is_bonus,
         ])->all());
 
@@ -709,7 +710,7 @@ class InstrumentGrid
             'code' => $item->code,
             'group' => $instrument->groups->firstWhere('id', $item->instrument_group_id)?->label,
             'label' => $item->label,
-            'quota' => $this->number($item->points_possible),
+            'quota' => $item->points_possible === null ? __('sem cotação') : $this->number($item->points_possible),
             'bonus' => (bool) $item->is_bonus,
             'domains' => $item->domainAllocations->map(
                 fn ($allocation): string => $allocation->domain->name.' '.$this->number($allocation->allocation_percent).' %',

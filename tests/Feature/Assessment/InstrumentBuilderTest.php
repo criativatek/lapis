@@ -444,6 +444,41 @@ class InstrumentBuilderTest extends TestCase
     }
 
     #[Test]
+    public function clearing_points_possible_on_a_scored_item_is_rejected_and_nothing_changes(): void
+    {
+        $this->inTenant(function (): void {
+            $class = $this->schoolClass();
+            $instrument = app(InstrumentBuilder::class)->create($class, $this->attributes($class), [
+                ['code' => 'Q1', 'points_possible' => 100],
+            ]);
+            $q1 = $instrument->items()->firstOrFail();
+            $enrollment = Enrollment::factory()->recycle($this->organization)->create(['class_id' => $class->id]);
+            StudentItemScore::factory()->recycle($this->organization)->create([
+                'instrument_id' => $instrument->id,
+                'instrument_item_id' => $q1->id,
+                'enrollment_id' => $enrollment->id,
+                'result_state' => 'assessed',
+                'points_earned' => 80,
+            ]);
+
+            try {
+                app(InstrumentBuilder::class)->update($instrument, $this->attributes($class, ['title' => 'Outro título', 'total_points' => null]), [
+                    ['ulid' => $q1->ulid, 'code' => 'Q1', 'points_possible' => null],
+                ]);
+                $this->fail('A cotação de uma questão com pontos lançados não pode ser apagada.');
+            } catch (InstrumentValidationException $exception) {
+                $this->assertSame(
+                    'A questão Q1 já tem pontos lançados e não pode ficar sem cotação. Indique a cotação da questão.',
+                    $exception->getMessage(),
+                );
+            }
+
+            $this->assertSame('100.0000', $q1->refresh()->points_possible);
+            $this->assertSame('Teste de Compreensão Leitora', $instrument->refresh()->title);
+        });
+    }
+
+    #[Test]
     public function raising_points_possible_on_a_scored_item_is_allowed(): void
     {
         $this->inTenant(function (): void {
