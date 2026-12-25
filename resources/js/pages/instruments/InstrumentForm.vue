@@ -1674,6 +1674,8 @@ function discardRestoredDraft(): void {
     previousSelectedDomainIds = [];
     selectedDomainIds.value = [];
     form.reset();
+    // O rascunho descartado não deixa uma escolha de período por trás: volta a valer a data (#474).
+    periodChosen.value = props.defaultAcademicPeriodId != null;
     creationMode.value = props.defaultCreationMode ?? 'quick';
     restoredDraft.value = false;
 }
