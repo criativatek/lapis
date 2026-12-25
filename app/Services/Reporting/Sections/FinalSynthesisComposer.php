@@ -185,7 +185,8 @@ class FinalSynthesisComposer implements SectionComposer
         $assigned = $student['assigned'] ?? null;
         $grade = is_array($assigned) ? ($assigned['label'] ?? $assigned['code'] ?? null) : null;
 
-        $absent = ($student['primary_full_absence'] ?? $student['full_absence'] ?? null) !== null;
+        // Só a falta da leitura PRINCIPAL: faltar neste período não é ter faltado no acumulado.
+        $absent = ($student['primary_full_absence'] ?? null) !== null;
 
         if ($absent) {
             return Phrase::sentence(

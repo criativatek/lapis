@@ -128,6 +128,30 @@ class Absence
             : $count.' alunos faltaram no '.$window.' e não têm resultado, pelo que não entram nas médias apresentadas.';
     }
 
+    /** Leitura acumulada: faltou só neste período e entra na média do período com o 0 % da regra. */
+    public static function studentsAbsentInPeriodCounted(int $count, string $window = self::ANALYSED_PERIOD): ?string
+    {
+        if ($count <= 0) {
+            return null;
+        }
+
+        return $count === 1
+            ? '1 aluno faltou no '.$window.' e entra na média deste período com 0%, por aplicação da regra de avaliação das faltas.'
+            : $count.' alunos faltaram no '.$window.' e entram na média deste período com 0%, por aplicação da regra de avaliação das faltas.';
+    }
+
+    /** Leitura acumulada: faltou só neste período — fora da média do período, dentro da acumulada. */
+    public static function studentsAbsentInPeriodWithoutResult(int $count, string $window = self::ANALYSED_PERIOD): ?string
+    {
+        if ($count <= 0) {
+            return null;
+        }
+
+        return $count === 1
+            ? '1 aluno faltou no '.$window.' e não tem resultado deste período: não entra na média do período, mas entra na Média Ponderada Acumulada com os resultados anteriores.'
+            : $count.' alunos faltaram no '.$window.' e não têm resultado deste período: não entram na média do período, mas entram na Média Ponderada Acumulada com os resultados anteriores.';
+    }
+
     /**
      * Part of a class has no result. Said as a count of students, never folded
      * into an average as if it were a low score (§7 of the assessment rules).

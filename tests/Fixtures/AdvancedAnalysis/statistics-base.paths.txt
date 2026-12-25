@@ -201,6 +201,7 @@ statistics.students[].series[].evolution.previous
 statistics.students[].series[].period_id
 statistics.students[].series[].period_label
 statistics.students[].series[].primary_average
+statistics.students[].series[].primary_full_absence
 statistics.students[].series[].weighted_average
 statistics.students[].supplementary_average
 statistics.students[].transition

@@ -53,7 +53,9 @@ class StudentSynthesisComposer implements SectionComposer
         }
 
         $value = Phrase::percentage($student['primary_average'] ?? null);
-        $absent = ($student['primary_full_absence'] ?? $student['full_absence'] ?? null) !== null;
+        // Só a falta da leitura PRINCIPAL: faltar neste período não é ter faltado no acumulado. A falta
+        // do período diz-se na frase do período (supplementarySentence).
+        $absent = ($student['primary_full_absence'] ?? null) !== null;
 
         if ($value === null && $absent) {
             return ComposedSection::of(
@@ -179,6 +181,12 @@ class StudentSynthesisComposer implements SectionComposer
         }
 
         $value = Phrase::percentage($student['supplementary_average'] ?? null);
+
+        if (($student['full_absence'] ?? null) !== null) {
+            return $value === null
+                ? 'Neste período, o aluno faltou aos elementos de avaliação.'
+                : Phrase::sentence('Neste período, o aluno faltou aos elementos de avaliação; a Média Ponderada deste período, por aplicação da regra das faltas, foi de', $value);
+        }
 
         return $value === null
             ? null

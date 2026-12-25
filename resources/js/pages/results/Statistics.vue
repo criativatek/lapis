@@ -40,6 +40,8 @@ import {
 } from '@/lib/chartTheme';
 import type { TooltipContent } from '@/lib/chartTheme';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { Evolution } from '@/lib/results';
 import { anyOtherCriteria, compactText, detailText, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
@@ -68,6 +70,8 @@ type Student = {
     accumulated_average: string | null;
     primary_average: string | null;
     supplementary_average: string | null;
+    full_absence?: FullAbsenceState;
+    primary_full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     evolution: Evolution;
     /** Movement of the result of the moment — a different fact from `evolution`. */
@@ -101,6 +105,7 @@ type Student = {
         period_id: number; period_label: string;
         weighted_average: string | null; accumulated_average: string | null;
         primary_average: string | null;
+        primary_full_absence?: FullAbsenceState;
         coverage_warning: boolean; evolution: Evolution;
         domains: { domain_id: number; weighted_average: string | null; mention: Band }[];
     }[];
@@ -2521,14 +2526,14 @@ const studentRows = computed(() => {
                             <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
                                 {{ stats.primary.kind === 'accumulated' ? 'Desempenho acumulado' : 'Resultado' }}
                             </p>
-                            <p class="mt-0.5 text-2xl font-semibold tabular-nums">{{ pct(selected.primary_average) }}</p>
+                            <p class="mt-0.5 text-2xl font-semibold tabular-nums">{{ withFullAbsence(selected.primary_full_absence, pct(selected.primary_average)) }}</p>
                         </div>
                         <div v-if="stats.primary.has_supplementary" class="rounded-xl border border-border p-3">
                             <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
                                 {{ stats.primary.supplementary_label }}
                             </p>
                             <p class="mt-0.5 text-xl font-semibold tabular-nums text-muted-foreground">
-                                {{ pct(selected.supplementary_average) }}
+                                {{ withFullAbsence(selected.full_absence, pct(selected.supplementary_average)) }}
                             </p>
                         </div>
                         <div class="rounded-xl border border-border p-3">
@@ -2658,7 +2663,7 @@ const studentRows = computed(() => {
                                     {{ studentEnds!.from.period_label }}
                                 </p>
                                 <p class="text-xl font-semibold tabular-nums text-muted-foreground">
-                                    {{ pct(studentEnds!.from.primary_average) }}
+                                    {{ withFullAbsence(studentEnds!.from.primary_full_absence, pct(studentEnds!.from.primary_average)) }}
                                 </p>
                             </div>
 
@@ -2676,7 +2681,7 @@ const studentRows = computed(() => {
                                     {{ studentEnds!.to.period_label }}
                                 </p>
                                 <p class="text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight">
-                                    {{ pct(studentEnds!.to.primary_average) }}
+                                    {{ withFullAbsence(studentEnds!.to.primary_full_absence, pct(studentEnds!.to.primary_average)) }}
                                 </p>
                             </div>
                         </div>
@@ -2688,7 +2693,7 @@ const studentRows = computed(() => {
                                 class="flex items-baseline gap-3 rounded-lg px-2 py-1.5 text-sm odd:bg-muted/25"
                             >
                                 <span class="text-muted-foreground">{{ moment.period_label }}</span>
-                                <span class="ml-auto font-semibold tabular-nums">{{ pct(moment.primary_average) }}</span>
+                                <span class="ml-auto font-semibold tabular-nums">{{ withFullAbsence(moment.primary_full_absence, pct(moment.primary_average)) }}</span>
                                 <span
                                     v-if="moment.evolution"
                                     class="w-20 text-right text-xs tabular-nums"

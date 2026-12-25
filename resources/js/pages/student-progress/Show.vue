@@ -51,6 +51,8 @@ import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import type { StudentRecordIndicators } from '@/lib/recordFollowup';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
@@ -101,6 +103,7 @@ type Evolution = { direction: 'up' | 'down' | 'flat'; points: string } | null;
 type Coverage = 'complete' | 'partial' | 'none';
 
 type Moment = {
+    full_absence?: FullAbsenceState;
     key: string;
     kind: 'period' | 'interim';
     label: string;
@@ -114,6 +117,7 @@ type Moment = {
 };
 
 type DomainRow = {
+    full_absence?: FullAbsenceState;
     domain_id: number;
     name: string;
     weighted_average: string | null;
@@ -207,6 +211,7 @@ type InterventionRow = {
 type FactualNote = { key: string; sentence: string; count?: number };
 
 type RecentInstrument = {
+    full_absence?: FullAbsenceState;
     ulid: string;
     title: string;
     type: string | null;
@@ -318,6 +323,7 @@ const props = defineProps<{
         caption: string;
     };
     headline: {
+        full_absence?: FullAbsenceState;
         value: string | null;
         supplementary_value: string | null;
         band: Level | null;
@@ -346,6 +352,8 @@ const props = defineProps<{
         };
     };
     sinceLast: {
+        from_full_absence?: FullAbsenceState;
+        to_full_absence?: FullAbsenceState;
         from_label: string;
         to_label: string;
         from_date: string | null;
@@ -631,7 +639,7 @@ const evolutionTooltip = (index: number): TooltipContent | null => {
     const rows: TooltipContent['rows'] = [
         {
             label: moment.reading === 'accumulated' ? 'Média Ponderada Acumulada' : 'Média Ponderada',
-            value: moment.value === null ? '—' : pct(moment.value),
+            value: withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)),
             strong: true,
         },
         { label: 'Cobertura', value: COVERAGE_LABEL[moment.coverage] },
@@ -655,7 +663,7 @@ const chartRows = computed(() =>
     props.moments.map((moment) => [
         moment.label,
         moment.kind === 'interim' ? 'Avaliação intercalar' : 'Fim do período',
-        moment.value === null ? '—' : pct(moment.value),
+        withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)),
         COVERAGE_LABEL[moment.coverage],
     ]),
 );
@@ -960,6 +968,11 @@ const PURPOSE_LABEL: Record<string, string> = {
     consolidation: 'Consolidação',
     improvement: 'Melhoria',
 };
+
+/** O destaque nomeia o domínio; o estado de participação lê-se na linha dele. */
+function domainAbsence(name: string): FullAbsenceState | undefined {
+    return props.domains.rows.find((row) => row.name === name)?.full_absence;
+}
 </script>
 
 <template>
@@ -1105,7 +1118,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     <div>
                         <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Situação atual</dt>
                         <dd class="mt-1 text-sm">
-                            {{ pro.conversationPrep.situation.value === null ? 'Sem resultado apurado' : `${pro.conversationPrep.situation.reading_label}: ${pct(pro.conversationPrep.situation.value)}` }}
+                            {{ pro.conversationPrep.situation.value === null ? (headline.full_absence ? 'Faltou' : 'Sem resultado apurado') : `${pro.conversationPrep.situation.reading_label}: ${withFullAbsence(headline.full_absence, pct(pro.conversationPrep.situation.value))}` }}
                             <span class="text-xs text-muted-foreground">({{ COVERAGE_LABEL[pro.conversationPrep.situation.coverage] }})</span>
                         </dd>
                     </div>
@@ -1194,7 +1207,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                             {{ reading.label }}
                         </dt>
                         <dd class="mt-1 text-2xl font-semibold tabular-nums">
-                            {{ headline.value === null ? '—' : pct(headline.value) }}
+                            {{ withFullAbsence(headline.full_absence, headline.value === null ? '—' : pct(headline.value)) }}
                         </dd>
                         <dd v-if="headline.band?.label" class="mt-0.5 text-xs text-muted-foreground">
                             {{ headline.band.label }}
@@ -1353,9 +1366,9 @@ const PURPOSE_LABEL: Record<string, string> = {
                     <ul class="mt-2 space-y-1 text-sm">
                         <li v-if="sinceLast.from !== null && sinceLast.to !== null">
                             {{ reading.label }}:
-                            <span class="tabular-nums">{{ pct(sinceLast.from) }}</span>
+                            <span class="tabular-nums">{{ withFullAbsence(sinceLast.from_full_absence, pct(sinceLast.from)) }}</span>
                             <span class="mx-1 text-muted-foreground">→</span>
-                            <span class="font-medium tabular-nums">{{ pct(sinceLast.to) }}</span>
+                            <span class="font-medium tabular-nums">{{ withFullAbsence(sinceLast.to_full_absence, pct(sinceLast.to)) }}</span>
                             <span class="ml-1 text-xs text-muted-foreground">
                                 ({{ sinceLast.from_label }} → {{ sinceLast.to_label }})
                             </span>
@@ -1376,7 +1389,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <dd class="text-muted-foreground">
                                     {{ sinceLast.from_label }}
                                     <template v-if="sinceLast.from_date"> · terminou em {{ longDate(sinceLast.from_date) }}</template>
-                                    <template v-if="sinceLast.from !== null"> · {{ pct(sinceLast.from) }}</template>
+                                    <template v-if="sinceLast.from !== null || sinceLast.from_full_absence"> · {{ withFullAbsence(sinceLast.from_full_absence, pct(sinceLast.from)) }}</template>
                                 </dd>
                             </div>
                             <div>
@@ -1384,7 +1397,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <dd class="text-muted-foreground">
                                     {{ sinceLast.to_label }}
                                     <template v-if="sinceLast.to_date"> · terminou em {{ longDate(sinceLast.to_date) }}</template>
-                                    <template v-if="sinceLast.to !== null"> · {{ pct(sinceLast.to) }}</template>
+                                    <template v-if="sinceLast.to !== null || sinceLast.to_full_absence"> · {{ withFullAbsence(sinceLast.to_full_absence, pct(sinceLast.to)) }}</template>
                                 </dd>
                             </div>
                         </dl>
@@ -1397,7 +1410,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                         Em relação à turma
                     </h3>
                     <p class="mt-2 text-sm">
-                        Aluno <span class="font-medium tabular-nums">{{ pct(classComparison.student) }}</span>
+                        Aluno <span class="font-medium tabular-nums">{{ withFullAbsence(headline.full_absence, pct(classComparison.student)) }}</span>
                         <span class="mx-2 text-muted-foreground">·</span>
                         Turma <span class="font-medium tabular-nums">{{ pct(classComparison.class) }}</span>
                         <span class="ml-2 text-xs text-muted-foreground">
@@ -1437,10 +1450,10 @@ const PURPOSE_LABEL: Record<string, string> = {
                             </span>
                             <span class="flex flex-wrap items-baseline gap-2 text-xs">
                                 <span v-if="instrument.result !== null" class="font-medium tabular-nums">
-                                    {{ pct(instrument.result) }}
+                                    {{ withFullAbsence(instrument.full_absence, pct(instrument.result)) }}
                                     <span v-if="instrument.scale_label" class="font-normal text-muted-foreground"> · {{ instrument.scale_label }}</span>
                                 </span>
-                                <span v-else class="text-muted-foreground">Sem resultado individual</span>
+                                <span v-else class="text-muted-foreground">{{ instrument.full_absence ? 'Faltou' : 'Sem resultado individual' }}</span>
                                 <span
                                     v-if="instrument.evolution"
                                     :class="trendClass(instrument.evolution.direction)"
@@ -1493,12 +1506,12 @@ const PURPOSE_LABEL: Record<string, string> = {
                             </th>
                             <td class="py-2 text-right tabular-nums">
                                 <template v-if="row.accumulated_average !== null">
-                                    {{ pct(row.accumulated_average) }}
+                                    {{ withFullAbsence(row.full_absence, pct(row.accumulated_average)) }}
                                     <span v-if="row.mention?.label" class="block text-xs text-muted-foreground">
                                         {{ row.mention.label }}
                                     </span>
                                 </template>
-                                <span v-else class="text-xs text-muted-foreground">Sem elementos avaliados</span>
+                                <span v-else class="text-xs text-muted-foreground">{{ row.full_absence ? 'Faltou' : 'Sem elementos avaliados' }}</span>
                             </td>
                             <!-- §22: «não comparável» rather than a zero. -->
                             <td class="py-2 text-right tabular-nums">
@@ -1525,7 +1538,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                         {{ entry.label }}:
                         <span class="font-medium text-foreground">{{ entry.name }}</span>
                         <span v-if="entry.kind === 'result'" class="ml-1 font-medium tabular-nums text-foreground">
-                            {{ pct(entry.value) }}
+                            {{ withFullAbsence(domainAbsence(entry.name), pct(entry.value)) }}
                         </span>
                         <span v-else-if="entry.direction" class="ml-1 font-medium tabular-nums" :class="trendClass(entry.direction)">
                             {{ arrow(entry.direction) }}

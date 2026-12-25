@@ -1017,16 +1017,7 @@ class BuildClassStatistics
         ));
         $withoutResult = count($withoutExternal) - count($this->valuesOf($withoutExternal, 'weighted_average'));
 
-        // Quantos faltaram a tudo: os que contam na média com o resultado da regra (0 %) e os que
-        // ficam sem resultado. A média e a distribuição não mudam.
-        $absentCounted = count(array_filter(
-            $rows,
-            fn (array $row): bool => $this->primaryAbsenceOf($row, $primaryKind) !== null && $this->primaryValueOf($row, $primaryKind) !== null,
-        ));
-        $absentWithoutResult = count(array_filter(
-            $withoutExternal,
-            fn (array $row): bool => ($row['period']['full_absence'] ?? null) !== null && ($row['period']['weighted_average'] ?? null) === null,
-        ));
+        $absences = $this->absenceCounts($rows, $withoutExternal, $primaryKind);
 
         $partial = 0;
 
@@ -1068,8 +1059,7 @@ class BuildClassStatistics
             'domain_students_total' => $domainStudentsTotal ?? count($rows),
             'students_with_result' => count($standalone),
             'students_without_result' => $withoutResult,
-            ...($absentCounted > 0 ? ['absent_counted_count' => $absentCounted] : []),
-            ...($absentWithoutResult > 0 ? ['absent_without_result_count' => $absentWithoutResult] : []),
+            ...$absences,
             'class_average' => $this->mean($standalone),
             'accumulated_average' => $this->mean($accumulated),
             // THE ANSWER, and the other one. Both are already above under their
@@ -1085,6 +1075,50 @@ class BuildClassStatistics
             'most_common_band' => $this->mostCommonBand($rows, $scale),
             'success' => $this->success($rows, $scale),
         ];
+    }
+
+    /**
+     * Quantos faltaram a tudo, dito POR LEITURA. Só há chaves quando há alguém; a média e a
+     * distribuição não mudam.
+     *
+     * - `absent_counted_count`: faltaram na leitura principal e entram nela com o resultado da regra;
+     * - `absent_without_result_count`: faltaram na leitura principal e não têm resultado nela;
+     * - `absent_period_only_*`: com leitura acumulada, faltaram só neste período — contam na
+     *   acumulada com o que já tinham, e no período com 0 % (`counted`) ou não (`without_count`);
+     * - `absent_period_without_result_count`: quantos dos «sem resultado no período» são faltas
+     *   (só quando difere de `absent_without_result_count`).
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @param  list<array<string, mixed>>  $withoutExternal
+     * @return array<string, int>
+     */
+    protected function absenceCounts(array $rows, array $withoutExternal, string $primaryKind): array
+    {
+        $counts = ['absent_counted_count' => 0, 'absent_without_result_count' => 0, 'absent_period_only_counted_count' => 0, 'absent_period_only_without_count' => 0];
+
+        foreach ($rows as $row) {
+            $value = $this->primaryValueOf($row, $primaryKind);
+
+            if ($this->primaryAbsenceOf($row, $primaryKind) !== null) {
+                $counts[$value !== null ? 'absent_counted_count' : 'absent_without_result_count']++;
+            } elseif (($row['period']['full_absence'] ?? null) !== null && $value !== null) {
+                $counts[($row['period']['weighted_average'] ?? null) !== null ? 'absent_period_only_counted_count' : 'absent_period_only_without_count']++;
+            }
+        }
+
+        $periodWithoutResult = count(array_filter(
+            $withoutExternal,
+            fn (array $row): bool => ($row['period']['weighted_average'] ?? null) === null
+                && (($row['period']['full_absence'] ?? null) !== null || $this->primaryAbsenceOf($row, $primaryKind) !== null),
+        ));
+
+        $present = array_filter($counts);
+
+        if ($periodWithoutResult !== $counts['absent_without_result_count']) {
+            $present['absent_period_without_result_count'] = $periodWithoutResult;
+        }
+
+        return $present;
     }
 
     /**
@@ -2133,6 +2167,9 @@ class BuildClassStatistics
                 'primary_average' => ($scopes[$entry['period_id']] ?? 'period') === 'accumulated'
                     ? $entry['accumulated_average']
                     : $entry['weighted_average'],
+                ...FullAbsence::key(($scopes[$entry['period_id']] ?? 'period') === 'accumulated'
+                    ? ($entry['accumulated_full_absence'] ?? null)
+                    : ($entry['full_absence'] ?? null), 'primary_full_absence'),
                 'coverage_warning' => (bool) $entry['coverage_warning'],
                 'evolution' => $entry['evolution'],
                 'domains' => array_map(fn (array $cell): array => [

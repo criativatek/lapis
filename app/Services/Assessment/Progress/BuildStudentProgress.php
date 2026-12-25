@@ -11,10 +11,13 @@ use App\Models\Instrument;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
 use App\Models\InterventionTargetType;
+use App\Models\ResultState;
 use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Assessment\ScaleProposalResolver;
@@ -244,6 +247,7 @@ class BuildStudentProgress
 
         return [
             'value' => $value,
+            ...FullAbsence::key($row[$reading === 'accumulated' ? 'accumulated_full_absence' : 'full_absence'] ?? null),
             'supplementary_value' => $supplementary,
             'band' => $row['band'] ?? null,
             'coverage' => $this->coverageOf($value, (bool) ($row['coverage_warning'] ?? false)),
@@ -339,6 +343,7 @@ class BuildStudentProgress
                 'label' => (string) $period['label'],
                 'date' => $model?->ends_on->toDateString(),
                 'value' => $value,
+                ...FullAbsence::key($enrolled ? ($entry[$reading === 'accumulated' ? 'accumulated_full_absence' : 'full_absence'] ?? null) : null),
                 // Which reading this point IS. Stated per point, because the
                 // canonical answer changes at the first contributing period and
                 // a line that quietly switched meaning halfway through would be
@@ -395,6 +400,8 @@ class BuildStudentProgress
             'date' => $interim->reference_date->toDateString(),
             'period_label' => (string) $period['label'],
             'value' => $value,
+            // Só o que a fotografia guardou: uma anterior não o tem.
+            ...FullAbsence::key($student[$reading === 'accumulated' ? 'accumulated_full_absence' : 'full_absence'] ?? null),
             'reading' => $reading,
             'coverage' => $this->coverageOf(
                 is_string($value) ? $value : null,
@@ -586,6 +593,8 @@ class BuildStudentProgress
                 'name' => (string) $domain['name'],
                 'weighted_average' => $standalone,
                 'accumulated_average' => $value,
+                // A leitura que a linha mostra é a acumulada.
+                ...FullAbsence::key($cell['accumulated_full_absence'] ?? null),
                 'mention' => $cell['mention'] ?? null,
                 'self_assessment' => $cell['self_assessment'] ?? null,
                 'evolution' => $cell['evolution'] ?? null,
@@ -761,6 +770,8 @@ class BuildStudentProgress
             'to_date' => $periods->get((int) $current['period_id'])?->ends_on->toDateString(),
             'from' => $previous[$key] ?? null,
             'to' => $current[$key] ?? null,
+            ...FullAbsence::key($previous[$reading === 'accumulated' ? 'accumulated_full_absence' : 'full_absence'] ?? null, 'from_full_absence'),
+            ...FullAbsence::key($current[$reading === 'accumulated' ? 'accumulated_full_absence' : 'full_absence'] ?? null, 'to_full_absence'),
             'classification_from' => $this->decidedLevel($previous['classification'] ?? null),
             'classification_to' => $this->decidedLevel($current['classification'] ?? null),
             'domains' => $this->sinceLastDomains($previous, $current),
@@ -1084,6 +1095,12 @@ class BuildStudentProgress
             ->get();
 
         $outcomes = $this->calculator->forInstruments($class, $enrollment, $instruments);
+        // Faltou a tudo num elemento: a regra única, sobre as questões sem bónus. Uma consulta.
+        $states = StudentItemScore::query()
+            ->where('enrollment_id', $enrollment->getKey())
+            ->whereIn('instrument_id', $instruments->modelKeys())
+            ->get(['instrument_item_id', 'result_state'])
+            ->keyBy('instrument_item_id');
         $chronological = $instruments->sortBy([
             ['applied_on', 'asc'],
             ['id', 'asc'],
@@ -1100,6 +1117,10 @@ class BuildStudentProgress
 
             $byInstrument[(int) $instrument->getKey()] = [
                 'result' => $value,
+                ...FullAbsence::key(FullAbsence::of(array_values($instrument->items
+                    ->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->map(fn ($item): ResultState => $states->get($item->getKey())->result_state ?? ResultState::Pending)
+                    ->all()))),
                 'scale_label' => $level?->label,
                 'evolution' => $this->instrumentEvolution($previous, $value),
             ];

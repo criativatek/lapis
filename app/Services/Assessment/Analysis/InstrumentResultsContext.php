@@ -420,7 +420,10 @@ class InstrumentResultsContext implements ResultsContext
         // Um domínio que só tinha o bónus em branco: não há outra questão a dizer nada, diz-se o que
         // o elemento inteiro diz (a falta; sem falta integral, «não aplicável»).
         if ($excluded === [] && $allExcluded !== []) {
-            $absence = $this->fullAbsenceFor((int) $enrollmentId);
+            // NUNCA fullAbsenceFor(): chama dimensions(), e é dentro dele que estamos (recursão sem fim
+            // num domínio só de bónus).
+            $this->loadParticipation();
+            $absence = $this->fullAbsences[(int) $enrollmentId] ?? null;
 
             return $absence === null ? ObservationStatus::NotApplicable : ObservationStatus::from($absence);
         }
