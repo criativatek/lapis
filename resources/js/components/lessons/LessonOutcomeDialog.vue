@@ -418,7 +418,7 @@ function submit(): void {
                 </div>
 
                 <div v-if="confirming" :class="['space-y-1 rounded-xl border p-4 text-sm', SURFACE.amber]" data-testid="retroactive-confirm">
-                    <p class="font-medium">Confirmas?</p>
+                    <p class="font-medium">Confirma?</p>
                     <p>
                         {{ lessonContext }} fica «Aula não realizada» e sem número. Nenhuma aula lecionada muda de número.
                     </p>

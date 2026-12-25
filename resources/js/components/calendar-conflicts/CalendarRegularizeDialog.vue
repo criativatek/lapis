@@ -418,7 +418,7 @@ async function confirm(): Promise<void> {
                         <h4 class="font-medium">Precisa de revisão</h4>
                         <p>
                             {{ plural(reviewCount(item), 'aula não pode ser corrigida', 'aulas não podem ser corrigidas') }}
-                            automaticamente e {{ reviewCount(item) === 1 ? 'fica como está' : 'ficam como estão' }}. Vê
+                            automaticamente e {{ reviewCount(item) === 1 ? 'fica como está' : 'ficam como estão' }}. Veja
                             {{ reviewCount(item) === 1 ? 'a razão' : 'a razão de cada uma' }} na lista de baixo.
                         </p>
                     </div>
@@ -427,7 +427,7 @@ async function confirm(): Promise<void> {
                         <h4 class="font-medium">Fica para a correção seguinte</h4>
                         <p>
                             {{ plural(laterCount(item), 'aula com planeamento fica', 'aulas com planeamento ficam') }}
-                            para a correção seguinte: são demasiadas para uma só vez. Depois de confirmar, volta a
+                            para a correção seguinte: são demasiadas para uma só vez. Depois de confirmar, volte a
                             «Ver e corrigir» para {{ laterCount(item) === 1 ? 'a tratar' : 'as tratar' }}.
                         </p>
                     </div>

@@ -33,7 +33,7 @@ const files = [
 ];
 
 const forms =
-    /(?<![\p{L}-])(tu|teu|tua|teus|tuas|contigo|você|tens|podes|queres|precisares|escolhes?|escreve|tenta outra|revê|recarrega|seleciona|experimenta|confirmares|escolheres|lecionares|registares|abrires|começares|indicares|reveres|registaste|abre cada|abre-a|vê de novo|assinala só|evita incluir|decide(?=\.))(?![\p{L}-])/giu;
+    /(?<![\p{L}-])(tu|teu|tua|teus|tuas|contigo|você|tens|podes|queres|precisares|escolhes?|escreve|tenta outra|revê|recarrega|seleciona|experimenta|confirmares|escolheres|lecionares|registares|abrires|começares|indicares|reveres|registaste|abre cada|abre-a|vê de novo|assinala só|evita incluir|decide(?=\.)|vês|confirmas|corrige-a|(?<=[.!?]\s+)vê|(?<=,\s+)volta a(?=\s+«))(?![\p{L}-])/giu;
 
 describe('Aulas — tratamento do professor (DT-16/D7)', () => {
     it.each(files)('%s não usa formas de «tu» nem «você»', (file) => {

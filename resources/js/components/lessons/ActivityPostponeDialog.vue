@@ -352,7 +352,7 @@ function confirm(): void {
                         {{ preview.outcome_label }}<template v-if="preview.note"> — {{ preview.note }}</template>
                     </p>
                     <p class="text-muted-foreground">
-                        É o que vês ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada,
+                        É o que vê ao reabrir esta aula e o que aparece no registo da turma. A preparação é adiada,
                         como se mostra abaixo.
                     </p>
                     <p v-if="hasEventNotes" class="text-muted-foreground" data-testid="postpone-notes-stay">
