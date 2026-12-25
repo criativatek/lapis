@@ -18,6 +18,7 @@ return [
     'title' => 'Exportar os seus dados',
     'summary' => 'Como gerar e transferir uma cópia dos seus dados, disponível em qualquer plano.',
     'category' => 'Conta e dados',
+    'audience' => 'all',
     'order' => 10,
     'content' => [
         'Pode gerar, a qualquer momento, uma exportação com os dados da sua organização — turmas, alunos, avaliações, resultados e o resto do que registou.',
