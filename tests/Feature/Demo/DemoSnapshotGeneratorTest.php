@@ -57,7 +57,7 @@ class DemoSnapshotGeneratorTest extends TestCase
         Notification::fake();
         Mail::fake();
 
-        $tables = ['users', 'organizations', 'students', 'student_identities', 'enrollments', 'classes', 'instruments', 'student_item_scores', 'assessment_profiles', 'audit_events', 'usage_events', 'organization_subscriptions'];
+        $tables = ['users', 'organizations', 'students', 'student_identities', 'enrollments', 'classes', 'instruments', 'student_item_scores', 'assessment_profiles', 'reports', 'report_sections', 'audit_events', 'usage_events', 'organization_subscriptions'];
         $count = fn (): array => array_combine($tables, array_map(fn (string $table): int => DB::table($table)->count(), $tables));
         $before = $count();
         $defaultBefore = DB::getDefaultConnection();

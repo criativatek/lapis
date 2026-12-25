@@ -144,6 +144,22 @@ class DemoScenario
             }
         }
 
+        // As experiências só ESCOLHEM o que mostrar (que elementos analisar, que
+        // alunos seguir); os números saem dos serviços reais no gerador.
+        $experiences = (array) ($this->data['experiences'] ?? []);
+
+        foreach ((array) ($experiences['analysis'] ?? []) as $instrumentKey) {
+            if (! isset($items[$instrumentKey])) {
+                throw new InvalidArgumentException("Elemento desconhecido «{$instrumentKey}» nas experiências.");
+            }
+        }
+
+        foreach ([...(array) ($experiences['progress'] ?? []), ...array_keys((array) ($experiences['progress_notes'] ?? []))] as $studentKey) {
+            if (! in_array($studentKey, $studentKeys, true)) {
+                throw new InvalidArgumentException("Aluno desconhecido «{$studentKey}» nas experiências.");
+            }
+        }
+
         $example = $this->data['teacher_decision_example'] ?? null;
 
         if ($example !== null && ! in_array($example['student'] ?? null, $studentKeys, true)) {

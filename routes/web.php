@@ -552,6 +552,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('/', [DemoClassController::class, 'index'])->name('index');
         Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
         Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
+        Route::get('avaliacao', [DemoClassController::class, 'assessment'])->name('assessment');
+        Route::get('evolucao', [DemoClassController::class, 'progress'])->name('progress');
+        Route::get('reuniao', [DemoClassController::class, 'meeting'])->name('meeting');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

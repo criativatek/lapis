@@ -59,6 +59,9 @@ class DemoClassRoutesTest extends TestCase
     {
         $this->get('/demonstracao/pauta')->assertRedirect('/login');
         $this->get('/demonstracao/dominios')->assertRedirect('/login');
+        $this->get('/demonstracao/avaliacao')->assertRedirect('/login');
+        $this->get('/demonstracao/evolucao')->assertRedirect('/login');
+        $this->get('/demonstracao/reuniao')->assertRedirect('/login');
     }
 
     #[Test]
@@ -107,6 +110,70 @@ class DemoClassRoutesTest extends TestCase
     }
 
     #[Test]
+    public function the_three_experiences_serve_the_snapshot_as_it_is(): void
+    {
+        $snapshot = json_decode((string) file_get_contents(base_path('resources/demo/portugues-7.v1.snapshot.json')), true);
+        $teacher = $this->teacher();
+
+        $this->actingAs($teacher)->get('/demonstracao/avaliacao')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('demo/Assessment')
+                ->where('analyses', $snapshot['experiences']['analyses'])
+                ->where('variationAnalyses', null)
+                ->where('plans', $snapshot['experiences']['plans']));
+
+        $variation = $snapshot['variations'][0];
+        $this->actingAs($teacher)->get('/demonstracao/avaliacao?variacao='.$variation['key'])
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('demo/Assessment')
+                ->where('variationAnalyses', $variation['analyses']));
+
+        $first = $snapshot['experiences']['progress'][0];
+        $last = $snapshot['experiences']['progress'][count($snapshot['experiences']['progress']) - 1];
+        $this->actingAs($teacher)->get('/demonstracao/evolucao')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('demo/StudentProgress')
+                ->where('progress.key', $first['key'])
+                ->has('progressStudents', count($snapshot['experiences']['progress'])));
+        $this->actingAs($teacher)->get('/demonstracao/evolucao?aluno='.$last['key'])
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('demo/StudentProgress')
+                ->where('progress', $last));
+
+        $this->actingAs($teacher)->get('/demonstracao/reuniao')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('demo/Meeting')
+                ->where('meeting', $snapshot['experiences']['meeting']));
+    }
+
+    #[Test]
+    public function a_student_outside_the_experience_is_refused(): void
+    {
+        $this->actingAs($this->teacher())
+            ->from('/demonstracao/evolucao')
+            ->get('/demonstracao/evolucao?aluno=s1')
+            ->assertRedirect('/demonstracao/evolucao')
+            ->assertSessionHasErrors('aluno');
+    }
+
+    #[Test]
+    public function the_pages_offer_no_action_that_writes(): void
+    {
+        $teacher = $this->teacher();
+
+        foreach (['post', 'put', 'patch', 'delete'] as $method) {
+            foreach (['/demonstracao/pauta', '/demonstracao/avaliacao', '/demonstracao/evolucao', '/demonstracao/reuniao'] as $page) {
+                $this->actingAs($teacher)->{$method}($page)->assertStatus(405);
+            }
+        }
+    }
+
+    #[Test]
     public function an_unknown_variation_is_refused(): void
     {
         $this->actingAs($this->teacher())
@@ -132,6 +199,9 @@ class DemoClassRoutesTest extends TestCase
 
         $this->actingAs($teacher)->get('/demonstracao/pauta')->assertForbidden();
         $this->actingAs($teacher)->get('/demonstracao/dominios')->assertForbidden();
+        $this->actingAs($teacher)->get('/demonstracao/avaliacao')->assertForbidden();
+        $this->actingAs($teacher)->get('/demonstracao/evolucao')->assertForbidden();
+        $this->actingAs($teacher)->get('/demonstracao/reuniao')->assertForbidden();
     }
 
     #[Test]
@@ -145,9 +215,7 @@ class DemoClassRoutesTest extends TestCase
             $queries[] = strtolower($query->sql);
         });
 
-        $this->actingAs($teacher)->get('/demonstracao/pauta')->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/pauta?variacao='.$this->firstVariationKey())->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/dominios')->assertOk();
+        $this->openEveryPage($teacher);
 
         $this->assertNotEmpty($queries, 'O ouvinte tem de ter visto as consultas do pedido (autenticação, organização).');
 
@@ -173,9 +241,7 @@ class DemoClassRoutesTest extends TestCase
 
         $baseline = $this->tablesQueriedBy(fn () => $this->actingAs($teacher)->get('/settings/profile')->assertOk());
         $demo = $this->tablesQueriedBy(function () use ($teacher): void {
-            $this->actingAs($teacher)->get('/demonstracao/pauta')->assertOk();
-            $this->actingAs($teacher)->get('/demonstracao/pauta?variacao='.$this->firstVariationKey())->assertOk();
-            $this->actingAs($teacher)->get('/demonstracao/dominios')->assertOk();
+            $this->openEveryPage($teacher);
         });
 
         $this->assertNotEmpty($baseline);
@@ -223,8 +289,7 @@ class DemoClassRoutesTest extends TestCase
             }
         });
 
-        $this->actingAs($teacher)->get('/demonstracao/pauta?variacao='.$this->firstVariationKey())->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/dominios')->assertOk();
+        $this->openEveryPage($teacher);
 
         $this->assertSame(0, $controllerQueries);
     }
@@ -240,9 +305,7 @@ class DemoClassRoutesTest extends TestCase
         Http::preventStrayRequests();
         Http::fake();
 
-        $this->actingAs($teacher)->get('/demonstracao/pauta')->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/pauta?variacao='.$this->firstVariationKey())->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/dominios')->assertOk();
+        $this->openEveryPage($teacher);
 
         Queue::assertNothingPushed();
         Bus::assertNothingDispatched();
@@ -266,9 +329,7 @@ class DemoClassRoutesTest extends TestCase
             $limits->usageFor($organization, LimitKey::ActiveClasses),
         ];
 
-        $this->actingAs($teacher)->get('/demonstracao/pauta')->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/pauta?variacao='.$this->firstVariationKey())->assertOk();
-        $this->actingAs($teacher)->get('/demonstracao/dominios')->assertOk();
+        $this->openEveryPage($teacher);
 
         $after = array_map(fn (string $table): int => DB::table($table)->count(), array_combine($tables, $tables));
         $usageAfter = [
@@ -282,10 +343,33 @@ class DemoClassRoutesTest extends TestCase
         $this->assertSame($usageBefore, $usageAfter);
     }
 
-    private function firstVariationKey(): string
+    /**
+     * Todas as páginas da demonstração: a turma, as três experiências, as
+     * variações e cada aluno da evolução.
+     *
+     * @return list<string>
+     */
+    private function everyPage(): array
     {
         $snapshot = json_decode((string) file_get_contents(base_path('resources/demo/portugues-7.v1.snapshot.json')), true);
+        $pages = ['/demonstracao/pauta', '/demonstracao/dominios', '/demonstracao/avaliacao', '/demonstracao/evolucao', '/demonstracao/reuniao'];
 
-        return (string) $snapshot['variations'][0]['key'];
+        foreach ($snapshot['variations'] as $variation) {
+            $pages[] = '/demonstracao/pauta?variacao='.$variation['key'];
+            $pages[] = '/demonstracao/avaliacao?variacao='.$variation['key'];
+        }
+
+        foreach ($snapshot['experiences']['progress'] as $progress) {
+            $pages[] = '/demonstracao/evolucao?aluno='.$progress['key'];
+        }
+
+        return $pages;
+    }
+
+    private function openEveryPage(User $teacher): void
+    {
+        foreach ($this->everyPage() as $page) {
+            $this->actingAs($teacher)->get($page)->assertOk();
+        }
     }
 }

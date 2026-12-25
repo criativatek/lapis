@@ -66,6 +66,16 @@ class DemoSnapshot
         return array_values(array_map(fn (array $variation): string => (string) $variation['key'], (array) (self::load()['variations'] ?? [])));
     }
 
+    /**
+     * Os alunos cuja evolução o gerador leu (experiência B), pela ordem do cenário.
+     *
+     * @return list<string>
+     */
+    public static function progressStudentKeys(): array
+    {
+        return array_values(array_map(fn (array $student): string => (string) $student['key'], (array) (self::load()['experiences']['progress'] ?? [])));
+    }
+
     public static function forget(): void
     {
         self::$cache = null;
