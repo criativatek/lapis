@@ -115,22 +115,19 @@ class BuildStudentFactualAlerts
     private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels, bool $forDocument = false): array
     {
         $forAi = $domainLabels !== null;
-        $allRecords = EvidenceRecord::query()
+        $records = fn (): Builder => EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
-            ->when($forDocument, fn (Builder $query) => BuildStudentProgress::onlyPrintableRecords($query))
-            ->get();
+            ->when($forDocument, fn (Builder $query) => BuildStudentProgress::onlyPrintableRecords($query));
+        $allowed = fn (Collection $found): Collection => $forAi
+            ? $found->filter(fn (EvidenceRecord $record): bool => MeasureDisclosure::evidenceKind($record->kind) !== null)->values()
+            : $found;
 
-        if ($forAi) {
-            $allRecords = $allRecords
-                ->filter(fn (EvidenceRecord $record): bool => MeasureDisclosure::evidenceKind($record->kind) !== null)
-                ->values();
-        }
+        $allRecords = $allowed($records()->get());
 
-        $periodRecords = $period === null
-            ? $allRecords
-            : $allRecords->filter(fn (EvidenceRecord $record): bool => ! $record->occurred_at->toImmutable()->lt($period->starts_on)
-                && ! $record->occurred_at->toImmutable()->gt($period->ends_on));
+        // O período pela data da ocorrência, pela regra dos relatórios (`inPeriod`): o último
+        // dia conta inteiro.
+        $periodRecords = $period === null ? $allRecords : $allowed($records()->inPeriod($period)->get());
 
         $periodPhrase = $period === null ? 'no ano letivo até à data' : 'no '.$period->label;
 
