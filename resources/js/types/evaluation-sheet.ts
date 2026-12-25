@@ -328,7 +328,7 @@ export type EvaluationSheetPeriod = {
 };
 
 /**
- * What the «Guardar esta pauta» form opens with. Both fields are editable —
+ * What the «Consolidar este momento» (antes «Guardar esta pauta») form opens with. Both fields are editable —
  * the title is only a suggestion built from the period's own configuration,
  * and `starts_on`/`ends_on` are the boundaries the server will enforce anyway,
  * shown so the teacher is not refused after the fact.

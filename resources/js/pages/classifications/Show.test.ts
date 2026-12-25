@@ -456,3 +456,29 @@ describe('classifications/Show — quem faltou a tudo (D-6)', () => {
         expect(wrapper.text()).not.toContain('Faltou');
     });
 });
+
+// N3 e M1 (revisão da #498): sem linha de classificação, «Proposta por gerar» quando há média e «Sem resultado
+// para propor» quando não há — nunca mandar gerar uma proposta que não pode existir.
+describe('classifications/Show — sem proposta', () => {
+    async function withoutClassification(weightedAverage: string | null) {
+        const wrapper = mountWith(null, true);
+        const [row] = wrapper.props('rows') as Array<Record<string, unknown>>;
+        await wrapper.setProps({ rows: [{ ...row, weighted_average: weightedAverage, classification: null }] as never });
+
+        return wrapper;
+    }
+
+    it('com média, a proposta está por gerar', async () => {
+        const wrapper = await withoutClassification('78.000000');
+
+        expect(wrapper.get('[data-testid="proposal-to-generate"]').text()).toBe('Proposta por gerar');
+        expect(wrapper.find('[data-testid="no-result-to-propose"]').exists()).toBe(false);
+    });
+
+    it('sem média, não há resultado para propor', async () => {
+        const wrapper = await withoutClassification(null);
+
+        expect(wrapper.get('[data-testid="no-result-to-propose"]').text()).toBe('Sem resultado para propor');
+        expect(wrapper.find('[data-testid="proposal-to-generate"]').exists()).toBe(false);
+    });
+});

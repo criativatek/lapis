@@ -54,6 +54,9 @@ class WriteInstrumentResults
 {
     public const SHEET = 'Resultados';
 
+    /** A nota das colunas de percentagem: o valor guardado é o exato; o Excel arredonda o que mostra. */
+    public const EXACT_VALUES_NOTE = 'As percentagens estão guardadas com o valor exato. O Excel arredonda o que mostra com uma casa decimal; o Lapispro corta (72,35 % aparece como 72,3 % no ecrã e como 72,4 % aqui). Para ver o valor exato, aumente as casas decimais da célula.';
+
     private const HEADER_ROW = 1;
 
     private const MAX_ROW = 2;
@@ -174,9 +177,13 @@ class WriteInstrumentResults
             $this->text($sheet, $column, self::HEADER_ROW, $domain['name'].' — pontos obtidos');
             $this->text($sheet, $column + 1, self::HEADER_ROW, $domain['name'].' — pontos possíveis');
             $this->text($sheet, $column + 2, self::HEADER_ROW, $domain['name'].' — %');
+            $this->note($sheet, $column + 2, self::HEADER_ROW, self::EXACT_VALUES_NOTE);
         }
 
         $this->text($sheet, $globalColumn, self::HEADER_ROW, 'Global — %');
+        // A1/N4: o ficheiro guarda o valor EXATO; o ecrã corta à primeira casa e o Excel ARREDONDA o que mostra.
+        // Dito na própria folha, para 72,35 % lido como «72,4 %» no Excel não parecer outro número.
+        $this->note($sheet, $globalColumn, self::HEADER_ROW, self::EXACT_VALUES_NOTE);
         $this->text($sheet, $globalColumn + 1, self::HEADER_ROW, $classificationLabel);
     }
 

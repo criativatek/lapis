@@ -80,7 +80,7 @@ function submit(): void {
                     Anular não apaga nada: o momento, as versões anteriores e as pautas guardadas continuam consultáveis,
                     marcados como anulados. Deixa de contar como momento consolidado e o momento volta a ficar por
                     consolidar. Não se desfaz — para voltar a consolidar,
-                    {{ interim ? 'pode criar uma nova avaliação intercalar.' : 'guarde a pauta de novo.' }}
+                    {{ interim ? 'pode criar uma nova avaliação intercalar.' : 'consolide o momento de novo, na pauta («Consolidar este momento…»).' }}
                 </p>
 
                 <div class="space-y-1">

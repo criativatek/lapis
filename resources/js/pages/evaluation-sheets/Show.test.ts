@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, reactive } from 'vue';
 import type { EvaluationSheet, EvaluationSheetDecisionScale, EvaluationSheetReadiness } from '@/types';
@@ -2050,8 +2050,9 @@ describe('consolidar a pauta — palavra e confirmação', () => {
 describe('atribuir — proposta ainda não gerada', () => {
     it('diz «Ainda não gerada» e aponta para «Gerar / atualizar propostas»', async () => {
         const props = decidableProps();
-        // Sem linha de classificação: a proposta ainda não foi gerada.
+        // Sem linha de classificação, mas com média: a proposta ainda não foi gerada.
         props.sheet.students[1].classification = null;
+        props.sheet.students[1].overall = { ...props.sheet.students[1].overall, normalized_value: '62.000000' };
         const wrapper = mount(Show, { props, attachTo: document.body });
         const diogo = wrapper.findAll('tbody tr').find((row) => row.text().includes('Diogo Ferreira'))!;
 
@@ -2063,6 +2064,83 @@ describe('atribuir — proposta ainda não gerada', () => {
         const missing = [...document.querySelectorAll('[data-testid="decision-proposal-missing"]')];
         expect(proposals.at(-1)?.textContent?.trim()).toBe('Ainda não gerada');
         expect(missing.at(-1)?.textContent).toContain('Gerar / atualizar propostas');
+        wrapper.unmount();
+    });
+
+    // M1 (revisão da #498): sem média não há nada para propor — e não se manda gerar.
+    it('sem média diz «Sem resultado para propor», sem mandar gerar nada', async () => {
+        const props = decidableProps();
+        props.sheet.students[1].classification = null;
+        props.sheet.students[1].overall = { ...props.sheet.students[1].overall, normalized_value: null };
+        const wrapper = mount(Show, { props, attachTo: document.body });
+        const diogo = wrapper.findAll('tbody tr').find((row) => row.text().includes('Diogo Ferreira'))!;
+
+        await diogo.findAll('button').find((button) => button.text() === 'Atribuir')!.trigger('click');
+        await wrapper.vm.$nextTick();
+
+        const proposals = [...document.querySelectorAll('[data-testid="decision-proposal"]')];
+        expect(proposals.at(-1)?.textContent?.trim()).toBe('Sem resultado para propor');
+        wrapper.unmount();
+    });
+});
+
+// M3 (revisão da #498): a confirmação diz TODOS os momentos que a operação consolida, e volta ao princípio
+// quando o formulário fecha; «Sim» respeita um momento já consolidado.
+describe('consolidar — todos os momentos e a confirmação certa', () => {
+    const lastUnit = (consolidated: string[] = []) => ({
+        ...baseProps(),
+        moment: 'final' as const,
+        saveDefaults: {
+            period_ulid: 'period-2',
+            moment_label: 'Final do ano letivo 2026/2027',
+            moment_titles: ['2.º Semestre', 'Final do ano letivo 2026/2027'],
+            companion_titles: { 'Final do ano letivo 2026/2027': '2.º Semestre' },
+            consolidated_titles: consolidated,
+            effective_at: '2027-06-16',
+            starts_on: '2027-02-01',
+            ends_on: '2027-06-16',
+        },
+    });
+
+    async function confirmationOf(props: ReturnType<typeof lastUnit>) {
+        const wrapper = mount(Show, { props: props as never, attachTo: document.body });
+        await wrapper.get('[data-testid="open-consolidate"]').trigger('click');
+
+        return wrapper;
+    }
+
+    it('com a caixa marcada, nomeia «X» e «Y» e diz a consequência de cada um', async () => {
+        const focus = vi.spyOn(HTMLButtonElement.prototype, 'focus');
+        const wrapper = await confirmationOf(lastUnit());
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        const panel = wrapper.get('[data-testid="confirm-consolidate"]');
+        expect(panel.text()).toContain('Consolidar «Final do ano letivo 2026/2027» e «2.º Semestre»?');
+        expect(panel.findAll('[data-testid="confirm-consolidate-moments"] li')).toHaveLength(2);
+        expect(panel.classes()).toContain('bg-sky-50');
+        // O botão que tinha o foco desaparece: o foco vai para «Sim, consolidar».
+        expect(focus.mock.contexts).toContain(wrapper.get('[data-testid="confirm-consolidate-yes"]').element);
+        focus.mockRestore();
+        wrapper.unmount();
+    });
+
+    it('sem a caixa, só o momento escolhido', async () => {
+        const wrapper = await confirmationOf(lastUnit());
+        await wrapper.get('[data-testid="consolidate-also"] input').setValue(false);
+        await wrapper.get('form').trigger('submit');
+
+        expect(wrapper.findAll('[data-testid="confirm-consolidate-moments"] li')).toHaveLength(1);
+        wrapper.unmount();
+    });
+
+    it('fechar o formulário apaga a confirmação', async () => {
+        const wrapper = await confirmationOf(lastUnit());
+        await wrapper.get('form').trigger('submit');
+        await wrapper.get('[data-testid="open-consolidate"]').trigger('click');
+        await wrapper.get('[data-testid="open-consolidate"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="confirm-consolidate"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });

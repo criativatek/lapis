@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
+use App\Models\ScoreRefusal;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
@@ -154,8 +155,14 @@ class AssessmentSummaryQuery
             // Aqui também — listado à parte, com o motivo — para os três ecrãs contarem o mesmo. Não muda
             // quem pode ser classificado nem o que o motor conta.
             $refusal = $enrollment->scoreRefusalFor($instrument->applied_on);
+            // M2 (revisão da #498): quem já tem classificações lançadas continua a contar — mostra-se o
+            // resultado, com a nota de que falta a data de saída; só quem não tem nenhuma fica à parte.
+            $lockedStates = $refusal === null ? collect() : $itemIds
+                ->map(fn (int $itemId) => $scoresByCell->get($enrollment->id.':'.$itemId)->result_state ?? ResultState::Pending)
+                ->reject(fn (ResultState $state): bool => $state === ResultState::Pending)
+                ->values();
 
-            if ($refusal !== null) {
+            if ($refusal !== null && $lockedStates->isEmpty()) {
                 $nonApplicableStudents[] = [
                     'enrollment_id' => $enrollment->id,
                     'name' => $name,
@@ -168,7 +175,11 @@ class AssessmentSummaryQuery
                 continue;
             }
 
-            if ($itemIds->isEmpty()) {
+            if ($refusal !== null) {
+                // A linha está fechada (E09): o que ficou em branco não se pode avaliar e não fica «por
+                // avaliar»; o estado é o das classificações que existem.
+                $state = self::studentStateFor($lockedStates);
+            } elseif ($itemIds->isEmpty()) {
                 $state = ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
             } else {
                 $itemStates = $itemIds->map(function (int $itemId) use ($scoresByCell, $enrollment) {
@@ -213,7 +224,11 @@ class AssessmentSummaryQuery
                 'points' => $figure !== null
                     ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
                     : null,
-            ];
+            ] + ($refusal === null ? [] : [
+                'locked_note' => $refusal === ScoreRefusal::NoExitDate
+                    ? (string) __('Saiu da turma sem data de saída registada: as classificações lançadas continuam a contar. Falta indicar a data de saída.')
+                    : $refusal->shortLabel().'. '.(string) __('As classificações lançadas continuam a contar.'),
+            ]);
         }
 
         $scaleBands = $instrument->schoolClass->profileVersion?->scale

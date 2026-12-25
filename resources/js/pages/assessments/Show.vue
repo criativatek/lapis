@@ -7,9 +7,10 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import { exactPercentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import { notApplicableLabel } from '@/lib/notApplicable';
+import { truncatePercent } from '@/lib/results';
 import { formatDate } from '@/lib/usageFormat';
 
 type InstrumentHeader = {
@@ -39,6 +40,8 @@ type StudentRow = {
     action_label: string;
     /** Os pontos que contam e o denominador efetivo, segundo o servidor; null sem registos. */
     points?: PointsFigure | null;
+    /** Saiu da turma (linha fechada) com classificações lançadas: continuam a contar, e diz-se o que falta. */
+    locked_note?: string;
 };
 
 /** `not_applicable_reason`: porque não se aplica (NotApplicableReason) — entrou depois, já tinha saído, não frequentava. */
@@ -76,14 +79,17 @@ function resultLabelFor(student: StudentRow): string {
         return '—';
     }
 
-    const percent = percentFor(student.points);
+    // A1/N4: a percentagem CORTADA a partir do valor exato — a regra da grelha, da Pauta e de Resultados —, e
+    // a menção lida desse mesmo valor exato, como a grelha a lê (mentionFor), nunca do número já cortado.
+    const exact = exactPercentFor(student.points);
 
-    if (percent === null) {
+    if (exact === null) {
         return absent ? 'Faltou' : '—';
     }
 
-    const qualitative = qualitativeLabelFor(percent, props.scaleBands);
-    const result = qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
+    const percent = `${truncatePercent(exact).replace('.', ',')}%`;
+    const qualitative = qualitativeLabelFor(exact, props.scaleBands);
+    const result = qualitative ? `${percent} · ${qualitative}` : percent;
 
     return absent ? `Faltou · ${result}` : result;
 }
@@ -223,6 +229,8 @@ const stateBadgeClass: Record<string, string> = {
                             <Badge :class="stateBadgeClass[student.state_key] ?? 'bg-muted text-muted-foreground'">
                                 {{ student.state_label }}<span v-if="student.state_detail"> ({{ student.state_detail }})</span>
                             </Badge>
+                            <!-- M2: saiu sem data de saída mas tem classificações — continuam a contar, e diz-se o que falta. -->
+                            <p v-if="student.locked_note" class="mt-1 max-w-xs text-xs text-muted-foreground" data-testid="locked-note">{{ student.locked_note }}</p>
                         </td>
                         <td
                             class="px-4 py-3 text-muted-foreground tabular-nums"

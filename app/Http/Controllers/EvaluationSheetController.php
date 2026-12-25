@@ -192,7 +192,7 @@ class EvaluationSheetController extends Controller
             ))->values(),
             'moment' => $moment->value,
             'sheet' => $sheet,
-            // What the «Guardar esta pauta» form opens with. A SUGGESTION: both
+            // What the «Consolidar este momento» (antes «Guardar esta pauta») form opens with. A SUGGESTION: both
             // fields are editable, the title is built from the period's own
             // configuration (never a hardcoded «semestre»), and the reference
             // date defaults to today clamped into the period, because a date

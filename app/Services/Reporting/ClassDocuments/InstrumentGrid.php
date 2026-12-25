@@ -583,8 +583,11 @@ class InstrumentGrid
      */
     protected function percent(array $cell): ?string
     {
+        // A1/N4 (revisão da #498): a mesma regra de todos os ecrãs — CORTAR, e a partir do valor EXATO. O
+        // `value` vem arredondado a uma casa (half up) e cortá-lo de novo dava 72,4 % aqui ao lado dos
+        // 72,3 % da grelha e da pauta. `value_precise` já vem cortado a duas casas pelo servidor.
         $precise = $cell['value_precise'] ?? null;
-        $raw = $precise ?? ($cell['value'] ?? null);
+        $raw = $precise ?? ($cell['exact'] ?? $cell['value'] ?? null);
 
         if ($raw === null) {
             return null;

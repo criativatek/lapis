@@ -63,7 +63,7 @@ use Tests\TestCase;
  *
  *  1 classificado · 2 dispensado com bónus em branco · 3 entrou depois · 4 entrou depois e tem
  *  um valor lançado (Q1) · 5 já tinha saído · 6 não frequentava · 7 parcial (uma questão por avaliar) ·
- *  8 faltou a tudo · 9 transferido sem data de saída (validação A, 3.6)
+ *  8 faltou a tudo · 9 transferido sem data de saída (validação A, 3.6) · 10 o mesmo, com classificações (M2)
  */
 class StatePresentationTest extends TestCase
 {
@@ -105,7 +105,7 @@ class StatePresentationTest extends TestCase
             ]);
             $class->teachers()->attach($this->teacher, ['role' => 'owner']);
 
-            foreach (range(1, 9) as $n) {
+            foreach (range(1, 10) as $n) {
                 app(StudentEnrollmentService::class)->enrollNew($class, [
                     'name' => "Ficticio {$n}", 'class_number' => $n,
                     'enrolled_on' => in_array($n, [3, 4], true) ? '2026-11-02' : '2026-09-14',
@@ -142,11 +142,14 @@ class StatePresentationTest extends TestCase
                 $cell(7, 0, ResultState::Assessed, 5.0),
                 // Faltou a tudo (D-6).
                 $cell(8, 0, ResultState::Absent), $cell(8, 1, ResultState::Absent),
+                // M2: transferido sem data de saída, mas COM classificações lançadas antes.
+                $cell(10, 0, ResultState::Assessed, 9.0), $cell(10, 1, ResultState::Assessed, 9.0),
             ], $this->teacher);
 
             Enrollment::whereKey($enrollments[5]->id)->update(['left_on' => '2026-10-01']);
             // Validação A, 3.6: um «TR» importado sem data de saída — a linha não aceita classificações (E09).
             Enrollment::whereKey($enrollments[9]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
+            Enrollment::whereKey($enrollments[10]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
             SubjectParticipation::create([
                 'enrollment_id' => $enrollments[6]->id, 'state' => SubjectParticipationState::NotAttending,
                 'reason' => SubjectParticipationReason::AlternativeSubject, 'reason_detail' => 'PLNM',
@@ -300,8 +303,8 @@ class StatePresentationTest extends TestCase
             // Análise por questão: como antes — o bónus em branco de quem faltou conta como falta (B2).
             $bonus = collect(app(InstrumentItemAnalysis::class)->forInstrument($instrument)['questions'])->firstWhere('code', 'B');
             $this->assertSame(0, $bonus['not_applicable']);
-            // 1, 2, 7 e o transferido sem data de saída (o roster da análise segue as datas, como antes).
-            $this->assertSame(4, $bonus['pending']);
+            // 1, 2, 7 e os dois transferidos sem data de saída (o roster da análise segue as datas, como antes).
+            $this->assertSame(5, $bonus['pending']);
             $this->assertSame(1, $bonus['absent']);
 
             // PDF do elemento: «N/A» no bónus de quem faltou (nunca pedido), «—» no do dispensado (ainda pedido).
@@ -427,8 +430,9 @@ class StatePresentationTest extends TestCase
             $this->assertNotContains($enrollments[9]->id, array_column($summary['students'], 'enrollment_id'));
             $out = collect($summary['nonApplicableStudents'])->keyBy('enrollment_id');
             $this->assertSame('Saiu da turma — sem data de saída', $out[$enrollments[9]->id]['locked_label']);
-            // A mesma contagem que a conclusão (InstrumentCompleteness) já usava.
-            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'], $summary['summary']['applicable']);
+            // A contagem da conclusão (InstrumentCompleteness), mais quem saiu sem data mas tem classificações
+            // (M2: continuam a contar — o n.º 10).
+            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'] + 1, $summary['summary']['applicable']);
 
             // Resultados: o mesmo nome, em vez de «Por avaliar»; o número fica o do motor (nenhum).
             $cells = app(BuildResultsAnalysis::class)->officialCells($instrument)['students'];
@@ -503,5 +507,61 @@ class StatePresentationTest extends TestCase
             $present = collect($students[$enrollments[1]->ulid]['cells'])->first();
             $this->assertArrayNotHasKey('full_absence', $present['result']);
         });
+    }
+
+    // ============================================== revisão da #498 (correções da coordenação)
+
+    /** M2: o transferido sem data de saída que TEM classificações continua a contar, com a nota do que falta. */
+    #[Test]
+    public function a_student_who_left_without_an_exit_date_but_has_marks_still_counts_and_says_what_is_missing(): void
+    {
+        $this->asTenant(function (): void {
+            $instrument = $this->instrument();
+            $enrollments = $this->enrollments();
+            $summary = app(AssessmentSummaryQuery::class)->summaryFor($instrument);
+            $students = collect($summary['students'])->keyBy('enrollment_id');
+
+            $this->assertArrayHasKey($enrollments[10]->id, $students->all());
+            $this->assertSame('assessed', $students[$enrollments[10]->id]['state_key'], 'o bónus em branco de uma linha fechada não fica «por avaliar»');
+            $this->assertStringContainsString('continuam a contar', $students[$enrollments[10]->id]['locked_note']);
+            $this->assertStringContainsString('data de saída', $students[$enrollments[10]->id]['locked_note']);
+            $this->assertNotContains($enrollments[10]->id, array_column($summary['nonApplicableStudents'], 'enrollment_id'));
+
+            // Resultados: o valor do motor, como sempre, e não um rótulo de «saiu».
+            $cells = app(BuildResultsAnalysis::class)->officialCells($instrument)['students'];
+            $this->assertSame('90.0', $cells[$enrollments[10]->id]['global']['value']);
+            $this->assertStringNotContainsString('Saiu da turma', (string) $cells[$enrollments[10]->id]['status_label']);
+        });
+    }
+
+    /** A1/N4: o PDF do elemento corta a partir do valor exato, como os ecrãs — nunca 72,4 % para 72,35 %. */
+    #[Test]
+    public function the_element_pdf_cuts_the_exact_value_like_every_screen(): void
+    {
+        $grid = app(InstrumentGrid::class);
+        $percent = new \ReflectionMethod($grid, 'percent');
+
+        $this->assertSame('72,3 %', $percent->invoke($grid, ['value' => '72.4', 'value_precise' => null, 'exact' => '72.350000']));
+        $this->assertSame('49,45 %', $percent->invoke($grid, ['value' => '49.5', 'value_precise' => '49.45', 'exact' => '49.459999']));
+        $this->assertNull($percent->invoke($grid, ['value' => null, 'value_precise' => null, 'exact' => null]));
+    }
+
+    /** A1: o XLSX guarda o valor exato e diz, na própria folha, que o Excel arredonda o que mostra. */
+    #[Test]
+    public function the_results_workbook_keeps_exact_values_and_says_excel_rounds_the_display(): void
+    {
+        $note = $this->asTenant(function (): string {
+            $path = storage_path('framework/testing/estados-nota.xlsx');
+            app(WriteInstrumentResults::class)->write($this->instrument(), $path);
+            $sheet = IOFactory::load($path)->getSheetByName(WriteInstrumentResults::SHEET);
+            $this->assertNotNull($sheet);
+            $text = $sheet->getComment('I1')->getText()->getPlainText();
+            unlink($path);
+
+            return $text;
+        });
+
+        $this->assertSame(WriteInstrumentResults::EXACT_VALUES_NOTE, $note);
+        $this->assertStringContainsString('arredonda', $note);
     }
 }

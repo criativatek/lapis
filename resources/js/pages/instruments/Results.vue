@@ -376,7 +376,7 @@ const orderedStudents = computed(() => {
                                             {{ displayValue(student.domains[domain.key]!) }}<sup
                                                 v-if="hasPreciseFootnote(student.domains[domain.key]!)"
                                                 class="cursor-help text-amber-600"
-                                                title="Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
+                                                title="Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
                                             >*</sup>
                                             <span v-if="toneTitle(student.domains[domain.key]!, domain.key)" class="sr-only">{{ toneTitle(student.domains[domain.key]!, domain.key) }}</span>
                                         </span>
@@ -408,7 +408,7 @@ const orderedStudents = computed(() => {
                                         {{ withFullAbsence(student.full_absence, displayValue(student.global)) }}<sup
                                             v-if="hasPreciseFootnote(student.global)"
                                             class="cursor-help text-amber-600"
-                                            title="Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
+                                            title="Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
                                             aria-describedby="precise-footnote"
                                         >*</sup>
                                         <span v-if="toneTitle(student.global, 'global')" class="sr-only">{{ toneTitle(student.global, 'global') }}</span>
@@ -430,7 +430,7 @@ const orderedStudents = computed(() => {
 
             <p v-if="students.some((student) => student.global.value_precise !== null || Object.values(student.domains).some((cell) => cell?.value_precise))" id="precise-footnote" class="flex items-start gap-1 text-xs text-muted-foreground">
                 <span aria-hidden="true">*</span>
-                Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.
+                Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.
             </p>
         </section>
 

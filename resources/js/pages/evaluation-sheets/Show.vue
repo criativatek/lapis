@@ -559,18 +559,53 @@ const confirmingSave = ref(false);
 
 const momentTitleForConfirmation = computed(() => (saveForm.moment_label || props.saveDefaults?.moment_label || '').trim() || 'este momento');
 
+/**
+ * M3 (revisão da #498): TODOS os momentos que a operação consolida — o escolhido e, com a caixa marcada, o outro
+ * final —, cada um com a sua consequência dita na confirmação.
+ */
+const momentsToConsolidate = computed<string[]>(() => [
+    momentTitleForConfirmation.value,
+    ...(companionTitle.value !== null && saveForm.consolidate_also ? [companionTitle.value] : []),
+]);
+
+const confirmYesButton = ref<HTMLButtonElement | null>(null);
+const consolidateSubmitButton = ref<HTMLButtonElement | null>(null);
+
 function requestSave(): void {
     if (alreadyConsolidated.value) {
         return;
     }
 
     confirmingSave.value = true;
+    // O botão que tinha o foco desaparece: o foco passa para a decisão que a confirmação pede.
+    void nextTick(() => confirmYesButton.value?.focus());
+}
+
+function cancelConfirmation(): void {
+    confirmingSave.value = false;
+    void nextTick(() => consolidateSubmitButton.value?.focus());
 }
 
 function confirmSave(): void {
+    if (alreadyConsolidated.value) {
+        confirmingSave.value = false;
+
+        return;
+    }
+
     confirmingSave.value = false;
     submitSave();
 }
+
+// A confirmação pertence ao formulário aberto para ESTE momento: fechar o formulário ou mudar de unidade apaga-a.
+watch(showSaveForm, (open) => {
+    if (!open) {
+        confirmingSave.value = false;
+    }
+});
+watch(() => selectedPeriod.value?.ulid, () => {
+    confirmingSave.value = false;
+});
 
 function submitSave(): void {
     if (!props.saveDefaults) {
@@ -972,19 +1007,27 @@ function submitSave(): void {
                 v-if="confirmingSave"
                 role="alertdialog"
                 aria-labelledby="confirm-consolidate-title"
-                class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+                class="space-y-2 rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-800 dark:bg-sky-950 dark:text-sky-200"
                 data-testid="confirm-consolidate"
             >
-                <p id="confirm-consolidate-title" class="font-medium">Consolidar «{{ momentTitleForConfirmation }}»?</p>
+                <p id="confirm-consolidate-title" class="font-medium">
+                    Consolidar {{ momentsToConsolidate.map((title) => `«${title}»`).join(' e ') }}?
+                </p>
+                <ul class="list-disc space-y-1 pl-5" data-testid="confirm-consolidate-moments">
+                    <li v-for="title in momentsToConsolidate" :key="title">
+                        «{{ title }}»: fica registada uma fotografia imutável da pauta, com a leitura do período e a
+                        acumulada do ano; depois, só se altera por retificação, com motivo.
+                    </li>
+                </ul>
                 <p>
-                    Fica registada uma fotografia imutável desta pauta, com a leitura do período e a acumulada do ano.
-                    Pode continuar a trabalhar, mas este momento só se altera depois por retificação, com motivo.
+                    Pode continuar a trabalhar: consolidar não fecha a avaliação.
                     <template v-if="closingEarly"> A unidade ainda não terminou: está a consolidar antecipadamente.</template>
                 </p>
                 <div class="flex flex-wrap gap-2">
                     <button
+                        ref="confirmYesButton"
                         type="button"
-                        :disabled="saveForm.processing"
+                        :disabled="saveForm.processing || alreadyConsolidated"
                         class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
                         data-testid="confirm-consolidate-yes"
                         @click="confirmSave"
@@ -994,7 +1037,7 @@ function submitSave(): void {
                     <button
                         type="button"
                         class="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
-                        @click="confirmingSave = false"
+                        @click="cancelConfirmation"
                     >
                         Voltar
                     </button>
@@ -1003,6 +1046,7 @@ function submitSave(): void {
 
             <div v-else class="flex gap-2">
                 <button
+                    ref="consolidateSubmitButton"
                     type="submit"
                     :disabled="saveForm.processing || alreadyConsolidated"
                     class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"

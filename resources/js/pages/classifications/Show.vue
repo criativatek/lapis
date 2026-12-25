@@ -480,10 +480,18 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                         class="rounded-full px-2 py-0.5 text-xs"
                                         :class="statusToneClasses(row.classification.status)"
                                     >{{ row.classification.status_label }}</span>
-                                    <!-- N3: sem linha de classificação, a proposta está por gerar — não «não há proposta». -->
+                                    <!-- N3: sem linha de classificação, a proposta está por gerar — não «não há proposta». M1: sem
+                                         média não há nada para propor, e diz-se isso, não «por gerar». -->
+                                    <span
+                                        v-else-if="row.weighted_average === null"
+                                        class="text-xs text-muted-foreground"
+                                        data-testid="no-result-to-propose"
+                                        title="Ainda não há média: o Lapispro não tem resultado a partir do qual propor uma classificação."
+                                    >Sem resultado para propor</span>
                                     <span
                                         v-else
                                         class="text-xs text-muted-foreground"
+                                        data-testid="proposal-to-generate"
                                         title="Use «Gerar / atualizar propostas» para o Lapispro propor uma classificação a partir da média."
                                     >Proposta por gerar</span>
                                 </td>

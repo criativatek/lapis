@@ -697,7 +697,7 @@ class StudentProgressController extends Controller
             InterventionPurpose::Recovery->value => $this->aiPurposeSuggestion(
                 InterventionPurpose::Recovery,
                 $lowest,
-                is_array($lowest) && ($value = Phrase::percentage($lowest['value'] ?? null)) !== null
+                is_array($lowest) && ($value = Phrase::resultPercentage($lowest['value'] ?? null)) !== null
                     ? 'Resultado atual mais baixo: '.$value.'.'
                     : null,
             ),
@@ -711,7 +711,7 @@ class StudentProgressController extends Controller
             InterventionPurpose::Improvement->value => $this->aiPurposeSuggestion(
                 InterventionPurpose::Improvement,
                 $highest,
-                is_array($highest) && ($value = Phrase::percentage($highest['value'] ?? null)) !== null
+                is_array($highest) && ($value = Phrase::resultPercentage($highest['value'] ?? null)) !== null
                     ? 'Domínio com desempenho mais elevado: '.$value.'.'
                     : null,
             ),
@@ -901,7 +901,7 @@ class StudentProgressController extends Controller
             return 'Evolução recente no domínio: '.$points.' p.p.';
         }
 
-        $value = Phrase::percentage($domain['accumulated_average'] ?? null);
+        $value = Phrase::resultPercentage($domain['accumulated_average'] ?? null);
 
         return $value === null
             ? 'Ainda sem resultado atual apurado neste domínio.'

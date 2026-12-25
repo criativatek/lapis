@@ -232,7 +232,7 @@ describe('Results.vue', () => {
         expect(wrapper.find('sup').exists()).toBe(true);
         expect(wrapper.text()).toContain('49,46 %');
         expect(wrapper.text()).toContain(
-            'Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.',
+            'Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.',
         );
     });
 
