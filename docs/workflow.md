@@ -10,8 +10,13 @@ Cada funcionalidade entra do fundo ao topo, uma fatia de cada vez:
 ```
 migration → model (+ enum) → policy → service → controller → routes →
 Vue (Index/Show/Edit) → testes → composer ci:check → verificação no browser →
-versão + changelog → memória → commit
+avaliação de usabilidade (nível N0–N2) → versão + changelog → memória → commit
 ```
+
+**Usabilidade** é critério de aceitação (`CLAUDE.md`, «Simplicidade de
+utilização»). Cada PR indica o nível N0–N2 e, se for N1/N2, leva parecer de
+usabilidade do revisor; o percurso no browser com conta nova corre em cada
+lote de integração. Procedimento em [`usabilidade.md`](usabilidade.md).
 
 Exemplo real (Intervenções, §14): `create_interventions_tables` →
 `Intervention`/`InterventionReview` + `InterventionStatus`/`InterventionEffectiveness`

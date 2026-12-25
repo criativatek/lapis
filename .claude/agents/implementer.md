@@ -13,3 +13,9 @@ Contexto Lapispro: segue o loop por slice de `docs/workflow.md` (migration → m
 policy → service → controller → routes → Vue → testes). Toda a query a dados de
 alunos é scoped à turma + organização. Fecha sempre com `composer ci:check` verde
 e incrementa `config/app.php` `version` + `CHANGELOG.md`.
+
+Usabilidade (`CLAUDE.md`, «Simplicidade de utilização»; `docs/usabilidade.md`):
+antes de implementar, procura a alternativa mais simples que resolve tudo e se
+um mecanismo existente já serve. Indica na PR o nível (N0–N2) e as respostas
+com prova. Nunca deixes perder trabalho em silêncio (recarregar, «Atrás», outro
+aparelho, fechar o separador).

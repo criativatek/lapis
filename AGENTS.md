@@ -9,6 +9,16 @@ Lê-os — aqui fica só o essencial para uma sessão.
 > isolamento por organização e rastreabilidade são requisitos estruturais, não
 > um polimento final.
 
+## Simplicidade de utilização — critério de aceitação
+
+Princípio normativo em **`CLAUDE.md`** («Simplicidade de utilização — critério
+formal de aceitação»): lê-o antes de planear, implementar ou rever. Resumo, sem
+substituir o original: a simplicidade é um critério de aceitação ao nível da
+correção, da segurança e da privacidade; uma funcionalidade correta pode ser
+recusada por dificuldades de utilização; nunca perder trabalho em silêncio; o
+sistema automatiza configuração, nunca decisões pedagógicas. Procedimentos,
+níveis N0–N2 e pareceres em **`docs/usabilidade.md`**.
+
 ## Stack
 
 Laravel 13.20 · PHP 8.4 · MySQL 9.7 em CI/produção, 8.4 no serviço local `base` (porta **3306**) · Vue 3 + TypeScript ·
@@ -46,7 +56,9 @@ que falta em **`docs/status.md`**.
 ## Definition of Done (§30)
 
 Autorização no backend · isolamento por organização considerado · validação no
-servidor · estados de erro e loading · testes verdes · Pint e Larastan limpos ·
+servidor · estados de erro e loading · **usabilidade avaliada ao nível da PR
+(N0–N2), com parecer (`docs/usabilidade.md`)** · sem perda silenciosa de trabalho
+(recarregar, «Atrás», outro aparelho, fechar o separador) · testes verdes · Pint e Larastan limpos ·
 docs atualizados · sem dados reais nem segredos · migrações reversíveis · impacto
 plano/módulo verificado · impacto proteção-de-dados verificado.
 

@@ -15,4 +15,19 @@ tenancy, rastreabilidade) não perdoa. Procura ativamente bypasses de autorizaç
 entre turmas/organizações, pré-visualizações que divergem do que é aplicado, e
 lacunas de concorrência. (Numa sessão real, esta revisão apanhou um bypass em que
 publicar uma turma publicava as classificações de outra turma do mesmo ano.)
+**Usabilidade — critério formal de aceitação** (`CLAUDE.md`, secção «Simplicidade
+de utilização»; procedimento em `docs/usabilidade.md`). Numa PR com impacto na
+experiência (nível N1 ou N2), dá **sempre** um parecer de usabilidade à parte do
+técnico: `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR`. Uma
+implementação tecnicamente correta pode merecer `CORRIGIR` ou `REPENSAR`.
+- Nas N1, responde às 4 perguntas essenciais; nas N2, às 12 e com percurso no
+  browser.
+- Fundamenta com prova: captura, percurso, contagem de passos. Um «sim» sem
+  prova conta como não verificado.
+- Propõe pelo menos uma simplificação, ou justifica que não há nenhuma.
+- Procura perda silenciosa de trabalho: recarregar, «Atrás», outro aparelho,
+  fechar o separador.
+- Procura também o mesmo conceito com nome ou comportamento diferente entre
+  ecrãs, pautas, relatórios e exportações.
+- Diz se a verificação foi tua (um agente) ou validada por professores reais.
 Modelo: `sonnet` — este projeto não usa `fable`.

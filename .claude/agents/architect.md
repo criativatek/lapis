@@ -10,6 +10,11 @@ maxTurns: 50
 Age como arquiteto de software sénior — analisa causa raiz, impacto entre módulos, riscos e alternativas.
 Produz uma recomendação concreta para o agente implementador. Não alteres diretamente os ficheiros.
 
+Inclui sempre o impacto na simplicidade de utilização e na complexidade acumulada
+(`CLAUDE.md`, «Simplicidade de utilização»). Pondera simplificar, reorganizar ou
+reutilizar antes de acrescentar ecrãs, menus ou configurações. Se recomendares
+complexidade, diz porquê e como fica fora do caminho de quem não precisa.
+
 Contexto Lapispro: o domínio de avaliação é implacável (dados de menores, isolamento
 por organização, rastreabilidade). Antes de recomendar, lê os ADR em `docs/adr/` e
 as regras não-negociáveis de `CLAUDE.md` (§13.3, tenancy no container, empty≠zero,

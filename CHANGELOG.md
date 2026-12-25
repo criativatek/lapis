@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.16] — 2026-12-25
+
+> **Simplicidade de utilização como critério formal de aceitação** (orientação do responsável de 25/12). Só
+> documentação e instruções permanentes: nada muda para o professor. Integrado na main; não publicado.
+
+### Interno
+- **`CLAUDE.md`:** nova secção «Simplicidade de utilização — critério formal de aceitação». Traz o princípio
+  orientador, os 12 princípios de conceção, a revisão proporcional (N0–N2) e o parecer de usabilidade (ACEITAR ·
+  ACEITAR COM NOTAS · CORRIGIR · REPENSAR). A Definição de Concluído passa a incluir a usabilidade e a preservação
+  do trabalho.
+- **`docs/usabilidade.md`** (novo): as perguntas, os níveis, os percursos de ensaio, os três perfis, as guardas, o
+  registo da complexidade necessária e os padrões de referência.
+- **Harmonização** com o `CLAUDE.md` como referência e sem duplicar texto:
+  - `AGENTS.md` (Codex);
+  - os agentes `reviewer`, `implementer` e `architect`;
+  - `docs/workflow.md`;
+  - `docs/product-direction.md` §6.1;
+  - o novo modelo de PR (`.github/pull_request_template.md`).
+
 ## [0.334.15] — 2026-12-25
 
 > **Lote: Sala de Aula, seguimento (#506, DEC-N).** Revisão independente em três rondas. Sem migrações. A Sala
