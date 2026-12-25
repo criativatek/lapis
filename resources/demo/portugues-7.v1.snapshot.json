@@ -1,7 +1,7 @@
 {
     "schema": 2,
     "generator": "lapis:demo:build",
-    "engine_version": "1.1",
+    "engine_version": "1.2",
     "scenario": {
         "key": "portugues-7",
         "fingerprint": "462ad533a2b9026a86129c37ac12b269e07ce8b53027ba6e9e435fa8d9a8be2f"
@@ -421,7 +421,7 @@
             "status": "in_correction",
             "status_label": "Em correção",
             "pending": 12,
-            "completion_refused": "Ainda existem 12 classificações por registar.",
+            "completion_refused": "Ainda existem 4 alunos com questões obrigatórias por corrigir.",
             "items": [
                 {
                     "code": "E1",
@@ -26726,7 +26726,7 @@
                         "class_number": 19,
                         "name": "Telma Caderno (fictício)",
                         "overall": {
-                            "normalized_value": "78.428709",
+                            "normalized_value": "78.277194",
                             "scale_value": "4.000",
                             "scale_level_id": 4,
                             "scale_level_code": "4",
@@ -26799,7 +26799,7 @@
                                 "domain_id": 4,
                                 "name": "Escrita",
                                 "sequence": 4,
-                                "normalized_value": "84.772727",
+                                "normalized_value": "84.015151",
                                 "weight_percent_applied": "20.0000",
                                 "scale_level_id": 4,
                                 "scale_level_code": "4",
@@ -28724,10 +28724,10 @@
                                     "not_applicable": 0,
                                     "annulled": 0
                                 },
-                                "mean": "72.8",
+                                "mean": "72.7",
                                 "median": "75.0",
                                 "min": "15.0",
-                                "max": "102.5",
+                                "max": "100.0",
                                 "threshold": {
                                     "value": "49.5",
                                     "available": true,
@@ -28818,7 +28818,7 @@
                                 "qualitative": {
                                     "available": true,
                                     "total": 23,
-                                    "unplaced": 1,
+                                    "unplaced": 0,
                                     "categories": [
                                         {
                                             "key": "1",
@@ -28862,8 +28862,8 @@
                                             "label": "Muito Bom",
                                             "sequence": 5,
                                             "is_negative": false,
-                                            "count": 3,
-                                            "percent": "13.0"
+                                            "count": 4,
+                                            "percent": "17.4"
                                         }
                                     ]
                                 }
@@ -28887,10 +28887,10 @@
                                     "not_applicable": 0,
                                     "annulled": 0
                                 },
-                                "mean": "72.8",
+                                "mean": "72.7",
                                 "median": "75.0",
                                 "min": "15.0",
-                                "max": "102.5",
+                                "max": "100.0",
                                 "threshold": {
                                     "value": "49.5",
                                     "available": true,
@@ -28981,7 +28981,7 @@
                                 "qualitative": {
                                     "available": true,
                                     "total": 23,
-                                    "unplaced": 1,
+                                    "unplaced": 0,
                                     "categories": [
                                         {
                                             "key": "1",
@@ -29025,8 +29025,8 @@
                                             "label": "Muito Bom",
                                             "sequence": 5,
                                             "is_negative": false,
-                                            "count": 3,
-                                            "percent": "13.0"
+                                            "count": 4,
+                                            "percent": "17.4"
                                         }
                                     ]
                                 }
@@ -29050,7 +29050,7 @@
                                 "title": "Síntese global",
                                 "paragraphs": [
                                     "24 alunos abrangidos pelo instrumento; 23 alunos avaliados (95,8 % do universo).",
-                                    "Média: 72,8 %. Mediana: 75,0 %.",
+                                    "Média: 72,7 %. Mediana: 75,0 %.",
                                     "Classificações inferiores a 49,5 %: 2 alunos (8,7 %). Iguais ou superiores a 49,5 %: 21 alunos (91,3 %). Percentagens sobre os alunos avaliados.",
                                     "Sem classificação, e por isso fora dos indicadores: 1 ausente."
                                 ],
@@ -29157,13 +29157,8 @@
                                         ],
                                         [
                                             "Muito Bom",
-                                            "3",
-                                            "13,0 %"
-                                        ],
-                                        [
-                                            "Sem apreciação",
-                                            "1",
-                                            "4,3 %"
+                                            "4",
+                                            "17,4 %"
                                         ]
                                     ]
                                 }
@@ -29186,7 +29181,7 @@
                                         [
                                             "Escrita",
                                             "23",
-                                            "72,8 %",
+                                            "72,7 %",
                                             "75,0 %",
                                             "8,7 %"
                                         ]
@@ -29418,7 +29413,7 @@
                     "status": "in_correction",
                     "status_label": "Em correção",
                     "pending": 12,
-                    "completion_refused": "Ainda existem 12 classificações por registar.",
+                    "completion_refused": "Ainda existem 4 alunos com questões obrigatórias por corrigir.",
                     "items": [
                         {
                             "code": "E1",

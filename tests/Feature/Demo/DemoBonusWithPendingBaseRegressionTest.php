@@ -12,15 +12,14 @@ use Tests\TestCase;
 /**
  * R9 — «bónus registado com o item de base por registar».
  *
- * Comportamento atual; a lapis-31 vai mudar a regra (o bónus só conta com as
- * obrigatórias decididas). Quando mudar, este teste falha de propósito e tem de
- * ser revisto em conjunto.
+ * Desde o motor 1.2 (0.334.6, DEC-RESP-20261224-C/D) o bónus só conta com as
+ * obrigatórias do elemento decididas. Este teste fixava o comportamento da v1.1 e
+ * falhou, como previsto, quando a regra mudou.
  *
  * Uma variação NÃO PUBLICADA do cenário (não entra no snapshot nem nas páginas),
  * gerada pelo mesmo gerador, na mesma SQLite em memória isolada: o n.º 2 tem o
- * «Texto de opinião» (E1) por registar e recebe 1 ponto de bónus (B1). Hoje o
- * motor conta esse bónus na Escrita e o resultado global sobe de 46,558730 % para
- * 46,993513 %. A regra da aplicação não foi tocada.
+ * «Texto de opinião» (E1) por registar e recebe 1 ponto de bónus (B1). O bónus
+ * fica registado mas não conta: o resultado global mantém-se em 46,558730 %.
  */
 class DemoBonusWithPendingBaseRegressionTest extends TestCase
 {
@@ -33,7 +32,7 @@ class DemoBonusWithPendingBaseRegressionTest extends TestCase
     ];
 
     #[Test]
-    public function a_bonus_recorded_while_the_base_item_is_pending_counts_today(): void
+    public function a_bonus_recorded_while_the_base_item_is_pending_does_not_count(): void
     {
         $result = app(DemoSnapshotBuilder::class)->unpublishedVariation(DemoScenario::load(), self::VARIATION);
         $enrollmentId = array_search('s2', $result['student_keys'], true);
@@ -42,15 +41,14 @@ class DemoBonusWithPendingBaseRegressionTest extends TestCase
         $before = $this->student($result['original'], (string) $enrollmentId);
         $after = $this->student($result['variation'], (string) $enrollmentId);
 
-        // Comportamento atual do motor (não é uma regra desejada: ver o cabeçalho).
         $this->assertSame('46.558730', $before['overall']['normalized_value']);
-        $this->assertSame('46.993513', $after['overall']['normalized_value']);
+        $this->assertSame('46.558730', $after['overall']['normalized_value']);
         $this->assertSame('2', $after['overall']['scale_level_code']);
 
         $opinion = collect($this->domain($after, 'Escrita')['elements'])->firstWhere('title', 'Texto de opinião');
         $this->assertNotNull($opinion);
-        $this->assertTrue($opinion['counted'], 'Hoje o bónus faz o elemento contar mesmo com a base por registar.');
-        $this->assertSame('1.0000', $opinion['points_earned']);
+        $this->assertTrue($opinion['counted'], 'O elemento continua a ser listado, com o bónus à espera da base.');
+        $this->assertSame('0.0000', $opinion['points_earned']);
         $this->assertSame('0.0000', $opinion['points_possible']);
         $this->assertContains('pending', array_column($opinion['reasons'], 'reason'));
     }
