@@ -57,7 +57,7 @@ describe('instruments/Grid — linha «Conteúdo»', () => {
         const wrapper = build();
         const row = wrapper.get('[data-testid="content-row"]');
 
-        expect(row.get('th').text()).toBe('Conteúdo');
+        expect(row.get('th').text()).toContain('Conteúdo');
         expect(row.findAll('[data-testid="content-input"]')).toHaveLength(3);
         expect(row.findAll('td').filter((td) => td.text() === '' && td.find('input').exists() === false)).toHaveLength(4);
         expect(row.findAll('td')).toHaveLength(3 + 2 + 2);

@@ -560,6 +560,45 @@ class IntuitivoOverallScaleTest extends CorrectionImportHttpTest
         $this->assertSame(['Ana Exemplo' => '80.0000', 'Bruno Teste' => null, 'Carla Fictícia' => '50.0000'], $this->recorded());
     }
 
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function maximumSpellings(): array
+    {
+        return ['minúsculas' => ['máximo'], 'sem acento' => ['Maximo'], 'maiúsculas' => ['MÁXIMO']];
+    }
+
+    #[Test]
+    #[DataProvider('maximumSpellings')]
+    public function by_questions_the_cotacoes_are_read_however_maximo_is_spelt(string $word): void
+    {
+        // The token is case- and accent-insensitive since the global-result fix,
+        // and it is the same token the question and group headers use. Smoke
+        // test: the detailed import is unchanged by it.
+        $import = $this->uploadBuilt($this->workbook(50)->spellingMaximumAs($word));
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", ['mode' => ImportMapping::MODE_CREATE, 'result_mode' => ImportMapping::RESULT_PER_QUESTION]);
+
+        $preview = $this->preview($import);
+        $this->assertSame(['12.5', '12.5', '12.5', '12.5'], array_column($preview['items'], 'points'));
+
+        $mapping = $this->overallMapping();
+        $mapping['result_mode'] = ImportMapping::RESULT_PER_QUESTION;
+        unset($mapping['overall_domains']);
+        foreach ($preview['items'] as $item) {
+            $mapping['points'][$item['source_key']] = $item['points'];
+            $mapping['domains'][$item['source_key']] = [['domain_id' => $this->domainId, 'allocation_percent' => '100']];
+        }
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")->assertRedirect();
+
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $instrument = Instrument::firstOrFail();
+            $this->assertEqualsWithDelta(50.0, (float) $instrument->items()->sum('points_possible'), 0.0001);
+            $ana = StudentItemScore::where('instrument_id', $instrument->id)->where('enrollment_id', $this->roll['Ana Exemplo'])->sum('points_earned');
+            $this->assertEqualsWithDelta(40.0, (float) $ana, 0.0001);
+        });
+    }
+
     #[Test]
     public function a_percentage_source_is_read_exactly_as_before(): void
     {
