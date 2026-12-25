@@ -37,8 +37,8 @@ vi.mock('@inertiajs/vue3', () => ({
 
 vi.mock('@/components/records/WarningFactsDialog.vue', () => ({
     default: defineComponent({
-        props: { warningUlid: { type: String, required: true } },
-        setup: (props) => () => h('div', { 'data-test': 'warning-facts-dialog-stub' }, props.warningUlid),
+        props: { warningUlid: { type: String, required: true }, studentName: { type: String, default: null } },
+        setup: (props) => () => h('div', { 'data-test': 'warning-facts-dialog-stub', 'data-student': props.studentName ?? '' }, props.warningUlid),
     }),
 }));
 
@@ -335,6 +335,23 @@ describe('records Show — advertência e factos na lista', () => {
         await wrapper.find('[data-test="record-link-facts"]').trigger('click');
 
         expect(wrapper.find('[data-test="warning-facts-dialog-stub"]').text()).toBe('W1');
+    });
+
+    it('D-7: com os nomes ocultos, nem o botão nem o diálogo de associar dizem o nome do aluno', async () => {
+        const row = warningRow([]);
+        const wrapper = mountShow({ records: [row] });
+        const link = wrapper.get('[data-test="record-link-facts"]');
+
+        expect(link.attributes('aria-label')).toBe('Associar a advertência de um aluno a registos anteriores');
+        // A lista de registos não nomeia ninguém (o formulário de registar tem a sua própria lista de alunos).
+        expect(wrapper.get('ul.space-y-2').html()).not.toContain(String(row.student));
+
+        await link.trigger('click');
+        expect(wrapper.get('[data-test="warning-facts-dialog-stub"]').attributes('data-student')).toBe('');
+
+        await wrapper.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.get('[data-test="record-link-facts"]').attributes('aria-label')).toBe(`Associar a advertência de ${row.student} a registos anteriores`);
+        expect(wrapper.get('[data-test="warning-facts-dialog-stub"]').attributes('data-student')).toBe(String(row.student));
     });
 
     it('a whole-class G2 cannot be linked (there is no student)', () => {

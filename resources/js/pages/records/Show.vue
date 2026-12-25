@@ -1588,7 +1588,7 @@ watch(
                             v-if="canWriteRecords && phaseOne && record.enrollment_id !== null"
                             type="button"
                             class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
-                            :aria-label="`Associar a advertência de ${record.student ?? 'aluno'} a registos anteriores`"
+                            :aria-label="`Associar a advertência de ${recordSubjectInSentence(record)} a registos anteriores`"
                             data-test="record-link-facts"
                             @click="openWarningLinking(record, $event)"
                         >
@@ -1648,7 +1648,7 @@ watch(
             v-if="warningLinking"
             :key="warningLinking.ulid"
             :warning-ulid="warningLinking.ulid"
-            :student-name="warningLinking.student"
+            :student-name="namesRevealed ? warningLinking.student : null"
             :return-focus="warningLinking.trigger"
             @close="warningLinking = null"
         />
