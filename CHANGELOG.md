@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.7] — 2026-12-25
+
+> **Lote: leveza (2.ª leva), Ensino Superior, período pela data e correções (#460, #462, #463, #464, #465, #466, #467,
+> #470, #471, #472, #473, #474, #475).** Medidas aprovadas com revisão independente. Sem migrações. Integrado na main;
+> não publicado.
+
+### Adicionado
+- **Painel: bloco «A seguir»** (próxima aula, tarefa seguinte, primeiros passos; uma só ação principal; os três
+  cartões mantêm-se) (#471).
+- **Ensino Superior:** ajuda própria na Central de Ajuda (#467) e «Configurações › Níveis de ensino» (#470).
+- **«Pontos fortes»** com a contagem dos registos de progresso do período, sem descrições nem nomes (#475).
+
+### Alterado
+- **Período pela data** (bc-10): a autoavaliação abre no período que contém hoje; o novo elemento de avaliação só
+  pré-seleciona o período quando um único contém a data e avisa nos restantes casos; nada muda num elemento gravado
+  (#474).
+- **Leveza:** mínimo de 12 px no menu, no Painel, nos resultados e nas pautas, com o tamanho de papel preservado
+  (#463, #466); ficha da turma com atalhos agrupados e uma ação principal (#472); ano letivo com formulário
+  progressivo e alvos de toque de 44 px (#473); o resto das Aulas na 3.ª pessoa (#460).
+
+### Corrigido
+- Uma questão sem cotação deixa de fazer falhar a grelha impressa, o Quadro Síntese e o seu XLSX, e a síntese do ano
+  nos momentos formais; a cotação de uma questão com pontos lançados já não pode ser apagada (#464).
+- Os alertas e os «Pontos fortes» passam a contar o último dia do período por inteiro (#475).
+
+### Interno
+- Ações do GitHub atualizadas (setup-php 2.41.0, setup-node 7.2.0), em substituição da #73 (#462).
+- ADR-0021: identidade global única e cinco relações independentes (#465).
+
 ## [0.334.6] — 2026-12-25
 
 > **Grelhas (Fase 1) e motor de cálculo 1.2 (#420, #400, #413, #401, #403, #409, #399, #405, #408, #410, #411, #427,
