@@ -32,6 +32,9 @@ class RecordPhaseOneDataTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Passo B (a Fase 1 ligada): o que estes testes provam é o comportamento com a chave ligada;
+        // RecordPhaseOneGateTest prova o passo A.
+        config(['lapis.records_phase_one_enabled' => true]);
         $this->bootFollowupFixtures();
     }
 

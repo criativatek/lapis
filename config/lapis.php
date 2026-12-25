@@ -662,6 +662,27 @@ return [
     'lesson_not_held_enabled' => (bool) env('LAPIS_LESSON_NOT_HELD_ENABLED', false),
 
     /*
+    |--------------------------------------------------------------------------
+    | Registos — Fase 1 (esquema 57): oferecer os valores novos
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (plano do esquema 57, §4.2 e §5: publicação em dois
+    | passos). A migração e o código que LÊ e APRESENTA os valores novos — os três
+    | tipos (observação comportamental, empenho, equipamento indisponível), o TPC
+    | «não aplicável», as frases rápidas, os materiais, o motivo e a advertência
+    | (G2) associada aos factos — entram com a chave desligada (passo A). Desligada,
+    | nada disto se oferece nem se aceita numa escrita (também no servidor), por
+    | isso nenhum registo novo fica com um valor que o código anterior não sabe
+    | ler, e reverter o código para antes da Fase 1 continua seguro. O que já foi
+    | gravado lê-se sempre e mantém-se ao corrigir outra coisa; retirar um facto de
+    | uma advertência continua possível. Ligá-la é o passo B: decisão do
+    | responsável. O restauro de cópias não depende desta chave.
+    |
+    */
+
+    'records_phase_one_enabled' => (bool) env('LAPIS_RECORDS_PHASE_ONE_ENABLED', false),
+
+    /*
     | «Greve do professor»: declaração VOLUNTÁRIA e INDIVIDUAL da adesão do próprio
     | numa aula não realizada por greve (`outcome_teacher_situation = adhered`).
     | Desligado por defeito até a Política de Privacidade e o Acordo o descreverem

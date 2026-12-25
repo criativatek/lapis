@@ -66,7 +66,7 @@ type CatalogueMaterial = RecordMaterial & { custom: boolean };
 type QuickPhraseGroup = { key: string; label: string | null; phrases: { key: string; text: string }[] };
 
 /** `description_optional`: o tipo já diz o que aconteceu (Q2) — escrever é só para acrescentar. */
-type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean; warning_eligible?: boolean };
+type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean; warning_eligible?: boolean; offered?: boolean };
 
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
@@ -82,6 +82,11 @@ const props = defineProps<{
     materials?: CatalogueMaterial[];
     quickPhrases?: Record<string, QuickPhraseGroup[]>;
     unavailabilityReasons?: { value: string; label: string }[];
+    /**
+     * Fase 1 (esquema 57), passo B: oferecer os valores novos. Desligada (passo A), o que já está
+     * gravado lê-se e corrige-se, mas nada de novo se oferece — o servidor recusa o mesmo.
+     */
+    phaseOneEnabled?: boolean;
     /** The latest records of the class — the consultation (/records) searches the rest. */
     records: EvidenceRecordRow[];
     /** A record opened from the consultation («Abrir»), loaded into the form. */
@@ -159,10 +164,14 @@ function metaFor(kind: string): KindMeta {
 // Groups the flat `kinds` list by group_label, preserving arrival order
 // (the backend already sends them in EvidenceKind::cases() order) — feeds
 // the <optgroup> in both the type selector and the type filter.
+// Fase 1, passo A: só se oferecem os tipos que o servidor diz (`offered`); o tipo do registo
+// aberto para corrigir aparece sempre.
+const phaseOne = computed(() => props.phaseOneEnabled === true);
+
 const kindGroups = computed(() => {
     const groups: { label: string; kinds: Kind[] }[] = [];
 
-    for (const kind of props.kinds) {
+    for (const kind of props.kinds.filter((candidate) => candidate.offered !== false || candidate.value === form.kind)) {
         let group = groups.find((candidate) => candidate.label === kind.group_label);
 
         if (!group) {
@@ -288,8 +297,18 @@ const PHRASES_VISIBLE_PER_GROUP = 4;
 /** O servidor aceita no máximo dez (o texto composto cabe sempre nos 1000 carateres). */
 const MAX_QUICK_PHRASES = 10;
 
-const phraseGroups = computed<QuickPhraseGroup[]>(() => props.quickPhrases?.[form.kind] ?? []);
+// Passo A: só as frases que o registo já tem (para se poderem retirar), nunca uma nova.
+const phraseGroups = computed<QuickPhraseGroup[]>(() =>
+    (props.quickPhrases?.[form.kind] ?? [])
+        .map((group) => (phaseOne.value ? group : { ...group, phrases: group.phrases.filter((phrase) => form.quick_phrases.includes(phrase.key)) }))
+        .filter((group) => group.phrases.length > 0),
+);
 const hasQuickPhrases = computed(() => phraseGroups.value.length > 0);
+
+// Passo A: «Não aplicável» só num TPC que já o era.
+const homeworkStatuses = computed(() =>
+    HOMEWORK_STATUSES.filter((status) => status.value !== 'not_applicable' || phaseOne.value || form.homework_status === 'not_applicable'),
+);
 
 const phraseTexts = computed(() => {
     const texts = new Map<string, string>();
@@ -373,7 +392,10 @@ function restorePhrases(): void {
 // ------------------------------------------------------- Fase 1: materiais
 
 const materialOptions = computed<RecordMaterial[]>(() => {
-    const options: RecordMaterial[] = (props.materials ?? []).map((material) => ({ key: material.key, label: material.label }));
+    // Passo A: só os materiais que o registo já tem, nunca um novo.
+    const options: RecordMaterial[] = (props.materials ?? [])
+        .filter((material) => phaseOne.value || form.materials.includes(material.key))
+        .map((material) => ({ key: material.key, label: material.label }));
 
     // Um registo antigo pode ter um material que entretanto se ocultou: continua visível para se corrigir.
     for (const key of form.materials) {
@@ -420,7 +442,9 @@ const warningKindEligible = computed(() => {
     return form.kind !== 'homework' || (form.homework_status !== null && (props.warningHomeworkStatuses ?? []).includes(form.homework_status));
 });
 
-const warningOffered = computed(() => editingUlid.value === null && !isHomeworkGrid.value && (warningKindEligible.value || isEquipmentUnavailable.value));
+const warningOffered = computed(
+    () => phaseOne.value && editingUlid.value === null && !isHomeworkGrid.value && (warningKindEligible.value || isEquipmentUnavailable.value),
+);
 
 const warningDisabledReason = computed<string | null>(() => {
     if (isEquipmentUnavailable.value) {
@@ -1011,6 +1035,7 @@ watch(
                 ref="homeworkGrid"
                 :class-ulid="schoolClass.ulid"
                 :occurred-at="form.occurred_at"
+                :allow-not-applicable="phaseOne"
                 @saved="refreshRecords"
             />
 
@@ -1018,7 +1043,7 @@ watch(
                 <span class="mb-1 block text-xs text-muted-foreground">Situação</span>
                 <select v-model="form.homework_status" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
                     <option :value="null" disabled>Escolher…</option>
-                    <option v-for="status in HOMEWORK_STATUSES" :key="status.value" :value="status.value">{{ status.label }}</option>
+                    <option v-for="status in homeworkStatuses" :key="status.value" :value="status.value">{{ status.label }}</option>
                 </select>
                 <p class="mt-1 text-xs text-muted-foreground">Indique apenas o grau de realização do trabalho solicitado.</p>
                 <p v-if="form.errors.homework_status" class="mt-1 text-xs text-red-600">{{ form.errors.homework_status }}</p>
@@ -1489,7 +1514,7 @@ watch(
                         </template>
                         <p v-else class="text-sm" data-test="record-warning-standalone">Advertência sem registos associados</p>
                         <button
-                            v-if="canWriteRecords && record.enrollment_id !== null"
+                            v-if="canWriteRecords && phaseOne && record.enrollment_id !== null"
                             type="button"
                             class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
                             :aria-label="`Associar a advertência de ${record.student ?? 'aluno'} a registos anteriores`"

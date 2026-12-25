@@ -107,6 +107,8 @@ function mountShow(overrides: Record<string, unknown> = {}) {
             activeEnrollmentIds: [1],
             domains: [],
             kinds: KINDS,
+            // Passo B: a Fase 1 ligada (o passo A prova-se em Show.phaseOneGate.test.ts).
+            phaseOneEnabled: true,
             severities: [],
             materials: MATERIALS,
             quickPhrases: QUICK_PHRASES,

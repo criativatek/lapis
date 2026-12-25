@@ -88,8 +88,13 @@ const props = withDefaults(
         occurredAt: string;
         /** Archived class, or no right to write: the grid can be read, not changed. */
         readOnly?: boolean;
+        /**
+         * Fase 1 (esquema 57), passo B. Desligada (passo A), «Não aplicável» só aparece num TPC
+         * que já o era — o servidor recusa o mesmo.
+         */
+        allowNotApplicable?: boolean;
     }>(),
-    { readOnly: false },
+    { readOnly: false, allowNotApplicable: true },
 );
 
 const emit = defineEmits<{
@@ -534,8 +539,13 @@ defineExpose({
 
 // --- Teclado: uma linha = um grupo de escolhas --------------------------------
 
+/** As escolhas desta linha: «Não aplicável» é a última, por isso as outras mantêm a posição e o atalho. */
+function statusesFor(row: GridRow): typeof STATUSES {
+    return props.allowNotApplicable || row.savedStatus === 'not_applicable' ? STATUSES : STATUSES.filter((status) => status.value !== 'not_applicable');
+}
+
 function optionIndex(row: GridRow): number {
-    const index = STATUSES.findIndex((status) => status.value === row.status);
+    const index = statusesFor(row).findIndex((status) => status.value === row.status);
 
     return index === -1 ? 0 : index;
 }
@@ -553,11 +563,12 @@ function onRowKeydown(event: KeyboardEvent, rowIndex: number): void {
         return;
     }
 
-    const shortcut = STATUSES.findIndex((status) => status.shortcut === event.key);
+    const options = statusesFor(row);
+    const shortcut = options.findIndex((status) => status.shortcut === event.key);
 
     if (shortcut !== -1) {
         event.preventDefault();
-        setStatus(row, STATUSES[shortcut].value);
+        setStatus(row, options[shortcut].value);
         focusOption(rowIndex, shortcut);
 
         return;
@@ -574,8 +585,8 @@ function onRowKeydown(event: KeyboardEvent, rowIndex: number): void {
         case 'ArrowLeft': {
             event.preventDefault();
             const step = event.key === 'ArrowRight' ? 1 : -1;
-            const next = row.status === null ? (step === 1 ? 0 : STATUSES.length - 1) : (optionIndex(row) + step + STATUSES.length) % STATUSES.length;
-            setStatus(row, STATUSES[next].value);
+            const next = row.status === null ? (step === 1 ? 0 : options.length - 1) : (optionIndex(row) + step + options.length) % options.length;
+            setStatus(row, options[next].value);
             focusOption(rowIndex, next);
             break;
         }
@@ -739,7 +750,7 @@ function statusLabelOf(row: GridRow): string {
                     <template v-if="row.editable && !readOnly">
                         <div class="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-[repeat(3,minmax(0,1fr))_4.5rem] lg:col-span-4 lg:gap-1" role="radiogroup" :aria-label="`Trabalho de casa — ${row.name}`" @keydown="onRowKeydown($event, rowIndex)">
                             <button
-                                v-for="(status, option) in STATUSES"
+                                v-for="(status, option) in statusesFor(row)"
                                 :key="status.value"
                                 type="button"
                                 role="radio"
