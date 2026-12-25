@@ -165,6 +165,17 @@ class ProposalImpactPreview
     }
 
     /**
+     * A calculated outcome as the teacher reads it on a version's scale — the
+     * same text the profile migration and the reassociation show. Public for the
+     * impact of correcting an element's cotação (InstrumentChangeImpact), so
+     * the three previews never disagree on how a result is written.
+     */
+    public function readingText(?CalculationOutcome $outcome, AssessmentProfileVersion $version, ?Scale $scale): string
+    {
+        return $this->outcomeText($outcome, $version, $scale);
+    }
+
+    /**
      * The proposal the TARGET version produces, read on the target's scale.
      */
     protected function outcomeText(?CalculationOutcome $outcome, AssessmentProfileVersion $toVersion, ?Scale $toScale): string
