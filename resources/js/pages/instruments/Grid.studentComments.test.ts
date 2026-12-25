@@ -584,8 +584,8 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
             expect(inputOf().value).toBe('Apanhado a copiar na Q2');
             const notice = document.body.querySelector('[data-testid="student-comment-stale"]')!;
             expect(notice.getAttribute('role')).toBe('status');
-            expect(notice.textContent).toContain('Esta observação mudou depois do seu rascunho.');
-            expect(document.body.querySelector('[data-testid="student-comment-use-draft"]')!.textContent).toContain('Usar o meu rascunho');
+            expect(notice.textContent).toContain('A observação foi alterada depois deste rascunho.');
+            expect(document.body.querySelector('[data-testid="student-comment-use-draft"]')!.textContent).toContain('Usar o rascunho');
 
             // Guardar sem escolher envia o texto gravado, não o rascunho.
             document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
@@ -594,7 +594,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
             wrapper.unmount();
         });
 
-        it('«Usar o meu rascunho» aplica-o, baseado na versão atual', async () => {
+        it('«Usar o rascunho» aplica-o, baseado na versão atual', async () => {
             draftOn(1);
             const wrapper = build();
 

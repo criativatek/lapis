@@ -191,19 +191,23 @@ describe('instruments/Grid — menções indicativas e cores', () => {
         expect(text).not.toContain('Bom');
     });
 
-    it('vermelho abaixo de 49,5 % e verde acima da média da turma, nos subtotais e no total', () => {
+    it('negativo (abaixo de 49,5 %) em tom neutro com símbolo e texto, nunca vermelho; verde acima da média da turma', () => {
         const wrapper = build({ scaleBands }, [...scoresOfOne, ...scoresOfTwo]);
         const rows = wrapper.findAll('tbody tr');
 
         const first = rows[0].get('[data-testid="subtotal-mention"]');
         const second = rows[1].get('[data-testid="subtotal-mention"]');
         expect(first.classes()).toContain('text-green-700');
-        expect(second.classes()).toContain('text-red-700');
+        expect(second.classes()).not.toContain('text-red-700');
+        expect(second.classes()).toContain('text-foreground');
+        expect(second.text()).toContain('▼');
         expect(rows[1].get('[data-testid="subtotal-cell"]').text()).toContain('Inferior a 49,5 %');
         expect(rows[0].get('[data-testid="subtotal-cell"]').text()).toContain('Superior à média da turma');
 
         expect(rows[0].get('[data-testid="total-mention"]').classes()).toContain('text-green-700');
-        expect(rows[1].get('[data-testid="total-mention"]').classes()).toContain('text-red-700');
+        expect(rows[1].get('[data-testid="total-mention"]').classes()).not.toContain('text-red-700');
+        expect(rows[1].get('[data-testid="total-mention"]').text()).toContain('▼');
+        expect(rows[1].get('[data-testid="total-cell"]').html()).not.toMatch(/red-/);
     });
 
     it('um valor igual à média da turma não é verde', () => {
@@ -228,10 +232,34 @@ describe('instruments/Grid — menções indicativas e cores', () => {
         const wrapper = build({ official });
 
         const rows = wrapper.findAll('tbody tr');
-        expect(rows[0].get('[data-testid="official-global-value"]').classes()).toContain('text-red-700');
+        expect(rows[0].get('[data-testid="official-global-value"]').classes()).not.toContain('text-red-700');
+        expect(rows[0].get('[data-testid="official-global-value"]').text()).toContain('▼');
+        expect(rows[0].html()).not.toMatch(/(text|bg)-red-/);
         expect(rows[1].get('[data-testid="official-global-value"]').classes()).toContain('text-green-700');
         expect(rows[0].get('[data-testid="official-value-d1"]').classes()).toContain('text-green-700');
         expect(rows[1].get('[data-testid="official-value-d1"]').classes()).not.toContain('text-green-700');
         expect(rows[0].text()).toContain('Inferior a 49,5 %');
+    });
+    it('uma linha parcial não mostra «41/100»: diz os pontos obtidos e as questões por corrigir (singular e plural)', () => {
+        const all = scoresOfOne.filter((entry) => entry.instrument_item_id !== 116);
+        const wrapper = build({}, all);
+
+        const cell = wrapper.findAll('tbody tr')[0].get('[data-testid="total-cell"]');
+        expect(cell.get('[data-testid="total-partial"]').text()).toBe('62,5 pontos obtidos · 1 questão por corrigir');
+        expect(cell.text()).not.toContain('/100');
+
+        const two = build({}, scoresOfOne.filter((entry) => entry.instrument_item_id < 114));
+        expect(two.findAll('tbody tr')[0].get('[data-testid="total-partial"]').text()).toMatch(/pontos obtidos · 3 questões por corrigir$/);
+
+        const one = build({}, [score(1, 0, 1)]);
+        expect(one.findAll('tbody tr')[0].get('[data-testid="total-partial"]').text()).toBe('1 ponto obtido · 16 questões por corrigir');
+    });
+
+    it('com a linha completa o total fica como sempre (soma/cotação)', () => {
+        const wrapper = build({}, scoresOfOne);
+        const cell = wrapper.findAll('tbody tr')[0].get('[data-testid="total-cell"]');
+
+        expect(cell.find('[data-testid="total-partial"]').exists()).toBe(false);
+        expect(cell.text().replace(/\s+/g, '').startsWith('82/100')).toBe(true);
     });
 });

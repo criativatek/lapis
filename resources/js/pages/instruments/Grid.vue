@@ -1076,8 +1076,23 @@ function officialTone(cell: OfficialCell | null | undefined, key: string): Resul
     return resultTone(cell?.exact != null ? Number(cell.exact) : null, officialMeans.value[key] ?? null);
 }
 
+/**
+ * D6 — o vermelho nunca classifica um aluno. `resultToneClasses` (partilhado com outras páginas) pinta o
+ * «negativo» de vermelho; na grelha o negativo fica em tom neutro e é dito por símbolo (▼) + texto
+ * («Inferior a 49,5 %», no `title` e em `sr-only`). O vermelho fica para erros de validação e ações destrutivas.
+ */
+const gridToneClasses: Record<ResultTone, string> = {
+    negative: 'text-foreground',
+    above: resultToneClasses.above,
+};
+
 function toneClass(tone: ResultTone | null): string {
-    return tone === null ? '' : resultToneClasses[tone];
+    return tone === null ? '' : gridToneClasses[tone];
+}
+
+/** O símbolo visível que acompanha o tom «negativo»: o desempenho nunca é dito só pela cor. */
+function toneMark(tone: ResultTone | null): string {
+    return tone === 'negative' ? ' ▼' : '';
 }
 
 // ------------------------------------------------- classificação oficial
@@ -1120,7 +1135,10 @@ function officialToneClass(cell: OfficialCell): string {
         return qualitativeToneClasses.neutral;
     }
 
-    return qualitativeToneClasses[qualitativeToneFor(cell.band, props.scaleBands)];
+    const tone = qualitativeToneFor(cell.band, props.scaleBands);
+
+    // D6: a banda negativa não vai a vermelho na grelha; o rótulo da banda já a diz por texto.
+    return qualitativeToneClasses[tone === 'red' ? 'neutral' : tone];
 }
 
 /**
@@ -1130,6 +1148,23 @@ function officialToneClass(cell: OfficialCell): string {
  */
 function studentIsDirty(student: Student): boolean {
     return props.items.some((item) => dirty.has(cellKey(student.enrollment_id, item.id)));
+}
+
+/** Quantas perguntas do aluno ainda estão por corrigir (sem célula ou em «por avaliar»). */
+function pendingCountFor(student: Student): number {
+    return props.items.filter((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return current === undefined || current.state === 'pending';
+    }).length;
+}
+
+/** «41 pontos obtidos · 1 questão por corrigir» — um total parcial não se lê como classificação final. */
+function partialTotalText(student: Student): string {
+    const points = totalFor(student) ?? 0;
+    const pending = pendingCountFor(student);
+
+    return `${formatPoints(points)} ${points === 1 ? 'ponto obtido' : 'pontos obtidos'} · ${pending} ${pending === 1 ? 'questão por corrigir' : 'questões por corrigir'}`;
 }
 
 /** True while some cells are marked and others are still pending. */
@@ -1202,21 +1237,51 @@ const lastAutosavedLabel = computed(() => {
     return new Intl.DateTimeFormat('pt-PT', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(lastAutosavedAt.value);
 });
 
-/** O que a gravação automática está a fazer, dito ao lado do contador. */
-const autosaveStatus = computed(() => {
+/**
+ * O estado da gravação, dito ao lado do «Guardar» (D4). Cinco estados, inequívocos e
+ * mutuamente exclusivos — nunca dois ao mesmo tempo:
+ *  «A guardar…» · «Sem ligação.» · «Não foi possível guardar.» · «Alterações por guardar.» · «Guardado às HH:MM»
+ * Sem alterações e sem nenhuma gravação nesta sessão não há estado a dizer (o «Guardar» desativado
+ * diz o resto). O detalhe — o número de alterações, o motivo do erro — vai numa linha secundária
+ * (`autosaveDetail`), nunca colado ao estado.
+ */
+type SaveStatusKind = 'saving' | 'offline' | 'error' | 'dirty' | 'saved';
+
+const autosaveState = computed<{ kind: SaveStatusKind; label: string } | null>(() => {
     if (autosaveInFlight.value) {
-        return 'A guardar…';
+        return { kind: 'saving', label: 'A guardar…' };
+    }
+
+    if (!isOnline.value) {
+        return { kind: 'offline', label: 'Sem ligação.' };
     }
 
     if (saveError.value !== null) {
-        return `Não foi possível guardar: ${saveError.value}`;
+        return { kind: 'error', label: 'Não foi possível guardar.' };
     }
 
     if (dirtyCount.value > 0) {
-        return isOnline.value ? 'Guarda sozinho daqui a instantes.' : null;
+        return { kind: 'dirty', label: 'Alterações por guardar.' };
     }
 
-    return lastAutosavedLabel.value === null ? null : `Guardado automaticamente às ${lastAutosavedLabel.value}.`;
+    return lastAutosavedLabel.value === null ? null : { kind: 'saved', label: `Guardado às ${lastAutosavedLabel.value}` };
+});
+
+const autosaveStatus = computed(() => autosaveState.value?.label ?? null);
+
+/** Linha secundária: o motivo do erro, ou quantas alterações estão por guardar. */
+const autosaveDetail = computed<string | null>(() => {
+    const kind = autosaveState.value?.kind;
+
+    if (kind === 'error') {
+        return saveError.value;
+    }
+
+    if ((kind === 'dirty' || kind === 'offline') && dirtyCount.value > 0) {
+        return dirtyCount.value === 1 ? '1 alteração' : `${dirtyCount.value} alterações`;
+    }
+
+    return null;
 });
 
 /**
@@ -1344,9 +1409,8 @@ function submitCells(keys: string[], auto: boolean): void {
                 return;
             }
 
-            if (auto) {
-                lastAutosavedAt.value = new Date();
-            }
+            // «Guardado às HH:MM» vale para qualquer gravação com sucesso, automática ou pelo «Guardar» (D4).
+            lastAutosavedAt.value = new Date();
 
             const confirmed: string[] = [];
 
@@ -1874,7 +1938,7 @@ const completeBlockedReason = computed<string | null>(() => {
     // Saving first, because completeness is about what is persisted — a cell
     // resolved on screen but not yet sent genuinely does not count yet.
     if (dirtyCount.value > 0) {
-        return 'Guarde as alterações antes de concluir a correção.';
+        return 'As alterações têm de ser guardadas antes de concluir a correção.';
     }
 
     if (props.instrument.can_complete) {
@@ -1946,7 +2010,7 @@ const saveHint = computed(() => {
     }
 
     if (dirtyCount.value === 0) {
-        return 'Sem alterações por guardar.';
+        return 'Nada por guardar.';
     }
 
     return dirtyCount.value === 1 ? 'Guardar 1 alteração.' : `Guardar ${dirtyCount.value} alterações.`;
@@ -2107,25 +2171,29 @@ function revertCancellation(): void {
                             </Button>
                         </div>
                         <span class="max-w-64 truncate text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="undo-notice">{{ undoNotice }}</span>
-                        <span v-if="dirtyCount" class="text-sm text-amber-700">
-                            {{ dirtyCount }} alteraç{{ dirtyCount === 1 ? 'ão' : 'ões' }} por guardar
-                        </span>
-                        <!-- Said out loud rather than left to a grey button. The
-                             smoke read a disabled Guardar as a broken one. -->
-                        <span v-else-if="!hasOverMaxCell && !hasInvalidCell && lastAutosavedAt === null" class="text-sm text-muted-foreground">
-                            Sem alterações por guardar.
-                        </span>
-                        <!-- A gravação automática (0.195.0) diz o que está a fazer
-                             aqui, em texto, nunca em toast: uma pausa de três
-                             segundos não é uma notícia. -->
-                        <span
-                            v-if="autosaveStatus"
-                            class="text-sm"
-                            :class="saveError ? 'text-destructive' : 'text-muted-foreground'"
-                            role="status"
-                            data-testid="autosave-status"
-                        >
-                            {{ autosaveStatus }}
+                        <!-- Um só estado de cada vez (D4); o detalhe — nº de alterações ou motivo do
+                             erro — fica numa linha secundária, ligada ao estado por aria-describedby. -->
+                        <span class="flex flex-col leading-tight">
+                            <span
+                                v-if="autosaveStatus"
+                                class="text-sm"
+                                :class="autosaveState?.kind === 'error' ? 'text-destructive' : autosaveState?.kind === 'dirty' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'"
+                                role="status"
+                                aria-live="polite"
+                                :aria-describedby="autosaveDetail ? 'autosave-detail' : undefined"
+                                data-testid="autosave-status"
+                            >
+                                {{ autosaveStatus }}
+                            </span>
+                            <span
+                                v-if="autosaveStatus && autosaveDetail"
+                                id="autosave-detail"
+                                class="text-xs"
+                                :class="autosaveState?.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'"
+                                data-testid="autosave-detail"
+                            >
+                                {{ autosaveDetail }}
+                            </span>
                         </span>
                         <span v-if="hasOverMaxCell" class="text-sm text-destructive">
                             Há notas acima da cotação máxima
@@ -2240,7 +2308,7 @@ function revertCancellation(): void {
                 Por avaliar: <strong>{{ pendingNamesText }}</strong>.
             </p>
             <p v-if="pendingNamesText" class="mt-0.5 text-xs">
-                Registe uma classificação ou escolha um estado no seletor da linha.
+                Falta registar uma classificação ou escolher um estado no seletor da linha.
             </p>
         </div>
 
@@ -2516,7 +2584,7 @@ function revertCancellation(): void {
                                         :class="toneClass(subtotalTone(student, section))"
                                         :title="MENTION_TITLE"
                                         data-testid="subtotal-mention"
-                                    > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template></span>
+                                    > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template>{{ toneMark(subtotalTone(student, section)) }}</span>
                                     <span v-if="subtotalTone(student, section)" class="sr-only">{{ resultToneTitle[subtotalTone(student, section)!] }}</span>
                                 </span>
                             </template>
@@ -2547,7 +2615,7 @@ function revertCancellation(): void {
                                         isReadOnly || isRowLocked(student) ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
                                     ]"
                                     :aria-label="`Nota de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
+                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Valor inválido: só números, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
                                     @input="onPointsInput(student, item, ($event.target as HTMLInputElement).value)"
                                     @keydown="onKeydown($event, rowIndex, columnIndex, student, item)"
                                     @focus="onPointsFocus(student, item)"
@@ -2603,16 +2671,16 @@ function revertCancellation(): void {
                                 <span class="text-muted-foreground" title="Sem classificações registadas — não é zero.">—</span>
                             </template>
                             <template v-else>
-                                {{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span>
+                                <span v-if="isPartial(student)" class="text-xs font-normal" title="Ainda há questões por corrigir: não é o total final." data-testid="total-partial">{{ partialTotalText(student) }}</span>
+                                <template v-else>{{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span></template>
                                 <span
                                     v-if="totalPercentExact(student) !== null"
                                     class="text-xs font-normal"
                                     :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
-                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template></span>
+                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
-                                <span v-if="isPartial(student)" class="ml-1 text-xs font-normal text-amber-600" title="Ainda há questões por avaliar.">parcial</span>
                             </template>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha
@@ -2633,7 +2701,7 @@ function revertCancellation(): void {
                                                 :class="toneClass(officialTone(officialFor(student)!.domains[domain.key], domain.key))"
                                                 :title="officialTone(officialFor(student)!.domains[domain.key], domain.key) ? resultToneTitle[officialTone(officialFor(student)!.domains[domain.key], domain.key)!] : undefined"
                                                 :data-testid="`official-value-${domain.key}`"
-                                            >{{ officialCellDisplay(officialFor(student)!.domains[domain.key]!) }}</span>
+                                            >{{ officialCellDisplay(officialFor(student)!.domains[domain.key]!) }}{{ toneMark(officialTone(officialFor(student)!.domains[domain.key], domain.key)) }}</span>
                                             <span v-if="officialTone(officialFor(student)!.domains[domain.key], domain.key)" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.domains[domain.key], domain.key)!] }}</span>
                                         </span>
                                         <Badge
@@ -2663,7 +2731,7 @@ function revertCancellation(): void {
                                     </span>
                                     <template v-if="officialFor(student)">
                                         <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
-                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}</span>
+                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}{{ toneMark(officialTone(officialFor(student)!.global, 'global')) }}</span>
                                             <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
                                         </template>
                                         <span v-else>{{ officialFor(student)!.status_label }}</span>
@@ -2722,8 +2790,8 @@ function revertCancellation(): void {
         <p class="flex items-start gap-2 text-xs text-muted-foreground">
             <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
             Uma célula vazia significa "por avaliar" — nunca zero. Para registar uma ausência ou
-            dispensa, use o seletor de estado ao lado da caixa. Um zero só é guardado se o
-            introduzir como classificação.
+            dispensa, usa-se o seletor de estado ao lado da caixa. Um zero só é guardado se for
+            introduzido como classificação.
         </p>
 
         <datalist v-if="contentSuggestions.length > 0" id="content-suggestions" data-testid="content-suggestions">

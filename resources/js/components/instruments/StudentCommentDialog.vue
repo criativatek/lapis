@@ -224,9 +224,9 @@ function save(value: string): void {
             />
             <div class="flex items-start justify-between gap-2 text-xs text-muted-foreground">
                 <p v-if="staleDraft !== null" role="status" data-testid="student-comment-stale">
-                    Esta observação mudou depois do seu rascunho.
+                    A observação foi alterada depois deste rascunho.
                     <button type="button" class="underline underline-offset-2 hover:text-foreground" data-testid="student-comment-use-draft" @click="useMyDraft">
-                        Usar o meu rascunho
+                        Usar o rascunho
                     </button>
                     ·
                     <button type="button" class="underline underline-offset-2 hover:text-foreground" data-testid="student-comment-discard-draft" @click="discardDraft">

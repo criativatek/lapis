@@ -309,13 +309,15 @@ describe('instruments/Grid — setas entre células', () => {
         // `press` abaixo não volta a disparar `focus` num elemento que já o tem — como num browser.
         (box(wrapper, 0, 0).element as HTMLInputElement).focus();
         await type(wrapper, 0, 0, '3,5');
-        expect(wrapper.text()).toContain('1 alteração por guardar');
+        expect(wrapper.get('[data-testid="autosave-status"]').text()).toBe('Alterações por guardar.');
+        expect(wrapper.get('[data-testid="autosave-detail"]').text()).toBe('1 alteração');
         await type(wrapper, 0, 0, '3,5,1');
         await press(wrapper, 0, 0, 'Escape');
 
         expect(value(wrapper, 0, 0)).toBe('7,5');
         expect(box(wrapper, 0, 0).attributes('aria-invalid')).toBeUndefined();
-        expect(wrapper.text()).toContain('Sem alterações por guardar');
+        expect(wrapper.find('[data-testid="autosave-status"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Alterações por guardar');
     });
 
     it('com texto inválido nem as setas nem o Enter saem da célula', async () => {
