@@ -1,6 +1,16 @@
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import type { FlashToast } from '@/types/ui';
+import type { FlashToast, FlashToastAction } from '@/types/ui';
+
+function follow(action: FlashToastAction): void {
+    if (action.method === 'post') {
+        router.post(action.href, (action.data ?? {}) as never, { preserveScroll: true });
+
+        return;
+    }
+
+    router.visit(action.href);
+}
 
 export function initializeFlashToast(): void {
     router.on('flash', (event) => {
@@ -11,6 +21,34 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        toast[data.type](data.message, data.action ? { action: { label: data.action.label, onClick: () => router.visit(data.action!.href) } } : undefined);
+        if (!data.action && !data.secondaryAction && !data.persistent) {
+            toast[data.type](data.message, undefined);
+
+            return;
+        }
+
+        const options: Parameters<typeof toast.success>[1] = {};
+
+        if (data.action) {
+            const action = data.action;
+            options.action = { label: action.label, onClick: () => follow(action) };
+        }
+
+        if (data.secondaryAction) {
+            const secondary = data.secondaryAction;
+            options.cancel = { label: secondary.label, onClick: () => follow(secondary) };
+        }
+
+        // Com um «Desfazer», o aviso fica o tempo suficiente para se usar.
+        if (data.action?.method === 'post') {
+            options.duration = 8000;
+        }
+
+        if (data.persistent) {
+            options.duration = Infinity;
+            options.closeButton = true;
+        }
+
+        toast[data.type](data.message, options);
     });
 }

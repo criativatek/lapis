@@ -37,7 +37,7 @@ use Illuminate\Support\Carbon;
     'class_id', 'enrollment_id', 'academic_period_id', 'domain_id',
     'quick_rating_scale_level_id', 'occurred_at', 'kind', 'disciplinary_severity',
     'homework_status', 'participation_level', 'activity_evaluation', 'activity_include_in_report',
-    'description', 'created_by',
+    'description', 'created_by', 'submission_key', 'submission_slot',
 ])]
 class EvidenceRecord extends Model
 {
@@ -186,17 +186,19 @@ class EvidenceRecord extends Model
     }
 
     /**
-     * Which records a future report-preparation screen could pre-select
-     * without the teacher's say-so (§12): today that is exactly Activity
-     * records explicitly flagged "Incluir no relatório = Sim" — never
-     * Contact/Note/Support, however their fields happen to be set, and never
-     * an Activity left at "Não" or unset.
+     * O QUE PODE ENTRAR NUM RELATÓRIO — a regra única de todas as fontes (totais, tipos,
+     * sentidos, cronologia e texto). Só uma ATIVIDADE pode ser excluída («Excluir dos
+     * relatórios»), e só com um `false` explícito: sem escolha, é incluída (Q9). Nos outros
+     * tipos o campo não significa nada — um restauro antigo gravou `false` em todos.
      *
      * @param  Builder<EvidenceRecord>  $query
      * @return Builder<EvidenceRecord>
      */
-    public function scopeAutoSelectableForReport(Builder $query): Builder
+    public function scopeReportable(Builder $query): Builder
     {
-        return $query->where('kind', EvidenceKind::Activity->value)->where('activity_include_in_report', true);
+        return $query->where(fn (Builder $reportable) => $reportable
+            ->where('kind', '!=', EvidenceKind::Activity->value)
+            ->orWhereNull('activity_include_in_report')
+            ->orWhere('activity_include_in_report', true));
     }
 }

@@ -196,7 +196,9 @@ class StudentReportSource extends ClassReportSource
         $window = $this->momentWindow($report);
         $outsidePeriods = null;
 
+        // #415: só o que o professor não excluiu dos relatórios; #407: pelo período da ocorrência.
         $query = EvidenceRecord::query()
+            ->reportable()
             ->forClass($class->id)
             ->where('enrollment_id', $report->enrollment_id);
 

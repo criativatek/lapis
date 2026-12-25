@@ -11,6 +11,7 @@ vi.mock('@inertiajs/vue3', () => ({
             listener = callback;
         }),
         visit: vi.fn(),
+        post: vi.fn(),
     },
 }));
 
@@ -40,5 +41,28 @@ describe('flashToast', () => {
 
         options.action.onClick();
         expect(router.visit).toHaveBeenCalledWith('/subjects');
+    });
+
+    it('«Desfazer» é um POST com os registos, e o aviso fica mais tempo', () => {
+        flash({
+            type: 'success',
+            message: 'Registo guardado.',
+            action: { label: 'Desfazer', href: '/classes/X/records/desfazer', method: 'post', data: { records: ['A'] } },
+            secondaryAction: { label: 'Consultar', href: '/records?class=X' },
+        });
+
+        const options = vi.mocked(toast.success).mock.calls[0][1] as {
+            action: { label: string; onClick: () => void };
+            cancel: { label: string; onClick: () => void };
+            duration: number;
+        };
+
+        expect(options.duration).toBe(8000);
+        options.action.onClick();
+        expect(router.post).toHaveBeenCalledWith('/classes/X/records/desfazer', { records: ['A'] }, { preserveScroll: true });
+
+        expect(options.cancel.label).toBe('Consultar');
+        options.cancel.onClick();
+        expect(router.visit).toHaveBeenCalledWith('/records?class=X');
     });
 });

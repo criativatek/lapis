@@ -90,7 +90,7 @@ class RecordsReportSource implements ReportSource
      */
     protected function query(Report $report, bool $withPeriod = true): Builder
     {
-        $query = EvidenceRecord::query();
+        $query = EvidenceRecord::query()->reportable();
 
         if ($report->class_id !== null) {
             $query->where('class_id', $report->class_id);
