@@ -326,3 +326,155 @@
     text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
     text-underline-offset: 3px;
 }
+
+/* ═════════════════════════ D · Síntese ═════════════════════════
+ * Estrutura de C; UMA ação cheia por ecrã, em azul-tinta; as ações
+ * secundárias em aguada com contorno visível (>= 3:1); âmbar nos chips de
+ * contexto (DESIGN.md) e não nos rótulos da navegação.
+ */
+:root[data-design='d']:not(.dark) {
+    --background: hsl(40 20% 99%);
+    --foreground: hsl(222 24% 12%);
+    --primary: hsl(222 50% 34%);
+    --ring: hsl(221 72% 50%);
+    --border: hsl(40 8% 89%);
+    --input: hsl(40 6% 80%);
+    --muted: hsl(40 10% 96%);
+    --muted-foreground: hsl(220 6% 40%);
+    --secondary: hsl(40 8% 94%);
+    --accent: hsl(40 10% 94%);
+    --accent-foreground: hsl(222 30% 14%);
+    --action: hsl(222 50% 34%);
+    --action-foreground: hsl(0 0% 100%);
+    --action-hover: hsl(222 54% 27%);
+    --action-active: hsl(222 56% 22%);
+    --action-border: hsl(222 50% 34%);
+    --action-shadow: none;
+    --tonal: hsl(222 60% 96%);
+    --tonal-foreground: hsl(224 58% 28%);
+    --tonal-hover: hsl(222 60% 92%);
+    --tonal-border: hsl(222 32% 57%);
+    --selected: hsl(40 10% 91%);
+    --selected-foreground: hsl(222 40% 10%);
+    --selected-border: hsl(40 6% 74%);
+    --quiet-hover: hsl(40 10% 95%);
+    --danger: hsl(0 0% 100%);
+    --danger-foreground: hsl(4 70% 40%);
+    --danger-border: hsl(4 55% 52%);
+    --field: hsl(0 0% 100%);
+    --thead: hsl(40 20% 99%);
+    --chip: hsl(38 92% 95%);
+    --chip-border: hsl(38 60% 74%);
+    --chip-foreground: hsl(219 45% 19%);
+    --sidebar-background: hsl(40 14% 96%);
+    --sidebar-foreground: hsl(222 14% 32%);
+    --sidebar-primary: hsl(222 48% 22%);
+    --sidebar-primary-foreground: hsl(0 0% 100%);
+    --sidebar-accent: hsl(40 12% 91%);
+    --sidebar-accent-foreground: hsl(222 35% 13%);
+    --sidebar-border: hsl(40 10% 88%);
+    --sidebar-ring: hsl(221 72% 50%);
+}
+:root[data-design='d'].dark {
+    --primary: hsl(219 55% 74%);
+    --ring: hsl(219 80% 70%);
+    --accent: hsl(222 14% 17%);
+    --accent-foreground: hsl(214 25% 94%);
+    --action: hsl(219 55% 74%);
+    --action-foreground: hsl(222 45% 10%);
+    --action-hover: hsl(219 60% 80%);
+    --action-active: hsl(219 62% 84%);
+    --action-border: hsl(219 55% 74%);
+    --action-shadow: none;
+    --tonal: hsl(222 30% 17%);
+    --tonal-foreground: hsl(219 70% 87%);
+    --tonal-hover: hsl(222 32% 22%);
+    --tonal-border: hsl(220 26% 48%);
+    --selected: hsl(222 14% 21%);
+    --selected-foreground: hsl(214 25% 96%);
+    --selected-border: hsl(222 12% 36%);
+    --quiet-hover: hsl(222 14% 15%);
+    --danger: transparent;
+    --danger-foreground: hsl(4 85% 74%);
+    --danger-border: hsl(4 50% 52%);
+    --field: hsl(222 18% 10%);
+    --thead: hsl(222 20% 8%);
+    --chip: hsl(38 45% 15%);
+    --chip-border: hsl(38 45% 34%);
+    --chip-foreground: hsl(38 90% 80%);
+}
+:root[data-design='d'] {
+    --r-control: 6px;
+    --r-card: 8px;
+    --r-panel: 10px;
+    --r-large: 12px;
+    --weight-action: 500;
+    --weight-title: 600;
+    --card-shadow: none;
+    --overlay: rgb(16 20 30 / 0.34);
+}
+
+/*
+ * Secundárias: aguada com contorno que se vê, para as ações que CRIAM ou LEVAM
+ * a algum lado (ligações com forma de botão, variante `secondary`, contorno
+ * azul). Os gestos dentro do ecrã («Anular», «Subir», «Descer», reportar)
+ * ficam em contorno neutro: pintá-los todos fazia de «Anular elemento de
+ * avaliação» a coisa mais visível da grelha. Na implementação real isto é uma
+ * variante `tonal` escolhida por quem escreve o ecrã, não um seletor por tag.
+ */
+:root[data-design='d'] a[data-slot='button'][data-variant='outline'],
+:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher]),
+:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed) {
+    background-color: var(--tonal);
+    color: var(--tonal-foreground);
+    border: 1px solid var(--tonal-border);
+}
+:root[data-design='d'] a[data-slot='button'][data-variant='outline']:hover,
+:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher]):hover,
+:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed):hover {
+    background-color: var(--tonal-hover);
+    color: var(--tonal-foreground);
+}
+
+/* Primário: menor no computador; no telemóvel mantém os 44px */
+@media (min-width: 768px) {
+    :root[data-design='d'] :is([data-slot='button'], button, a).bg-primary.h-9 {
+        height: 2.125rem;
+        padding-inline: 0.875rem;
+    }
+}
+@media (max-width: 767px) {
+    :root[data-design='d'] :is([data-slot='button'], button, a).bg-primary {
+        min-height: 2.75rem;
+    }
+}
+
+/* Ligações: tinta; sublinhado ao passar e no foco */
+:root[data-design='d'] a.text-primary:not(.border):hover,
+:root[data-design='d'] a.text-primary:not(.border):focus-visible {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+/* Âmbar só onde o DESIGN.md o quer: chips de contexto e item activo */
+:root[data-design='d'] [data-context-bar] .bg-accent {
+    background-color: var(--chip);
+    border-color: var(--chip-border);
+    color: var(--chip-foreground);
+}
+:root[data-design='d'] [data-slot='sidebar'] [data-active='true']::before {
+    background-color: hsl(38 88% 55%);
+}
+
+/* Partilhado com C: superfícies neutras, hierarquia pela letra */
+:root[data-design='d'] .rounded-2xl.border[class*='-50/'],
+:root[data-design='d'] .card-soft[class*='-50/'] {
+    background-color: var(--card);
+    border-color: var(--border);
+}
+:root[data-design='d'] h2.text-xl { font-size: 1.5rem; letter-spacing: -0.025em; }
+:root[data-design='d'] thead th { font-weight: 500; color: var(--muted-foreground); font-size: 0.75rem; }
+:root[data-design='d'] [class*='tracking-[.08em]'] { text-transform: none; letter-spacing: 0; font-size: 0.8125rem; }
+:root[data-design='d'] [data-slot='sidebar'] [class*='brand-amber'] { color: var(--sidebar-foreground); opacity: 0.8; }
+:root[data-design='d']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'],
+:root[data-design='d']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'] > svg { color: var(--sidebar-foreground); }

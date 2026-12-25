@@ -33,8 +33,8 @@
             })();
         </script>
 
-        {{-- EXPERIMENTAL (não integrar): liga uma das três propostas visuais com
-             ?design=a|b|c ; ?design=off volta ao actual. Fica guardado no
+        {{-- EXPERIMENTAL (não integrar): liga uma das quatro propostas visuais com
+             ?design=a|b|c|d ; ?design=off volta ao actual. Fica guardado no
              localStorage deste navegador. Inexistente em produção. --}}
         @if (! app()->isProduction() && ! $publicPage)
             <script>
@@ -47,7 +47,7 @@
 
                     var design = window.localStorage.getItem('lapis:design');
 
-                    if (design === 'a' || design === 'b' || design === 'c') {
+                    if (['a', 'b', 'c', 'd'].indexOf(design) !== -1) {
                         document.documentElement.dataset.design = design;
                     }
                 })();
