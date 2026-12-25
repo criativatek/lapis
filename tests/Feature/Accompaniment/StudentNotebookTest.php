@@ -367,8 +367,15 @@ class StudentNotebookTest extends TestCase
         $this->assertSame(['Conquista', 'Estratégia útil', 'Autonomia'], array_column($options['kinds'], 'label'));
         $this->assertSame([$this->professional->name, 'Professora Titular Fictícia'], array_column($options['authors'], 'label'), 'O próprio vem primeiro, pelo nome (DT-16).');
         $this->assertSame(['Acompanhamento', '7.º A · Português', 'Geral'], array_column($options['contexts'], 'label'));
-        // O autor vai num código opaco, nunca no id do utilizador.
-        $this->assertDoesNotMatchRegularExpression('/^\d+$/', $options['authors'][0]['value']);
+        // O autor vai num código opaco, nunca no id do utilizador. O código é um HMAC
+        // truncado: pode, com algumas chaves, sair só com algarismos, por isso compara-se
+        // com os ids que existem em vez de recusar os algarismos.
+        $userIds = User::query()->pluck('id')->map(fn ($id): string => (string) $id)->all();
+
+        foreach ($options['authors'] as $author) {
+            $this->assertMatchesRegularExpression('/^[0-9a-f]{16}$/', $author['value']);
+            $this->assertNotContains($author['value'], $userIds);
+        }
 
         $this->assertSame(['EQUIPA-DA-EE'], array_column($page(['tipo' => 'useful_strategy'])['entries']['data'], 'body'));
         $this->assertEqualsCanonicalizing(['EQUIPA-DA-TITULAR', 'PROFESSORES-DA-TITULAR'], array_column($page(['autor' => $options['authors'][1]['value']])['entries']['data'], 'body'));
