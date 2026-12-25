@@ -1,16 +1,21 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import { defineComponent } from 'vue';
+import { defineComponent, nextTick, reactive } from 'vue';
 import Create from './Create.vue';
 
-const captured: { initial: Record<string, unknown> | null } = { initial: null };
+const captured: {
+    initial: Record<string, unknown> | null;
+    form: { periods: { sequence: number }[]; errors: Record<string, string> } | null;
+} = { initial: null, form: null };
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
     useForm: (data: Record<string, unknown>) => {
         captured.initial = JSON.parse(JSON.stringify(data));
 
-        return { ...data, errors: {}, processing: false, submit: vi.fn() };
+        captured.form = reactive({ ...data, errors: {}, processing: false, submit: vi.fn() }) as unknown as typeof captured.form;
+
+        return captured.form;
     },
 }));
 
@@ -55,5 +60,21 @@ describe('academic-years/Create — formulário progressivo', () => {
         expect(more[1]!.attributes('open')).toBeUndefined();
         expect(more[1]!.get('summary').text()).toBe('Tipo e ordem: Semestre, 2.º');
         expect(more[1]!.find('input#period-seq-1').exists()).toBe(true);
+    });
+
+    it('a ordem repetida (erro em «periods») abre o grupo, que de outro modo ficaria recolhido', async () => {
+        const wrapper = mount(Create, { props: { statuses, periodKinds: [{ value: 'semester', label: 'Semestre' }], suggestion } });
+
+        // Remover o primeiro de dois e acrescentar outro dá duas ordens «2».
+        await wrapper.get('button[aria-label="Remover período"]').trigger('click');
+        await wrapper.findAll('button').find((button) => button.text().includes('Adicionar período'))!.trigger('click');
+        expect(captured.form!.periods.map((period) => period.sequence)).toEqual([2, 2]);
+
+        captured.form!.errors.periods = 'Cada período deve ter uma ordem distinta.';
+        await nextTick();
+
+        for (const more of wrapper.findAll('[data-test="period-more"]')) {
+            expect(more.attributes('open')).toBeDefined();
+        }
     });
 });

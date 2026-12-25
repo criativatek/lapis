@@ -232,10 +232,11 @@ function submit(): void {
                     class="sm:col-span-4"
                     :message="periodError(index, field)"
                 />
-                <!-- Um erro no tipo ou na ordem abre o grupo: nunca fica escondido. -->
+                <!-- Um erro no tipo ou na ordem abre o grupo: nunca fica escondido. A ordem
+                     repetida chega na chave `periods`, por isso abre todos os grupos. -->
                 <details
                     class="sm:col-span-4"
-                    :open="Boolean(periodError(index, 'kind') || periodError(index, 'sequence')) || undefined"
+                    :open="Boolean(form.errors.periods || periodError(index, 'kind') || periodError(index, 'sequence')) || undefined"
                     data-test="period-more"
                 >
                     <summary class="cursor-pointer py-3 text-sm text-muted-foreground sm:py-2">
