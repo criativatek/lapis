@@ -185,6 +185,32 @@ export type ItemAnalysisAggregate = {
     other: number;
 };
 
+/** «Respostas no Plickers»: só agregados do ficheiro importado, sem nomes. */
+export type PlickersOption = {
+    letter: string;
+    count: number;
+    percent: string | null;
+    is_correct: boolean;
+};
+
+export type PlickersQuestion = {
+    code: string;
+    has_answer_key: boolean;
+    correct: string | null;
+    total: number;
+    options: PlickersOption[];
+    unanswered: number;
+    unanswered_percent: string | null;
+};
+
+export type PlickersDistribution = {
+    imported_on: string | null;
+    in_file: number;
+    not_in_file: number;
+    notes: string[];
+    questions: PlickersQuestion[];
+};
+
 export type ItemAnalysis = {
     covered: number;
     caution: string | null;
@@ -198,6 +224,7 @@ export type ItemAnalysis = {
     contents: ItemAnalysisAggregate[];
     /** DR-7: limiares por decidir pelo responsável — vazio de propósito. */
     signals: unknown[];
+    plickers?: PlickersDistribution;
 };
 
 export type ResultsAnalysisProps = {
