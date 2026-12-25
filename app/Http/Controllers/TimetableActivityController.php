@@ -240,7 +240,7 @@ class TimetableActivityController extends Controller implements HasMiddleware
 
     private function skippedNotice(int $skipped): string
     {
-        return sprintf('Participantes que já não podes apoiar não foram levados para a atividade nova (%d). Podes acrescentar outros no formulário.', $skipped);
+        return sprintf('Participantes que já não pode apoiar não foram levados para a atividade nova (%d). Pode acrescentar outros no formulário.', $skipped);
     }
 
     private function versionedNotice(TimetableActivity $activity, string $from, int $skipped): string

@@ -80,8 +80,8 @@ class AcademicCalendarExceptionRequest extends FormRequest
     public static function reconcileMessages(): array
     {
         return [
-            'plan_token.required_if_accepted' => __('Pede primeiro a pré-visualização e confirma o que ela mostra.'),
-            'plan_token.size' => __('A pré-visualização é inválida. Pede-a de novo.'),
+            'plan_token.required_if_accepted' => __('Peça primeiro a pré-visualização e confirme o que ela mostra.'),
+            'plan_token.size' => __('A pré-visualização é inválida. Peça-a de novo.'),
         ];
     }
 

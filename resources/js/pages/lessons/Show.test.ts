@@ -1067,7 +1067,7 @@ describe('lessons/Show — gravação confirmada e falhas (0.158.1)', () => {
         await nextTick();
 
         expect(wrapper.get('[data-testid="summary-save-failure"]').text()).toContain(message);
-        expect(wrapper.text()).toContain('O teu texto continua aqui');
+        expect(wrapper.text()).toContain('O seu texto continua aqui');
         expect(wrapper.text()).not.toContain('Sumário guardado.');
         expect(summaryForm().content).toBe('O meu texto por gravar.');
         expect(window.sessionStorage.getItem('lapis.lessons.confirmedSummaries')).toBeNull();

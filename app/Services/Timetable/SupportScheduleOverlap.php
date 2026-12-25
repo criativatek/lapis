@@ -64,7 +64,7 @@ final class SupportScheduleOverlap
         );
 
         return sprintf(
-            '«%s» foi guardado, e coincide com uma aula tua: %s. Fica como está — um apoio em contexto de sala pode ocorrer durante a aula.',
+            '«%s» foi guardado, e coincide com uma aula sua: %s. Fica como está — um apoio em contexto de sala pode ocorrer durante a aula.',
             $title,
             implode('; ', $parts),
         );
