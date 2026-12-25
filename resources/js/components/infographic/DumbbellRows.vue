@@ -50,7 +50,7 @@ function width(row: Dumbbell): number {
 
 <template>
     <div>
-        <div class="mb-2 flex items-baseline justify-between text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div class="mb-2 flex items-baseline justify-between text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             <span>{{ fromLabel }}</span>
             <span>{{ toLabel }}</span>
         </div>
@@ -69,7 +69,7 @@ function width(row: Dumbbell): number {
                 >
                     <span class="flex min-w-0 items-center gap-1.5">
                         <span class="size-2 shrink-0 rounded-full" :style="{ backgroundColor: row.colour }"></span>
-                        <span class="truncate text-[11px] font-medium">{{ row.label }}</span>
+                        <span class="truncate text-xs font-medium">{{ row.label }}</span>
                     </span>
 
                     <!-- The track is the scale; the bar between the two dots is
@@ -95,16 +95,16 @@ function width(row: Dumbbell): number {
                     </span>
 
                     <span class="flex shrink-0 items-baseline gap-2 tabular-nums">
-                        <span class="text-[11px] text-muted-foreground">{{ pct(row.from === null ? null : String(row.from)) }}</span>
+                        <span class="text-xs text-muted-foreground">{{ pct(row.from === null ? null : String(row.from)) }}</span>
                         <span aria-hidden="true" class="text-muted-foreground/40">→</span>
                         <span class="text-xs font-semibold">{{ pct(row.to === null ? null : String(row.to)) }}</span>
                         <span
                             v-if="change(row) !== null"
-                            class="w-16 text-right text-[11px] font-medium"
+                            class="w-16 text-right text-xs font-medium"
                             :class="change(row)! > 0 ? 'text-emerald-700 dark:text-emerald-400'
                                 : change(row)! < 0 ? 'text-rose-700 dark:text-rose-400' : 'text-muted-foreground'"
                         >{{ formatPoints(change(row)) }}</span>
-                        <span v-else class="w-16 text-right text-[10px] text-muted-foreground">sem comparação</span>
+                        <span v-else class="w-16 text-right text-xs text-muted-foreground">sem comparação</span>
                     </span>
                 </button>
             </li>

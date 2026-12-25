@@ -436,7 +436,7 @@ const compactLegend = computed(() => {
                         <span class="block">atribuído</span>
                     </th>
                 </tr>
-                <tr class="sticky z-20 bg-muted text-left text-[11px] text-muted-foreground" style="top: 2.25rem">
+                <tr class="sticky z-20 bg-muted text-left text-xs print:text-[11px] text-muted-foreground" style="top: 2.25rem">
                     <template v-if="showDomainDetail">
                         <template v-for="domain in domains" :key="`sub-${domain.domain_id}`">
                             <th v-if="showQuantitative" class="border-b border-l border-border px-2 py-1 text-center font-normal" :style="domainCellStyle(domain.color)">
@@ -492,11 +492,11 @@ const compactLegend = computed(() => {
                                 <template v-if="showElements && studentDomain(student, domain.domain_id)?.elements !== undefined">
                                     <p
                                         v-if="studentDomain(student, domain.domain_id)!.elements!.length === 0"
-                                        class="sheet-elements mt-1 text-left text-[11px] italic text-muted-foreground"
+                                        class="sheet-elements mt-1 text-left text-xs print:text-[11px] italic text-muted-foreground"
                                     >
                                         Sem elementos
                                     </p>
-                                    <ul v-else class="sheet-elements mt-1 space-y-0.5 text-left text-[11px] leading-tight" data-test="domain-elements">
+                                    <ul v-else class="sheet-elements mt-1 space-y-0.5 text-left text-xs print:text-[11px] leading-tight" data-test="domain-elements">
                                         <li
                                             v-for="element in studentDomain(student, domain.domain_id)!.elements!"
                                             :key="element.instrument_id"
@@ -575,7 +575,7 @@ const compactLegend = computed(() => {
                                      alguma coisa, que por desenho é raro. -->
                                 <sup
                                     v-if="domainCell(student, domain.domain_id).origin === 'decided'"
-                                    class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                    class="ml-0.5 rounded bg-muted px-1 text-xs print:text-[10px] font-normal whitespace-nowrap text-muted-foreground"
                                     :title="domainCell(student, domain.domain_id).description"
                                     :aria-label="domainCell(student, domain.domain_id).description"
                                 >prof.</sup>
@@ -591,7 +591,7 @@ const compactLegend = computed(() => {
                                     tag="sup"
                                     prefix="A"
                                     compact
-                                    class="ml-0.5 rounded bg-background/70 px-1 text-[10px] font-normal text-muted-foreground"
+                                    class="ml-0.5 rounded bg-background/70 px-1 text-xs print:text-[10px] font-normal text-muted-foreground"
                                 />
                                 <CoverageWarning
                                     v-if="showWarnings && !showQuantitative && studentDomain(student, domain.domain_id)?.has_coverage_warning"

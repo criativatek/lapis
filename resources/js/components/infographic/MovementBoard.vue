@@ -184,7 +184,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
              baseline answer that in one look, which three separate numerals
              cannot. The numeral is still at the end of every bar, so nothing
              has to be measured by eye. -->
-        <p class="mb-3 text-[11px] text-muted-foreground">
+        <p class="mb-3 text-xs text-muted-foreground">
             Sobre {{ students(comparable) }} {{ movementCaption }}.
         </p>
 
@@ -222,18 +222,18 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
                         </span>
 
                         <span class="w-6 shrink-0 text-right text-base font-semibold tabular-nums">{{ movement.count }}</span>
-                        <span class="w-12 shrink-0 text-right text-[11px] tabular-nums text-muted-foreground">{{ movement.share }}</span>
+                        <span class="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ movement.share }}</span>
                     </component>
             </li>
         </ul>
 
         <!-- ------------------------------- a evolução do que foi atribuído -->
         <div class="mt-5 mb-3 flex items-center gap-3">
-            <h3 class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <h3 class="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 {{ crossingTitle }}
             </h3>
             <span aria-hidden="true" class="h-px flex-1 bg-border/70"></span>
-            <span class="text-[10px] tabular-nums text-muted-foreground">
+            <span class="text-xs tabular-nums text-muted-foreground">
                 {{ crossingComparable }} com classificação atribuída nos dois momentos
             </span>
         </div>
@@ -282,7 +282,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
 
                 <span class="relative mt-1.5 block text-sm font-medium leading-snug">{{ crossing.label }}</span>
 
-                <span class="relative mt-0.5 block text-[11px] tabular-nums text-muted-foreground">
+                <span class="relative mt-0.5 block text-xs tabular-nums text-muted-foreground">
                     <template v-if="crossing.count > 0">{{ crossing.share }} de quem tem classificação nos dois momentos</template>
                     <template v-else>Nenhum aluno fez este percurso</template>
                 </span>
@@ -324,7 +324,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
              line. The register above is about calculated results and this one
              is about the grades the teacher wrote, and a reader must never have
              to guess which of the two a number came from (§1.12). -->
-        <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+        <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
             {{ crossingCaption }}
             <template v-if="noComparison > 0">
                 {{ students(noComparison) }} sem classificação atribuída nos dois momentos ficam fora

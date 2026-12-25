@@ -305,12 +305,12 @@ const continuousUnitsSentence = computed(() => {
                             </button>
                             <!-- Uma intercalar guardada só pela exportação para
                                  o Inovar lê-se do mesmo modo, mas diz de onde veio. -->
-                            <span v-if="!moment.is_formal && moment.snapshot?.origin === 'inovar_export'" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-origin">
+                            <span v-if="!moment.is_formal && moment.snapshot?.origin === 'inovar_export'" class="block text-xs print:text-[10px] font-normal text-muted-foreground" data-testid="moment-origin">
                                 guardada com a exportação para o Inovar
                             </span>
                             <!-- Num momento formal os valores são VIVOS: o rótulo
                                  diz isso e a data da exportação, nunca «guardada». -->
-                            <span v-if="formalExportLabel(moment)" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-export">
+                            <span v-if="formalExportLabel(moment)" class="block text-xs print:text-[10px] font-normal text-muted-foreground" data-testid="moment-export">
                                 {{ formalExportLabel(moment) }}
                             </span>
                         </th>
@@ -332,7 +332,7 @@ const continuousUnitsSentence = computed(() => {
                         </th>
                     </tr>
 
-                    <tr class="sticky top-[34px] z-20 bg-muted/80 text-left text-[11px]">
+                    <tr class="sticky top-[34px] z-20 bg-muted/80 text-left text-xs print:text-[11px]">
                         <th class="sticky left-0 z-30 border-r border-b border-border bg-muted px-3 py-1" scope="col">
                             <span class="sr-only">Nome do aluno</span>
                         </th>
@@ -483,7 +483,7 @@ const continuousUnitsSentence = computed(() => {
                                     <span v-else class="text-muted-foreground">—</span>
                                     <span
                                         v-if="showQuantitative && domainCell(readingOf(student, moment.key), domain.domain_id)?.normalized_value"
-                                        class="ml-1 text-[10px] text-muted-foreground tabular-nums"
+                                        class="ml-1 text-xs print:text-[10px] text-muted-foreground tabular-nums"
                                     >{{ percent(domainCell(readingOf(student, moment.key), domain.domain_id)!.normalized_value) }}</span>
                                     <!-- O QUE O ALUNO DISSE SOBRE ESTE DOMÍNIO,
                                          em expoente e a meia-voz. É informação
@@ -503,11 +503,11 @@ const continuousUnitsSentence = computed(() => {
                                         tag="sup"
                                         prefix="Auto "
                                         compact
-                                        class="ml-0.5 rounded bg-background/70 px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                        class="ml-0.5 rounded bg-background/70 px-1 text-xs print:text-[10px] font-normal whitespace-nowrap text-muted-foreground"
                                     />
                                     <span
                                         v-if="domainCell(readingOf(student, moment.key), domain.domain_id)?.trend"
-                                        class="ml-0.5 text-[10px]"
+                                        class="ml-0.5 text-xs print:text-[10px]"
                                         :class="trendTone(domainCell(readingOf(student, moment.key), domain.domain_id)!.trend)"
                                         :title="trendTitle(domainCell(readingOf(student, moment.key), domain.domain_id)!.trend)"
                                         :aria-label="trendTitle(domainCell(readingOf(student, moment.key), domain.domain_id)!.trend)"
@@ -579,7 +579,7 @@ const continuousUnitsSentence = computed(() => {
                                     Ainda não há elementos de avaliação nesta turma.
                                 </p>
                                 <div v-for="group in elementGroups(student)" :key="group.label" class="mb-3">
-                                    <p class="mb-1 text-[11px] font-semibold text-muted-foreground uppercase">{{ group.label }}</p>
+                                    <p class="mb-1 text-xs print:text-[11px] font-semibold text-muted-foreground uppercase">{{ group.label }}</p>
                                     <table class="w-full text-xs">
                                         <thead>
                                             <tr class="text-left text-muted-foreground">
@@ -599,7 +599,7 @@ const continuousUnitsSentence = computed(() => {
                                                     {{ row.element.title }}
                                                     <span
                                                         v-if="!row.element.counts_toward_classification"
-                                                        class="ml-1 rounded bg-muted px-1 text-[10px] text-muted-foreground"
+                                                        class="ml-1 rounded bg-muted px-1 text-xs print:text-[10px] text-muted-foreground"
                                                         title="Este elemento não conta para a classificação."
                                                     >não conta</span>
                                                 </td>
@@ -607,7 +607,7 @@ const continuousUnitsSentence = computed(() => {
                                                     <span
                                                         v-for="domain in row.element.domains"
                                                         :key="domain.domain_id"
-                                                        class="mr-1 inline-block rounded px-1.5 py-0.5 text-[10px]"
+                                                        class="mr-1 inline-block rounded px-1.5 py-0.5 text-xs print:text-[10px]"
                                                         :style="{
                                                             backgroundColor: `${synopsis.domains.find((candidate) => candidate.domain_id === domain.domain_id)?.color ?? '#F3F4F6'}66`,
                                                         }"
@@ -628,7 +628,7 @@ const continuousUnitsSentence = computed(() => {
                                                     <span
                                                         v-for="removed in row.result.removed_domains ?? []"
                                                         :key="removed.domain_id"
-                                                        class="mt-0.5 block text-[10px] font-normal text-muted-foreground"
+                                                        class="mt-0.5 block text-xs print:text-[10px] font-normal text-muted-foreground"
                                                         data-testid="removed-domain-reading"
                                                     >{{ removed.name }}: {{ removedReading(removed, true) }}</span>
                                                 </td>
@@ -657,7 +657,7 @@ const continuousUnitsSentence = computed(() => {
                                                     <span
                                                         v-for="removed in showQuantitative ? [] : (row.result.removed_domains ?? [])"
                                                         :key="removed.domain_id"
-                                                        class="mt-0.5 block text-[10px]"
+                                                        class="mt-0.5 block text-xs print:text-[10px]"
                                                         data-testid="removed-domain-reading"
                                                     >{{ removed.name }}: {{ removedReading(removed, false) }}</span>
                                                 </td>
