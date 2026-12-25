@@ -207,7 +207,7 @@ const setupLink = computed((): { href: string; label: string } | null => {
                 <DialogHeader>
                     <DialogTitle>Usar este perfil como ponto de partida</DialogTitle>
                     <DialogDescription>
-                        Cria um perfil de avaliação real, em rascunho, só com a estrutura deste exemplo. Nada da turma
+                        Esta opção cria um perfil de avaliação real, em rascunho, só com a estrutura deste exemplo. Nada da turma
                         fictícia é copiado: nem alunos, nem elementos, nem classificações, nem comentários, nem decisões.
                     </DialogDescription>
                 </DialogHeader>

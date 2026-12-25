@@ -63,6 +63,8 @@ const otherReaderLines: [string, string, string][] = [
     ['app/Services/Assessment/SelfAssessmentRecorder.php', 'Escolhe um dos níveis da escala', 'aluno'],
     // A pergunta antiga, na 2.ª pessoa: só serve para a reconhecer como vinda do modelo.
     ['app/Support/Assessment/ImprovementPrompt.php', "'O que precisas de melhorar no próximo período?'", 'aluno'],
+    // Prefixo de título de secção do CHANGELOG (o que «Novidades» esconde), não texto dirigido a ninguém.
+    ['app/Support/Changelog/ChangelogParser.php', "'guardas',", 'código'],
     // As instruções ao modelo de cada modo de escrita; a descrição do modo, que o professor lê, é verificada.
     ['app/Services/Reporting/Writing/WritingMode.php', "self::Clearer => 'Simplifica", 'modelo de IA'],
     ['app/Services/Reporting/Writing/WritingMode.php', "self::Concise => 'Reduz", 'modelo de IA'],
