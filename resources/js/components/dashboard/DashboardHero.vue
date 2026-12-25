@@ -5,6 +5,7 @@ import type { Component } from 'vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import HeroStat from '@/components/dashboard/HeroStat.vue';
 import PendingList from '@/components/dashboard/PendingList.vue';
+import NamesVisibilityToggle from '@/components/NamesVisibilityToggle.vue';
 import { Button } from '@/components/ui/button';
 import type { DashboardData, HeroCard, QueueItem } from '@/lib/dashboard';
 import { eyebrowFor, greetingFor, heroCards, heroExtraLines, heroGridClass, heroMinHeightClass } from '@/lib/dashboard';
@@ -22,6 +23,16 @@ const props = defineProps<{
     /** Área EE/Inclusão ativa, sem turmas nem acompanhamentos: a segunda porta da frase. */
     newAccompaniment?: { label: string; href: string } | null;
 }>();
+
+/**
+ * D-7: «Mostrar nomes» das pendências. O estado é do Painel (é ele que monta a
+ * fila) e não é guardado — ao contrário do aberto/fechado da lista, que fica no
+ * `sessionStorage`, os nomes voltam sempre ocultos.
+ */
+const namesRevealed = defineModel<boolean>('namesRevealed', { default: false });
+
+/** Só as medidas a rever podem trazer o nome de um aluno; sem elas não há o que mostrar. */
+const queueHasNames = computed(() => props.queue.some((item) => item.kind === 'review'));
 
 const STORAGE_KEY = 'lapis.dashboard.pendencias';
 const PANEL_ID = 'dashboard-pendencias';
@@ -170,6 +181,9 @@ defineExpose({ showPending });
             <p v-if="cards" class="sr-only" aria-live="polite" data-testid="pending-live">{{ announcement }}</p>
 
             <section v-if="cards && showPanel" :id="PANEL_ID" role="region" aria-label="Pendências" tabindex="-1" class="rounded-2xl border border-border bg-card px-3 py-1 sm:px-4" data-testid="pending-panel">
+                <div v-if="queueHasNames" class="flex justify-end pt-2 pb-1">
+                    <NamesVisibilityToggle v-model="namesRevealed" />
+                </div>
                 <PendingList :items="queue" />
             </section>
         </div>

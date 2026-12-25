@@ -269,8 +269,14 @@ export function dateLabel(date: string, today: string): string {
  * primeiro), classificações propostas, alertas de acumulação, medidas em
  * atraso, elementos em correção, e por fim a contagem dos sumários antigos.
  * O painel mostra-a toda, na ordem em que vem.
+ *
+ * `revealNames` (D-7): o Painel pode estar projetado na aula, por isso a medida
+ * a rever não diz a quem se aplica enquanto o professor não carregar em
+ * «Mostrar nomes». Por omissão fica oculto — quem se esquecer da opção nunca
+ * expõe um nome. Oculto, o título não diz sequer «turma inteira» ou «N alunos»:
+ * o `target_label` não diz de que tipo é, e adivinhá-lo pelo texto seria frágil.
  */
-export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
+export function buildQueue(pending: PendingWork, today: string, { revealNames = false }: { revealNames?: boolean } = {}): QueueItem[] {
     const queue: QueueItem[] = [];
 
     for (const lesson of pending.summaries.recent) {
@@ -321,7 +327,9 @@ export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
         queue.push({
             key: `review-${review.ulid}`,
             kind: 'review',
-            title: `Rever a medida de ${review.target_label} — ${review.class.label}`,
+            title: revealNames
+                ? `Rever a medida de ${review.target_label} — ${review.class.label}`
+                : `Rever uma medida — ${review.class.label}`,
             detail: review.validity_ended && review.expected_end_on
                 ? `${review.title} · vigência terminada em ${dateLabel(review.expected_end_on, today)} — rever`
                 : `${review.title}${review.review_on ? ` · revisão prevista para ${dateLabel(review.review_on, today)}` : ''} · em atraso`,

@@ -103,7 +103,11 @@ function restoreFirstSteps(): void {
  */
 const data = computed(() => props.dashboard);
 const today = computed(() => data.value.context.date);
-const queue = computed(() => buildQueue(data.value.pending, today.value));
+// D-7: o Painel pode estar projetado na aula — os nomes das pendências ficam
+// ocultos até o professor carregar em «Mostrar nomes». Só em memória: voltar ao
+// Painel ou recarregá-lo repõe-nos ocultos.
+const namesRevealed = ref(false);
+const queue = computed(() => buildQueue(data.value.pending, today.value, { revealNames: namesRevealed.value }));
 const done = computed(() => allDone(data.value, queue.value));
 const hasLessons = computed(() => data.value.context.modules.lessons);
 
@@ -223,6 +227,7 @@ function restoreReadiness(): void {
             ref="hero"
             :teacher-name="teacherName"
             :data="data"
+            v-model:names-revealed="namesRevealed"
             :queue="queue"
             :can-open-assessments="canOpenAssessments"
             :can-open-records="canOpenRecords"

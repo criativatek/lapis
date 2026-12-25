@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import Show from './Show.vue';
 
@@ -272,8 +272,9 @@ describe('records Show — compor e confirmar são fases distintas', () => {
         const wrapper = mountShow({ records: [recordRow()] });
 
         // O botão de editar é um ícone, e diz-se pelo `aria-label` — o
-        // `title` não é um nome acessível fiável.
-        const editButton = wrapper.find('button[aria-label="Editar registo de Maria Silva"]');
+        // `title` não é um nome acessível fiável. Com os nomes ocultos (D-7)
+        // o nome acessível também não nomeia o aluno.
+        const editButton = wrapper.find('button[aria-label="Editar registo de um aluno"]');
         expect(editButton.exists()).toBe(true);
         await editButton.trigger('click');
 
@@ -378,5 +379,82 @@ describe('records Show — regressar (E11)', () => {
         expect(wrapper.find('[data-test="back-link"]').attributes('href')).toBe('/classes/class-1/evolucao/enr-1');
         expect(wrapper.find('[data-test="back-link"]').text()).toContain('Voltar ao aluno');
         expect(wrapper.find('[data-test="back-to-class"]').exists()).toBe(true);
+    });
+});
+
+/**
+ * D-7: «Registos mais recentes» pode estar projetado na aula. O nome do aluno
+ * fica oculto por omissão e só aparece com «Mostrar nomes»; o gesto não se
+ * lembra — voltar à página repõe os nomes ocultos.
+ */
+describe('records Show — nomes ocultos nos registos mais recentes (D-7)', () => {
+    const studentRecord = {
+        ulid: 'R1', kind: 'incident', kind_label: 'Ocorrência disciplinar', enrollment_id: 1, domain_id: null,
+        disciplinary_severity: 'minor', disciplinary_severity_label: 'Ligeira', homework_status: null, participation_level: null,
+        activity_evaluation: null, activity_include_in_report: null, detail_label: null, description: 'Interrompeu a aula.',
+        student: 'Aluna Fictícia', domain: null, occurred_at: '2026-10-03T00:00:00+01:00',
+    };
+    const classRecord = { ...studentRecord, ulid: 'R2', enrollment_id: null, student: null, description: 'Visita de estudo.' };
+
+    function recentList(wrapper: VueWrapper) {
+        return wrapper.get('ul.space-y-2');
+    }
+
+    beforeEach(() => {
+        window.sessionStorage.clear();
+        window.localStorage.clear();
+    });
+
+    it('oculta o nome por omissão e mantém o tipo, a descrição e a data', () => {
+        const wrapper = mountShow({ records: [studentRecord] });
+        const list = recentList(wrapper);
+
+        expect(list.text()).not.toContain('Aluna Fictícia');
+        expect(list.get('[data-test="record-subject"]').text()).toBe('Aluno');
+        expect(list.text()).toContain('Ocorrência disciplinar');
+        expect(list.text()).toContain('Interrompeu a aula.');
+        expect(list.text()).toContain('2026');
+        // Nem nos nomes acessíveis dos botões.
+        expect(list.html()).not.toContain('Aluna Fictícia');
+
+        const toggle = wrapper.get('[data-test="names-toggle"]');
+        expect(toggle.element.tagName).toBe('BUTTON');
+        expect(toggle.attributes('type')).toBe('button');
+        expect(toggle.text()).toBe('Mostrar nomes');
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+    });
+
+    it('«Mostrar nomes» revela, e um segundo toque volta a ocultar', async () => {
+        const wrapper = mountShow({ records: [studentRecord] });
+        const toggle = wrapper.get('[data-test="names-toggle"]');
+
+        await toggle.trigger('click');
+        expect(recentList(wrapper).get('[data-test="record-subject"]').text()).toBe('Aluna Fictícia');
+        expect(wrapper.find('button[aria-label="Editar registo de Aluna Fictícia"]').exists()).toBe(true);
+        expect(toggle.attributes('aria-pressed')).toBe('true');
+
+        await toggle.trigger('click');
+        expect(recentList(wrapper).html()).not.toContain('Aluna Fictícia');
+        expect(toggle.attributes('aria-pressed')).toBe('false');
+    });
+
+    it('não se lembra: voltar a montar a página repõe os nomes ocultos, sem guardar nada no browser', async () => {
+        const first = mountShow({ records: [studentRecord] });
+        await first.get('[data-test="names-toggle"]').trigger('click');
+        expect(recentList(first).text()).toContain('Aluna Fictícia');
+        first.unmount();
+
+        const again = mountShow({ records: [studentRecord] });
+        expect(recentList(again).html()).not.toContain('Aluna Fictícia');
+        expect(again.get('[data-test="names-toggle"]').attributes('aria-pressed')).toBe('false');
+        expect(window.localStorage.length).toBe(0);
+        expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('um registo da turma inteira diz-se sempre como tal, e sem nomes na lista não há botão', () => {
+        const wrapper = mountShow({ records: [classRecord] });
+
+        expect(recentList(wrapper).get('[data-test="record-subject"]').text()).toBe('Turma inteira');
+        expect(wrapper.find('[data-test="names-toggle"]').exists()).toBe(false);
     });
 });
