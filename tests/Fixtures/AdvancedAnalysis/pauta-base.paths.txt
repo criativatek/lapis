@@ -126,6 +126,7 @@ sheet.students[].domains[].elements[].applied_on
 sheet.students[].domains[].elements[].applied_on_label
 sheet.students[].domains[].elements[].counted
 sheet.students[].domains[].elements[].excluded_item_count
+sheet.students[].domains[].elements[].full_absence
 sheet.students[].domains[].elements[].instrument_id
 sheet.students[].domains[].elements[].item_count
 sheet.students[].domains[].elements[].normalized_value
@@ -136,6 +137,7 @@ sheet.students[].domains[].elements[].reasons[].item_count
 sheet.students[].domains[].elements[].reasons[].reason
 sheet.students[].domains[].elements[].title
 sheet.students[].domains[].elements[].weight_percent
+sheet.students[].domains[].full_absence
 sheet.students[].domains[].has_coverage_warning
 sheet.students[].domains[].name
 sheet.students[].domains[].normalized_value
@@ -148,6 +150,7 @@ sheet.students[].domains[].weight_percent_applied
 sheet.students[].enrollment_id
 sheet.students[].enrollment_ulid
 sheet.students[].name
+sheet.students[].overall.full_absence
 sheet.students[].overall.has_coverage_warning
 sheet.students[].overall.normalized_value
 sheet.students[].overall.result_state

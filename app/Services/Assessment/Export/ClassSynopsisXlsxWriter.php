@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\DecisionScaleReader;
+use App\Services\Assessment\FullAbsence;
 use App\Support\Assessment\PercentageDisplay;
 use App\Support\Assessment\ReadingVocabulary;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
@@ -186,6 +187,15 @@ class ClassSynopsisXlsxWriter
         $sheet->setCellValue([$column + 3, $secondRow], 'Unidades contadas');
         $column += 4;
 
+        $participationColumn = null;
+
+        if ($this->hasFullAbsence($synopsis)) {
+            $participationColumn = $column;
+            $sheet->setCellValue([$column, $headerRow], 'Participação');
+            $sheet->mergeCells([$column, $headerRow, $column, $secondRow]);
+            $column++;
+        }
+
         $columnCount = $column - 1;
         $row = $secondRow + 1;
 
@@ -219,6 +229,10 @@ class ClassSynopsisXlsxWriter
                 $this->paintLevel($sheet, $at + 1, $row, $current['code'] ?? null, $current['label'] ?? null, $bands);
                 $this->text($sheet, $at + 2, $row, $this->originLabel($current['origin'] ?? null));
                 $this->text($sheet, $at + 3, $row, $this->trendLabel($reading['trend'] ?? null));
+            }
+
+            if ($participationColumn !== null) {
+                $this->text($sheet, $participationColumn, $row, $this->participationText($student['moments'], $moments));
             }
 
             $continuous = $student['continuous'] ?? null;
@@ -257,6 +271,43 @@ class ClassSynopsisXlsxWriter
         $this->finish($sheet, $headerRow, $columnCount, $row - 1, freezeAt: 'C', nameWidth: 30);
     }
 
+    /** @param  array<string, mixed>  $synopsis */
+    protected function hasFullAbsence(array $synopsis): bool
+    {
+        foreach ($synopsis['students'] as $student) {
+            if ($this->participationText($student['moments'], $synopsis['moments']) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * «Faltou: 1.º Semestre» — os momentos em que faltou a tudo (ou só a um domínio, dito na folha
+     * «Domínios»).
+     *
+     * @param  list<array<string, mixed>>  $readings
+     * @param  list<array<string, mixed>>  $moments
+     */
+    protected function participationText(array $readings, array $moments): string
+    {
+        $labels = array_column($moments, 'label', 'key');
+        $missed = [];
+
+        foreach ($readings as $reading) {
+            $absent = isset($reading['overall']['full_absence'])
+                || array_filter($reading['domains'] ?? [], fn (array $cell): bool => isset($cell['full_absence'])) !== [];
+
+            if ($absent) {
+                $domainOnly = isset($reading['overall']['full_absence']) ? '' : ' (alguns domínios)';
+                $missed[] = ($labels[$reading['moment_key']] ?? '').$domainOnly;
+            }
+        }
+
+        return $missed === [] ? '' : FullAbsence::LABEL.': '.implode('; ', $missed);
+    }
+
     // ------------------------------------------------------ folha 2: domínios
 
     /**
@@ -272,6 +323,12 @@ class ClassSynopsisXlsxWriter
             'Domínio', 'Quant. (%)', 'Proposta do Lapispro', 'Decisão do professor',
             'Apreciação vigente', 'Origem', 'Tendência', 'Cobertura',
         ];
+
+        $withParticipation = $this->hasFullAbsence($synopsis);
+
+        if ($withParticipation) {
+            $headers[] = 'Participação';
+        }
 
         $this->headerRow($sheet, $headers, 1);
         $row = 2;
@@ -321,6 +378,10 @@ class ClassSynopsisXlsxWriter
                     $this->text($sheet, 11, $row, $this->originLabel($current['origin'] ?? null));
                     $this->text($sheet, 12, $row, $this->trendLabel($cell['trend'] ?? null));
                     $this->text($sheet, 13, $row, ($cell['has_coverage_warning'] ?? false) ? 'Parcial ou em falta' : 'Completa');
+
+                    if ($withParticipation && isset($cell['full_absence'])) {
+                        $this->text($sheet, 14, $row, FullAbsence::LABEL);
+                    }
 
                     if ($domain !== null) {
                         $this->fill($sheet, 6, $row, 6, $row, $this->rgb($domain), soft: true);
@@ -465,6 +526,18 @@ class ClassSynopsisXlsxWriter
             'Pontos obtidos', 'Cotação', 'Resultado (%)', 'Peso efetivo (%)',
         ];
 
+        $withParticipation = false;
+
+        foreach ($accumulated as $byDomain) {
+            foreach ($byDomain as $reading) {
+                $withParticipation = $withParticipation || isset($reading['full_absence']);
+            }
+        }
+
+        if ($withParticipation) {
+            $headers[] = 'Participação';
+        }
+
         $this->headerRow($sheet, $headers, 1);
         $row = 2;
 
@@ -505,6 +578,10 @@ class ClassSynopsisXlsxWriter
                     $reading['normalized_value'],
                     '100',
                 );
+
+                if (isset($reading['full_absence'])) {
+                    $this->text($sheet, 9, $row, FullAbsence::LABEL);
+                }
 
                 $sheet->getStyle([1, $row, count($headers), $row])->getFont()->setBold(true);
                 $row++;

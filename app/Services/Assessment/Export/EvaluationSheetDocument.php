@@ -194,6 +194,18 @@ final readonly class EvaluationSheetDocument
         return false;
     }
 
+    /** Se alguém nesta pauta faltou a tudo (ou a um domínio): só então há coluna «Participação». */
+    public function hasFullAbsence(): bool
+    {
+        foreach ($this->students as $student) {
+            if (EvaluationSheetCellText::participation($student, $this->domains) !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * O nome do ficheiro, legível por uma pessoa e seguro para um sistema de
      * ficheiros: «Pauta_7A_Portugues_Momento-intercalar_2026-12-15».

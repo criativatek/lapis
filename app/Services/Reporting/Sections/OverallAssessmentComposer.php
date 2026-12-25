@@ -56,7 +56,10 @@ class OverallAssessmentComposer implements SectionComposer
                 Phrase::paragraph([
                     $this->averageSentence($context, $summary),
                     $this->supplementarySentence($context, $summary),
-                    Absence::studentsWithoutResult((int) ($summary['students_without_result'] ?? 0), $context->periodWindow()),
+                    Absence::studentsAbsentCounted((int) ($summary['absent_counted_count'] ?? 0)),
+                    Absence::studentsAbsentWithoutResult((int) ($summary['absent_without_result_count'] ?? 0), $context->periodWindow()),
+                    // Os que faltaram já foram ditos: «ainda sem resultado» é só dos outros.
+                    Absence::studentsWithoutResult((int) ($summary['students_without_result'] ?? 0) - (int) ($summary['absent_without_result_count'] ?? 0), $context->periodWindow()),
                     $this->partialCoverage($summary),
                 ]),
                 Phrase::paragraph([

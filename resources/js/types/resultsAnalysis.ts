@@ -10,6 +10,7 @@
  */
 
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
+import type { FullAbsenceState } from '@/lib/participation';
 
 export type Band = {
     key: string;
@@ -102,6 +103,8 @@ export type ResultsStudent = {
     name: string;
     status: string;
     status_label: string;
+    /** Só quando faltou a tudo (B2): o rótulo é «Faltou» e o número fica o do motor. */
+    full_absence?: FullAbsenceState;
     global: Cell;
     domains: Record<string, Cell | null>;
 };

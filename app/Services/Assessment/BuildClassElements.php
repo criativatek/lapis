@@ -219,11 +219,16 @@ class BuildClassElements
 
         $inputs = [];
         $states = [];
+        $normalStates = [];
 
         foreach ($instrument->items as $item) {
             $score = $scores->get($enrollment->getKey().':'.$item->getKey());
             $state = $score !== null ? $score->result_state : ResultState::Pending;
             $states[] = $state;
+
+            if (! $item->is_bonus) {
+                $normalStates[] = $state;
+            }
 
             $allocations = [];
             foreach ($item->domainAllocations as $allocation) {
@@ -278,6 +283,14 @@ class BuildClassElements
                 'is_negative' => (bool) $level->is_negative,
             ],
         ];
+
+        // Faltou a tudo neste elemento: a participação diz-se, o número fica o do motor.
+        $absence = $applicable ? FullAbsence::of($normalStates) : null;
+
+        if ($absence !== null) {
+            $row['state_label'] = FullAbsence::LABEL;
+            $row['full_absence'] = $absence;
+        }
 
         // A MARCA SÓ EXISTE QUANDO É VERDADE (9.6): sem domínios retirados o
         // documento fica byte a byte como era.

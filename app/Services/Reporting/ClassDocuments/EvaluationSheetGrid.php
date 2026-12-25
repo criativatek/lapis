@@ -90,6 +90,7 @@ final class EvaluationSheetGrid
         'assigned' => 18.0,
         'status' => 18.0,
         'coverage' => 24.0,
+        'participation' => 18.0,
     ];
 
     public static function columnWidth(string $kind): float
@@ -119,7 +120,8 @@ final class EvaluationSheetGrid
             }
         }
 
-        $summaryColumns = $this->summaryColumns($withSelfAssessment);
+        $withParticipation = $document->hasFullAbsence();
+        $summaryColumns = $this->summaryColumns($withSelfAssessment, $withParticipation);
 
         $rows = [];
         $decided = 0;
@@ -127,7 +129,7 @@ final class EvaluationSheetGrid
         $anyDecidedDomain = false;
 
         foreach ($document->students as $student) {
-            $row = $this->row($document, $student, $withSelfAssessment);
+            $row = $this->row($document, $student, $withSelfAssessment, $withParticipation);
             $rows[] = $row['row'];
             $decided += $row['decided'] ? 1 : 0;
             $anyCoverage = $anyCoverage || $row['coverage'];
@@ -198,7 +200,7 @@ final class EvaluationSheetGrid
     /**
      * @return list<array{kind: string, label: string, group: array{key: string, label: string}|null}>
      */
-    private function summaryColumns(bool $withSelfAssessment): array
+    private function summaryColumns(bool $withSelfAssessment, bool $withParticipation): array
     {
         $global = ['key' => 'global', 'label' => __('Global')];
         $classification = ['key' => 'classification', 'label' => __('Classificação')];
@@ -207,6 +209,11 @@ final class EvaluationSheetGrid
 
         if ($withSelfAssessment) {
             $columns[] = ['kind' => 'self_assessment', 'label' => __('Autoavaliação'), 'group' => $global];
+        }
+
+        // O estado de participação tem coluna própria, ao lado do resultado, que fica só número.
+        if ($withParticipation) {
+            $columns[] = ['kind' => 'participation', 'label' => __('Participação'), 'group' => $global];
         }
 
         return [
@@ -225,7 +232,7 @@ final class EvaluationSheetGrid
      * @param  array<string, mixed>  $student
      * @return array{row: array{number: string, name: string, cells: list<array<string, mixed>>}, decided: bool, coverage: bool, decided_domain: bool}
      */
-    private function row(EvaluationSheetDocument $document, array $student, bool $withSelfAssessment): array
+    private function row(EvaluationSheetDocument $document, array $student, bool $withSelfAssessment, bool $withParticipation): array
     {
         /** @var array<array-key, array<string, mixed>> $studentDomains */
         $studentDomains = $student['domains'] ?? [];
@@ -279,6 +286,10 @@ final class EvaluationSheetGrid
 
         if ($withSelfAssessment) {
             $cells[] = $this->plainCell(SelfAssessmentReading::exportText($student['self_assessment'] ?? null));
+        }
+
+        if ($withParticipation) {
+            $cells[] = $this->plainCell(EvaluationSheetCellText::participation($student, $document->domains), emptyAsDash: false);
         }
 
         $proposal = EvaluationSheetCellText::proposed($classification);

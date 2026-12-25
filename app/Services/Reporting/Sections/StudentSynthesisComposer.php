@@ -53,6 +53,17 @@ class StudentSynthesisComposer implements SectionComposer
         }
 
         $value = Phrase::percentage($student['primary_average'] ?? null);
+        $absent = ($student['primary_full_absence'] ?? $student['full_absence'] ?? null) !== null;
+
+        if ($value === null && $absent) {
+            return ComposedSection::of(
+                Phrase::body([
+                    'O aluno faltou aos elementos de avaliação considerados no '.$context->periodWindow().', pelo que não há classificação.',
+                ]),
+                [ContentSource::Results],
+                ['student' => ['primary_average' => null]],
+            );
+        }
 
         if ($value === null) {
             return ComposedSection::of(
@@ -69,6 +80,7 @@ class StudentSynthesisComposer implements SectionComposer
             Phrase::body([
                 Phrase::paragraph([
                     $this->headline($context, $student, $value),
+                    $absent ? 'O aluno faltou aos elementos de avaliação considerados; este resultado decorre da regra de avaliação aplicada às faltas, e não de respostas em branco.' : null,
                     $this->bandSentence($student),
                     $this->comparisonSentence($context, $student),
                 ]),

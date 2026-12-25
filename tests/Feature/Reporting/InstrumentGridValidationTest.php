@@ -23,6 +23,7 @@ use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\CompleteCorrection;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\RecordScores;
@@ -292,11 +293,12 @@ class InstrumentGridValidationTest extends TestCase
      */
     public static function absenceModes(): iterable
     {
-        // mode => [what an UNJUSTIFIED absence reads, what a JUSTIFIED absence reads]
-        yield 'exclude_all' => ['exclude_all', 'Ausente', 'Ausência justificada'];
-        yield 'exclude_all_warn' => ['exclude_all_warn', 'Ausente', 'Ausência justificada'];
-        yield 'zero_all' => ['zero_all', '0,0 %', '0,0 %'];
-        yield 'zero_unjustified_only' => ['zero_unjustified_only', '0,0 %', 'Ausência justificada'];
+        // mode => [what an UNJUSTIFIED absence reads, what a JUSTIFIED absence reads] — a participação
+        // («Faltou») à parte do resultado da regra (DEC-RESP-20261224-G).
+        yield 'exclude_all' => ['exclude_all', 'Faltou', 'Faltou'];
+        yield 'exclude_all_warn' => ['exclude_all_warn', 'Faltou', 'Faltou'];
+        yield 'zero_all' => ['zero_all', 'Faltou · 0,0 %', 'Faltou · 0,0 %'];
+        yield 'zero_unjustified_only' => ['zero_unjustified_only', 'Faltou · 0,0 %', 'Faltou'];
     }
 
     #[Test]
@@ -328,7 +330,9 @@ class InstrumentGridValidationTest extends TestCase
         // Every row is what the engine's own cell is, whatever the rule.
         foreach ($rows as $number => $row) {
             $cell = $official['students'][$ids[(int) $number]];
-            $this->assertSame($this->screenPercent($cell['global']) ?? $cell['status_label'], rtrim($row['cells'][$position]['text'], ' *'), "student {$number}");
+            $percent = $this->screenPercent($cell['global']);
+            $expected = isset($cell['full_absence']) ? FullAbsence::prefix($cell['full_absence'], $percent ?? '') : ($percent ?? $cell['status_label']);
+            $this->assertSame($expected, rtrim($row['cells'][$position]['text'], ' *'), "student {$number}");
         }
 
         // The chart counts those that have a result under THAT rule — the analyzer's classified.

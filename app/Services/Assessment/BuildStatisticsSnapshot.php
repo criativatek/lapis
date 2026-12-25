@@ -141,12 +141,17 @@ class BuildStatisticsSnapshot
                     // Instrument, date and the state RECORDED against it —
                     // never a state inferred from a missing score.
                     'coverage_elements' => $notes[$enrollmentId]['domains'][$domainId]['absences'] ?? [],
+                    ...FullAbsence::key($cell['full_absence'] ?? null),
+                    ...FullAbsence::key($cell['accumulated_full_absence'] ?? null, 'accumulated_full_absence'),
                 ];
             }, $student['domains']),
             'self_assessment' => $student['self_assessment'],
             // What the teacher had decided BY THEN. Kept apart from the
             // proposal and from the mention: three different statements (§19).
             'classification' => $student['classification'],
+            // Quem faltou a tudo nesse momento. Uma fotografia anterior não o tem e não o ganha.
+            ...FullAbsence::key($student['full_absence'] ?? null),
+            ...FullAbsence::key($student['accumulated_full_absence'] ?? null, 'accumulated_full_absence'),
         ];
     }
 

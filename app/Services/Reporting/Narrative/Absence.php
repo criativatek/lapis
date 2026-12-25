@@ -102,6 +102,33 @@ class Absence
     }
 
     /**
+     * Faltou a tudo e o resultado existe por regra (faltas a contar como zero): entra na média, e
+     * diz-se que foi falta — não se confunde com quem entregou em branco (B2).
+     */
+    public static function studentsAbsentCounted(int $count): ?string
+    {
+        if ($count <= 0) {
+            return null;
+        }
+
+        return $count === 1
+            ? '1 aluno faltou e entra nas médias com 0%, por aplicação da regra de avaliação das faltas.'
+            : $count.' alunos faltaram e entram nas médias com 0%, por aplicação da regra de avaliação das faltas.';
+    }
+
+    /** Faltou a tudo e as faltas não contribuem: não há classificação nenhuma. */
+    public static function studentsAbsentWithoutResult(int $count, string $window = self::ANALYSED_PERIOD): ?string
+    {
+        if ($count <= 0) {
+            return null;
+        }
+
+        return $count === 1
+            ? '1 aluno faltou no '.$window.' e não tem resultado, pelo que não entra nas médias apresentadas.'
+            : $count.' alunos faltaram no '.$window.' e não têm resultado, pelo que não entram nas médias apresentadas.';
+    }
+
+    /**
      * Part of a class has no result. Said as a count of students, never folded
      * into an average as if it were a low score (§7 of the assessment rules).
      */

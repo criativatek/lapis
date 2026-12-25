@@ -6,6 +6,7 @@ import LabelledBarChart from '@/components/analysis/LabelledBarChart.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { Analysis, Cell, ResultsAnalysisProps } from '@/types/resultsAnalysis';
 
@@ -287,7 +288,7 @@ function printPage(): void {
                             <td class="px-3 py-1.5" :colspan="1 + context.domains.length">—</td>
                         </template>
                         <template v-else>
-                            <td class="px-3 py-1.5 text-right tabular-nums">{{ displayValue(student.global) }}</td>
+                            <td class="px-3 py-1.5 text-right tabular-nums">{{ withFullAbsence(student.full_absence, displayValue(student.global)) }}</td>
                             <td class="px-3 py-1.5">
                                 <Badge v-if="student.global.band" :class="toneClassFor(student.global.band)" class="text-[10px]">
                                     {{ student.global.band.label }}

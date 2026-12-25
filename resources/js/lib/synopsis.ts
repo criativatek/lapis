@@ -6,6 +6,7 @@
  * e a legenda outra sobre a mesma célula.
  */
 
+import type { FullAbsenceState } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { truncatePercent } from '@/lib/results';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
@@ -181,6 +182,8 @@ export type SynopticDomainCell = {
     domain_id: number;
     available: boolean;
     normalized_value: string | null;
+    /** Só quando faltou a tudo neste âmbito (B2). */
+    full_absence?: FullAbsenceState;
     proposed: { code: string | null; label: string | null } | null;
     decided: { code: string | null; label: string | null } | null;
     current: Appreciation;
@@ -194,6 +197,8 @@ export type SynopticReadingRow = {
     available: boolean;
     overall: {
         normalized_value: string | null;
+        /** Só quando faltou a tudo neste âmbito (B2). */
+        full_absence?: FullAbsenceState;
         scale_value: string | null;
         has_coverage_warning: boolean;
         current: Appreciation;
@@ -207,6 +212,8 @@ export type SynopticElementResult = {
     instrument_id: number;
     applicable: boolean;
     normalized_value: string | null;
+    /** Só quando faltou a tudo neste âmbito (B2). */
+    full_absence?: FullAbsenceState;
     state_label: string;
     level: SynopticLevel | null;
     /**

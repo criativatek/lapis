@@ -138,7 +138,8 @@ class BuildEvaluationSheet
                 'enrollment_id' => $enrollmentId,
                 'class_number' => $enrollment->class_number,
                 'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
-                'overall' => $this->overall($outcome, $scale, $roundingMode, $roundingScale),
+                'overall' => $this->overall($outcome, $scale, $roundingMode, $roundingScale)
+                    + FullAbsence::key($result['full_absence']['overall']),
                 'domains' => $this->domains(
                     $outcome,
                     $profileDomains,
@@ -147,6 +148,7 @@ class BuildEvaluationSheet
                     $selfAssessment,
                     $decisions[$enrollmentId] ?? [],
                     $elements === null ? null : ($elements[$enrollmentId] ?? []),
+                    $result['full_absence'],
                 ),
                 'classification' => $this->classification(
                     $classifications[$enrollmentId] ?? null,
@@ -280,6 +282,7 @@ class BuildEvaluationSheet
      * @param  array<int, array<string, mixed>>  $coverage
      * @param  array<int, DomainAppreciationDecision>  $decisions
      * @param  array<int, list<array<string, mixed>>>|null  $elements  domínio => elementos; null quando a leitura não os pede
+     * @param  array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}|null  $fullAbsence
      * @return list<array<string, mixed>>
      */
     protected function domains(
@@ -290,10 +293,11 @@ class BuildEvaluationSheet
         ?SelfAssessment $selfAssessment = null,
         array $decisions = [],
         ?array $elements = null,
+        ?array $fullAbsence = null,
     ): array {
         $outcomes = collect($outcome->domains)->keyBy('domainId');
 
-        return array_values($profileDomains->map(function (ProfileVersionDomain $profileDomain) use ($outcomes, $scale, $coverage, $selfAssessment, $decisions, $elements): array {
+        return array_values($profileDomains->map(function (ProfileVersionDomain $profileDomain) use ($outcomes, $scale, $coverage, $selfAssessment, $decisions, $elements, $fullAbsence): array {
             $domainOutcome = $outcomes->get($profileDomain->domain_id);
             $said = $this->selfAssessments->forDomain($selfAssessment, (int) $profileDomain->domain_id);
             $decided = $decisions[(int) $profileDomain->domain_id] ?? null;
@@ -301,7 +305,12 @@ class BuildEvaluationSheet
             // têm de continuar exatamente com a forma que sempre tiveram.
             $withElements = $elements === null
                 ? []
-                : ['elements' => $elements[(int) $profileDomain->domain_id] ?? []];
+                : ['elements' => array_map(
+                    fn (array $element): array => $element + FullAbsence::key(
+                        $fullAbsence['elements'][(int) $profileDomain->domain_id][(int) $element['instrument_id']] ?? null,
+                    ),
+                    $elements[(int) $profileDomain->domain_id] ?? [],
+                )];
 
             if ($domainOutcome === null) {
                 // The engine never produced an outcome for this domain (e.g. no
@@ -346,6 +355,7 @@ class BuildEvaluationSheet
                 'coverage' => $coverage[$profileDomain->domain_id] ?? CoverageExplanation::none(),
                 'self_assessment' => $said,
                 ...$withElements,
+                ...FullAbsence::key($fullAbsence['domains'][(int) $profileDomain->domain_id] ?? null),
             ];
         })->values()->all());
     }

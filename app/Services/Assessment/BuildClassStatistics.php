@@ -835,6 +835,18 @@ class BuildClassStatistics
     }
 
     /**
+     * O estado de participação da mesma leitura que `primaryValueOf()` mostra.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function primaryAbsenceOf(array $row, string $kind): ?string
+    {
+        return $kind === 'accumulated'
+            ? ($row['period']['accumulated_full_absence'] ?? null)
+            : ($row['period']['full_absence'] ?? null);
+    }
+
+    /**
      * The chosen figure of a student's period row.
      *
      * @param  array<string, mixed>  $row
@@ -1005,6 +1017,17 @@ class BuildClassStatistics
         ));
         $withoutResult = count($withoutExternal) - count($this->valuesOf($withoutExternal, 'weighted_average'));
 
+        // Quantos faltaram a tudo: os que contam na média com o resultado da regra (0 %) e os que
+        // ficam sem resultado. A média e a distribuição não mudam.
+        $absentCounted = count(array_filter(
+            $rows,
+            fn (array $row): bool => $this->primaryAbsenceOf($row, $primaryKind) !== null && $this->primaryValueOf($row, $primaryKind) !== null,
+        ));
+        $absentWithoutResult = count(array_filter(
+            $withoutExternal,
+            fn (array $row): bool => ($row['period']['full_absence'] ?? null) !== null && ($row['period']['weighted_average'] ?? null) === null,
+        ));
+
         $partial = 0;
 
         foreach ($rows as $row) {
@@ -1045,6 +1068,8 @@ class BuildClassStatistics
             'domain_students_total' => $domainStudentsTotal ?? count($rows),
             'students_with_result' => count($standalone),
             'students_without_result' => $withoutResult,
+            ...($absentCounted > 0 ? ['absent_counted_count' => $absentCounted] : []),
+            ...($absentWithoutResult > 0 ? ['absent_without_result_count' => $absentWithoutResult] : []),
             'class_average' => $this->mean($standalone),
             'accumulated_average' => $this->mean($accumulated),
             // THE ANSWER, and the other one. Both are already above under their
@@ -2171,6 +2196,10 @@ class BuildClassStatistics
                 // same word the class counts are grouped by, so a card and a
                 // student can never disagree about who crossed.
                 'transition' => $this->transitionOf($row, $before[(int) $row['enrollment_id']] ?? null, $scale),
+                // O estado de participação, à parte de qualquer número (B2). Só quando é verdade.
+                ...FullAbsence::key($period['full_absence'] ?? null),
+                ...FullAbsence::key($period['accumulated_full_absence'] ?? null, 'accumulated_full_absence'),
+                ...FullAbsence::key($this->primaryAbsenceOf($row, $primaryKind), 'primary_full_absence'),
             ];
         }
 

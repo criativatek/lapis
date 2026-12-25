@@ -12,6 +12,7 @@ use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultsAnalysisNote;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\FullAbsence;
 
 /**
  * Orchestrates a results context → the analyzer → the descriptive report →
@@ -59,7 +60,7 @@ class BuildResultsAnalysis
         $dimensionPayload = $this->dimensionsAnalysis($context);
 
         $students = $includeIndividual
-            ? $this->studentsPayload($instrument, $dimensions, $bands, $threshold)
+            ? $this->studentsPayload($instrument, $dimensions, $bands, $threshold, $context)
             : [];
 
         $report = DescriptiveReport::compose($contextPayload, $dimensionPayload);
@@ -144,13 +145,13 @@ class BuildResultsAnalysis
         ], $context->touchedDomains());
 
         $students = [];
-        foreach ($this->studentsPayload($instrument, $dimensions, $bands, $threshold) as $student) {
+        foreach ($this->studentsPayload($instrument, $dimensions, $bands, $threshold, $context) as $student) {
             $students[$student['enrollment_id']] = [
                 'status' => $student['status'],
                 'status_label' => $student['status_label'],
                 'global' => $student['global'],
                 'domains' => $student['domains'],
-            ];
+            ] + FullAbsence::key($student['full_absence'] ?? null);
 
             // Motor v1.2: o bónus do aluno, para a grelha mostrar os pontos que contam e o
             // «atribuído · aplicado» sem refazer a regra no cliente (desenho técnico, A15).
@@ -269,9 +270,10 @@ class BuildResultsAnalysis
     /**
      * @param  list<array{key: string, label: string, observations: list<Observation>}>  $dimensions
      * @param  list<AnalysisBand>  $bands
+     * @param  InstrumentResultsContext|null  $context  diz quem faltou a tudo (só a leitura por elemento)
      * @return list<array<string, mixed>>
      */
-    protected function studentsPayload(Instrument $instrument, array $dimensions, array $bands, ?string $threshold): array
+    protected function studentsPayload(Instrument $instrument, array $dimensions, array $bands, ?string $threshold, ?InstrumentResultsContext $context = null): array
     {
         $enrollments = ClassCohort::enrollmentsFor($instrument->schoolClass)->values();
 
@@ -316,6 +318,16 @@ class BuildResultsAnalysis
                     : $this->cell($global, $bands, $threshold),
                 'domains' => $domainsCell,
             ];
+
+            // «Faltou» é o estado de participação; o número (ou a falta dele) fica como o motor o deu.
+            $absence = $global === null || $global->status === ObservationStatus::OutOfScope
+                ? null
+                : $context?->fullAbsenceFor((int) $enrollment->getKey());
+
+            if ($absence !== null) {
+                $students[array_key_last($students)]['status_label'] = FullAbsence::LABEL;
+                $students[array_key_last($students)]['full_absence'] = $absence;
+            }
         }
 
         return $students;
