@@ -383,8 +383,8 @@ pista vazia, nunca uma barra a zero.
    escala, ou pelas dez classes de dez pontos quando a escala não tem bandas.
    São os números do `ResultsAnalyzer` que Resultados mostra. Quem não tem
    resultado (ausente, por avaliar…) conta-se à parte; e um resultado que
-   nenhuma banda alcança (acima de 100 % por efeito de um bónus) é dito numa
-   nota, para as barras não somarem menos do que a turma sem explicação.
+   nenhuma banda alcança (acima de 100 % por efeito de um bónus, possível até ao
+   motor v1.1; desde a v1.2 o bónus não passa da margem) é dito numa nota, para as barras não somarem menos do que a turma sem explicação.
 2. **Média da turma** — global e por domínio (domínios só com dois ou mais), num
    eixo **absoluto** de 0 a 100 %, com o n de alunos de cada média.
 3. **Média por questão** — pontos obtidos sobre a cotação **entre os alunos

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use App\Services\Import\Correction\BuildImportPreview;
 use App\Services\Import\Correction\CorrectionGridParserRegistry;
+use App\Services\Import\Correction\DiscardCorrectionImport;
 use App\Services\Import\Correction\ImportCorrectionGrid;
 use App\Services\Import\Correction\MappedCorrectionGridParser;
 use App\Services\Import\Correction\RecanonicaliseImport;
@@ -24,6 +25,7 @@ use App\Support\Import\CorrectionImportTempStorage;
 use App\Support\Import\WithoutLeakingTheGrid;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -49,6 +51,7 @@ class CorrectionImportController extends Controller
         protected ImportCorrectionGrid $importer,
         protected RecanonicaliseImport $recanonicalise,
         protected ResolveLapisGrid $lapisGrid,
+        protected DiscardCorrectionImport $discard,
     ) {}
 
     /**
@@ -291,23 +294,41 @@ class CorrectionImportController extends Controller
             table: TabularMapping::fromArray(is_array($data['table'] ?? null) ? $data['table'] : $stored->table->toArray()),
         );
 
-        $import->forceFill([
-            'mapping_snapshot' => $mapping->toArray(),
-            'instrument_id' => $mapping->createsInstrument() ? null : $mapping->instrumentId,
-        ])->save();
+        // Under the same lock as the cancel and the confirmation, re-checked:
+        // a PATCH that loses the race to a cancel must not write the students
+        // back into a discarded import, nor bring it back to «ready» (S6).
+        $stillOpen = DB::transaction(function () use ($import, $mapping): bool {
+            $locked = CorrectionImport::query()->whereKey($import->getKey())->lockForUpdate()->first();
 
-        // A sheet whose meaning is the teacher's to state is re-read here, so
-        // that the grid the preview describes is the grid these decisions imply.
-        // Does nothing for a source that explained itself.
-        $this->recanonicalise->for($import);
+            if ($locked === null || ! $locked->status->isOpen()) {
+                return false;
+            }
 
-        // Readiness is the preview's answer, never the interface's — the button
-        // and the door have to agree.
-        $preview = $this->preview->for($import->fresh());
+            $locked->forceFill([
+                'mapping_snapshot' => $mapping->toArray(),
+                'instrument_id' => $mapping->createsInstrument() ? null : $mapping->instrumentId,
+            ])->save();
 
-        $import->forceFill([
-            'status' => $preview['can_confirm'] ? CorrectionImportStatus::Ready : CorrectionImportStatus::NeedsMapping,
-        ])->save();
+            // A sheet whose meaning is the teacher's to state is re-read here, so
+            // that the grid the preview describes is the grid these decisions imply.
+            // Does nothing for a source that explained itself.
+            $this->recanonicalise->for($locked);
+
+            // Readiness is the preview's answer, never the interface's — the button
+            // and the door have to agree.
+            $preview = $this->preview->for($locked->fresh());
+
+            $locked->forceFill([
+                'status' => $preview['can_confirm'] ? CorrectionImportStatus::Ready : CorrectionImportStatus::NeedsMapping,
+            ])->save();
+
+            return true;
+        });
+
+        if (! $stillOpen) {
+            return to_route('correction-imports.create')
+                ->with('success', __('Essa importação já não está ativa.'));
+        }
 
         return back();
     }
@@ -385,19 +406,20 @@ class CorrectionImportController extends Controller
     {
         Gate::authorize('delete', $import);
 
-        // The pointer goes only if the file did. An upload still on disk with
-        // no row naming it is unattributable — worse than one the hourly
-        // prune will collect on its next pass.
-        $attributes = ['status' => CorrectionImportStatus::Cancelled];
+        // One door with the prune: what the file said about the students goes,
+        // under a lock that a confirmation racing this request wins (S6).
+        $outcome = $this->discard->discard($import);
 
-        if ($this->storage->delete($import->stored_path)->pointerMayBeCleared()) {
-            $attributes['stored_path'] = null;
+        if ($outcome === null) {
+            return to_route('correction-imports.create')
+                ->with('success', __('Essa importação já não está ativa.'));
         }
 
-        $import->forceFill($attributes)->save();
-
-        return to_route('correction-imports.create')
-            ->with('success', __('Importação cancelada. Os dados analisados foram descartados.'));
+        // The pointer goes only if the file did; the hourly prune retries it.
+        // The message says exactly which happened.
+        return to_route('correction-imports.create')->with('success', $outcome->fileRemoved
+            ? __('Importação cancelada. O ficheiro e os dados dos alunos foram descartados.')
+            : __('Importação cancelada. Os dados dos alunos foram descartados; o ficheiro carregado será removido na próxima limpeza automática.'));
     }
 
     /**

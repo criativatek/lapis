@@ -9,7 +9,7 @@ use App\Models\ResultState;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
-use Carbon\CarbonInterface;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
@@ -96,10 +96,9 @@ class AssessmentSummaryQuery
      * scaleBands a student's result percentage and qualitative label are
      * computed from — reusing, unchanged, the same
      * resources/js/lib/instrumentQualitativeRating.ts functions
-     * instruments/Grid.vue already uses, so there is exactly one
-     * implementation of that math, not two that could drift apart. This
-     * method itself never computes a percentage or a grade — only the
-     * per-student STATE (§ below), which is presentation, not calculation.
+     * instruments/Grid.vue already uses. The points that count and the
+     * effective denominator of each student come from InstrumentPointsSummary
+     * (the same source as the grid); the screen only divides them.
      *
      * Everything is loaded up front for the whole class in a handful of
      * queries — no query runs per student or per cell.
@@ -122,6 +121,13 @@ class AssessmentSummaryQuery
 
         $applicableStudents = [];
         $nonApplicableStudents = [];
+        // Os pontos que contam e o denominador efetivo vêm prontos (InstrumentPointsSummary): a
+        // página só divide. Com questões de bónus, o ajuste é o do motor; sem bónus não se
+        // calcula a coorte.
+        $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
+            ? new InstrumentResultsContext($instrument)
+            : null;
+        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results);
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {
@@ -129,7 +135,8 @@ class AssessmentSummaryQuery
             // The identity is eager-loaded above, so this costs no extra query.
             $photoUrl = $enrollment->student->photoUrl();
 
-            if (! self::isApplicable($enrollment, $instrument->applied_on)) {
+            // A mesma regra do progresso (InstrumentCompleteness::covers), datas e não frequência.
+            if (($points[$enrollment->id]['applies'] ?? true) === false) {
                 $nonApplicableStudents[] = [
                     'enrollment_id' => $enrollment->id,
                     'name' => $name,
@@ -151,6 +158,26 @@ class AssessmentSummaryQuery
                 $state = self::studentStateFor($itemStates);
             }
 
+            $figure = $points[$enrollment->id] ?? null;
+
+            // Ausência integral: diz-se «Faltou», haja ou não bónus lançado; um bónus em branco não a
+            // deixa por corrigir. «Em revisão» continua à frente.
+            if ($state['key'] !== 'under_review' && ($figure['absent'] ?? false)) {
+                $state = ['key' => 'absent', 'label' => (string) __('Faltou'), 'detail' => $figure['absence_justified'] ? (string) __('justificada') : null];
+            }
+
+            // Só há bónus lançado e nada a contar: o bónus não faz uma correção; o estado é o das
+            // questões normais.
+            if ($state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
+                $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
+                    ->values();
+
+                if ($normalStates->isNotEmpty() && ! $normalStates->contains(ResultState::Assessed)) {
+                    $state = self::studentStateFor($normalStates);
+                }
+            }
+
             $counts[self::summaryBucketFor($state['key'])]++;
 
             $applicableStudents[] = [
@@ -162,6 +189,9 @@ class AssessmentSummaryQuery
                 'state_label' => $state['label'],
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
+                'points' => $figure !== null
+                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
+                    : null,
             ];
         }
 
@@ -185,6 +215,9 @@ class AssessmentSummaryQuery
                 'class_label' => $instrument->schoolClass->label,
                 'period' => $instrument->academicPeriod->label,
                 'applied_on' => $instrument->applied_on->toDateString(),
+                // A cotação do elemento, para a página dizer quando a percentagem foi calculada sobre outra.
+                'total_points' => (float) ($instrument->total_points
+                    ?? $instrument->items->where('is_bonus', false)->sum('points_possible')),
                 'purpose_label' => self::purposeLabel($instrument->purpose),
                 'counts_toward_classification' => $this->eligibility->isConfiguredToCount($instrument),
                 'state_label' => self::stateLabel($instrument),
@@ -205,20 +238,6 @@ class AssessmentSummaryQuery
             ],
             'students' => $applicableStudents,
             'nonApplicableStudents' => $nonApplicableStudents,
-            // Raw ingredients for percentFor()/qualitativeLabelFor() in
-            // instrumentQualitativeRating.ts — the exact shape Grid.vue
-            // already receives from InstrumentController::show().
-            'items' => $instrument->items->map(fn ($item) => [
-                'id' => $item->id,
-                'points_possible' => $item->points_possible === null ? null : (float) $item->points_possible,
-                'is_bonus' => $item->is_bonus,
-            ])->all(),
-            'scores' => $scores->map(fn (StudentItemScore $score) => [
-                'enrollment_id' => $score->enrollment_id,
-                'instrument_item_id' => $score->instrument_item_id,
-                'result_state' => $score->result_state->value,
-                'points_earned' => $score->points_earned === null ? null : (float) $score->points_earned,
-            ])->all(),
             'scaleBands' => $scaleBands,
         ];
     }
@@ -254,19 +273,6 @@ class AssessmentSummaryQuery
         // same question, so what the page shows and what the action allows can
         // never drift apart.
         return app(InstrumentCompleteness::class)->forMany($instruments);
-    }
-
-    /**
-     * The derived late-entry rule (§11.4), shared by progressFor() and
-     * summaryFor() — the same boolean ClassResultsCalculator::
-     * scoreInputsFor() computes, duplicated rather than extracted, since that
-     * method is private engine-adapter logic this read-only service must not
-     * depend on or alter.
-     */
-    protected static function isApplicable(Enrollment $enrollment, CarbonInterface $appliedOn): bool
-    {
-        return $enrollment->enrolled_on->lessThanOrEqualTo($appliedOn)
-            && ($enrollment->left_on === null || $enrollment->left_on->greaterThanOrEqualTo($appliedOn));
     }
 
     /**

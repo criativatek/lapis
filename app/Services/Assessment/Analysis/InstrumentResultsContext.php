@@ -10,10 +10,15 @@ use App\Domain\Assessment\CalculationOutcome;
 use App\Models\AssessmentProfileVersion;
 use App\Models\Domain;
 use App\Models\Instrument;
+use App\Models\InstrumentItem;
+use App\Models\ResultState;
 use App\Models\Scale;
+use App\Models\StudentItemScore;
 use App\Services\Assessment\AssessmentSummaryQuery;
+use App\Services\Assessment\BonusSummary;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 
 /**
@@ -42,10 +47,16 @@ class InstrumentResultsContext implements ResultsContext
     /** @var list<array{key: string, label: string, observations: list<Observation>}>|null */
     private ?array $dimensionsCache = null;
 
+    /** @var array<int, CalculationOutcome> enrollment id => outcome, filled by dimensions() */
+    private array $outcomesCache = [];
+
     private ?int $itemsWithoutDomain = null;
 
     /** @var list<array{id: int, name: string, weight_percent: string|null}>|null */
     private ?array $touchedDomains = null;
+
+    /** @var array<int, ObservationStatus>|null enrollment id => a falta, para quem faltou a tudo */
+    private ?array $fullAbsences = null;
 
     public function __construct(private readonly Instrument $instrument)
     {
@@ -203,6 +214,20 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
+     * O bónus de um aluno neste elemento, tal como o motor o explicou (BonusSummary), ou null.
+     * Usa o mesmo cálculo da coorte que `dimensions()` já fez: nenhuma consulta a mais.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function bonusSummaryFor(int $enrollmentId): ?array
+    {
+        $this->dimensions();
+        $outcome = $this->outcomesCache[$enrollmentId] ?? null;
+
+        return $outcome === null ? null : BonusSummary::fromExplanation($outcome->explanation);
+    }
+
+    /**
      * @return list<array{key: string, label: string, observations: list<Observation>}>
      */
     public function dimensions(): array
@@ -225,6 +250,7 @@ class InstrumentResultsContext implements ResultsContext
         // The whole cohort in one pass: the per-student loader paid about four
         // queries for each of them.
         $outcomes = app(ClassResultsCalculator::class)->forInstrumentCohort($class, $this->instrument, $enrollments);
+        $this->outcomesCache = $outcomes;
 
         $globalObservations = [];
         $domainObservations = [];
@@ -311,15 +337,14 @@ class InstrumentResultsContext implements ResultsContext
 
     private function globalObservation(string $key, CalculationOutcome $outcome): Observation
     {
-        $excluded = $this->mergedExcluded($outcome->explanation['domains'] ?? []);
+        $allExcluded = $this->mergedExcluded($outcome->explanation['domains'] ?? []);
+        $excluded = $this->withoutBlankBonus($key, $allExcluded);
 
         if ($outcome->normalizedValue !== null) {
             return new Observation($key, ObservationStatus::Classified, $outcome->normalizedValue, $this->isPartial($excluded));
         }
 
-        [$status] = $this->deriveStatus($excluded);
-
-        return new Observation($key, $status, null, false);
+        return new Observation($key, $this->statusFor($key, $allExcluded, $excluded), null, false);
     }
 
     private function domainObservation(string $key, CalculationOutcome $outcome, int $domainId): Observation
@@ -339,7 +364,8 @@ class InstrumentResultsContext implements ResultsContext
             return new Observation($key, ObservationStatus::OutOfScope, null, false);
         }
 
-        $excluded = $domainExplanation['excluded'] ?? [];
+        $allExcluded = $domainExplanation['excluded'] ?? [];
+        $excluded = $this->withoutBlankBonus($key, $allExcluded);
 
         if ($domainOutcome->normalizedValue !== null) {
             return new Observation(
@@ -352,9 +378,105 @@ class InstrumentResultsContext implements ResultsContext
             );
         }
 
+        return new Observation($key, $this->statusFor($key, $allExcluded, $excluded), null, false);
+    }
+
+    /**
+     * Ausência integral (B2): o bónus não se aplica, por isso uma célula de bónus em branco não está
+     * por avaliar — sai das exclusões ANTES de se derivar o estado e a marca de parcial. Cada domínio
+     * continua a dizer o que as suas outras questões dizem (dispensa, anulação, falta, revisão).
+     * Numa ausência integral nenhuma questão normal está por avaliar, por isso um «pending» só pode
+     * ser de um bónus.
+     *
+     * @param  list<array{item: string, reason: string}>  $excluded
+     * @return list<array{item: string, reason: string}>
+     */
+    private function withoutBlankBonus(string $enrollmentId, array $excluded): array
+    {
+        $blank = fn (array $item): bool => $item['reason'] === ResultState::Pending->value;
+
+        if (array_filter($excluded, $blank) === [] || ! isset($this->fullAbsences()[(int) $enrollmentId])) {
+            return $excluded;
+        }
+
+        return array_values(array_filter($excluded, fn (array $item): bool => ! $blank($item)));
+    }
+
+    /**
+     * @param  list<array{item: string, reason: string}>  $allExcluded
+     * @param  list<array{item: string, reason: string}>  $excluded  o resultado de `withoutBlankBonus()`
+     */
+    private function statusFor(string $enrollmentId, array $allExcluded, array $excluded): ObservationStatus
+    {
+        // Um domínio que só tinha o bónus em branco: não há outra questão a dizer nada, diz-se a falta.
+        if ($excluded === [] && $allExcluded !== []) {
+            return $this->fullAbsences()[(int) $enrollmentId];
+        }
+
         [$status] = $this->deriveStatus($excluded);
 
-        return new Observation($key, $status, null, false);
+        return $status;
+    }
+
+    /**
+     * A ausência integral de UM aluno, sobre as células deste elemento (a regra é
+     * InstrumentCompleteness::isFullAbsence, sobre as questões sem bónus). Também a lê o documento
+     * da grelha, para não marcar como parcial uma linha em que só falta um bónus que não se aplica.
+     *
+     * @param  iterable<int, InstrumentItem>  $items
+     * @param  array<int, StudentItemScore>  $scoresByItemId
+     */
+    public static function isFullAbsence(iterable $items, array $scoresByItemId): bool
+    {
+        $normalStates = [];
+
+        foreach ($items as $item) {
+            if (! $item->is_bonus) {
+                $normalStates[] = ($scoresByItemId[(int) $item->getKey()] ?? null)->result_state ?? ResultState::Pending;
+            }
+        }
+
+        return InstrumentCompleteness::isFullAbsence($normalStates);
+    }
+
+    /**
+     * Só há o que procurar quando o elemento tem questões de bónus (sem elas, uma ausência
+     * integral já não tem nada «por avaliar»); só então se leem as células.
+     *
+     * @return array<int, ObservationStatus>
+     */
+    private function fullAbsences(): array
+    {
+        if ($this->fullAbsences !== null) {
+            return $this->fullAbsences;
+        }
+
+        $this->fullAbsences = [];
+        [$bonusItems, $normalItems] = $this->instrument->items->partition(fn ($item): bool => (bool) $item->is_bonus);
+
+        if ($bonusItems->isEmpty()) {
+            return $this->fullAbsences;
+        }
+
+        $byEnrollment = StudentItemScore::query()
+            ->where('instrument_id', $this->instrument->getKey())
+            ->get(['enrollment_id', 'instrument_item_id', 'result_state'])
+            ->groupBy('enrollment_id');
+
+        foreach ($byEnrollment as $enrollmentId => $scores) {
+            $states = $scores->keyBy('instrument_item_id')->all();
+
+            if (! self::isFullAbsence($this->instrument->items, $states)) {
+                continue;
+            }
+
+            $unjustified = collect($states)->contains(fn (StudentItemScore $score): bool => $score->result_state === ResultState::Absent
+                && $normalItems->contains('id', $score->instrument_item_id));
+
+            $this->fullAbsences[(int) $enrollmentId] = $unjustified ? ObservationStatus::Absent : ObservationStatus::AbsentJustified;
+        }
+
+        return $this->fullAbsences;
     }
 
     /**

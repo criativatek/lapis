@@ -80,7 +80,7 @@ describe('instruments/Grid — comentário por questão', () => {
 
             expect(wrapper.findAll('[data-testid="criterion-note-trigger"]')).toHaveLength(1);
             expect(wrapper.get('[data-testid="criterion-note-trigger"]').text()).toBe('Q2');
-            expect(wrapper.get('[data-testid="criterion-note-trigger"]').attributes('aria-label')).toBe('Q2 — com comentário da questão');
+            expect(wrapper.get('[data-testid="criterion-note-trigger"]').attributes('aria-label')).toBe('Q2 — com critérios de correção');
             expect(wrapper.find('[data-testid="criterion-note-icon-add"]').exists()).toBe(false);
             expect(wrapper.text()).toContain('Q1');
             wrapper.unmount();
@@ -134,7 +134,7 @@ describe('instruments/Grid — comentário por questão', () => {
         expect(inertia.put.mock.calls[0][2]).toMatchObject({ preserveScroll: true, preserveState: true, only: [] });
     });
 
-    it('«Apagar comentário» envia o texto vazio e a questão volta a ser só o código', async () => {
+    it('«Apagar critérios» envia o texto vazio e a questão volta a ser só o código', async () => {
         vi.stubGlobal('fetch', replyWith('Audibilidade 5 + dicção 10'));
         inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {
             options.onSuccess?.();
@@ -163,7 +163,7 @@ describe('instruments/Grid — comentário por questão', () => {
         await wrapper.get('[data-testid="criterion-note-trigger"]').trigger('click');
         await flushPromises();
 
-        expect(document.body.querySelector('[data-testid="criterion-note-load-failed"]')?.textContent).toContain('Não foi possível ler o comentário.');
+        expect(document.body.querySelector('[data-testid="criterion-note-load-failed"]')?.textContent).toContain('Não foi possível ler os critérios de correção.');
         expect(document.body.querySelector('[data-testid="criterion-note-input"]')).toBeNull();
         expect(document.body.querySelector('[data-testid="criterion-note-save"]')).toBeNull();
 
