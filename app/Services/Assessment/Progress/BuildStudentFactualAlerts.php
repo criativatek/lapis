@@ -179,10 +179,10 @@ class BuildStudentFactualAlerts
             return null;
         }
 
+        // The record, not just its grade: a G2 reads with the scheme it was written under.
         $mostSevere = $incidents
-            ->pluck('disciplinary_severity')
-            ->filter()
-            ->sortByDesc(fn ($severity): string => $severity->value)
+            ->filter(fn (EvidenceRecord $record): bool => $record->disciplinary_severity !== null)
+            ->sortByDesc(fn (EvidenceRecord $record): string => (string) $record->disciplinary_severity?->value)
             ->first();
 
         $sentence = $this->plural(
@@ -192,7 +192,7 @@ class BuildStudentFactualAlerts
         ).' '.$periodPhrase.'.';
 
         if ($mostSevere !== null) {
-            $sentence .= ' A mais grave está classificada como '.$mostSevere->label().'.';
+            $sentence .= ' A mais grave está classificada como '.$mostSevere->severityLabel().'.';
         }
 
         return ['key' => 'disciplinary_incidents', 'sentence' => $sentence, 'count' => $count];

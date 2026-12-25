@@ -3,12 +3,17 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Actions\Evidence\LinkWarningToFacts;
 use App\Models\EvidenceRecord;
+use App\Models\EvidenceRecordConsequence;
+use App\Models\EvidenceRecordMaterial;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
 use App\Models\InterventionReview;
+use App\Models\Lesson;
 use App\Models\Organization;
 use App\Models\Report;
+use App\Models\User;
 
 /**
  * Writes the pedagogical-follow-up tier a validated backup's plan already
@@ -37,6 +42,15 @@ class WritePedagogicalRecords
      * @var array<string, string>
      */
     public array $evidenceRecordUlids = [];
+
+    /**
+     * Schema v57 — the records this restore wrote that were written from a lesson: record id →
+     * [class id, the FILE's lesson ulid]. The lessons are written after the records, so the link
+     * is made by `anchorLessons()` once they exist.
+     *
+     * @var array<int, array{class_id: int, lesson_ulid: string}>
+     */
+    public array $pendingLessonLinks = [];
 
     /**
      * Source ulid → id of every interim assessment the destination has after the last
@@ -115,6 +129,97 @@ class WritePedagogicalRecords
     }
 
     /**
+     * Schema v57 — «Advertência (G2) associada aos factos». A link is written ONLY between two
+     * records THIS restore wrote as new, and only if it passes the same rules as a link made on
+     * screen (LinkWarningToFacts): a live incident G2 and a live eligible fact (never the unavailable
+     * equipment), the same student (not null), class and organization, the fact without another
+     * warning. Anything else is DROPPED — silently, never an error and never a partial link — and
+     * counted, so the summary can say how many did not come back. An existing record never gets a
+     * link from the file.
+     *
+     * The author is the person restoring when the file says it was them; otherwise the warning's own
+     * author, or the person restoring when that is unknown too (the column is required).
+     *
+     * @param  array<int, array{consequence_ulid: string, fact_ulid: string, created_by_email: string|null}>  $rows
+     * @return array{created: int, dropped: int}
+     */
+    public function writeConsequences(array $rows, User $actor): array
+    {
+        $created = 0;
+        $dropped = 0;
+        $seenFacts = [];
+
+        foreach ($rows as $row) {
+            $warningUlid = $this->evidenceRecordUlids[$row['consequence_ulid']] ?? null;
+            $factUlid = $this->evidenceRecordUlids[$row['fact_ulid']] ?? null;
+            $warning = $warningUlid === null ? null : EvidenceRecord::query()->where('ulid', $warningUlid)->first();
+            $fact = $factUlid === null ? null : EvidenceRecord::query()->where('ulid', $factUlid)->first();
+
+            if ($warning === null || $fact === null || isset($seenFacts[$fact->getKey()]) || ! $this->linkable($warning, $fact)) {
+                $dropped++;
+
+                continue;
+            }
+
+            $seenFacts[$fact->getKey()] = true;
+            $author = $row['created_by_email'] !== null && strcasecmp($row['created_by_email'], (string) $actor->email) === 0
+                ? $actor->getKey()
+                : ($warning->created_by ?? $actor->getKey());
+
+            $link = new EvidenceRecordConsequence;
+            $link->forceFill([
+                'organization_id' => $warning->organization_id,
+                'consequence_record_id' => $warning->getKey(),
+                'fact_record_id' => $fact->getKey(),
+                'created_by' => $author,
+            ])->save();
+            $created++;
+        }
+
+        return ['created' => $created, 'dropped' => $dropped];
+    }
+
+    private function linkable(EvidenceRecord $warning, EvidenceRecord $fact): bool
+    {
+        return $warning->isLinkableWarning()
+            && $fact->isWarningEligibleFact()
+            // Como ao associar: nunca um facto de um dia posterior ao da advertência.
+            && $fact->occurred_at->toDateString() <= $warning->occurred_at->toDateString()
+            && $warning->enrollment_id !== null
+            && (int) $warning->enrollment_id === (int) $fact->enrollment_id
+            && (int) $warning->class_id === (int) $fact->class_id
+            && (int) $warning->organization_id === (int) $fact->organization_id
+            && LinkWarningToFacts::schoolClasses()->whereKey($warning->class_id)->exists()
+            && ! EvidenceRecordConsequence::query()->where('fact_record_id', $fact->getKey())->exists();
+    }
+
+    /**
+     * Schema v57 — links the records this restore wrote to the lesson they were written from,
+     * once the lessons exist (new ∪ existing, by the FILE's ulid). A lesson that did not travel,
+     * or that is not of the record's class, leaves the record without a lesson — never guessed.
+     *
+     * @param  array<string, int>  $lessonIdsByUlid
+     */
+    public function anchorLessons(array $lessonIdsByUlid): int
+    {
+        $linked = 0;
+
+        foreach ($this->pendingLessonLinks as $recordId => $link) {
+            $lessonId = $lessonIdsByUlid[$link['lesson_ulid']] ?? null;
+
+            if ($lessonId === null || ! Lesson::query()->whereKey($lessonId)->where('class_id', $link['class_id'])->exists()) {
+                continue;
+            }
+
+            $linked += EvidenceRecord::query()->whereKey($recordId)->update(['lesson_id' => $lessonId]);
+        }
+
+        $this->pendingLessonLinks = [];
+
+        return $linked;
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $classesByUlid
      * @param  array<string, int>  $periodsByUlid
@@ -165,6 +270,7 @@ class WritePedagogicalRecords
     {
         $created = 0;
         $this->evidenceRecordUlids = [];
+        $this->pendingLessonLinks = [];
 
         foreach ($rows as $row) {
             if ($row['classification'] !== 'new') {
@@ -187,10 +293,30 @@ class WritePedagogicalRecords
                 'activity_include_in_report' => $row['activity_include_in_report'], 'homework_status' => $row['homework_status'],
                 'participation_level' => $row['participation_level'], 'activity_evaluation' => $row['activity_evaluation'],
                 'disciplinary_severity' => $row['disciplinary_severity'], 'created_by' => $row['created_by'],
+                // v57 — null in a backup ≤56.
+                'unavailability_reason' => $row['unavailability_reason'] ?? null,
+                'quick_phrases' => $row['quick_phrases'] ?? null,
+                // v57 — null in a backup ≤56: the historical reading of G2.
+                'severity_scheme' => $row['severity_scheme'] ?? null,
             ]);
             $record->save();
             $this->evidenceRecordUlids[(string) $row['ulid']] = $record->ulid;
             $created++;
+
+            // v57 — the materials of the situation, with their record and only with it.
+            foreach ($row['materials'] ?? [] as $material) {
+                $line = new EvidenceRecordMaterial;
+                $line->forceFill([
+                    'organization_id' => $record->organization_id,
+                    'evidence_record_id' => $record->getKey(),
+                    'material_key' => $material['material_key'],
+                    'label' => $material['label'],
+                ])->save();
+            }
+
+            if (is_string($row['lesson_ulid'] ?? null)) {
+                $this->pendingLessonLinks[(int) $record->getKey()] = ['class_id' => $classId, 'lesson_ulid' => $row['lesson_ulid']];
+            }
         }
 
         return $created;

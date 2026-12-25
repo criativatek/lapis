@@ -4,6 +4,7 @@ namespace App\Services\Reporting\Source;
 
 use App\Models\AssessmentMoment;
 use App\Models\EvidenceRecord;
+use App\Models\HomeworkStatus;
 use App\Models\Intervention;
 use App\Models\InterventionTargetType;
 use App\Models\Report;
@@ -695,19 +696,22 @@ class ClassReportSource implements ReportSource
      */
     protected function homeworkFacts(Collection $records): ?array
     {
-        $homework = $records->filter(fn (EvidenceRecord $record) => $record->homework_status !== null);
+        // «Não aplicável» não é uma verificação: fica fora do denominador (Fase 1).
+        $homework = $records->filter(fn (EvidenceRecord $record) => $record->homework_status !== null && $record->homework_status->isCheck());
 
         if ($homework->isEmpty()) {
             return null;
         }
 
-        $done = $homework->filter(fn (EvidenceRecord $record) => $record->homework_status?->value === 'done')->count();
+        $done = $homework->filter(fn (EvidenceRecord $record) => $record->homework_status === HomeworkStatus::Done)->count();
         $checks = $homework->count();
 
         return [
             'checks' => $checks,
             'done' => $done,
-            'not_done' => $checks - $done,
+            // Só o «não realizado» explícito: o parcialmente realizado nunca conta como tal.
+            'not_done' => $homework->filter(fn (EvidenceRecord $record) => $record->homework_status === HomeworkStatus::NotDone)->count(),
+            'partially_done' => $homework->filter(fn (EvidenceRecord $record) => $record->homework_status === HomeworkStatus::PartiallyDone)->count(),
             'students_involved' => $homework->whereNotNull('enrollment_id')->pluck('enrollment_id')->unique()->count(),
             'done_rate' => $checks === 0 ? null : (string) round($done * 100 / $checks, 1),
         ];
