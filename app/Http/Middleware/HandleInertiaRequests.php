@@ -232,7 +232,7 @@ class HandleInertiaRequests extends Middleware
                 // the switcher itself decides whether that is worth showing.
                 'organizations' => $user === null
                     ? []
-                    : $user->organizations()->orderBy('organization_memberships.joined_at')->get()->map(fn ($organization) => [
+                    : $user->organizations()->orderBy('organization_memberships.joined_at')->orderBy('organization_memberships.id')->get()->map(fn ($organization) => [
                         'ulid' => $organization->ulid,
                         'name' => $organization->name,
                         'type' => $organization->type->value,

@@ -522,7 +522,9 @@ class StudentProgressController extends Controller
         // Same tenancy guard as the panel — no shortcuts for the print route.
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
-        $progress = $this->progress->for($class, $enrollment);
+        // `forDocument`: excluded measures and activities are dropped at the read,
+        // before the alerts, the insights, the narrative and the section list see them.
+        $progress = $this->progress->for($class, $enrollment, forDocument: true);
 
         $period = ($progress['selectedPeriod']['id'] ?? null) === null
             ? null
@@ -535,7 +537,7 @@ class StudentProgressController extends Controller
         // the Base ficha, so the Base document does not carry them and does not
         // compute them.
         $factualAlerts = $allowsAdvancedAnalytics
-            ? $this->factualAlerts->for($class, $enrollment, $progress, $period)
+            ? $this->factualAlerts->for($class, $enrollment, $progress, $period, forDocument: true)
             : [];
         $strengths = $allowsAdvancedAnalytics
             ? $this->strengths->for($class, $enrollment, $progress, $period)
@@ -544,8 +546,17 @@ class StudentProgressController extends Controller
         $pro = null;
 
         if ($allowsAdvancedAnalytics) {
-            $previousAlerts = $this->previousPeriodAlerts($class, $enrollment, $progress, $period);
+            $previousAlerts = $this->previousPeriodAlerts($class, $enrollment, $progress, $period, forDocument: true);
             $pro = $this->insights->for($progress, $factualAlerts, $previousAlerts, $strengths);
+
+            // «Não existem intervenções registadas» seria falso no papel quando há medidas e
+            // todas ficaram de fora: a dimensão sai sem nada em seu lugar.
+            if ($progress['interventions']['total'] === 0 && $this->progress->hasMeasuresWithheldFromDocument($class, $enrollment)) {
+                $pro['estado360']['dimensions'] = array_values(array_filter(
+                    $pro['estado360']['dimensions'],
+                    fn (array $dimension): bool => $dimension['key'] !== 'acompanhamento',
+                ));
+            }
         }
 
         $document = $this->printDocument->for($progress, $factualAlerts, $strengths, $pro, $allowsAdvancedAnalytics);
@@ -648,7 +659,7 @@ class StudentProgressController extends Controller
      * @param  array<string, mixed>  $progress
      * @return list<array{key: string, sentence: string, count: int}>|null
      */
-    protected function previousPeriodAlerts(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): ?array
+    protected function previousPeriodAlerts(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forDocument = false): ?array
     {
         if ($period === null) {
             return null;
@@ -664,7 +675,7 @@ class StudentProgressController extends Controller
             return null;
         }
 
-        return $this->factualAlerts->for($class, $enrollment, $progress, $previous);
+        return $this->factualAlerts->for($class, $enrollment, $progress, $previous, $forDocument);
     }
 
     /**

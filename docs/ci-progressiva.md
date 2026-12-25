@@ -16,7 +16,7 @@ fundamenta está fora do repositório
 | PR **só de documentação** (ver abaixo) | dispensado, verde | dispensado, verde | não corre |
 | **Push à main** | bateria completa, **salvo equivalência comprovada** | igual | não corre |
 
-A bateria completa é exatamente a anterior:
+A bateria completa corre os mesmos comandos de antes (ver «Bateria repartida em fatias»):
 
 - `composer ci:static`;
 - `composer setup`;
@@ -24,6 +24,21 @@ A bateria completa é exatamente a anterior:
 - `migrate:fresh` seguido de `migrate:rollback`.
 
 Não se retirou, filtrou nem reordenou nenhum teste.
+
+## Bateria repartida em fatias
+
+A bateria PHPUnit corre no job `ci-fatia`, uma matriz de 4 máquinas, cada uma com o seu MySQL 9.7 e 4 processos. O job `ci` continua a ser a verificação obrigatória e passa a agregar as fatias. `static` não muda.
+
+- **Divisão** (`.github/scripts/ci_shard.py plano`): por ficheiro de teste, determinística, equilibrada pelos segundos medidos em `.github/ci-pesos.json`. Um ficheiro novo entra sozinho, com um peso estimado. Os pesos só mexem no tempo, nunca no que corre.
+- **Grupo `serial`:** corre inteiro e em sequência, só na fatia 1. O `migrate:rollback` corre só na fatia 1.
+- **Prova de cobertura** (`ci_shard.py verificar`, no job `ci`): cada fatia pede ao PHPUnit a lista completa de testes do `phpunit.xml` (sem olhar à divisão) e grava o JUnit do que executou. O `ci` falha se um teste da lista não correu, se correu duas vezes, se correu um teste que não está na lista, se as listas diferem entre fatias ou se falta uma fatia. O total aparece no resumo do job.
+- **`ci` corre sempre** (`always()`): numa execução cancelada fica vermelho em vez de «saltado», que o GitHub contaria como sucesso.
+- **Equivalência:** cada fatia decide com as suas condições; o registo `validado-ci-*` só é publicado se as 4 correram, com a mesma impressão digital, e a cobertura passou.
+- **`CI_OTIMIZACAO=off`:** uma só fatia, com `composer test:parallel`, como antes.
+- **Custo:** cada PR pronto ocupa 5 jobs longos em simultâneo (4 fatias e `static`), de um limite de 20 da conta. Com vários PR prontos ao mesmo tempo há fila.
+- **Regenerar os pesos:** descarregar os artefactos `ci-fatia-*` de uma execução e correr `python3 .github/scripts/ci_shard.py pesos */paralelo.xml */serie.xml`.
+
+Se o `phpunit.xml` ganhar outra pasta de testes, o `ci_shard.py` falha e pede a atualização de `SUITE_DIRS`. Se o `composer test:parallel` mudar, atualizar também o passo «Run Tests».
 
 ## Garantias
 
@@ -80,7 +95,7 @@ Não se retirou, filtrou nem reordenou nenhum teste.
 
 ## Reversão
 
-- **Sem tocar no código:**
+- **Sem tocar no código** (repõe também a bateria numa só máquina):
   - um administrador cria a variável de repositório `CI_OTIMIZACAO` com o valor `off` (Settings → Secrets and variables → Actions → Variables);
   - a partir da execução seguinte, tudo corre por completo, como antes da 0.333.1: rascunhos, documentação e main. Só fica o job `classify` (segundos), que já não dispensa nada;
   - para voltar a ligar, apaga-se a variável.

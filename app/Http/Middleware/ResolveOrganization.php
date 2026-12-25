@@ -60,6 +60,11 @@ class ResolveOrganization
             }
         }
 
-        return $user->organizations()->oldest('organization_memberships.joined_at')->first();
+        // Memberships written in the same second tie on joined_at, and the engine
+        // returns ties in no defined order: the membership's key settles them.
+        return $user->organizations()
+            ->oldest('organization_memberships.joined_at')
+            ->orderBy('organization_memberships.id')
+            ->first();
     }
 }
