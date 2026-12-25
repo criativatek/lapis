@@ -1611,7 +1611,11 @@ function printPage(): void {
                         <h3 id="import-heading" class="font-semibold">
                             Colar uma lista de estudantes
                         </h3>
-                        <p class="text-sm text-muted-foreground">
+                        <!-- Aberto o painel, a explicação é a dele (mais completa): não se repete. -->
+                        <p
+                            v-if="!importOpen"
+                            class="text-sm text-muted-foreground"
+                        >
                             Copie as colunas do Excel (nome e número) e cole-as
                             aqui. Vê tudo antes de inscrever.
                         </p>
@@ -3312,7 +3316,7 @@ function printPage(): void {
                             <td class="px-2 py-1.5">
                                 {{ formatDecimal(result.adjusted) }}
                             </td>
-                            <td class="min-w-48 px-2 py-1.5">
+                            <td class="min-w-40 px-2 py-1.5">
                                 {{ periodicText(result) }}
                                 <span
                                     v-if="
@@ -3332,7 +3336,7 @@ function printPage(): void {
                                     }})
                                 </span>
                             </td>
-                            <td class="min-w-52 px-2 py-1.5">
+                            <td class="min-w-44 px-2 py-1.5">
                                 <ul
                                     v-if="result.exam_attempts.length > 0"
                                     class="text-xs"
@@ -3422,7 +3426,7 @@ function printPage(): void {
                                 </Button>
                             </td>
                             <td
-                                class="min-w-40 px-2 py-1.5"
+                                class="min-w-32 px-2 py-1.5"
                                 :data-test="`conclusion-${result.enrollment}`"
                             >
                                 <span class="block text-base font-semibold">{{

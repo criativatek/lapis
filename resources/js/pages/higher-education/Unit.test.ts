@@ -393,4 +393,16 @@ describe('higher-education/Unit', () => {
         );
         expect(sheet.text()).toContain('Resultado');
     });
+
+    it('aberto o painel da lista, a explicação da secção não se repete', async () => {
+        const wrapper = mount(Unit, { props: base });
+        await wrapper.get('[data-test="tab-estudantes"]').trigger('click');
+        const section = () => wrapper.get('[data-test="student-import"]');
+        expect(section().text()).toContain('Copie as colunas do Excel');
+
+        await wrapper.get('[data-test="open-import"]').trigger('click');
+
+        expect(section().text()).not.toContain('Copie as colunas do Excel');
+        expect(section().text()).toContain('Copie a lista do Excel');
+    });
 });

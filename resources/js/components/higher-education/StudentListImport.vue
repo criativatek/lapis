@@ -811,6 +811,16 @@ function decisionOptions(
     ];
 }
 
+/** O motivo é só o selo com ponto final (ex.: «Nova inscrição.»): não acrescenta nada. */
+function reasonRepeatsLabel(row: PreviewRow): boolean {
+    const label = categoryLabels[row.category];
+
+    return (
+        label !== undefined &&
+        row.reason.trim().replace(/\.$/, '') === label
+    );
+}
+
 function actionLabel(row: PreviewRow): string {
     switch (row.action) {
         case 'create_student':
@@ -841,7 +851,9 @@ function columnExample(index: number): string {
         data-test="student-list-import"
     >
         <div>
-            <h3 id="student-list-title" class="text-base font-semibold">
+            <!-- O título visível é o da secção que acolhe o painel («Colar uma lista de estudantes»);
+                 este fica para os leitores de ecrã, que anunciam a secção pelo seu nome. -->
+            <h3 id="student-list-title" class="sr-only">
                 Inscrever estudantes por lista
             </h3>
             <p :id="`${idPrefix}-help`" class="text-sm text-muted-foreground">
@@ -1115,7 +1127,11 @@ function columnExample(index: number): string {
                                         row.category
                                     }}
                                 </span>
-                                <p class="mt-1 text-muted-foreground">
+                                <!-- O motivo só se mostra quando diz mais do que o selo («Nova inscrição.» repetia-o). -->
+                                <p
+                                    v-if="!reasonRepeatsLabel(row)"
+                                    class="mt-1 text-muted-foreground"
+                                >
                                     {{ row.reason }}
                                 </p>
                                 <p

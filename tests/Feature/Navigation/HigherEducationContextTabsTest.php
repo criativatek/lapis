@@ -106,6 +106,24 @@ class HigherEducationContextTabsTest extends TestCase
     }
 
     #[Test]
+    public function exporting_my_data_keeps_the_context_it_was_opened_from(): void
+    {
+        [$teacher, $organization] = $this->personalAccount('Docente Fictícia Exportação');
+        $this->grant($organization, $teacher);
+        $this->schoolYear($organization, '2026/2027', AcademicYearStatus::Active);
+        $higher = $this->higherYear($organization, '2026/2027 Superior', 'Instituição Fictícia A', AcademicYearStatus::Active);
+        $this->actAs($teacher, $organization);
+        $this->post("/academic-years/{$higher->ulid}/select", [], self::HIGHER_TAB)->assertRedirect('/superior');
+
+        // Aberta a partir de Configurações › Perfil, é uma página da conta: preserva o nível de origem.
+        $this->assertHigher($this->page('/data-exports', self::HIGHER_TAB), '2026/2027 Superior');
+        $this->assertSchool($this->page('/data-exports', self::SCHOOL_TAB), '2026/2027');
+        // Endereço direto, sem cabeçalho: o último contexto não comum desta sessão (o superior).
+        $this->assertHigher($this->page('/superior', self::HIGHER_TAB), '2026/2027 Superior');
+        $this->assertHigher($this->page('/data-exports', self::NO_HEADER), '2026/2027 Superior');
+    }
+
+    #[Test]
     public function without_the_capability_the_header_changes_nothing(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Fictícia Só Escola');

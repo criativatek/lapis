@@ -913,6 +913,34 @@ describe('StudentListImport', () => {
         expect(wrapper.text()).not.toContain('É o mesmo estudante já inscrito');
     });
 
+    it('o motivo que só repete o selo não se mostra; o que acrescenta, mostra-se', async () => {
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [
+                        row(),
+                        row({
+                            line_number: 3,
+                            number: null,
+                            reason: 'Nova inscrição, sem número.',
+                        }),
+                    ],
+                    to_enroll_count: 2,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        const rows = wrapper.get('[data-test="student-list-rows"]').text();
+        expect(rows).not.toContain('Nova inscrição.');
+        expect(rows).toContain('Nova inscrição, sem número.');
+    });
+
     it('announces server validation errors', async () => {
         fetchMock.mockResolvedValueOnce(
             response(422, {

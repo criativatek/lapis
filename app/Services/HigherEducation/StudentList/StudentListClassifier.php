@@ -376,7 +376,7 @@ final class StudentListClassifier
             if (! $known->hasNumber()) {
                 return [
                     RowCategory::PossibleDuplicate,
-                    __('Possível duplicado de «:name» (sem número): reveja antes de inscrever.', ['name' => $known->match->name]),
+                    __('Possível duplicado de «:name», registado sem número: reveja antes de inscrever.', ['name' => $known->match->name]),
                     [],
                     $known->match,
                 ];
@@ -422,8 +422,8 @@ final class StudentListClassifier
                 return [
                     RowCategory::PossibleDuplicate,
                     $source === 'enrolled'
-                        ? __('Possível duplicado de «:name», já inscrito (sem número): reveja antes de inscrever.', ['name' => $known->match->name])
-                        : __('Possível duplicado da ficha «:name» (sem número): reveja antes de inscrever.', ['name' => $known->match->name]),
+                        ? __('Possível duplicado de «:name», já inscrito: esta linha não tem número para o confirmar. Reveja antes de inscrever.', ['name' => $known->match->name])
+                        : __('Possível duplicado da ficha «:name»: esta linha não tem número para o confirmar. Reveja antes de inscrever.', ['name' => $known->match->name]),
                     [],
                     $known->match,
                 ];
@@ -438,7 +438,7 @@ final class StudentListClassifier
             }
         }
         if ($lines !== []) {
-            return [RowCategory::PossibleDuplicate, __('Possível duplicado da linha :lines (sem número): reveja antes de inscrever.', ['lines' => implode(', ', $lines)]), $lines, null];
+            return [RowCategory::PossibleDuplicate, __('Possível duplicado da linha :lines: esta linha não tem número para o confirmar. Reveja antes de inscrever.', ['lines' => implode(', ', $lines)]), $lines, null];
         }
 
         return [RowCategory::New, __('Nova inscrição, sem número.'), [], null];
