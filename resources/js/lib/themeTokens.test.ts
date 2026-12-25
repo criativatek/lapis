@@ -129,6 +129,12 @@ const PAIRS: [string, string][] = [
     ['--sidebar-background', '--sidebar-foreground'],
     ['--sidebar-background', '--sidebar-primary'],
     ['--sidebar-accent', '--sidebar-accent-foreground'],
+    // Lápis (DT-15): texto das propostas do sistema nos fundos onde pode pousar. Sobre
+    // `--secondary` fica em 4,41:1 no claro: não se escreve a lápis aí.
+    ['--background', '--pencil'],
+    ['--card', '--pencil'],
+    ['--muted', '--pencil'],
+    ['--accent', '--pencil'],
 ];
 
 describe('paridade dos temas', () => {

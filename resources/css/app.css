@@ -398,8 +398,9 @@
     --sidebar-border: hsl(219 34% 24%);
     --sidebar-ring: hsl(38 88% 65%);
     /* Lápis: a cor das PROPOSTAS do sistema (itálico, tracejado) antes de o
-       professor as assentar a tinta. #767E90. */
-    --pencil: hsl(222 11% 51%);
+       professor as assentar a tinta. #646C7E (DT-15), AA nos fundos
+       em que é usado (themeTokens.test.ts). */
+    --pencil: hsl(221.5 11.5% 44.3%);
     /* O easing único dos três gestos (DESIGN.md §Movimento). */
     --ease-relief: cubic-bezier(0.22, 1, 0.36, 1);
 }
