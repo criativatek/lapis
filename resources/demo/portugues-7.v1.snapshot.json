@@ -1,7 +1,7 @@
 {
     "schema": 1,
     "generator": "lapis:demo:build",
-    "engine_version": "1.1",
+    "engine_version": "1.2",
     "scenario": {
         "key": "portugues-7",
         "fingerprint": "2d313d16f0bc7458ea68e57a3d54690e059d3776d7c608d355c6df0fee045a54"
@@ -421,7 +421,7 @@
             "status": "in_correction",
             "status_label": "Em correção",
             "pending": 12,
-            "completion_refused": "Ainda existem 12 classificações por registar.",
+            "completion_refused": "Ainda existem 4 alunos com questões obrigatórias por corrigir.",
             "items": [
                 {
                     "code": "E1",
@@ -10880,7 +10880,7 @@
                         "class_number": 19,
                         "name": "Telma Caderno (fictício)",
                         "overall": {
-                            "normalized_value": "78.428709",
+                            "normalized_value": "78.277194",
                             "scale_value": "4.000",
                             "scale_level_id": 4,
                             "scale_level_code": "4",
@@ -10953,7 +10953,7 @@
                                 "domain_id": 4,
                                 "name": "Escrita",
                                 "sequence": 4,
-                                "normalized_value": "84.772727",
+                                "normalized_value": "84.015151",
                                 "weight_percent_applied": "20.0000",
                                 "scale_level_id": 4,
                                 "scale_level_code": "4",
@@ -11863,7 +11863,7 @@
                     "status": "in_correction",
                     "status_label": "Em correção",
                     "pending": 12,
-                    "completion_refused": "Ainda existem 12 classificações por registar.",
+                    "completion_refused": "Ainda existem 4 alunos com questões obrigatórias por corrigir.",
                     "items": [
                         {
                             "code": "E1",
