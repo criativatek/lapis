@@ -355,4 +355,42 @@ describe('higher-education/Unit', () => {
         ).toBe('Falta');
         wrapper.unmount();
     });
+
+    it('ao premir «⋯» com o rato a página não sobe (o clique não se perde); ao entrar numa nota, sobe', async () => {
+        const wrapper = mount(Unit, { props: base, attachTo: document.body });
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+        const scroller = wrapper.get('[data-test="grades-scroller"]')
+            .element as HTMLElement;
+        const scrollIntoView = vi.fn();
+        scroller.scrollIntoView = scrollIntoView;
+        scroller.getBoundingClientRect = () => ({ top: 400 }) as DOMRect;
+
+        await wrapper.get('[data-test="details-toggle-e1"]').trigger('focusin');
+        expect(scrollIntoView).not.toHaveBeenCalled();
+
+        await wrapper.get('#s-e1-c1').trigger('focusin');
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+        wrapper.unmount();
+    });
+
+    it('a pauta imprime-se como documento: só a folha, com a unidade identificada no papel', async () => {
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                unit: { ...base.unit, institution_name: 'Instituição Teste' },
+            },
+        });
+        await wrapper.get('[data-test="tab-resultados"]').trigger('click');
+
+        const sheet = wrapper.get('#panel-resultados');
+        expect(sheet.classes()).toContain('document-print');
+        expect(sheet.classes()).toContain('he-pauta-print');
+        expect(sheet.get('[data-test="pauta-paper-header"]').text()).toContain(
+            'Unidade Teste',
+        );
+        expect(sheet.get('[data-test="pauta-paper-header"]').text()).toContain(
+            'UT1 · 1.º semestre · 2026/2027 · Instituição Teste',
+        );
+        expect(sheet.text()).toContain('Resultado');
+    });
 });

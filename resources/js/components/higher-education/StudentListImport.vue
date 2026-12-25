@@ -788,18 +788,27 @@ function decisionOptions(
         return options;
     }
 
-    return row.match?.source === 'record'
-        ? [
-              {
-                  value: 'associate',
-                  label: 'É a mesma pessoa: usar a ficha existente',
-              },
-              { value: 'other', label: 'É outra pessoa: criar ficha nova' },
-          ]
-        : [
-              { value: 'same', label: 'É o mesmo estudante já inscrito' },
-              { value: 'other', label: 'É outra pessoa: inscrever' },
-          ];
+    if (row.match?.source === 'record') {
+        return [
+            {
+                value: 'associate',
+                label: 'É a mesma pessoa: usar a ficha existente',
+            },
+            { value: 'other', label: 'É outra pessoa: criar ficha nova' },
+        ];
+    }
+
+    // Sem ficha nem inscrição: a repetição é de outra linha da lista. «Já inscrito» diria
+    // que o estudante já está na unidade, quando ainda não está; a decisão é a mesma (não inscrever).
+    const sameLabel =
+        row.match === null && row.related_lines.length > 0
+            ? `É o mesmo estudante da linha ${row.related_lines.join(', ')}: não inscrever outra vez`
+            : 'É o mesmo estudante já inscrito';
+
+    return [
+        { value: 'same', label: sameLabel },
+        { value: 'other', label: 'É outra pessoa: inscrever' },
+    ];
 }
 
 function actionLabel(row: PreviewRow): string {

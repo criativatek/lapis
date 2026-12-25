@@ -10,6 +10,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
 import InputError from '@/components/InputError.vue';
@@ -1013,6 +1014,15 @@ const expandedRows = reactive<Record<string, boolean>>({});
 /* Ao entrar na grelha, a página sobe para a grelha ocupar o ecrã: mais estudantes à vista. */
 function bringGridIntoView(event: FocusEvent): void {
     const scroller = event.currentTarget as HTMLElement | null;
+
+    // Só ao entrar num campo para escrever. Num botão («⋯», «Histórico»), o foco chega no
+    // premir do rato: a página subia antes do largar e o clique perdia-se (abria só à segunda).
+    if (
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement)
+    ) {
+        return;
+    }
 
     if (!scroller || typeof window === 'undefined') {
         return;
@@ -3088,13 +3098,25 @@ function printPage(): void {
         </section>
 
         <!-- Resultados -->
-        <section
+        <PrintableDocument
             v-if="tab === 'resultados'"
             id="panel-resultados"
             role="tabpanel"
             aria-labelledby="tab-resultados"
-            class="space-y-4"
+            orientation="landscape"
+            compact
+            class="he-pauta-print space-y-4"
         >
+            <!-- No papel a página não tem cabeçalho: a unidade identifica-se aqui. -->
+            <div class="hidden print:block" data-test="pauta-paper-header">
+                <h1 class="text-base font-semibold">{{ unit.name }}</h1>
+                <p class="text-sm">
+                    {{ unit.code }} · {{ unit.label }} · {{ unit.year_label
+                    }}{{
+                        unit.institution_name ? ' · ' + unit.institution_name : ''
+                    }}
+                </p>
+            </div>
             <div
                 class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
                 role="note"
@@ -3624,7 +3646,7 @@ function printPage(): void {
                     </form>
                 </DialogContent>
             </Dialog>
-        </section>
+        </PrintableDocument>
 
         <Dialog v-model:open="examOpen">
             <DialogContent>
@@ -3720,3 +3742,27 @@ function printPage(): void {
         </Dialog>
     </div>
 </template>
+
+<style>
+/* A PAUTA NO PAPEL. O PrintableDocument isola a folha (sem menu nem cabeçalho da aplicação) e
+   põe-na em A4 paisagem; aqui fica o que é próprio desta tabela. No ecrã ela rola de lado dentro
+   da moldura; o papel não rola, e o que não cabe perde-se — justamente a coluna «Resultado».
+   Por isso a moldura deixa de cortar, as larguras mínimas do ecrã caem e o texto pode quebrar. */
+@media print {
+    .he-pauta-print .overflow-x-auto {
+        overflow: visible !important;
+        border: 0 !important;
+    }
+    .he-pauta-print table {
+        width: 100% !important;
+        font-size: 8.5pt;
+    }
+    .he-pauta-print th,
+    .he-pauta-print td {
+        position: static !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+        padding: 2pt 3pt !important;
+    }
+}
+</style>

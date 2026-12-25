@@ -881,6 +881,38 @@ describe('StudentListImport', () => {
         expect(sent.decisions).toEqual({ '2': { is_other_person: true } });
     });
 
+    it('a repetição de outra linha da lista não se diz «já inscrito»', async () => {
+        const repeated = row({
+            line_number: 3,
+            number: null,
+            category: 'possible_duplicate',
+            action: 'pending_decision',
+            needs_decision: true,
+            related_lines: [2],
+            match: null,
+        });
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    rows: [row(), repeated],
+                    to_enroll_count: 1,
+                    pending_decision_count: 1,
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        expect(wrapper.text()).toContain(
+            'É o mesmo estudante da linha 2: não inscrever outra vez',
+        );
+        expect(wrapper.text()).not.toContain('É o mesmo estudante já inscrito');
+    });
+
     it('announces server validation errors', async () => {
         fetchMock.mockResolvedValueOnce(
             response(422, {
