@@ -130,6 +130,27 @@ pelo menos uma subida e uma descida; o relatório tem secções não vazias e os
 mesmos números da pauta (média da turma, média e positivas por domínio); o
 Quadro Síntese tem o mesmo resultado global da pauta, aluno a aluno.
 
+## Os percursos de entrada (demo-E)
+
+O Painel (`resources/js/pages/Dashboard.vue`) ganha dois componentes, e só isso:
+
+| Componente | Onde | Quem o vê |
+|---|---|---|
+| `components/dashboard/EntryPaths.vue` — «Como quer começar?» | No topo, no lugar dos «Primeiros passos» | Só uma **conta nova**: sem turma neste ano e sem perfil de avaliação, fora do superior, com o módulo de turmas. Ficam de fora quem já trabalha noutro ano (a lista oferece «Preparar este ano letivo») e quem só acompanha alunos. |
+| `components/dashboard/DemoLink.vue` — «Turma de demonstração» · «Ocultar a demonstração» | Na linha de ligações do fim do Painel | Todas as contas da escola com o módulo de turmas, exceto enquanto os percursos estão no topo. |
+
+Os três percursos:
+
+1. **Experimentar com uma turma de exemplo** → `/demonstracao/pauta` (um clique a partir do Painel).
+2. **Começar com as minhas turmas** → o percurso real que os «Primeiros passos» já calculam (`DashboardController::firstClassStep`): criar o ano letivo, depois as disciplinas, depois a primeira turma. Sem passo ao alcance (o passo é do responsável da organização), não há ligação: fica escrito a quem pedir.
+3. **Explorar livremente** → o cartão sai e o Painel fica como estava, sem bloqueios; o foco passa para a frase que o confirma.
+
+**Abandonar, ocultar, retomar.** «Sair da demonstração» é o da faixa (demo-A). «Ocultar a demonstração» tira a ligação discreta (e, numa conta nova, os percursos); «Mostrar a turma de demonstração» volta a pô-la. Quem saiu retoma pela ligação discreta.
+
+**Onde fica a preferência — e porque não há migração.** «Explorei livremente» e «ocultei a demonstração» são preferências de apresentação: vivem no `localStorage` do browser (`lapis.dashboard.demo-entry.v1:<utilizador>:<organização>`, `resources/js/lib/demoEntry.ts`), como a disposição do Painel e a lista «Prepare o ano letivo» dispensada. Não se usou o `onboarding_dismissed_at`: esse campo esconde os «Primeiros passos», e misturá-los faria «Explorar livremente» esconder também a lista de passos de quem acabou de chegar. Consequência aceite: noutro browser os percursos voltam a aparecer até a conta ter a primeira turma. Os níveis de acompanhamento (Completo, Ocasional, Quando solicitado, Desativado) **não** foram persistidos (a proposta da migração em `users` não está aprovada); os percursos respeitam o que já existe: uma conta que já trabalha não vê nada imposto.
+
+**Isolamento.** Entrar não cria nada: `tests/Feature/Demo/DemoEntryPathsTest.php` conta as tabelas reais antes e depois de abrir todas as páginas e confirma que a turma fictícia (nome, alunos, código) não aparece em `/classes`, `/students` nem `/reports`, numa conta nova e numa conta com uma turma real.
+
 ## Observação para a frente das grelhas
 
 Na primeira versão do cenário, um aluno com o texto por registar tinha o bónus

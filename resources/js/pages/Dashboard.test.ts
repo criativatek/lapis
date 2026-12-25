@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/vue3';
-import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushPromises, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetDemoEntryForTests } from '@/composables/useDemoEntry';
 import type { DashboardData, DoneItem, PendingWork } from '@/lib/dashboard';
 import { resetHistoryRestorationForTests, startHistoryRestorationTracking } from '@/lib/historyRestoration';
 import Dashboard from './Dashboard.vue';
@@ -709,5 +710,224 @@ describe('Dashboard — «A seguir»', () => {
         expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe('/classes/create');
         expect(wrapper.get('[data-testid="readiness-checklist"] a[href="/classes/create"]').classes()).not.toContain('bg-primary');
         expect(wrapper.find('[data-testid="hero-next-step"]').exists()).toBe(false);
+    });
+});
+
+/**
+ * Os percursos de entrada (demo-E): uma conta NOVA vê os três percursos no
+ * topo; uma conta que já trabalha não vê nada imposto, só a ligação discreta
+ * no fim do Painel. «Explorar livremente», «Ocultar» e «Mostrar» guardam-se só
+ * no browser. Sem o módulo de turmas, ou no superior, nada aparece.
+ */
+describe('Dashboard — percursos de entrada e turma de demonstração', () => {
+    const year = { id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo ativo', description: 'Crie ou ative o ano letivo.', completed: false, can_act: true, is_next: true, cta: { label: 'Criar ano letivo', href: '/academic-years/create' } };
+    const subjects = { id: 'subjects', tier: 'work' as const, name: 'Disciplinas configuradas', description: 'd', completed: false, can_act: true, is_next: false, cta: null };
+    const klass = { id: 'class', tier: 'work' as const, name: 'Turma criada', description: 'd', completed: false, can_act: false, is_next: false, cta: null };
+    const profile = { id: 'assessment_profile', tier: 'assess' as const, name: 'Perfil de avaliação para este ano', description: 'd', completed: false, can_act: false, is_next: false, cta: null };
+    const firstClassStep = { id: 'class', name: 'Turma criada', description: 'Antes da primeira turma, crie o ano letivo.', completed: false, cta: { label: 'Criar ano letivo', href: '/academic-years/create' } };
+
+    function mountNew(readiness: Record<string, unknown> = {}, classStep: Record<string, unknown> = {}) {
+        const base = data();
+        base.context.has_classes = false;
+
+        return mount(Dashboard, {
+            attachTo: document.body,
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: false, has_class: false, items: [year, subjects, klass, profile], ...readiness },
+                firstSteps: { dismissed: false, all_done: false, items: [{ ...firstClassStep, ...classStep }] },
+                dashboard: base,
+            },
+        });
+    }
+
+    function mountExisting() {
+        return mount(Dashboard, {
+            attachTo: document.body,
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: true, can_work: true, has_class: true, items: [] },
+                firstSteps: { dismissed: true, all_done: true, items: [] },
+                dashboard: data(),
+            },
+        });
+    }
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        resetDemoEntryForTests();
+        pageProps.modules = ['classes'];
+        delete (pageProps as Record<string, unknown>).higherEducation;
+        document.body.innerHTML = '';
+    });
+
+    afterEach(() => {
+        pageProps.modules = [];
+        delete (pageProps as Record<string, unknown>).higherEducation;
+    });
+
+    it('uma conta nova vê os três percursos, pela ordem decidida, no topo do Painel', () => {
+        const wrapper = mountNew();
+        const paths = wrapper.get('[data-testid="entry-paths"]');
+
+        expect(paths.get('h2').text()).toBe('Como quer começar?');
+        expect(paths.findAll('li').map((item) => item.find('.font-semibold').text())).toEqual([
+            'Experimentar com uma turma de exemplo',
+            'Começar com as minhas turmas',
+            'Explorar livremente',
+        ]);
+        // No lugar do onboarding: antes da preparação do ano.
+        const html = wrapper.html();
+        expect(html.indexOf('data-testid="entry-paths"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
+        // Nunca um modal nem um bloqueio.
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        expect(wrapper.find('[aria-modal="true"]').exists()).toBe(false);
+        // Os percursos já têm a demonstração: a ligação discreta não se repete.
+        expect(wrapper.find('[data-testid="demo-link"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('«Experimentar» leva à pauta da turma de demonstração (um clique a partir do Painel)', () => {
+        const wrapper = mountNew();
+
+        expect(wrapper.get('[data-testid="entry-path-try"]').attributes('href')).toBe('/demonstracao/pauta');
+        wrapper.unmount();
+    });
+
+    it('«Começar» segue o percurso real: o ano letivo e, com ele, a primeira turma', () => {
+        const noYear = mountNew();
+        expect(noYear.get('[data-testid="entry-path-start"]').attributes('href')).toBe('/academic-years/create');
+        noYear.unmount();
+
+        const withYear = mountNew({}, { description: 'O primeiro passo: crie a sua primeira turma.', cta: { label: 'Criar turma', href: '/classes/create' } });
+        expect(withYear.get('[data-testid="entry-path-start"]').attributes('href')).toBe('/classes/create');
+        expect(withYear.get('[data-testid="entry-path-start"]').text()).toContain('A seguir: criar turma.');
+        withYear.unmount();
+    });
+
+    it('«Começar» sem passo ao alcance (é do responsável) não é uma ligação: diz a quem pedir', () => {
+        const wrapper = mountNew(
+            { items: [{ ...year, can_act: false, is_next: false, cta: null }, subjects, klass, profile] },
+            { description: 'Ainda não existe um ano letivo. Peça ao responsável da organização que o crie.', cta: null },
+        );
+        const start = wrapper.get('[data-testid="entry-path-start"]');
+
+        expect(start.element.tagName).toBe('DIV');
+        expect(start.text()).toContain('Peça ao responsável da organização que o crie.');
+        wrapper.unmount();
+    });
+
+    it('«Explorar livremente» tira o cartão, deixa o Painel como estava e põe o foco na confirmação', async () => {
+        const wrapper = mountNew();
+        await wrapper.get('[data-testid="entry-path-explore"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        const confirmation = wrapper.get('[data-testid="entry-paths-explored"]');
+        expect(document.activeElement).toBe(confirmation.element);
+        expect(confirmation.attributes('role')).toBe('status');
+        // A demonstração continua à distância da ligação discreta.
+        expect(wrapper.get('[data-testid="demo-link"]').attributes('href')).toBe('/demonstracao/pauta');
+        wrapper.unmount();
+
+        // A escolha fica: numa nova visita os percursos não voltam ao topo.
+        resetDemoEntryForTests();
+        const again = mountNew();
+        expect(again.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(again.find('[data-testid="entry-paths-explored"]').exists()).toBe(false);
+        again.unmount();
+    });
+
+    it('uma conta que já trabalha não vê os percursos: só a ligação discreta no fim do Painel', () => {
+        const wrapper = mountExisting();
+
+        expect(wrapper.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(wrapper.find('[role="dialog"]').exists()).toBe(false);
+        const link = wrapper.get('[data-testid="demo-link"]');
+        expect(link.attributes('href')).toBe('/demonstracao/pauta');
+        expect(link.text()).toBe('Turma de demonstração');
+        wrapper.unmount();
+    });
+
+    it('numa conta que trabalha noutro ano (preparar o ano) ou só acompanha, os percursos não se impõem', () => {
+        const preparing = mountNew({ prepare_year: { label: 'Preparar este ano letivo', href: '/academic-years/x/prepare' } });
+        expect(preparing.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(preparing.find('[data-testid="demo-link"]').exists()).toBe(true);
+        preparing.unmount();
+
+        const accompanying = mountNew({ accompaniment_only: true });
+        expect(accompanying.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        accompanying.unmount();
+
+        const withProfile = mountNew({ items: [year, subjects, klass, { ...profile, completed: true }] });
+        expect(withProfile.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        withProfile.unmount();
+    });
+
+    it('ocultar e retomar a demonstração: a preferência fica e o foco acompanha', async () => {
+        const wrapper = mountExisting();
+        await wrapper.get('[data-testid="demo-hide"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="demo-link"]').exists()).toBe(false);
+        const show = wrapper.get('[data-testid="demo-show"]');
+        expect(show.text()).toBe('Mostrar a turma de demonstração');
+        expect(document.activeElement).toBe(show.element);
+        wrapper.unmount();
+
+        // Numa nova visita continua oculta.
+        resetDemoEntryForTests();
+        const again = mountExisting();
+        expect(again.find('[data-testid="demo-link"]').exists()).toBe(false);
+        await again.get('[data-testid="demo-show"]').trigger('click');
+        await flushPromises();
+        const link = again.get('[data-testid="demo-link"]');
+        expect(document.activeElement).toBe(link.element);
+        again.unmount();
+
+        resetDemoEntryForTests();
+        const third = mountExisting();
+        expect(third.find('[data-testid="demo-link"]').exists()).toBe(true);
+        third.unmount();
+    });
+
+    it('uma conta nova que oculta a demonstração deixa de ver os percursos', () => {
+        window.localStorage.setItem('lapis.dashboard.demo-entry.v1:7:org-a', JSON.stringify({ explored: false, hidden: true }));
+        const wrapper = mountNew();
+
+        expect(wrapper.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="demo-show"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('sem o módulo de turmas, ou no contexto do superior, nada da demonstração aparece', () => {
+        pageProps.modules = [];
+        const withoutModule = mountNew();
+        expect(withoutModule.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(withoutModule.find('[data-testid="demo-link"]').exists()).toBe(false);
+        withoutModule.unmount();
+
+        pageProps.modules = ['classes'];
+        (pageProps as Record<string, unknown>).higherEducation = { active: true, href: '/superior' };
+        const higher = mountNew();
+        expect(higher.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(higher.find('[data-testid="demo-link"]').exists()).toBe(false);
+        higher.unmount();
+    });
+
+    it('teclado: os três percursos são alcançáveis pela ordem visual e com nome acessível', () => {
+        const wrapper = mountNew();
+        const focusables = wrapper.get('[data-testid="entry-paths"]').findAll('a, button');
+
+        expect(focusables.map((element) => element.attributes('data-testid'))).toEqual(['entry-path-try', 'entry-path-start', 'entry-path-explore']);
+        focusables.forEach((element) => {
+            expect(element.attributes('tabindex')).toBeUndefined();
+            expect(element.text().length).toBeGreaterThan(10);
+        });
+        expect(wrapper.get('[data-testid="entry-path-explore"]').attributes('type')).toBe('button');
+        expect(wrapper.get('[data-testid="entry-paths"]').attributes('aria-labelledby')).toBe('entry-paths-title');
+        wrapper.unmount();
     });
 });
