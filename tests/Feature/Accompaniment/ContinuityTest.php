@@ -380,7 +380,7 @@ class ContinuityTest extends TestCase
         $row = $this->rowOf($this->continuity($this->current), 'measures', $this->otherOpenMeasure->ulid);
         $this->assertFalse($row['to_review']);
         $this->assertSame('Terminar', $row['transition_decision']['decision_label']);
-        $this->assertSame('Você', $row['transition_decision']['reviewer']);
+        $this->assertSame($this->current->name, $row['transition_decision']['reviewer'], 'O próprio aparece pelo nome, não por «você» (DT-16).');
 
         // Uma segunda decisão é recusada: a porta fecha-se para a mesma medida.
         $this->decide($this->current, $this->otherOpenMeasure, ['decision' => 'maintain'])->assertSessionHasErrors('decision');

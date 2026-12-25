@@ -598,7 +598,7 @@ class AccompanimentStudentMeasureController extends Controller
             'responsible_names' => $intervention->responsibles->pluck('name')->values()->all(),
             'is_live' => $live,
             'anchor_professional' => $anchor instanceof Accompaniment
-                ? ((int) $anchor->user_id === (int) $viewer->getKey() ? (string) __('Você') : $anchor->professional?->name)
+                ? ((int) $anchor->user_id === (int) $viewer->getKey() ? (string) $viewer->name : $anchor->professional?->name)
                 : null,
             'anchor_ended_on' => $anchor instanceof Accompaniment && ! $live ? ($anchor->ends_on ?? $anchor->ended_at)?->toDateString() : null,
             // «Desde o início desta medida» (§10.1): as sessões ligadas e, só a quem leciona a

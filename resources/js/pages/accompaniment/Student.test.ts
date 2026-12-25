@@ -33,7 +33,7 @@ function props(overrides: Partial<Props> = {}): Props {
         ],
         measures: [],
         accompaniments: [
-            { ulid: 'acc-1', professional: 'Você', is_own: true, responsibility_label: 'Apoio direto', starts_on: '2026-09-14', ends_on: null, current: true, shared_note: 'Instruções curtas.' },
+            { ulid: 'acc-1', professional: 'Docente Fictício', is_own: true, responsibility_label: 'Apoio direto', starts_on: '2026-09-14', ends_on: null, current: true, shared_note: 'Instruções curtas.' },
             { ulid: 'acc-0', professional: 'Colega Anterior', is_own: false, responsibility_label: 'Tutoria', starts_on: '2025-09-14', ends_on: '2026-06-30', current: false, shared_note: 'Pausas frequentes.' },
         ],
         area: { organization: false },

@@ -1394,7 +1394,7 @@ const shortcutGroups = computed(() =>
                     <InputError :message="form.errors.name ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="class_number" class="text-xs">Nº</Label>
+                    <Label for="class_number" class="text-xs">N.º</Label>
                     <Input
                         id="class_number"
                         v-model.number="form.class_number"
@@ -1457,7 +1457,7 @@ const shortcutGroups = computed(() =>
                 <table class="w-full text-sm">
                     <thead class="text-left text-muted-foreground">
                         <tr>
-                            <th class="py-1.5 font-medium">Nº</th>
+                            <th class="py-1.5 font-medium">N.º</th>
                             <th class="py-1.5 font-medium">Aluno</th>
                             <th class="py-1.5 font-medium">N.º de processo</th>
                         </tr>
@@ -1517,7 +1517,7 @@ const shortcutGroups = computed(() =>
             <TableShell>
                 <template #head>
                     <tr>
-                        <th class="px-4 py-2.5 font-medium">Nº</th>
+                        <th class="px-4 py-2.5 font-medium">N.º</th>
                         <th class="px-4 py-2.5 font-medium">Nome</th>
                         <th class="px-4 py-2.5 font-medium">Pseudónimo</th>
                         <th class="px-4 py-2.5 font-medium">Entrada</th>
@@ -1604,8 +1604,8 @@ const shortcutGroups = computed(() =>
                         >
                             {{ student.pseudonym }}
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ student.enrolled_on }}
+                        <td class="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                            {{ formatDate(student.enrolled_on) }}
                         </td>
                         <td class="px-4 py-3 text-right">
                             <div class="flex justify-end gap-1">
@@ -1720,11 +1720,11 @@ const shortcutGroups = computed(() =>
             </CardHeader>
             <CardContent class="space-y-3">
                 <p class="text-sm text-muted-foreground">
-                    Regista e consulta observações, informações gerais e assuntos a acompanhar sobre a turma.
+                    Registo e consulta de observações, informações gerais e assuntos a acompanhar sobre a turma.
                 </p>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <p class="text-sm font-medium">
-                        <template v-if="(notebook?.count ?? 0) === 0">Ainda não tens registos neste caderno.</template>
+                        <template v-if="(notebook?.count ?? 0) === 0">Ainda não há registos neste caderno.</template>
                         <template v-else-if="notebook?.count === 1">1 registo</template>
                         <template v-else>{{ notebook?.count }} registos</template>
                     </p>
@@ -1797,7 +1797,7 @@ const shortcutGroups = computed(() =>
                     <DialogHeader>
                         <DialogTitle>Editar dados do aluno</DialogTitle>
                         <DialogDescription>
-                            Corrige o nome, o número ou a data de entrada. O
+                            O nome, o número e a data de entrada podem ser corrigidos. O
                             pseudónimo
                             <span class="font-mono">{{
                                 editingStudent?.pseudonym
@@ -1850,7 +1850,7 @@ const shortcutGroups = computed(() =>
                                 v-if="!editingStudent?.has_identity"
                                 class="text-xs text-muted-foreground"
                             >
-                                Guarda primeiro o nome do aluno para poderes
+                                É preciso guardar primeiro o nome do aluno para
                                 associar uma fotografia.
                             </p>
                             <p v-else class="text-xs text-muted-foreground">
@@ -1922,7 +1922,7 @@ const shortcutGroups = computed(() =>
                         <DialogTitle>Importar lista de turma</DialogTitle>
                         <DialogDescription
                             >Ficheiro Excel exportado do Inovar — modelo
-                            EB058e. Depois de reveres a lista, podes associar
+                            EB058e. Depois de revista a lista, é possível associar
                             fotos num passo separado.</DialogDescription
                         >
                     </DialogHeader>

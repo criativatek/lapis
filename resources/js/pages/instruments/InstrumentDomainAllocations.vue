@@ -176,7 +176,7 @@ watch(
             </Button>
         </div>
         <p v-if="item.domains.length === 0" class="text-xs text-muted-foreground">
-            Sem domínio associado a esta questão ainda — adiciona um acima.
+            Sem domínio associado a esta questão ainda — acrescenta-se acima.
         </p>
         <p
             v-else-if="allocationMode === 'percent'"

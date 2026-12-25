@@ -21,7 +21,7 @@ class ProfileBuilder
 {
     /**
      * @param  array<string, mixed>  $attributes  name, academic_year_id, subject_id, description
-     * @param  list<array{name: string, weight: float}>  $domains
+     * @param  list<array{name: string, weight: float|string}>  $domains  weight as a decimal string where possible (DECIMAL column)
      * @param  list<string>  $gradeLevels
      */
     public function create(array $attributes, int $scaleId, array $domains, array $gradeLevels = []): AssessmentProfile
@@ -139,7 +139,7 @@ class ProfileBuilder
     }
 
     /**
-     * @param  list<array{name: string, weight: float}>  $domains
+     * @param  list<array{name: string, weight: float|string}>  $domains
      * @param  array<int, array{expected_element_count: int|null, minimum_element_count: int|null}>  $counts  by domain id
      */
     protected function syncDomains(AssessmentProfileVersion $version, int $subjectId, array $domains, array $counts = []): void
@@ -164,12 +164,21 @@ class ProfileBuilder
      */
     protected function resolveDomain(int $subjectId, string $name, int $index): Domain
     {
-        $code = Str::upper(Str::slug($name, ''));
-        $code = $code === '' ? 'DOM'.($index + 1) : Str::limit($code, 32, '');
-
         return Domain::firstOrCreate(
-            ['subject_id' => $subjectId, 'code' => $code],
+            ['subject_id' => $subjectId, 'code' => self::domainCode($name, $index)],
             ['name' => $name, 'sequence' => $index + 1],
         );
+    }
+
+    /**
+     * The derived code that identifies a domain within its subject. Public so a
+     * caller can say BEFORE creating which domains already exist (and under
+     * which name) — the demo's «Usar este perfil como ponto de partida».
+     */
+    public static function domainCode(string $name, int $index): string
+    {
+        $code = Str::upper(Str::slug($name, ''));
+
+        return $code === '' ? 'DOM'.($index + 1) : Str::limit($code, 32, '');
     }
 }

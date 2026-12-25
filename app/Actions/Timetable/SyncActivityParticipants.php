@@ -159,6 +159,6 @@ final class SyncActivityParticipants
 
     private function refuse(): never
     {
-        throw ValidationException::withMessages(['participants' => __('O aluno indicado não existe ou não o podes acrescentar a este apoio.')]);
+        throw ValidationException::withMessages(['participants' => __('O aluno indicado não existe ou não pode ser acrescentado a este apoio.')]);
     }
 }

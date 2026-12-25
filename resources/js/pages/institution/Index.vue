@@ -20,8 +20,8 @@ const props = defineProps<{
         <Heading title="Administração Institucional" :description="props.organization.name" />
 
         <p class="text-sm text-muted-foreground">
-            O encerramento abaixo afeta apenas a organização {{ props.organization.name }} — não a tua conta pessoal. Para encerrar a tua
-            conta, vai a Configurações.
+            O encerramento abaixo afeta apenas a organização {{ props.organization.name }} — não a conta pessoal. Para encerrar a conta
+            pessoal, o caminho é Configurações.
         </p>
 
         <ClosureCard :closure="props.closure" :closure-retention-days="props.closureRetentionDays" />

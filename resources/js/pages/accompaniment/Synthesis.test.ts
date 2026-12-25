@@ -42,7 +42,7 @@ function props(overrides: Partial<Props> = {}): Props {
             status: 'draft',
             status_label: 'Rascunho',
             scope_label: '14/09/2026 a 15/10/2026',
-            author: 'Você',
+            author: 'Docente Fictício',
             is_own: true,
             created_at: '2026-10-15T10:00:00+01:00',
             finalized_at: null,

@@ -102,7 +102,7 @@ class BuildPackageCommandTest extends TestCase
     public function the_server_rendering_bundle_travels_when_it_exists(): void
     {
         if (! is_file(base_path('bootstrap/ssr/ssr.js'))) {
-            $this->markTestSkipped('Sem bootstrap/ssr/ssr.js — corre `npm run build:ssr`.');
+            $this->markTestSkipped('Sem bootstrap/ssr/ssr.js — correr `npm run build:ssr`.');
         }
 
         $entries = $this->build();

@@ -183,6 +183,8 @@ describe('assessments/Show — full absence', () => {
         const wrapper = mountPage('in_correction', [row({ counted: 8, possible: 10, absent: false }, 'assessed')]);
 
         expect(wrapper.get('[data-testid="result-note"]').text()).toBe('8 de 10 pts avaliados (cotação 20)');
+        // D1: nunca abaixo de 12 px (era text-[11px]).
+        expect(wrapper.get('[data-testid="result-note"]').classes()).toContain('text-xs');
     });
 });
 

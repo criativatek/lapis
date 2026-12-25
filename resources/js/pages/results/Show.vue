@@ -788,7 +788,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                 "—" significa sem elementos, nunca zero. O
                 <CircleAlert class="inline size-3 text-sky-700 dark:text-sky-400" /> assinala
                 <strong>cobertura parcial</strong> — há resultado, mas assenta apenas em parte dos
-                elementos aplicáveis — ou a ausência de elementos avaliados. Passa o rato ou o foco
+                elementos aplicáveis — ou a ausência de elementos avaliados. Passe o rato ou o foco
                 por cima para ver o detalhe.
             </span>
         </p>

@@ -34,7 +34,7 @@ function submit(): void {
             <Link href="/admin" class="text-sm text-muted-foreground hover:underline">← Contas</Link>
             <h1 class="mt-1 text-xl font-semibold tracking-tight">Nova conta</h1>
             <p class="text-sm text-muted-foreground">
-                Provisiona um professor ou uma organização institucional. O email fica verificado; se deixares a palavra-passe em
+                Provisiona um professor ou uma organização institucional. O email fica verificado; com a palavra-passe em
                 branco, é gerada uma temporária.
             </p>
         </div>
@@ -123,7 +123,7 @@ function submit(): void {
                         v-model="form.password"
                         type="text"
                         autocomplete="off"
-                        placeholder="Deixa em branco para gerar"
+                        placeholder="Em branco, é gerada"
                         class="w-full rounded-md border border-border bg-background px-3 py-2"
                     />
                     <span v-if="form.errors.password" class="mt-1 block text-xs text-red-600">{{ form.errors.password }}</span>

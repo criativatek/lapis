@@ -582,8 +582,8 @@ const hasUnknownCondition = computed(
                 Registar condição comercial
             </h2>
             <p class="mt-1 text-xs text-muted-foreground">
-                Diz porque é que esta conta está no plano que tem. Não altera o
-                plano, o estado nem as datas.
+                Serve para registar porque é que esta conta está no plano que
+                tem. Não altera o plano, o estado nem as datas.
             </p>
 
             <p

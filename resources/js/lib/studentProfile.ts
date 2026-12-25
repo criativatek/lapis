@@ -167,7 +167,7 @@ export function activityWhen(activity: Pick<ExternalActivity, 'weekday_label' | 
     return activity.starts_at !== null && activity.ends_at !== null ? `${activity.weekday_label}, ${activity.starts_at}–${activity.ends_at}` : activity.weekday_label;
 }
 
-/** «Atualizado por Você a 15/10/2026». */
+/** «Atualizado por Ana Fictícia a 15/10/2026». */
 export function changeSentence(change: ProfileChange): string | null {
     return change === null ? null : `Atualizado por ${change.by} a ${dayMonthYear(change.on)}`;
 }

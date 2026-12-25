@@ -5,6 +5,7 @@ import type { LucideIcon } from '@lucide/vue';
 import { computed } from 'vue';
 import { useSidebar } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { isDemoPath } from '@/lib/demoPath';
 import { navIcon } from '@/lib/navIcons';
 import type { SharedNavItem } from '@/types';
 
@@ -84,6 +85,11 @@ const slots = computed(() =>
 );
 
 function isActive(entry: Slot): boolean {
+    // Na turma de demonstração nenhuma posição real fica ativa (dados fictícios, não uma área real).
+    if (isDemoPath(currentUrl.value)) {
+        return false;
+    }
+
     // Vistas do mesmo painel (`/superior?vista=anos`): só com o mesmo parâmetro; o painel sem `vista`.
     const search = new URL(page.url ?? '/', 'http://localhost').search;
 
