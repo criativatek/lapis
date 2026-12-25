@@ -54,12 +54,12 @@ const props = defineProps<{
     can: { write: boolean };
 }>();
 
-const BLANK_MESSAGE = 'Escreve o registo antes de guardar.';
-const DISCARD_MESSAGE = 'Tens alterações por guardar. Queres descartá-las?';
+const BLANK_MESSAGE = 'Falta escrever o registo antes de guardar.';
+const DISCARD_MESSAGE = 'Há alterações por guardar. Descartá-las?';
 const SERVER_FAILURE_MESSAGE =
-    'Não foi possível guardar: o servidor não respondeu como devia. O teu texto continua aqui — tenta outra vez.';
+    'Não foi possível guardar: o servidor não respondeu como devia. O texto continua aqui — basta tentar outra vez.';
 const NETWORK_FAILURE_MESSAGE =
-    'Não foi possível guardar: a ligação falhou. O teu texto continua aqui, por gravar — tenta outra vez.';
+    'Não foi possível guardar: a ligação falhou. O texto continua aqui, por gravar — basta tentar outra vez.';
 
 const dateTimeFormatter = new Intl.DateTimeFormat('pt-PT', {
     day: '2-digit',
@@ -361,7 +361,7 @@ onBeforeUnmount(() => {
             />
 
             <p class="text-sm text-muted-foreground">
-                Regista e consulta observações, informações gerais e assuntos a acompanhar sobre a turma.
+                Registo e consulta de observações, informações gerais e assuntos a acompanhar sobre a turma.
             </p>
             <!-- SEM INDICAÇÃO DE PRIVACIDADE NO ECRÃ (0.161.1, decisão do
                  utilizador): tudo no caderno é privado, por isso não se diz.
@@ -412,7 +412,7 @@ onBeforeUnmount(() => {
 
         <EmptyState
             v-if="totalEntries === 0 && editor?.mode !== 'create'"
-            title="Ainda não tens registos neste caderno."
+            title="Ainda não há registos neste caderno."
             :icon="BookOpen"
         >
             <template v-if="can.write" #action>
@@ -537,7 +537,7 @@ onBeforeUnmount(() => {
                 <DialogHeader>
                     <DialogTitle>Eliminar registo?</DialogTitle>
                     <DialogDescription>
-                        Este registo deixa de aparecer no teu caderno.
+                        Este registo deixa de aparecer no caderno.
                         <span v-if="entryToDelete" class="mt-2 block [overflow-wrap:anywhere]">
                             «{{ entryLabel(entryToDelete) }}»
                         </span>

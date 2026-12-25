@@ -42,9 +42,9 @@ function profile(overrides: Partial<PedagogicalProfile> = {}): PedagogicalProfil
             },
         ],
         changes: {
-            interests: { by: 'Você', on: '2026-10-14' },
+            interests: { by: 'Docente Fictício', on: '2026-10-14' },
             strengths: { by: 'Professora Fictícia', on: '2026-10-12' },
-            activities: { by: 'Você', on: '2026-10-14' },
+            activities: { by: 'Docente Fictício', on: '2026-10-14' },
         },
         lock_version: 3,
         edit_href: '/acompanhamento/alunos/stu-1/perfil',
@@ -57,7 +57,7 @@ describe('PedagogicalProfileSummary', () => {
         const wrapper = mount(PedagogicalProfileSummary, { props: { profile: profile() } });
 
         expect(wrapper.get('[data-testid="pedagogical-interests"]').text()).toContain('Gosta de música.');
-        expect(wrapper.get('[data-testid="pedagogical-interests"]').text()).toContain('Atualizado por Você a 14/10/2026');
+        expect(wrapper.get('[data-testid="pedagogical-interests"]').text()).toContain('Atualizado por Docente Fictício a 14/10/2026');
         expect(wrapper.get('[data-testid="pedagogical-strengths"]').text()).toContain('Atualizado por Professora Fictícia a 12/10/2026');
 
         const activities = wrapper.findAll('[data-testid="pedagogical-activity"]');

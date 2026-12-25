@@ -305,7 +305,7 @@ describe('records Index — registar e consultar, em três separadores', () => {
     it('says both purposes and shows the three paths, «Registar TPC» first and in plain sight', () => {
         const wrapper = mountPage({ filters: filters({ tab: 'tpc' }), register: { class: null, date: '2026-10-13', today: '2026-10-13', can_write: false } });
 
-        expect(wrapper.text()).toContain('Regista e consulta informações dos alunos e acompanha os TPC, a assiduidade, os atrasos e as faltas de material.');
+        expect(wrapper.text()).toContain('Registo e consulta de informações dos alunos, com o acompanhamento dos TPC, da assiduidade, dos atrasos e das faltas de material.');
         // The full label (the short one replaces it only on a phone, by CSS).
         expect(wrapper.findAll('[role="tab"]').map((tab) => tab.findAll('span').at(-1)?.text())).toEqual(['Registar TPC', 'Panorama da turma', 'Pesquisar registos']);
         expect(wrapper.find('[data-test="tab-tpc"]').attributes('aria-selected')).toBe('true');

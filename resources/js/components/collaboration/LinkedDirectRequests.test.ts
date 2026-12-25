@@ -24,7 +24,7 @@ describe('collaboration/LinkedDirectRequests', () => {
         expect(item.text()).toContain('Colega Fictícia');
         expect(item.text()).toContain('Ver pedido');
         expect(item.attributes('class')).toContain('min-h-11');
-        expect(wrapper.text()).toContain('Só você vê esta ligação');
+        expect(wrapper.text()).toContain('Esta ligação só fica visível para si');
     });
 
     it('renders nothing without requests', () => {

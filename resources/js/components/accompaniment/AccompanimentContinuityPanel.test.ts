@@ -98,14 +98,14 @@ describe('AccompanimentContinuityPanel', () => {
             ulid: 'medida-2',
             to_review: false,
             can_decide: false,
-            transition_decision: { reviewed_on: '2026-10-16', implementation_label: null, adequacy_label: null, effectiveness_label: null, decision_label: 'Terminar', reviewer: 'Você' },
+            transition_decision: { reviewed_on: '2026-10-16', implementation_label: null, adequacy_label: null, effectiveness_label: null, decision_label: 'Terminar', reviewer: 'Docente Fictício' },
         });
         const wrapper = mount(AccompanimentContinuityPanel, { props: { continuity: continuity({ measures: [measure(), decided] }) } });
 
         expect(wrapper.get('[data-testid="continuity-measure-last-review"]').text()).toContain('Implementação: Como previsto · Adequação: Adequada · Decisão: Manter');
         const decidedText = wrapper.get('[data-testid="continuity-measures-decided"]').text();
         expect(decidedText).toContain('Decisão na transição:');
-        expect(decidedText).toContain('Terminar · 16/10/2026 · Você');
+        expect(decidedText).toContain('Terminar · 16/10/2026 · Docente Fictício');
     });
 
     it('offers no decision when there is nothing to review', () => {
@@ -157,7 +157,7 @@ describe('AccompanimentContinuityPanel', () => {
                             last_observation: {
                                 ulid: 'obs-1', observed_on: '2026-09-25', value: null, value_label: null, scale_level: null, scale_label: null,
                                 autonomy_level: 'independent', autonomy_label: 'Sem apoio', performance: null, performance_label: null,
-                                note: null, author: 'Você', is_own: true, can_remove: false, session_on: null,
+                                note: null, author: 'Docente Fictício', is_own: true, can_remove: false, session_on: null,
                             },
                         }),
                     ],

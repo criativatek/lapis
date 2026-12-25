@@ -338,7 +338,7 @@ function restoreReadiness(): void {
                             <DoneToday :items="data.done" />
 
                             <!-- O FECHO — a frase-assinatura, só quando é verdade. -->
-                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 font-serif text-lg text-foreground italic dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — podes fechar.</p>
+                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 font-serif text-lg text-foreground italic dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — já pode fechar.</p>
                         </div>
 
                         <PeriodRuler v-else-if="block.id === 'period' && data.period" :ruler="data.period" :today="today" :summary="periodSummary" :wide="block.span === 'wide'" />

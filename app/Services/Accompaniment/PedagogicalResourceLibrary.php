@@ -107,7 +107,7 @@ final class PedagogicalResourceLibrary
         return array_values($this->sortByFavourite($rows, $favourites)
             ->map(fn (PedagogicalResource $resource): array => $this->reference($resource, $user) + [
                 'favourite' => isset($favourites[(int) $resource->getKey()]),
-                'author' => $resource->isOwnedBy($user) ? (string) __('Você') : (string) ($resource->owner->name ?? ''),
+                'author' => $resource->isOwnedBy($user) ? (string) $user->name : (string) ($resource->owner->name ?? ''),
             ])
             ->all());
     }
@@ -307,7 +307,7 @@ final class PedagogicalResourceLibrary
                 'shared' => $resource->isShared(),
                 'archived' => $resource->isArchived(),
                 'own' => $own,
-                'author' => $own ? (string) __('Você') : (string) ($resource->owner->name ?? ''),
+                'author' => $own ? (string) $viewer->name : (string) ($resource->owner->name ?? ''),
             ];
         })->all());
     }
