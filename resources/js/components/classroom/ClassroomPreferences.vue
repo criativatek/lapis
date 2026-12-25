@@ -184,7 +184,10 @@ function removePhrase(id: string): void {
 </script>
 
 <template>
-    <div class="space-y-8 text-sm">
+    <!-- Campos e listas com 44 px de altura: tocam-se bem num tablet ou telemóvel. -->
+    <div
+        class="space-y-8 text-sm [&_input:not([type=radio]):not([type=checkbox])]:h-11 [&_select]:h-11"
+    >
         <!-- Atividade inicial -->
         <section class="space-y-3" aria-labelledby="pref-initial">
             <h3 id="pref-initial" class="text-base font-semibold">
@@ -376,6 +379,7 @@ function removePhrase(id: string): void {
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11"
                     @click="emit('preview', prefs.ambiente)"
                 >
                     Ver o escolhido em ecrã inteiro

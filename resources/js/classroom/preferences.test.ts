@@ -195,8 +195,19 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
 
             return { ok: true, data: { item } };
         },
-        async deleteItem(ulid) {
+        async deleteItem(ulid, revision) {
             calls.push('delete');
+
+            const current = items.get(ulid);
+
+            if (current && revision && current.revision !== revision) {
+                return {
+                    ok: false,
+                    status: 409,
+                    data: { message: 'Alterado noutro sítio.', item: current },
+                };
+            }
+
             items.delete(ulid);
 
             return { ok: true, data: null };
@@ -1051,6 +1062,185 @@ describe('opção C — respostas perdidas, apagar e limites (revisão de e46ac3
         await Promise.resolve();
         expect(store.sync.pending).toBe(0);
         expect(store.sync.problem).toBeNull();
+    });
+});
+
+describe('dois dispositivos: nada se perde em silêncio (DEC-RESP-20261225-N §5)', () => {
+    it('criação sem resposta, alterada noutro dispositivo, e «Eliminar»: volta a versão mais recente com um aviso', async () => {
+        const server = fakeServer();
+        const notify = vi.fn();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+            notify,
+        });
+
+        server.loseNextResponse();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Daqui',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        const [ulid, item] = [...server.items.entries()][0];
+
+        server.items.set(ulid, {
+            ...item,
+            title: 'Do outro dispositivo',
+            revision: 2,
+        });
+        store.removeActivity('A1');
+        await store.retrySync();
+        await store.settled();
+
+        expect(server.items.has(ulid)).toBe(true);
+        expect(store.state.minhas.map((activity) => activity.nome)).toEqual([
+            'Do outro dispositivo',
+        ]);
+        expect(notify).toHaveBeenCalledWith(
+            expect.stringContaining('alterado noutro dispositivo'),
+        );
+        expect(notify).not.toHaveBeenCalledWith(SYNC_MESSAGES.changed);
+
+        // Apagá-la outra vez, já a conhecer essa versão, apaga.
+        store.removeActivity(ulid);
+        await store.settled();
+        expect(server.items.size).toBe(0);
+    });
+
+    it('«Eliminar» uma frase alterada noutro dispositivo não a apaga: volta a mais recente', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01P',
+                    kind: 'phrase',
+                    title: 'leitura',
+                    body: 'Antiga',
+                    duration_minutes: null,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        const store = createClassroomStore('scope-a', {
+            account: server.account(),
+            transport: server.transport,
+        });
+
+        server.items.set('01P', {
+            ...server.items.get('01P')!,
+            body: 'Nova, do outro',
+            revision: 2,
+        });
+        store.updatePhrases({ proprias: [] });
+        await store.settled();
+
+        expect(server.items.has('01P')).toBe(true);
+        expect(
+            store.state.frases.proprias.map((phrase) => phrase.text),
+        ).toEqual(['Nova, do outro']);
+    });
+
+    it('a leitura criada noutro dispositivo: em vez de a sobrescrever, o professor escolhe', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01R',
+                    kind: 'reading',
+                    title: 'Do outro',
+                    body: null,
+                    duration_minutes: 10,
+                    ambient: 'noite',
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        // Esta página abriu antes de o outro dispositivo criar a leitura.
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updateReading({ nome: 'Daqui' });
+        await store.settled();
+
+        expect(server.items.get('01R')!.title).toBe('Do outro');
+        expect(store.conflicts).toHaveLength(1);
+        expect(store.conflicts[0]).toMatchObject({
+            kind: 'reading',
+            mine: { title: 'Daqui' },
+            theirs: { title: 'Do outro' },
+        });
+
+        // Outra alteração enquanto o conflito espera: continua sem sobrescrever.
+        store.updateReading({ nome: 'Daqui 2' });
+        await store.settled();
+        expect(server.items.get('01R')!.title).toBe('Do outro');
+
+        store.resolveConflict('01R', 'mine');
+        await store.settled();
+        expect(server.items.get('01R')!.title).toBe('Daqui 2');
+        expect(store.conflicts).toHaveLength(0);
+    });
+
+    it('a mensagem final alterada nos dois sítios: «a do outro dispositivo» fica e substitui a daqui', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01C',
+                    kind: 'closing',
+                    title: null,
+                    body: 'Original',
+                    duration_minutes: null,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        const store = createClassroomStore('scope-a', {
+            account: server.account(),
+            transport: server.transport,
+        });
+
+        server.items.set('01C', {
+            ...server.items.get('01C')!,
+            body: 'Do outro',
+            revision: 2,
+        });
+        store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await store.settled();
+
+        expect(store.conflicts).toHaveLength(1);
+        store.resolveConflict('01C', 'theirs');
+        expect(store.state.prefs.agradecimentoProprio).toBe('Do outro');
+        expect(server.items.get('01C')!.body).toBe('Do outro');
+    });
+
+    it('a mesma leitura nos dois sítios não é conflito', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01R',
+                    kind: 'reading',
+                    title: 'Igual',
+                    body: null,
+                    duration_minutes: 15,
+                    ambient: 'biblioteca',
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updateReading({ nome: 'Igual' });
+        await store.settled();
+        expect(store.conflicts).toHaveLength(0);
     });
 });
 

@@ -52,7 +52,7 @@ export type ClassroomTransport = {
         ulid: string,
         payload: ClassroomItemPayload & { revision: number },
     ): Promise<SyncResult<{ item: ClassroomAccountItem }>>;
-    deleteItem(ulid: string): Promise<SyncResult<null>>;
+    deleteItem(ulid: string, revision?: number): Promise<SyncResult<null>>;
 };
 
 /**
@@ -158,11 +158,13 @@ export function createHttpTransport(scope: string): ClassroomTransport {
                 `/sala-de-aula/itens/${encodeURIComponent(ulid)}`,
                 payload,
             ),
-        deleteItem: (ulid) =>
+        // Com a revisão vista: o servidor recusa (409) apagar o que outro
+        // dispositivo alterou entretanto.
+        deleteItem: (ulid, revision) =>
             send(
                 scope,
                 'DELETE',
-                `/sala-de-aula/itens/${encodeURIComponent(ulid)}`,
+                `/sala-de-aula/itens/${encodeURIComponent(ulid)}${revision ? `?revision=${revision}` : ''}`,
             ),
     };
 }

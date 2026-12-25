@@ -563,6 +563,28 @@ type TrackedItem = {
     unacked?: Set<string>;
 };
 
+/** A leitura ou a mensagem final com duas versões: a desta página e a do servidor. */
+export type ClassroomConflict = {
+    id: string;
+    kind: 'reading' | 'closing';
+    mine: ClassroomItemPayload;
+    theirs: ClassroomAccountItem;
+};
+
+const REINSTATED_MESSAGE =
+    'Este texto foi alterado noutro dispositivo depois de o apagar aqui. Voltou a versão mais recente; pode apagá-lo outra vez, se quiser.';
+
+/** O mesmo texto (sem contar a posição). */
+function sameContent(
+    mine: ClassroomItemPayload,
+    theirs: ClassroomAccountItem,
+): boolean {
+    return (
+        comparable({ ...mine, position: 0 }) ===
+        comparable({ ...theirs, position: 0 })
+    );
+}
+
 /** O conteúdo de um item tal como o servidor o guarda ('' passa a null). */
 function comparable(item: ClassroomItemPayload | ClassroomAccountItem): string {
     // Como o servidor guarda: sem espaços nas pontas (TrimStrings) e '' como null.
@@ -619,6 +641,13 @@ export function createClassroomStore(
         sync.problem = message;
         options.notify?.(message);
     });
+    const report = (message: string) => options.notify?.(message);
+    /**
+     * A leitura ou a mensagem final alteradas aqui e noutro dispositivo ao mesmo
+     * tempo: nenhuma das duas versões se perde em silêncio — o professor escolhe.
+     */
+    const conflicts = reactive<ClassroomConflict[]>([]);
+    const deleteGenerations = new Map<string, number>();
     let settingsRevision = account.revision ?? 0;
     // O que se enviou e ainda não teve resposta (preferências, em forma canónica).
     const unackedSettings = new Set<string>();
@@ -954,7 +983,7 @@ export function createClassroomStore(
     async function learnUlid(
         id: string,
         entry: TrackedItem,
-    ): Promise<'done' | 'retry' | 'drop' | 'known'> {
+    ): Promise<'done' | 'retry' | 'drop' | 'known' | 'changed'> {
         if (entry.ulid || !entry.clientKey || !entry.lastPayload) {
             return 'known';
         }
@@ -970,7 +999,97 @@ export function createClassroomStore(
             return 'known';
         }
 
+        // Criado aqui (a resposta perdeu-se) e alterado noutro dispositivo
+        // entretanto: não se apaga em silêncio. Volta a versão mais recente.
+        if (
+            result.status === 409 &&
+            isRecord(result.data) &&
+            isRecord(result.data.item)
+        ) {
+            reinstate(id, result.data.item as ClassroomAccountItem);
+
+            return 'changed';
+        }
+
         return queue.failure(result.status);
+    }
+
+    function openConflict(
+        id: string,
+        mine: ClassroomItemPayload,
+        theirs: ClassroomAccountItem,
+    ): void {
+        const existing = conflicts.findIndex((conflict) => conflict.id === id);
+        const conflict: ClassroomConflict = {
+            id,
+            kind: theirs.kind as 'reading' | 'closing',
+            mine,
+            theirs,
+        };
+
+        if (existing >= 0) {
+            conflicts.splice(existing, 1, conflict);
+        } else {
+            conflicts.push(conflict);
+        }
+    }
+
+    /**
+     * Um item que o professor apagou aqui, mas que outro dispositivo alterou
+     * entretanto: volta à página na versão mais recente, com um aviso. Apagá-lo
+     * outra vez é uma decisão do professor, já a conhecer essa versão.
+     */
+    function reinstate(id: string, item: ClassroomAccountItem): void {
+        // Um «Eliminar» deste item que ainda esperava na fila já não vale: foi
+        // pedido sem conhecer a versão mais recente.
+        const generation = (deleteGenerations.get(resolve(id)) ?? 0) + 1;
+
+        deleteGenerations.set(id, generation);
+        deleteGenerations.set(item.ulid, generation);
+        tracked.set(id, { ulid: item.ulid, revision: item.revision });
+        renameId(id, item.ulid);
+        positions.set(item.ulid, item.position);
+
+        if (item.kind === 'activity') {
+            if (!state.minhas.some((activity) => activity.id === item.ulid)) {
+                state.minhas = parseMyActivities([
+                    {
+                        id: item.ulid,
+                        nome: item.title,
+                        dur: item.duration_minutes,
+                        instr: item.body ?? '',
+                        amb: item.ambient ?? 'pref',
+                    },
+                    ...state.minhas,
+                ]);
+            }
+        } else if (item.kind === 'phrase') {
+            if (
+                !state.frases.proprias.some((phrase) => phrase.id === item.ulid)
+            ) {
+                state.frases = {
+                    ...state.frases,
+                    proprias: parsePhraseLibrary({
+                        proprias: [
+                            ...state.frases.proprias,
+                            {
+                                id: item.ulid,
+                                category: item.title,
+                                text: item.body ?? '',
+                            },
+                        ],
+                    }).proprias,
+                };
+            }
+        } else {
+            adoptServerItem(item.ulid, item, true);
+        }
+
+        if (item.kind === 'closing') {
+            closingId = item.ulid;
+        }
+
+        report(REINSTATED_MESSAGE);
     }
 
     function syncItem(
@@ -996,7 +1115,9 @@ export function createClassroomStore(
                 // aprende-se o ulid para o «Eliminar» que vem a seguir o apagar lá.
                 const learned = await learnUlid(id, entry);
 
-                return learned === 'known' ? 'done' : learned;
+                return learned === 'known' || learned === 'changed'
+                    ? 'done'
+                    : learned;
             }
 
             entry.lastPayload = payload;
@@ -1038,14 +1159,19 @@ export function createClassroomStore(
                     return 'done';
                 }
 
-                // A leitura ou a mensagem de fecho já existiam (outra janela criou
-                // primeiro): fica a saber-se qual é, e grava-se lá o que se escreveu.
-                if (
-                    !entry.ulid &&
-                    (payload.kind === 'reading' || payload.kind === 'closing')
-                ) {
-                    adoptServerItem(id, item);
-                    syncItem(resolve(id), payloadOf);
+                // A leitura ou a mensagem final: já existia (outro dispositivo criou
+                // primeiro) ou foi alterada noutro sítio. Se o texto for o mesmo,
+                // fica; se não, o professor escolhe qual das duas versões fica.
+                if (payload.kind === 'reading' || payload.kind === 'closing') {
+                    if (sameContent(payload, item)) {
+                        adoptServerItem(id, item);
+                    } else {
+                        // A revisão fica a antiga até o professor escolher: outra
+                        // gravação entretanto volta a dar conflito, não sobrescreve.
+                        tracked.set(id, { ...entry, ulid: item.ulid });
+                        renameId(id, item.ulid);
+                        openConflict(item.ulid, payload, item);
+                    }
 
                     return 'done';
                 }
@@ -1065,9 +1191,15 @@ export function createClassroomStore(
     }
 
     function deleteItem(clientId: string): void {
+        const generation = deleteGenerations.get(resolve(clientId)) ?? 0;
+
         void enqueue(`delete:${clientId}`, async () => {
             const key = resolve(clientId);
             const value = tracked.get(key);
+
+            if ((deleteGenerations.get(key) ?? 0) !== generation) {
+                return 'done';
+            }
 
             if (!value) {
                 return 'done';
@@ -1075,6 +1207,10 @@ export function createClassroomStore(
 
             // Uma criação sem resposta pode ter chegado: primeiro o ulid, depois apagar.
             const learned = await learnUlid(key, value);
+
+            if (learned === 'changed') {
+                return 'done';
+            }
 
             if (learned !== 'known') {
                 return learned;
@@ -1088,10 +1224,27 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            const result = await transport.deleteItem(current.ulid);
+            const result = await transport.deleteItem(
+                current.ulid,
+                current.revision || undefined,
+            );
 
             if (result.ok || result.status === 404) {
                 tracked.delete(resolve(key));
+
+                return 'done';
+            }
+
+            // Alterado noutro dispositivo desde que esta página o viu.
+            if (
+                result.status === 409 &&
+                isRecord(result.data) &&
+                isRecord(result.data.item)
+            ) {
+                reinstate(
+                    resolve(key),
+                    result.data.item as ClassroomAccountItem,
+                );
 
                 return 'done';
             }
@@ -1431,6 +1584,40 @@ export function createClassroomStore(
         /** Resolve quando não há pedidos a correr (testes). */
         settled(): Promise<void> {
             return queue.idle();
+        },
+        /** Conflitos por decidir (leitura e mensagem final), reativos. */
+        conflicts: readonly(conflicts),
+        /**
+         * «mine»: grava o texto desta página por cima da versão do outro
+         * dispositivo, que o professor já viu. «theirs»: fica a do outro.
+         */
+        resolveConflict(id: string, choice: 'mine' | 'theirs'): void {
+            const index = conflicts.findIndex((conflict) => conflict.id === id);
+
+            if (index < 0) {
+                return;
+            }
+
+            const [conflict] = conflicts.splice(index, 1);
+
+            if (choice === 'theirs') {
+                adoptServerItem(conflict.id, conflict.theirs, true);
+
+                return;
+            }
+
+            const entry = tracked.get(resolve(conflict.id));
+
+            if (entry) {
+                entry.revision = conflict.theirs.revision;
+                entry.unacked?.clear();
+            }
+
+            if (conflict.kind === 'reading') {
+                syncReading();
+            } else {
+                syncClosing();
+            }
         },
         /** `pending` (pedidos por fazer) e `problem` (a última falha), reativos. */
         sync: readonly(sync),

@@ -2213,6 +2213,12 @@ defineExpose({ tick });
     justify-content: space-between;
     padding: 0 4.5vw 3.6vh;
     gap: 2vw;
+    transition: opacity 0.3s ease;
+}
+/* Com os controlos à vista, a marca e a turma do rodapé dão lugar à barra (que
+   as tapava, sobretudo num telemóvel ou tablet); voltam quando ela se esconde. */
+.lp-stage:not(.idle) .st-bottom {
+    opacity: 0;
 }
 .st-brand {
     display: flex;
@@ -2470,6 +2476,20 @@ defineExpose({ tick });
 }
 .st-pop .muted {
     opacity: 0.7;
+}
+/* Num ecrã estreito a barra de controlos ocupa duas linhas: o menu abre acima
+   dela, sem a tapar. */
+@media (max-width: 640px) {
+    .st-pop {
+        bottom: calc(3vh + 124px);
+        max-height: calc(100vh - 3vh - 140px);
+    }
+}
+/* Com toque (tablet, telemóvel) não há teclado: os atalhos não se mostram. */
+@media (pointer: coarse) {
+    .st-pop kbd {
+        display: none;
+    }
 }
 .st-pop kbd,
 .st-help kbd {

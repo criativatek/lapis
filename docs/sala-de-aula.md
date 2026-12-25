@@ -27,7 +27,7 @@ Sair da Sala para as páginas do professor com o projetor ainda ligado seria pro
 - o Retroceder: ao montar, a Sala empurra uma entrada-guarda no histórico; o `popstate` é tratado pela porta do «Voltar» (`lib/popstateGate.ts`) antes do Inertia, que nem chega a desenhar a página anterior;
 - o foco vai para a pergunta, para um Enter ou Espaço premidos sem querer não saírem; os atalhos do palco não atuam por baixo; os diálogos abertos (Preferências, Mensagem, «Antes de mostrar no ecrã») fecham-se;
 - com o ecrã neutro à vista, tudo o resto da página fica `inert` (rato e teclado só chegam à pergunta e aos dois botões);
-- «Continuar» recua as duas entradas da Sala; sem nada antes no separador, segue para o Painel. Limitação conhecida: depois de **recarregar** a Sala, o recuo pode parar uma vez na própria Sala (sem dados do professor); outro Retroceder chega à página anterior.
+- «Continuar» vai num só passo para a última página **fora da Sala**, também depois de recarregar uma ou mais vezes (com a Navigation API, o histórico vê-se e a travessia vai direta). Sem nada antes no separador, segue para o Painel. Sem Navigation API (navegadores antigos), recuam-se as duas entradas da Sala; se o recuo parar noutra entrada da Sala, a saída segura volta a armar-se.
 
 O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente. O **modo de projeção** liga-se com o palco: enquanto o palco está à vista, os avisos da aplicação esperam pela saída; no ecrã de escolha e nas preferências aparecem normalmente. Com uma gravação por fazer há mais de um segundo, ou depois de uma falhar, o ecrã de escolha mostra uma linha neutra («Há uma alteração por guardar.» / «Uma alteração à Sala de Aula não ficou guardada.»).
 
@@ -62,13 +62,18 @@ Limpezas no navegador:
 - Pedidos JSON no grupo `web` (CSRF). Uma sessão de suporte não lê nem grava estes textos (a página recebe a conta vazia; as gravações dão 403).
 - As gravações levam `X-Classroom-Scope`, um HMAC **só da pessoa**: se outra pessoa entrou entretanto no mesmo navegador, o servidor recusa (409). Mudar de organização noutro separador não o invalida.
 - As posições das frases e atividades ficam fixas (uma nova recebe a seguinte); apagar ou acrescentar não regrava as outras. As frases mostram-se por ordem crescente, as atividades a mais recente primeiro.
-- Respostas perdidas: repetir uma criação com a mesma `client_key` aplica o conteúdo mais recente; um 409 que devolve o que a própria página enviou (a resposta perdeu-se) não é conflito — aprende-se a revisão e grava-se o mais recente.
+- Respostas perdidas: repetir uma criação com a mesma `client_key` aplica o conteúdo mais recente se ninguém lhe mexeu (revisão 1); se outro dispositivo já o alterou, 409. Um 409 que devolve o que a própria página enviou (a resposta perdeu-se) não é conflito: aprende-se a revisão e grava-se o mais recente.
+- **Nada se sobrescreve em silêncio entre dispositivos.** «Eliminar» leva a revisão vista (`DELETE …?revision=`): se outro dispositivo alterou o item entretanto, o servidor recusa (409), a página repõe a versão mais recente e avisa; apagar outra vez é uma decisão do professor. A **leitura** e a **mensagem final** (uma de cada por pessoa) alteradas nos dois sítios abrem uma escolha: «Ficar com a deste computador» ou «Ficar com a do outro dispositivo»; fechar adia a escolha e nada se grava por cima.
 - **Encerramento de conta**: `AnonymiseClosedAccount` apaga as duas tabelas da pessoa ([account-closure.md](account-closure.md)).
 - **Cópias da organização**: não entram (como os restantes dados de `users`); `schema_version` não muda.
 
 ### Sem ligação
 
 Abrir a página precisa de Internet, como o resto da aplicação. Depois de aberta, a aula corre sem pedidos: o temporizador e a projeção não falam com o servidor. Cada alteração às preferências ou aos textos é um pedido, numa fila em memória, um de cada vez. Sem ligação, o pedido fica na fila e volta a tentar-se quando a ligação volta; uma sessão expirada não se repete e o professor é avisado de que tem de repetir a alteração. Nada fica guardado no navegador à espera.
+
+## Telemóvel e tablet
+
+Verificado com emulação de dispositivo (toque) a 390 px, 768 px (retrato) e 1024 px (paisagem): ecrã de escolha sem deslocamento horizontal e alvos de toque com 44 px; preferências com campos e listas de 44 px; no palco, um toque mostra os controlos escondidos; a cortina põe-se pelo menu «…» e só sai com «Mostrar o ecrã»; o ecrã neutro de saída responde ao toque. Com os controlos à vista, a marca e a turma do rodapé dão lugar à barra (que as tapava); num ecrã estreito o menu abre acima da barra de duas linhas; com toque, os atalhos de teclado não aparecem nos menus.
 
 ## Verificação manual (ambiente de ensaio, dados fictícios)
 

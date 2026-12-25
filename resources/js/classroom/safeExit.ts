@@ -156,15 +156,71 @@ export function proceedExit(router: InertiaRouter): void {
         return;
     }
 
-    // A guarda e a entrada da Sala. Sem nada antes delas no separador (aberto
-    // diretamente na Sala), segue para o Painel. Não há temporizador: depois de
-    // recarregar, o recuo para outro documento pode demorar (servidor lento) e um
-    // temporizador mandava para o Painel a meio.
+    // A página anterior que não é a Sala, num só passo — também depois de
+    // recarregar (as entradas da Sala podem ser várias). Com a Navigation API
+    // vê-se a lista do histórico e vai-se direto; sem ela, recuam-se as duas
+    // entradas desta Sala (e, se o recuo parar noutra entrada da Sala, a saída
+    // segura volta a armar-se: `rearmIfStillHere`).
+    const previous = previousOutsideClassroom();
+
+    if (previous === 'none') {
+        router.visit('/dashboard', { onFinish: () => rearmIfStillHere() });
+
+        return;
+    }
+
+    if (previous) {
+        void previous.traverse().catch(() => rearmIfStillHere());
+
+        return;
+    }
+
     if (window.history.length > 2) {
         window.history.go(-2);
     } else {
-        router.visit('/dashboard');
+        router.visit('/dashboard', { onFinish: () => rearmIfStillHere() });
     }
+}
+
+type NavigationEntryLike = { key: string; url: string | null; index: number };
+type NavigationLike = {
+    entries: () => NavigationEntryLike[];
+    currentEntry: NavigationEntryLike | null;
+    traverseTo: (key: string) => { finished: Promise<unknown> };
+};
+
+/**
+ * A última entrada antes desta que não é a Sala: `{ traverse }` para lá ir,
+ * `'none'` se não houver nenhuma (separador aberto na Sala) ou `null` se o
+ * navegador não tiver a Navigation API.
+ */
+function previousOutsideClassroom():
+    { traverse: () => Promise<unknown> } | 'none' | null {
+    const navigation = (window as unknown as { navigation?: NavigationLike })
+        .navigation;
+
+    if (
+        !navigation ||
+        typeof navigation.entries !== 'function' ||
+        !navigation.currentEntry
+    ) {
+        return null;
+    }
+
+    const entries = navigation.entries();
+
+    for (let index = navigation.currentEntry.index - 1; index >= 0; index--) {
+        const entry = entries[index];
+        const url = entry?.url ? new URL(entry.url) : null;
+
+        if (url && url.pathname !== classroomPath) {
+            return {
+                traverse: () => navigation.traverseTo(entry.key).finished,
+            };
+        }
+    }
+
+    return 'none';
 }
 
 /** «Ficar na Sala de Aula». */

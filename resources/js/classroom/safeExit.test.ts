@@ -161,7 +161,10 @@ describe('saída segura — separador sem página anterior', () => {
         );
         proceedExit(router);
 
-        expect(router.visit).toHaveBeenCalledWith('/dashboard');
+        expect(router.visit).toHaveBeenCalledWith(
+            '/dashboard',
+            expect.anything(),
+        );
         length.mockRestore();
         stop();
     });
@@ -225,6 +228,79 @@ describe('saída segura — o recuo parou na própria Sala (depois de recarregar
 
         options.onFinish();
         expect(router.before('/lessons/01X').defaultPrevented).toBe(true);
+        stop();
+    });
+});
+
+describe('saída segura — Navigation API: a página anterior fora da Sala num só passo', () => {
+    afterEach(() => {
+        delete (window as unknown as { navigation?: unknown }).navigation;
+    });
+
+    it('depois de recarregar (várias entradas da Sala), «Continuar» vai direto à página anterior', () => {
+        resetSafeExitForTests();
+
+        const traverseTo = vi.fn(() => ({ finished: Promise.resolve() }));
+        const entries = [
+            { key: 'p', url: 'http://localhost/settings/profile', index: 0 },
+            { key: 's1', url: 'http://localhost/sala-de-aula', index: 1 },
+            { key: 's2', url: 'http://localhost/sala-de-aula', index: 2 },
+            {
+                key: 's3',
+                url: 'http://localhost/sala-de-aula?aula=01X',
+                index: 3,
+            },
+        ];
+
+        (window as unknown as { navigation: unknown }).navigation = {
+            entries: () => entries,
+            currentEntry: entries[3],
+            traverseTo,
+        };
+
+        const go = vi
+            .spyOn(window.history, 'go')
+            .mockImplementation(() => undefined);
+        const router = fakeRouter();
+        const stop = installSafeExit(router);
+
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        proceedExit(router);
+
+        expect(traverseTo).toHaveBeenCalledWith('p');
+        expect(go).not.toHaveBeenCalled();
+        go.mockRestore();
+        stop();
+    });
+
+    it('só com entradas da Sala no separador, segue para o Painel', () => {
+        resetSafeExitForTests();
+
+        const entries = [
+            { key: 's1', url: 'http://localhost/sala-de-aula', index: 0 },
+            { key: 's2', url: 'http://localhost/sala-de-aula', index: 1 },
+        ];
+
+        (window as unknown as { navigation: unknown }).navigation = {
+            entries: () => entries,
+            currentEntry: entries[1],
+            traverseTo: vi.fn(),
+        };
+
+        const router = fakeRouter();
+        const stop = installSafeExit(router);
+
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        proceedExit(router);
+
+        expect(router.visit).toHaveBeenCalledWith(
+            '/dashboard',
+            expect.anything(),
+        );
         stop();
     });
 });

@@ -802,3 +802,81 @@ describe('classroom/Index — D-7: nomes escritos pelo professor fora do ecrã d
         second.unmount();
     });
 });
+
+describe('classroom/Index — a leitura alterada noutro dispositivo', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('em vez de sobrescrever, pergunta qual das versões fica', async () => {
+        const theirs = {
+            ulid: '01READ',
+            kind: 'reading',
+            title: 'Do outro dispositivo',
+            body: null,
+            duration_minutes: 20,
+            ambient: 'noite',
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-conflict' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const input = document.querySelector(
+            '#pref-reading-name',
+        ) as HTMLInputElement;
+
+        input.value = 'Daqui';
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new Event('change'));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+
+        const dialog = document.querySelector(
+            '[data-test="classroom-conflict"]',
+        ) as HTMLElement;
+
+        expect(dialog).not.toBeNull();
+        expect(dialog.textContent).toContain('Do outro dispositivo');
+        expect(dialog.textContent).toContain('Daqui');
+
+        (
+            document.querySelector(
+                '[data-test="classroom-conflict-theirs-keep"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        expect(
+            (document.querySelector('#pref-reading-name') as HTMLInputElement)
+                .value,
+        ).toBe('Do outro dispositivo');
+        wrapper.unmount();
+    });
+});

@@ -131,16 +131,31 @@ class ClassroomItemController extends Controller
         });
     }
 
-    public function destroy(Request $request, ClassroomItem $classroomItem): Response
+    public function destroy(Request $request, ClassroomItem $classroomItem): Response|JsonResponse
     {
         // Os textos são do professor: uma sessão de suporte não os escreve por ele.
         $this->refuseDuringImpersonation($request);
 
         Gate::forUser($this->user($request))->authorize('delete', $classroomItem);
 
-        $classroomItem->delete();
+        // Com a revisão que a página viu (`?revision=`): se outro dispositivo alterou o item
+        // entretanto, não se apaga em silêncio — 409 com o atual, e o professor decide.
+        $seen = $request->query('revision');
 
-        return response()->noContent();
+        return DB::transaction(function () use ($classroomItem, $seen): Response|JsonResponse {
+            $item = ClassroomItem::query()->whereKey($classroomItem->getKey())->lockForUpdate()->firstOrFail();
+
+            if (is_string($seen) && ctype_digit($seen) && (int) $seen !== $item->revision) {
+                return response()->json([
+                    'message' => __('Este item foi alterado noutra janela ou dispositivo. Foi reposta a versão mais recente.'),
+                    'item' => $item->toClassroomArray(),
+                ], 409);
+            }
+
+            $item->delete();
+
+            return response()->noContent();
+        });
     }
 
     /**

@@ -143,6 +143,39 @@ watch(
     },
 );
 
+// A leitura ou a mensagem final alteradas aqui e noutro dispositivo: o
+// professor escolhe (fora do palco, que pode estar projetado).
+// Fechar sem escolher adia a decisão: nada se grava por cima, e a pergunta
+// volta na gravação seguinte desse texto.
+const postponedConflict = ref<unknown>(null);
+const conflict = computed(() => {
+    const first = store.conflicts[0] ?? null;
+
+    return state.run || first === postponedConflict.value ? null : first;
+});
+
+function conflictText(item: {
+    title: string | null;
+    body: string | null;
+    duration_minutes?: number | null;
+}): string {
+    return conflict.value?.kind === 'closing'
+        ? item.body || '(vazia)'
+        : [
+              item.title,
+              item.body,
+              item.duration_minutes ? `${item.duration_minutes} min` : null,
+          ]
+              .filter(Boolean)
+              .join(' · ');
+}
+
+function resolveConflict(choice: 'mine' | 'theirs'): void {
+    if (conflict.value) {
+        store.resolveConflict(conflict.value.id, choice);
+    }
+}
+
 const syncLine = computed(() =>
     slowPending.value && store.sync.pending > 0
         ? 'Há uma alteração por guardar.'
@@ -841,7 +874,7 @@ function previewAmbient(ambient: string): void {
                     Temporizador
                 </h2>
                 <p class="text-sm text-muted-foreground">
-                    Escolher e começa logo. Sem atividade, sem turma.
+                    Escolher uma duração: começa logo, sem mais nada.
                 </p>
                 <div class="flex flex-wrap gap-2" aria-label="Durações">
                     <Button
@@ -1257,6 +1290,58 @@ function previewAmbient(ambient: string): void {
                     Esquecer este computador
                 </Button>
                 <Button @click="preferencesOpen = false">Fechar</Button>
+            </DialogFooter>
+        </DialogScrollContent>
+    </Dialog>
+
+    <!-- Duas versões do mesmo texto (este computador e outro dispositivo).
+         Depois das Preferências, para ficar por cima delas se estiverem abertas. -->
+    <Dialog
+        :open="conflict !== null"
+        @update:open="(open) => !open && (postponedConflict = conflict)"
+    >
+        <DialogScrollContent class="sm:max-w-lg" data-test="classroom-conflict">
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        conflict?.kind === 'closing'
+                            ? 'A mensagem final foi alterada noutro dispositivo'
+                            : 'A leitura foi alterada noutro dispositivo'
+                    }}
+                </DialogTitle>
+                <DialogDescription>
+                    Há duas versões. Escolha a que fica; a outra perde-se.
+                    Fechar adia a escolha (nada se grava por cima).
+                </DialogDescription>
+            </DialogHeader>
+            <dl v-if="conflict" class="space-y-3 text-sm">
+                <div class="rounded-md border p-3">
+                    <dt class="font-semibold">Neste computador</dt>
+                    <dd data-test="classroom-conflict-mine">
+                        {{ conflictText(conflict.mine) }}
+                    </dd>
+                </div>
+                <div class="rounded-md border p-3">
+                    <dt class="font-semibold">No outro dispositivo</dt>
+                    <dd data-test="classroom-conflict-theirs">
+                        {{ conflictText(conflict.theirs) }}
+                    </dd>
+                </div>
+            </dl>
+            <DialogFooter class="gap-2">
+                <Button
+                    variant="outline"
+                    data-test="classroom-conflict-theirs-keep"
+                    @click="resolveConflict('theirs')"
+                >
+                    Ficar com a do outro dispositivo
+                </Button>
+                <Button
+                    data-test="classroom-conflict-mine-keep"
+                    @click="resolveConflict('mine')"
+                >
+                    Ficar com a deste computador
+                </Button>
             </DialogFooter>
         </DialogScrollContent>
     </Dialog>
