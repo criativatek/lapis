@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { commentDraftOwner, sameComment, useCommentDraft } from '@/composables/useCommentDraft';
 
 // Espelha InstrumentStudentComment::BODY_MAX_LENGTH (PHP).
-const BODY_MAX_LENGTH = 2000;
+const BODY_MAX_LENGTH = 10000;
 
 /**
  * O editor do comentário pedagógico sobre UM aluno num elemento de avaliação,
@@ -48,6 +48,11 @@ const storedDraft = useCommentDraft(
     () => props.url,
     () => commentDraftOwner(page.props.auth as Parameters<typeof commentDraftOwner>[0]),
 );
+
+/** pt-PT agrupa os milhares com um espaço («10 000»). */
+function formatCount(value: number): string {
+    return value.toLocaleString('pt-PT');
+}
 
 const remaining = computed(() => draft.value.length);
 const nearLimit = computed(() => remaining.value > BODY_MAX_LENGTH * 0.9);
@@ -246,7 +251,7 @@ function save(value: string): void {
                     :aria-live="nearLimit ? 'polite' : undefined"
                     data-testid="student-comment-counter"
                 >
-                    {{ remaining }} / {{ BODY_MAX_LENGTH }}
+                    {{ formatCount(remaining) }} / {{ formatCount(BODY_MAX_LENGTH) }}
                 </span>
             </div>
             <InputError :message="error ?? undefined" />

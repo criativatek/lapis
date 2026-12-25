@@ -305,14 +305,14 @@ namespace App\Support\Import\Backup;
  * Version 23 adds the
  * `instrument_student_comments` collection — the teacher's private comment on a
  * student in an element of assessment (`InstrumentStudentComment`): `ulid`,
- * `instrument_ulid`, `enrollment_ulid`, `body` (up to 2000 characters), the two
+ * `instrument_ulid`, `enrollment_ulid`, `body` (up to 10000 characters since 0.33x — 2000 before; the limit only rose, no schema bump), the two
  * dates and the authors as emails. One per (instrument, enrolment); an empty
  * comment is never exported. Absent in a backup ≤22 (read as an empty list):
  * nothing is restored and nothing at the destination is deleted because of it.
  * A backup v23 is refused by earlier code (unsupported newer): it would
  * otherwise drop the comments silently. Version 22 adds the
  * teacher's private note on a question/criterion of a correction grid:
- * `instrument_items[].criterion_note` (text up to 2000 characters, or null).
+ * `instrument_items[].criterion_note` (text up to 10000 characters since 0.33x — 2000 before; the limit only rose, no schema bump — or null).
  * Pedagogical metadata, never about a student; absent in a backup ≤21 → null,
  * and nothing else changes. A backup v22 is refused by earlier code
  * (unsupported newer): it would otherwise drop the column silently.

@@ -452,7 +452,7 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await typeInto('Chegou atrasado');
 
         expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).text).toBe('Chegou atrasado');
-        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent).toContain('15 / 2000');
+        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent?.trim()).toMatch(/^15 \/ 10\s000$/);
 
         document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         await flushPromises();
@@ -474,6 +474,27 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
 
         expect(inputOf().value).toBe('');
         expect(window.sessionStorage.getItem(draftKey)).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('aceita 10 000 caracteres: maxlength 10000, contador «n / 10 000» e rascunho recuperado igual', async () => {
+        const wrapper = build();
+        const long = ('Prosa «longa» – ação\u00a0à vista\t😀\n').repeat(500).slice(0, 10000);
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto(long);
+
+        expect(inputOf().getAttribute('maxlength')).toBe('10000');
+        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent?.trim()).toMatch(/^10\s000 \/ 10\s000$/);
+        expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).text).toBe(long);
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(inputOf().value).toBe(long);
         wrapper.unmount();
     });
 
@@ -518,9 +539,9 @@ describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () 
         await flushPromises();
         const counter = () => document.body.querySelector('[data-testid="student-comment-counter"]')!;
 
-        await typeInto('a'.repeat(1800));
+        await typeInto('a'.repeat(9000));
         expect(counter().className).not.toContain('amber');
-        await typeInto('a'.repeat(1801));
+        await typeInto('a'.repeat(9001));
         expect(counter().className).toContain('amber');
         wrapper.unmount();
     });

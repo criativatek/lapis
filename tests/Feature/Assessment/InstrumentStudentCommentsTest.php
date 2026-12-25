@@ -21,6 +21,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -181,8 +182,8 @@ class InstrumentStudentCommentsTest extends TestCase
         $this->inTenant(function (): void {
             ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
 
-            $this->saveComment($instrument, $one, str_repeat('a', 2001))->assertSessionHasErrors('body');
-            $this->saveComment($instrument, $one, str_repeat('a', 2000))->assertSessionHasNoErrors();
+            $this->saveComment($instrument, $one, str_repeat('a', 10001))->assertSessionHasErrors('body');
+            $this->saveComment($instrument, $one, str_repeat('a', 10000))->assertSessionHasNoErrors();
         });
     }
 
@@ -236,6 +237,8 @@ class InstrumentStudentCommentsTest extends TestCase
             ['enrollments' => [$foreign]] = $this->scenario('prepared', '7.º B');
 
             $this->saveComment($instrument, $foreign, 'Outra turma')->assertNotFound();
+            // Mesmo com um corpo inválido: a turma decide-se antes da validação (404, nunca 422).
+            $this->saveComment($instrument, $foreign, str_repeat('a', InstrumentStudentComment::BODY_MAX_LENGTH + 1))->assertNotFound();
             $this->assertSame(0, InstrumentStudentComment::count());
         });
     }
@@ -440,6 +443,179 @@ class InstrumentStudentCommentsTest extends TestCase
             $this->actingAs($this->user)->get("/classes/{$class->ulid}/evolucao/{$one->ulid}")
                 ->assertOk()
                 ->assertInertia(fn (AssertableInertia $page) => $page->missing('instrumentComments'));
+        });
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    /** @return array<string, array{0: string}> */
+    public static function preservedTexts(): array
+    {
+        return [
+            'paragraphs' => ["Primeiro parágrafo.\n\n\nSegundo, depois de duas linhas em branco.\n\nTerceiro."],
+            'lists' => ["1. Rever a Q2\n2. Falar com o encarregado de educação\n\n- Sublinhou os erros\n• Marcador unicode\n* Asterisco"],
+            'accents' => ['Ação, coração, à, ü, ñ, ç, ê, Õ, ão, ÃO'],
+            'typography' => ['«citação» “aspas” ‘simples’ – travessão — longo … º ª €'],
+            'nbsp_and_tabs' => ["Valor\u{00A0}12\u{00A0}%\tcoluna\tdois\t\u{00A0}fim"],
+            'pasted_mix' => ["1.\u{00A0}«Copiou» na Q2 – “duas vezes”:\n\n\t• 1.ª vez: 12 min\n\t• 2.ª vez: ação à vista\n\nCombinado — falar com o EE."],
+        ];
+    }
+
+    private function readComment(): InstrumentStudentComment
+    {
+        return InstrumentStudentComment::query()->firstOrFail();
+    }
+
+    /**
+     * The largest number of 4-byte characters whose SEALED text still fits the TEXT column.
+     */
+    private function largestFourByteLength(): int
+    {
+        $low = 1;
+        $high = InstrumentStudentComment::BODY_MAX_LENGTH;
+
+        while ($low < $high) {
+            $middle = intdiv($low + $high + 1, 2);
+
+            if (strlen(InstrumentStudentComment::sealBody(str_repeat('😀', $middle))) <= InstrumentStudentComment::BODY_MAX_BYTES) {
+                $low = $middle;
+            } else {
+                $high = $middle - 1;
+            }
+        }
+
+        return $low;
+    }
+
+    #[Test]
+    #[DataProvider('preservedTexts')]
+    public function special_texts_are_kept_exactly_and_read_back_through_show(string $text): void
+    {
+        $this->inTenant(function () use ($text): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $this->saveComment($instrument, $one, $text)->assertSessionHasNoErrors();
+
+            $this->assertSame($text, $this->readComment()->body);
+            $this->actingAs($this->user)->getJson($this->url($instrument, $one))
+                ->assertOk()
+                ->assertJsonPath('body', $text);
+        });
+    }
+
+    #[Test]
+    public function windows_and_old_mac_line_breaks_are_stored_as_one_line_feed_and_count_once(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $this->saveComment($instrument, $one, "Linha 1\r\nLinha 2\rLinha 3\r\n\r\nFim")->assertSessionHasNoErrors();
+            $this->assertSame("Linha 1\nLinha 2\nLinha 3\n\nFim", $this->readComment()->body);
+
+            // 14 998 caracteres em bruto, mas 9 999 depois de normalizados: cabe.
+            $this->saveComment($instrument, $one, str_repeat("a\r\n", 4999).'a', 1)->assertSessionHasNoErrors();
+            $this->assertSame(str_repeat("a\n", 4999).'a', $this->readComment()->body);
+        });
+    }
+
+    #[Test]
+    public function ten_thousand_plain_portuguese_characters_save_and_read_back_equal(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $prose = '';
+            for ($index = 1; mb_strlen($prose) < 10000; $index++) {
+                $prose .= "Parágrafo {$index}: o aluno revelou dificuldade na interpretação da questão, mas «corrigiu» o raciocínio – com ajuda – e concluiu a tarefa à segunda tentativa.\n\n";
+            }
+            $prose = mb_substr($prose, 0, 9999).'x'; // termina em letra: o servidor não apara nada
+
+            $this->assertSame(10000, mb_strlen($prose));
+            $this->saveComment($instrument, $one, $prose)->assertSessionHasNoErrors();
+            $this->assertSame($prose, $this->readComment()->body);
+
+            $this->saveComment($instrument, $one, $prose.'a', 1)->assertSessionHasErrors('body');
+        });
+    }
+
+    #[Test]
+    public function a_nine_and_a_half_thousand_character_text_survives_an_update_under_lock_version(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $first = mb_substr(str_repeat("Texto de prosa em português, com acentuação: ação, coração.\n", 200), 0, 9500);
+            $second = mb_substr(str_repeat("Outra versão extensa «longa» – com mais conteúdo.\n", 300), 0, 9500);
+
+            $this->saveComment($instrument, $one, $first)->assertSessionHasNoErrors();
+            $this->saveComment($instrument, $one, $second, 1)->assertSessionHasNoErrors();
+            $this->assertSame(rtrim($second), $this->readComment()->body);
+            $this->assertSame(2, $this->readComment()->lock_version);
+
+            // Uma segunda janela, ainda na versão 1, não pode passar por cima.
+            $this->saveComment($instrument, $one, $first, 1)->assertSessionHasErrors('body');
+            $this->assertSame(rtrim($second), $this->readComment()->body);
+        });
+    }
+
+    #[Test]
+    public function ten_thousand_four_byte_characters_are_refused_with_a_clear_message_and_nothing_is_saved(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $response = $this->saveComment($instrument, $one, str_repeat('😀', 10000));
+
+            $response->assertSessionHasErrors(['body' => 'O comentário é demasiado longo para ser guardado com segurança. Encurte-o (emojis e alguns símbolos ocupam mais espaço).']);
+            $this->assertSame(0, InstrumentStudentComment::count());
+        });
+    }
+
+    #[Test]
+    public function the_longest_four_byte_text_that_fits_is_saved_and_read_back_and_one_more_is_refused(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $longest = $this->largestFourByteLength();
+            $this->assertGreaterThan(8000, $longest);
+            $this->assertLessThan(10000, $longest);
+
+            $this->saveComment($instrument, $one, str_repeat('😀', $longest))->assertSessionHasNoErrors();
+            $this->assertSame(str_repeat('😀', $longest), $this->readComment()->body);
+
+            // A gravação condicional por SQL (sealBody) também cabe na coluna.
+            $this->saveComment($instrument, $one, str_repeat('😀', $longest - 1).'a', 1)->assertSessionHasNoErrors();
+            $this->assertSame(str_repeat('😀', $longest - 1).'a', $this->readComment()->body);
+
+            $this->saveComment($instrument, $one, str_repeat('😀', $longest + 1), 2)->assertSessionHasErrors('body');
+            $this->assertSame(str_repeat('😀', $longest - 1).'a', $this->readComment()->body);
+        });
+    }
+
+    #[Test]
+    public function the_body_limit_violation_check_agrees_with_the_endpoint(): void
+    {
+        $longest = $this->largestFourByteLength();
+
+        $this->assertNull(InstrumentStudentComment::bodyLimitViolation(str_repeat('😀', $longest)));
+        $this->assertSame('bytes', InstrumentStudentComment::bodyLimitViolation(str_repeat('😀', $longest + 1)));
+        $this->assertSame('characters', InstrumentStudentComment::bodyLimitViolation(str_repeat('a', 10001)));
+        $this->assertNull(InstrumentStudentComment::bodyLimitViolation(str_repeat('a', 10000)));
+    }
+
+    #[Test]
+    public function the_text_is_never_rendered_as_html_by_the_readers_of_the_comment(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+
+            $this->saveComment($instrument, $one, '<script>alert(1)</script> <b>negrito</b>')->assertSessionHasNoErrors();
+
+            // O GET devolve JSON com o texto literal; quem o mostra usa interpolação ({{ }}) e não v-html.
+            $this->actingAs($this->user)->getJson($this->url($instrument, $one))
+                ->assertJsonPath('body', '<script>alert(1)</script> <b>negrito</b>');
         });
     }
 }

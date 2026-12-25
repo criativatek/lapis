@@ -706,7 +706,7 @@ function print(): void {
                     <p class="text-xs whitespace-pre-line">{{ document.comments.general }}</p>
                 </div>
                 <div v-if="document.comments.items.length > 0" class="space-y-1">
-                    <h3 class="text-xs font-semibold">Por questão / critério</h3>
+                    <h3 class="text-xs font-semibold">Critérios de correção</h3>
                     <p v-for="(item, itemIndex) in document.comments.items" :key="itemIndex" class="text-xs">
                         <span class="font-medium">{{ item.code }}</span> — {{ item.text }}
                     </p>

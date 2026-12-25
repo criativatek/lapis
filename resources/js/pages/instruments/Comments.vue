@@ -119,7 +119,7 @@ function saveItem(item: CommentItem): void {
             drafts[item.id] = value;
         },
         onError: (received) => {
-            errors[item.id] = Object.values(received)[0] ?? 'Não foi possível guardar o comentário.';
+            errors[item.id] = Object.values(received)[0] ?? 'Não foi possível guardar os critérios de correção.';
         },
         onFinish: () => {
             busy[item.id] = false;
@@ -248,9 +248,9 @@ function formatPoints(points: number | null): string {
         <!-- Por questão / critério: sobre a pergunta, nunca sobre um aluno -->
         <section aria-labelledby="section-comments-items" class="space-y-3 rounded-lg border border-border bg-muted/10 p-4">
             <div>
-                <h2 id="section-comments-items" class="text-sm font-semibold">Por questão / critério</h2>
+                <h2 id="section-comments-items" class="text-sm font-semibold">Critérios de correção</h2>
                 <p class="text-xs text-muted-foreground">
-                    Como se pontua cada questão, o que exige cada nível. Também aparecem na grelha de correção, ao passar o rato no código.
+                    Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção. Também aparecem na grelha de correção, junto ao código da questão.
                 </p>
             </div>
             <p v-if="items.length === 0" class="text-sm text-muted-foreground">Este elemento ainda não tem questões.</p>
@@ -268,9 +268,9 @@ function formatPoints(points: number | null): string {
                         :disabled="!canEditItems"
                         :readonly="!canEditItems"
                         rows="2"
-                        maxlength="2000"
-                        :aria-label="`Comentário de ${item.code}`"
-                        :placeholder="canEditItems ? 'Comentário sobre esta questão…' : ''"
+                        maxlength="10000"
+                        :aria-label="`Critérios de correção de ${item.code}`"
+                        :placeholder="canEditItems ? 'Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção.' : ''"
                     />
                     <InputError :message="errors[item.id] ?? undefined" />
                     <Button
@@ -279,7 +279,7 @@ function formatPoints(points: number | null): string {
                         size="sm"
                         variant="outline"
                         :disabled="busy[item.id] || !itemChanged(item)"
-                        :aria-label="`Guardar comentário de ${item.code}`"
+                        :aria-label="`Guardar critérios de correção de ${item.code}`"
                         @click="saveItem(item)"
                     >
                         Guardar

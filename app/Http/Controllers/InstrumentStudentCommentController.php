@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Assessment\UpdateInstrumentStudentCommentRequest;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
@@ -11,7 +12,6 @@ use App\Services\Audit\AuditLog;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -58,9 +58,9 @@ class InstrumentStudentCommentController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function update(Request $request, Instrument $instrument, Enrollment $enrollment): RedirectResponse
+    public function update(UpdateInstrumentStudentCommentRequest $request, Instrument $instrument, Enrollment $enrollment): RedirectResponse
     {
-        Gate::authorize('assess', $instrument->schoolClass);
+        // A autorização (`assess`) está no Form Request.
 
         // A inscrição tem de ser DESTA turma: um ulid de outra turma é um 404 e
         // não um 403 — confirmar que existe noutro sítio diria mais do que quem
@@ -73,12 +73,11 @@ class InstrumentStudentCommentController extends Controller
             'Este elemento de avaliação está anulado — reverta a anulação antes de o editar ou lançar notas.',
         );
 
-        $data = $request->validate([
-            'body' => ['nullable', 'string', 'max:'.InstrumentStudentComment::BODY_MAX_LENGTH],
-            'lock_version' => ['required', 'integer', 'min:0'],
-        ]);
+        /** @var array{body?: string|null, lock_version: int} $data */
+        $data = $request->validated();
 
-        $body = trim((string) ($data['body'] ?? ''));
+        // Já normalizado (CRLF → LF, aparado) e medido pelo Form Request.
+        $body = (string) ($data['body'] ?? '');
 
         $comment = InstrumentStudentComment::query()
             ->where('instrument_id', $instrument->getKey())

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
+use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
@@ -951,15 +952,13 @@ class InstrumentController extends Controller
      * «Conteúdo»: allowed once the correction is concluded, refused only when
      * the instrument is cancelled. An empty or whitespace-only text clears it.
      */
-    public function updateItemNotes(Request $request, Instrument $instrument): RedirectResponse
+    public function updateItemNotes(UpdateInstrumentItemNotesRequest $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('assess', $instrument->schoolClass);
+        // A autorização (`assess`) e os limites (10 000 caracteres, cabe na coluna) estão no Form Request.
         $this->ensureNotCancelled($instrument);
 
-        $data = $request->validate([
-            'notes' => ['required', 'array', 'min:1'],
-            'notes.*' => ['nullable', 'string', 'max:2000'],
-        ]);
+        /** @var array{notes: array<int|string, string|null>} $data */
+        $data = $request->validated();
 
         $items = $instrument->items()->get()->keyBy('id');
 
@@ -1261,8 +1260,13 @@ class InstrumentController extends Controller
      */
     protected function importableSourcesQuery(SchoolClass $class): Builder
     {
+        // DR-4, opção C (DEC-RESP-20261224-C): quem só observa uma turma consulta a grelha e os
+        // critérios, mas não copia os critérios de correção nem a estrutura elaborados por outro
+        // professor. Só são fontes as turmas onde o utilizador leciona.
         return Instrument::query()
-            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->whereHas('schoolClass.teachers', fn ($query) => $query
+                ->whereKey($this->user()->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
             ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id));
     }
 
