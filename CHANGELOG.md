@@ -25,6 +25,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.9] — 2026-12-25
+
+> **Lote: cor, Ensino Superior, «Novidades» e validação no browser (#485, #487, #490, #492).** Medidas aprovadas
+> (D-4, D-6, 13.3) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado na main;
+> não publicado.
+
+### Alterado
+- **Nível negativo em tom neutro (D-4).** Pauta, Quadro Síntese, distribuição qualitativa, anel das classificações e
+  trajetória. Os avisos da turma e dos resultados passam de âmbar a azul-céu. Os que pedem uma ação mantêm um ícone
+  de alerta, e nada depende só da cor (#485).
+- **Ensino Superior.**
+  - A pauta impressa sai em A4 paisagem, com a coluna «Resultado». Cada folha leva a unidade curricular, a data de
+    impressão, a página e o aviso «Não substitui a pauta oficial».
+  - O primeiro clique em «⋯» e «Histórico» já não se perde.
+  - Textos da lista de estudantes mais claros e «Máximo da carteira» no Excel.
+  - A exportação dos dados pessoais mostra a data legível e mantém-se no Ensino Superior (#487).
+- **«Novidades»** mostra as 30 versões mais recentes, com as frases inteiras e sem secções técnicas (#490).
+- **«Faltou»** aparece na grelha de resultados e nas classificações da turma (D-6). Nos registos, um toque no texto
+  de ajuda já não troca para «Turma inteira». A Estatística usa vírgula decimal. A edição de um elemento concluído
+  deixa de mostrar os textos de criação. Usa-se «Configurações» e «grelha do INOVAR» (#492).
+
+### Corrigido
+- «Minha atividade» mostra «Registo desfeito» em vez de «Ação registada» (#490).
+
+### Interno
+- Testes que falhavam ao acaso com nomes sorteados passam a usar nomes fixos (#490).
+
 ## [0.334.8] — 2026-12-25
 
 > **Lote: «Faltou» à parte do resultado, critérios na análise, elegibilidade e leveza (#477, #478, #480, #481, #482,
