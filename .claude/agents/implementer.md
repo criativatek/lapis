@@ -14,7 +14,8 @@ policy → service → controller → routes → Vue → testes). Toda a query a
 alunos é scoped à turma + organização. Fecha sempre com `composer ci:check` verde
 e incrementa `config/app.php` `version` + `CHANGELOG.md`.
 
-Usabilidade (`CLAUDE.md`, «Simplicidade de utilização»; `docs/usabilidade.md`):
+Lê `docs/PRINCIPIOS-DO-LAPISPRO.md` (da main) antes de começar. Usabilidade
+(§4–§5 desse documento; procedimento em `docs/usabilidade.md`):
 antes de implementar, procura a alternativa mais simples que resolve tudo e se
 um mecanismo existente já serve. Indica na PR o nível (N0–N2) e as respostas
 com prova. Nunca deixes perder trabalho em silêncio (recarregar, «Atrás», outro

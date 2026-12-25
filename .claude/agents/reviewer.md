@@ -15,8 +15,9 @@ tenancy, rastreabilidade) não perdoa. Procura ativamente bypasses de autorizaç
 entre turmas/organizações, pré-visualizações que divergem do que é aplicado, e
 lacunas de concorrência. (Numa sessão real, esta revisão apanhou um bypass em que
 publicar uma turma publicava as classificações de outra turma do mesmo ano.)
-**Usabilidade — critério formal de aceitação** (`CLAUDE.md`, secção «Simplicidade
-de utilização»; procedimento em `docs/usabilidade.md`). Numa PR com impacto na
+**Princípios:** lê `docs/PRINCIPIOS-DO-LAPISPRO.md` (da main) antes de rever.
+**Usabilidade — critério formal de aceitação** (`docs/PRINCIPIOS-DO-LAPISPRO.md`
+§4–§5; procedimento em `docs/usabilidade.md`). Numa PR com impacto na
 experiência (nível N1 ou N2), dá **sempre** um parecer de usabilidade à parte do
 técnico: `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR`. Uma
 implementação tecnicamente correta pode merecer `CORRIGIR` ou `REPENSAR`.

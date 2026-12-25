@@ -2,7 +2,7 @@
 
 <!-- Problema real, quem beneficia e porque é esta a alternativa mais simples. -->
 
-## Usabilidade — critério de aceitação ([`docs/usabilidade.md`](../docs/usabilidade.md))
+## Usabilidade — critério de aceitação ([`docs/PRINCIPIOS-DO-LAPISPRO.md`](../docs/PRINCIPIOS-DO-LAPISPRO.md) §5; [`docs/usabilidade.md`](../docs/usabilidade.md))
 
 **Nível:** N0 (sem efeito na experiência) · N1 (muda um ecrã existente) · N2 (funcionalidade ou percurso novo)
 

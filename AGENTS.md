@@ -9,15 +9,11 @@ Lê-os — aqui fica só o essencial para uma sessão.
 > isolamento por organização e rastreabilidade são requisitos estruturais, não
 > um polimento final.
 
-## Simplicidade de utilização — critério de aceitação
+## Princípios do projeto — referência obrigatória
 
-Princípio normativo em **`CLAUDE.md`** («Simplicidade de utilização — critério
-formal de aceitação»): lê-o antes de planear, implementar ou rever. Resumo, sem
-substituir o original: a simplicidade é um critério de aceitação ao nível da
-correção, da segurança e da privacidade; uma funcionalidade correta pode ser
-recusada por dificuldades de utilização; nunca perder trabalho em silêncio; o
-sistema automatiza configuração, nunca decisões pedagógicas. Procedimentos,
-níveis N0–N2 e pareceres em **`docs/usabilidade.md`**.
+> **O documento `docs/PRINCIPIOS-DO-LAPISPRO.md` constitui a referência normativa comum e obrigatória do projeto. Todas as sessões, agentes e subagentes devem consultá-lo e respeitá-lo antes de iniciar qualquer intervenção. A simplicidade de utilização constitui um critério formal de aceitação de cada funcionalidade. Qualquer incompatibilidade entre instruções do projeto deve ser identificada e comunicada antes de uma intervenção que dependa da sua resolução.**
+
+**Codex:** este ficheiro não importa outros. **Abre e lê `docs/PRINCIPIOS-DO-LAPISPRO.md` no início de cada tarefa**, antes de planear ou alterar código. Procedimento de usabilidade (parecer `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR`): `docs/usabilidade.md`. O resto deste ficheiro são instruções operacionais.
 
 ## Stack
 
@@ -56,8 +52,8 @@ que falta em **`docs/status.md`**.
 ## Definition of Done (§30)
 
 Autorização no backend · isolamento por organização considerado · validação no
-servidor · estados de erro e loading · **usabilidade avaliada ao nível da PR
-(N0–N2), com parecer (`docs/usabilidade.md`)** · sem perda silenciosa de trabalho
+servidor · estados de erro e loading · **parecer de usabilidade, proporcional à
+alteração (`docs/PRINCIPIOS-DO-LAPISPRO.md` §5; `docs/usabilidade.md`)** · sem perda silenciosa de trabalho
 (recarregar, «Atrás», outro aparelho, fechar o separador) · testes verdes · Pint e Larastan limpos ·
 docs atualizados · sem dados reais nem segredos · migrações reversíveis · impacto
 plano/módulo verificado · impacto proteção-de-dados verificado.

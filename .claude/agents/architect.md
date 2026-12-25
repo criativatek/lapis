@@ -11,7 +11,7 @@ Age como arquiteto de software sénior — analisa causa raiz, impacto entre mó
 Produz uma recomendação concreta para o agente implementador. Não alteres diretamente os ficheiros.
 
 Inclui sempre o impacto na simplicidade de utilização e na complexidade acumulada
-(`CLAUDE.md`, «Simplicidade de utilização»). Pondera simplificar, reorganizar ou
+(`docs/PRINCIPIOS-DO-LAPISPRO.md` §4, que se lê da main antes de recomendar). Pondera simplificar, reorganizar ou
 reutilizar antes de acrescentar ecrãs, menus ou configurações. Se recomendares
 complexidade, diz porquê e como fica fora do caminho de quem não precisa.
 

@@ -27,22 +27,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.334.16] — 2026-12-25
 
-> **Simplicidade de utilização como critério formal de aceitação** (orientação do responsável de 25/12). Só
-> documentação e instruções permanentes: nada muda para o professor. Integrado na main; não publicado.
+> **Princípios do projeto numa fonte única, com a simplicidade de utilização como critério formal de aceitação**
+> (orientações do responsável de 25/12). Só documentação, instruções permanentes e um teste de guarda; nada muda
+> para o professor. Integrado na main; não publicado.
 
 ### Interno
-- **`CLAUDE.md`:** nova secção «Simplicidade de utilização — critério formal de aceitação». Traz o princípio
-  orientador, os 12 princípios de conceção, a revisão proporcional (N0–N2) e o parecer de usabilidade (ACEITAR ·
-  ACEITAR COM NOTAS · CORRIGIR · REPENSAR). A Definição de Concluído passa a incluir a usabilidade e a preservação
-  do trabalho.
-- **`docs/usabilidade.md`** (novo): as perguntas, os níveis, os percursos de ensaio, os três perfis, as guardas, o
-  registo da complexidade necessária e os padrões de referência.
-- **Harmonização** com o `CLAUDE.md` como referência e sem duplicar texto:
-  - `AGENTS.md` (Codex);
+- **`docs/PRINCIPIOS-DO-LAPISPRO.md`** (novo) é a referência normativa comum a todas as ferramentas (Claude,
+  Codex), sessões e agentes. São 15 domínios, e cada princípio está marcado como aprovado, com a fonte, ou como
+  proposta por validar.
+- **`CLAUDE.md` e `AGENTS.md`** passam a ter, em destaque, a declaração obrigatória que remete para o documento
+  comum.
+  - O `CLAUDE.md` importa-o com `@`, para que cada sessão do Claude Code o carregue.
+  - O `AGENTS.md` manda o Codex abri-lo no início de cada tarefa.
+  - A Definição de Concluído passa a incluir o parecer de usabilidade e a preservação do trabalho.
+- **`docs/usabilidade.md`** (novo) tem o procedimento: perguntas, níveis (proposta), pareceres, percursos, perfis,
+  guardas, registo da complexidade necessária e padrões de referência.
+- **Harmonização:**
   - os agentes `reviewer`, `implementer` e `architect`;
   - `docs/workflow.md`;
   - `docs/product-direction.md` §6.1;
-  - o novo modelo de PR (`.github/pull_request_template.md`).
+  - o modelo de PR (`.github/pull_request_template.md`).
+- **`PrinciplesArchitectureTest`** (novo): falha se faltar o documento comum, se a declaração obrigatória ou a
+  importação desaparecerem, se um agente deixar de remeter para o documento, ou se uma referência a um ficheiro
+  ficar inválida.
 
 ## [0.334.15] — 2026-12-25
 

@@ -1067,8 +1067,8 @@ desenvolvimentos de interface.
 
 ### 6.1 Orientação — Decidido
 
-> O ponto 7 desta lista passou a critério formal de aceitação: ver a secção
-> «Simplicidade de utilização» do [`CLAUDE.md`](../CLAUDE.md) e
+> O ponto 7 desta lista passou a critério formal de aceitação: ver
+> [`PRINCIPIOS-DO-LAPISPRO.md`](PRINCIPIOS-DO-LAPISPRO.md) §4–§5 e
 > [`usabilidade.md`](usabilidade.md).
 
 1. **Preservar o contexto selecionado** — turma, aluno e ano letivo — quando

@@ -1,6 +1,8 @@
 # Usabilidade: como se aplica o critério de aceitação
 
-Procedimentos do princípio normativo da secção **«Simplicidade de utilização — critério formal de aceitação»** do [`CLAUDE.md`](../CLAUDE.md). Esse texto é a referência; este documento diz como aplicá-lo, na medida certa e sem burocracia.
+Procedimento do critério de aceitação de usabilidade definido em [`PRINCIPIOS-DO-LAPISPRO.md`](PRINCIPIOS-DO-LAPISPRO.md) §4 e §5, que é a referência normativa. Este documento diz como aplicá-lo, na medida certa e sem burocracia.
+
+> **Estado:** os pareceres (`ACEITAR` … `REPENSAR`) e as 12 perguntas foram aprovados pelo responsável. Os **níveis N0–N2** e as **4 perguntas essenciais** são uma **proposta da coordenação, em aplicação provisória** até validação.
 
 ## 1. Níveis: a avaliação é proporcional à alteração
 

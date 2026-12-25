@@ -6,36 +6,17 @@ Modular web app for Portuguese basic/secondary schoolteachers: assessment profil
 
 > The application handles data about students, most of them minors. Data protection, organization isolation and traceability are structural requirements, not a final polish pass.
 
-## Simplicidade de utilização — critério formal de aceitação
+## Princípios do projeto — referência obrigatória
 
-> **A simplicidade de utilização é um requisito de qualidade e um critério formal de aceitação de cada funcionalidade do Lapispro. Cada evolução deve aumentar as capacidades da plataforma sem aumentar desnecessariamente a dificuldade de a utilizar. Cabe ao sistema absorver a complexidade técnica sempre que isso seja compatível com o rigor pedagógico, a transparência, a segurança e a autonomia do professor.**
->
-> *O Lapispro deve ser suficientemente simples para conquistar um professor nos primeiros minutos e suficientemente completo para continuar a responder às suas necessidades ao fim de vários anos de utilização.*
+> **O documento [`docs/PRINCIPIOS-DO-LAPISPRO.md`](docs/PRINCIPIOS-DO-LAPISPRO.md) constitui a referência normativa comum e obrigatória do projeto. Todas as sessões, agentes e subagentes devem consultá-lo e respeitá-lo antes de iniciar qualquer intervenção. A simplicidade de utilização constitui um critério formal de aceitação de cada funcionalidade. Qualquer incompatibilidade entre instruções do projeto deve ser identificada e comunicada antes de uma intervenção que dependa da sua resolução.**
 
-Vale para todas as sessões, agentes e subagentes, em qualquer área, regime de ensino ou plano, no planeamento, na implementação e na revisão. A simplicidade está ao mesmo nível da correção dos cálculos, da integridade dos dados, da segurança, da privacidade e da qualidade técnica. **Uma funcionalidade tecnicamente correta, com os testes verdes, pode ser recusada por dificuldades de utilização relevantes.**
+@docs/PRINCIPIOS-DO-LAPISPRO.md
 
-**Princípios de conceção:**
-1. **Simplicidade por omissão:** primeiro, só o essencial.
-2. **Descoberta progressiva:** o avançado aparece quando é preciso.
-3. **Configurações inteligentes:** predefinições adequadas ao contexto pedagógico, visíveis e fáceis de mudar.
-4. **Economia de ações:** sem passos, ecrãs, confirmações ou dados repetidos dispensáveis.
-5. **Consistência:** o mesmo conceito tem o mesmo nome, significado e comportamento em ecrãs, pautas, relatórios e exportações.
-6. **Contextualização:** cada ação aparece onde e quando faz sentido.
-7. **Reversibilidade:** um engano corrige-se sem perder trabalho.
-8. **Transparência:** o professor percebe resultados, cálculos, estados e consequências.
-9. **Acessibilidade:** diferentes literacias digitais, capacidades visuais, dispositivos e condições de uso.
-10. **Preservação do trabalho:** recarregar, «Atrás», mudar de aparelho ou fechar o separador nunca perde informação em silêncio.
-11. **Inteligência funcional:** aproveitar a informação que já existe para simplificar. O sistema automatiza configuração, predefinições e preenchimento; **nunca decide por si** uma classificação, uma menção, uma exclusão ou outra decisão pedagógica sobre um aluno (ver «The teacher decides»).
-12. **Contenção funcional:** antes de um botão, menu, separador, configuração ou ecrã novo, ver se basta simplificar, reorganizar ou reutilizar.
-
-**Na prática:**
-- **Antes de implementar:** o problema real, a frequência de uso, quem beneficia, se já existe um mecanismo que o resolve, e a alternativa mais simples que resolve tudo.
-- **Complexidade acumulada:** em cada evolução relevante, avaliar o impacto no conjunto e considerar o que se pode retirar, unificar, automatizar ou passar para segundo plano.
-- **Revisão proporcional** (níveis N0–N2). Cada PR com impacto na experiência leva um **parecer de usabilidade**: `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR` (a solução traz complexidade estrutural injustificada).
-- **Prova:** um «sim» sem prova (captura, percurso no browser, contagem de passos) conta como não verificado.
-- **Agentes e professores:** a verificação por agentes não substitui a validação por professores reais, e os pareceres dizem qual das duas houve.
-
-Perguntas, níveis, percursos de ensaio, perfis de utilizador e registo da complexidade necessária: **[docs/usabilidade.md](docs/usabilidade.md)**.
+Específico do Claude Code:
+- O `@` acima carrega o documento em cada sessão.
+- Um subagente com definição em `.claude/agents/` tem a remissão na própria definição.
+- Um subagente sem definição (por exemplo `general-purpose`) recebe-a no pedido: quem delega inclui sempre a ordem de ler este documento **da main** (`git show origin/main:docs/PRINCIPIOS-DO-LAPISPRO.md`), porque um worktree de um ramo antigo traz cópias anteriores.
+- O procedimento de usabilidade (níveis, perguntas, pareceres) está em [`docs/usabilidade.md`](docs/usabilidade.md).
 
 ## Source of truth
 
@@ -113,7 +94,7 @@ Change the stack · swap the database engine · add Docker locally · build a st
 
 ## Definition of Done (§30)
 
-Backend authorization exists · organization isolation considered · server-side validation · error and loading states · **usability assessed at the PR's level (N0–N2) with a usability verdict — see [docs/usabilidade.md](docs/usabilidade.md)** · no silent loss of work on reload, back, device change or tab close · tests green · Pint and Larastan clean · docs updated · no real data or secrets · migrations reversible · plan/module impact checked · data-protection impact checked · manual validation steps written · works on Herd/DBngin.
+Backend authorization exists · organization isolation considered · server-side validation · error and loading states · **usability verdict given, proportional to the change ([docs/PRINCIPIOS-DO-LAPISPRO.md](docs/PRINCIPIOS-DO-LAPISPRO.md) §5; procedure in [docs/usabilidade.md](docs/usabilidade.md))** · no silent loss of work on reload, back, device change or tab close · tests green · Pint and Larastan clean · docs updated · no real data or secrets · migrations reversible · plan/module impact checked · data-protection impact checked · manual validation steps written · works on Herd/DBngin.
 
 ## Orquestração & fluxo de IA
 
