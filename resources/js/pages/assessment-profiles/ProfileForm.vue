@@ -599,22 +599,25 @@ function submit(): void {
                                 <Plus class="size-4" /> Adicionar
                             </Button>
                         </div>
-                        <div v-if="form.grade_levels.length" class="flex flex-wrap gap-2">
+                        <div v-if="form.grade_levels.length" class="flex flex-wrap gap-x-2 gap-y-4 py-1 sm:gap-2 sm:py-0">
+                            <!-- O «X» tem 44 px no telemóvel sem alargar o selo: as margens negativas
+                                 deixam-no sair do selo, que por isso não pode cortar (overflow-visible).
+                                 A partir de `sm` volta ao tamanho de antes. -->
                             <Badge
                                 v-for="(gradeLevel, index) in form.grade_levels"
                                 :key="gradeLevel"
                                 variant="secondary"
-                                class="gap-1.5"
+                                class="gap-1.5 overflow-visible"
                             >
                                 {{ gradeLevel }}
                                 <button
                                     v-if="canManage"
                                     type="button"
-                                    class="-my-2 -mr-2 inline-flex size-11 items-center justify-center rounded-full hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:-my-1 sm:-mr-1 sm:size-7"
+                                    class="-my-3 -mr-3 -ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:text-destructive sm:m-0 sm:size-auto"
                                     :aria-label="`Remover ${gradeLevel}`"
                                     @click="removeGradeLevel(index)"
                                 >
-                                    <X class="size-4" />
+                                    <X class="size-3" />
                                 </button>
                             </Badge>
                         </div>
