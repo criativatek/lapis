@@ -63,8 +63,8 @@
   texto-giz `#EAE7DE` · secundário `#939DB0` · lápis `#8B93A6` · âmbar
   `#F4BB57` intocado · esmeralda `#3FAE8F` · erro `#D26A62`.
 - **Semântica de estados:** continua em `lib/statusTone.ts` /
-  `lib/qualitativeTone.ts` (verde/azul/âmbar/vermelho/neutro sobre a paleta da
-  casa) — as PÍLULAS de dados não mudam. O âmbar-marca vive no CHROME (item
+  `lib/qualitativeTone.ts` (verde/azul/âmbar/neutro sobre a paleta da casa; o
+  nível negativo de uma escala fica neutro, dito pelo seu nome, D6/DT-14). O âmbar-marca vive no CHROME (item
   activo, foco, régua de secção, coluna activa, pilha do feito).
 - **«O vermelho nunca toca numa nota.»** Resultados baixos são tinta como os
   outros — a caneta vermelha é do professor, não da app. Vermelho = só erros

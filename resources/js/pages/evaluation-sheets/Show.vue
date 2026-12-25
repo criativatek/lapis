@@ -1088,8 +1088,8 @@ function submitSave(): void {
                 alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
                 <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
                 («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
-                da posição do nível na escala — o mais alto é verde, o mais baixo é vermelho —, nunca do número que
-                ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
+                da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
+                âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
                 célula.
                 <template v-if="showElements && elementsAvailable">
                     Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por
