@@ -38,7 +38,7 @@ defineProps<{
              de mais nada: alterar a pauta atual depois disto não muda uma
              célula do que sai daqui. -->
         <div class="flex flex-wrap items-center justify-end gap-1">
-            <span class="text-[11px] text-muted-foreground">Exportar:</span>
+            <span class="text-xs text-muted-foreground">Exportar:</span>
             <a
                 :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
                 class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"

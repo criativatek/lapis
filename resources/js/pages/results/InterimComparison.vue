@@ -262,14 +262,14 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
         <section
             class="relative overflow-hidden rounded-[22px] border border-emerald-200/60 bg-gradient-to-r from-emerald-50 via-emerald-50/50 to-teal-50/30 p-5 shadow-sm sm:p-6 dark:border-emerald-900/50 dark:from-emerald-950/40 dark:via-emerald-950/20 dark:to-teal-950/15"
         >
-            <p class="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+            <p class="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 {{ comparison.summary.primary.label }}
             </p>
             <p class="mt-0.5 text-xs text-muted-foreground">{{ comparison.summary.primary.caption }}</p>
 
             <div v-if="comparison.summary.primary.is_available" class="mt-4 flex flex-wrap items-end gap-x-6 gap-y-3">
                 <div>
-                    <p class="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <p class="text-xs uppercase tracking-wider text-muted-foreground">
                         {{ comparison.interim.reference_date_label }}
                     </p>
                     <p class="text-2xl font-semibold tabular-nums text-muted-foreground">
@@ -280,7 +280,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                 <span aria-hidden="true" class="pb-2 text-lg text-muted-foreground/60">→</span>
 
                 <div>
-                    <p class="text-[10px] uppercase tracking-wider text-muted-foreground">{{ finalLabel }}</p>
+                    <p class="text-xs uppercase tracking-wider text-muted-foreground">{{ finalLabel }}</p>
                     <p class="text-[2.75rem] font-semibold leading-none tabular-nums tracking-tight">
                         {{ pct(comparison.summary.primary.final_value) }}
                     </p>
@@ -303,7 +303,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                     {{ formatPoints(comparison.summary.primary.change) }} p.p.
                 </p>
 
-                <p class="ml-auto text-[11px] text-muted-foreground">
+                <p class="ml-auto text-xs text-muted-foreground">
                     {{ comparison.summary.interim_students_with_result }} com resultado então ·
                     {{ comparison.summary.final_students_with_result }} agora
                 </p>
@@ -320,7 +320,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                 v-if="comparison.summary.supplementary"
                 class="mt-4 flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-emerald-200/50 pt-3 text-sm dark:border-emerald-900/40"
             >
-                <span class="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                <span class="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                     Só neste período
                 </span>
                 <span class="tabular-nums text-muted-foreground">
@@ -335,7 +335,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                 >
                     {{ formatPoints(comparison.summary.supplementary.change) }} p.p.
                 </span>
-                <span class="text-[11px] text-muted-foreground">{{ comparison.summary.supplementary.caption }}</span>
+                <span class="text-xs text-muted-foreground">{{ comparison.summary.supplementary.caption }}</span>
             </div>
         </section>
 
@@ -377,8 +377,8 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                         class="flex items-baseline gap-3 rounded-lg px-2.5 py-2 text-sm odd:bg-muted/25"
                     >
                         <span class="min-w-0 font-medium">{{ band.code }} · {{ band.label }}</span>
-                        <span v-if="band.only_in_interim" class="text-[11px] text-muted-foreground">já não existe na escala</span>
-                        <span v-else-if="band.only_in_final" class="text-[11px] text-muted-foreground">não existia então</span>
+                        <span v-if="band.only_in_interim" class="text-xs text-muted-foreground">já não existe na escala</span>
+                        <span v-else-if="band.only_in_final" class="text-xs text-muted-foreground">não existia então</span>
 
                         <span class="ml-auto flex items-baseline gap-2 tabular-nums">
                             <span class="w-8 text-right text-muted-foreground">{{ band.interim_count ?? '—' }}</span>
@@ -393,7 +393,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                     </li>
                 </ul>
 
-                <p class="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                <p class="mt-2.5 text-xs leading-relaxed text-muted-foreground">
                     Classificações atribuídas, não médias calculadas.
                     {{ comparison.assigned_distribution.interim_without_classification }} sem classificação em
                     {{ comparison.interim.name }} · {{ comparison.assigned_distribution.final_without_classification }} sem
@@ -459,15 +459,15 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                 <table class="w-max min-w-full text-sm">
                     <thead>
                         <tr class="border-b border-border text-left">
-                            <th scope="col" class="px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Aluno</th>
-                            <th scope="col" class="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            <th scope="col" class="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Aluno</th>
+                            <th scope="col" class="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 {{ comparison.interim.reference_date_label }}
                             </th>
-                            <th scope="col" class="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                            <th scope="col" class="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 {{ finalLabel }}
                             </th>
-                            <th scope="col" class="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Diferença</th>
-                            <th scope="col" class="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menção</th>
+                            <th scope="col" class="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Diferença</th>
+                            <th scope="col" class="px-3 py-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Menção</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -483,14 +483,14 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                             <td class="px-3 py-1.5 text-center tabular-nums">
                                 {{ pct(student.primary.interim_value) }}
                                 <CircleAlert v-if="student.interim_coverage_warning && student.primary.interim_value !== null" class="ml-0.5 inline size-3 text-amber-500" />
-                                <span v-if="student.supplementary" class="block text-[10px] text-muted-foreground">
+                                <span v-if="student.supplementary" class="block text-xs text-muted-foreground">
                                     {{ pct(student.supplementary.interim_value) }}
                                 </span>
                             </td>
                             <td class="px-3 py-1.5 text-center tabular-nums">
                                 {{ pct(student.primary.final_value) }}
                                 <CircleAlert v-if="student.final_coverage_warning && student.primary.final_value !== null" class="ml-0.5 inline size-3 text-amber-500" />
-                                <span v-if="student.supplementary" class="block text-[10px] text-muted-foreground">
+                                <span v-if="student.supplementary" class="block text-xs text-muted-foreground">
                                     {{ pct(student.supplementary.final_value) }}
                                 </span>
                             </td>
@@ -507,7 +507,7 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
 
                                 <span
                                     v-if="student.supplementary && student.supplementary.change !== null"
-                                    class="block text-[10px] text-muted-foreground"
+                                    class="block text-xs text-muted-foreground"
                                 >{{ formatPoints(student.supplementary.change) }}</span>
                             </td>
                             <td class="px-3 py-1.5 text-center">

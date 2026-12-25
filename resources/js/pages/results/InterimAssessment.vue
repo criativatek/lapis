@@ -452,10 +452,10 @@ function print(): void {
                     <span class="text-xs font-semibold uppercase tracking-wider">{{ domain.label }}</span>
                     <span
                         v-if="domain.qualitative_band"
-                        class="rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+                        class="rounded-md px-1.5 py-0.5 text-xs font-medium"
                         :class="toneClass(domain.qualitative_band as never)"
                     >{{ domain.qualitative_band.label }}</span>
-                    <span v-if="domain.evolution_average !== null" class="text-[11px] tabular-nums text-muted-foreground">
+                    <span v-if="domain.evolution_average !== null" class="text-xs tabular-nums text-muted-foreground">
                         {{ formatPoints(domain.evolution_average) }} p.p.
                     </span>
                     <span class="ml-auto text-sm font-semibold tabular-nums">{{ pct(domain.period_average) }}</span>
@@ -475,17 +475,17 @@ function print(): void {
                 <table class="w-max min-w-full border-separate border-spacing-y-1 text-sm">
                     <thead>
                         <tr class="text-left">
-                            <th scope="col" class="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Aluno</th>
+                            <th scope="col" class="px-3 pb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Aluno</th>
                             <th
                                 v-for="domain in snapshot.domains"
                                 :key="domain.domain_id"
                                 scope="col"
-                                class="px-2 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground"
+                                class="px-2 pb-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                             >
                                 <span class="mr-1 inline-block size-1.5 rounded-full align-middle" :style="{ backgroundColor: inks[domain.domain_id] }"></span>
                                 {{ domain.label_snapshot }}
                             </th>
-                            <th scope="col" class="px-3 pb-2 text-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Menção</th>
+                            <th scope="col" class="px-3 pb-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Menção</th>
                         </tr>
                     </thead>
                     <tbody>

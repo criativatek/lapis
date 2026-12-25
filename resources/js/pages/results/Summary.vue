@@ -1248,7 +1248,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                          e o título traz também a proposta. -->
                                     <span
                                         v-if="periodDomainDecision(student, period, domain.id)"
-                                        class="ml-1 inline-block rounded px-1 text-[10px] leading-4 font-semibold whitespace-nowrap ring-1 ring-current/50 ring-inset"
+                                        class="ml-1 inline-block rounded px-1 text-xs leading-4 font-semibold whitespace-nowrap ring-1 ring-current/50 ring-inset"
                                         :class="periodDomainDecision(student, period, domain.id)!.classes"
                                         :title="periodDomainDecision(student, period, domain.id)!.title"
                                         :aria-label="`${domain.name} — ${periodDomainDecision(student, period, domain.id)!.title}`"
@@ -1270,7 +1270,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                         tag="sup"
                                         prefix="Auto "
                                         compact
-                                        class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                        class="ml-0.5 rounded bg-muted px-1 text-xs font-normal whitespace-nowrap text-muted-foreground"
                                     />
                                 </td>
                                 <td
@@ -1460,7 +1460,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                 }}</component>
                                 <sup
                                     v-if="domainFinalAppreciation(student, domain.id)?.decided"
-                                    class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                    class="ml-0.5 rounded bg-muted px-1 text-xs font-normal whitespace-nowrap text-muted-foreground"
                                     :title="domainFinalTitle(student, domain)"
                                     :aria-label="domainFinalTitle(student, domain)"
                                 >prof.</sup>
@@ -1704,7 +1704,7 @@ function proposalText(proposal: Proposal | undefined): string {
         </div>
 
         <!-- O RODAPÉ DO PAPEL: a nota da escola e a data de emissão. -->
-        <footer class="hidden border-t border-border pt-2 text-[11px] print:block" data-test="print-footer">
+        <footer class="hidden border-t border-border pt-2 text-xs print:block" data-test="print-footer">
             <p v-if="printDocument.identity.footer_note">{{ printDocument.identity.footer_note }}</p>
             <p>{{ printDocument.issued_label }}</p>
         </footer>
