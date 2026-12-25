@@ -5,6 +5,7 @@ namespace Tests\Feature\Demo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
@@ -17,7 +18,7 @@ use Tests\TestCase;
  */
 class DemoHigherEducationSeparationTest extends TestCase
 {
-    use BuildsHigherEducationUnits;
+    use BuildsHigherEducationUnits, EnablesDemoClass;
     use RefreshDatabase;
 
     #[Test]
@@ -53,9 +54,10 @@ class DemoHigherEducationSeparationTest extends TestCase
     public function each_demo_route_has_exactly_the_school_class_group_middleware_and_no_usage(): void
     {
         // IGUALDADE, não inclusão: um `usage:classes` (ou qualquer outro) acrescentado parte este teste.
-        $expected = ['web', 'auth', 'verified', 'organization', 'module:classes', 'school-class'];
+        // `demo-class` é a chave `lapis.demo_class_enabled` (DemoClassFlagTest).
+        $expected = ['web', 'auth', 'verified', 'organization', 'demo-class', 'module:classes', 'school-class'];
 
-        foreach (['demo.index', 'demo.sheet', 'demo.domains'] as $name) {
+        foreach (['demo.index', 'demo.sheet', 'demo.domains', 'demo.assessment', 'demo.progress', 'demo.meeting'] as $name) {
             $route = app('router')->getRoutes()->getByName($name);
             $this->assertNotNull($route, "A rota {$name} não existe.");
 

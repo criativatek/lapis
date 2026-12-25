@@ -14,6 +14,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\TestCase;
 
 /**
@@ -30,7 +31,7 @@ use Tests\TestCase;
  */
 class DemoEntryPathsTest extends TestCase
 {
-    use RefreshDatabase;
+    use EnablesDemoClass, RefreshDatabase;
 
     /** @var list<string> */
     private const DEMO_PAGES = ['/demonstracao', '/demonstracao/pauta', '/demonstracao/dominios', '/demonstracao/avaliacao', '/demonstracao/evolucao', '/demonstracao/reuniao'];

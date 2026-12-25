@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\TestCase;
 
 /**
@@ -28,7 +29,7 @@ use Tests\TestCase;
  */
 class DemoClassRoutesTest extends TestCase
 {
-    use RefreshDatabase;
+    use EnablesDemoClass, RefreshDatabase;
 
     /**
      * Tabelas com dados pedagógicos que um pedido à demonstração NUNCA pode ler.

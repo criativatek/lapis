@@ -37,10 +37,13 @@ describe('demoEntry', () => {
     });
 
     it('a demonstração é do lado das turmas da escola', () => {
-        expect(demoAvailable(['classes'], undefined)).toBe(true);
-        expect(demoAvailable(['classes'], { active: false })).toBe(true);
-        expect(demoAvailable(['classes'], { active: true })).toBe(false);
-        expect(demoAvailable([], undefined)).toBe(false);
+        expect(demoAvailable(true, ['classes'], undefined)).toBe(true);
+        expect(demoAvailable(true, ['classes'], { active: false })).toBe(true);
+        expect(demoAvailable(true, ['classes'], { active: true })).toBe(false);
+        expect(demoAvailable(true, [], undefined)).toBe(false);
+        // A chave do servidor desligada (o defeito): nunca, nem com o módulo.
+        expect(demoAvailable(undefined, ['classes'], undefined)).toBe(false);
+        expect(demoAvailable(false, ['classes'], { active: false })).toBe(false);
     });
 
     it('conta nova: sem turma, sem perfil, sem ano anterior por preparar e não só de acompanhamento', () => {

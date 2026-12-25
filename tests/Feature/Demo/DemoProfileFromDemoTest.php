@@ -25,6 +25,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\TestCase;
 
 /**
@@ -35,7 +36,7 @@ use Tests\TestCase;
  */
 class DemoProfileFromDemoTest extends TestCase
 {
-    use RefreshDatabase;
+    use EnablesDemoClass, RefreshDatabase;
 
     /** Tabelas que a ação NUNCA pode tocar: tudo o que é da turma, e não do perfil. */
     private const UNTOUCHED_TABLES = [

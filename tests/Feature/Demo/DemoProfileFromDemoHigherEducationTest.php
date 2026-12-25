@@ -8,6 +8,7 @@ use App\Models\EducationLevel;
 use App\Models\Subject;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\Feature\HigherEducation\Concerns\BuildsHigherEducationUnits;
 use Tests\TestCase;
 
@@ -22,7 +23,7 @@ use Tests\TestCase;
  */
 class DemoProfileFromDemoHigherEducationTest extends TestCase
 {
-    use BuildsHigherEducationUnits;
+    use BuildsHigherEducationUnits, EnablesDemoClass;
     use RefreshDatabase;
 
     /** @var array{year: int, subject: int} */

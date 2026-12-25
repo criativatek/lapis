@@ -215,4 +215,3 @@ class DemoClassController extends Controller
         ];
     }
 }
-

@@ -5,6 +5,17 @@ apresentados como exemplo, sem caráter normativo. Nenhum nome corresponde a uma
 pessoa: são nomes inventados com apelidos de fantasia, todos marcados
 «(fictício)».
 
+## A chave (desligada por defeito)
+
+A demonstração está atrás de `lapis.demo_class_enabled`
+(`LAPIS_DEMO_CLASS_ENABLED`, `false` por defeito). Desligada, todas as rotas
+`/demonstracao/*` respondem 404 — o recálculo livre e «Usar este perfil como
+ponto de partida» incluídos (middleware `demo-class`, `RequireDemoClass`) —, as
+props partilhadas não trazem `demoClass`, e o Painel não mostra os percursos de
+entrada nem a ligação discreta. O gerador e a verificação da CI
+(`lapis:demo:build --check`) não dependem dela. `DemoClassFlagTest` e
+`DemoRealDataSeparationTest` provam a chave, a separação e a saída.
+
 ## Os dois ficheiros
 
 | Ficheiro | O que é | Quem o escreve |

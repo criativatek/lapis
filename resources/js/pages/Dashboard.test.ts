@@ -758,12 +758,15 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
         resetDemoEntryForTests();
         pageProps.modules = ['classes'];
         delete (pageProps as Record<string, unknown>).higherEducation;
+        // A chave do servidor ligada (`lapis.demo_class_enabled`); desligada é o defeito.
+        (pageProps as Record<string, unknown>).demoClass = true;
         document.body.innerHTML = '';
     });
 
     afterEach(() => {
         pageProps.modules = [];
         delete (pageProps as Record<string, unknown>).higherEducation;
+        delete (pageProps as Record<string, unknown>).demoClass;
     });
 
     it('uma conta nova vê os três percursos, pela ordem decidida, no topo do Painel', () => {
@@ -900,6 +903,16 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
         expect(wrapper.find('[data-testid="demo-show"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
         wrapper.unmount();
+    });
+
+    it('com a chave do servidor desligada (o defeito), nada da demonstração aparece, nem numa conta nova', () => {
+        delete (pageProps as Record<string, unknown>).demoClass;
+        const off = mountNew();
+        expect(off.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(off.find('[data-testid="demo-link"]').exists()).toBe(false);
+        expect(off.find('[data-testid="demo-show"]').exists()).toBe(false);
+        expect(off.html()).not.toContain('/demonstracao');
+        off.unmount();
     });
 
     it('sem o módulo de turmas, ou no contexto do superior, nada da demonstração aparece', () => {

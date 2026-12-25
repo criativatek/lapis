@@ -10,6 +10,7 @@ use App\Support\Demo\DemoSnapshotBuilder;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\TestCase;
 
 /**
@@ -33,7 +34,7 @@ use Tests\TestCase;
  */
 class DemoRecalculationParityTest extends TestCase
 {
-    use RefreshDatabase;
+    use EnablesDemoClass, RefreshDatabase;
 
     private const EXPECTED_CASES = 10;
 

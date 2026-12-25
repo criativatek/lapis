@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Feature\Demo\Concerns\EnablesDemoClass;
 use Tests\TestCase;
 
 /**
@@ -29,7 +30,7 @@ use Tests\TestCase;
  */
 class DemoRecalculationRouteTest extends TestCase
 {
-    use RefreshDatabase;
+    use EnablesDemoClass, RefreshDatabase;
 
     /** As mesmas tabelas pedagógicas que DemoClassRoutesTest proíbe. */
     private const PEDAGOGICAL_TABLES = [

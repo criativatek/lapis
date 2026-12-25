@@ -550,7 +550,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // De propósito SEM `usage:*`: abrir a demonstração não recolhe dados de utilização.
     // Fica do lado das turmas da escola: `module:classes` e `school-class`, como o grupo
     // das turmas logo abaixo, para a demonstração nunca aparecer na área do superior.
-    Route::middleware(['module:classes', 'school-class'])->prefix('demonstracao')->name('demo.')->group(function () {
+    // `demo-class` primeiro: com `lapis.demo_class_enabled` desligada (o defeito), 404.
+    Route::middleware(['demo-class', 'module:classes', 'school-class'])->prefix('demonstracao')->name('demo.')->group(function () {
         Route::get('/', [DemoClassController::class, 'index'])->name('index');
         Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
         Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
