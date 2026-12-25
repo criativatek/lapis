@@ -614,8 +614,18 @@ watch(
                     />
                     <span v-if="form.errors.occurred_at" class="mt-1 block text-xs text-red-600">{{ form.errors.occurred_at }}</span>
                 </label>
-                <label v-if="!isHomeworkGrid" class="text-sm">
-                    <span class="mb-1 block text-xs text-muted-foreground">Aluno</span>
+                <!-- Uma etiqueta só envolve o seletor da edição. Na criação há botões e caixas de
+                     escolha, e uma <label> à volta deles fazia de um toque no texto de ajuda um
+                     «Turma inteira», apagando a escolha de alunos sem aviso. -->
+                <component
+                    :is="editingUlid ? 'label' : 'div'"
+                    v-if="!isHomeworkGrid"
+                    class="text-sm"
+                    :role="editingUlid ? undefined : 'group'"
+                    :aria-labelledby="editingUlid ? undefined : 'record-target-label'"
+                    data-test="record-target"
+                >
+                    <span id="record-target-label" class="mb-1 block text-xs text-muted-foreground">Aluno</span>
 
                     <!-- Editing always targets the one student (or none) the
                     record already has — no grid, same select as before. -->
@@ -630,6 +640,7 @@ watch(
                                 type="button"
                                 class="min-h-11 rounded-md px-3 text-xs"
                                 :class="createTargetMode === 'whole_class' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
+                                :aria-pressed="createTargetMode === 'whole_class'"
                                 @click="createTargetMode = 'whole_class'"
                             >
                                 Turma inteira
@@ -638,6 +649,7 @@ watch(
                                 type="button"
                                 class="min-h-11 rounded-md px-3 text-xs"
                                 :class="createTargetMode === 'students' ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
+                                :aria-pressed="createTargetMode === 'students'"
                                 @click="createTargetMode = 'students'"
                             >
                                 Alunos
@@ -661,7 +673,7 @@ watch(
 
                     <p class="mt-1 text-xs text-muted-foreground">Selecione um ou mais alunos, ou registe para toda a turma.</p>
                     <p v-if="form.errors.enrollment_ids" class="mt-1 text-xs text-red-600">{{ form.errors.enrollment_ids }}</p>
-                </label>
+                </component>
             </div>
 
             <HomeworkGrid

@@ -19,6 +19,7 @@ use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\DecisionScaleReader;
 use App\Services\Assessment\ExternalCommunicationNotice;
 use App\Services\Assessment\FormalProposalBasis;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\OpenClassification;
 use App\Services\Assessment\ProposalFreshness;
@@ -186,6 +187,10 @@ class ClassificationController extends Controller
                     'weighted_average' => $scope === ClassificationScope::Accumulated
                         ? ($beside['accumulated_average'] ?? null)
                         : ($beside['weighted_average'] ?? null),
+                    // O estado de participação ao lado do número, que não muda (D-6).
+                    ...FullAbsence::key($scope === ClassificationScope::Accumulated
+                        ? ($beside['accumulated_full_absence'] ?? null)
+                        : ($beside['full_absence'] ?? null)),
                     'self_assessment' => $beside['self_assessment'] ?? null,
                     'classification' => $classification === null ? null : [
                         'ulid' => $classification->ulid,
@@ -256,6 +261,9 @@ class ClassificationController extends Controller
                     'weighted_average' => $period['weighted_average'],
                     'accumulated_average' => $period['accumulated_average'],
                     'self_assessment' => $period['self_assessment'],
+                    // Faltou a tudo (D-6), no período e até ele — tal como Resultados o lê.
+                    'full_absence' => $period['full_absence'] ?? null,
+                    'accumulated_full_absence' => $period['accumulated_full_absence'] ?? null,
                 ];
             }
         }

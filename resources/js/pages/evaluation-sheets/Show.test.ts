@@ -214,6 +214,16 @@ function decidableProps() {
     return props;
 }
 
+describe('evaluation-sheets/Show — a legenda das cores (D6)', () => {
+    it('diz o que o ecrã mostra: o negativo é neutro, nunca vermelho', () => {
+        const wrapper = mount(Show, { props: baseProps() });
+        const legend = wrapper.get('p.pauta-screen-only').text().replace(/\s+/g, ' ');
+
+        expect(legend).toContain('um nível negativo fica em cinzento neutro');
+        expect(legend).not.toContain('vermelho');
+    });
+});
+
 describe('evaluation-sheets/Show — a única vista', () => {
     it('renders every domain name from the payload', () => {
         const wrapper = mount(Show, { props: baseProps() });
@@ -1894,6 +1904,8 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
 
         expect(notice.text()).toContain('Este momento já está consolidado. Para o atualizar, retifique-o no histórico da pauta.');
         expect(notice.get('a').attributes('href')).toBe('/classes/class-1/pauta-avaliacao/historico');
+        expect(notice.find('svg').classes()).toContain('lucide-triangle-alert');
+        expect(notice.classes().join(' ')).not.toMatch(/amber-/);
 
         // Escolher outro título (a intercalar) tira o aviso.
         await wrapper.get('#moment-title').setValue('Intercalar 1.º Semestre');

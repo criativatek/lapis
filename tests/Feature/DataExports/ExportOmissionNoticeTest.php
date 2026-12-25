@@ -69,6 +69,8 @@ class ExportOmissionNoticeTest extends TestCase
 
         $page = $this->actingAs($this->teacher)->get('/data-exports')->viewData('page');
         $this->assertFalse($page['props']['exports'][0]['evaluation_sheets_omitted']);
+        // A data diz-se em pt-PT (dd/mm/aaaa hh:mm), não no formato técnico da base de dados.
+        $this->assertMatchesRegularExpression('/^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}$/', (string) $page['props']['exports'][0]['created_at']);
     }
 
     #[Test]

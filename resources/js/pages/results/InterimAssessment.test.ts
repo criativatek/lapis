@@ -151,6 +151,25 @@ describe('results/InterimAssessment — imprimir', () => {
         expect(carolina[3]).toBe('4 · B');
     });
 
+    it('no ecrã, cada célula de domínio escreve a sigla da menção e tem o nome no title: um nível negativo não se confunde com uma célula vazia (D-4)', () => {
+        const base = props();
+        base.snapshot.students[1].domains[0].mention = BAND('2', 'Insuficiente', 2);
+        const wrapper = mount(InterimAssessment, { props: base });
+        const cells = wrapper.findAll('[data-test="interim-domain-cell"]');
+
+        // Carolina: Oralidade «Bom», Educação Literária «Suficiente».
+        expect(cells[0].text()).toBe('78,0% · B');
+        expect(cells[0].attributes('title')).toBe('Bom');
+
+        // Segundo aluno: Oralidade negativa, Educação Literária sem nada.
+        const negative = cells[2];
+        const empty = cells[3];
+        expect(negative.text()).toMatch(/^55,0% · \S+$/);
+        expect(negative.attributes('title')).toBe('Insuficiente');
+        expect(empty.text()).toBe('—');
+        expect(empty.attributes('title')).toBe('Sem resultado');
+    });
+
     it('a cobertura parcial leva asterisco na menção e nota na legenda; sem valor fica um travessão', () => {
         const wrapper = mount(InterimAssessment, { props: props() });
         const table = wrapper.find('[data-test="print-table"]');

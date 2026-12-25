@@ -26,6 +26,10 @@ class RecordCommunicationDraftTest extends TestCase
     {
         parent::setUp();
         $this->bootFollowupFixtures();
+
+        // Nome fixo: o professor assina cada rascunho, e o faker pt_PT sorteia
+        // nomes como «Rui» ou «Mariana», que os testes afirmam não estarem lá.
+        $this->teacher->forceFill(['name' => 'Professor Exemplo'])->save();
     }
 
     /**
@@ -171,17 +175,20 @@ class RecordCommunicationDraftTest extends TestCase
     #[Test]
     public function the_description_enters_verbatim_only_when_asked_and_another_name_stays_out_by_default(): void
     {
+        // «Brás Quaresma» não existe nas listas do faker: com «Rui», o nome
+        // sorteado do professor, que assina o rascunho, fazia o teste falhar ao acaso.
         $ana = $this->enroll('Ana Costa');
-        $this->enroll('Rui Sousa');
-        $record = $this->makeRecord($ana, EvidenceKind::Lateness, ['description' => 'Entrou com o Rui Sousa, às 8h40 — «atraso».']);
+        $this->enroll('Brás Quaresma');
+        $record = $this->makeRecord($ana, EvidenceKind::Lateness, ['description' => 'Entrou com o Brás Quaresma, às 8h40 — «atraso».']);
 
         foreach ($this->texts($this->draft($record)) as $text) {
-            $this->assertStringNotContainsString('Rui', $text);
+            $this->assertStringNotContainsString('Brás', $text);
+            $this->assertStringNotContainsString('Quaresma', $text);
         }
 
         $texts = $this->texts($this->draft($record, includeDescription: true));
         $this->assertStringContainsString('o seu educando chegou atrasado à aula de', $texts['guardian']);
-        $this->assertStringContainsString('Entrou com o Rui Sousa, às 8h40 — «atraso».', $texts['class_director']);
+        $this->assertStringContainsString('Entrou com o Brás Quaresma, às 8h40 — «atraso».', $texts['class_director']);
     }
 
     #[Test]

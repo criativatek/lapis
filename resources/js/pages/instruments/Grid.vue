@@ -2799,7 +2799,7 @@ function revertCancellation(): void {
                         </th>
                         <th rowspan="2" class="border-l border-border px-3 py-2 text-right font-medium">
                             <div>Pontuação bruta</div>
-                            <div class="text-[10px] font-normal text-muted-foreground">pontos obtidos / cotação</div>
+                            <div class="text-xs font-normal text-muted-foreground">pontos obtidos / cotação</div>
                         </th>
                         <th rowspan="2" class="min-w-40 px-3 py-2 text-left font-medium">
                             <div>{{ official.label }}</div>
@@ -2822,7 +2822,7 @@ function revertCancellation(): void {
                                 <div class="text-xs font-normal text-muted-foreground">
                                     {{ column.item.points_possible }} pts<span v-if="column.item.is_bonus"> · bónus</span>
                                 </div>
-                                <div v-if="column.item.domains.length" class="text-[10px] font-normal text-muted-foreground">
+                                <div v-if="column.item.domains.length" class="text-xs font-normal text-muted-foreground">
                                     {{ column.item.domains.map((d) => `${d.name} ${d.percent}%${d.context_note ? ' (' + d.context_note + ')' : ''}`).join(' · ') }}
                                 </div>
                             </th>
@@ -2834,7 +2834,7 @@ function revertCancellation(): void {
                         <template v-if="sections.length === 0">
                         <th class="px-3 py-2 text-right font-medium">
                             <div>Pontuação bruta</div>
-                            <div class="text-[10px] font-normal text-muted-foreground">pontos obtidos / cotação</div>
+                            <div class="text-xs font-normal text-muted-foreground">pontos obtidos / cotação</div>
                         </th>
                         <th class="min-w-40 px-3 py-2 text-left font-medium">
                             <div>{{ official.label }}</div>
@@ -2848,7 +2848,7 @@ function revertCancellation(): void {
                             <button
                                 v-if="!isCancelled && canEditGrid"
                                 type="button"
-                                class="mt-0.5 block text-left text-[11px] font-normal text-primary underline-offset-2 hover:underline"
+                                class="mt-0.5 block text-left text-xs font-normal text-primary underline-offset-2 hover:underline"
                                 data-testid="content-bulk-open"
                                 @click="contentBulkOpen = true"
                             >
@@ -3010,12 +3010,12 @@ function revertCancellation(): void {
                                     <span v-if="subtotalTone(student, section)" class="sr-only">{{ resultToneTitle[subtotalTone(student, section)!] }}</span>
                                     <span
                                         v-if="sectionHasBonusMarks(student, section)"
-                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        class="block text-xs font-normal text-muted-foreground"
                                         data-testid="subtotal-bonus-note"
                                     >com bónus: só a soma (o bónus conta por domínio)</span>
                                     <span
                                         v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
-                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        class="block text-xs font-normal text-muted-foreground"
                                         data-testid="subtotal-percent-note"
                                     >{{ subtotalNote(student, section) }}</span>
                                 </span>
@@ -3186,7 +3186,7 @@ function revertCancellation(): void {
                                     </template>
                                     <span v-else class="text-xs text-muted-foreground">—</span>
                                 </div>
-                                <div class="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-1 text-[11px] whitespace-nowrap text-muted-foreground" data-testid="official-global">
+                                <div class="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-1 text-xs whitespace-nowrap text-muted-foreground" data-testid="official-global">
                                     <span class="w-40 shrink-0">
                                         Global ponderada
                                         <button
@@ -3213,7 +3213,7 @@ function revertCancellation(): void {
                                     <span v-else>—</span>
                                     <span
                                         v-if="studentIsDirty(student)"
-                                        class="text-[10px] text-amber-600"
+                                        class="text-xs text-amber-600"
                                         title="Os valores oficiais só refletem o que está guardado."
                                     >guarde para recalcular</span>
                                 </div>

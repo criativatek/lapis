@@ -423,3 +423,36 @@ describe('classifications/Show — a última unidade do ano diz-se', () => {
         expect(mountFinal(true, false).find('[data-test="stale-proposal"]').exists()).toBe(false);
     });
 });
+
+describe('classifications/Show — quem faltou a tudo (D-6)', () => {
+    function mountAbsent(weightedAverage: string | null, fullAbsence: 'absent' | 'absent_justified' | undefined) {
+        const wrapper = mountWith(null, true);
+        const rows = (wrapper.props('rows') as Array<Record<string, unknown>>).map((row) => ({
+            ...row,
+            weighted_average: weightedAverage,
+            ...(fullAbsence ? { full_absence: fullAbsence } : {}),
+            classification: null,
+        }));
+
+        return wrapper.setProps({ rows } as never).then(() => wrapper);
+    }
+
+    it('com as faltas a zero, diz «Faltou · 0,0%» e não só «0,0%»', async () => {
+        const wrapper = await mountAbsent('0.000000', 'absent');
+
+        expect(wrapper.text()).toContain('Faltou · 0,0%');
+    });
+
+    it('com as faltas excluídas, diz «Faltou» em vez de um traço mudo', async () => {
+        const wrapper = await mountAbsent(null, 'absent_justified');
+
+        expect(wrapper.text()).toContain('Faltou');
+    });
+
+    it('sem falta integral, o número fica como estava', async () => {
+        const wrapper = await mountAbsent('0.000000', undefined);
+
+        expect(wrapper.text()).toContain('0,0%');
+        expect(wrapper.text()).not.toContain('Faltou');
+    });
+});
