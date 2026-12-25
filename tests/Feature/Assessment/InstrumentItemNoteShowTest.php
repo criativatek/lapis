@@ -208,7 +208,9 @@ class InstrumentItemNoteShowTest extends TestCase
                     ->where('item_analysis.questions.1.item_id', $items[1]->id)
                     ->where('item_analysis.questions.1.has_criterion_note', true)
                     ->missing('item_analysis.questions.1.criterion_note'))
-                ->assertDontSee((string) $items[1]->criterion_note);
+                // Marcador sem acentos: no JSON da página o «ç» de «dicção» sai escapado,
+                // e procurar o texto inteiro passaria mesmo que ele lá estivesse.
+                ->assertDontSee('Audibilidade 5', false);
         });
     }
 

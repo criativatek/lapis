@@ -93,8 +93,9 @@ texto que o professor leva.
 - **Não há assistente de arranque, de propósito** (nada obrigatório). O Painel
   tem a lista de prontidão do ano e o cartão «Primeiros passos», que se pode
   dispensar e voltar a mostrar («Mostrar primeiros passos»); a lista de
-  prontidão não inclui o horário, de que as aulas dependem. Não há ainda um
-  fluxo para preparar o ano seguinte (turmas e alunos): é só proposta
+  prontidão não inclui o horário, de que as aulas dependem. Para o ano seguinte
+  há «Preparar este ano letivo» (perfis, sequências de aulas e turmas, 0.268.0)
+  e «Trazer alunos de uma turma anterior» (0.272.0)
   ([product-direction.md §7](product-direction.md)).
 - **Só o responsável da organização cria anos letivos, disciplinas, perfis e
   escalas** [C]. É irrelevante numa conta pessoal e um ponto de bloqueio numa

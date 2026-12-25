@@ -1201,8 +1201,9 @@ fluxos novos:
 - **Conforme as permissões:** a lista de prontidão só oferece o botão a quem pode
   fazer o que ele leva a fazer; aos outros diz a quem pedir.
 
-Ficam como proposta, sem implementação: um fluxo para **preparar o ano seguinte**
-(reutilizar turmas e alunos, para além dos perfis); a **prontidão a seguir o ano
+O fluxo para **preparar o ano seguinte** já existe: «Preparar este ano letivo» reutiliza
+perfis, sequências de aulas e turmas (0.268.0), e «Trazer alunos de uma turma anterior»
+traz os alunos que transitam (0.272.0). Ficam como proposta, sem implementação: a **prontidão a seguir o ano
 escolhido** no cabeçalho em vez do ano ativo; a definição dos **elementos
 essenciais** para começar a avaliar; e as **diferenças entre a configuração
 pessoal e a institucional**.
