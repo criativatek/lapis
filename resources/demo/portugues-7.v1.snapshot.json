@@ -2569,7 +2569,8 @@
                                         "reason": "absent",
                                         "item_count": 1
                                     }
-                                ]
+                                ],
+                                "full_absence": "absent"
                             }
                         ]
                     },
@@ -2631,7 +2632,8 @@
                                         "reason": "absent",
                                         "item_count": 1
                                     }
-                                ]
+                                ],
+                                "full_absence": "absent"
                             }
                         ]
                     },
@@ -2721,7 +2723,8 @@
                                         "reason": "absent",
                                         "item_count": 1
                                     }
-                                ]
+                                ],
+                                "full_absence": "absent"
                             }
                         ]
                     },
@@ -2797,7 +2800,8 @@
                                         "reason": "absent",
                                         "item_count": 1
                                     }
-                                ]
+                                ],
+                                "full_absence": "absent"
                             }
                         ]
                     }
@@ -10348,6 +10352,7 @@
                         "status": "Concluído",
                         "counts_toward_classification": true,
                         "result": null,
+                        "full_absence": "absent",
                         "scale_label": null,
                         "evolution": null
                     },
@@ -14880,8 +14885,9 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Ausente",
-                                "level": null
+                                "state_label": "Faltou",
+                                "level": null,
+                                "full_absence": "absent"
                             },
                             {
                                 "instrument_id": 8,

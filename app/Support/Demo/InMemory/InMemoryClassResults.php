@@ -10,6 +10,7 @@ use App\Models\Instrument;
 use App\Models\StudentItemScore;
 use App\Models\SubjectParticipation;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\FullAbsence;
 use Illuminate\Support\Collection;
 
 /**
@@ -36,7 +37,7 @@ final class InMemoryClassResults extends ClassResultsCalculator
      * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  como `ClassCohort::windowsFor()`
      * @param  array<int, string>  $domainWeights
      * @param  list<ScaleBand>  $scaleBands
-     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome}>
+     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome, full_absence: array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}}>
      */
     public function calculateInMemory(
         Collection $enrollments,
@@ -50,14 +51,13 @@ final class InMemoryClassResults extends ClassResultsCalculator
         $results = [];
 
         foreach ($enrollments as $enrollment) {
+            $scoreInputs = $this->scoreInputsFor($enrollment, $instruments, $scores, $windows);
+
             $results[] = [
                 'enrollment' => $enrollment,
-                'outcome' => $this->engine->calculate(
-                    $this->scoreInputsFor($enrollment, $instruments, $scores, $windows),
-                    $domainWeights,
-                    $rule,
-                    $scaleBands,
-                ),
+                'outcome' => $this->engine->calculate($scoreInputs, $domainWeights, $rule, $scaleBands),
+                // «Faltou» a tudo (B2): a MESMA leitura que o `forScope()` junta a cada linha.
+                'full_absence' => FullAbsence::fromInputs($scoreInputs, array_map(intval(...), array_keys($domainWeights))),
             ];
         }
 

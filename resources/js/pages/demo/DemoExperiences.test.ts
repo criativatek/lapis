@@ -142,7 +142,8 @@ describe('demo/Assessment — corrigir uma avaliação e descobrir dificuldades'
         const text = mount(Assessment, { props: assessmentProps(null) }).find('[data-testid="demo-experience"]').text();
 
         expect(text).toContain('São exemplos predefinidos');
-        expect(text).toContain('Ainda não é possível alterar os valores livremente.');
+        // O «Experimente alterar» (recálculo livre) está na pauta, não nesta página.
+        expect(text).toContain('use «Experimente alterar», na pauta.');
     });
 
     it('acessibilidade e só leitura', () => {

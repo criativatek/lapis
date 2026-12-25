@@ -16,6 +16,9 @@ import DemoComparison from './DemoComparison.vue';
  *
  * «Repor o exemplo» é uma ligação para a pauta sem variação: não há nada
  * guardado para repor.
+ *
+ * O «Experimente alterar» só existe na pauta e nos resultados por domínio; nas
+ * outras páginas (a da avaliação) o texto diz onde está, em vez de «mais abaixo».
  */
 const props = defineProps<{
     page: DemoPage;
@@ -23,6 +26,8 @@ const props = defineProps<{
     variation: DemoVariation | null;
     canonical: DemoSheet;
 }>();
+
+const tryChangesHere = computed(() => props.page === 'pauta' || props.page === 'dominios');
 
 const comparison = computed(() => (props.variation === null ? [] : compareSheets(props.canonical, props.variation.sheet)));
 </script>
@@ -39,7 +44,7 @@ const comparison = computed(() => (props.variation === null ? [] : compareSheets
             </h2>
             <p class="text-sm text-muted-foreground">
                 São exemplos predefinidos, calculados pela aplicação a partir dos dados fictícios. Para alterar os
-                valores livremente, use «Experimente alterar», mais abaixo.
+                valores livremente, use «Experimente alterar», {{ tryChangesHere ? 'mais abaixo' : 'na pauta' }}.
             </p>
         </div>
 

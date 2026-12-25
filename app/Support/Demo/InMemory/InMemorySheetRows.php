@@ -8,6 +8,7 @@ use App\Models\ProfileVersionDomain;
 use App\Models\Scale;
 use App\Services\Assessment\BuildEvaluationSheet;
 use App\Services\Assessment\CoverageExplanation;
+use App\Services\Assessment\FullAbsence;
 use Illuminate\Support\Collection;
 
 /**
@@ -29,6 +30,7 @@ final class InMemorySheetRows extends BuildEvaluationSheet
      * @param  Collection<int, ProfileVersionDomain>  $profileDomains  pela ordem do perfil, com `domain` carregado
      * @param  array{overall?: array<string, mixed>, domains?: array<int, array<string, mixed>>}  $coverage
      * @param  array<int, list<array<string, mixed>>>  $elements  domínio => elementos
+     * @param  array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}|null  $fullAbsence  o «Faltou» a tudo (B2), como o adaptador o dá
      * @return array<string, mixed>
      */
     public function row(
@@ -41,13 +43,15 @@ final class InMemorySheetRows extends BuildEvaluationSheet
         int $roundingScale,
         array $coverage,
         array $elements,
+        ?array $fullAbsence = null,
     ): array {
         return [
             'enrollment_id' => (int) $enrollment->getKey(),
             'class_number' => $enrollment->class_number,
             'name' => $name,
-            'overall' => $this->overall($outcome, $scale, $roundingMode, $roundingScale),
-            'domains' => $this->domains($outcome, $profileDomains, $scale, $coverage['domains'] ?? [], null, [], $elements),
+            'overall' => $this->overall($outcome, $scale, $roundingMode, $roundingScale)
+                + FullAbsence::key($fullAbsence['overall'] ?? null),
+            'domains' => $this->domains($outcome, $profileDomains, $scale, $coverage['domains'] ?? [], null, [], $elements, $fullAbsence),
             'classification' => $this->classification(null, null, $scale),
             'coverage' => $coverage['overall'] ?? CoverageExplanation::none(),
             'self_assessment' => $this->selfAssessments->global(null),

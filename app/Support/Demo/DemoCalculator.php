@@ -149,6 +149,7 @@ final class DemoCalculator
                 (int) $frame['sheet_rounding']['scale'],
                 $coverage[$enrollmentId] ?? [],
                 $elements[$enrollmentId] ?? [],
+                $result['full_absence'],
             );
         }
 

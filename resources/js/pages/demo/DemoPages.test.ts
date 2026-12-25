@@ -121,7 +121,7 @@ describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
     });
 
     it('a única ação é «Usar este perfil como ponto de partida», que só abre um diálogo (D13)', () => {
-        for (const page of [sheetPage(), mount(DomainResults, { props: propsFor(null) })]) {
+        for (const page of [sheetPage(), mount(DomainResults, { props: { ...propsFor(null), ...noAnalysis } })]) {
             const action = page.get('[data-testid="demo-profile-starter-open"]');
 
             expect(action.text()).toBe('Usar este perfil como ponto de partida');
