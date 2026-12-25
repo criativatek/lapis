@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\CalculationEngine;
 use App\Models\AcademicPeriod;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
@@ -394,7 +395,13 @@ class ContinuousAssessment
 
         // Sem nenhuma unidade com resultado não há média — e «—» é a resposta
         // verdadeira, nunca 0 (§13.3).
-        $average = Bc::isZero($weightTotal) ? null : Bc::div($weightedSum, $weightTotal);
+        //
+        // A média é um valor canónico como os do motor, e arredonda-se a seis casas
+        // pela mesma regra (D-3): a divisão a dez casas de 40 × 67,5 + 60 × 70,833333
+        // dava 69,4999998, que caía no intervalo entre as bandas 69,499999 e 69,5 —
+        // sem nível — e que a coluna DECIMAL(9,6) arredondava ao guardar, fazendo
+        // divergir a linha guardada da pré-visualização.
+        $average = Bc::isZero($weightTotal) ? null : CalculationEngine::canonical(Bc::div($weightedSum, $weightTotal));
         $averageLevel = $this->proposals->bandFor($scale, $average);
 
         return [

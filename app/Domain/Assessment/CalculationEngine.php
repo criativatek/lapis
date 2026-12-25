@@ -37,13 +37,18 @@ class CalculationEngine
 
     /**
      * O VALOR CANÓNICO ARREDONDA-SE A SEIS CASAS, A MEIO PARA CIMA — NÃO SE TRUNCA
-     * (D-3, DEC-RESP-20261225-L). Um resultado exatamente em 69,5 % chegava aqui como
-     * 69,4999999… (a divisão a dez casas de 47/60) e a truncagem deixava-o em 69,499999:
-     * a proposta saía 69 em vez de 70 e o nível ficava abaixo do limite. Arredondar a
-     * seis casas devolve exatamente o valor que tem até seis casas, no domínio e no
-     * global, e só muda a sexta casa dos restantes (nunca a proposta, salvo junto de
-     * um limite). Não é o arredondamento pedagógico: esse continua a ser um só, na
-     * proposta, com a regra da versão do perfil (ROUNDING_STAGE_APPLIED).
+     * (D-3, DEC-RESP-20261225-L). A causa era a truncagem do DOMÍNIO a seis casas:
+     * Leitura 47/60 = 78,3333333… ficava 78,333333, e com pesos 30/50/20 o global, que
+     * é exatamente 69,5, saía 69,4999999 e truncado 69,499999 — proposta 69 em vez de
+     * 70, nível abaixo do limite. (A divisão a dez casas, por si, perde só 1e-8.)
+     * Arredondar a seis casas devolve exatamente o valor que tem até seis casas, no
+     * domínio e no global, e só muda a sexta casa dos restantes (nunca a proposta,
+     * salvo junto de um limite). As bandas são contíguas a seis casas (69,499999 |
+     * 69,500000), por isso um valor canónico cai sempre numa delas. Usa-o também
+     * quem produz um valor nesta unidade fora do motor: a média da avaliação
+     * contínua, a percentagem de um elemento, a contribuição de um domínio. Não é o
+     * arredondamento pedagógico: esse continua a ser um só, na proposta, com a regra
+     * da versão do perfil (ROUNDING_STAGE_APPLIED).
      *
      * @param  numeric-string  $value
      * @return numeric-string
