@@ -246,6 +246,18 @@ return [
         'grounds' => 'fundamento',
         'decided_on' => 'data da revisão',
         'status_changed_on' => 'data do estado',
+        // Ficheiros carregados: sem estes nomes, a mensagem mostrava a chave
+        // técnica do formulário («O campo roster tem de ser um ficheiro…»).
+        'roster' => 'lista de turma',
+        'photos' => 'ficheiro de fotos',
+        'photo' => 'fotografia',
+        'calendar' => 'calendário',
+        'template' => 'modelo',
+        'timetable' => 'horário',
+        'file' => 'ficheiro',
+        'logo' => 'logótipo',
+        'screenshot' => 'captura de ecrã',
+        'images.*' => 'imagem',
     ],
 
     'custom' => [],

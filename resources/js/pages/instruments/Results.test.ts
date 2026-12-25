@@ -322,12 +322,12 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         return props;
     }
 
-    it('ordena as colunas: Nº | Aluno | domínios | Classificação global | Apreciação global', () => {
+    it('ordena as colunas: N.º | Aluno | domínios | Classificação global | Apreciação global', () => {
         const wrapper = mount(Results, { props: twoDomains() });
 
         const headers = wrapper.findAll('thead th').map((th) => th.text());
 
-        expect(headers.slice(0, 6)).toEqual(['Nº', 'Aluno', 'Leitura', 'Escrita', 'Classificação global', 'Apreciação global']);
+        expect(headers.slice(0, 6)).toEqual(['N.º', 'Aluno', 'Leitura', 'Escrita', 'Classificação global', 'Apreciação global']);
     });
 
     it('mostra pontos/cotação, percentagem e menção em cada domínio', () => {

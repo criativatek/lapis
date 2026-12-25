@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, UserRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { describeOrigins } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
+import { formatDate } from '@/lib/usageFormat';
 
 /** One of the students already on the roll that a row could be about. */
 type Candidate = {
@@ -387,6 +388,13 @@ const discardHref = computed(
         `/classes/${props.schoolClassUlid}/roster-imports/${props.token}?flow=${props.flow ?? 'roster'}`,
 );
 
+/** O nome acessível de «Incluir»: com o número, dois homónimos não se confundem. */
+function includeLabel(row: Pick<FormRow, 'name' | 'class_number'>): string {
+    const name = row.name || 'esta linha';
+
+    return row.class_number === '' ? `Incluir ${name}` : `Incluir ${name} (n.º ${row.class_number})`;
+}
+
 // `limit` (App\Support\Limits\Limits::assertCanIncreaseFor, tripped by a
 // reactivation via fillFromRoster()) is never a field of this form — read
 // through a string index the same way academic-years/Form.vue does for its
@@ -501,7 +509,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                         <th class="px-3 py-2.5 font-medium">Incluir</th>
                         <th class="px-3 py-2.5 font-medium">Foto</th>
                         <th class="px-3 py-2.5 font-medium">Nome</th>
-                        <th class="px-3 py-2.5 font-medium">Nº</th>
+                        <th class="px-3 py-2.5 font-medium">N.º</th>
                         <th
                             v-if="!isPhotoCorrection"
                             class="px-3 py-2.5 font-medium"
@@ -520,14 +528,18 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 <template #body>
                     <tr v-for="(row, index) in form.rows" :key="index">
                             <td class="px-3 py-2.5">
-                                <input
-                                    v-model="row.include"
-                                    type="checkbox"
-                                    :disabled="
-                                        row.ambiguous &&
-                                        row.ambiguous_choice === ''
-                                    "
-                                />
+                                <!-- A caixa mantém os 13 px; o rótulo à volta dá-lhe um alvo de toque de 37 px sem mexer na linha. -->
+                                <label class="-m-3 inline-flex cursor-pointer p-3" data-test="roster-row-include-target">
+                                    <input
+                                        v-model="row.include"
+                                        type="checkbox"
+                                        :aria-label="includeLabel(row)"
+                                        :disabled="
+                                            row.ambiguous &&
+                                            row.ambiguous_choice === ''
+                                        "
+                                    />
+                                </label>
                             </td>
                             <td class="px-3 py-2.5">
                                 <Collapsible v-model:open="photoPickerOpen[index]">
@@ -540,13 +552,17 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         />
                                         <span
                                             v-else
-                                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-[9px] text-muted-foreground"
-                                            >sem foto</span
+                                            class="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground"
+                                            title="Sem foto"
+                                            data-test="roster-row-no-photo"
                                         >
+                                            <UserRound class="size-4" aria-hidden="true" />
+                                            <span class="sr-only">Sem foto</span>
+                                        </span>
                                         <CollapsibleTrigger as-child>
                                             <button
                                                 type="button"
-                                                class="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                                                class="inline-flex min-h-6 items-center text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                                             >
                                                 {{
                                                     row.photo_index === null
@@ -605,7 +621,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                 </Collapsible>
                             </td>
                             <td class="px-3 py-2.5">
-                                <Input v-model="row.name" class="h-8" />
+                                <!-- min-w-52: numa reimportação, os avisos largos espremiam o nome até três letras (os avisos quebram linha, ver a última coluna). -->
+                                <Input v-model="row.name" class="h-8 min-w-52" data-test="roster-row-name" />
                                 <!-- «Nome atual → Nome novo» (§5): a mesma
                                      pessoa com a grafia corrigida, e não um
                                      segundo aluno. -->
@@ -627,7 +644,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                 v-if="!isPhotoCorrection"
                                 class="px-3 py-2.5 text-muted-foreground"
                             >
-                                {{ row.birth_date ?? '—' }}
+                                {{ formatDate(row.birth_date) }}
                             </td>
                             <td
                                 v-if="!isPhotoCorrection"
@@ -635,7 +652,11 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                             >
                                 {{ row.note ?? '—' }}
                             </td>
-                            <td class="px-3 py-2.5">
+                            <!-- Os avisos quebram linha em vez de empurrar a tabela para fora do ecrã (os selos não encolhem por omissão). -->
+                            <td
+                                class="min-w-44 px-3 py-2.5 [&_[data-slot=badge]]:shrink [&_[data-slot=badge]]:whitespace-normal"
+                                data-test="roster-row-warnings"
+                            >
                                 <!-- DOIS ALUNOS RESPONDEM A ESTA LINHA. Não se
                                      escolhe por eles: enquanto não for dito
                                      qual, a linha fica de fora (§3). -->
