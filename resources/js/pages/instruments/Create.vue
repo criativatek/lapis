@@ -47,7 +47,8 @@ type HelpArticle = { id: string; title: string; summary: string };
 const props = defineProps<{
     schoolClass?: { ulid: string; label: string } | null;
     classes?: ClassOption[];
-    periods?: Option[];
+    periods?: (Option & { starts_on?: string; ends_on?: string })[];
+    today?: string;
     types?: Option[];
     domains?: Option[];
     importableInstruments?: ImportableInstrument[];
@@ -80,6 +81,7 @@ function continueToClass(): void {
         <ContextualHelp :articles="helpArticles" />
         <InstrumentForm
             :periods="periods ?? []"
+            :today="today"
             :types="types ?? []"
             :domains="domains ?? []"
             :importable-instruments="importableInstruments"
