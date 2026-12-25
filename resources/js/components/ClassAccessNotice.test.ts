@@ -102,7 +102,7 @@ describe('ClassAccessNotice', () => {
 
         expect(wrapper.get('[data-test="class-access-substitute"]').text()).toBe('Está a substituir Teresa Titular, com fim previsto a 05/02/2027.');
         expect(wrapper.get('[data-test="class-access-team"]').text()).toBe(
-            'Professores desta turma: Teresa Titular (Titular) · Você (Substituto(a))',
+            'Professores desta turma: Teresa Titular (Titular) · Sílvio Substituto (Substituto(a))',
         );
         // Não é um aviso de restrição: o substituto leciona a turma.
         expect(wrapper.find('[data-test="class-access-observer"]').exists()).toBe(false);
@@ -144,7 +144,7 @@ describe('ClassAccessNotice', () => {
             }),
         );
 
-        expect(wrapper.get('[data-test="class-access-team"]').text()).toBe('Professores desta turma: Você (Titular) · Um professor (Substituto(a))');
+        expect(wrapper.get('[data-test="class-access-team"]').text()).toBe('Professores desta turma: Teresa Titular (Titular) · Um professor (Substituto(a))');
         expect(wrapper.find('[data-test="class-access-substitute"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="class-access-withdraw"]').exists()).toBe(false);
     });

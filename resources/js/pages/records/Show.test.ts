@@ -380,3 +380,28 @@ describe('records Show — regressar (E11)', () => {
         expect(wrapper.find('[data-test="back-to-class"]').exists()).toBe(true);
     });
 });
+
+/**
+ * «Turma inteira» / «Alunos» (validação B, 25/12): os botões e as caixas de escolha viviam dentro de
+ * uma <label>. Um toque no texto de ajuda ativava o primeiro controlo da etiqueta — «Turma inteira» —
+ * e a escolha de alunos desaparecia sem aviso.
+ */
+describe('records Show — a quem se dirige o registo', () => {
+    it('um toque no texto de ajuda não troca «Alunos» por «Turma inteira»', async () => {
+        const wrapper = mountShow({ kinds: [{ value: 'note', label: 'Observação', group: 'other', group_label: 'Outros' }] });
+        const target = wrapper.find('[data-test="record-target"]');
+
+        expect(target.element.tagName).toBe('DIV');
+        expect(target.attributes('role')).toBe('group');
+
+        const students = target.findAll('button').find((button) => button.text() === 'Alunos');
+        await students!.trigger('click');
+        expect(students!.attributes('aria-pressed')).toBe('true');
+        expect(wrapper.text()).toContain('Selecionar todos');
+
+        await target.findAll('p').find((p) => p.text().startsWith('Selecione um ou mais alunos'))!.trigger('click');
+
+        expect(wrapper.text()).toContain('Selecionar todos');
+        expect(target.findAll('button').find((button) => button.text() === 'Turma inteira')!.attributes('aria-pressed')).toBe('false');
+    });
+});

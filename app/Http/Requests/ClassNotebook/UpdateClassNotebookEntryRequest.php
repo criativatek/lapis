@@ -25,9 +25,9 @@ class UpdateClassNotebookEntryRequest extends StoreClassNotebookEntryRequest
     {
         return [
             ...parent::messages(),
-            'lock_version.required' => 'Recarrega a página e tenta outra vez.',
-            'lock_version.integer' => 'Recarrega a página e tenta outra vez.',
-            'lock_version.min' => 'Recarrega a página e tenta outra vez.',
+            'lock_version.required' => 'É preciso recarregar a página e tentar outra vez.',
+            'lock_version.integer' => 'É preciso recarregar a página e tentar outra vez.',
+            'lock_version.min' => 'É preciso recarregar a página e tentar outra vez.',
         ];
     }
 }

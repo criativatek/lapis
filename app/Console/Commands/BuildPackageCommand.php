@@ -274,7 +274,7 @@ class BuildPackageCommand extends Command
         $root = base_path('bootstrap/ssr');
 
         if (! is_dir($root)) {
-            $this->warn('Sem bootstrap/ssr: o pacote vai sem render no servidor. Corre `npm run build:ssr` se o quiseres.');
+            $this->warn('Sem bootstrap/ssr: o pacote vai sem render no servidor. Para o incluir, correr `npm run build:ssr`.');
 
             return [];
         }
@@ -317,7 +317,7 @@ class BuildPackageCommand extends Command
         ));
 
         if ($missing !== []) {
-            $this->error('Faltam assets do OCR — corre `npm run build`. Em falta:');
+            $this->error('Faltam assets do OCR — correr `npm run build`. Em falta:');
 
             foreach ($missing as $path) {
                 $this->line('  '.$path);
@@ -343,7 +343,7 @@ class BuildPackageCommand extends Command
         $manifestPath = $root.'/manifest.json';
 
         if (! is_file($manifestPath)) {
-            $this->error('public/build/manifest.json não existe — corre `npm run build` antes de empacotar.');
+            $this->error('public/build/manifest.json não existe — correr `npm run build` antes de empacotar.');
 
             return null;
         }
@@ -393,7 +393,7 @@ class BuildPackageCommand extends Command
         }
 
         $stamp = Date::createFromTimestamp((int) filemtime($manifestPath))->toDateTimeString();
-        $this->line("Assets compilados em {$stamp} — confirma que são desta release.");
+        $this->line("Assets compilados em {$stamp} — confirmar que são desta release.");
 
         return $files;
     }

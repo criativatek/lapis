@@ -75,7 +75,7 @@ const validHref = computed(() => {
                     ? 'border-border bg-muted/40'
                     : tone === 'annulled'
                       ? 'border-red-300 bg-red-50 text-red-900'
-                      : 'border-amber-300 bg-amber-50 text-amber-900'
+                      : 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
             "
         >
             Momento · {{ versionText }}
@@ -108,7 +108,7 @@ const validHref = computed(() => {
                 ? 'border-border bg-muted/20'
                 : tone === 'annulled'
                   ? 'border-red-300 bg-red-50 text-red-900'
-                  : 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
         "
         data-testid="moment-banner"
     >

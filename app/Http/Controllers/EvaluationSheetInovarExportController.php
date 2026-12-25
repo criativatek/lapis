@@ -547,7 +547,7 @@ class EvaluationSheetInovarExportController extends Controller
                 // from position — see InovarTemplateColumn.
                 'suggested_column' => InovarLevelOption::suggestedColumn($template->candidateColumns),
                 'unavailable_reason' => $candidates === []
-                    ? 'Este template não tem nenhuma coluna livre para o nível. Não é um erro — é a ausência de um sítio onde escrevê-lo.'
+                    ? 'Esta grelha não tem nenhuma coluna livre para o nível. Não é um erro — é a ausência de um sítio onde escrevê-lo.'
                     : null,
             ],
             'moment' => $moment->value,
@@ -627,7 +627,7 @@ class EvaluationSheetInovarExportController extends Controller
 
         if ($available === []) {
             throw ValidationException::withMessages([
-                'level_column' => 'Este template não tem nenhuma coluna livre para o nível.',
+                'level_column' => 'Esta grelha não tem nenhuma coluna livre para o nível.',
             ]);
         }
 
@@ -635,7 +635,7 @@ class EvaluationSheetInovarExportController extends Controller
 
         if (! in_array($chosen, $available, true)) {
             throw ValidationException::withMessages([
-                'level_column' => 'Escolha a coluna do template onde o nível deve ser escrito.',
+                'level_column' => 'Escolha a coluna da grelha onde o nível deve ser escrito.',
             ]);
         }
 

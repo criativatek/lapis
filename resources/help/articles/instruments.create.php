@@ -13,7 +13,7 @@ return [
     'order' => 20,
     'content' => [
         'Um elemento de avaliação (teste, ficha, trabalho, ou outro tipo à sua escolha) cria-se dentro de uma turma — pode partir diretamente da turma, ou usar o botão «+ Novo elemento de avaliação» em Elementos de Avaliação e escolher a turma primeiro.',
-        'Indica um título, o tipo, a data de aplicação e o período letivo a que pertence.',
+        'Indique um título, o tipo, a data de aplicação e o período letivo a que pertence.',
         'As questões organizam-se em grupos (por exemplo, «Grupo I», «Grupo II») — se não precisar de grupos, todas as questões ficam no grupo implícito, sem que isso apareça no ecrã.',
         'Cada questão tem uma cotação (em pontos) e é associada a um ou mais domínios do perfil de avaliação da turma — é essa associação que liga os pontos de cada questão ao cálculo por domínio.',
         'Pode guardar como rascunho e continuar mais tarde, ou preparar a grelha de correção diretamente — só uma grelha preparada fica pronta para lançar resultados.',

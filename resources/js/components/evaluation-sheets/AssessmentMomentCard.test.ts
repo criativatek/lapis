@@ -76,6 +76,20 @@ function chain(version: Partial<AssessmentMomentVersion>): AssessmentMomentChain
 }
 
 describe('AssessmentMomentCard', () => {
+    it('critérios diferentes: o aviso de «não diretamente comparáveis» tem ícone, como na comparação de pautas', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: chain({ criteria_comparable: false, criteria_changes: [{ code: 'weights', label: 'pesos dos domínios' }] }),
+            },
+        });
+
+        const notice = wrapper.get('[data-testid="moment-criteria"]');
+        expect(notice.text()).toContain('não são diretamente comparáveis');
+        expect(notice.find('svg').classes()).toContain('lucide-triangle-alert');
+        expect(notice.find('svg').attributes('aria-hidden')).toBe('true');
+    });
+
     it('uma versão convertida substituída por uma retificação continua a dizer «Histórico anterior à consolidação»', () => {
         const base = chain({ readings: [reading({ ulid: 'p2' })], version: 2, ulid: 'm2', rectified_by: 'Ana Martins', rectified_at: '2026-12-20T10:00:00+00:00' });
         const wrapper = mount(AssessmentMomentCard, {

@@ -28,7 +28,7 @@ use Tests\TestCase;
  * HORÁRIO, CALENDÁRIO E CONCRETIZAÇÃO dos pedidos de colaboração (decisões E14-3, E14-4 e
  * E14-5; docs/domain-model.md §10.23 e §10.9).
  *
- * - E14-3: o MOMENTO do pedido (dia e, opcionalmente, horas); quem RECEBE vê, só para si, se
+ * - E14-3: o MOMENTO do pedido (dia e, opcionalmente, horas); quem RECEBE vê, em privado, se
  *   tem aula ou apoio nesse momento — um aviso, nunca uma recusa; quem pede nunca o vê.
  * - E14-4: os compromissos e os pedidos próprios abertos com dia aparecem no calendário e no
  *   Painel como informação DERIVADA — nenhuma linha em `calendar_events`, sem nome de aluno.

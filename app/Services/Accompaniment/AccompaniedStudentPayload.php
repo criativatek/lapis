@@ -227,7 +227,7 @@ class AccompaniedStudentPayload
             ->reject(fn (Accompaniment $row): bool => isset($ended[$row->ulid]) || ($row->ended_at !== null && ! $row->isCurrent()))
             ->map(fn (Accompaniment $row): array => [
                 'ulid' => $row->ulid,
-                'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) __('Você') : $row->professional->name,
+                'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) $viewer->name : $row->professional->name,
                 'is_own' => (int) $row->user_id === (int) $viewer->getKey(),
                 'responsibility_label' => $row->responsibilitiesLabel(),
                 'starts_on' => $row->starts_on->toDateString(),

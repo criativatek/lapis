@@ -121,6 +121,14 @@ describe('PrintableDocument', () => {
         expect(pageStyles()[0].textContent).not.toContain('@top-right');
     });
 
+    it('puts a header and a footer on every sheet through the margin boxes, escaped', () => {
+        mountDocument({ header: 'Unidade «Teste» (UT1)', footer: 'Não substitui a pauta "oficial".' });
+
+        const rule = pageStyles()[0].textContent ?? '';
+        expect(rule).toContain('@top-left { content: "Unidade «Teste» (UT1)"');
+        expect(rule).toContain('@bottom-left { content: "Não substitui a pauta \\"oficial\\"."');
+    });
+
     it('rewrites the stamp when it changes without remounting, and drops it when it goes', async () => {
         const wrapper = mountDocument({ stamp: 'PROVISÓRIO', pageNumbers: true });
 

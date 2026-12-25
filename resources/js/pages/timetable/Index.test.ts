@@ -720,7 +720,7 @@ describe('timetable/Index', () => {
             [{ ulid: 'class-a', label: '7.º C', subject: 'Matemática' }],
         );
 
-        expect(wrapper.text()).toContain('Ainda não tens horário configurado');
+        expect(wrapper.text()).toContain('Ainda não há horário configurado');
         expect(wrapper.text()).toContain('importar o PDF');
         expect(wrapper.text()).toContain('definir os blocos à mão');
         // E é na própria grelha que se pode começar (0.267.0).
@@ -865,7 +865,7 @@ describe('Horário do Professor — a semana consultada', () => {
 
         expect(wrapper.text()).toContain('Sem aulas nesta semana');
         expect(wrapper.text()).not.toContain(
-            'Ainda não tens horário configurado',
+            'Ainda não há horário configurado',
         );
     });
 });
@@ -1010,7 +1010,7 @@ describe('timetable — corrigir o horário e outras atividades', () => {
         expect(routerPost.mock.calls[0][0]).toBe('/timetable-activities/act-1/copy');
         // A duração é a da atividade (50 minutos), e a data de aplicação é hoje.
         expect(routerPost.mock.calls[0][1]).toEqual({ day_of_week: 3, starts_at: '08:00', ends_at: '08:50', effective_from: '2026-10-15' });
-        // Sem o diálogo «O que queres acrescentar?»: colar não pergunta.
+        // Sem o diálogo «O que acrescentar?»: colar não pergunta.
         expect(document.body.querySelector('[data-testid="choose-entry"]')).toBeNull();
 
         window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
@@ -1095,7 +1095,7 @@ describe('timetable — corrigir o horário e outras atividades', () => {
     it('shows the grid, not the empty state, when there are only activities', () => {
         const wrapper = mountWith({ activities: [activity] });
 
-        expect(wrapper.text()).not.toContain('Ainda não tens horário configurado');
+        expect(wrapper.text()).not.toContain('Ainda não há horário configurado');
         expect(wrapper.find('section[aria-label="Terça-feira"]').text()).toContain(
             'DT 6.º D',
         );

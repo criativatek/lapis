@@ -22,7 +22,7 @@ defineProps<{
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4">
         <Heading
             title="Configurar horários"
-            description="Duas formas de preencher o horário das tuas turmas — escolhe a que for mais rápida."
+            description="Duas formas de preencher o horário das turmas, à escolha — a que for mais rápida."
         />
 
         <div class="grid gap-3 sm:grid-cols-2">
@@ -30,7 +30,7 @@ defineProps<{
                 <div>
                     <h2 class="text-base font-semibold">Importar horário do professor</h2>
                     <p class="mt-1 text-sm text-muted-foreground">
-                        Carrega o PDF do teu horário e as aulas ficam associadas às turmas certas, prontas a rever antes de guardar.
+                        Basta carregar o PDF do horário: as aulas ficam associadas às turmas certas, prontas a rever antes de guardar.
                     </p>
                 </div>
                 <Button as-child class="mt-auto self-start">
@@ -42,7 +42,7 @@ defineProps<{
                 <div>
                     <h2 class="text-base font-semibold">Configurar manualmente</h2>
                     <p class="mt-1 text-sm text-muted-foreground">
-                        Define os dias e horas de cada turma diretamente na sua página.
+                        Os dias e as horas de cada turma definem-se diretamente na página da turma.
                     </p>
                 </div>
 

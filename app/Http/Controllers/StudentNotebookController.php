@@ -128,7 +128,7 @@ class StudentNotebookController extends Controller
         $context = $this->reader->resolveContext($user, $student, (string) $request->validated('context'));
 
         if ($context === null) {
-            throw ValidationException::withMessages(['context' => (string) __('Escolhe um dos teus contextos com este aluno.')]);
+            throw ValidationException::withMessages(['context' => (string) __('É preciso escolher um dos contextos em que trabalha com este aluno.')]);
         }
 
         $entry = new StudentNotebookEntry;
@@ -171,7 +171,7 @@ class StudentNotebookController extends Controller
 
             if ($entry->lock_version !== $version) {
                 throw ValidationException::withMessages([
-                    'lock_version' => (string) __('Este registo foi alterado noutro separador ou dispositivo. O teu texto continua aqui: copia-o antes de recarregar a página.'),
+                    'lock_version' => (string) __('Este registo foi alterado noutro separador ou dispositivo. O texto escrito continua aqui: convém copiá-lo antes de recarregar a página.'),
                 ]);
             }
 
@@ -181,7 +181,7 @@ class StudentNotebookController extends Controller
             $context = $keepsContext ? null : $this->reader->resolveContext($user, $student, $token);
 
             if (! $keepsContext && $context === null) {
-                throw ValidationException::withMessages(['context' => (string) __('Escolhe um dos teus contextos com este aluno.')]);
+                throw ValidationException::withMessages(['context' => (string) __('É preciso escolher um dos contextos em que trabalha com este aluno.')]);
             }
 
             $contentChanged = $entry->kind !== $kind
@@ -193,7 +193,7 @@ class StudentNotebookController extends Controller
             // Sem relação hoje com o aluno, o autor só ESTREITA a partilha (e elimina).
             if (! $writes && ($contentChanged || ($scopeChanged && ! $scope->isNarrowerThan($entry->scope)))) {
                 throw ValidationException::withMessages([
-                    'scope' => (string) __('Já não trabalhas hoje com este aluno: podes só restringir a partilha deste registo ou eliminá-lo.'),
+                    'scope' => (string) __('Já não trabalha hoje com este aluno: só é possível restringir a partilha deste registo ou eliminá-lo.'),
                 ]);
             }
 

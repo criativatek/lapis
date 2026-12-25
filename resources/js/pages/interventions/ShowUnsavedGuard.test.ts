@@ -383,7 +383,7 @@ describe('Intervenções — o aviso de alterações por submeter', () => {
 /**
  * AS MEDIDAS DO ALUNO (modo «acompanhamento», em «Educação Especial e Inclusão»): o mesmo
  * formulário, mas a proteção é a da guarda única da aplicação (useUnsavedForms) e o aviso é o
- * diálogo «Tens alterações por guardar» — nunca o `window.confirm` das turmas.
+ * diálogo «Tem alterações por guardar» — nunca o `window.confirm` das turmas.
  */
 describe('Medidas do aluno — alterações por guardar pela guarda única', () => {
     const ANCHOR = {

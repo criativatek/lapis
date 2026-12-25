@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Download, ListChecks, PackageOpen, Printer, Table2 } from '@lucide/vue';
+import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
@@ -943,10 +943,10 @@ function submitSave(): void {
 
             <p
                 v-if="alreadyConsolidated"
-                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 data-testid="already-consolidated"
             >
-                Este momento já está consolidado. Para o atualizar, retifique-o no
+                <TriangleAlert class="mr-1 inline size-4 align-[-3px]" aria-hidden="true" />Este momento já está consolidado. Para o atualizar, retifique-o no
                 <Link :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`" class="font-medium underline">histórico da pauta</Link>.
             </p>
             <p
@@ -1036,7 +1036,7 @@ function submitSave(): void {
         <p
             v-if="sheet && schoolClass.has_profile && !scaleHasMentions"
             data-test="no-mentions-note"
-            class="print-hide rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+            class="print-hide rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
         >
             Esta escala<template v-if="schoolClass.scale_name"> («{{ schoolClass.scale_name }}»)</template> não tem
             menções qualitativas, por isso a pauta mostra só percentagens. Para ter Suficiente, Bom…, edite o
@@ -1144,8 +1144,8 @@ function submitSave(): void {
                 alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
                 <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
                 («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
-                da posição do nível na escala — o mais alto é verde, o mais baixo é vermelho —, nunca do número que
-                ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
+                da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
+                âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
                 célula.
                 <template v-if="showElements && elementsAvailable">
                     Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por

@@ -14,7 +14,7 @@ function observation(ulid: string, on: string, value: string | null = null, over
     return {
         ulid, observed_on: on, value, value_label: value === null ? null : `${value} %`, scale_level: null, scale_label: null,
         autonomy_level: 'occasional_support', autonomy_label: 'Apoio pontual', performance: null, performance_label: null,
-        note: 'NOTA', author: 'Você', is_own: true, can_remove: true, session_on: null, ...overrides,
+        note: 'NOTA', author: 'Docente Fictício', is_own: true, can_remove: true, session_on: null, ...overrides,
     };
 }
 

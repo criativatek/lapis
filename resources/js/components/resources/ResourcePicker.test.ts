@@ -14,7 +14,7 @@ function option(ulid: string, title: string, extra: Partial<ResourceOption> = {}
         private: true,
         own: true,
         favourite: false,
-        author: 'Você',
+        author: 'Docente Fictício',
         ...extra,
     };
 }

@@ -255,8 +255,8 @@ function formatDate(iso: string): string {
                     </template>
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    Preenche os dados de faturação, recebe o IBAN e uma
-                    referência. O plano é ativado depois de confirmarmos a
+                    Depois de preenchidos os dados de faturação, recebe o IBAN
+                    e uma referência. O plano é ativado depois de confirmarmos a
                     entrada do pagamento.
                 </p>
             </div>

@@ -35,7 +35,7 @@ withDefaults(
             </p>
         </div>
 
-        <p v-if="notebook.latest.length === 0" class="text-sm text-muted-foreground" data-testid="student-notebook-empty">Ainda não há registos que possas ler.</p>
+        <p v-if="notebook.latest.length === 0" class="text-sm text-muted-foreground" data-testid="student-notebook-empty">Ainda não há registos que possa ler.</p>
 
         <ul v-else class="divide-y divide-border">
             <li v-for="entry in notebook.latest" :key="entry.ulid" class="space-y-1 py-2 text-sm" data-testid="student-notebook-latest">
