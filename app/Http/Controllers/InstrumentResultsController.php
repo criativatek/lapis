@@ -55,6 +55,19 @@ class InstrumentResultsController extends Controller
             $itemAnalysis['plickers'] = $plickers;
         }
 
+        // GM-07 (DR-5): os critérios de correção também aqui, a pedido. Como na grelha, o
+        // texto não viaja com a página — só se existe; lê-se e grava-se pelas rotas da grelha.
+        if ($itemAnalysis !== null) {
+            // A análise devolve as questões pela ordem das do elemento.
+            foreach ($instrument->items->values() as $index => $item) {
+                $itemAnalysis['questions'][$index] += [
+                    'item_id' => (int) $item->getKey(),
+                    'item_ulid' => $item->ulid,
+                    'has_criterion_note' => $item->criterion_note !== null && $item->criterion_note !== '',
+                ];
+            }
+        }
+
         $props['item_analysis'] = $itemAnalysis;
 
         return Inertia::render('instruments/Results', $props);

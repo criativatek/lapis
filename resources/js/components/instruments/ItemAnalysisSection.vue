@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import PlickersResponses from '@/components/instruments/PlickersResponses.vue';
 import TableShell from '@/components/TableShell.vue';
+import { show as itemNoteShow } from '@/routes/instruments/items/note';
 import type { ItemAnalysis, ItemAnalysisAggregate } from '@/types/resultsAnalysis';
 
 /**
@@ -13,7 +15,12 @@ import type { ItemAnalysis, ItemAnalysisAggregate } from '@/types/resultsAnalysi
  * Nada é calculado aqui: o servidor envia os números (os mesmos do PDF da grelha);
  * este componente só os escreve com vírgula decimal.
  */
-const props = defineProps<{ analysis: ItemAnalysis }>();
+const props = defineProps<{
+    analysis: ItemAnalysis;
+    instrumentUlid: string;
+    /** Quem pode avaliar a turma altera os critérios de correção; quem só vê, lê-os. */
+    canEdit: boolean;
+}>();
 
 type Tab = 'questions' | 'groups' | 'domains' | 'contents';
 
@@ -139,9 +146,18 @@ function coverage(assessed: number, covered: number): string {
                     </tr>
                 </template>
                 <template #body>
-                    <tr v-for="(question, index) in analysis.questions" :key="`${question.code}-${index}`" data-testid="item-analysis-question">
+                    <tr v-for="(question, index) in analysis.questions" :key="question.item_ulid ?? `${question.code}-${index}`" data-testid="item-analysis-question">
                         <th scope="row" class="sticky left-0 z-10 bg-background px-3 py-1.5 text-left font-medium whitespace-nowrap">
-                            {{ question.code }}
+                            <CriterionNote
+                                v-if="question.item_id !== undefined && question.item_ulid !== undefined"
+                                :item-id="question.item_id"
+                                :code="question.code"
+                                :has-note="question.has_criterion_note === true"
+                                :note-url="itemNoteShow.url({ instrument: instrumentUlid, item: question.item_ulid })"
+                                :url="`/instruments/${instrumentUlid}/items/notes`"
+                                :editable="canEdit"
+                            />
+                            <template v-else>{{ question.code }}</template>
                             <span v-if="question.is_bonus" class="ml-1 text-xs font-normal text-muted-foreground">bónus</span>
                             <span class="block max-w-48 truncate text-xs font-normal text-muted-foreground">{{ question.content }}</span>
                         </th>
