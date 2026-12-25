@@ -1017,7 +1017,7 @@ class BuildImportPreview
                 continue;
             }
 
-            if (! InstrumentCompleteness::isApplicable($enrollment, $appliedOn)) {
+            if (! InstrumentCompleteness::isWithinEnrolment($enrollment, $appliedOn)) {
                 $affected++;
             }
         }
@@ -1058,7 +1058,7 @@ class BuildImportPreview
      * The universe is the students the instrument APPLIES to on its date: the
      * attending cohort on that date (the same one MatchSourceStudents pairs
      * against) and inside the enrolment window (InstrumentCompleteness::
-     * isApplicable). Someone who left before the date, or arrived after it, was
+     * isWithinEnrolment). Someone who left before the date, or arrived after it, was
      * never expected to have a result and is not «sem resultados».
      *
      * Without a known date (no instrument chosen and no date typed yet) the
@@ -1075,7 +1075,7 @@ class BuildImportPreview
         $cohort = ClassCohort::for($class, $appliedOn?->toDateString());
 
         $applicable = ($appliedOn === null ? $cohort->all() : $cohort->attending())
-            ->filter(fn (Enrollment $enrollment): bool => $appliedOn === null || InstrumentCompleteness::isApplicable($enrollment, $appliedOn))
+            ->filter(fn (Enrollment $enrollment): bool => $appliedOn === null || InstrumentCompleteness::isWithinEnrolment($enrollment, $appliedOn))
             ->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey())
             ->all();
 

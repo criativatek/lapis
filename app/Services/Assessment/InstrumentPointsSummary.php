@@ -54,7 +54,7 @@ class InstrumentPointsSummary
 
         foreach ($enrollments as $enrollment) {
             if (! InstrumentCompleteness::covers($enrollment, $instrument, $windows)) {
-                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'not_attending' => InstrumentCompleteness::isApplicable($enrollment, $instrument->applied_on), 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
+                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'not_attending' => InstrumentCompleteness::isWithinEnrolment($enrollment, $instrument->applied_on), 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
             }
         }
 
