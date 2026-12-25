@@ -2,6 +2,8 @@
 
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnsureAccountIsOperational;
+use App\Http\Middleware\EnsureClassroomEnabled;
+use App\Http\Middleware\EnsureClassroomScope;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSchoolAcademicYear;
 use App\Http\Middleware\EnsureSchoolClass;
@@ -69,6 +71,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'usage-collection-control' => EnsureUsageCollectionControl::class,
             'usage' => RecordUsage::class,
             'personal-collaboration' => RequirePersonalCollaboration::class,
+            'classroom' => EnsureClassroomEnabled::class,
+            'classroom-scope' => EnsureClassroomScope::class,
             'demo-class' => RequireDemoClass::class,
         ]);
 
@@ -83,6 +87,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // A guarda das turmas da escola lê a turma JÁ resolvida: depois dos bindings.
         $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolClass::class);
         $middleware->appendToPriorityList(SubstituteBindings::class, EnsureSchoolAcademicYear::class);
+        // A Sala de Aula desligada é 404 ANTES dos bindings: um item existente não se distingue
+        // de um que não existe.
+        $middleware->prependToPriorityList(SubstituteBindings::class, EnsureClassroomEnabled::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -454,9 +454,13 @@ class InstrumentEligibilityTest extends TestCase
         });
 
         // Make the first instrument ineligible by turning it into a
-        // diagnostic through the builder, on update.
-        $this->asTenant($teacher, function () use ($class): void {
+        // diagnostic through the builder, on update. Its correction is
+        // completed, so (R7) the teacher reopens it first — changing the
+        // purpose of a closed correction is refused.
+        $this->asTenant($teacher, function () use ($class, $teacher): void {
             $flippable = Instrument::where('class_id', $class->id)->where('title', 'A tornar diagnóstica')->firstOrFail();
+            app(CompleteCorrection::class)->reopen($flippable, $teacher);
+            $flippable->refresh();
             app(InstrumentBuilder::class)->update(
                 $flippable,
                 [

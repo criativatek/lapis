@@ -5,6 +5,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import NamesVisibilityToggle from '@/components/NamesVisibilityToggle.vue';
 import RecordCommunicationDialog from '@/components/records/RecordCommunicationDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
@@ -429,6 +430,34 @@ function when(iso: string): string {
 
 const hasRecords = computed(() => props.records.length > 0);
 
+// ------------------------------------------------------- nomes ocultos (D-7)
+//
+// A lista pode estar projetada na aula: o nome do aluno fica oculto por omissão
+// e só aparece quando o professor carrega em «Mostrar nomes». O estado vive só
+// nesta página — recarregar ou voltar a ela repõe os nomes ocultos.
+// Os registos da turma inteira não nomeiam ninguém e dizem-se sempre como tal.
+
+const namesRevealed = ref(false);
+const hasNamedRecords = computed(() => props.records.some((record) => record.student !== null));
+
+/** O que a linha mostra no lugar do aluno. */
+function recordSubject(record: EvidenceRecordRow): string {
+    if (record.student === null) {
+        return 'Turma inteira';
+    }
+
+    return namesRevealed.value ? record.student : 'Aluno';
+}
+
+/** O mesmo, a meio de uma frase (nomes acessíveis dos botões). */
+function recordSubjectInSentence(record: EvidenceRecordRow): string {
+    if (record.student === null) {
+        return 'turma inteira';
+    }
+
+    return namesRevealed.value ? record.student : 'um aluno';
+}
+
 // ------------------------------------------------------- preparar comunicação
 //
 // Um rascunho para copiar (RecordCommunicationDialog) — nunca guardado nem
@@ -629,7 +658,16 @@ watch(
 
                     <!-- Editing always targets the one student (or none) the
                     record already has — no grid, same select as before. -->
-                    <select v-if="editingUlid" v-model="form.enrollment_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                    <!-- D-7: com os nomes ocultos, o aluno do registo não se mostra (nem a lista
+                    de nomes do seletor); o `enrollment_id` fica como está e grava-se igual.
+                    O mesmo «Mostrar nomes» da lista revela-o. -->
+                    <div v-if="editingUlid && !namesRevealed" class="flex flex-wrap items-center gap-x-3 gap-y-1" data-test="editing-student-hidden">
+                        <span class="inline-flex min-h-9 items-center rounded-md border border-border bg-muted/30 px-2 py-1.5 text-muted-foreground">
+                            {{ form.enrollment_id === null ? 'Turma inteira' : 'Aluno (oculto)' }}
+                        </span>
+                        <NamesVisibilityToggle v-model="namesRevealed" />
+                    </div>
+                    <select v-else-if="editingUlid" v-model="form.enrollment_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5" data-test="editing-student-select">
                         <option :value="null">Turma inteira</option>
                         <option v-for="enrollment in enrollments" :key="enrollment.id" :value="enrollment.id">{{ enrollment.name }}</option>
                     </select>
@@ -957,9 +995,12 @@ watch(
 
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h2 class="text-sm font-semibold">Registos mais recentes</h2>
-            <Link :href="consultationHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
-                Consultar todos os registos desta turma
-            </Link>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <NamesVisibilityToggle v-if="hasNamedRecords" v-model="namesRevealed" />
+                <Link :href="consultationHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline">
+                    Consultar todos os registos desta turma
+                </Link>
+            </div>
         </div>
 
         <EmptyState v-if="!hasRecords" title="Ainda não há registos nesta turma." />
@@ -971,7 +1012,7 @@ watch(
                         <span class="rounded-full bg-accent px-2 py-0.5 text-xs text-accent-foreground">{{ record.kind_label }}</span>
                         <span v-if="record.detail_label" class="text-xs text-muted-foreground">— {{ record.detail_label }}</span>
                         <span v-if="record.disciplinary_severity_label" class="rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive">{{ record.disciplinary_severity_label }}</span>
-                        <span class="text-sm font-medium">{{ record.student ?? 'Turma inteira' }}</span>
+                        <span class="text-sm font-medium" data-test="record-subject">{{ recordSubject(record) }}</span>
                         <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ when(record.occurred_at) }}</span>
                     </div>
                     <p class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
@@ -979,7 +1020,7 @@ watch(
                         v-if="record.enrollment_id !== null"
                         type="button"
                         class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
-                        :aria-label="`Preparar comunicação sobre o registo de ${record.student ?? 'aluno'}`"
+                        :aria-label="`Preparar comunicação sobre o registo de ${recordSubjectInSentence(record)}`"
                         @click="openCommunication(record.ulid, record.student, $event)"
                     >
                         Preparar comunicação
@@ -998,7 +1039,7 @@ watch(
                     <button
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"
-                        :aria-label="`Editar registo de ${record.student ?? 'turma inteira'}`"
+                        :aria-label="`Editar registo de ${recordSubjectInSentence(record)}`"
                         @click="edit(record)"
                     >
                         <Pencil class="size-4" />
@@ -1006,7 +1047,7 @@ watch(
                     <button
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600"
-                        :aria-label="`Remover registo de ${record.student ?? 'turma inteira'}`"
+                        :aria-label="`Remover registo de ${recordSubjectInSentence(record)}`"
                         @click="remove(record)"
                     >
                         <Trash2 class="size-4" />
@@ -1019,7 +1060,7 @@ watch(
             v-if="communication"
             :key="communication.ulid"
             :record-ulid="communication.ulid"
-            :student-name="communication.student"
+            :student-name="namesRevealed ? communication.student : null"
             :return-focus="communication.trigger"
             @close="communication = null"
         />

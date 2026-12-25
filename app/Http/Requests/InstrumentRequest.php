@@ -61,6 +61,8 @@ class InstrumentRequest extends FormRequest
         return [
             'quick' => ['sometimes', 'boolean'],
             'submission_intent' => ['required', Rule::in(['save', 'prepare'])],
+            // R7: o impacto que o professor viu e confirmou (InstrumentChangeImpact).
+            'impact_fingerprint' => ['nullable', 'string', 'size:64'],
             'title' => ['required', 'string', 'max:200'],
             'academic_period_id' => ['required', new BelongsToCurrentOrganization(AcademicPeriod::class)],
             // Instrument types may be system-wide (organization_id NULL); the rule

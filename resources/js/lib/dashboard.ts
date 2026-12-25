@@ -73,7 +73,8 @@ export type PendingWork = {
     classifications: { class: TurmaRef; proposed: number; confirmed: number; href: string }[];
     corrections: { items: { ulid: string; title: string; applied_on: string | null; pending_students: number; applicable_students: number; class: TurmaRef; href: string }[]; applied_without_correction: number };
     record_alerts: { count: number; href: string } | null;
-    reviews: { ulid: string; title: string; target_label: string; review_on: string | null; support_measure_level: string | null; class: TurmaRef; href: string; validity_ended?: boolean; expected_end_on?: string | null }[];
+    /** `target_type` (D-7): só `student` traz um nome; falta num payload antigo ⇒ tratado como aluno (oculto). */
+    reviews: { ulid: string; title: string; target_label: string; target_type?: 'student' | 'group' | 'class'; review_on: string | null; support_measure_level: string | null; class: TurmaRef; href: string; validity_ended?: boolean; expected_end_on?: string | null }[];
     per_class: Record<string, { summaries_missing: number; classifications_proposed: number; classifications_confirmed: number; corrections: number; alerts: number; reviews: number }>;
     counts: { summaries_missing: number; classifications_proposed: number; classifications_confirmed: number; corrections: number; record_alerts: number; reviews: number };
 };
@@ -180,6 +181,8 @@ export type QueueItem = {
     /** «âmbar» = alerta de acumulação, o único que leva a cor do cuidado no ícone. */
     emphasis: 'ink' | 'amber' | 'neutral';
     count: number;
+    /** D-7: a linha nomeia um aluno (oculto até «Mostrar nomes»). */
+    names_student?: boolean;
 };
 
 const HOUR = (now: string): number => {
@@ -269,8 +272,20 @@ export function dateLabel(date: string, today: string): string {
  * primeiro), classificações propostas, alertas de acumulação, medidas em
  * atraso, elementos em correção, e por fim a contagem dos sumários antigos.
  * O painel mostra-a toda, na ordem em que vem.
+ *
+ * `revealNames` (D-7): o Painel pode estar projetado na aula, por isso a medida
+ * a rever não diz a quem se aplica enquanto o professor não carregar em
+ * «Mostrar nomes». Por omissão fica oculto — quem se esquecer da opção nunca
+ * expõe um nome. Só a medida de UM aluno (`target_type = student`) se oculta: a
+ * da turma inteira e a de um grupo («N alunos») não nomeiam ninguém e dizem-se
+ * sempre como eram. Sem `target_type` (payload antigo), oculta-se por prudência.
  */
-export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
+/** D-7: a medida a rever nomeia um aluno (e por isso oculta-se até «Mostrar nomes»)? */
+export function reviewNamesStudent(review: PendingWork['reviews'][number]): boolean {
+    return review.target_type === undefined || review.target_type === 'student';
+}
+
+export function buildQueue(pending: PendingWork, today: string, { revealNames = false }: { revealNames?: boolean } = {}): QueueItem[] {
     const queue: QueueItem[] = [];
 
     for (const lesson of pending.summaries.recent) {
@@ -321,7 +336,9 @@ export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
         queue.push({
             key: `review-${review.ulid}`,
             kind: 'review',
-            title: `Rever a medida de ${review.target_label} — ${review.class.label}`,
+            title: revealNames || !reviewNamesStudent(review)
+                ? `Rever a medida de ${review.target_label} — ${review.class.label}`
+                : `Rever uma medida — ${review.class.label}`,
             detail: review.validity_ended && review.expected_end_on
                 ? `${review.title} · vigência terminada em ${dateLabel(review.expected_end_on, today)} — rever`
                 : `${review.title}${review.review_on ? ` · revisão prevista para ${dateLabel(review.review_on, today)}` : ''} · em atraso`,
@@ -330,6 +347,7 @@ export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
             class: review.class,
             emphasis: 'ink',
             count: 1,
+            names_student: reviewNamesStudent(review),
         });
     }
 
