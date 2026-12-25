@@ -37,9 +37,9 @@ enum StudentNotebookScope: string
     public function description(): string
     {
         return match ($this) {
-            self::Private => (string) __('Só tu lês este registo.'),
-            self::Accompaniment => (string) __('Tu e quem acompanha hoje o aluno.'),
-            self::StudentTeachers => (string) __('Tu, os professores das turmas atuais do aluno e quem o acompanha hoje.'),
+            self::Private => (string) __('Só fica visível para si.'),
+            self::Accompaniment => (string) __('Para si e para quem acompanha hoje o aluno.'),
+            self::StudentTeachers => (string) __('Para si, para os professores das turmas atuais do aluno e para quem o acompanha hoje.'),
         };
     }
 

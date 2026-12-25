@@ -67,6 +67,11 @@ declare module '@inertiajs/core' {
              * ação do próprio. Só existe com a chave ligada, numa conta pessoal.
              */
             personalCollaborationAwaiting?: number;
+            /**
+             * A turma de demonstração está ligada (`lapis.demo_class_enabled`). Desligada, a chave não existe.
+             * Não confundir com a prop `demoClass` das páginas da demonstração (a turma fictícia).
+             */
+            demoClassEnabled?: true;
             sidebarOpen: boolean;
             accountClosure: ClosureStatus | null;
             organizationClosure: OrganizationClosureStatus | null;

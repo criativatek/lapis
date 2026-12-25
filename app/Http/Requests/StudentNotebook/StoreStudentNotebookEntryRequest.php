@@ -67,7 +67,7 @@ class StoreStudentNotebookEntryRequest extends FormRequest
                 $body = $this->input('body');
 
                 if (is_string($body) && self::isBlank($body)) {
-                    $validator->errors()->add('body', (string) __('Escreve o que observaste.'));
+                    $validator->errors()->add('body', (string) __('Falta escrever o que foi observado.'));
                 }
             },
         ];
@@ -94,16 +94,16 @@ class StoreStudentNotebookEntryRequest extends FormRequest
     public static function contentMessages(): array
     {
         return [
-            'kind.required' => (string) __('Escolhe o tipo de registo.'),
-            'kind.enum' => (string) __('Escolhe o tipo de registo.'),
-            'body.required' => (string) __('Escreve o que observaste.'),
+            'kind.required' => (string) __('É preciso escolher o tipo de registo.'),
+            'kind.enum' => (string) __('É preciso escolher o tipo de registo.'),
+            'body.required' => (string) __('Falta escrever o que foi observado.'),
             'body.max' => (string) __('O registo tem no máximo :max carateres.'),
-            'occurred_on.required' => (string) __('Indica a data.'),
-            'occurred_on.date_format' => (string) __('Indica a data.'),
+            'occurred_on.required' => (string) __('Falta indicar a data.'),
+            'occurred_on.date_format' => (string) __('Falta indicar a data.'),
             'occurred_on.before_or_equal' => (string) __('A data não pode ser no futuro.'),
-            'occurred_on.after_or_equal' => (string) __('Indica uma data válida.'),
-            'scope.required' => (string) __('Escolhe com quem partilhar.'),
-            'scope.enum' => (string) __('Escolhe com quem partilhar.'),
+            'occurred_on.after_or_equal' => (string) __('A data indicada não é válida.'),
+            'scope.required' => (string) __('É preciso escolher com quem partilhar.'),
+            'scope.enum' => (string) __('É preciso escolher com quem partilhar.'),
         ];
     }
 }

@@ -377,8 +377,6 @@ class ResultsController extends Controller
                 'photo_url' => $row['enrollment']->student->photoUrl(),
                 'class_number' => $row['enrollment']->class_number,
                 'overall' => $row['outcome']->normalizedValue,
-                // D-6: «Faltou» à parte do resultado (só quando faltou a tudo); o número fica o do motor.
-                ...FullAbsence::key($row['full_absence']['overall'] ?? null),
                 // The result stays a percentage; the proposal is read on the
                 // profile's own scale — a 4, a 16, an 80%, a "Bom".
                 'proposal' => $this->shownProposal(
@@ -395,12 +393,14 @@ class ResultsController extends Controller
                     $basis[$row['enrollment']->getKey()]->proposedValue,
                 ),
                 'has_value' => $row['outcome']->hasValue(),
+                // Faltou a tudo (D-6): o estado de participação, ao lado do número, que não muda.
+                ...FullAbsence::key($row['full_absence']['overall'] ?? null),
                 'coverage_warning' => $row['outcome']->coverageWarning,
                 'coverage' => $coverageNotes[$row['enrollment']->getKey()]['overall'] ?? CoverageExplanation::none(),
                 'domains' => array_map(fn ($domain) => [
                     'domain_id' => $domain->domainId,
                     'value' => $domain->normalizedValue,
-                    ...FullAbsence::key($row['full_absence']['domains'][$domain->domainId] ?? null),
+                    ...FullAbsence::key($row['full_absence']['domains'][(int) $domain->domainId] ?? null),
                     'warning' => $domain->coverageWarning,
                     'coverage' => $coverageNotes[$row['enrollment']->getKey()]['domains'][$domain->domainId] ?? CoverageExplanation::none(),
                     // Trend, never performance: whether this domain moved since

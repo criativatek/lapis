@@ -10,6 +10,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
 import InputError from '@/components/InputError.vue';
@@ -1014,6 +1015,15 @@ const expandedRows = reactive<Record<string, boolean>>({});
 function bringGridIntoView(event: FocusEvent): void {
     const scroller = event.currentTarget as HTMLElement | null;
 
+    // Só ao entrar num campo para escrever. Num botão («⋯», «Histórico»), o foco chega no
+    // premir do rato: a página subia antes do largar e o clique perdia-se (abria só à segunda).
+    if (
+        !(event.target instanceof HTMLInputElement) &&
+        !(event.target instanceof HTMLTextAreaElement)
+    ) {
+        return;
+    }
+
     if (!scroller || typeof window === 'undefined') {
         return;
     }
@@ -1514,8 +1524,44 @@ const decisionErrors = computed(
     () => decisionForm.errors as Record<string, string | undefined>,
 );
 
+/*
+ * O QUE CADA FOLHA DA PAUTA LEVA. Com 30 estudantes são várias folhas, e uma folha solta tem
+ * nomes e notas: cada uma diz a unidade, o aviso de que não é a pauta oficial, a página e a data
+ * de impressão (caixas de margem do `@page`, via PrintableDocument; só o Chromium as desenha —
+ * nos outros navegadores fica o cabeçalho da primeira folha).
+ */
+const PAUTA_NOTICE =
+    'Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.';
+const pautaSheetHeader = computed(
+    () =>
+        `${props.unit.name} (${props.unit.code}) · ${props.unit.label} · ${props.unit.year_label}` +
+        (props.unit.institution_name ? ` · ${props.unit.institution_name}` : ''),
+);
+const printedAt = ref(new Date());
+const pautaSheetStamp = computed(
+    () =>
+        `Impresso em ${printedAt.value.toLocaleString('pt-PT', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+        })}`,
+);
+
+/* Também com Ctrl+P: a data é a do momento em que se imprime, não a de quando a página abriu. */
+function refreshPrintedAt(): void {
+    printedAt.value = new Date();
+}
+
+onMounted(() => window.addEventListener('beforeprint', refreshPrintedAt));
+onBeforeUnmount(() =>
+    window.removeEventListener('beforeprint', refreshPrintedAt),
+);
+
 function printPage(): void {
-    window.print();
+    refreshPrintedAt();
+    void nextTick(() => window.print());
 }
 </script>
 
@@ -1601,7 +1647,11 @@ function printPage(): void {
                         <h3 id="import-heading" class="font-semibold">
                             Colar uma lista de estudantes
                         </h3>
-                        <p class="text-sm text-muted-foreground">
+                        <!-- Aberto o painel, a explicação é a dele (mais completa): não se repete. -->
+                        <p
+                            v-if="!importOpen"
+                            class="text-sm text-muted-foreground"
+                        >
                             Copie as colunas do Excel (nome e número) e cole-as
                             aqui. Vê tudo antes de inscrever.
                         </p>
@@ -3088,13 +3138,29 @@ function printPage(): void {
         </section>
 
         <!-- Resultados -->
-        <section
+        <PrintableDocument
             v-if="tab === 'resultados'"
             id="panel-resultados"
             role="tabpanel"
             aria-labelledby="tab-resultados"
-            class="space-y-4"
+            orientation="landscape"
+            compact
+            page-numbers
+            :header="pautaSheetHeader"
+            :footer="PAUTA_NOTICE"
+            :stamp="pautaSheetStamp"
+            class="he-pauta-print space-y-4"
         >
+            <!-- No papel a página não tem cabeçalho: a unidade identifica-se aqui. -->
+            <div class="hidden print:block" data-test="pauta-paper-header">
+                <h1 class="text-base font-semibold">{{ unit.name }}</h1>
+                <p class="text-sm">
+                    {{ unit.code }} · {{ unit.label }} · {{ unit.year_label
+                    }}{{
+                        unit.institution_name ? ' · ' + unit.institution_name : ''
+                    }}
+                </p>
+            </div>
             <div
                 class="rounded-lg border border-primary/40 bg-primary/5 p-3 text-sm"
                 role="note"
@@ -3103,9 +3169,7 @@ function printPage(): void {
                 <p class="font-semibold">
                     Pauta de avaliação — Ensino Superior
                 </p>
-                <p data-test="pauta-notice">
-                    Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
-                </p>
+                <p data-test="pauta-notice">{{ PAUTA_NOTICE }}</p>
             </div>
 
             <EmptyState
@@ -3290,7 +3354,7 @@ function printPage(): void {
                             <td class="px-2 py-1.5">
                                 {{ formatDecimal(result.adjusted) }}
                             </td>
-                            <td class="min-w-48 px-2 py-1.5">
+                            <td class="min-w-40 px-2 py-1.5">
                                 {{ periodicText(result) }}
                                 <span
                                     v-if="
@@ -3310,7 +3374,7 @@ function printPage(): void {
                                     }})
                                 </span>
                             </td>
-                            <td class="min-w-52 px-2 py-1.5">
+                            <td class="min-w-44 px-2 py-1.5">
                                 <ul
                                     v-if="result.exam_attempts.length > 0"
                                     class="text-xs"
@@ -3400,7 +3464,7 @@ function printPage(): void {
                                 </Button>
                             </td>
                             <td
-                                class="min-w-40 px-2 py-1.5"
+                                class="min-w-32 px-2 py-1.5"
                                 :data-test="`conclusion-${result.enrollment}`"
                             >
                                 <span class="block text-base font-semibold">{{
@@ -3624,7 +3688,7 @@ function printPage(): void {
                     </form>
                 </DialogContent>
             </Dialog>
-        </section>
+        </PrintableDocument>
 
         <Dialog v-model:open="examOpen">
             <DialogContent>
@@ -3720,3 +3784,27 @@ function printPage(): void {
         </Dialog>
     </div>
 </template>
+
+<style>
+/* A PAUTA NO PAPEL. O PrintableDocument isola a folha (sem menu nem cabeçalho da aplicação) e
+   põe-na em A4 paisagem; aqui fica o que é próprio desta tabela. No ecrã ela rola de lado dentro
+   da moldura; o papel não rola, e o que não cabe perde-se — justamente a coluna «Resultado».
+   Por isso a moldura deixa de cortar, as larguras mínimas do ecrã caem e o texto pode quebrar. */
+@media print {
+    .he-pauta-print .overflow-x-auto {
+        overflow: visible !important;
+        border: 0 !important;
+    }
+    .he-pauta-print table {
+        width: 100% !important;
+        font-size: 8.5pt;
+    }
+    .he-pauta-print th,
+    .he-pauta-print td {
+        position: static !important;
+        min-width: 0 !important;
+        white-space: normal !important;
+        padding: 2pt 3pt !important;
+    }
+}
+</style>

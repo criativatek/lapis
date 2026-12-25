@@ -138,7 +138,7 @@ function pageLinkLabel(index: number, label: string): string {
             <StudentNotebookEntryForm :options="form" :action="baseUrl" method="post" id-prefix="new-entry" submit-label="Guardar registo" />
         </section>
         <p v-else-if="can.change" class="rounded-lg border border-border bg-muted/40 p-3 text-sm text-muted-foreground" data-testid="notebook-read-only">
-            Já não trabalhas hoje com este aluno: vês só os registos que escreveste, e podes restringir a partilha deles ou eliminá-los.
+            Já não trabalha hoje com este aluno: vê só os registos que escreveu, e pode restringir a partilha deles ou eliminá-los.
         </p>
 
         <section class="space-y-3" aria-labelledby="registos-titulo">
@@ -169,7 +169,7 @@ function pageLinkLabel(index: number, label: string): string {
             </div>
             <Button v-if="filtering" type="button" variant="ghost" class="min-h-11" data-testid="clear-filters" @click="clearFilters">Limpar filtros</Button>
 
-            <p v-if="totalEntries === 0" class="text-sm text-muted-foreground" data-testid="notebook-empty">Ainda não há registos que possas ler nesta caderneta.</p>
+            <p v-if="totalEntries === 0" class="text-sm text-muted-foreground" data-testid="notebook-empty">Ainda não há registos que possa ler nesta caderneta.</p>
             <p v-else-if="entries.data.length === 0" class="text-sm text-muted-foreground" data-testid="notebook-no-results">Nenhum registo com estes filtros.</p>
 
             <ul v-else class="space-y-3">
@@ -244,7 +244,7 @@ function pageLinkLabel(index: number, label: string): string {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Eliminar registo?</DialogTitle>
-                    <DialogDescription>O registo deixa de aparecer na caderneta, para ti e para quem o lia.</DialogDescription>
+                    <DialogDescription>O registo deixa de aparecer na caderneta, para si e para quem o lia.</DialogDescription>
                 </DialogHeader>
                 <DialogFooter class="gap-2">
                     <Button type="button" variant="secondary" class="min-h-11" :disabled="deleting" @click="entryToDelete = null">Cancelar</Button>

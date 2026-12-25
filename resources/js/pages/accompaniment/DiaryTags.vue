@@ -174,7 +174,7 @@ function restore(tag: DiaryTagOption): void {
 
         <section class="space-y-2" aria-labelledby="tags-mine" data-testid="diary-tags-mine">
             <h2 id="tags-mine" class="text-sm font-semibold">As minhas etiquetas</h2>
-            <p v-if="mine.length === 0" class="text-sm text-muted-foreground">Ainda não criou nenhuma. Só você as vê.</p>
+            <p v-if="mine.length === 0" class="text-sm text-muted-foreground">Ainda não criou nenhuma. Só ficam visíveis para si.</p>
             <ul class="space-y-2">
                 <li v-for="tag in mine" :key="tag.ulid" class="space-y-2 rounded-lg border border-border p-3" data-testid="diary-tag-row">
                     <template v-if="editing === tag.ulid">

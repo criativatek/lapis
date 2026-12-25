@@ -47,7 +47,7 @@ describe('SinceMeasureStarted', () => {
             reads_results: false,
             total_elements: 0,
             elements: [],
-            sessions: [{ occurs_on: '2026-11-12', start_time: '08:00', modality_label: 'Apoio individual', status_label: 'Realizada', professional: 'Você', presence_label: 'Presente', appraisal_label: null }],
+            sessions: [{ occurs_on: '2026-11-12', start_time: '08:00', modality_label: 'Apoio individual', status_label: 'Realizada', professional: 'Docente Fictício', presence_label: 'Presente', appraisal_label: null }],
         });
         await wrapper.get('button').trigger('click');
         await flushPromises();

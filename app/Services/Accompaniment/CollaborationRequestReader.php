@@ -186,9 +186,9 @@ class CollaborationRequestReader
                 'href' => $studentHref,
             ],
             'context_label' => $this->contextLabel($request),
-            'requester' => $isRequester ? (string) __('Você') : $request->requester->name,
+            'requester' => $isRequester ? (string) $viewer->name : $request->requester->name,
             'recipient_label' => $this->recipientLabel($request, $viewer),
-            'assignee' => $request->assignee === null ? null : ((int) $request->assignee_id === (int) $viewer->getKey() ? (string) __('Você') : $request->assignee->name),
+            'assignee' => $request->assignee === null ? null : ((int) $request->assignee_id === (int) $viewer->getKey() ? (string) $viewer->name : $request->assignee->name),
             'purpose' => $request->purpose,
             'observations' => $request->observations,
             'strategies_tried' => $request->strategies_tried,
@@ -218,7 +218,7 @@ class CollaborationRequestReader
                 'label' => $event->type->label(),
                 'actor' => $event->actor === null
                     ? (string) __('Autor original não identificado')
-                    : ((int) $event->actor_id === (int) $viewer->getKey() ? (string) __('Você') : $event->actor->name),
+                    : ((int) $event->actor_id === (int) $viewer->getKey() ? (string) $viewer->name : $event->actor->name),
                 'occurred_at' => $event->occurred_at->toIso8601String(),
                 'note' => $event->note,
                 'to_status_label' => $event->to_status?->label(),
@@ -406,7 +406,7 @@ class CollaborationRequestReader
     public function recipientLabel(CollaborationRequest $request, User $viewer): string
     {
         return match ($request->recipient_type) {
-            CollaborationRecipientType::Member => (int) $request->recipient_id === (int) $viewer->getKey() ? (string) __('Você') : (string) ($request->recipient->name ?? ''),
+            CollaborationRecipientType::Member => (int) $request->recipient_id === (int) $viewer->getKey() ? (string) $viewer->name : (string) ($request->recipient->name ?? ''),
             CollaborationRecipientType::Accompaniers => $request->recipient_responsibility === null
                 ? (string) __('Quem acompanha o aluno (qualquer responsabilidade)')
                 : (string) __('Quem acompanha o aluno — :responsibility', ['responsibility' => $request->recipient_responsibility->label()]),

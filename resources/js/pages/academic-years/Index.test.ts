@@ -35,3 +35,12 @@ describe('academic-years/Index — Editar ou Ver (E11)', () => {
         expect(link.attributes('aria-label')).toBe('Ver');
     });
 });
+
+describe('academic-years/Index — datas em formato português', () => {
+    it('mostra o intervalo do ano como DD/MM/AAAA, não em ISO', () => {
+        const text = mountIndex(true).text();
+
+        expect(text).toContain('01/09/2026 — 31/08/2027 · 3 períodos');
+        expect(text).not.toContain('2026-09-01');
+    });
+});

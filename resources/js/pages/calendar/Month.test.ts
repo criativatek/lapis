@@ -1700,7 +1700,7 @@ describe('calendar/Month', () => {
         await nextTick();
 
         expect(panelText()).toContain(
-            'Regista uma reunião, atividade, visita de estudo ou outro acontecimento relevante.',
+            'Para registar uma reunião, atividade, visita de estudo ou outro acontecimento relevante.',
         );
         expect(panelText()).not.toContain('só tu o vês');
         expect(panelText()).not.toContain('É teu');

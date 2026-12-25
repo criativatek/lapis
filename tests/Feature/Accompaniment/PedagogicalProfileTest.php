@@ -151,7 +151,7 @@ class PedagogicalProfileTest extends TestCase
         $card = $this->props($this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}"))['pedagogicalProfile'];
         $this->assertSame('INTERESSES-DO-ALUNO', $card['interests']);
         $this->assertSame('POTENCIALIDADES-DO-ALUNO', $card['strengths']);
-        $this->assertSame('Você', $card['changes']['interests']['by']);
+        $this->assertSame($this->professional->name, $card['changes']['interests']['by']);
         $this->assertSame('2026-10-15', $card['changes']['activities']['on']);
         $this->assertSame(['Quarta-feira', null], array_column($card['activities'], 'weekday_label'));
         $this->assertSame('17:30', $card['activities'][0]['starts_at']);
@@ -180,7 +180,7 @@ class PedagogicalProfileTest extends TestCase
 
         // Quem acompanha vê quem mudou o quê.
         $card = $this->props($this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}"))['pedagogicalProfile'];
-        $this->assertSame('Você', $card['changes']['interests']['by']);
+        $this->assertSame($this->professional->name, $card['changes']['interests']['by']);
         $this->assertSame('Professora da Turma Fictícia', $card['changes']['strengths']['by']);
     }
 

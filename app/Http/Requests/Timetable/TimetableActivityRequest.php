@@ -200,7 +200,7 @@ class TimetableActivityRequest extends FormRequest
         $schoolClass = $this->schoolClass();
 
         if ($schoolClass !== null && ! $schoolClass->teachers()->whereKey($user->getKey())->exists()) {
-            $validator->errors()->add('class_ulid', __('Só podes referir uma turma que lecionas.'));
+            $validator->errors()->add('class_ulid', __('Só é possível referir uma turma que leciona.'));
         }
     }
 

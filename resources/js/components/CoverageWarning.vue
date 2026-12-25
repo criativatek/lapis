@@ -164,7 +164,7 @@ const footer = computed<string | null>(() =>
                 class="cursor-help rounded-sm align-middle outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
                 :aria-label="`${heading} — ver detalhe`"
             >
-                <CircleAlert class="ml-0.5 inline size-3 text-amber-500" />
+                <CircleAlert class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400" />
             </TooltipTrigger>
             <TooltipContent class="max-w-xs space-y-1.5 text-left">
                 <p class="font-semibold">{{ heading }}</p>

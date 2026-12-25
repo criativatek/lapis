@@ -186,7 +186,7 @@ final class StudentGoalReader
                 'shared' => $goal->share_with_class_teachers,
                 'observations_count' => (int) $goal->getAttribute('observations_count'),
                 'last_observed_on' => $this->dateOrNull($goal->getAttribute('observations_max_observed_on')),
-                'author' => (int) $goal->created_by === (int) $user->getKey() ? (string) __('Você') : ($goal->author->name ?? ''),
+                'author' => (int) $goal->created_by === (int) $user->getKey() ? (string) $user->name : ($goal->author->name ?? ''),
                 'href' => route('accompaniment.goals.show', $goal->ulid),
             ])
             ->all());
@@ -370,7 +370,7 @@ final class StudentGoalReader
             ->unique('user_id')
             ->map(fn (Accompaniment $accompaniment): array => [
                 'id' => (int) $accompaniment->user_id,
-                'name' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : $accompaniment->professional->name,
+                'name' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) $viewer->name : $accompaniment->professional->name,
             ])
             ->sortBy(fn (array $row): string => ($row['id'] === (int) $viewer->getKey() ? '0' : '1').mb_strtolower($row['name']))
             ->all());
@@ -403,7 +403,7 @@ final class StudentGoalReader
             // «Por rever» (§10.19): em curso, da história e por continuar — derivado, nunca guardado.
             'to_review' => GoalTransition::toReview($goal, $goal->accompaniment, (bool) $goal->getAttribute('continuations_exists')),
             'shared' => $shared,
-            'author' => $own ? (string) __('Você') : ($goal->author->name ?? ''),
+            'author' => $own ? (string) $viewer->name : ($goal->author->name ?? ''),
             'indicator' => $this->indicator($goal),
             'observations_count' => $goal->observations->count(),
         ];
@@ -431,7 +431,7 @@ final class StudentGoalReader
             'expected_outcome' => $goal->expected_outcome,
             'monitoring_criteria' => $goal->monitoring_criteria,
             'responsibles' => $goal->responsibles
-                ->map(fn (User $user): string => (int) $user->getKey() === (int) $viewer->getKey() ? (string) __('Você') : $user->name)
+                ->map(fn (User $user): string => (int) $user->getKey() === (int) $viewer->getKey() ? (string) $viewer->name : $user->name)
                 ->values()
                 ->all(),
             'responsible_ids' => $goal->responsibles->map(fn (User $user): int => (int) $user->getKey())->values()->all(),
@@ -446,7 +446,7 @@ final class StudentGoalReader
                     'decision' => $review->decision->value,
                     'decision_label' => $review->decision->label(),
                     'grounds' => $review->grounds,
-                    'reviewer' => (int) $review->reviewed_by === (int) $viewer->getKey() ? (string) __('Você') : ($review->reviewer->name ?? ''),
+                    'reviewer' => (int) $review->reviewed_by === (int) $viewer->getKey() ? (string) $viewer->name : ($review->reviewer->name ?? ''),
                 ])
                 ->values()
                 ->all(),
@@ -477,7 +477,7 @@ final class StudentGoalReader
             'observed_on' => $observation->observed_on->toDateString(),
             ...$this->readings($goal, $observation),
             'note' => $observation->note,
-            'author' => $own ? (string) __('Você') : ($observation->author->name ?? ''),
+            'author' => $own ? (string) $viewer->name : ($observation->author->name ?? ''),
             'is_own' => $own,
             'can_remove' => $own && $active,
             'session_on' => $observation->session?->occurs_on->toDateString(),

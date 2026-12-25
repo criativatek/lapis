@@ -154,11 +154,11 @@ class ClassNotebookTest extends TestCase
                 ->from($this->url())
                 ->post($this->url(), ['title' => 'Título', 'body' => $body])
                 ->assertRedirect($this->url())
-                ->assertSessionHasErrors(['body' => 'Escreve o registo antes de guardar.']);
+                ->assertSessionHasErrors(['body' => 'Falta escrever o registo antes de guardar.']);
         }
 
         $this->asTeacher()->from($this->url())->post($this->url(), ['title' => 'Só título'])
-            ->assertSessionHasErrors(['body' => 'Escreve o registo antes de guardar.']);
+            ->assertSessionHasErrors(['body' => 'Falta escrever o registo antes de guardar.']);
 
         $this->assertSame(0, $this->rows());
     }
@@ -243,7 +243,7 @@ class ClassNotebookTest extends TestCase
         $this->asTeacher()
             ->from($this->url())
             ->put($this->url(suffix: "/{$entry->ulid}"), ['body' => 'Edição a partir de um separador velho.', 'lock_version' => 0])
-            ->assertSessionHasErrors(['lock_version' => 'Este registo foi alterado noutro separador ou dispositivo. O teu texto continua aqui: copia-o antes de recarregar a página.']);
+            ->assertSessionHasErrors(['lock_version' => 'Este registo foi alterado noutro separador ou dispositivo. O texto escrito continua aqui: convém copiá-lo antes de recarregar a página.']);
 
         $entry->refresh();
         $this->assertSame('Primeira edição.', $entry->body);
@@ -441,7 +441,7 @@ class ClassNotebookTest extends TestCase
     public function an_invalid_request_from_someone_else_is_refused_before_it_is_validated(): void
     {
         // A validação de um Form Request corre antes do controlador. Se fosse
-        // ela a responder, «Escreve o registo antes de guardar.» dita a um
+        // ela a responder, «Falta escrever o registo antes de guardar.» dita a um
         // colega confirmava que o registo existe — tem de ser o mesmo 404 que
         // um pedido válido recebe, sem erros de validação na sessão.
         $entry = $this->entry(['body' => 'Privado.']);

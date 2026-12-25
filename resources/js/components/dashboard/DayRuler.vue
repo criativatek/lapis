@@ -191,7 +191,7 @@ const note = computed(() => {
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span v-for="entry in legend" :key="entry.label" class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" :class="TURMA_BAND[entry.tone]" aria-hidden="true"></span>{{ entry.label }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-(--brand-amber)" aria-hidden="true"></span>registado</span>
-                <span v-if="day.bounds" class="font-serif italic">{{ day.bounds.start }}–{{ day.bounds.end }} · limites do teu horário desta semana</span>
+                <span v-if="day.bounds" class="font-serif italic">{{ day.bounds.start }}–{{ day.bounds.end }} · limites do horário desta semana</span>
                 <Link v-if="day.totals.lessons > 0 || linkLabel" :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">{{ linkLabel ?? 'Abrir as aulas de hoje' }} <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
             </div>
         </template>

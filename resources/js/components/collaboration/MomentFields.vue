@@ -29,7 +29,7 @@ const endsAt = defineModel<string>('endsAt', { required: true });
                 <input id="request-moment-ends" v-model="endsAt" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-ends" />
             </div>
         </div>
-        <p class="text-xs text-muted-foreground">Quando a colaboração deve acontecer (por exemplo, a aula do elemento de avaliação). Quem recebe vê, só para si, se tem aula ou apoio nesse momento. O horário de quem recebe não é mostrado a quem envia o pedido.</p>
+        <p class="text-xs text-muted-foreground">Quando a colaboração deve acontecer (por exemplo, a aula do elemento de avaliação). Quem recebe vê, em privado, se tem aula ou apoio nesse momento. O horário de quem recebe não é mostrado a quem envia o pedido.</p>
         <InputError :message="error" />
     </fieldset>
 </template>
