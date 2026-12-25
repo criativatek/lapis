@@ -21,6 +21,7 @@ import {
     storedInstrumentDraft,
 } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
+import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
@@ -103,6 +104,14 @@ type InstrumentData = Omit<WireInstrumentData, 'items' | 'groups'> & {
     groups: GroupRow[];
 };
 
+// A question of an importable instrument. Its note is not in the page (it can be 10 000 characters,
+// times every question of every source): only whether it has one. The text is read on import, and
+// tied back to the question by its ulid — never by position.
+type ImportableItemRow = Omit<WireItemRow, 'ulid' | 'criterion_note'> & {
+    ulid: string;
+    has_criterion_note: boolean;
+};
+
 type ImportableInstrument = {
     ulid: string;
     title: string;
@@ -110,7 +119,7 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
-    items: WireItemRow[];
+    items: ImportableItemRow[];
 };
 
 const props = defineProps<{
@@ -498,6 +507,88 @@ const canSubmit = computed(
 const selectedImportUlid = ref<string | null>(null);
 // Why the import left the short form (or null) — shown next to the import box.
 const importNote = ref<string | null>(null);
+// The questions' notes arrive after the rest of the import (importImportedNotes).
+const importNotesStatus = ref<'loading' | 'failed' | null>(null);
+const importBoxNote = computed<string | null>(() => {
+    const notes =
+        importNotesStatus.value === 'loading'
+            ? 'A copiar os comentários das questões…'
+            : importNotesStatus.value === 'failed'
+              ? 'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.'
+              : null;
+
+    return [importNote.value, notes].filter((text): text is string => text !== null).join(' ') || null;
+});
+let importNotesController: AbortController | null = null;
+const IMPORT_NOTES_TIMEOUT_MS = 15_000;
+
+onBeforeUnmount(() => importNotesController?.abort());
+
+/**
+ * Reads the notes of the imported questions and puts each one in its own question, matched by the
+ * source question's ulid. A question the teacher has touched since the import — written in, or
+ * written in and cleared again on purpose — or removed is left alone: the teacher's last word wins,
+ * and an empty field is not proof that nobody touched it. A newer import abandons this one.
+ */
+async function importImportedNotes(sourceUlid: string, targets: Array<[string, ItemRow]>): Promise<void> {
+    importNotesController?.abort();
+    const request = new AbortController();
+    importNotesController = request;
+    importNotesStatus.value = 'loading';
+    // Saving waits for this read, so it must end: a server that never answers becomes a failure the
+    // import box reports, never a form that cannot be saved.
+    let timedOut = false;
+    const timer = setTimeout(() => {
+        timedOut = true;
+        request.abort();
+    }, IMPORT_NOTES_TIMEOUT_MS);
+
+    const touched = new Set<ItemRow>();
+    const stopWatching = targets.map(([, item]) =>
+        watch(
+            () => item.criterion_note,
+            () => touched.add(item),
+            { flush: 'sync' },
+        ),
+    );
+
+    try {
+        const reply = await fetch(sourceNotes.url({ class: props.schoolClass.ulid, instrument: sourceUlid }), {
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            credentials: 'same-origin',
+            signal: request.signal,
+        });
+
+        if (!reply.ok) {
+            throw new Error(String(reply.status));
+        }
+
+        const { notes } = (await reply.json()) as { notes: Record<string, string> };
+
+        stopWatching.forEach((stop) => stop());
+
+        if (importNotesController !== request || request.signal.aborted) {
+            return;
+        }
+
+        for (const [questionUlid, item] of targets) {
+            const note = notes[questionUlid];
+
+            if (note !== undefined && !touched.has(item) && form.items.includes(item)) {
+                item.criterion_note = note;
+            }
+        }
+
+        importNotesStatus.value = null;
+    } catch {
+        if (importNotesController === request && (timedOut || !request.signal.aborted)) {
+            importNotesStatus.value = 'failed';
+        }
+    } finally {
+        clearTimeout(timer);
+        stopWatching.forEach((stop) => stop());
+    }
+}
 
 function applyImportedTemplate(): void {
     const source = props.importableInstruments?.find(
@@ -515,10 +606,21 @@ function applyImportedTemplate(): void {
     // keep exactly one unnamed group rather than leaving orphans behind.
     form.groups = [{ label: '' }];
     form.items = source.items.map((item) => {
-        const uiItem = wireToUiItem(item);
+        const uiItem = wireToUiItem({ ...item, criterion_note: '' });
 
         return { ...uiItem, ulid: undefined, has_scores: undefined, group_index: 0 };
     });
+
+    // A previous import's notes must never land in this one.
+    importNotesController?.abort();
+    importNotesStatus.value = null;
+    const noteTargets = source.items
+        .map((item, index): [string, ItemRow] | null => (item.has_criterion_note ? [item.ulid, form.items[index]] : null))
+        .filter((target): target is [string, ItemRow] => target !== null);
+
+    if (noteTargets.length > 0) {
+        void importImportedNotes(source.ulid, noteTargets);
+    }
 
     // The domains ticked must be the domains the imported questions use (in
     // order of first appearance). `previousSelectedDomainIds` moves first so
@@ -963,7 +1065,15 @@ const codeProblems = computed(() => {
 });
 
 // What stops saving, whatever the intent.
-const saveBlockers = computed<string[]>(() => Array.from(codeProblems.value.values()));
+// While an import's question notes are still on their way, saving would send the questions without
+// them and the late reply would land in a page already gone: lost without a word. Saving waits, and
+// says why. A failed read does not block — the import box says the notes were not copied.
+const notesPendingReason = 'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.';
+
+const saveBlockers = computed<string[]>(() => [
+    ...codeProblems.value.values(),
+    ...(importNotesStatus.value === 'loading' ? [notesPendingReason] : []),
+]);
 
 const prepareBlockers = computed<string[]>(() => {
     const reasons: string[] = [];
@@ -1259,6 +1369,15 @@ function persistDraft(background = true): boolean {
         return false;
     }
 
+    // While the imported questions' notes are still being read, the form holds those questions
+    // without their notes, and a reload or leaving aborts the read: a draft taken now would bring
+    // them back without notes and without a word. The draft already stored stays as it was; the
+    // watch below writes the complete one as soon as the read ends, with the notes or with the
+    // failure the import box reports.
+    if (background && importNotesStatus.value === 'loading') {
+        return false;
+    }
+
     return saveInstrumentDraft(linkedClassUlid, buildDraft(), linkedOwner, { resume: draftResume, background });
 }
 
@@ -1278,6 +1397,13 @@ function setDraftResume(resume: boolean): void {
  * Fica como «só oferecer» até a visita arrancar mesmo (leave-started).
  */
 function stashDraft(): boolean {
+    // A draft taken now would hold the imported questions without their notes, and leaving aborts
+    // the read: the notes would be lost without a word. «Not saved» keeps the resolver's warning and
+    // the leave-without-saving guard in place instead.
+    if (importNotesStatus.value === 'loading') {
+        return false;
+    }
+
     linkDraft(false);
     const saved = persistDraft(false);
 
@@ -1499,7 +1625,7 @@ restoreDraft();
 // O rascunho ligado acompanha o que se escreve: um recarregamento acidental
 // não perde nada do que veio depois da recuperação.
 watch(
-    () => [currentSnapshot(), creationMode.value],
+    () => [currentSnapshot(), creationMode.value, importNotesStatus.value],
     () => {
         persistDraft();
     },
@@ -1675,6 +1801,11 @@ function syncWithServer(): void {
 }
 
 function submit(intent: 'save' | 'prepare'): void {
+    // The buttons are disabled meanwhile (saveBlockers); this covers Enter in a field.
+    if (importNotesStatus.value === 'loading') {
+        return;
+    }
+
     structureAttempted.value = true;
     form.submission_intent = intent;
     submitting = true;
@@ -1835,7 +1966,7 @@ function submit(intent: 'save' | 'prepare'): void {
                 v-if="importableInstruments && importableInstruments.length"
                 v-model="selectedImportUlid"
                 :instruments="importableInstruments"
-                :note="importNote"
+                :note="importBoxNote"
                 @import="applyImportedTemplate"
             />
 
@@ -2063,7 +2194,7 @@ function submit(intent: 'save' | 'prepare'): void {
             v-if="creationMode === 'detailed' && importableInstruments && importableInstruments.length"
             v-model="selectedImportUlid"
             :instruments="importableInstruments"
-            :note="importNote"
+            :note="importBoxNote"
             @import="applyImportedTemplate"
         />
 

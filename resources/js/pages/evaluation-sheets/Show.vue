@@ -4,7 +4,6 @@ import { Download, ListChecks, PackageOpen, Printer, Table2 } from '@lucide/vue'
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
-import EmptyState from '@/components/EmptyState.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
 import EvaluationSheetDomainDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDomainDecisionDialog.vue';
 import EvaluationSheetReadinessPanel from '@/components/evaluation-sheets/EvaluationSheetReadinessPanel.vue';
@@ -13,6 +12,7 @@ import EvaluationSheetViewControls from '@/components/evaluation-sheets/Evaluati
 import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotice.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -1046,10 +1046,12 @@ function submitSave(): void {
                 :return-label="`Voltar à pauta de ${schoolClass.label}`"
             />
 
-            <EmptyState
+            <ClassReadingEmptyState
                 v-else-if="sheet === null || sheet.students.length === 0"
-                title="Sem alunos ou sem resultados neste período."
+                :class-ulid="schoolClass.ulid"
+                :has-periods="periods.length > 0"
                 :icon="Table2"
+                secondary
             />
 
             <!-- O que se encolhe para caber numa página é SÓ a grelha (e a

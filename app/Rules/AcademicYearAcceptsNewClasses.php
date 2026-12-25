@@ -24,6 +24,11 @@ use Illuminate\Contracts\Validation\ValidationRule;
  *    e têm de continuar a fazê-lo, porque estão a repor história, não a abrir
  *    trabalho novo.
  *
+ * A MESMA regra vale para os perfis de avaliação e as sequências de aulas de
+ * «Preparar o ano letivo» (`profilesRefusalFor()` e `sequencesRefusalFor()`):
+ * num ano fechado, essa página não cria nada. Só ela: o restauro e a importação
+ * continuam a não passar por aqui.
+ *
  * Não verifica a organização: isso é da `BelongsToCurrentOrganization`, que corre
  * antes na mesma lista. Um id de outra organização não é encontrado aqui (o
  * global scope aplica-se) e a regra cala-se, para não repetir o erro.
@@ -52,6 +57,32 @@ class AcademicYearAcceptsNewClasses implements ValidationRule
         }
 
         return __('O ano letivo :label já está :status e não recebe turmas novas. Escolha o ano letivo ativo (ou um em rascunho) para criar a turma.', [
+            'label' => $year->label,
+            'status' => mb_strtolower($year->status->label()),
+        ]);
+    }
+
+    /** A recusa dos perfis de avaliação em «Preparar o ano letivo», ou null num ano aberto. */
+    public static function profilesRefusalFor(AcademicYear $year): ?string
+    {
+        if ($year->isEditable()) {
+            return null;
+        }
+
+        return __('O ano letivo :label já está :status e não recebe perfis de avaliação novos. Escolha o ano letivo ativo (ou um em rascunho) para preparar os perfis.', [
+            'label' => $year->label,
+            'status' => mb_strtolower($year->status->label()),
+        ]);
+    }
+
+    /** A recusa das sequências de aulas em «Preparar o ano letivo», ou null num ano aberto. */
+    public static function sequencesRefusalFor(AcademicYear $year): ?string
+    {
+        if ($year->isEditable()) {
+            return null;
+        }
+
+        return __('O ano letivo :label já está :status e não recebe sequências de aulas novas. Escolha o ano letivo ativo (ou um em rascunho) para preparar as sequências.', [
             'label' => $year->label,
             'status' => mb_strtolower($year->status->label()),
         ]);

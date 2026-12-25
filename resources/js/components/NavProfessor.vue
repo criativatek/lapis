@@ -21,6 +21,10 @@ const props = defineProps<{
      * com os pedidos de colaboração que esperam uma ação de quem lê (E14). Nunca conteúdo.
      */
     badges?: Record<string, number>;
+    /** Grupo que se visita de vez em quando (configuração): cabeçalho discreto (D3). */
+    setup?: boolean;
+    /** Fio por cima do grupo; `strong` marca a passagem do trabalho diário para a configuração. */
+    divider?: 'soft' | 'strong';
 }>();
 
 function badge(item: SharedNavItem): number {
@@ -93,9 +97,9 @@ function hint(item: SharedNavItem): string {
 /**
  * The quiet mark on a destination the teacher returns to all day.
  *
- * PRIORITY IS NOT SELECTION. It is a thin blue bar on the leading edge and a
- * faint tint — structure first, colour second — so the entry is found at a
- * glance without looking like the page being read. The active state keeps its
+ * PRIORITY IS NOT SELECTION. It is a thin blue bar on the leading edge, a
+ * tint, a heavier label and a blue icon (D3: more emphasis for «Aulas») — so
+ * the entry is found at a glance without looking like the page being read. The active state keeps its
  * full fill, weight and amber text, and turns the bar amber too, so being there
  * always reads stronger than being important. The bar is a pseudo-element on
  * the button itself, so it survives the collapsed icon-only sidebar and the
@@ -103,7 +107,7 @@ function hint(item: SharedNavItem): string {
  * darker blue falls under 3:1 (WCAG 1.4.11).
  */
 const priorityClasses =
-    'relative bg-sidebar-accent/40 text-sidebar-accent-foreground before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-blue-400 data-[active=true]:bg-sidebar-accent data-[active=true]:before:bg-sidebar-primary';
+    'relative bg-sidebar-accent/60 font-semibold text-sidebar-accent-foreground data-[active=false]:[&>svg]:text-blue-300 before:pointer-events-none before:absolute before:inset-y-1.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-blue-400 data-[active=true]:bg-sidebar-accent data-[active=true]:before:bg-sidebar-primary';
 </script>
 
 <template>
@@ -112,16 +116,31 @@ const priorityClasses =
          and quieter — a heading is a signpost and must not compete with the
          links under it. Nothing was removed to buy the room (§32, §33).
 
+         D3 (DT-10): sentence case instead of UPPERCASE (less noise); a
+         hairline groups the entries; the setup groups drop the brand colour
+         and sit under a stronger rule, apart from the daily work.
+
          THE HEADING CARRIES THE BRAND, NOT THE EMPHASIS. `--brand-amber` is
          the pencil body in the mark and the sidebar's ring and primary; reusing
          it here threads the identity down the panel for free. It is held at 80%
          so the signpost stays quieter than the links it labels — 6.5:1 on the
          navy panel, above AA and in fact clearer than the 4.1:1 grey it
          replaces. Size, weight and spacing are untouched. -->
-    <SidebarGroup class="px-2 py-0">
+    <SidebarGroup
+        class="px-2 py-0"
+        :class="{
+            'border-t border-sidebar-border': divider === 'soft',
+            'mt-1 border-t-2 border-sidebar-foreground/30 pt-1':
+                divider === 'strong',
+        }"
+        :data-zone="setup ? 'setup' : 'daily'"
+    >
         <SidebarGroupLabel
             v-if="section.label"
-            class="h-6 text-[11px] font-medium tracking-wide text-(--brand-amber)/80 uppercase"
+            class="h-6 text-xs font-medium"
+            :class="
+                setup ? 'text-sidebar-foreground/70' : 'text-(--brand-amber)/80'
+            "
         >
             {{ section.label }}
         </SidebarGroupLabel>

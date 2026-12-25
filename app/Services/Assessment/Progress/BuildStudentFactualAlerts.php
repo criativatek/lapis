@@ -13,6 +13,7 @@ use App\Models\SelfAssessmentStatus;
 use App\Services\Progress\Ai\FollowupContext;
 use App\Support\Privacy\DomainLabels;
 use App\Support\Privacy\MeasureDisclosure;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -65,9 +66,9 @@ class BuildStudentFactualAlerts
      * @param  array<string, mixed>  $progress  the payload BuildStudentProgress::for() already built
      * @return list<array{key: string, sentence: string, count: int}>
      */
-    public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period): array
+    public function for(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, bool $forDocument = false): array
     {
-        return $this->compose($class, $enrollment, $progress, $period, null);
+        return $this->compose($class, $enrollment, $progress, $period, null, $forDocument);
     }
 
     /**
@@ -111,12 +112,13 @@ class BuildStudentFactualAlerts
      * @param  array<string, mixed>  $progress
      * @return list<array{key: string, sentence: string, count: int}>
      */
-    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels): array
+    private function compose(SchoolClass $class, Enrollment $enrollment, array $progress, ?AcademicPeriod $period, ?DomainLabels $domainLabels, bool $forDocument = false): array
     {
         $forAi = $domainLabels !== null;
         $allRecords = EvidenceRecord::query()
             ->where('class_id', $class->getKey())
             ->where('enrollment_id', $enrollment->getKey())
+            ->when($forDocument, fn (Builder $query) => BuildStudentProgress::onlyPrintableRecords($query))
             ->get();
 
         if ($forAi) {
@@ -132,12 +134,15 @@ class BuildStudentFactualAlerts
 
         $periodPhrase = $period === null ? 'no ano letivo até à data' : 'no '.$period->label;
 
+        // Um domínio cujo registo ficou fora do papel não pode ser dado como «sem registo».
+        $withheldDomains = $forDocument ? $this->domainsWithWithheldRecords($class, $enrollment) : [];
+
         return array_values(array_filter([
             $this->unresolvedHomework($periodRecords, $periodPhrase),
             $this->disciplinaryIncidents($periodRecords, $periodPhrase),
             $this->difficultyRecords($periodRecords, $periodPhrase),
             $this->interventionsNeedingReview($progress),
-            $this->domainsWithNoEvidence($allRecords, $progress, $domainLabels),
+            $this->domainsWithNoEvidence($allRecords, $progress, $domainLabels, $withheldDomains),
             $this->selfAssessmentAwaitingReview($enrollment, $period),
         ]));
     }
@@ -244,6 +249,24 @@ class BuildStudentFactualAlerts
     }
 
     /**
+     * Os domínios das atividades que o professor excluiu dos relatórios, para este aluno.
+     *
+     * @return list<int>
+     */
+    private function domainsWithWithheldRecords(SchoolClass $class, Enrollment $enrollment): array
+    {
+        return array_values(EvidenceRecord::query()
+            ->where('class_id', $class->getKey())
+            ->where('enrollment_id', $enrollment->getKey())
+            ->where('kind', EvidenceKind::Activity->value)
+            ->where('activity_include_in_report', false)
+            ->whereNotNull('domain_id')
+            ->pluck('domain_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all());
+    }
+
+    /**
      * A domain this student has SOME evidence in, and other domains that have
      * NONE at all — the informative case. A student with no records at all
      * already shows that plainly elsewhere on the page, so this stays silent
@@ -261,9 +284,10 @@ class BuildStudentFactualAlerts
      *
      * @param  Collection<int, EvidenceRecord>  $allRecords
      * @param  array<string, mixed>  $progress
+     * @param  list<int>  $withheldDomains  domains left unnamed: they have a record, only not one for this document
      * @return array{key: string, sentence: string, count: int}|null
      */
-    protected function domainsWithNoEvidence(Collection $allRecords, array $progress, ?DomainLabels $domainLabels = null): ?array
+    protected function domainsWithNoEvidence(Collection $allRecords, array $progress, ?DomainLabels $domainLabels = null, array $withheldDomains = []): ?array
     {
         if ($allRecords->isEmpty()) {
             return null;
@@ -278,6 +302,15 @@ class BuildStudentFactualAlerts
         ));
 
         if ($missing === [] || count($missing) === count($domains)) {
+            return null;
+        }
+
+        $missing = array_values(array_filter(
+            $missing,
+            fn (array $row): bool => ! in_array((int) $row['domain_id'], $withheldDomains, strict: true),
+        ));
+
+        if ($missing === []) {
             return null;
         }
 

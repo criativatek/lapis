@@ -25,6 +25,127 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.4] — 2026-12-25
+
+> **Lote das três frentes estratégicas: leveza, primeiro contacto e anos letivos (#449, #450, #451, #453, #454, #455,
+> #457, #458).** Medidas aprovadas pelo responsável, cada uma com revisão independente. Sem migrações. Integrado na
+> main; não publicado.
+
+### Adicionado
+- **«Agora nesta turma»** no topo da ficha da turma: aulas de hoje (com o turno), elementos em correção, aulas
+  anteriores sem sumário e classificações pendentes, com uma só ação principal e sem nomes de alunos; não aparece
+  numa turma de outro ano letivo (#457).
+
+### Alterado
+- **Estados vazios com causa e passo seguinte** em Resultados, Quadro-síntese, Classificações e Pauta (#454).
+- **Disciplina pré-preenchida** ao criar o perfil a partir de uma turma, visível e editável, validada no servidor
+  (#453).
+- **Menu:** «Aulas» com destaque e grupos separados, sem mudar entradas, nomes, ordem nem destinos (#455).
+- **Aulas na 3.ª pessoa** na lista das aulas (#449).
+- **Contraste AA** do tom «lápis» no tema claro (#450).
+
+### Corrigido
+- **«Preparar o ano letivo»** num ano encerrado ou arquivado deixa de criar perfis e sequências, como já acontecia
+  com as turmas; o ecrã explica porquê (#451).
+- **Organização ao entrar:** com duas pertenças no mesmo segundo, a escolha passa a ser determinística (a mais antiga,
+  desempatada pela ordem de criação); fim de três testes intermitentes da CI (#458).
+
+## [0.334.3] — 2026-12-25
+
+> **Só infraestrutura de CI: a bateria completa passa a correr em quatro máquinas em paralelo (#452).** Sem
+> alterações à aplicação nem migrações.
+
+### Alterado
+- O PHPUnit completo em MySQL passa a dividir-se em quatro fatias determinísticas, equilibradas por tempos medidos,
+  cada uma com o seu MySQL; o job `ci` passa a agregar as fatias e só fica verde quando todas passam.
+- Prova de cobertura em cada execução: a lista completa do `phpunit.xml` é comparada com os testes executados, e a
+  CI falha se faltar, repetir ou aparecer um teste desconhecido. No ensaio: 13 053 testes, sem faltas nem repetições.
+- Cache do Composer e do npm. A bateria completa passou de 41 min 25 s para 17 min 26 s no mesmo código.
+- `CI_OTIMIZACAO=off` volta a uma só máquina.
+
+## [0.334.2] — 2026-12-25
+
+> **Ensino Superior: importação de listas sem ciclos de conflito e com privacidade das UC só observadas (#446).** Sem
+> migrações. Integrada na main; não publicada. **A disponibilizar em produção juntamente com a 0.333.9 (#398)**, por
+> decisão do responsável.
+
+### Corrigido
+- Duas linhas da lista que apontam para a mesma ficha deixam de provocar um conflito repetido com uma mensagem falsa:
+  só uma pode usar a ficha e a outra escolhe entre «é o mesmo estudante da linha N» e «é outra pessoa: criar ficha
+  nova», sem nada pré-selecionado; a ficha nova é criada uma só vez.
+- Um número partilhado por várias fichas é assinalado na linha.
+
+### Privacidade
+- As fichas das UC em que o docente é apenas observador deixam de entrar na associação automática e nos avisos com
+  nome: a linha diz só «Existe outra ficha com o número N.». Nesse caso, criar uma ficha nova exige escolha explícita.
+
+## [0.334.1] — 2026-12-24
+
+> **Integra na main a versão corretiva 0.334.0 (#447).** Sem migrações. A main passa a conter as versões 0.333.1 a
+> 0.333.9, ainda por publicar, e a correção que a 0.334.0 levou à produção a partir da 0.333.0.
+
+### Corrigido
+- O mesmo que a 0.334.0: a ficha e a síntese impressas do aluno respeitam «Disponível para relatórios» e as
+  atividades marcadas com «Não», e o texto de ajuda explica o que faz desligar a opção.
+
+## [0.334.0] — 2026-12-24
+
+> **Versão corretiva de privacidade, publicada a partir da 0.333.0 só com esta correção (#447).** A ficha e a síntese
+> impressas do aluno passam a respeitar a escolha do professor de deixar medidas e atividades fora dos relatórios.
+> Sem migrações. As versões 0.333.1 a 0.333.8 da main não estão incluídas.
+
+### Corrigido
+- «Imprimir ficha» e «Imprimir síntese» deixam de incluir as medidas com «Disponível para relatórios» desligado e as
+  atividades marcadas com «Não», nas secções, contagens, alertas, leitura analítica e narrativa. O ecrã do professor
+  continua a mostrar tudo.
+- Quando todas as medidas de um aluno ficam de fora, a ficha impressa deixa de afirmar que não existem intervenções;
+  um domínio cujo único registo foi excluído deixa de ser dado como «sem registo».
+
+### Alterado
+- Junto de «Disponível para relatórios», um texto de ajuda: «Desligada, a medida não sai nos relatórios nem na ficha
+  impressa do aluno. Continua visível para si no ecrã e nos documentos de trabalho da avaliação.»
+
+## [0.333.9] — 2026-12-24
+
+> **Ensino Superior: confirmação coletiva das associações inequívocas na importação de listas (#398).** Sem migrações.
+> Integrada na main; não publicada em produção.
+
+### Adicionado
+- Na importação da lista de estudantes de uma UC, as linhas com **uma única** ficha da instituição com o mesmo número
+  e o mesmo nome podem ser confirmadas de uma só vez, sempre com pré-visualização e confirmação explícita. Os casos
+  ambíguos (número partilhado por duas fichas, nome diferente) continuam a ser decididos linha a linha.
+
+### Corrigido
+- Se a lista mudar entre a pré-visualização e a confirmação, a operação é interrompida sem gravações parciais e a
+  docente vê: «A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes
+  de confirmar a importação.» As escolhas sobre linhas que mudaram são retiradas e pedidas de novo, com a indicação das
+  linhas, e o ecrã fica coerente mesmo quando a releitura falha.
+- Durante a pré-visualização e a confirmação, a lista e os controlos ficam bloqueados.
+
+## [0.333.8] — 2026-12-24
+
+> **Só infraestrutura de CI: o grupo «serial» da bateria rápida volta a correr (#444).** Sem alterações à aplicação
+> nem migrações.
+
+### Corrigido
+- No job `ci-rapida` (rascunhos), os testes do grupo `serial` passam a correr diretamente com o PHPUnit. Sem
+  `--parallel`, o `artisan test` passava dois `--configuration` e o PHPUnit recusava-os («cannot be used more than
+  once», exit 1), o que fazia falhar o passo mesmo com os testes verdes. Quando a seleção não tem testes desse grupo,
+  o passo é omitido. Ensaio com testes do grupo: 8 testes, 16 asserções, verdes; bateria completa verde sobre
+  825daef8.
+
+## [0.333.7] — 2026-12-24
+
+> **Grelhas: a página de criar um elemento deixa de carregar as notas de todas as fontes de importação (#436).** Sem
+> migrações.
+
+### Alterado
+- Cada questão das fontes leva só a indicação de que tem nota. O texto lê-se a pedido ao importar, com a autorização
+  da página de criar; uma fonte fora de âmbito dá 404 uniforme. Antes, 10 fontes de 20 questões podiam pesar cerca
+  de 422 KB, e o peso crescia com o histórico do professor.
+- Recarregar ou sair da página enquanto as notas importadas estão a ser lidas já não guarda um rascunho sem
+  elas: fica o rascunho anterior, e o novo grava-se quando a leitura termina (com o aviso, se a leitura falhar).
+
 ## [0.333.6] — 2026-12-24
 
 > **Rascunho do elemento de avaliação: sem substituições silenciosas e aviso antes de mudar de organização (#442).**
