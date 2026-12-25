@@ -208,7 +208,7 @@ class CorrectionWorkflowTest extends TestCase
 
             $response->assertSessionHasErrors('status');
             $this->assertStringContainsString(
-                'Ainda existe 1 classificação por registar',
+                'Ainda existe 1 aluno com questões obrigatórias por corrigir',
                 session('errors')->getBag('default')->first('status'),
             );
             $this->assertSame(InstrumentStatus::InCorrection, $instrument->fresh()->status);

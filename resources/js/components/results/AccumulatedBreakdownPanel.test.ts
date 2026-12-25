@@ -206,6 +206,55 @@ describe('AccumulatedBreakdownPanel', () => {
         expect(text).toContain('42,21 %');
     });
 
+    it('com bónus além da margem, mostra o ajuste do bónus no elemento para a conta fechar', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: true,
+                json: async () => ({
+                    ...breakdown,
+                    bonus_adjustments: [
+                        {
+                            instrument_id: 9,
+                            instrument_title: 'Ficha com bónus',
+                            instrument_status_label: 'Em correção',
+                            applied_on: '2027-05-10',
+                            period_id: 2,
+                            period_label: '2.º Semestre',
+                            awarded: '2.0000',
+                            applied: '0.0000',
+                            status: 'applied',
+                            deductions: '0.0000',
+                            floored_at_zero: false,
+                            contribution: '-1.219512',
+                            weighted_points_adjustment: '-2.0000',
+                        },
+                    ],
+                }),
+            })),
+        );
+        const wrapper = open();
+        await flushPromises();
+
+        await wrapper.findAll('button').find((button) => button.text().includes('elementos considerados'))!.trigger('click');
+
+        const row = wrapper.get('[data-testid="bonus-adjustment-row"]');
+        expect(row.text()).toContain('Ajuste do bónus');
+        expect(row.text()).toContain('Ficha com bónus');
+        expect(row.text()).toContain('Bónus atribuído: 2 · Aplicado: 0');
+        expect(wrapper.text()).toContain('o ajuste do bónus é o que essa regra tira ou repõe');
+    });
+
+    it('sem bónus não há linha de ajuste nem nota sobre o bónus', async () => {
+        const wrapper = open();
+        await flushPromises();
+
+        await wrapper.findAll('button').find((button) => button.text().includes('elementos considerados'))!.trigger('click');
+
+        expect(wrapper.find('[data-testid="bonus-adjustment-row"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('ajuste do bónus');
+    });
+
     it('não pede nada enquanto ninguém abre uma célula', () => {
         const wrapper = mount(AccumulatedBreakdownPanel, {
             props: { url: null, studentName: '', hasDeclaredPeriodWeights: false },
