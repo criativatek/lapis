@@ -20,7 +20,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI progressiva (docs/ci-progressiva.md). As verificações obrigatórias são os
-# jobs `ci` e `static`. Só ficam verdes quando:
+# jobs `ci` e `static`. A bateria PHPUnit corre repartida pelo job `ci-fatia`
+# (matriz); o job `ci` agrega-as e só passa se todas passarem e a soma dos testes
+# executados for igual à lista completa. Só ficam verdes quando:
 #   - a bateria completa correu nesta execução; ou
 #   - o modo é «docs» (só modificações de docs/**/*.md, guarda ligada); ou
 #   - só na main: o mesmo código, nas mesmas condições, já passou a bateria
@@ -39,6 +41,8 @@ jobs:
     outputs:
       mode: ${{ steps.classify.outputs.mode }}
       code_hash: ${{ steps.classify.outputs.code_hash }}
+      shards: ${{ steps.classify.outputs.shards }}
+      shard_total: ${{ steps.classify.outputs.shard_total }}
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -122,6 +126,16 @@ jobs:
           ENV_HASH: ${{ steps.env.outputs.env_hash }}
         run: python3 .github/scripts/ci_equivalence.py static "$CODE_HASH" "$ENV_HASH" "$(git rev-parse HEAD^1)"
 
+      - name: Cache do Composer e do npm
+        if: env.MODE != 'docs' && steps.equivalence.outputs.equivalent != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/composer
+            ~/.npm
+          key: deps-${{ runner.os }}-${{ hashFiles('composer.lock', 'package-lock.json') }}
+          restore-keys: deps-${{ runner.os }}-
+
       - name: Setup Application (sem base de dados)
         if: env.MODE != 'docs' && steps.equivalence.outputs.equivalent != 'true'
         run: |
@@ -148,10 +162,18 @@ jobs:
           path: validado.txt
           retention-days: 7
 
-  ci:
+  # A bateria PHPUnit completa, repartida por fatias (.github/scripts/ci_shard.py).
+  # NÃO é a verificação obrigatória: essa é o job `ci`, mais abaixo.
+  ci-fatia:
     needs: classify
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (needs.classify.result != 'success' || needs.classify.outputs.mode == 'full') }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Com CI_OTIMIZACAO=off (ou sem classify) há uma só fatia, que corre a
+        # bateria inteira como antes.
+        fatia: ${{ fromJSON(needs.classify.result == 'success' && needs.classify.outputs.shards || '[1]') }}
     permissions:
       contents: read
       actions: read
@@ -189,6 +211,111 @@ jobs:
       VOUCHER_MYSQL_SCRATCH: '1'
       RECTIFICATION_MYSQL_SCRATCH: '1'
       CALENDAR_RECONCILE_MYSQL_SCRATCH: '1'
+      FATIA: ${{ matrix.fatia }}
+      FATIAS: ${{ needs.classify.result == 'success' && needs.classify.outputs.shard_total || '1' }}
+      # Só se confia nas saídas de um classify que terminou com sucesso.
+      CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+
+      - name: Setup Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Condições de execução
+        id: env
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+        run: bash .github/scripts/ci_env_fingerprint.sh ci "$MYSQL_CONTAINER"
+
+      - name: Equivalência com uma bateria já validada (só main)
+        id: equivalence
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ENV_HASH: ${{ steps.env.outputs.env_hash }}
+        run: python3 .github/scripts/ci_equivalence.py ci "$CODE_HASH" "$ENV_HASH" "$(git rev-parse HEAD^1)"
+
+      - name: Escolher os testes da fatia
+        run: python3 .github/scripts/ci_shard.py plano "$FATIA" "$FATIAS"
+
+      - name: Cache do Composer e do npm
+        if: steps.equivalence.outputs.equivalent != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/composer
+            ~/.npm
+          key: deps-${{ runner.os }}-${{ hashFiles('composer.lock', 'package-lock.json') }}
+          restore-keys: deps-${{ runner.os }}-
+
+      - name: Setup Application
+        if: steps.equivalence.outputs.equivalent != 'true'
+        run: composer setup
+
+      - name: Run Tests
+        # PHPUnit em 4 processos (paratest; cada processo tem a sua base
+        # lapis_testing_test_N) sobre os ficheiros da fatia. O grupo «serial» —
+        # as classes que escrevem na raiz do repositório — corre inteiro, em
+        # sequência, só na fatia 1. Os estáticos e o Vitest correm no «static».
+        if: steps.equivalence.outputs.equivalent != 'true'
+        run: |
+          if [ "$FATIAS" = "1" ]; then
+            composer test:parallel
+            exit
+          fi
+          php artisan config:clear --ansi
+          # A lista completa vem do phpunit.xml, não da divisão: é contra ela
+          # que o job `ci` confirma a cobertura.
+          vendor/bin/phpunit --list-tests-xml fatia-resultado/completa.xml
+          # O `artisan test` passa o seu --configuration=phpunit.xml antes do
+          # nosso; o ParaTest usa o último.
+          php artisan test --parallel --processes=4 --configuration=phpunit.fatia.xml --exclude-group=serial --log-junit fatia-resultado/paralelo.xml
+          if [ "$FATIA" = "1" ]; then
+            php artisan test --group=serial --log-junit fatia-resultado/serie.xml
+          fi
+
+      - name: Assert migrations roll back cleanly
+        # §30 requires migrations to be reversible or the limitation documented.
+        if: matrix.fatia == 1 && steps.equivalence.outputs.equivalent != 'true'
+        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
+
+      - name: Anotar o resultado da fatia
+        env:
+          EQUIVALENT: ${{ steps.equivalence.outputs.equivalent == 'true' }}
+          ENV_HASH: ${{ steps.env.outputs.env_hash }}
+        run: |
+          python3 -c 'import json,os; p="fatia-resultado/fatia.json"; d=json.load(open(p)); d["equivalente"]=os.environ["EQUIVALENT"]=="true"; d["env_hash"]=os.environ["ENV_HASH"]; json.dump(d,open(p,"w"))'
+
+      - name: Publicar o resultado da fatia
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-fatia-${{ matrix.fatia }}
+          path: fatia-resultado/
+          retention-days: 7
+          overwrite: true
+
+  # A verificação obrigatória `ci`. Corre SEMPRE (always): um job saltado, por
+  # exemplo numa execução cancelada, contaria como sucesso.
+  ci:
+    needs: [classify, ci-fatia]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    env:
+      FATIAS: ${{ needs.classify.result == 'success' && needs.classify.outputs.shard_total || '1' }}
       # Só se confia nas saídas de um classify que terminou com sucesso.
       MODE: ${{ needs.classify.result == 'success' && needs.classify.outputs.mode || 'full' }}
       CODE_HASH: ${{ needs.classify.result == 'success' && needs.classify.outputs.code_hash || '' }}
@@ -215,70 +342,44 @@ jobs:
         if: env.MODE == 'docs'
         run: echo "Só docs/**/*.md modificados (ver o job classify) — suíte PHPUnit dispensada." | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Checkout code
+      - name: Todas as fatias passaram
         if: env.MODE == 'full'
+        env:
+          RESULT: ${{ needs.ci-fatia.result }}
+        run: |
+          if [ "$RESULT" != "success" ]; then
+            echo "::error::a bateria não passou: ci-fatia terminou com «$RESULT»"
+            exit 1
+          fi
+
+      - name: Checkout code
+        if: env.MODE == 'full' && env.FATIAS != '1'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2
 
-      - name: Setup PHP
-        if: env.MODE == 'full'
-        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
+      - name: Descarregar os resultados das fatias
+        if: env.MODE == 'full' && env.FATIAS != '1'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          php-version: '8.4'
-          tools: composer:v2
-          coverage: none
+          pattern: ci-fatia-*
+          path: fatias
 
-      - name: Setup Node
-        if: env.MODE == 'full'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '22'
-
-      - name: Condições de execução
-        id: env
-        if: env.MODE == 'full'
-        env:
-          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
-        run: bash .github/scripts/ci_env_fingerprint.sh ci "$MYSQL_CONTAINER"
-
-      - name: Equivalência com uma bateria já validada (só main)
-        id: equivalence
-        if: env.MODE == 'full' && github.event_name == 'push' && github.ref == 'refs/heads/main' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          ENV_HASH: ${{ steps.env.outputs.env_hash }}
-        run: python3 .github/scripts/ci_equivalence.py ci "$CODE_HASH" "$ENV_HASH" "$(git rev-parse HEAD^1)"
-
-      - name: Setup Application
-        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
-        run: composer setup
-
-      - name: Run Tests
-        # PHPUnit em 4 processos (paratest; cada processo tem a sua base
-        # lapis_testing_test_N), seguido do grupo «serial» — as classes que
-        # escrevem na raiz do repositório — em sequência. Os ensaios emparelhados
-        # deram os mesmos testcases, com os mesmos resultados, que a execução
-        # sequencial. Os estáticos e o Vitest correm no job «static», em paralelo.
-        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
-        run: composer test:parallel
-
-      - name: Assert migrations roll back cleanly
-        # §30 requires migrations to be reversible or the limitation documented.
-        if: env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true'
-        run: php artisan migrate:fresh --force && php artisan migrate:rollback --force
+      - name: Confirmar que todos os testes correram
+        id: coverage
+        if: env.MODE == 'full' && env.FATIAS != '1'
+        run: python3 .github/scripts/ci_shard.py verificar fatias "$FATIAS"
 
       - name: Registar a bateria validada
         id: record
-        if: success() && env.MODE == 'full' && steps.equivalence.outputs.equivalent != 'true' && env.CI_OTIMIZACAO != 'off' && env.CODE_HASH != '' && steps.env.outputs.env_hash != ''
+        if: success() && env.MODE == 'full' && env.CI_OTIMIZACAO != 'off' && env.CODE_HASH != '' && steps.coverage.outputs.env_hash != ''
         run: printf '%s\n' "$GITHUB_SHA" > validado.txt
 
       - name: Publicar o registo da bateria validada
         if: success() && steps.record.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: validado-ci-${{ env.CODE_HASH }}-${{ steps.env.outputs.env_hash }}
+          name: validado-ci-${{ env.CODE_HASH }}-${{ steps.coverage.outputs.env_hash }}
           path: validado.txt
           retention-days: 7
 
