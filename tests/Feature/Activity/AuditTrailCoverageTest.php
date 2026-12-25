@@ -239,7 +239,7 @@ class AuditTrailCoverageTest extends TestCase
                 'instrument_item_id' => $item->id,
                 'result_state' => 'assessed',
                 'lock_version' => 0,
-                'points_earned' => 80,
+                'points_earned' => 71.6183,
             ]],
         ])->assertRedirect();
 
@@ -257,7 +257,7 @@ class AuditTrailCoverageTest extends TestCase
                 'instrument_item_id' => $item->id,
                 'result_state' => 'assessed',
                 'lock_version' => 1,
-                'points_earned' => 90,
+                'points_earned' => 93.2749,
             ]],
         ])->assertRedirect();
 
@@ -267,12 +267,13 @@ class AuditTrailCoverageTest extends TestCase
             $this->assertSame(0, $events->last()->properties['created']);
             $this->assertSame(1, $events->last()->properties['updated']);
 
-            // Never a student's name or an actual grade value in the trail.
+            // Never a student's name or an actual grade value in the trail. The
+            // grades above are decimals no id or counter can spell by chance.
             foreach ($events as $event) {
                 $payload = json_encode($event->properties);
                 $this->assertStringNotContainsString('Aluno da Grelha', (string) $payload);
-                $this->assertStringNotContainsString('80', (string) $payload);
-                $this->assertStringNotContainsString('90', (string) $payload);
+                $this->assertStringNotContainsString('71.6', (string) $payload);
+                $this->assertStringNotContainsString('93.2', (string) $payload);
             }
         });
     }

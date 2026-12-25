@@ -192,7 +192,7 @@ class InstrumentProfileRequirementTest extends TestCase
         $this->createPage()->assertInertia(fn (Assert $page) => $page
             ->where('profileRequirement.state', 'none')
             ->where('profileRequirement.can_manage_profiles', true)
-            ->where('profileRequirement.create_profile_url', '/assessment-profiles/create')
+            ->where('profileRequirement.create_profile_url', "/assessment-profiles/create?class={$this->class->ulid}")
             ->where('profileRequirement.who_can_manage', null));
     }
 

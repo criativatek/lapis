@@ -25,6 +25,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.4] — 2026-12-25
+
+> **Lote das três frentes estratégicas: leveza, primeiro contacto e anos letivos (#449, #450, #451, #453, #454, #455,
+> #457, #458).** Medidas aprovadas pelo responsável, cada uma com revisão independente. Sem migrações. Integrado na
+> main; não publicado.
+
+### Adicionado
+- **«Agora nesta turma»** no topo da ficha da turma: aulas de hoje (com o turno), elementos em correção, aulas
+  anteriores sem sumário e classificações pendentes, com uma só ação principal e sem nomes de alunos; não aparece
+  numa turma de outro ano letivo (#457).
+
+### Alterado
+- **Estados vazios com causa e passo seguinte** em Resultados, Quadro-síntese, Classificações e Pauta (#454).
+- **Disciplina pré-preenchida** ao criar o perfil a partir de uma turma, visível e editável, validada no servidor
+  (#453).
+- **Menu:** «Aulas» com destaque e grupos separados, sem mudar entradas, nomes, ordem nem destinos (#455).
+- **Aulas na 3.ª pessoa** na lista das aulas (#449).
+- **Contraste AA** do tom «lápis» no tema claro (#450).
+
+### Corrigido
+- **«Preparar o ano letivo»** num ano encerrado ou arquivado deixa de criar perfis e sequências, como já acontecia
+  com as turmas; o ecrã explica porquê (#451).
+- **Organização ao entrar:** com duas pertenças no mesmo segundo, a escolha passa a ser determinística (a mais antiga,
+  desempatada pela ordem de criação); fim de três testes intermitentes da CI (#458).
+
 ## [0.334.3] — 2026-12-25
 
 > **Só infraestrutura de CI: a bateria completa passa a correr em quatro máquinas em paralelo (#452).** Sem
