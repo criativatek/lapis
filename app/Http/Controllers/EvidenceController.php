@@ -721,15 +721,6 @@ class EvidenceController extends Controller
     }
 
     /**
-     * Passo A (chave `lapis.records_phase_one_enabled` desligada): nenhuma escrita INTRODUZ um valor
-     * da Fase 1 que o registo ainda não tenha — um tipo novo, o TPC «não aplicável», uma frase
-     * rápida, um material ou uma advertência aplicada ao registar. Um registo que já os tem
-     * corrige-se sem os perder. Assim, nenhum registo fica com um valor que o código anterior à
-     * Fase 1 não sabe ler, e reverter o código continua seguro (plano do esquema 57, correção 2).
-     *
-     * @param  array<string, mixed>  $validated
-     */
-    /**
      * Passo A: a aula de origem (`lesson_id`) também é da Fase 1 — com a chave desligada não se
      * grava num registo novo nem muda num registo corrigido. Ignora-se em vez de recusar: o ecrã
      * envia-a sempre que se chega a partir de uma aula, e o registo em si continua válido.
@@ -746,6 +737,15 @@ class EvidenceController extends Controller
         return $validated;
     }
 
+    /**
+     * Passo A (chave `lapis.records_phase_one_enabled` desligada): nenhuma escrita INTRODUZ um valor
+     * da Fase 1 que o registo ainda não tenha — um tipo novo, o TPC «não aplicável», uma frase
+     * rápida, um material ou uma advertência aplicada ao registar. Um registo que já os tem
+     * corrige-se sem os perder. Assim, nenhum registo fica com um valor que o código anterior à
+     * Fase 1 não sabe ler, e reverter o código continua seguro (plano do esquema 57, correção 2).
+     *
+     * @param  array<string, mixed>  $validated
+     */
     protected function guardPhaseOneOff(array $validated, ?EvidenceRecord $editing): void
     {
         if (self::phaseOneEnabled()) {
