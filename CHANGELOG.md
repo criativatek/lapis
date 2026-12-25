@@ -25,6 +25,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.10] — 2026-12-25
+
+> **Lote: turma de demonstração (desligada), 3.ª pessoa e validação no browser (#488, #489, #491).** Medidas
+> aprovadas (D-2, 13.4, DT-16, D1) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado
+> na main; não publicado.
+
+### Adicionado
+- **Turma de demonstração**, integrada mas **desligada** (`LAPIS_DEMO_CLASS_ENABLED=false` por omissão). Desligada,
+  todas as rotas respondem 404 e o Painel não mostra nada. Tem cenário fictício, pauta, três experiências, percursos
+  de entrada, recálculo livre sem escrita e «Usar este perfil como ponto de partida», que cria um perfil real em
+  rascunho só com confirmação. Os dados fictícios nunca entram na base de dados (#488).
+
+### Alterado
+- **3.ª pessoa em toda a aplicação (DT-16)**: cerca de 180 textos, incluindo as mensagens do servidor e os artigos
+  de ajuda. Um teste percorre a aplicação inteira para que «tu» e «você» não voltem (#489).
+- **«Você» como autor** passa a mostrar o nome do próprio (#489).
+- **Alvos de toque de 44 px** no perfil de avaliação, no telemóvel (#489).
+- **Importação de alunos**:
+  - nomes de campos legíveis nos erros;
+  - «sem foto» com ícone;
+  - «Incluir» com nome acessível;
+  - a coluna «Avisos» deixa de ficar cortada.
+- **Datas DD/MM/AAAA** nos anos letivos, nas entradas e nas avaliações; «N.º» nos cabeçalhos e no PDF das grelhas (#491).
+
+### Interno
+- Teste da caderneta independente da `APP_KEY` (#489).
+
 ## [0.334.9] — 2026-12-25
 
 > **Lote: cor, Ensino Superior, «Novidades» e validação no browser (#485, #487, #490, #492).** Medidas aprovadas
