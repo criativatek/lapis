@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CircleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
@@ -280,7 +281,8 @@ function onOpenChange(open: boolean): void {
                 v-if="isStale"
                 class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
             >
-                <strong>Proposta desatualizada.</strong> {{ staleProposalReason(isFinalUnit === true, proposalFromContinuous === true) }}
+                <CircleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" /><strong>Proposta desatualizada.</strong>
+                {{ staleProposalReason(isFinalUnit === true, proposalFromContinuous === true) }}
                 Acima está a proposta para os dados atuais; gere-a novamente em Classificações antes de decidir.
             </p>
 

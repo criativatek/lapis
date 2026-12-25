@@ -921,7 +921,7 @@ function submitSave(): void {
 
             <p
                 v-if="alreadyConsolidated"
-                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 data-testid="already-consolidated"
             >
                 Este momento já está consolidado. Para o atualizar, retifique-o no
@@ -980,7 +980,7 @@ function submitSave(): void {
         <p
             v-if="sheet && schoolClass.has_profile && !scaleHasMentions"
             data-test="no-mentions-note"
-            class="print-hide rounded-lg border border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900"
+            class="print-hide rounded-lg border border-sky-300 bg-sky-50 px-4 py-2 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
         >
             Esta escala<template v-if="schoolClass.scale_name"> («{{ schoolClass.scale_name }}»)</template> não tem
             menções qualitativas, por isso a pauta mostra só percentagens. Para ter Suficiente, Bom…, edite o

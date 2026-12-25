@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { PencilLine } from '@lucide/vue';
+import { PencilLine, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import {
@@ -258,7 +258,7 @@ const valueError = computed(() => errors.value.final_value ?? errors.value.final
                     <template v-else-if="details">
                         <p data-testid="rectify-notice-generic">{{ details.notice.generic }}</p>
                         <p v-if="details.notice.export" class="font-medium" data-testid="rectify-notice-export">
-                            {{ exportNoticeText(details.notice.export) }}
+                            <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />{{ exportNoticeText(details.notice.export) }}
                         </p>
                     </template>
                 </div>
