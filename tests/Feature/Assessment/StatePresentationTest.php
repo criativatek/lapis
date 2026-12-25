@@ -63,7 +63,8 @@ use Tests\TestCase;
  *
  *  1 classificado · 2 dispensado com bónus em branco · 3 entrou depois · 4 entrou depois e tem
  *  um valor lançado (Q1) · 5 já tinha saído · 6 não frequentava · 7 parcial (uma questão por avaliar) ·
- *  8 faltou a tudo · 9 transferido sem data de saída (validação A, 3.6) · 10 o mesmo, com classificações (M2)
+ *  8 faltou a tudo · 9 transferido sem data de saída (validação A, 3.6) · 10 o mesmo, com classificações (M2) ·
+ *  11 o mesmo, com uma questão normal em branco
  */
 class StatePresentationTest extends TestCase
 {
@@ -105,7 +106,7 @@ class StatePresentationTest extends TestCase
             ]);
             $class->teachers()->attach($this->teacher, ['role' => 'owner']);
 
-            foreach (range(1, 10) as $n) {
+            foreach (range(1, 11) as $n) {
                 app(StudentEnrollmentService::class)->enrollNew($class, [
                     'name' => "Ficticio {$n}", 'class_number' => $n,
                     'enrolled_on' => in_array($n, [3, 4], true) ? '2026-11-02' : '2026-09-14',
@@ -144,12 +145,15 @@ class StatePresentationTest extends TestCase
                 $cell(8, 0, ResultState::Absent), $cell(8, 1, ResultState::Absent),
                 // M2: transferido sem data de saída, mas COM classificações lançadas antes.
                 $cell(10, 0, ResultState::Assessed, 9.0), $cell(10, 1, ResultState::Assessed, 9.0),
+                // O mesmo, com uma questão normal em branco (linha fechada incompleta).
+                $cell(11, 0, ResultState::Assessed, 6.0),
             ], $this->teacher);
 
             Enrollment::whereKey($enrollments[5]->id)->update(['left_on' => '2026-10-01']);
             // Validação A, 3.6: um «TR» importado sem data de saída — a linha não aceita classificações (E09).
             Enrollment::whereKey($enrollments[9]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
             Enrollment::whereKey($enrollments[10]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
+            Enrollment::whereKey($enrollments[11]->id)->update(['status' => 'transferred_out', 'left_on' => null]);
             SubjectParticipation::create([
                 'enrollment_id' => $enrollments[6]->id, 'state' => SubjectParticipationState::NotAttending,
                 'reason' => SubjectParticipationReason::AlternativeSubject, 'reason_detail' => 'PLNM',
@@ -303,8 +307,8 @@ class StatePresentationTest extends TestCase
             // Análise por questão: como antes — o bónus em branco de quem faltou conta como falta (B2).
             $bonus = collect(app(InstrumentItemAnalysis::class)->forInstrument($instrument)['questions'])->firstWhere('code', 'B');
             $this->assertSame(0, $bonus['not_applicable']);
-            // 1, 2, 7 e os dois transferidos sem data de saída (o roster da análise segue as datas, como antes).
-            $this->assertSame(5, $bonus['pending']);
+            // 1, 2, 7 e os três transferidos sem data de saída (o roster da análise segue as datas, como antes).
+            $this->assertSame(6, $bonus['pending']);
             $this->assertSame(1, $bonus['absent']);
 
             // PDF do elemento: «N/A» no bónus de quem faltou (nunca pedido), «—» no do dispensado (ainda pedido).
@@ -430,9 +434,9 @@ class StatePresentationTest extends TestCase
             $this->assertNotContains($enrollments[9]->id, array_column($summary['students'], 'enrollment_id'));
             $out = collect($summary['nonApplicableStudents'])->keyBy('enrollment_id');
             $this->assertSame('Saiu da turma — sem data de saída', $out[$enrollments[9]->id]['locked_label']);
-            // A contagem da conclusão (InstrumentCompleteness), mais quem saiu sem data mas tem classificações
-            // (M2: continuam a contar — o n.º 10).
-            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'] + 1, $summary['summary']['applicable']);
+            // A mesma contagem que a conclusão (InstrumentCompleteness), em todos os casos — também quando há
+            // classificações (o n.º 10 mostra-se, com a nota, mas não entra nas contas).
+            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'], $summary['summary']['applicable']);
 
             // Resultados: o mesmo nome, em vez de «Por avaliar»; o número fica o do motor (nenhum).
             $cells = app(BuildResultsAnalysis::class)->officialCells($instrument)['students'];
@@ -526,6 +530,13 @@ class StatePresentationTest extends TestCase
             $this->assertStringContainsString('continuam a contar', $students[$enrollments[10]->id]['locked_note']);
             $this->assertStringContainsString('data de saída', $students[$enrollments[10]->id]['locked_note']);
             $this->assertNotContains($enrollments[10]->id, array_column($summary['nonApplicableStudents'], 'enrollment_id'));
+
+            // Linha fechada com uma questão normal em branco: nunca «Corrigida».
+            $this->assertSame('incomplete', $students[$enrollments[11]->id]['state_key']);
+            $this->assertNotSame('Corrigida', $students[$enrollments[11]->id]['state_label']);
+
+            // O resumo conta o mesmo que a conclusão, com ou sem classificações nas linhas fechadas.
+            $this->assertSame(app(InstrumentCompleteness::class)->for($instrument)['applicable'], $summary['summary']['applicable']);
 
             // Resultados: o valor do motor, como sempre, e não um rótulo de «saiu».
             $cells = app(BuildResultsAnalysis::class)->officialCells($instrument)['students'];

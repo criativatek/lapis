@@ -154,6 +154,7 @@ sheet.students[].domains[].weight_percent_applied
 sheet.students[].enrollment_id
 sheet.students[].enrollment_ulid
 sheet.students[].name
+sheet.students[].no_proposal_basis
 sheet.students[].overall.full_absence
 sheet.students[].overall.has_coverage_warning
 sheet.students[].overall.normalized_value

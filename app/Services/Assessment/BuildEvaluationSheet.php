@@ -155,6 +155,11 @@ class BuildEvaluationSheet
                     $basisByEnrollment[$enrollmentId] ?? null,
                     $scale,
                 ),
+                // M1 (revisão da #498): não há com que propor (nem média, nem avaliação contínua de onde a
+                // proposta nasça). Só existe quando é verdade, e só onde a base da proposta foi lida.
+                ...($withProposalBasis && $official && ! (($basisByEnrollment[$enrollmentId] ?? null)?->hasValue() ?? false)
+                    ? ['no_proposal_basis' => true]
+                    : []),
                 'coverage' => $coverage[$enrollmentId]['overall'] ?? CoverageExplanation::none(),
                 // O juízo global do próprio aluno. Null quando não respondeu à
                 // pergunta global — nunca a média do que disse por domínio.

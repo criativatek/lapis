@@ -134,7 +134,14 @@ const proposalNotGenerated = computed(() => props.student !== null && !props.stu
  * M1 (revisão da #498): sem média não há nada para propor — dito assim, e não «ainda não gerada», que mandaria
  * o professor gerar uma proposta que não pode existir. Só quando não há proposta nenhuma à vista.
  */
-const withoutResult = computed(() => props.student !== null && proposal.value === '—' && (props.student.overall?.normalized_value ?? null) === null);
+const withoutResult = computed(
+    () =>
+        props.student !== null &&
+        proposal.value === '—' &&
+        // O servidor diz se há com que propor (a média OU a avaliação contínua de onde a proposta nasce); sem
+        // essa resposta (uma pauta guardada), só a falta de média.
+        (props.student.no_proposal_basis ?? (props.student.overall?.normalized_value ?? null) === null) === true,
+);
 
 /**
  * O NÚMERO DE QUE A PROPOSTA NASCE, quando não é o desta unidade.

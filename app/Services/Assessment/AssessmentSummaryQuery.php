@@ -177,8 +177,14 @@ class AssessmentSummaryQuery
 
             if ($refusal !== null) {
                 // A linha está fechada (E09): o que ficou em branco não se pode avaliar e não fica «por
-                // avaliar»; o estado é o das classificações que existem.
-                $state = self::studentStateFor($lockedStates);
+                // avaliar»; o estado é o das classificações que existem — mas uma questão NORMAL em branco
+                // não deixa dizer «Corrigida» (segunda ronda da revisão da #498).
+                $normalBlank = $instrument->items
+                    ->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->contains(fn ($item): bool => ($scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending) === ResultState::Pending);
+                $state = $normalBlank
+                    ? ['key' => 'incomplete', 'label' => (string) __('Incompleta'), 'detail' => (string) __('questões em branco numa linha fechada')]
+                    : self::studentStateFor($lockedStates);
             } elseif ($itemIds->isEmpty()) {
                 $state = ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
             } else {
@@ -200,7 +206,7 @@ class AssessmentSummaryQuery
 
             // Só há bónus lançado e nada a contar: o bónus não faz uma correção; o estado é o das
             // questões normais.
-            if ($state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
+            if ($refusal === null && $state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
                 $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
                     ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
                     ->values();
@@ -210,7 +216,11 @@ class AssessmentSummaryQuery
                 }
             }
 
-            $counts[self::summaryBucketFor($state['key'])]++;
+            // Segunda ronda da revisão da #498: o resumo conta o mesmo que a conclusão da correção e a lista dos
+            // elementos (InstrumentCompleteness::owesDecision) — a linha fechada mostra-se, mas não entra nas contas.
+            if ($refusal === null) {
+                $counts[self::summaryBucketFor($state['key'])]++;
+            }
 
             $applicableStudents[] = [
                 'enrollment_id' => $enrollment->id,
@@ -266,7 +276,7 @@ class AssessmentSummaryQuery
                     : false),
             ],
             'summary' => [
-                'applicable' => count($applicableStudents),
+                'applicable' => count(array_filter($applicableStudents, fn (array $row): bool => ! isset($row['locked_note']))),
                 'completed' => $counts['completed'],
                 'pending' => $counts['pending'],
                 'absent' => $counts['absent'],

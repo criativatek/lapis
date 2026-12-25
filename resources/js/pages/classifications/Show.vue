@@ -65,6 +65,8 @@ type Row = {
     photo_url: string | null;
     class_number: number | null;
     weighted_average: string | null;
+    /** M1: há com que propor — a média deste período ou a avaliação contínua de onde a proposta nasce. */
+    has_proposal_basis?: boolean;
     /** Faltou a tudo (D-6), no âmbito lido: só existe quando é verdade. */
     full_absence?: FullAbsenceState;
     self_assessment: SelfAssessment;
@@ -483,7 +485,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                     <!-- N3: sem linha de classificação, a proposta está por gerar — não «não há proposta». M1: sem
                                          média não há nada para propor, e diz-se isso, não «por gerar». -->
                                     <span
-                                        v-else-if="row.weighted_average === null"
+                                        v-else-if="row.has_proposal_basis === false || (row.has_proposal_basis === undefined && row.weighted_average === null)"
                                         class="text-xs text-muted-foreground"
                                         data-testid="no-result-to-propose"
                                         title="Ainda não há média: o Lapispro não tem resultado a partir do qual propor uma classificação."

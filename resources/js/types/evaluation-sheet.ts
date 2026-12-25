@@ -193,6 +193,8 @@ export type EvaluationSheetStudent = {
     overall: EvaluationSheetOverall;
     domains: EvaluationSheetStudentDomain[];
     classification: EvaluationSheetClassification;
+    /** M1: não há com que propor (nem média, nem avaliação contínua). Só quando é verdade; ausente nas pautas guardadas. */
+    no_proposal_basis?: true;
     coverage: Coverage;
     /**
      * O juízo GLOBAL do aluno sobre si próprio — a resposta à pergunta global e
