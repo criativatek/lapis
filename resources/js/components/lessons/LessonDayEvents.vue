@@ -82,10 +82,10 @@ function addToSummary(event: DayEvent): void {
                 }}
             </h2>
             <p class="text-sm text-muted-foreground">
-                «Incluir no sumário» acrescenta a atividade ao texto que estás a preparar e mantém o plano inteiro.
+                «Incluir no sumário» acrescenta a atividade ao texto que está a preparar e mantém o plano inteiro.
                 <template v-if="canPostpone">
                     «Registar e adiar a preparação» é para quando a atividade ocupa a aula: a preparação avança para
-                    a aula seguinte, e nada muda até confirmares.
+                    a aula seguinte, e nada muda até confirmar.
                 </template>
             </p>
             <ul class="space-y-3">

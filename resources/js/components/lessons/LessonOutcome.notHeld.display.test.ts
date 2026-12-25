@@ -63,7 +63,7 @@ describe('LessonOutcomePanel — aula não realizada', () => {
         });
 
         expect(wrapper.get('[data-testid="lesson-outcome-cause"]').text()).toBe('Causa: Greve');
-        expect(wrapper.get('[data-testid="lesson-outcome-situation"]').text()).toBe('A tua situação: Aderi à greve');
+        expect(wrapper.get('[data-testid="lesson-outcome-situation"]').text()).toBe('A sua situação: Aderi à greve');
         expect(wrapper.text()).toContain('Falha de eletricidade');
         expect(wrapper.text()).toContain('não é numerada');
     });

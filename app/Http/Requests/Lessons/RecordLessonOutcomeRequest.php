@@ -95,10 +95,10 @@ class RecordLessonOutcomeRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'reason.required' => __('Indica o motivo da ausência.'),
+            'reason.required' => __('Indique o motivo da ausência.'),
             'reason.prohibited' => __('O motivo só se indica numa ausência do professor.'),
             'note.prohibited' => __('A descrição só se indica numa atividade da turma.'),
-            'cause.required' => __('Indica a causa da aula não realizada.'),
+            'cause.required' => __('Indique a causa da aula não realizada.'),
             'cause.prohibited' => __('A causa só se indica numa aula não realizada.'),
             'note.max' => __('A descrição tem no máximo 160 caracteres.'),
         ];

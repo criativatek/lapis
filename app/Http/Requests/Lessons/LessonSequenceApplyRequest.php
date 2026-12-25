@@ -59,7 +59,7 @@ class LessonSequenceApplyRequest extends FormRequest
                 $today = CarbonImmutable::now(config('app.timezone'))->format('Y-m-d');
 
                 if ($from < $today) {
-                    $validator->errors()->add('from', __('Escolhe hoje ou uma data posterior — as aulas anteriores nunca são alteradas.'));
+                    $validator->errors()->add('from', __('Escolha hoje ou uma data posterior — as aulas anteriores nunca são alteradas.'));
                 }
             }
 
@@ -70,7 +70,7 @@ class LessonSequenceApplyRequest extends FormRequest
             }
 
             if (! $selected) {
-                $validator->errors()->add('summary', __('Escolhe pelo menos um campo a copiar.'));
+                $validator->errors()->add('summary', __('Escolha pelo menos um campo a copiar.'));
             }
 
             $groupId = $this->classGroupId();

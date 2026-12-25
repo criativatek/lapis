@@ -122,7 +122,7 @@ describe('um formulário com texto por guardar', () => {
         expect(fake().router.visit('/changelog')).toBe(false);
         await settle();
 
-        expect(dialogText()).toContain('Tens alterações por guardar');
+        expect(dialogText()).toContain('Tem alterações por guardar');
         expect(dialogText()).toContain('Em Formulário de exemplo.');
         expect(fake().visits).toHaveLength(0);
     });

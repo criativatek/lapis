@@ -107,7 +107,7 @@ describe('LessonAttendanceList — antes da consolidação', () => {
         const wrapper = mountList();
 
         expect(wrapper.text()).toContain(
-            'Assinala só quem faltou. Ao marcar a aula como lecionada, os restantes ficam registados como presentes.',
+            'Assinale só quem faltou. Ao marcar a aula como lecionada, os restantes ficam registados como presentes.',
         );
     });
 
@@ -205,14 +205,14 @@ describe('LessonAttendanceList — depois da consolidação', () => {
     it('shows the recorded counts help text', () => {
         const wrapper = consolidated();
 
-        expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta. Podes corrigir.');
+        expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta. Pode corrigir.');
     });
 
-    it('não diz «Podes corrigir» a quem só consulta', () => {
+    it('não diz «Pode corrigir» a quem só consulta', () => {
         const wrapper = consolidated({ can_edit: false });
 
         expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta.');
-        expect(wrapper.text()).not.toContain('Podes corrigir');
+        expect(wrapper.text()).not.toContain('Pode corrigir');
     });
 
     it('shows Presente/Falta per row from the consolidated snapshot', () => {

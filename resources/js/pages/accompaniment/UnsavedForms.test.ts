@@ -484,7 +484,7 @@ describe.each(cases)('alterações por guardar — $name', (entry) => {
         expect(leaving()).toBe(false);
         await settle();
 
-        expect(warning()).toContain('Tens alterações por guardar');
+        expect(warning()).toContain('Tem alterações por guardar');
         expect(warning()).toContain(`Em ${entry.label}.`);
 
         stayButton()?.click();

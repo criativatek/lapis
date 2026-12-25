@@ -226,7 +226,7 @@ const kindLabels: Record<StepKind, string> = {
     fill: 'Nova',
     update: 'Atualizada',
     unchanged: 'Sem alterações',
-    keep: 'Mantém a tua versão',
+    keep: 'Mantém a sua versão',
     replace: 'Substituir',
     preserve: 'Preservada — já preparada',
     closed: 'Não é alterada',
@@ -515,8 +515,8 @@ function applyAfterSave(): void {
 
         <EmptyState
             v-if="sequences.length === 0"
-            title="Ainda não tens sequências"
-            description="Cria uma sequência para reutilizar o mesmo plano de aulas em turmas diferentes da mesma disciplina."
+            title="Ainda não tem sequências"
+            description="Crie uma sequência para reutilizar o mesmo plano de aulas em turmas diferentes da mesma disciplina."
             :icon="ListOrdered"
         />
 
@@ -568,7 +568,7 @@ function applyAfterSave(): void {
                     </li>
                 </ul>
                 <p v-if="sequence.applicable_classes.length === 0" class="mt-2 text-xs text-muted-foreground">
-                    Sem turmas tuas compatíveis com esta disciplina{{ sequence.grade_level ? ' e ano' : '' }} de momento.
+                    Sem turmas suas compatíveis com esta disciplina{{ sequence.grade_level ? ' e ano' : '' }} de momento.
                 </p>
             </li>
         </ul>
@@ -580,7 +580,7 @@ function applyAfterSave(): void {
                     <DialogHeader>
                         <DialogTitle>{{ editing ? 'Editar sequência' : 'Nova sequência' }}</DialogTitle>
                         <DialogDescription>
-                            Guardar altera só a sequência — nenhuma aula muda. As aulas só mudam quando escolheres «Aplicar ao calendário» e confirmares a pré-visualização.
+                            Guardar altera só a sequência — nenhuma aula muda. As aulas só mudam quando escolher «Aplicar ao calendário» e confirmar a pré-visualização.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -705,7 +705,7 @@ function applyAfterSave(): void {
                     <DialogHeader>
                         <DialogTitle>Aplicar «{{ applying?.name }}» ao calendário</DialogTitle>
                         <DialogDescription>
-                            Vê primeiro o que vai acontecer: nada é gravado até confirmares. As aulas anteriores à data escolhida e as aulas já lecionadas nunca são alteradas.
+                            Veja primeiro o que vai acontecer: nada é gravado até confirmar. As aulas anteriores à data escolhida e as aulas já lecionadas nunca são alteradas.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -754,7 +754,7 @@ function applyAfterSave(): void {
 
                     <!-- Pré-visualização -->
                     <div class="rounded-lg border bg-muted/30 p-3 text-sm" data-testid="apply-preview" :aria-busy="previewLoading">
-                        <p v-if="!anyOptionSelected" class="text-destructive">Escolhe pelo menos um campo a copiar.</p>
+                        <p v-if="!anyOptionSelected" class="text-destructive">Escolha pelo menos um campo a copiar.</p>
                         <p v-else-if="previewFailure" class="text-destructive" role="alert">{{ previewFailure }}</p>
                         <p v-if="previewLoading && !preview && !previewFailure" class="text-muted-foreground" role="status">A calcular a pré-visualização…</p>
                         <div v-if="preview" :class="previewLoading ? 'opacity-60' : ''">
@@ -769,7 +769,7 @@ function applyAfterSave(): void {
                                 data-testid="apply-coinciding"
                             >
                                 {{ preview.coinciding_lessons === 1 ? '1 aula desta aplicação coincide' : `${preview.coinciding_lessons} aulas desta aplicação coincidem` }}
-                                com atividades do teu calendário. Nada muda por isso: depois de aplicar, abre a aula
+                                com atividades do seu calendário. Nada muda por isso: depois de aplicar, abra a aula
                                 para incluir a atividade no sumário ou adiar a preparação.
                             </p>
 

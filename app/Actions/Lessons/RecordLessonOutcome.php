@@ -483,7 +483,7 @@ class RecordLessonOutcome
     ): void {
         if ($outcome === LessonOutcome::TeacherAbsent && $reason === null) {
             throw ValidationException::withMessages([
-                'reason' => __('Indica o motivo da ausência.'),
+                'reason' => __('Indique o motivo da ausência.'),
             ]);
         }
 
@@ -527,7 +527,7 @@ class RecordLessonOutcome
 
         if ($cause === null) {
             throw ValidationException::withMessages([
-                'cause' => __('Indica a causa da aula não realizada.'),
+                'cause' => __('Indique a causa da aula não realizada.'),
             ]);
         }
 

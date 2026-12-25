@@ -131,7 +131,7 @@ export function useSummarySearch(
                 const message = firstError(await reply.json());
 
                 if (mine === serial && !unmounted) {
-                    fail(key, 'invalid', message ?? 'A pesquisa não é válida. Revê a expressão e os filtros.');
+                    fail(key, 'invalid', message ?? 'A pesquisa não é válida. Reveja a expressão e os filtros.');
                 }
 
                 return;
@@ -139,7 +139,7 @@ export function useSummarySearch(
 
             if (reply.status === 401 || reply.status === 419) {
                 if (mine === serial && !unmounted) {
-                    fail(key, 'session', 'A tua sessão terminou. Recarrega a página para voltar a entrar.');
+                    fail(key, 'session', 'A sua sessão terminou. Recarregue a página para voltar a entrar.');
                 }
 
                 return;
@@ -168,7 +168,7 @@ export function useSummarySearch(
                 return;
             }
 
-            fail(key, 'failed', 'Não foi possível pesquisar nos sumários. Verifica a ligação e tenta outra vez.');
+            fail(key, 'failed', 'Não foi possível pesquisar nos sumários. Verifique a ligação e tente outra vez.');
         }
     }
 

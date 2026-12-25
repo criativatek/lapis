@@ -306,7 +306,7 @@ describe('lessons/Show — unsaved changes warning', () => {
         expect(fireInAppNavigation().defaultPrevented).toBe(true);
         await nextTick();
 
-        expect(wrapper.text()).toContain('Tens alterações por guardar');
+        expect(wrapper.text()).toContain('Tem alterações por guardar');
         expect(dialogButton(wrapper, 'unsaved-save').text()).toContain('Guardar e continuar');
     });
 
@@ -385,7 +385,7 @@ describe('lessons/Show — unsaved changes warning', () => {
         await link!.trigger('click', { button: 0 });
 
         expect(mocks.visit).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('Tens alterações por guardar');
+        expect(wrapper.text()).toContain('Tem alterações por guardar');
     });
 
     /** Saving is how the work is kept — it must never be interrogated. */
@@ -474,7 +474,7 @@ describe('lessons/Show — assiduidade', () => {
     it('shows the "not yet taught" help text before consolidation', () => {
         const wrapper = mountPage({}, { students: [alice, bruno] });
 
-        expect(wrapper.text()).toContain('Assinala só quem faltou.');
+        expect(wrapper.text()).toContain('Assinale só quem faltou.');
     });
 
     it('shows "não registada" when the lesson was taught without recording attendance', () => {
@@ -496,7 +496,7 @@ describe('lessons/Show — assiduidade', () => {
             },
         );
 
-        expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta. Podes corrigir.');
+        expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta. Pode corrigir.');
     });
 
     it('shows the class-group note when the lesson belongs to a group', () => {
@@ -744,7 +744,7 @@ describe('lessons/Show — versão do sumário e gravações concorrentes (0.158
             summary: { content: 'Gravado noutra janela.', resources: null, homework: null, reviewed_at: null },
         });
         summaryForm().content = 'O meu rascunho.';
-        (summaryForm().errors as Record<string, string>).summary_version = 'O sumário desta aula foi alterado noutra janela depois de o abrires.';
+        (summaryForm().errors as Record<string, string>).summary_version = 'O sumário desta aula foi alterado noutra janela depois de o abrir.';
         await nextTick();
 
         const panel = wrapper.find('[data-testid="summary-conflict"]');
@@ -752,7 +752,7 @@ describe('lessons/Show — versão do sumário e gravações concorrentes (0.158
         expect(panel.text()).toContain('O meu rascunho.');
         expect(panel.text()).toContain('Gravado noutra janela.');
         // A mensagem não se repete na lista de erros por cima.
-        expect(wrapper.text().match(/alterado noutra janela depois de o abrires/g)).toBeNull();
+        expect(wrapper.text().match(/alterado noutra janela depois de o abrir/g)).toBeNull();
     });
 
     it('«Combinar no editor» keeps the draft, adds the stored lines and adopts the version just seen', async () => {
@@ -1296,7 +1296,7 @@ describe('lessons/Show — atividade do calendário que coincide (0.171.0)', () 
         await wrapper.get('[data-testid="postpone-preparation"]').trigger('click');
         await flushPromises();
 
-        expect(wrapper.get('[data-testid="postpone-unsaved"]').text()).toContain('Tens alterações por guardar no sumário desta aula');
+        expect(wrapper.get('[data-testid="postpone-unsaved"]').text()).toContain('Tem alterações por guardar no sumário desta aula');
         // Com alterações por guardar nenhuma pré-visualização é pedida.
         expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('activity-postponement'))).toBe(false);
         expect(wrapper.get('[data-testid="postpone-confirm"]').attributes('disabled')).toBeDefined();
@@ -1317,7 +1317,7 @@ describe('lessons/Show — «Não houve aula» com texto por guardar e formulár
         await openOutcomeDialog(wrapper);
 
         expect(wrapper.get('[data-testid="outcome-unsaved"]').text()).toContain(
-            'Guarda-as primeiro: a preparação que passa para a aula seguinte é a que está guardada.',
+            'Guarde-as primeiro: a preparação que passa para a aula seguinte é a que está guardada.',
         );
 
         const register = wrapper.findAll('button').find((button) => button.text() === 'Registar')!;
