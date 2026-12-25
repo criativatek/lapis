@@ -572,9 +572,9 @@ function sampleLine(samples: string[]): string {
                     </label>
 
                     <fieldset v-if="confirmation.include_level" class="space-y-2">
-                        <legend class="text-sm font-medium">Coluna do template onde o nível deve ser escrito</legend>
+                        <legend class="text-sm font-medium">Coluna da grelha onde o nível deve ser escrito</legend>
                         <p class="text-xs text-muted-foreground">
-                            Nada é escrito no nível sem a sua escolha. Se o template dá nome a uma coluna («Nível»,
+                            Nada é escrito no nível sem a sua escolha. Se a grelha dá nome a uma coluna («Nível»,
                             «Classificação»), o Lapispro apenas a sugere; caso contrário não a adivinha — escolha-a
                             pelos valores que já tem.
                         </p>
