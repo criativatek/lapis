@@ -802,3 +802,484 @@ describe('classroom/Index — D-7: nomes escritos pelo professor fora do ecrã d
         second.unmount();
     });
 });
+
+describe('classroom/Index — a leitura alterada noutro dispositivo', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('em vez de sobrescrever, pergunta qual das versões fica', async () => {
+        const theirs = {
+            ulid: '01READ',
+            kind: 'reading',
+            title: 'Do outro dispositivo',
+            body: null,
+            duration_minutes: 20,
+            ambient: 'noite',
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-conflict' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const input = document.querySelector(
+            '#pref-reading-name',
+        ) as HTMLInputElement;
+
+        input.value = 'Daqui';
+        input.dispatchEvent(new Event('input'));
+        input.dispatchEvent(new Event('change'));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+
+        // Não abre sozinho (o ecrã pode estar projetado): fica o botão.
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        (
+            document.querySelector(
+                '[data-test="classroom-preferences-conflict-open"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+
+        const dialog = document.querySelector(
+            '[data-test="classroom-conflict"]',
+        ) as HTMLElement;
+
+        expect(dialog).not.toBeNull();
+        expect(dialog.textContent).toContain('Do outro dispositivo');
+        expect(dialog.textContent).toContain('Ambiente: Minimalista escuro');
+        expect(dialog.textContent).toContain('Daqui');
+
+        (
+            document.querySelector(
+                '[data-test="classroom-conflict-theirs-keep"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        expect(
+            (document.querySelector('#pref-reading-name') as HTMLInputElement)
+                .value,
+        ).toBe('Do outro dispositivo');
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — «Começar com» e «Guardado» (DEC-N)', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('com o Temporizador como «Começar com», o temporizador aparece uma só vez, em destaque', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-timer',
+                account: {
+                    preferences: { inicial: 'temporizador' },
+                    revision: 1,
+                    items: [],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(wrapper.find('[data-test="classroom-initial"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.findAll('#classroom-timer')).toHaveLength(1);
+        expect(wrapper.find('[data-test="classroom-timer"]').text()).toContain(
+            'Começar com',
+        );
+        expect(wrapper.text()).not.toContain('A minha atividade inicial');
+        wrapper.unmount();
+    });
+
+    it('com a leitura, o cartão diz «Começar com» e o temporizador fica como bloco normal', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-reading-first' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-initial"]').text(),
+        ).toContain('Começar com');
+        expect(
+            wrapper.find('[data-test="classroom-timer"]').text(),
+        ).not.toContain('Começar com');
+        wrapper.unmount();
+    });
+
+    it('depois de uma preferência se gravar, aparece «Guardado» (fora do palco), e some sozinho', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (_url: string, init: { body?: string }) => ({
+                ok: true,
+                status: 200,
+                redirected: false,
+                json: async () => ({
+                    preferences: JSON.parse(init.body ?? '{}').preferences,
+                    revision: 1,
+                }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-saved' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const nenhuma = [
+            ...document.querySelectorAll('input[name="classroom-initial"]'),
+        ].find(
+            (input) => (input as HTMLInputElement).value === 'nenhuma',
+        ) as HTMLInputElement;
+
+        nenhuma.click();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+
+        expect(
+            document.querySelector('[data-test="classroom-preferences-saved"]')
+                ?.textContent,
+        ).toContain('Guardado');
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — ecrã inteiro indisponível (ex.: Safari no iPhone)', () => {
+    it('sem a API de ecrã inteiro, a preferência fica desativada, com uma explicação curta', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-fs' },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        // O jsdom não tem `requestFullscreen`, como o Safari no iPhone.
+        expect(
+            document.querySelector('[data-test="pref-fullscreen-unavailable"]')
+                ?.textContent,
+        ).toContain('Este navegador não permite o ecrã inteiro');
+        expect(
+            document
+                .querySelector('#pref-fullscreen')
+                ?.hasAttribute('disabled') ||
+                document
+                    .querySelector('#pref-fullscreen')
+                    ?.getAttribute('data-disabled') !== null,
+        ).toBe(true);
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — diferença por resolver: neutra até ao gesto', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('a linha «Há uma diferença por resolver» fica no ecrã de escolha, sem textos, e o recarregar avisa', async () => {
+        const theirs = {
+            ulid: '01CLOSE',
+            kind: 'closing',
+            title: null,
+            body: 'Mensagem do outro aparelho',
+            duration_minutes: null,
+            ambient: null,
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-diff' },
+            attachTo: document.body,
+        });
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        // Uma mensagem final escrita aqui, que já existia no outro aparelho.
+        const { useExitNote } = await import('@/classroom/safeExit');
+        const note = useExitNote();
+
+        (
+            wrapper.vm as unknown as {
+                $: {
+                    setupState: { store: { updatePrefs: (p: object) => void } };
+                };
+            }
+        ).$.setupState.store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+        }
+
+        const status = wrapper.find('[data-test="classroom-conflict-status"]');
+
+        expect(status.exists()).toBe(true);
+        expect(status.text()).not.toContain('Mensagem do outro aparelho');
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        expect(note.value).toContain('diferença por resolver');
+
+        const event = new Event('beforeunload', { cancelable: true });
+
+        window.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+
+        await wrapper
+            .find('[data-test="classroom-conflict-open"]')
+            .trigger('click');
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]')
+                ?.textContent,
+        ).toContain('Mensagem do outro aparelho');
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — revisão de 2763cc2c', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('a escolha mostra o texto ATUAL: mensagem esvaziada → «Sem mensagem neste aparelho» e o botão diz que apaga', async () => {
+        const theirs = {
+            ulid: '01CLOSE',
+            kind: 'closing',
+            title: null,
+            body: 'Mensagem do outro aparelho',
+            duration_minutes: null,
+            ambient: null,
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-current' },
+            attachTo: document.body,
+        });
+        const store = (
+            wrapper.vm as unknown as {
+                $: {
+                    setupState: {
+                        store: { updatePrefs: (patch: object) => void };
+                    };
+                };
+            }
+        ).$.setupState.store;
+
+        await flush();
+        store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+        store.updatePrefs({ agradecimentoProprio: '' });
+        await flush();
+
+        await wrapper
+            .find('[data-test="classroom-conflict-open"]')
+            .trigger('click');
+        await flush();
+
+        expect(
+            document.querySelector('[data-test="classroom-conflict-mine"]')
+                ?.textContent,
+        ).toContain('Sem mensagem neste aparelho.');
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]')
+                ?.textContent,
+        ).not.toContain('Daqui');
+        expect(
+            document.querySelector('[data-test="classroom-conflict-mine-keep"]')
+                ?.textContent,
+        ).toContain('Apagar a mensagem nos dois aparelhos');
+        wrapper.unmount();
+    });
+
+    it('«Anular» de uma atividade fica junto à lista e recebe o foco', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-undo-activity',
+                account: {
+                    preferences: null,
+                    revision: 0,
+                    items: [
+                        {
+                            ulid: '01ACT',
+                            kind: 'activity' as const,
+                            title: 'Pares',
+                            body: null,
+                            duration_minutes: 5,
+                            ambient: null,
+                            position: 0,
+                            revision: 1,
+                        },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-my-activities-toggle"]')
+            .trigger('click');
+        await wrapper
+            .find('[data-test="classroom-activity-remove"]')
+            .trigger('click');
+        await flush();
+
+        const undo = wrapper.find('[data-test="classroom-activity-undo"]');
+
+        expect(undo.exists()).toBe(true);
+        expect(document.activeElement).toBe(undo.element);
+        await undo.trigger('click');
+        await flush();
+        expect(wrapper.text()).toContain('Pares');
+        expect(
+            wrapper.find('[data-test="classroom-activity-undo"]').exists(),
+        ).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('«Anular» de uma frase fica DENTRO das Preferências, ao alcance do teclado, e devolve-a', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-undo-phrase',
+                account: {
+                    preferences: null,
+                    revision: 0,
+                    items: [
+                        {
+                            ulid: '01PH',
+                            kind: 'phrase' as const,
+                            title: 'leitura',
+                            body: 'Ler é viajar.',
+                            duration_minutes: null,
+                            ambient: null,
+                            position: 0,
+                            revision: 1,
+                        },
+                    ],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+        const tab = dialog.querySelector(
+            '#pref-phrase-tab',
+        ) as HTMLSelectElement;
+
+        tab.value = 'proprias';
+        tab.dispatchEvent(new Event('change'));
+        await flush();
+        const remove = [...dialog.querySelectorAll('button')].find(
+            (button) => button.textContent?.trim() === 'Apagar',
+        );
+
+        remove?.click();
+        await flush();
+
+        const undo = dialog.querySelector(
+            '[data-test="pref-phrase-undo"]',
+        ) as HTMLButtonElement;
+
+        expect(undo).not.toBeNull();
+        expect(dialog.contains(undo)).toBe(true);
+        expect(document.activeElement).toBe(undo);
+        expect(dialog.textContent).not.toContain('Ler é viajar.');
+
+        undo.click();
+        await flush();
+        expect(dialog.textContent).toContain('Ler é viajar.');
+        wrapper.unmount();
+    });
+});

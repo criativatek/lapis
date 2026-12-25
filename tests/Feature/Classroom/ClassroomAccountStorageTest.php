@@ -712,4 +712,19 @@ class ClassroomAccountStorageTest extends TestCase
         $this->assertSame(['preferences' => null, 'revision' => 0, 'items' => []], $page['props']['account']);
         $this->assertStringNotContainsString('TEXTO-PRIVADO', (string) json_encode($page));
     }
+
+    #[Test]
+    public function deleting_with_a_stale_revision_does_not_delete_another_devices_edit(): void
+    {
+        $this->enable();
+        $item = $this->itemFor($this->teacher, ClassroomItemKind::Activity, ['title' => 'Daqui']);
+        $item->forceFill(['title' => 'Do outro dispositivo', 'revision' => 2])->save();
+
+        $stale = $this->asTeacher()->deleteJson("/sala-de-aula/itens/{$item->ulid}?revision=1")->assertStatus(409);
+        $this->assertSame('Do outro dispositivo', $stale->json('item.title'));
+        $this->assertTrue(ClassroomItem::query()->whereKey($item->getKey())->exists());
+
+        $this->asTeacher()->deleteJson("/sala-de-aula/itens/{$item->ulid}?revision=2")->assertNoContent();
+        $this->assertFalse(ClassroomItem::query()->whereKey($item->getKey())->exists());
+    }
 }

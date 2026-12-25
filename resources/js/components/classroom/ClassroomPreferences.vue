@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Play, Star } from '@lucide/vue';
-import { computed, ref, useId } from 'vue';
+import { computed, nextTick, ref, useId } from 'vue';
 import { QUICK_DURATIONS } from '@/classroom/activities';
 import {
     ambientBackground,
@@ -37,6 +37,11 @@ const props = defineProps<{ store: ClassroomStore }>();
 const emit = defineEmits<{ preview: [ambient: string] }>();
 
 const prefs = computed(() => props.store.state.prefs);
+// O ecrã inteiro só existe se o navegador o permitir (o Safari no iPhone não).
+const fullscreenAvailable =
+    typeof document === 'undefined' ||
+    (document.fullscreenEnabled !== false &&
+        typeof document.documentElement.requestFullscreen === 'function');
 const thumbnailId = `thumb-${useId() ?? 'prefs'}`;
 const reading = computed(() => props.store.state.leitura);
 const library = computed(() => props.store.state.frases);
@@ -175,20 +180,46 @@ function addPhrase(): void {
     phraseTab.value = 'proprias';
 }
 
+// Apagar uma frase própria é um toque, com «Anular» durante 8 s — aqui dentro,
+// junto à lista (um aviso fora do diálogo não se alcançava: o primeiro clique
+// só fechava o diálogo, e o teclado não chegava lá).
+const removedPhrase = ref<{ undo: () => void } | null>(null);
+const undoPhraseButton = ref<HTMLButtonElement | null>(null);
+let removedPhraseTimer: ReturnType<typeof setTimeout> | null = null;
+
 function removePhrase(id: string): void {
-    props.store.updatePhrases({
-        proprias: library.value.proprias.filter((phrase) => phrase.id !== id),
-        fav: library.value.fav.filter((item) => item !== id),
-    });
+    const undo = props.store.removePhraseWithUndo(id);
+
+    if (removedPhraseTimer) {
+        clearTimeout(removedPhraseTimer);
+    }
+
+    removedPhrase.value = { undo };
+    removedPhraseTimer = setTimeout(() => (removedPhrase.value = null), 8000);
+    // O botão «Apagar» desapareceu com a frase: o foco vai para «Anular».
+    void nextTick(() => undoPhraseButton.value?.focus());
+}
+
+function undoPhrase(): void {
+    removedPhrase.value?.undo();
+    removedPhrase.value = null;
+
+    if (removedPhraseTimer) {
+        clearTimeout(removedPhraseTimer);
+        removedPhraseTimer = null;
+    }
 }
 </script>
 
 <template>
-    <div class="space-y-8 text-sm">
+    <!-- Campos e listas com 44 px de altura: tocam-se bem num tablet ou telemóvel. -->
+    <div
+        class="space-y-8 text-sm [&_input:not([type=radio]):not([type=checkbox])]:h-11 [&_select]:h-11"
+    >
         <!-- Atividade inicial -->
         <section class="space-y-3" aria-labelledby="pref-initial">
             <h3 id="pref-initial" class="text-base font-semibold">
-                A minha atividade inicial
+                Começar com
             </h3>
             <div
                 class="flex flex-wrap gap-x-5 gap-y-2"
@@ -220,7 +251,7 @@ function removePhrase(id: string): void {
                     "
                 />
                 <Label for="pref-initial-featured"
-                    >Mostrar a minha atividade inicial em destaque</Label
+                    >Mostrar em destaque no ecrã de escolha</Label
                 >
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
@@ -376,6 +407,7 @@ function removePhrase(id: string): void {
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11"
                     @click="emit('preview', prefs.ambiente)"
                 >
                     Ver o escolhido em ecrã inteiro
@@ -463,13 +495,24 @@ function removePhrase(id: string): void {
                 <div class="flex min-h-11 items-center gap-2">
                     <Checkbox
                         id="pref-fullscreen"
-                        :model-value="prefs.ecraInteiro"
+                        :model-value="fullscreenAvailable && prefs.ecraInteiro"
+                        :disabled="!fullscreenAvailable"
+                        aria-describedby="pref-fullscreen-unavailable"
                         @update:model-value="
                             (value) => setPref('ecraInteiro', value === true)
                         "
                     />
                     <Label for="pref-fullscreen">Abrir em ecrã inteiro</Label>
                 </div>
+                <p
+                    v-if="!fullscreenAvailable"
+                    id="pref-fullscreen-unavailable"
+                    class="text-xs text-muted-foreground"
+                    data-test="pref-fullscreen-unavailable"
+                >
+                    Este navegador não permite o ecrã inteiro (por exemplo, o
+                    Safari no iPhone). A Sala de Aula funciona na mesma.
+                </p>
                 <div class="space-y-1.5">
                     <Label for="pref-idle"
                         >Esconder os controlos ao fim de</Label
@@ -726,6 +769,23 @@ function removePhrase(id: string): void {
                     />
                 </div>
             </div>
+            <p
+                v-if="removedPhrase"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-md border px-3 py-1 text-sm"
+                role="status"
+                data-test="pref-phrase-removed"
+            >
+                <span>Frase apagada.</span>
+                <button
+                    ref="undoPhraseButton"
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                    data-test="pref-phrase-undo"
+                    @click="undoPhrase"
+                >
+                    Anular
+                </button>
+            </p>
             <ul
                 class="max-h-80 divide-y overflow-y-auto rounded-md border"
                 data-test="pref-phrase-list"
