@@ -128,7 +128,7 @@ const awaiting = computed(
             <li v-for="entry in slots" :key="entry.key" class="min-w-0">
                 <Link
                     :href="entry.href"
-                    class="flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                    class="flex h-14 flex-col items-center justify-center gap-0.5 px-1 text-xs leading-none font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                     :class="
                         isActive(entry)
                             ? 'text-primary'
@@ -148,7 +148,7 @@ const awaiting = computed(
             <li class="min-w-0">
                 <button
                     type="button"
-                    class="flex h-14 w-full flex-col items-center justify-center gap-0.5 px-1 text-[11px] leading-none font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                    class="flex h-14 w-full flex-col items-center justify-center gap-0.5 px-1 text-xs leading-none font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
                     data-testid="mobile-nav-menu"
                     @click="setOpenMobile(true)"
                 >
