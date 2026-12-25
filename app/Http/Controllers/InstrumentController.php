@@ -35,6 +35,7 @@ use App\Services\Import\Correction\WriteLapisGrid;
 use App\Services\Interventions\ElementAdaptations;
 use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Help\HelpArticle;
@@ -263,8 +264,9 @@ class InstrumentController extends Controller
             ...$this->assessmentAdaptationsProp($instrument, $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument)),
             'can_delete' => ! $this->hasRecordedResults($instrument),
             // R7: porque é que a cotação não pode mudar agora (null = pode).
-            // Só avisa; quem recusa é o InstrumentBuilder.
+            // Só avisa, logo à entrada; quem recusa é o InstrumentBuilder.
             'structure_lock' => app(InstrumentStructureLock::class)->reason($instrument),
+            'can_reopen' => app(InstrumentStructureLock::class)->canBeReopened($instrument) && Gate::allows('assess', $instrument->schoolClass),
             'instrument' => [
                 'ulid' => $instrument->ulid,
                 'title' => $instrument->title,
@@ -317,10 +319,22 @@ class InstrumentController extends Controller
                 // The Form Request rejects foreign group identities. This
                 // remains a defence-in-depth filter for non-HTTP callers.
                 $this->groupsOfThisInstrument($instrument, $request->validated('groups') ?? []),
+                // R7: a change that moves results is only applied once the
+                // teacher confirmed exactly the impact they were shown.
+                requireImpactConfirmation: true,
+                impactFingerprint: $request->validated('impact_fingerprint'),
             );
+        } catch (InstrumentImpactConfirmationRequired $exception) {
+            // Nothing was written: the screen shows who and what changes, and
+            // saving again with this fingerprint applies exactly that.
+            Inertia::flash('structureImpact', $exception->impact);
+
+            return back()->withErrors(['impact' => $exception->getMessage()])->withInput();
         } catch (InstrumentValidationException $exception) {
             return back()->withErrors(['items' => $exception->getMessage()])->withInput();
         }
+
+        $change = $this->builder->lastChange;
 
         $instrument->refresh();
 
@@ -330,12 +344,27 @@ class InstrumentController extends Controller
             $usage->action(UsageEventType::InstrumentUpdated, $instrument);
         }
 
+        // T4: o que entra no cálculo, antes e depois, e quantos alunos viram um
+        // resultado mudar — só quando algo disso mudou. Sem nomes nem notas.
         $this->audit->record(
             'instrument.updated',
             $instrument,
             $this->user(),
-            "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            Str::limit($change !== null && $change['affected_enrollment_count'] > 0
+                ? "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}. Cotação ou configuração corrigida: resultados de {$change['affected_enrollment_count']} aluno(s) alterados, com confirmação."
+                : "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}.", 250),
+            [
+                'class_id' => $instrument->class_id,
+                'instrument_id' => $instrument->id,
+                ...($change === null ? [] : [
+                    'structure_changed' => true,
+                    'structure_before' => $change['structure_before'],
+                    'structure_after' => $change['structure_after'],
+                    'affected_enrollment_count' => $change['affected_enrollment_count'],
+                    'changed_result_count' => $change['changed_result_count'],
+                    'impact_fingerprint' => $change['impact_fingerprint'],
+                ]),
+            ],
         );
 
         // Only a draft is still being prepared, so only a draft goes back to the
@@ -547,15 +576,22 @@ class InstrumentController extends Controller
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
 
+        $kept = $workflow->bonusCellsKeptForFormerStudents;
+
         $this->audit->record(
             'instrument.correction_reopened',
             $instrument,
             $this->user(),
-            "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            Str::limit($kept > 0
+                ? "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}. {$kept} célula(s) «sem bónus atribuído» de aluno(s) que saíram da turma ficaram como estavam."
+                : "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}.", 250),
+            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id, 'bonus_cells_kept_for_former_students' => $kept],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Correção reaberta.']);
+        // T5: dito, nunca em silêncio — a célula de quem saiu não se reescreve.
+        Inertia::flash('toast', ['type' => 'success', 'message' => $kept > 0
+            ? "Correção reaberta. {$kept} célula(s) de bónus de aluno(s) que já saíram da turma ficaram como «sem bónus atribuído»: o registo de quem saiu não se altera."
+            : 'Correção reaberta.']);
 
         return back();
     }
@@ -1155,7 +1191,7 @@ class InstrumentController extends Controller
     protected function attributesForSubmission(InstrumentRequest $request, ?Instrument $instrument = null): array
     {
         $intent = $request->validated('submission_intent');
-        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent']);
+        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent', 'impact_fingerprint']);
         $attributes['status'] = match (true) {
             $intent === 'prepare' && ($instrument === null || $instrument->status === InstrumentStatus::Draft) => InstrumentStatus::Prepared,
             $intent === 'save' && $instrument === null => InstrumentStatus::Draft,

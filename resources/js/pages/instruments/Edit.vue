@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import ElementAdaptationsField from '@/components/instruments/ElementAdaptationsField.vue';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { AssessmentAdaptations } from '@/lib/assessmentAdaptations';
+import { REOPEN_CORRECTION_DESCRIPTION } from '@/lib/reopenCorrection';
 import InstrumentForm from './InstrumentForm.vue';
 
 type Option = { id: number; label: string; default_purpose?: string };
@@ -48,6 +51,8 @@ const props = defineProps<{
     can_delete?: boolean;
     /** Correção concluída ou publicado: porque é que a cotação não pode mudar agora. */
     structure_lock?: string | null;
+    /** Correção concluída: o professor pode reabri-la daqui, sem ir à grelha (T8). */
+    can_reopen?: boolean;
     schoolClass: { ulid: string; label: string };
     periods: Option[];
     types: Option[];
@@ -71,6 +76,21 @@ const initial = computed(() => ({
     groups: props.instrument.groups,
     items: props.instrument.items,
 }));
+
+// T8: o fecho diz-se à entrada, com a saída ao lado — não só ao guardar.
+const reopenDialogOpen = ref(false);
+const reopening = ref(false);
+
+function reopenCorrection(): void {
+    router.post(`/instruments/${props.instrument.ulid}/reopen`, {}, {
+        preserveScroll: true,
+        onStart: () => (reopening.value = true),
+        onFinish: () => {
+            reopening.value = false;
+            reopenDialogOpen.value = false;
+        },
+    });
+}
 </script>
 
 <template>
@@ -88,8 +108,31 @@ const initial = computed(() => ({
             data-testid="structure-lock-notice"
         >
             <p>{{ structure_lock }}</p>
-            <Link :href="`/instruments/${instrument.ulid}`" class="mt-1 inline-block font-medium underline">Ir para a grelha</Link>
+            <div class="mt-2 flex flex-wrap items-center gap-3">
+                <Button v-if="can_reopen" type="button" size="sm" variant="outline" data-testid="structure-lock-reopen" @click="reopenDialogOpen = true">
+                    Reabrir correção
+                </Button>
+                <Link :href="`/instruments/${instrument.ulid}`" class="font-medium underline">Ir para a grelha</Link>
+            </div>
         </div>
+        <Dialog v-model:open="reopenDialogOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Reabrir a correção deste elemento de avaliação?</DialogTitle>
+                    <DialogDescription data-testid="reopen-correction-description">
+                        {{ REOPEN_CORRECTION_DESCRIPTION }}
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button type="button" variant="outline" @click="reopenDialogOpen = false">
+                        Cancelar
+                    </Button>
+                    <Button type="button" :disabled="reopening" data-testid="structure-lock-reopen-confirm" @click="reopenCorrection">
+                        Reabrir correção
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
         <div v-if="can_delete" class="flex justify-end">
             <DeleteInstrumentButton :ulid="instrument.ulid" :title="instrument.title" />
         </div>

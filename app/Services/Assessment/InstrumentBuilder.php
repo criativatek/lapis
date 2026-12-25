@@ -9,7 +9,9 @@ use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
 use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use App\Support\Assessment\InstrumentValidationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -23,7 +25,19 @@ use Illuminate\Support\Facades\DB;
  */
 class InstrumentBuilder
 {
-    public function __construct(protected InstrumentStructureLock $structureLock) {}
+    /**
+     * What the last update() changed in the calculation, for the audit line
+     * (T4): the structure before and after and how many students saw a result
+     * change. Null when nothing that counts changed.
+     *
+     * @var array{structure_before: array<string, mixed>, structure_after: array<string, mixed>, affected_enrollment_count: int, changed_result_count: int, impact_fingerprint: string|null}|null
+     */
+    public ?array $lastChange = null;
+
+    public function __construct(
+        protected InstrumentStructureLock $structureLock,
+        protected InstrumentChangeImpact $impact,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $attributes
@@ -76,75 +90,80 @@ class InstrumentBuilder
      * is updated in place (its id, and any scores against it, survive). An item
      * is only ever removed when the client stops sending its `ulid` back, and
      * only when it has no score recorded — otherwise the whole update is
-     * rejected before anything is written. Lowering a scored item's
-     * points_possible below its highest recorded points_earned, or clearing it,
-     * is rejected the same way. These rejection checks run BEFORE the transaction starts, so a
-     * rejected update never partially applies.
+     * rejected. Lowering a scored item's points_possible below its highest
+     * recorded points_earned, or clearing it, is rejected the same way (D3, por
+     * decidir: a conversão proporcional; até lá recusa-se e diz-se a questão).
+     *
+     * Every check that reads scores or the state runs INSIDE the transaction,
+     * after the instrument row is locked (T7): RecordScores and «Concluir» lock
+     * the same row, so no score can land, and no correction can be closed,
+     * between the check and the write. A rejected update rolls back whole.
+     *
+     * R7 — when the edit changes what enters the calculation and the element
+     * already has results, the impact is computed in this same transaction,
+     * student by student (InstrumentChangeImpact). With
+     * `$requireImpactConfirmation` (the edit screen), an impact that changes any
+     * result is only applied when `$impactFingerprint` is the one the teacher
+     * was shown; otherwise InstrumentImpactConfirmationRequired is thrown and
+     * the transaction undoes everything — that refused pass IS the preview.
+     * Internal callers (tests, tooling) keep the old behaviour; the lock on a
+     * completed, published or archived element applies to every caller.
      *
      * @param  array<string, mixed>  $attributes
      * @param  list<array{ulid?: ?string, code: string, label?: ?string, points_possible: ?float, is_bonus?: bool, domains?: list<array{domain_id: int, allocation_percent: float}>}>  $items
      * @param  list<array<string, mixed>>  $groups
+     *
+     * @throws InstrumentValidationException
+     * @throws InstrumentImpactConfirmationRequired
      */
-    public function update(Instrument $instrument, array $attributes, array $items, array $groups = []): Instrument
-    {
+    public function update(
+        Instrument $instrument,
+        array $attributes,
+        array $items,
+        array $groups = [],
+        bool $requireImpactConfirmation = false,
+        ?string $impactFingerprint = null,
+    ): Instrument {
         $this->guard($attributes, $items, $groups);
 
         $attributes = $this->applyDiagnosticDefault($attributes, $instrument);
+        $this->lastChange = null;
 
-        $existingItems = $instrument->items()->get()->keyBy('ulid');
-        $submittedUlids = collect($items)->pluck('ulid')->filter()->all();
-        $toRemove = $existingItems->reject(
-            fn (InstrumentItem $item) => in_array($item->ulid, $submittedUlids, true),
-        );
-
-        foreach ($toRemove as $item) {
-            if ($item->scores()->exists()) {
-                throw InstrumentValidationException::cannotRemoveScoredItem($item->code);
-            }
-        }
-
-        foreach ($items as $itemData) {
-            if (! isset($itemData['ulid'])) {
-                continue;
-            }
-
-            $existing = $existingItems->get($itemData['ulid']);
-
-            if ($existing === null) {
-                continue;
-            }
-
-            $highestScore = $existing->scores()->max('points_earned');
-
-            // Sem cotação não há denominador para os pontos já lançados: o cálculo recusaria.
-            if ($highestScore !== null && $itemData['points_possible'] === null) {
-                throw InstrumentValidationException::pointsPossibleRequiredForScoredItem($existing->code);
-            }
-
-            if ($highestScore !== null && (float) $itemData['points_possible'] < (float) $highestScore) {
-                throw InstrumentValidationException::pointsPossibleBelowExistingScore(
-                    $existing->code,
-                    rtrim(rtrim(number_format((float) $highestScore, 4, '.', ''), '0'), '.'),
-                );
-            }
-        }
-
-        return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $toRemove, $existingItems): Instrument {
+        return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $requireImpactConfirmation, $impactFingerprint): Instrument {
             // R7: o estado relê-se com o elemento bloqueado, que é o que
-            // «Concluir» também bloqueia — outro separador pode ter concluído
-            // entretanto.
+            // «Concluir» e o lançamento de notas também bloqueiam — outro
+            // separador pode ter concluído ou lançado entretanto.
             $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
             $lockReason = $this->structureLock->reason($current);
+            $changesStructure = $this->changesStructure($current, $attributes, $items);
 
-            if ($lockReason !== null && $this->changesStructure($current, $attributes, $items)) {
+            if ($lockReason !== null && $changesStructure) {
                 throw InstrumentValidationException::structureLocked($lockReason);
             }
 
-            // Fechado e sem mudança de estrutura: as colunas e as alocações que
-            // entram no cálculo nem sequer se reescrevem. O formulário converte
-            // percentagens em pontos e de volta, e um arredondamento na ida e
-            // volta não pode mexer num resultado fechado.
-            if ($lockReason !== null) {
+            $existingItems = $current->items()->get()->keyBy('ulid');
+            $this->guardScoredItems($existingItems, $items);
+
+            $submittedUlids = collect($items)->pluck('ulid')->filter()->all();
+            $toRemove = $existingItems->reject(
+                fn (InstrumentItem $item) => in_array($item->ulid, $submittedUlids, true),
+            );
+
+            // Um rascunho não entra no cálculo: não há antes nem depois a guardar.
+            $structureBefore = $changesStructure && $current->status !== InstrumentStatus::Draft
+                ? $this->impact->structure($current)
+                : null;
+            $measureImpact = $structureBefore !== null && $this->impact->hasResults($current);
+            $readingsBefore = $measureImpact ? $this->impact->readings($current) : [];
+            $momentsBefore = $measureImpact ? $this->structureLock->consolidatedMomentsCovering($current) : collect();
+
+            // Sem mudança no que entra no cálculo (fechado ou não): as colunas e
+            // as alocações que contam nem sequer se reescrevem. O formulário
+            // converte percentagens em pontos e de volta, e um arredondamento
+            // na ida e volta não pode mexer num resultado.
+            $keepWeights = ! $changesStructure;
+
+            if ($keepWeights) {
                 unset($attributes['total_points'], $attributes['allow_bonus']);
             }
 
@@ -184,7 +203,7 @@ class InstrumentBuilder
                 if ($existing !== null) {
                     $itemAttributes = $this->itemAttributes($itemData);
 
-                    if ($lockReason !== null) {
+                    if ($keepWeights) {
                         unset($itemAttributes['points_possible'], $itemAttributes['is_bonus'], $itemAttributes['scoring_mode']);
                     }
 
@@ -194,7 +213,7 @@ class InstrumentBuilder
                         'sequence' => $index + 1,
                     ]);
 
-                    if ($lockReason === null) {
+                    if (! $keepWeights) {
                         $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
                         $this->syncAllocations($existing, $itemData['domains'] ?? []);
                     }
@@ -208,15 +227,93 @@ class InstrumentBuilder
                 }
             }
 
-            return $instrument->refresh();
+            $instrument->refresh();
+
+            if ($structureBefore !== null) {
+                $structureAfter = $this->impact->structure($instrument);
+                $impact = null;
+
+                if ($measureImpact) {
+                    $impact = $this->impact->compare(
+                        $instrument,
+                        $readingsBefore,
+                        $this->impact->readings($instrument),
+                        $structureAfter,
+                        $momentsBefore->merge($this->structureLock->consolidatedMomentsCovering($instrument))->unique('id')->values(),
+                    );
+
+                    if ($requireImpactConfirmation && $impact['changed_result_count'] > 0
+                        && ! hash_equals($impact['fingerprint'], (string) $impactFingerprint)) {
+                        // Desfaz tudo o que se escreveu acima: nada muda sem que
+                        // o professor tenha visto e confirmado ESTE impacto.
+                        throw new InstrumentImpactConfirmationRequired($impact, changedSinceShown: $impactFingerprint !== null && $impactFingerprint !== '');
+                    }
+                }
+
+                $this->lastChange = [
+                    'structure_before' => $structureBefore,
+                    'structure_after' => $structureAfter,
+                    'affected_enrollment_count' => $impact['affected_enrollment_count'] ?? 0,
+                    'changed_result_count' => $impact['changed_result_count'] ?? 0,
+                    'impact_fingerprint' => $impact['fingerprint'] ?? null,
+                ];
+            }
+
+            return $instrument;
         });
+    }
+
+    /**
+     * A scored question is never removed, never left without a cotação and
+     * never given one below the highest mark already recorded. Read under the
+     * instrument lock (T7).
+     *
+     * @param  Collection<string, InstrumentItem>  $existingItems
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function guardScoredItems(Collection $existingItems, array $items): void
+    {
+        $submittedUlids = collect($items)->pluck('ulid')->filter()->all();
+
+        foreach ($existingItems as $item) {
+            if (! in_array($item->ulid, $submittedUlids, true) && $item->scores()->exists()) {
+                throw InstrumentValidationException::cannotRemoveScoredItem($item->code);
+            }
+        }
+
+        foreach ($items as $itemData) {
+            $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
+
+            if ($existing === null) {
+                continue;
+            }
+
+            $highestScore = $existing->scores()->max('points_earned');
+
+            // Sem cotação não há denominador para os pontos já lançados: o cálculo recusaria.
+            if ($highestScore !== null && $itemData['points_possible'] === null) {
+                throw InstrumentValidationException::pointsPossibleRequiredForScoredItem($existing->code);
+            }
+
+            // D3 (por decidir): a conversão proporcional quando a nova cotação
+            // fica abaixo dos pontos dados. Até lá recusa-se, dizendo a questão.
+            if ($highestScore !== null && (float) $itemData['points_possible'] < (float) $highestScore) {
+                throw InstrumentValidationException::pointsPossibleBelowExistingScore(
+                    $existing->code,
+                    rtrim(rtrim(number_format((float) $highestScore, 4, '.', ''), '0'), '.'),
+                );
+            }
+        }
     }
 
     /**
      * Se o que se submeteu muda o que entra no cálculo: a cotação total, o
      * bónus, as questões (acrescentadas ou retiradas) e, em cada uma, a
-     * cotação, o bónus, o modo e os domínios. Títulos, códigos, conteúdos,
-     * critérios de correção, grupos e ordem não contam.
+     * cotação, o bónus, o modo e os domínios — e, no próprio elemento, se conta
+     * para a classificação, a finalidade, o período e a data (T1: a data decide
+     * a que alunos o elemento se aplica e o período em que pauta entra).
+     * Títulos, códigos, conteúdos, critérios de correção, tipo, grupos e ordem
+     * não contam.
      *
      * @param  array<string, mixed>  $attributes
      * @param  list<array<string, mixed>>  $items
@@ -229,6 +326,10 @@ class InstrumentBuilder
         }
 
         if (array_key_exists('allow_bonus', $attributes) && (bool) $attributes['allow_bonus'] !== $instrument->allow_bonus) {
+            return true;
+        }
+
+        if ($this->changesPlacement($instrument, $attributes)) {
             return true;
         }
 
@@ -258,6 +359,32 @@ class InstrumentBuilder
         }
 
         return false;
+    }
+
+    /**
+     * T1: se conta para a classificação (já com a regra do diagnóstico
+     * aplicada), a finalidade, o período e a data.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    protected function changesPlacement(Instrument $instrument, array $attributes): bool
+    {
+        if (array_key_exists('counts_toward_classification', $attributes)
+            && (bool) $attributes['counts_toward_classification'] !== (bool) $instrument->counts_toward_classification) {
+            return true;
+        }
+
+        if (array_key_exists('purpose', $attributes) && ($attributes['purpose'] ?? null) !== $instrument->purpose) {
+            return true;
+        }
+
+        if (array_key_exists('academic_period_id', $attributes)
+            && (int) $attributes['academic_period_id'] !== (int) $instrument->academic_period_id) {
+            return true;
+        }
+
+        return array_key_exists('applied_on', $attributes)
+            && Carbon::parse((string) $attributes['applied_on'])->toDateString() !== $instrument->applied_on->toDateString();
     }
 
     /**

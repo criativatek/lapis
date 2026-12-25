@@ -49,13 +49,29 @@ class RecordScores
             throw CorrectionWorkflowException::notReadyForScoring($instrument->status->label());
         }
 
-        // Validated before the transaction opens, not inside it: a rejected
-        // batch must write nothing at all, matching how other multi-row
-        // rules in this app are enforced (e.g. InstrumentBuilder::guard()).
-        $this->guardAgainstScoresAboveMaximum($instrument, $cells);
+        // A rejected batch writes nothing at all: these refuse before the
+        // first row is touched (and, inside the transaction, roll it back).
         $this->guardAgainstFormerStudents($instrument, $cells);
 
         return DB::transaction(function () use ($instrument, $cells, $actor): RecordScoresResult {
+            // T7: the instrument row is locked — the same lock «Concluir» and a
+            // change of cotação (InstrumentBuilder::update) take — and its state
+            // and cotações are re-read under it. A batch can no longer land
+            // between a correction being closed, or a cotação lowered, and the
+            // check that should have refused it. Re-entrant when the caller
+            // (CompleteCorrection) already holds the lock in this transaction.
+            $locked = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($locked->status === InstrumentStatus::Completed) {
+                throw CorrectionWorkflowException::correctionIsClosed();
+            }
+
+            if (! in_array($locked->status, [InstrumentStatus::Prepared, InstrumentStatus::InCorrection], true)) {
+                throw CorrectionWorkflowException::notReadyForScoring($locked->status->label());
+            }
+
+            $this->guardAgainstScoresAboveMaximum($locked, $cells);
+
             $written = 0;
             $created = 0;
             $updated = 0;
@@ -152,7 +168,7 @@ class RecordScores
             // Marking anything moves a prepared instrument into correction, so the
             // dashboard's "avaliações por corrigir" reflects reality without the
             // teacher having to set a status by hand.
-            if ($written > 0 && $instrument->status->value === 'prepared') {
+            if ($written > 0 && $locked->status === InstrumentStatus::Prepared) {
                 $instrument->update(['status' => 'in_correction']);
             }
 
