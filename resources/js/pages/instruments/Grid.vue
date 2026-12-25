@@ -44,9 +44,9 @@ import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/re
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
 import { statusToneClasses } from '@/lib/statusTone';
+import { show as itemNoteShow } from '@/routes/instruments/items/note';
 import type { Cell as OfficialCell } from '@/types/resultsAnalysis';
 import InstrumentTabs from './InstrumentTabs.vue';
-import { show as itemNoteShow } from '@/routes/instruments/items/note';
 
 // Preserves where the teacher came from without a general-purpose breadcrumb:
 // arriving from assessments/Show.vue (via ?from=assessments) returns there;
