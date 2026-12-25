@@ -28,7 +28,7 @@ const inertia = vi.hoisted(() => ({
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
-    router: { post: inertia.post },
+    router: { on: () => () => {}, post: inertia.post },
     useForm: () => ({
         reason: '',
         errors: {},

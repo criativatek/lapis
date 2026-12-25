@@ -171,7 +171,7 @@ class RosterImportTest extends TestCase
             file_get_contents((new RosterFixture)->build()),
         );
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", [
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", [
             'roster' => $excel,
         ]);
 
@@ -192,7 +192,7 @@ class RosterImportTest extends TestCase
             file_get_contents((new RosterFixture)->build()),
         );
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", [
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", [
             'roster' => $excel,
         ]);
 
@@ -221,7 +221,7 @@ class RosterImportTest extends TestCase
             ])),
         );
 
-        $response = $this->actingAs($this->user)->post(
+        $response = $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$uploaded['token']}/photos",
             ['photos' => $photos, 'rows' => $uploaded['rows']],
         );
@@ -247,7 +247,7 @@ class RosterImportTest extends TestCase
             ])),
         );
 
-        $response = $this->actingAs($this->user)->post(
+        $response = $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$uploaded['token']}/photos",
             ['photos' => $photos, 'rows' => $uploaded['rows']],
         );
@@ -289,7 +289,7 @@ class RosterImportTest extends TestCase
             ])),
         );
 
-        $response = $this->actingAs($this->user)->post(
+        $response = $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$uploaded['token']}/photos",
             ['photos' => $photos, 'rows' => $editedRows],
         );
@@ -315,7 +315,7 @@ class RosterImportTest extends TestCase
             ])),
         );
 
-        $this->actingAs($this->user)->post(
+        $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$token}/photos",
             ['photos' => $photos, 'rows' => $uploaded['rows']],
         )->assertOk();
@@ -524,7 +524,7 @@ class RosterImportTest extends TestCase
             ])),
         );
 
-        $this->actingAs($this->user)->post(
+        $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$token}/photos",
             ['photos' => $photos, 'rows' => $uploaded['rows']],
         )->assertInertia(fn ($page) => $page->component('roster-imports/Preview'));

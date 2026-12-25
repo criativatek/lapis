@@ -94,7 +94,7 @@ class ContextualHelpPlacementTest extends TestCase
         );
 
         $this->actingAs($this->user)
-            ->post("/classes/{$class->ulid}/roster-imports", ['roster' => $excel])
+            ->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $excel])
             ->assertInertia(fn ($page) => $page
                 ->component('roster-imports/Preview')
                 ->where('helpArticles.0.id', 'students.import'));

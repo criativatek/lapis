@@ -28,6 +28,7 @@ import {
 import { computeStructuralFingerprint, useGridDraft } from '@/composables/useGridDraft';
 import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composables/useUndoHistory';
 import type { UndoChange } from '@/composables/useUndoHistory';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
@@ -478,6 +479,9 @@ onMounted(() => {
 
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
+    window.addEventListener('beforeunload', flushBeforeUnload);
+    stopLeaveGuard = router.on('before', flushBeforeLeaving);
+    focusFirstScoreCell();
 
     if ('BroadcastChannel' in window) {
         tabId = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
@@ -511,6 +515,9 @@ onBeforeUnmount(() => {
     window.removeEventListener('resize', measureHorizontalOverflow);
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
+    window.removeEventListener('beforeunload', flushBeforeUnload);
+    stopLeaveGuard?.();
+    stopLeaveGuard = null;
 
     if (editingChannel !== null) {
         editingChannel.postMessage({ type: 'closing', tabId } satisfies EditingChannelMessage);
@@ -538,6 +545,7 @@ function markKeyDirty(key: string): void {
     // Uma alteração nova é a deixa para a gravação automática — e levanta a
     // pausa de um erro anterior, porque a grelha já não é a mesma.
     autosavePaused.value = false;
+    leaveFlushFailed.value = false;
     scheduleAutosave();
 }
 
@@ -1641,6 +1649,18 @@ function save(): void {
         return;
     }
 
+    // Carregar em «Guardar» tira o foco da tabela, e isso já pôs a automática a caminho:
+    // o «Guardar» segue logo a seguir com o que ela não tiver levado.
+    if (saving.value) {
+        saveWaiters.push(() => {
+            if (dirty.size > 0) {
+                submitCells([...dirty], false);
+            }
+        });
+
+        return;
+    }
+
     submitCells([...dirty], false);
 }
 
@@ -1719,69 +1739,334 @@ function submitCells(keys: string[], auto: boolean): void {
     saving.value = true;
     autosaveInFlight.value = auto;
     saveError.value = null;
-    router.post(`/instruments/${props.instrument.ulid}/scores`, { cells: payload, autosave: auto }, {
-        preserveScroll: true,
-        onSuccess: (page) => {
-            const result = page.flash?.scoreSaveResult as ScoreSaveResult | undefined;
+    // A gravação da própria grelha nunca é interrogada pela guarda de saída.
+    ownSubmit = true;
 
-            if (!result) {
+    try {
+        router.post(`/instruments/${props.instrument.ulid}/scores`, { cells: payload, autosave: auto }, {
+            preserveScroll: true,
+            onSuccess: (page) => {
+                const result = page.flash?.scoreSaveResult as ScoreSaveResult | undefined;
+
+                if (!result) {
+                    return;
+                }
+
+                // «Guardado às HH:MM» vale para qualquer gravação com sucesso, automática ou pelo «Guardar» (D4).
+                lastAutosavedAt.value = new Date();
+                leaveFlushFailed.value = false;
+
+                const confirmed: string[] = [];
+
+                for (const version of result.versions) {
+                    const key = cellKey(version.enrollment_id, version.instrument_item_id);
+                    const current = cell(version.enrollment_id, version.instrument_item_id);
+                    const snapshot = sent.get(key);
+
+                    current.lock_version = version.lock_version;
+
+                    if (snapshot !== undefined && snapshot.state === current.state && snapshot.points === current.points && snapshot.reason === current.reason) {
+                        dirty.delete(key);
+                        confirmed.push(key);
+                    }
+                }
+
+                // Only conflicted cells are replaced with the authoritative server
+                // value. Every other local cell is left untouched.
+                for (const stale of result.stale) {
+                    const key = cellKey(stale.enrollment_id, stale.instrument_item_id);
+
+                    cells[key] = {
+                        state: stale.result_state,
+                        points: stale.points_earned,
+                        reason: stale.state_reason,
+                        lock_version: stale.lock_version,
+                    };
+                    dirty.delete(key);
+                }
+
+                gridDraft.reconcileSaved([
+                    ...confirmed,
+                    ...result.stale.map((stale) => cellKey(stale.enrollment_id, stale.instrument_item_id)),
+                ]);
+            },
+            onError: (errors) => {
+                // O servidor recusou (correção fechada, nota acima da cotação, …):
+                // a razão fica ao lado do botão, e a automática espera por uma
+                // alteração nova em vez de repetir o mesmo pedido.
+                saveError.value = Object.values(errors).join(' ') || 'o servidor recusou a gravação.';
+                autosavePaused.value = auto;
+            },
+            onFinish: () => {
+                saving.value = false;
+                autosaveInFlight.value = false;
+
+                // Quem esperava por esta gravação para sair (flushNow) decide agora.
+                for (const waiter of saveWaiters.splice(0)) {
+                    waiter();
+                }
+
+                if (autosaveQueued) {
+                    autosaveQueued = false;
+                    scheduleAutosave();
+                }
+            },
+        });
+    } finally {
+        ownSubmit = false;
+    }
+}
+
+/**
+ * ===================== SAIR DA GRELHA SEM PERDER NOTAS (N1, 25/12/2026) =====================
+ *
+ * A gravação automática espera três segundos depois da última alteração. Quem saía antes
+ * disso — ou com a célula ainda em edição — deixava as notas só no rascunho deste browser:
+ * noutro computador desapareciam sem rasto. Agora a saída leva-as primeiro:
+ *
+ *  - NAVEGAR DENTRO DA APLICAÇÃO (visita GET do Inertia): a visita é suspensa, tudo o que está
+ *    por guardar vai já para o servidor, e só depois a visita segue. Se a gravação falhar, ou
+ *    não puder ser feita (sem ligação, nota acima da cotação, texto inválido, erro anterior
+ *    por resolver), pergunta a guarda de sempre da aplicação («Tem alterações por guardar»),
+ *    através de `useUnsavedSource` — a grelha diz-se «por guardar» exatamente nesses casos;
+ *  - FECHAR OU RECARREGAR O SEPARADOR (`beforeunload`): a gravação parte de imediato e o
+ *    browser pergunta se se quer mesmo sair, enquanto houver alguma coisa por guardar;
+ *  - SAIR DA GRELHA COM O FOCO (clicar fora da tabela): a gravação parte já, sem esperar.
+ *
+ * As visitas que não são GET (os pedidos da própria página) e as recargas parciais passam
+ * como antes. O rascunho local continua a existir como rede de segurança.
+ */
+let ownSubmit = false;
+/** A visita retomada depois de gravar: passa sem ser interrogada outra vez. */
+let leaving = false;
+let stopLeaveGuard: (() => void) | null = null;
+const saveWaiters: Array<() => void> = [];
+/** A última gravação feita à saída não chegou ao servidor: até à próxima alteração, a guarda pergunta. */
+const leaveFlushFailed = ref(false);
+
+type LeavingVisit = {
+    url: URL;
+    method: string;
+    data: unknown;
+    replace?: boolean;
+    preserveScroll?: unknown;
+    preserveState?: unknown;
+    only: string[];
+    except?: string[];
+    headers?: Record<string, string>;
+    prefetch?: boolean;
+};
+
+let leaveTarget: LeavingVisit | null = null;
+let leaveInProgress = false;
+
+function hasUnsavedWork(): boolean {
+    return !isReadOnly.value && (dirty.size > 0 || saving.value || Object.keys(invalidRaw).length > 0);
+}
+
+/** O que está por guardar pode ir já, sem perguntar nada ao professor. */
+function canFlushOnLeave(): boolean {
+    return isOnline.value
+        && !autosavePaused.value
+        && !leaveFlushFailed.value
+        && Object.keys(invalidRaw).length === 0
+        && ![...dirty].some(keyIsOverMax);
+}
+
+/** A célula em edição deixa de o estar: o valor já está em `cells` desde que foi escrito. */
+function settleEditing(): void {
+    if (editing.value !== null) {
+        editing.value = null;
+    }
+
+    commitPendingEdit();
+}
+
+/** Grava já tudo o que está por guardar; diz se ficou tudo no servidor. */
+function flushNow(): Promise<boolean> {
+    if (autosaveTimer !== null) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+    }
+
+    settleEditing();
+
+    return new Promise<boolean>((resolve) => {
+        const attempt = (): void => {
+            if (saving.value) {
+                saveWaiters.push(attempt);
+
                 return;
             }
 
-            // «Guardado às HH:MM» vale para qualquer gravação com sucesso, automática ou pelo «Guardar» (D4).
-            lastAutosavedAt.value = new Date();
+            if (dirty.size === 0) {
+                resolve(true);
 
-            const confirmed: string[] = [];
-
-            for (const version of result.versions) {
-                const key = cellKey(version.enrollment_id, version.instrument_item_id);
-                const current = cell(version.enrollment_id, version.instrument_item_id);
-                const snapshot = sent.get(key);
-
-                current.lock_version = version.lock_version;
-
-                if (snapshot !== undefined && snapshot.state === current.state && snapshot.points === current.points && snapshot.reason === current.reason) {
-                    dirty.delete(key);
-                    confirmed.push(key);
-                }
+                return;
             }
 
-            // Only conflicted cells are replaced with the authoritative server
-            // value. Every other local cell is left untouched.
-            for (const stale of result.stale) {
-                const key = cellKey(stale.enrollment_id, stale.instrument_item_id);
+            if (!isOnline.value || Object.keys(invalidRaw).length > 0) {
+                resolve(false);
 
-                cells[key] = {
-                    state: stale.result_state,
-                    points: stale.points_earned,
-                    reason: stale.state_reason,
-                    lock_version: stale.lock_version,
-                };
-                dirty.delete(key);
+                return;
             }
 
-            gridDraft.reconcileSaved([
-                ...confirmed,
-                ...result.stale.map((stale) => cellKey(stale.enrollment_id, stale.instrument_item_id)),
-            ]);
-        },
-        onError: (errors) => {
-            // O servidor recusou (correção fechada, nota acima da cotação, …):
-            // a razão fica ao lado do botão, e a automática espera por uma
-            // alteração nova em vez de repetir o mesmo pedido.
-            saveError.value = Object.values(errors).join(' ') || 'o servidor recusou a gravação.';
-            autosavePaused.value = auto;
-        },
-        onFinish: () => {
-            saving.value = false;
-            autosaveInFlight.value = false;
+            saveWaiters.push(() => resolve(dirty.size === 0 && saveError.value === null));
+            submitCells([...dirty], true);
 
-            if (autosaveQueued) {
-                autosaveQueued = false;
-                scheduleAutosave();
+            if (!saving.value) {
+                saveWaiters.pop();
+                resolve(false);
             }
-        },
+        };
+
+        attempt();
     });
+}
+
+function resumeVisit(visit: LeavingVisit): void {
+    leaving = true;
+
+    try {
+        router.visit(visit.url.href, {
+            method: visit.method as 'get',
+            data: visit.data as Record<string, never>,
+            replace: visit.replace,
+            preserveScroll: visit.preserveScroll as boolean | undefined,
+            preserveState: visit.preserveState as boolean | undefined,
+            only: visit.only,
+            except: visit.except,
+            headers: visit.headers,
+        });
+    } finally {
+        leaving = false;
+    }
+}
+
+function flushBeforeLeaving(event: CustomEvent): void {
+    const visit = (event.detail as { visit?: LeavingVisit } | null)?.visit;
+
+    if (ownSubmit || leaving || visit === undefined || event.defaultPrevented) {
+        return;
+    }
+
+    // Um pré-carregamento não sai de lado nenhum; um pedido da própria página não é uma saída;
+    // uma recarga parcial da mesma página não perde nada.
+    if (visit.prefetch === true || visit.method !== 'get' || (visit.only.length > 0 && visit.url.pathname === window.location.pathname)) {
+        return;
+    }
+
+    if (!hasUnsavedWork()) {
+        return;
+    }
+
+    settleEditing();
+
+    // Não pode ir sem perguntar: a guarda da aplicação já perguntou (ou vai perguntar).
+    if (!canFlushOnLeave()) {
+        return;
+    }
+
+    event.preventDefault();
+    leaveTarget = visit;
+
+    if (leaveInProgress) {
+        return;
+    }
+
+    leaveInProgress = true;
+
+    void flushNow().then((saved) => {
+        leaveInProgress = false;
+
+        const target = leaveTarget;
+
+        leaveTarget = null;
+
+        if (target === null) {
+            return;
+        }
+
+        if (saved) {
+            resumeVisit(target);
+
+            return;
+        }
+
+        // Não ficou no servidor: a guarda de sempre pergunta («Ficar», «Guardar e continuar», «Sair sem guardar»).
+        leaveFlushFailed.value = true;
+        unsavedGrid.request(() => resumeVisit(target));
+    });
+}
+
+function flushBeforeUnload(event: BeforeUnloadEvent): void {
+    if (!hasUnsavedWork()) {
+        return;
+    }
+
+    settleEditing();
+
+    if (canFlushOnLeave() && !saving.value && dirty.size > 0) {
+        if (autosaveTimer !== null) {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = null;
+        }
+
+        submitCells([...dirty], true);
+    }
+
+    // Enquanto houver alguma coisa por guardar, o browser pergunta: quem fica não perde nada.
+    event.preventDefault();
+    event.returnValue = '';
+}
+
+/** O foco saiu da tabela (clicar num botão, num menu, fora da grelha): grava já, sem esperar. */
+function flushOnGridFocusOut(event: FocusEvent): void {
+    const next = event.relatedTarget;
+
+    if (next instanceof Node && scrollContainer.value?.contains(next)) {
+        return;
+    }
+
+    if (autosaveTimer !== null && dirty.size > 0) {
+        clearTimeout(autosaveTimer);
+        autosaveTimer = null;
+        runAutosave();
+    }
+}
+
+const unsavedGrid = useUnsavedSource({
+    label: 'Grelha de correção',
+    isDirty: () => hasUnsavedWork() && !canFlushOnLeave(),
+    isSubmitting: () => ownSubmit,
+    save: () => flushNow(),
+    // «Sair sem guardar»: nada se apaga — o rascunho local continua neste browser.
+    discard: () => {
+        if (autosaveTimer !== null) {
+            clearTimeout(autosaveTimer);
+            autosaveTimer = null;
+        }
+    },
+});
+
+/**
+ * «Onde ponho a nota?» (N9). A primeira caixa editável da grelha é a do «Conteúdo», e a
+ * primeira nota escrita ia parar lá. Ao abrir, o foco vai para a primeira célula de nota que
+ * se pode escrever — com rato ou trackpad; num ecrã tátil abrir o teclado sozinho seria pior.
+ * Nunca rouba o foco a algo que o professor já tenha escolhido.
+ */
+function focusFirstScoreCell(): void {
+    if (isReadOnly.value || typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: fine)').matches) {
+        return;
+    }
+
+    if (document.activeElement !== null && document.activeElement !== document.body) {
+        return;
+    }
+
+    scrollTable.value
+        ?.querySelector<HTMLInputElement>('input[data-cell]:not([disabled]):not([readonly])')
+        ?.focus({ preventScroll: true });
 }
 
 const nonAssessedStates = computed(() => props.states.filter((state) => !state.carries_value));
@@ -2777,6 +3062,7 @@ function revertCancellation(): void {
             class="max-h-[75vh] overflow-auto rounded-lg border border-border"
             data-testid="grid-scroll"
             @scroll="syncScroll('container')"
+            @focusout="flushOnGridFocusOut"
         >
             <table ref="scrollTable" class="w-full border-collapse text-sm">
                 <!-- Cabeçalho preso ao topo do painel, tal como a coluna «Aluno» o está à esquerda: ao

@@ -131,7 +131,7 @@ class RosterImportController extends Controller
         ];
     }
 
-    public function store(Request $request, SchoolClass $class): \Inertia\Response|RedirectResponse
+    public function store(Request $request, SchoolClass $class): RedirectResponse
     {
         Gate::authorize('manageRoster', $class);
 
@@ -182,12 +182,50 @@ class RosterImportController extends Controller
             fn (RosterRow $row): array => $this->possibleStudents->candidates($this->user($request), $row->name, $row->processNumber, $row->birthDate, $class),
         );
 
+        // A revisão vive num endereço GET (show): recarregar a página já não dá 405 (N7).
+        $this->tempStorage->storePreview($token, ['rows' => $rows, 'photos' => [], 'flow' => 'roster']);
+
+        return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);
+    }
+
+    /**
+     * A REVISÃO DA IMPORTAÇÃO, NUM ENDEREÇO QUE SE PODE RECARREGAR (N7, revisão crítica de
+     * 25/12/2026). Antes vivia na resposta do POST que carregava o ficheiro: F5 ou abrir o
+     * endereço dava 405 e as correções dos nomes perdiam-se. Agora o POST guarda a
+     * pré-visualização (cifrada, na pasta temporária do token) e redireciona para aqui.
+     *
+     * Serve as duas entradas que usam esta página — a lista de alunos e a correção de
+     * fotografias (ClassPhotoImportController) — com as mesmas guardas de previewPhoto():
+     * a permissão sobre a turma e, enquanto a pasta existir, a prova de que o token é desta
+     * turma. Uma pré-visualização
+     * que já não existe (confirmada, abandonada, apagada pelo prune) volta à turma com um
+     * aviso, nunca a um erro.
+     */
+    public function show(SchoolClass $class, string $token): \Inertia\Response|RedirectResponse
+    {
+        Gate::authorize('manageRoster', $class);
+
+        // Uma pasta que ainda existe tem de ser desta turma; uma que já não existe (confirmada,
+        // abandonada, apagada pelo prune) não diz nada a ninguém e devolve à turma.
+        abort_if($this->tempStorage->exists($token) && ! $this->tempStorage->belongsToClass($token, $class->id), 404);
+
+        $preview = $this->tempStorage->exists($token) ? $this->tempStorage->readPreview($token) : null;
+
+        if ($preview === null) {
+            Inertia::flash('toast', [
+                'type' => 'info',
+                'message' => __('Esta revisão da importação já não está disponível. Volte a carregar o ficheiro.'),
+            ]);
+
+            return to_route('classes.show', $class->ulid);
+        }
+
         return Inertia::render('roster-imports/Preview', [
             'schoolClassUlid' => $class->ulid,
             'token' => $token,
-            'rows' => $rows,
-            'photos' => [],
-            'flow' => 'roster',
+            'rows' => is_array($preview['rows'] ?? null) ? array_values($preview['rows']) : [],
+            'photos' => is_array($preview['photos'] ?? null) ? array_values($preview['photos']) : [],
+            'flow' => ($preview['flow'] ?? null) === 'photos' ? 'photos' : 'roster',
             'helpArticles' => $this->helpArticles(),
         ]);
     }
@@ -209,7 +247,7 @@ class RosterImportController extends Controller
      * new file has nothing to say about keeps whatever it already had — so a
      * second attempt corrects the first instead of starting from zero.
      */
-    public function attachPhotos(Request $request, SchoolClass $class, string $token): \Inertia\Response|RedirectResponse
+    public function attachPhotos(Request $request, SchoolClass $class, string $token): RedirectResponse
     {
         Gate::authorize('manageRoster', $class);
 
@@ -250,14 +288,13 @@ class RosterImportController extends Controller
 
         $rows = $this->previewBuilder->matchPhotosToRows($rows, $photoMatches);
 
-        return Inertia::render('roster-imports/Preview', [
-            'schoolClassUlid' => $class->ulid,
-            'token' => $token,
+        $this->tempStorage->storePreview($token, [
             'rows' => $rows,
             'photos' => $this->photoPool($photoMatches),
             'flow' => $request->string('flow')->value() === 'photos' ? 'photos' : 'roster',
-            'helpArticles' => $this->helpArticles(),
         ]);
+
+        return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);
     }
 
     /**

@@ -697,6 +697,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // coisa: a pasta temporária deste token, com as fotografias dos alunos
         // lá dentro, deixa de existir no próprio pedido em vez de ficar à
         // espera do prune agendado.
+        // A revisão da importação (lista de alunos e correção de fotografias) num endereço GET:
+        // o POST guarda a pré-visualização e redireciona para aqui (N7, 25/12/2026).
+        Route::get('classes/{class}/roster-imports/{token}', [RosterImportController::class, 'show'])
+            ->where('token', '[0-9a-fA-F-]{36}')
+            ->middleware('usage:import_export')
+            ->name('classes.roster-imports.show');
         Route::delete('classes/{class}/roster-imports/{token}', [RosterImportController::class, 'discard'])
             ->where('token', '[0-9a-fA-F-]{36}')
             ->middleware('usage:import_export')

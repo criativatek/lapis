@@ -159,7 +159,108 @@ describe('roster-imports/Preview — a saída dentro da aplicação', () => {
 
         expect(confirmForm().post).toHaveBeenCalledWith(
             '/classes/class-1/roster-imports/token-1/confirm',
+            { onSuccess: expect.any(Function) },
         );
+    });
+});
+
+/**
+ * N7 (revisão crítica de 25/12/2026): a revisão vive num endereço GET e o servidor repõe a
+ * pré-visualização; o que o professor já corrigiu fica no `sessionStorage` deste separador e
+ * volta depois de um F5 — só sobre a mesma pré-visualização.
+ */
+describe('roster-imports/Preview — as correções sobrevivem a um F5', () => {
+    function row(name: string): Record<string, unknown> {
+        return {
+            name,
+            class_number: 1,
+            birth_date: null,
+            situation_code: null,
+            situation_recognized: true,
+            situation_label: null,
+            current_state: null,
+            state_changes: false,
+            process_number: '1234',
+            note: null,
+            photo_index: null,
+            photo_extension: null,
+            duplicate_in_file: false,
+            duplicate_target: false,
+            already_enrolled: false,
+            enrollment_id: null,
+            matched_by: null,
+            ambiguous: false,
+            candidates: [],
+            possible_students: [],
+            student_ulid: null,
+            current_name: null,
+            name_changes: false,
+            has_photo_today: false,
+            action: 'enrol',
+            include: true,
+        };
+    }
+
+    function mountWith(rows: Record<string, unknown>[], token = 'token-1') {
+        const wrapper = mount(Preview, {
+            props: { schoolClassUlid: 'class-1', token, rows: rows as never, photos: [] },
+        });
+
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    function rowsOf(form: MockForm): Array<{ name: string }> {
+        return form.rows as Array<{ name: string }>;
+    }
+
+    afterEach(() => {
+        sessionStorage.clear();
+    });
+
+    it('um nome corrigido volta depois de recarregar a mesma revisão', async () => {
+        const first = mountWith([row('Ana Mrtins')]);
+
+        rowsOf(mocks.forms[0])[0].name = 'Ana Martins';
+        await first.vm.$nextTick();
+        first.unmount();
+        wrappers.splice(wrappers.indexOf(first), 1);
+
+        mountWith([row('Ana Mrtins')]);
+        await wrappers[0].vm.$nextTick();
+
+        expect(rowsOf(mocks.forms[1])[0].name).toBe('Ana Martins');
+    });
+
+    it('uma pré-visualização diferente (outro ficheiro, fotografias juntas) não é apagada por um rascunho antigo', async () => {
+        const first = mountWith([row('Ana Mrtins')]);
+
+        rowsOf(mocks.forms[0])[0].name = 'Ana Martins';
+        await first.vm.$nextTick();
+        first.unmount();
+        wrappers.splice(wrappers.indexOf(first), 1);
+
+        mountWith([row('Bruno Costa')]);
+        await wrappers[0].vm.$nextTick();
+
+        expect(rowsOf(mocks.forms[1])[0].name).toBe('Bruno Costa');
+    });
+
+    it('confirmar com sucesso apaga o rascunho do separador', async () => {
+        const wrapper = mountWith([row('Ana Mrtins')]);
+
+        rowsOf(mocks.forms[0])[0].name = 'Ana Martins';
+        await wrapper.vm.$nextTick();
+        expect(sessionStorage.getItem('lapis:roster-import:token-1')).not.toBeNull();
+
+        const options = (mocks.forms[0].post as ReturnType<typeof vi.fn>).mock.calls[0]?.[1] as { onSuccess: () => void } | undefined;
+
+        expect(options).toBeUndefined();
+        wrapper.findAll('button').find((button) => button.text().includes('Confirmar importação'))!.trigger('click');
+        ((mocks.forms[0].post as ReturnType<typeof vi.fn>).mock.calls[0][1] as { onSuccess: () => void }).onSuccess();
+
+        expect(sessionStorage.getItem('lapis:roster-import:token-1')).toBeNull();
     });
 });
 

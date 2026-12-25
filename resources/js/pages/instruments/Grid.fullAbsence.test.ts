@@ -19,7 +19,7 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', attrs, slots.default?.()),
     }),
-    router: { post, put: vi.fn() },
+    router: { on: () => () => {}, post, put: vi.fn() },
     useForm: () => ({
         reason: '',
         errors: {},

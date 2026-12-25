@@ -108,7 +108,7 @@ class RosterSituationTest extends TestCase
     {
         $file = UploadedFile::fake()->createWithContent('relacao-de-turma.xlsx', $this->roll($students));
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
         $response->assertOk();
 
         /** @var array<string, mixed> $page */
@@ -131,7 +131,7 @@ class RosterSituationTest extends TestCase
     {
         $file = UploadedFile::fake()->createWithContent('relacao-de-turma.xlsx', $this->roll($students));
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
         $response->assertOk();
 
         /** @var array<string, mixed> $page */

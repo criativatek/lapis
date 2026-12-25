@@ -1,0 +1,380 @@
+import { flushPromises, mount } from '@vue/test-utils';
+import type { VueWrapper } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, nextTick } from 'vue';
+import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
+import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
+import type { InertiaFake } from '@/testing/inertiaFake';
+import Grid from './Grid.vue';
+
+/**
+ * SAIR DA GRELHA SEM PERDER NOTAS (N1, revisão crítica de 25/12/2026).
+ *
+ * Antes: quem saía menos de três segundos depois de escrever, ou com a célula em edição,
+ * deixava as notas só no rascunho deste browser — sem aviso e sem gravação no servidor.
+ * Agora a saída grava primeiro e só depois segue; se não puder gravar, pergunta a guarda
+ * de sempre da aplicação.
+ */
+
+type PostOptions = {
+    onSuccess: (page: unknown) => void;
+    onError: (errors: Record<string, string>) => void;
+    onFinish: () => void;
+};
+
+type PostCall = { url: string; data: { cells: Record<string, unknown>[]; autosave: boolean }; options: PostOptions };
+
+const inertia = vi.hoisted(() => ({
+    fake: null as unknown,
+    posts: [] as PostCall[],
+    page: {
+        props: {
+            auth: {
+                user: { id: 17 },
+                organization: { ulid: 'organization-a' },
+            },
+        },
+    },
+}));
+
+vi.mock('@inertiajs/vue3', async () => {
+    const { createInertiaFake } = await import('@/testing/inertiaFake');
+    const fake = createInertiaFake();
+
+    inertia.fake = fake;
+
+    return {
+        Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+        Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
+        router: {
+            on: fake.router.on,
+            visit: fake.router.visit,
+            // O pedido das notas passa pelo `before`, como no Inertia, e o teste faz de servidor.
+            post: (url: string, data: PostCall['data'], options: PostOptions) => {
+                if (fake.fireBefore('post', url, { data })) {
+                    inertia.posts.push({ url, data, options });
+                }
+            },
+            put: vi.fn(),
+        },
+        useForm: () => ({ reason: '', errors: {}, processing: false, reset: vi.fn(), clearErrors: vi.fn(), post: vi.fn() }),
+        usePage: () => inertia.page,
+    };
+});
+
+function fake(): InertiaFake {
+    return inertia.fake as InertiaFake;
+}
+
+const item = {
+    id: 31,
+    code: 'Q1',
+    label: 'Questão 1',
+    points_possible: 20,
+    is_bonus: false,
+    domains: [{ domain_id: 4, name: 'Conhecimento', percent: 100 }],
+};
+
+function props() {
+    return {
+        instrument: {
+            ulid: 'instrument-a',
+            title: 'Teste',
+            applied_on: '2026-08-24',
+            status_label: 'Em correção',
+            is_completed: false,
+            can_complete: false,
+            pending_count: 1,
+            applicable_count: 1,
+            completed_count: 0,
+            completed_at: null,
+            pending_students: ['Aluno Teste'],
+            status: 'applied',
+            cancellation_reason: null,
+            total_points: 20,
+            class_label: '7.º A',
+            class_ulid: 'class-a',
+            period: '1.º período',
+        },
+        items: [item],
+        students: [{
+            enrollment_id: 11,
+            name: 'Aluno Teste',
+            photo_url: null,
+            class_number: 1,
+            enrolled_on: '2026-01-01',
+            is_late_entry: false,
+            joined_after_instrument: false,
+        }],
+        scores: [{
+            enrollment_id: 11,
+            instrument_item_id: 31,
+            result_state: 'pending',
+            points_earned: null,
+            state_reason: null,
+            lock_version: 7,
+        }],
+        states: [
+            { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
+            { value: 'assessed', label: 'Avaliado', carries_value: true, resolves: true },
+            { value: 'absent', label: 'Faltou', carries_value: false, resolves: true },
+        ],
+        scaleBands: [
+            { label: 'Insuficiente', band_min: '0', band_max: '49.4', sequence: 1, is_negative: true },
+            { label: 'Suficiente', band_min: '49.5', band_max: '100', sequence: 2, is_negative: false },
+        ],
+        official: {
+            status: 'official' as 'official' | 'provisional',
+            label: 'Desempenho por domínio',
+            threshold: '49.5' as string | null,
+            domains: [{ key: 'd4', id: 4, name: 'Conhecimento' }],
+            students: {
+                11: {
+                    status: 'classified',
+                    status_label: 'Classificado',
+                    global: { value: '72.4', value_precise: null as string | null, exact: '72.399123', band: { key: 'suf', code: 'Suf', label: 'Suficiente', sequence: 2, is_negative: false }, below_threshold: false, is_partial: false },
+                    domains: {
+                        d4: { value: '72.4', value_precise: null as string | null, exact: '72.399123', band: { key: 'suf', code: 'Suf', label: 'Suficiente', sequence: 2, is_negative: false }, below_threshold: false, is_partial: false },
+                    },
+                },
+            },
+        },
+    };
+}
+
+function resolveSaved(call: PostCall, lockVersion: number): void {
+    call.options.onSuccess({
+        flash: {
+            scoreSaveResult: {
+                written: call.data.cells.length,
+                versions: call.data.cells.map((cell) => ({ enrollment_id: cell.enrollment_id, instrument_item_id: cell.instrument_item_id, lock_version: lockVersion })),
+                stale: [],
+            },
+        },
+    });
+    call.options.onFinish();
+}
+
+function rejected(call: PostCall, errors: Record<string, string>): void {
+    call.options.onError(errors);
+    call.options.onFinish();
+}
+
+const Shell = defineComponent({
+    setup() {
+        return () => h('div', [h(Grid, props()), h(UnsavedFormsGuard)]);
+    },
+});
+
+function dialogText(): string {
+    return (document.body.querySelector('[data-testid="unsaved-changes-dialog"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
+async function settle(): Promise<void> {
+    await flushPromises();
+    await nextTick();
+    await flushPromises();
+}
+
+function leaveTo(url = '/classes/class-a'): boolean {
+    return fake().router.visit(url);
+}
+
+function beforeUnload(): Event {
+    const event = new Event('beforeunload', { cancelable: true });
+
+    window.dispatchEvent(event);
+
+    return event;
+}
+
+describe('instruments/Grid — sair sem perder notas (N1)', () => {
+    let wrapper: VueWrapper;
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        resetUnsavedFormsForTests();
+        fake().reset();
+        inertia.posts.length = 0;
+        localStorage.clear();
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        wrapper = mount(Shell, { attachTo: document.body });
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        vi.useRealTimers();
+    });
+
+    async function typePoints(points: string, leave = true): Promise<void> {
+        const input = wrapper.get('input[data-cell="0-0"]');
+
+        await input.setValue(points);
+
+        if (leave) {
+            await input.trigger('blur');
+        }
+    }
+
+    it('sem nada por guardar, a navegação segue sem perguntas nem pedidos', async () => {
+        expect(leaveTo()).toBe(true);
+        expect(inertia.posts).toHaveLength(0);
+        expect(beforeUnload().defaultPrevented).toBe(false);
+    });
+
+    it('sair um segundo depois de escrever grava já e só depois segue', async () => {
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(1000);
+
+        expect(leaveTo()).toBe(false);
+        expect(inertia.posts).toHaveLength(1);
+        expect(inertia.posts[0].url).toBe('/instruments/instrument-a/scores');
+        expect(inertia.posts[0].data.cells[0]).toMatchObject({ points_earned: 13, result_state: 'assessed' });
+        await nextTick();
+        expect(wrapper.get('[data-testid="autosave-status"]').text()).toBe('A guardar…');
+        expect(fake().visits).toHaveLength(0);
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(fake().visits.map((visit) => visit.url)).toEqual([expect.stringContaining('/classes/class-a')]);
+        expect(dialogText()).toBe('');
+    });
+
+    it('com a célula ainda em edição, a nota também vai — a automática deixá-la-ia de fora', async () => {
+        await typePoints('9', false);
+
+        expect(leaveTo()).toBe(false);
+        expect(inertia.posts).toHaveLength(1);
+        expect(inertia.posts[0].data.cells[0]).toMatchObject({ points_earned: 9 });
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(fake().visits).toHaveLength(1);
+    });
+
+    it('a meio de uma gravação automática, espera por ela e não a interrompe', async () => {
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.posts).toHaveLength(1);
+
+        expect(leaveTo()).toBe(false);
+        expect(inertia.posts).toHaveLength(1);
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(inertia.posts).toHaveLength(1);
+        expect(fake().visits).toHaveLength(1);
+    });
+
+    it('se o servidor recusar, não sai: pergunta a guarda de sempre, e a nota continua por guardar', async () => {
+        await typePoints('13');
+
+        expect(leaveTo()).toBe(false);
+        rejected(inertia.posts[0], { cells: 'A correção está fechada.' });
+        await settle();
+
+        expect(fake().visits).toHaveLength(0);
+        expect(dialogText()).toContain('Tem alterações por guardar');
+        expect(dialogText()).toContain('Grelha de correção');
+        expect(wrapper.get('[data-testid="autosave-status"]').text()).toBe('Não foi possível guardar.');
+    });
+
+    it('se o pedido não chegar a lado nenhum (sessão expirada, erro do servidor), também pergunta', async () => {
+        await typePoints('13');
+
+        expect(leaveTo()).toBe(false);
+        inertia.posts[0].options.onFinish();
+        await settle();
+
+        expect(fake().visits).toHaveLength(0);
+        expect(dialogText()).toContain('Tem alterações por guardar');
+    });
+
+    it('sem ligação não tenta: pergunta logo', async () => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new Event('offline'));
+        await typePoints('13');
+
+        expect(leaveTo()).toBe(false);
+        await settle();
+
+        expect(inertia.posts).toHaveLength(0);
+        expect(dialogText()).toContain('Tem alterações por guardar');
+    });
+
+    it('com uma nota acima da cotação, pergunta em vez de gravar', async () => {
+        await typePoints('25');
+
+        expect(leaveTo()).toBe(false);
+        await settle();
+
+        expect(inertia.posts).toHaveLength(0);
+        expect(dialogText()).toContain('Grelha de correção');
+    });
+
+    it('fechar ou recarregar o separador grava já e pede a proteção do browser', async () => {
+        await typePoints('13', false);
+
+        expect(beforeUnload().defaultPrevented).toBe(true);
+        expect(inertia.posts).toHaveLength(1);
+        expect(inertia.posts[0].data.cells[0]).toMatchObject({ points_earned: 13 });
+    });
+
+    it('a gravação da própria grelha nunca é interrogada', async () => {
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(inertia.posts).toHaveLength(1);
+        expect(dialogText()).toBe('');
+    });
+
+    it('o foco a sair da tabela grava já, sem esperar os três segundos', async () => {
+        await typePoints('13');
+        wrapper.get('[data-testid="grid-scroll"]').element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        await nextTick();
+
+        expect(inertia.posts).toHaveLength(1);
+    });
+});
+
+describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
+    let wrapper: VueWrapper | null = null;
+
+    beforeEach(() => {
+        resetUnsavedFormsForTests();
+        fake().reset();
+        localStorage.clear();
+    });
+
+    afterEach(() => {
+        wrapper?.unmount();
+        wrapper = null;
+        document.body.innerHTML = '';
+        vi.unstubAllGlobals();
+    });
+
+    function pointer(fine: boolean): void {
+        vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine && query === '(pointer: fine)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    }
+
+    it('com rato, o foco começa na primeira célula de nota, não no «Conteúdo»', async () => {
+        pointer(true);
+        wrapper = mount(Grid, { props: props(), attachTo: document.body });
+        await nextTick();
+
+        expect(document.activeElement?.getAttribute('data-cell')).toBe('0-0');
+        expect(wrapper.find('[data-testid="content-input"]').exists()).toBe(true);
+    });
+
+    it('num ecrã tátil não abre o teclado sozinho', async () => {
+        pointer(false);
+        wrapper = mount(Grid, { props: props(), attachTo: document.body });
+        await nextTick();
+
+        expect(document.activeElement).toBe(document.body);
+    });
+});

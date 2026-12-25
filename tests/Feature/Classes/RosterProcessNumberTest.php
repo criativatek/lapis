@@ -72,7 +72,7 @@ class RosterProcessNumberTest extends TestCase
             (string) file_get_contents((new RosterFixture)->buildDetailed($overrides)),
         );
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
         $response->assertOk();
 
         /** @var array<string, mixed> $page */
@@ -220,7 +220,7 @@ class RosterProcessNumberTest extends TestCase
             (string) file_get_contents((new RosterFixture)->buildDetailed()),
         );
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
 
         $response->assertInertia(fn ($page) => $page
             ->component('roster-imports/Preview')
@@ -247,7 +247,7 @@ class RosterProcessNumberTest extends TestCase
         $stranger = Enrollment::withoutGlobalScope('organization')->where('class_id', $class->id)->firstOrFail();
 
         // A real upload into the other class, for a real token…
-        $upload = $this->actingAs($this->user)->post("/classes/{$other->ulid}/roster-imports", [
+        $upload = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$other->ulid}/roster-imports", [
             'roster' => UploadedFile::fake()->createWithContent(
                 'relacao-de-turma.xlsx',
                 (string) file_get_contents((new RosterFixture)->buildDetailed()),

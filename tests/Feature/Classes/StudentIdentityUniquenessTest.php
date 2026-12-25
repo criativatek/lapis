@@ -391,7 +391,7 @@ class StudentIdentityUniquenessTest extends TestCase
     {
         $class ??= $this->class;
         $file = UploadedFile::fake()->createWithContent('relacao.xlsx', $this->roll($rows));
-        $response = $this->actAs($this->teacher, $this->personal)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
+        $response = $this->actAs($this->teacher, $this->personal)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $file]);
         $response->assertOk();
 
         /** @var array<string, mixed> $page */
