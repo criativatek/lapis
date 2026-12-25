@@ -8,6 +8,7 @@ import DemoProfileStarter from '@/components/demo/DemoProfileStarter.vue';
 import DemoScaleLegend from '@/components/demo/DemoScaleLegend.vue';
 import DemoTeacherDecision from '@/components/demo/DemoTeacherDecision.vue';
 import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
+import DemoVariationLeft from '@/components/demo/DemoVariationLeft.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import type { DemoPageProps } from '@/lib/demo';
@@ -23,8 +24,10 @@ import type { DemoRecalculationResult } from '@/lib/demoRecalculation';
  * fictício aparece marcado a vermelho).
  *
  * «Experimente alterar» (DemoTryChanges) recalcula a pauta no servidor, em
- * memória, com o motor real; a grelha passa a mostrar esse resultado até
- * «Repor o exemplo». Nada é guardado.
+ * memória, com o motor real; a grelha, a legenda e a lista de elementos passam
+ * a mostrar esse resultado até «Repor o exemplo». Nada é guardado. O recálculo
+ * parte SEMPRE do exemplo original: com um exemplo predefinido escolhido, a
+ * página diz que esse exemplo deixou de estar aplicado.
  */
 const props = defineProps<DemoPageProps>();
 
@@ -32,7 +35,7 @@ const props = defineProps<DemoPageProps>();
 const recalculated = ref<DemoRecalculationResult | null>(null);
 const shown = computed(() => recalculated.value?.sheet ?? props.variation?.sheet ?? props.sheet);
 const shownDomains = computed(() => recalculated.value?.domains ?? props.variation?.domains ?? props.domains);
-const shownInstruments = computed(() => props.variation?.instruments ?? props.instruments);
+const shownInstruments = computed(() => recalculated.value?.instruments ?? props.variation?.instruments ?? props.instruments);
 
 const showQuantitative = ref(true);
 const showDomainDetail = ref(true);
@@ -62,6 +65,8 @@ const showSelfAssessment = ref(false);
         <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />
 
         <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
+
+        <DemoVariationLeft v-if="recalculated && variation" :title="variation.title" />
 
         <div class="grid gap-4 lg:grid-cols-2">
             <DemoScaleLegend :scale="scale" :domains="shownDomains" :sheet="shown" />

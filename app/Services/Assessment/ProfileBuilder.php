@@ -164,12 +164,21 @@ class ProfileBuilder
      */
     protected function resolveDomain(int $subjectId, string $name, int $index): Domain
     {
-        $code = Str::upper(Str::slug($name, ''));
-        $code = $code === '' ? 'DOM'.($index + 1) : Str::limit($code, 32, '');
-
         return Domain::firstOrCreate(
-            ['subject_id' => $subjectId, 'code' => $code],
+            ['subject_id' => $subjectId, 'code' => self::domainCode($name, $index)],
             ['name' => $name, 'sequence' => $index + 1],
         );
+    }
+
+    /**
+     * The derived code that identifies a domain within its subject. Public so a
+     * caller can say BEFORE creating which domains already exist (and under
+     * which name) — the demo's «Usar este perfil como ponto de partida».
+     */
+    public static function domainCode(string $name, int $index): string
+    {
+        $code = Str::upper(Str::slug($name, ''));
+
+        return $code === '' ? 'DOM'.($index + 1) : Str::limit($code, 32, '');
     }
 }

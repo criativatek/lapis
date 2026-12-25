@@ -20,7 +20,7 @@ const page = usePage();
 const storageKey = computed(() => demoEntryKey(page.props.auth.user?.id, page.props.auth.organization?.ulid));
 const preference = useDemoEntry(storageKey);
 
-const available = computed(() => demoAvailable(page.props.demoClass, page.props.modules, page.props.higherEducation));
+const available = computed(() => demoAvailable(page.props.demoClassEnabled, page.props.modules, page.props.higherEducation));
 // Os percursos estão à vista no topo: lá já há «Experimentar com uma turma de exemplo».
 const entryPathsShown = computed(() => isNewAccount(props.readiness) && !preference.explored.value && !preference.hidden.value);
 

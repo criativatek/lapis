@@ -30,7 +30,7 @@ function recalculated(): DemoRecalculationResult {
         index === 0 ? { ...student, overall: { ...student.overall, normalized_value: '99.000000', scale_level_code: '5', scale_level_label: 'Muito bom' } } : student,
     );
 
-    return { sheet: { ...sheet, students }, domains: snapshot.domains, analysis: { global: {} as never, domains: {} }, changes: 1 };
+    return { sheet: { ...sheet, students }, instruments: [], domains: snapshot.domains, analysis: { global: {} as never, domains: {} }, changes: 1 };
 }
 
 function mountWith(send: (body: DemoRecalculationBody, signal: AbortSignal) => Promise<DemoRecalculationResult>) {

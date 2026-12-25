@@ -6,6 +6,7 @@ use App\Actions\Demo\CreateProfileFromDemo;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AuditEvent;
+use App\Models\Domain;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -501,5 +502,66 @@ class DemoProfileFromDemoTest extends TestCase
     {
         $this->post('/demonstracao/perfil', $this->payload())->assertRedirect('/login');
         $this->assertSame(0, $this->profilesCount());
+    }
+
+    #[Test]
+    public function the_dialog_shows_the_name_an_existing_domain_has_in_the_subject_which_is_the_name_the_profile_gets(): void
+    {
+        // A disciplina já tem o domínio ORALIDADE, renomeado pelo professor.
+        $organization = $this->organizationOf($this->teacher);
+        app(CurrentOrganization::class)->runFor($organization, fn (): Domain => Domain::query()->create([
+            'subject_id' => $this->destination['subject'],
+            'code' => ProfileBuilder::domainCode('Oralidade', 0),
+            'name' => 'Expressão oral',
+            'sequence' => 1,
+        ]));
+
+        $offer = $this->offerDataAs($this->teacher);
+        $this->assertSame('Expressão oral', $offer['subjectDomains'][$this->destination['subject']][0]);
+        $this->assertCount(1, $offer['subjectDomains'][$this->destination['subject']], 'Só a Oralidade existe; os outros são novos.');
+
+        $this->actingAs($this->teacher)->post('/demonstracao/perfil', $this->payload())->assertRedirect();
+
+        $names = app(CurrentOrganization::class)->runFor($organization, function (): array {
+            $profile = AssessmentProfile::query()->firstOrFail();
+
+            return $profile->versions()->firstOrFail()->domains()->with('domain')->orderBy('sequence')->get()
+                ->map(fn ($profileDomain): string => (string) $profileDomain->domain->name)->all();
+        });
+        $this->assertSame(['Expressão oral', 'Leitura', 'Educação Literária', 'Escrita', 'Gramática'], $names, 'O perfil tem o nome que o diálogo mostrou.');
+    }
+
+    #[Test]
+    public function a_name_that_differs_only_in_accents_is_the_same_name(): void
+    {
+        $this->actingAs($this->teacher)->post('/demonstracao/perfil', $this->payload(['name' => 'Portugues – 7.º ano (ponto de partida)']))->assertRedirect();
+
+        $this->actingAs($this->teacher)->from('/demonstracao/pauta')
+            ->post('/demonstracao/perfil', $this->payload(['name' => 'Português – 7.º ano (ponto de partida)']))
+            ->assertRedirect('/demonstracao/pauta')
+            ->assertSessionHasErrors('name');
+
+        $this->assertSame(1, $this->profilesCount());
+    }
+
+    #[Test]
+    public function the_unique_index_refusal_is_a_422_with_a_clear_message_and_nothing_is_created(): void
+    {
+        // Um perfil ELIMINADO com o mesmo nome, ano e disciplina: a validação não o vê
+        // (não se pode abrir), mas o índice único continua a recusar o nome.
+        $this->actingAs($this->teacher)->post('/demonstracao/perfil', $this->payload())->assertRedirect();
+        AssessmentProfile::withoutGlobalScope('organization')->firstOrFail()->delete();
+        $profiles = $this->profilesCount();
+        $domains = DB::table('domains')->count();
+        $audit = AuditEvent::withoutGlobalScope('organization')->count();
+
+        $this->actingAs($this->teacher)->from('/demonstracao/pauta')
+            ->post('/demonstracao/perfil', $this->payload())
+            ->assertRedirect('/demonstracao/pauta')
+            ->assertSessionHasErrors(['name' => 'Já existe um perfil com um nome equivalente neste ano letivo e nesta disciplina (sem contar maiúsculas nem acentos), mesmo que já tenha sido eliminado. Escolha outro nome: nada foi criado.']);
+
+        $this->assertSame($profiles, $this->profilesCount());
+        $this->assertSame($domains, DB::table('domains')->count());
+        $this->assertSame($audit, AuditEvent::withoutGlobalScope('organization')->count());
     }
 }

@@ -58,7 +58,8 @@ class DemoRecalculationParityTest extends TestCase
         $studentsCompared = 0;
 
         foreach ($cases as $index => $case) {
-            $database = $databaseSheets[$index];
+            $database = $databaseSheets[$index]['sheet'];
+            $databaseInstruments = $databaseSheets[$index]['instruments'];
 
             // Sem organização resolvida: o recálculo em memória não precisa de tenant.
             app(CurrentOrganization::class)->forget();
@@ -89,6 +90,10 @@ class DemoRecalculationParityTest extends TestCase
             }
 
             $this->assertSame($calculator->analyse($database), $memory['analysis'], "{$case['title']}: o resumo por domínio difere.");
+
+            // Os elementos: as classificações por registar, pela completude real nos dois lados.
+            $pendingIn = fn (array $instruments): array => array_column($instruments, 'pending', 'key');
+            $this->assertSame($pendingIn($databaseInstruments), $pendingIn($memory['instruments']), "{$case['title']}: as classificações por registar diferem.");
 
             if ($case['changes_results']) {
                 $this->assertNotSame($canonical['students'], $memory['sheet']['students'], "{$case['title']}: o caso não muda nada e não prova nada.");

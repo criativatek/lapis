@@ -108,21 +108,23 @@ class DemoSnapshotBuilder
      * Várias variações NÃO PUBLICADAS de uma vez (para o teste de paridade do
      * recálculo livre): o mesmo gerador e a mesma SQLite em memória isolada, uma
      * transação revertida por variação, sem pagar uma migração por cada uma.
-     * Devolve a pauta de cada variação, pela mesma ordem.
+     * Devolve a pauta de cada variação e os elementos (com as classificações por
+     * registar que o `InstrumentCompleteness` real conta), pela mesma ordem.
      *
      * @param  list<array<string, mixed>>  $variations
-     * @return list<array<string, mixed>>
+     * @return list<array{sheet: array<string, mixed>, instruments: list<array<string, mixed>>}>
      */
     public function unpublishedVariations(DemoScenario $scenario, array $variations): array
     {
         return $this->withinGeneratorDatabase(function () use ($scenario, $variations): array {
-            $sheets = [];
+            $results = [];
 
             foreach ($variations as $variation) {
-                $sheets[] = $this->run($scenario->withVariation($variation), withElements: true)['sheet'];
+                $result = $this->run($scenario->withVariation($variation), withElements: true);
+                $results[] = ['sheet' => $result['sheet'], 'instruments' => $result['instruments']];
             }
 
-            return $sheets;
+            return $results;
         });
     }
 

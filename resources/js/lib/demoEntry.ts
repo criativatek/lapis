@@ -81,7 +81,7 @@ export function writeDemoEntry(key: string, preference: DemoEntryPreference): bo
 
 /**
  * A demonstração existe para esta conta? Só com a chave ligada no servidor
- * (`demoClass` nas props partilhadas, `lapis.demo_class_enabled`): desligada,
+ * (`demoClassEnabled` nas props partilhadas, `lapis.demo_class_enabled`): desligada,
  * as rotas respondem 404. As rotas `/demonstracao/*` estão do lado das turmas
  * da escola (`module:classes` + `school-class`): sem o módulo, ou no contexto
  * do ensino superior, a ligação levaria a uma recusa. Apresentação apenas; o

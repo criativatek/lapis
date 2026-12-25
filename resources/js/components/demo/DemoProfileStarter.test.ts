@@ -83,6 +83,7 @@ function starter(overrides: Partial<Starter> = {}): Starter {
             { id: 21, label: 'Matemática' },
             { id: 20, label: 'Português' },
         ],
+        subjectDomains: {},
         existingProfiles: [{ ulid: '01JPERFILEXISTENTE000000000', name: 'Perfil antigo' }],
         defaultName: 'Português – 7.º ano (ponto de partida)',
         ...overrides,
@@ -134,7 +135,9 @@ describe('DemoProfileStarter — «Usar este perfil como ponto de partida» (D13
     it('mostra a estrutura, a escala de sistema e o aviso sobre as ponderações', async () => {
         const wrapper = await opened();
         const structure = wrapper.get('[data-testid="demo-profile-structure"]');
-        const rows = structure.findAll('li').map((row) => row.findAll('span').map((cell) => cell.text()).join(' '));
+        const rows = structure
+            .findAll('li')
+            .map((row) => `${row.get('[data-testid="demo-profile-domain-name"]').text()} ${row.get('[data-testid="demo-profile-domain-weight"]').text()}`);
 
         expect(rows).toEqual(['Oralidade 20 %', 'Leitura 25 %', 'Educação Literária 20 %', 'Escrita 20 %', 'Gramática 15 %']);
         expect(structure.text()).toContain('Escala: Escala 1 a 5 (escala de sistema).');
@@ -277,5 +280,21 @@ describe('DemoProfileStarter — «Usar este perfil como ponto de partida» (D13
         expect(wrapper.get('[data-testid="demo-profile-confirm-label"]').classes()).toContain('min-h-11');
         expect(wrapper.get('[data-testid="demo-profile-starter-submit"]').classes()).toContain('min-h-11');
         expect(wrapper.get('[data-testid="demo-profile-starter-cancel"]').classes()).toContain('min-h-11');
+    });
+
+    it('com um domínio que já existe na disciplina, mostra o nome que lá tem (é esse o que o perfil recebe) e avisa que os novos ficam na disciplina', async () => {
+        const wrapper = await opened({}, starter({ subjectDomains: { '20': { '0': 'Expressão oral', '3': 'Escrita' } } }));
+        const row = (index: number) => wrapper.get(`[data-testid="demo-profile-domain-${index}"]`);
+
+        expect(row(0).get('[data-testid="demo-profile-domain-name"]').text()).toBe('Expressão oral');
+        expect(row(0).get('[data-testid="demo-profile-domain-origin"]').text()).toBe('Já existe nesta disciplina com este nome (no exemplo: Oralidade).');
+        expect(row(1).get('[data-testid="demo-profile-domain-origin"]').text()).toBe('Novo nesta disciplina.');
+        expect(row(3).get('[data-testid="demo-profile-domain-origin"]').text()).toBe('Já existe nesta disciplina.');
+        expect(wrapper.get('[data-testid="demo-profile-domains-note"]').text()).toBe('Os domínios novos ficam criados na disciplina escolhida, mesmo que o rascunho venha a ser apagado.');
+
+        // Outra disciplina, sem esses domínios: o nome do exemplo, e todos novos.
+        await wrapper.get('#demo-profile-subject').setValue('21');
+        expect(row(0).get('[data-testid="demo-profile-domain-name"]').text()).toBe('Oralidade');
+        expect(row(0).get('[data-testid="demo-profile-domain-origin"]').text()).toBe('Novo nesta disciplina.');
     });
 });

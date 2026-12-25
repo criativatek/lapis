@@ -65,6 +65,29 @@ const canSubmit = computed(
 );
 
 /** O erro do pedido como um todo (campos que não são do destino): não é de nenhum campo do formulário. */
+/** O nome que o domínio já tem na disciplina escolhida, se existir (o perfil reutiliza-o, com esse nome). */
+function existingDomain(index: number): string | null {
+    if (loaded.value === undefined || form.subject_id === null) {
+        return null;
+    }
+
+    return loaded.value.subjectDomains?.[String(form.subject_id)]?.[String(index)] ?? null;
+}
+
+function domainOrigin(index: number, exampleName: string): string | null {
+    if (form.subject_id === null) {
+        return null;
+    }
+
+    const existing = existingDomain(index);
+
+    if (existing === null) {
+        return 'Novo nesta disciplina.';
+    }
+
+    return existing === exampleName ? 'Já existe nesta disciplina.' : `Já existe nesta disciplina com este nome (no exemplo: ${exampleName}).`;
+}
+
 const requestError = computed(() => (form.errors as Record<string, string | undefined>).request);
 
 const contextYear = computed(() => (usePage().props.workContext as { academicYear?: string | null } | undefined)?.academicYear ?? null);
@@ -200,11 +223,24 @@ const setupLink = computed((): { href: string; label: string } | null => {
                     <section aria-labelledby="demo-profile-structure-title" class="space-y-2" data-testid="demo-profile-structure">
                         <h3 id="demo-profile-structure-title" class="text-sm font-semibold">O que o perfil vai ter</h3>
                         <ul class="divide-y divide-border rounded-md border border-border text-sm">
-                            <li v-for="domain in loaded.structure.domains" :key="domain.name" class="flex items-center justify-between gap-3 px-3 py-2">
-                                <span>{{ domain.name }}</span>
-                                <span class="tabular-nums text-muted-foreground">{{ weightText(domain.weight) }}</span>
+                            <li
+                                v-for="(domain, index) in loaded.structure.domains"
+                                :key="domain.name"
+                                class="flex items-center justify-between gap-3 px-3 py-2"
+                                :data-testid="`demo-profile-domain-${index}`"
+                            >
+                                <span class="min-w-0">
+                                    <span class="block" data-testid="demo-profile-domain-name">{{ existingDomain(index) ?? domain.name }}</span>
+                                    <span v-if="domainOrigin(index, domain.name)" class="block text-xs text-muted-foreground" data-testid="demo-profile-domain-origin">
+                                        {{ domainOrigin(index, domain.name) }}
+                                    </span>
+                                </span>
+                                <span class="tabular-nums text-muted-foreground" data-testid="demo-profile-domain-weight">{{ weightText(domain.weight) }}</span>
                             </li>
                         </ul>
+                        <p v-if="available" class="text-sm text-muted-foreground" data-testid="demo-profile-domains-note">
+                            Os domínios novos ficam criados na disciplina escolhida, mesmo que o rascunho venha a ser apagado.
+                        </p>
                         <p class="text-sm">Escala: {{ loaded.structure.scale }} (escala de sistema).</p>
                         <p class="rounded-md bg-muted/40 p-3 text-sm" data-testid="demo-profile-weights-note">
                             As ponderações são um exemplo, ajuste-as ao seu contexto. São fictícias e não têm caráter normativo.

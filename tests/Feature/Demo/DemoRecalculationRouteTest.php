@@ -5,6 +5,9 @@ namespace Tests\Feature\Demo;
 use App\Http\Requests\Demo\RecalculateDemoRequest;
 use App\Models\Module;
 use App\Models\OrganizationModuleOverride;
+use App\Models\OrganizationSubscription;
+use App\Models\Plan;
+use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Support\Demo\DemoCalculator;
 use App\Support\Entitlements\Entitlements;
@@ -78,6 +81,26 @@ class DemoRecalculationRouteTest extends TestCase
         app(Entitlements::class)->flush();
 
         $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body())->assertForbidden();
+    }
+
+    #[Test]
+    public function a_suspended_subscription_is_refused_with_the_real_reason(): void
+    {
+        $teacher = User::factory()->create();
+        $organizationId = $teacher->personalOrganization()?->getKey();
+        OrganizationSubscription::withoutGlobalScope('organization')->where('organization_id', $organizationId)->delete();
+        OrganizationSubscription::withoutGlobalScope('organization')->create([
+            'organization_id' => $organizationId,
+            'plan_id' => Plan::where('key', 'pro')->firstOrFail()->getKey(),
+            'status' => SubscriptionStatus::Suspended,
+            'starts_at' => now()->subMonth(),
+        ]);
+        app(Entitlements::class)->flush();
+
+        // O ecrã mostra esta mensagem (sendRecalculation), não «Tente de novo».
+        $this->actingAs($teacher)->postJson('/demonstracao/recalcular', $this->body())
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Este módulo está temporariamente só para consulta — a assinatura da organização está suspensa. Reative a assinatura para voltar a alterar dados.');
     }
 
     #[Test]

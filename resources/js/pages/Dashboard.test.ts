@@ -759,14 +759,14 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
         pageProps.modules = ['classes'];
         delete (pageProps as Record<string, unknown>).higherEducation;
         // A chave do servidor ligada (`lapis.demo_class_enabled`); desligada é o defeito.
-        (pageProps as Record<string, unknown>).demoClass = true;
+        (pageProps as Record<string, unknown>).demoClassEnabled = true;
         document.body.innerHTML = '';
     });
 
     afterEach(() => {
         pageProps.modules = [];
         delete (pageProps as Record<string, unknown>).higherEducation;
-        delete (pageProps as Record<string, unknown>).demoClass;
+        delete (pageProps as Record<string, unknown>).demoClassEnabled;
     });
 
     it('uma conta nova vê os três percursos, pela ordem decidida, no topo do Painel', () => {
@@ -906,7 +906,7 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
     });
 
     it('com a chave do servidor desligada (o defeito), nada da demonstração aparece, nem numa conta nova', () => {
-        delete (pageProps as Record<string, unknown>).demoClass;
+        delete (pageProps as Record<string, unknown>).demoClassEnabled;
         const off = mountNew();
         expect(off.find('[data-testid="entry-paths"]').exists()).toBe(false);
         expect(off.find('[data-testid="demo-link"]').exists()).toBe(false);

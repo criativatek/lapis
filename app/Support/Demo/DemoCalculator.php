@@ -18,6 +18,7 @@ use App\Models\StudentItemScore;
 use App\Models\SubjectParticipation;
 use App\Support\Demo\InMemory\InMemoryClassResults;
 use App\Support\Demo\InMemory\InMemoryCoverageExplanation;
+use App\Support\Demo\InMemory\InMemoryInstrumentCompleteness;
 use App\Support\Demo\InMemory\InMemoryModels;
 use App\Support\Demo\InMemory\InMemorySheetElements;
 use App\Support\Demo\InMemory\InMemorySheetRows;
@@ -72,7 +73,7 @@ final class DemoCalculator
 
     /**
      * @param  array<string, mixed>  $variation  `cells` (elemento => aluno => item => pontos | 'absent' | 'not_applicable' | null) e `domain_weights` (domínio => ponderação)
-     * @return array{sheet: array<string, mixed>, domains: list<array<string, mixed>>, analysis: array<string, mixed>}
+     * @return array{sheet: array<string, mixed>, instruments: list<array<string, mixed>>, domains: list<array<string, mixed>>, analysis: array<string, mixed>}
      */
     public function calculate(array $variation): array
     {
@@ -176,6 +177,7 @@ final class DemoCalculator
 
         return [
             'sheet' => $sheet,
+            'instruments' => $this->instrumentSummaries($snapshot, $instruments, $enrollments, $scores, $windows),
             'domains' => array_values(array_map(fn (array $profileDomain): array => [
                 'key' => (string) $profileDomain['key'],
                 'domain_id' => (int) $profileDomain['domain_id'],
@@ -184,6 +186,46 @@ final class DemoCalculator
             ], $frame['profile_domains'])),
             'analysis' => $this->analyse($sheet),
         ];
+    }
+
+    /**
+     * Os elementos de avaliação com o recálculo: os do exemplo ORIGINAL (o
+     * recálculo parte sempre dele), com o estado que lá têm — concluir a correção
+     * é um ato do professor, que o recálculo não faz —, e com as classificações
+     * por registar contadas sobre as células alteradas, pela completude real
+     * (`InMemoryInstrumentCompleteness`). A mensagem do gerador ao tentar concluir
+     * a correção sai: falava das células do exemplo, não destas.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @param  Collection<int, Instrument>  $instruments
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @param  Collection<string, StudentItemScore>  $scores
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows
+     * @return list<array<string, mixed>>
+     */
+    private function instrumentSummaries(array $snapshot, Collection $instruments, Collection $enrollments, Collection $scores, Collection $windows): array
+    {
+        $completeness = app(InMemoryInstrumentCompleteness::class);
+        $byKey = [];
+        foreach ($snapshot['calculation']['instruments'] as $frameInstrument) {
+            $byKey[(string) $frameInstrument['key']] = (int) $frameInstrument['id'];
+        }
+        $byId = $instruments->keyBy(fn (Instrument $instrument): int => (int) $instrument->getKey());
+
+        return array_values(array_map(function (array $summary) use ($byKey, $byId, $completeness, $enrollments, $scores, $windows): array {
+            $instrument = isset($byKey[(string) $summary['key']]) ? $byId->get($byKey[(string) $summary['key']]) : null;
+
+            if ($instrument === null) {
+                return $summary;
+            }
+
+            return [
+                ...$summary,
+                'pending' => $completeness->pendingInMemory($instrument, $enrollments, $scores, $windows),
+                'completion_refused' => null,
+                'recalculated' => true,
+            ];
+        }, (array) $snapshot['instruments']));
     }
 
     /**
@@ -370,6 +412,8 @@ final class DemoCalculator
                 'class_number' => $frameEnrollment['class_number'],
                 'enrolled_on' => (string) $frameEnrollment['enrolled_on'],
                 'left_on' => $frameEnrollment['left_on'],
+                'status' => (string) $frameEnrollment['status'],
+                'late_assessment_authorized_at' => $frameEnrollment['late_assessment_authorized_at'],
             ]);
             $enrollments[] = $enrollment;
         }

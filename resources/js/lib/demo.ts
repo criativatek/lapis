@@ -38,6 +38,8 @@ export type DemoInstrument = {
     status_label: string;
     pending: number;
     completion_refused: string | null;
+    /** Só nos elementos devolvidos pelo recálculo livre: `pending` foi contado sobre as células alteradas. */
+    recalculated?: boolean;
     items: { code: string; label: string; points: number; bonus: boolean }[];
 };
 
@@ -78,13 +80,15 @@ export type DemoProfileStarter = {
     structure: { domains: { name: string; weight: string }[]; scale: string; subject: string; grade_level: string };
     academicYears: { id: number; label: string }[];
     subjects: { id: number; label: string }[];
+    /** Por disciplina, os domínios do exemplo que JÁ EXISTEM lá (pelo código), com o nome que têm: posição no exemplo => nome. */
+    subjectDomains: Record<string, Record<string, string>>;
     existingProfiles: { ulid: string; name: string }[];
     defaultName: string | null;
 };
 
-/** O nome como a deteção de duplicados o compara: sem maiúsculas e sem espaços a mais (igual ao servidor). */
+/** O nome como a deteção de duplicados o compara: sem maiúsculas, sem acentos e sem espaços a mais (como o servidor e a colação da base de dados). */
 export function normalizedProfileName(name: string): string {
-    return name.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pt-PT');
+    return name.trim().replace(/\s+/gu, ' ').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-PT');
 }
 
 export type DemoPageProps = {

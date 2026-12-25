@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildBody, createRecalculator, originalCell, parsePoints, weightsTotal } from './demoRecalculation';
+import { buildBody, createRecalculator, originalCell, parsePoints, sendRecalculation, weightsTotal } from './demoRecalculation';
 import type { DemoEditor, DemoRecalculationBody, DemoRecalculationResult, DemoSend } from './demoRecalculation';
 
 const editor: DemoEditor = {
@@ -11,7 +11,7 @@ const editor: DemoEditor = {
 };
 
 function result(tag: number): DemoRecalculationResult {
-    return { sheet: { domains: [], students: [], scale: null }, domains: [], analysis: { global: {} as never, domains: {} }, changes: tag };
+    return { sheet: { domains: [], students: [], scale: null }, instruments: [], domains: [], analysis: { global: {} as never, domains: {} }, changes: tag };
 }
 
 function body(points: number): DemoRecalculationBody {
@@ -154,5 +154,28 @@ describe('demoRecalculation — o agendador', () => {
 
         await recalculator.now(body(2));
         expect(onError).toHaveBeenCalledWith(new Error('As ponderações têm de somar 100 %.'));
+    });
+});
+
+describe('sendRecalculation — o motivo real de uma recusa', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    const body: DemoRecalculationBody = { scenario: 'portugues-7', cells: [] };
+
+    it('uma recusa 403 com motivo (assinatura suspensa) diz esse motivo, não «Tente de novo»', async () => {
+        const reason = 'Este módulo está temporariamente só para consulta — a assinatura da organização está suspensa. Reative a assinatura para voltar a alterar dados.';
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ message: reason }), { status: 403, headers: { 'Content-Type': 'application/json' } })));
+
+        await expect(sendRecalculation(body, new AbortController().signal)).rejects.toMatchObject({ message: reason, status: 403 });
+    });
+
+    it('uma recusa 403 sem motivo legível diz que não há acesso; um erro do servidor continua a pedir nova tentativa', async () => {
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 403 })));
+        await expect(sendRecalculation(body, new AbortController().signal)).rejects.toMatchObject({ status: 403, message: 'Não tem acesso ao recálculo da demonstração nesta organização.' });
+
+        vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+        await expect(sendRecalculation(body, new AbortController().signal)).rejects.toMatchObject({ status: 500, message: 'Não foi possível recalcular. Tente de novo.' });
     });
 });

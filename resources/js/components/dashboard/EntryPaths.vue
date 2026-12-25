@@ -21,7 +21,7 @@ const page = usePage();
 const storageKey = computed(() => demoEntryKey(page.props.auth.user?.id, page.props.auth.organization?.ulid));
 const preference = useDemoEntry(storageKey);
 
-const eligible = computed(() => demoAvailable(page.props.demoClass, page.props.modules, page.props.higherEducation) && isNewAccount(props.readiness));
+const eligible = computed(() => demoAvailable(page.props.demoClassEnabled, page.props.modules, page.props.higherEducation) && isNewAccount(props.readiness));
 const visible = computed(() => eligible.value && !preference.explored.value && !preference.hidden.value);
 const start = computed(() => startCta(props.readiness, props.firstSteps));
 

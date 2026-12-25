@@ -5,6 +5,7 @@ import DemoBanner from '@/components/demo/DemoBanner.vue';
 import DemoExperience from '@/components/demo/DemoExperience.vue';
 import DemoProfileStarter from '@/components/demo/DemoProfileStarter.vue';
 import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
+import DemoVariationLeft from '@/components/demo/DemoVariationLeft.vue';
 import type { DemoPageProps, DemoSheet } from '@/lib/demo';
 import type { DemoAnalysis, DemoAnalysisDimension, DemoRecalculationResult } from '@/lib/demoRecalculation';
 import { pct } from '@/lib/results';
@@ -91,6 +92,8 @@ function hasWarning(enrollmentId: number, domainId: number): boolean {
         <DemoExperience page="dominios" :variations="variations" :variation="variation" :canonical="sheet" />
 
         <DemoTryChanges :editor="editor" :students="students" :domains="domains" :canonical="sheet" @result="recalculated = $event" />
+
+        <DemoVariationLeft v-if="recalculated && variation" :title="variation.title" />
 
         <p v-if="weightsChanged" class="rounded-[10px] border border-border bg-card px-4 py-3 text-sm" data-testid="demo-weights-note">
             As ponderações não mudam o resultado de cada domínio: mudam o peso de cada domínio no resultado global. O

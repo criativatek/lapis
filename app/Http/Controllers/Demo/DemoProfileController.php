@@ -8,7 +8,9 @@ use App\Http\Requests\Demo\StoreProfileFromDemoRequest;
 use App\Models\AcademicYear;
 use App\Models\Subject;
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 /**
@@ -27,13 +29,27 @@ class DemoProfileController extends Controller
         $teacher = $request->user();
         $gradeLevel = $request->validated('grade_level');
 
-        $profile = $createProfile->create(
-            $teacher,
-            strval($request->validated('name')),
-            AcademicYear::query()->whereKey(intval($request->validated('academic_year_id')))->firstOrFail(),
-            Subject::query()->whereKey(intval($request->validated('subject_id')))->firstOrFail(),
-            is_string($gradeLevel) ? $gradeLevel : null,
-        );
+        try {
+            $profile = $createProfile->create(
+                $teacher,
+                strval($request->validated('name')),
+                AcademicYear::query()->whereKey(intval($request->validated('academic_year_id')))->firstOrFail(),
+                Subject::query()->whereKey(intval($request->validated('subject_id')))->firstOrFail(),
+                is_string($gradeLevel) ? $gradeLevel : null,
+            );
+        } catch (UniqueConstraintViolationException $exception) {
+            // O índice único do perfil (ano, disciplina e nome, com a colação da base
+            // de dados — e também os perfis eliminados) recusou o nome que a validação
+            // deixou passar, ou outro pedido igual chegou primeiro. A transação do
+            // ProfileBuilder foi revertida: nada ficou criado.
+            if (! str_contains($exception->getMessage(), 'assessment_profiles')) {
+                throw $exception;
+            }
+
+            throw ValidationException::withMessages([
+                'name' => __('Já existe um perfil com um nome equivalente neste ano letivo e nesta disciplina (sem contar maiúsculas nem acentos), mesmo que já tenha sido eliminado. Escolha outro nome: nada foi criado.'),
+            ]);
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Perfil criado em rascunho. Nada da turma fictícia foi copiado.')]);
 

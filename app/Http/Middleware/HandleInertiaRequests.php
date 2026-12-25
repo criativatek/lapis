@@ -168,7 +168,7 @@ class HandleInertiaRequests extends Middleware
                 : ['personalCollaborationAwaiting' => fn (): int => app(PersonalCollaboration::class)->awaitingCount($user)]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
-            ...(! RequireDemoClass::enabled() ? [] : ['demoClass' => true]),
+            ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
             'auth' => [
                 'user' => $user,
                 // The ONE thing the client is told about the backoffice: whether

@@ -34176,6 +34176,8 @@
                 "name": "Alda Lápis (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34185,6 +34187,8 @@
                 "name": "Bento Marcador (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34194,6 +34198,8 @@
                 "name": "Celeste Caderno (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34203,6 +34209,8 @@
                 "name": "Dinis Tinteiro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34212,6 +34220,8 @@
                 "name": "Elmira Esquadro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34221,6 +34231,8 @@
                 "name": "Fausto Borracha (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34230,6 +34242,8 @@
                 "name": "Glória Régua (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34239,6 +34253,8 @@
                 "name": "Horácio Compasso (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34248,6 +34264,8 @@
                 "name": "Iolanda Lápis (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34257,6 +34275,8 @@
                 "name": "Jacinto Marcador (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34266,6 +34286,8 @@
                 "name": "Leonor Caderno (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34275,6 +34297,8 @@
                 "name": "Mauro Tinteiro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34284,6 +34308,8 @@
                 "name": "Noémia Esquadro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34293,6 +34319,8 @@
                 "name": "Otávio Borracha (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34302,6 +34330,8 @@
                 "name": "Palmira Régua (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34311,6 +34341,8 @@
                 "name": "Quirino Compasso (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34320,6 +34352,8 @@
                 "name": "Rosalina Lápis (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34329,6 +34363,8 @@
                 "name": "Sancho Marcador (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34338,6 +34374,8 @@
                 "name": "Telma Caderno (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34347,6 +34385,8 @@
                 "name": "Urbano Tinteiro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34356,6 +34396,8 @@
                 "name": "Violante Esquadro (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34365,6 +34407,8 @@
                 "name": "Xavier Borracha (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34374,6 +34418,8 @@
                 "name": "Zélia Régua (fictício)",
                 "enrolled_on": "2026-09-14",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             },
             {
@@ -34383,6 +34429,8 @@
                 "name": "Amadeu Compasso (fictício)",
                 "enrolled_on": "2026-11-05",
                 "left_on": null,
+                "status": "active",
+                "late_assessment_authorized_at": null,
                 "windows": []
             }
         ]

@@ -700,7 +700,7 @@ return [
     | DESLIGADA POR DEFEITO (resources/demo/LEIA-ME.md, ADR 0020). Desligada, as
     | rotas `/demonstracao/*` respondem 404 (o recálculo livre e «Usar este perfil
     | como ponto de partida» incluídos), o Painel não mostra os percursos de
-    | entrada nem a ligação à demonstração e a chave `demoClass` não existe nas
+    | entrada nem a ligação à demonstração e a chave `demoClassEnabled` não existe nas
     | props partilhadas: o produto fica como se a demonstração não existisse.
     | O gerador (`lapis:demo:build`) não depende dela. Liga-se no ambiente, e só
     | depois da validação funcional.

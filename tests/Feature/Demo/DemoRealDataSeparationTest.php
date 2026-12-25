@@ -73,6 +73,22 @@ class DemoRealDataSeparationTest extends TestCase
         'app/Providers/AppServiceProvider.php',
     ];
 
+    /**
+     * As únicas tabelas que a ponte D13 pode escrever: o perfil em rascunho, a
+     * versão, os domínios do perfil (e os da disciplina, quando são novos), o ano
+     * de escolaridade e o registo de auditoria da criação de perfis.
+     *
+     * @var list<string>
+     */
+    private const D13_TABLES = [
+        'assessment_profile_grade_levels',
+        'assessment_profile_versions',
+        'assessment_profiles',
+        'audit_events',
+        'domains',
+        'profile_version_domains',
+    ];
+
     private User $teacher;
 
     protected function setUp(): void
@@ -110,6 +126,34 @@ class DemoRealDataSeparationTest extends TestCase
             $again = AssessmentMoment::query()->firstOrFail();
             $this->assertSame($moment->getAttributes(), $again->getAttributes());
         });
+    }
+
+    #[Test]
+    public function the_d13_bridge_writes_only_the_profile_tables_and_nothing_of_the_real_classes(): void
+    {
+        $this->consolidateAMoment();
+        [$year, $subject] = $this->asTenant($this->teacher, function (): array {
+            $class = SchoolClass::query()->where('label', '7.º A')->firstOrFail();
+
+            return [(int) $class->academic_year_id, (int) $class->subject_id];
+        });
+        $this->walkTheWholeDemoAndLeave($this->teacher);
+        $before = $this->everyTable();
+
+        $this->actingAs($this->teacher)->post('/demonstracao/perfil', [
+            'name' => 'Português – 7.º ano (ponto de partida)',
+            'academic_year_id' => $year,
+            'subject_id' => $subject,
+            'grade_level' => '7.º',
+            'confirmed' => true,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $after = $this->everyTable();
+        $changed = array_keys(array_filter($after, fn (string $hash, string $table): bool => ($before[$table] ?? null) !== $hash, ARRAY_FILTER_USE_BOTH));
+        sort($changed);
+
+        $this->assertContains('assessment_profiles', $changed, 'A ponte devia ter criado o perfil em rascunho.');
+        $this->assertSame([], array_values(array_diff($changed, self::D13_TABLES)), 'A ponte D13 escreveu fora das tabelas do perfil.');
     }
 
     #[Test]

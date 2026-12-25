@@ -11,7 +11,7 @@ A demonstração está atrás de `lapis.demo_class_enabled`
 (`LAPIS_DEMO_CLASS_ENABLED`, `false` por defeito). Desligada, todas as rotas
 `/demonstracao/*` respondem 404 — o recálculo livre e «Usar este perfil como
 ponto de partida» incluídos (middleware `demo-class`, `RequireDemoClass`) —, as
-props partilhadas não trazem `demoClass`, e o Painel não mostra os percursos de
+props partilhadas não trazem `demoClassEnabled`, e o Painel não mostra os percursos de
 entrada nem a ligação discreta. O gerador e a verificação da CI
 (`lapis:demo:build --check`) não dependem dela. `DemoClassFlagTest` e
 `DemoRealDataSeparationTest` provam a chave, a separação e a saída.
@@ -189,8 +189,15 @@ cria **um** perfil em rascunho na organização ativa.
   módulo `assessment_profiles` (um plano suspenso fica só para consulta) e o
   grupo `/demonstracao` (`module:classes`, `school-class`). Sem poder criar, o
   diálogo diz porquê e não oferece o botão.
-- **Duplicações:** pelo nome, na organização inteira, sem maiúsculas nem espaços
-  a mais. Sem marca `is_demo` nas entidades reais, e sem depender da nota da
+- **Domínios que já existem:** o `ProfileBuilder` reutiliza um domínio da
+  disciplina pelo código (`ProfileBuilder::domainCode`). O diálogo mostra, para a
+  disciplina escolhida, o nome que esse domínio já tem (é esse que o perfil
+  recebe) e diz que os domínios novos ficam criados na disciplina, mesmo que o
+  rascunho venha a ser apagado.
+- **Duplicações:** pelo nome, na organização inteira, sem maiúsculas, acentos nem
+  espaços a mais — primeiro pela colação da base de dados (a do índice único),
+  depois em PHP. Uma violação do índice (por exemplo, um perfil eliminado com o
+  mesmo nome, ou dois envios em simultâneo) é um 422 com mensagem, nunca um 500. Sem marca `is_demo` nas entidades reais, e sem depender da nota da
   descrição (que o professor pode apagar). Um nome repetido nunca substitui o
   perfil existente: o diálogo oferece abri-lo ou escolher outro nome, e o
   servidor recusa o pedido.

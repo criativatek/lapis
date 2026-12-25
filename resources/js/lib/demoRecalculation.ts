@@ -1,4 +1,4 @@
-import type { DemoDomain, DemoSheet } from '@/lib/demo';
+import type { DemoDomain, DemoInstrument, DemoSheet } from '@/lib/demo';
 
 /**
  * O RECÁLCULO LIVRE da turma de demonstração, do lado do cliente.
@@ -64,6 +64,8 @@ export type DemoAnalysisDimension = {
 
 export type DemoRecalculationResult = {
     sheet: DemoSheet;
+    /** Os elementos do exemplo original, com as classificações por registar contadas sobre as alterações. */
+    instruments: DemoInstrument[];
     domains: DemoDomain[];
     analysis: DemoAnalysis;
     changes: number;
@@ -192,6 +194,17 @@ export const sendRecalculation: DemoSend = async (body, signal) => {
         const first = Object.values(payload.errors ?? {})[0]?.[0];
 
         throw new DemoRecalculationRefused(first ?? 'A alteração não é válida.', 422, payload.errors ?? {});
+    }
+
+    // Uma recusa do servidor com motivo (por exemplo, a assinatura suspensa deixa o módulo das
+    // turmas só para consulta): diz-se o motivo real, e não «Tente de novo», que não resolveria.
+    if (response.status === 403) {
+        const payload = (await response.json().catch(() => ({}))) as { message?: string };
+
+        throw new DemoRecalculationRefused(
+            payload.message && payload.message.trim() !== '' ? payload.message : 'Não tem acesso ao recálculo da demonstração nesta organização.',
+            403,
+        );
     }
 
     if (!response.ok) {

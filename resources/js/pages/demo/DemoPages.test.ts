@@ -1,6 +1,7 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import DemoTryChanges from '@/components/demo/DemoTryChanges.vue';
 import type { DemoPageProps, DemoVariation } from '@/lib/demo';
 import type { DemoAnalysis, DemoAnalysisDimension, DemoEditor } from '@/lib/demoRecalculation';
 import scenario from '../../../demo/portugues-7.v1.json';
@@ -210,5 +211,56 @@ describe('demo/DomainResults — os resultados por domínio', () => {
         const cells = page.findAll('td').map((cell) => cell.text().trim());
 
         expect(cells.filter((text) => /^0([,.]0+)?\s*%?/.test(text))).toEqual([]);
+    });
+});
+
+describe('demo/EvaluationSheet — o recálculo livre com um exemplo predefinido escolhido', () => {
+    /** O que o servidor devolve: a pauta do original com as alterações e os elementos do ORIGINAL, recontados. */
+    function recalculation(pendingOpinion: number) {
+        const data = snapshot as unknown as { sheet: DemoVariation['sheet']; domains: DemoVariation['domains']; instruments: DemoPageProps['instruments'] };
+
+        return {
+            sheet: data.sheet,
+            domains: data.domains,
+            analysis: noAnalysis.analysis,
+            changes: 4,
+            instruments: data.instruments.map((instrument) =>
+                instrument.is_diagnostic ? instrument : { ...instrument, completion_refused: null, recalculated: true, pending: instrument.key === 'opin' ? pendingOpinion : 0 },
+            ),
+        };
+    }
+
+    function rowOf(page: ReturnType<typeof sheetPage>, title: string): string {
+        return page.findAll('[data-testid="demo-instruments"] li').map((row) => row.text()).find((text) => text.includes(title))!;
+    }
+
+    it('com «Concluir a correção» escolhido, o recálculo diz que o exemplo deixou de estar aplicado e a lista de elementos acompanha', async () => {
+        const page = sheetPage('concluir-correcao');
+        const opinion = snapshot.instruments.find((instrument) => instrument.key === 'opin')!.title;
+
+        // Antes: o exemplo aplicado diz «Concluído».
+        expect(rowOf(page, opinion)).toContain('Concluído');
+        expect(page.find('[data-testid="demo-variation-left"]').exists()).toBe(false);
+
+        page.findComponent(DemoTryChanges).vm.$emit('result', recalculation(0));
+        await flushPromises();
+
+        expect(page.get('#demo-sheet-title').text()).toContain('alterações experimentadas');
+        const note = page.get('[data-testid="demo-variation-left"]');
+        expect(note.text()).toContain('deixou de estar aplicado');
+        expect(note.text()).toContain('Concluir a correção');
+        // A lista é a do original, com a contagem do recálculo: nunca «Concluído» por cima de uma pauta original.
+        expect(rowOf(page, opinion)).toContain('Em correção · todas as classificações registadas');
+        expect(page.get('[data-testid="demo-instruments-recalculated"]').text()).toContain('concluir a correção é um passo do professor');
+
+        page.findComponent(DemoTryChanges).vm.$emit('result', recalculation(8));
+        await flushPromises();
+        expect(rowOf(page, opinion)).toContain('Em correção · 8 alunos com classificações por registar');
+
+        // «Repor o exemplo» volta ao exemplo escolhido, sem a nota.
+        page.findComponent(DemoTryChanges).vm.$emit('result', null);
+        await flushPromises();
+        expect(page.find('[data-testid="demo-variation-left"]').exists()).toBe(false);
+        expect(rowOf(page, opinion)).toContain('Concluído');
     });
 });

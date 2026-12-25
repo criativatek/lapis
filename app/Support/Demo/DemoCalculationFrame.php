@@ -140,6 +140,9 @@ final class DemoCalculationFrame
                 'name' => (string) (optional($enrollment->student->identity)->display_name ?? '(sem identidade)'),
                 'enrolled_on' => $enrollment->enrolled_on->toDateString(),
                 'left_on' => $enrollment->left_on?->toDateString(),
+                // A completude do elemento pergunta se a inscrição ainda aceita classificações.
+                'status' => $enrollment->status->value,
+                'late_assessment_authorized_at' => $enrollment->late_assessment_authorized_at?->toIso8601String(),
                 'windows' => self::plainWindows($windows->get((int) $enrollment->getKey())),
             ])->values()->all(),
         ];

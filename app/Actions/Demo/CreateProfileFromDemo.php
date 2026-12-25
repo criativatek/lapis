@@ -4,6 +4,7 @@ namespace App\Actions\Demo;
 
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
+use App\Models\Domain;
 use App\Models\Scale;
 use App\Models\Subject;
 use App\Models\User;
@@ -13,6 +14,7 @@ use App\Support\Demo\DemoScenario;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * «Usar este perfil como ponto de partida» (D13): a única ponte entre a turma
@@ -114,7 +116,7 @@ class CreateProfileFromDemo
         $structure = $this->structure();
 
         if ($availability['reason'] !== null) {
-            return [...$availability, 'structure' => $structure, 'academicYears' => [], 'subjects' => [], 'existingProfiles' => [], 'defaultName' => null];
+            return [...$availability, 'structure' => $structure, 'academicYears' => [], 'subjects' => [], 'subjectDomains' => [], 'existingProfiles' => [], 'defaultName' => null];
         }
 
         $academicYears = AcademicYear::query()->forSchool()->orderByDesc('starts_on')->get(['id', 'label'])
@@ -137,15 +139,66 @@ class CreateProfileFromDemo
             'structure' => $structure,
             'academicYears' => $academicYears,
             'subjects' => $subjects,
+            'subjectDomains' => $this->existingDomainNames(array_column($subjects, 'id'), $structure['domains']),
             'existingProfiles' => AssessmentProfile::query()->orderBy('name')->get(['id', 'ulid', 'name'])
                 ->map(fn (AssessmentProfile $profile): array => ['ulid' => $profile->ulid, 'name' => $profile->name])->values()->all(),
             'defaultName' => $structure['subject'].' – '.$structure['grade_level'].' ano (ponto de partida)',
         ];
     }
 
-    /** O perfil da organização ativa com este nome, se houver (comparação sem maiúsculas nem espaços nas pontas). */
+    /**
+     * Os domínios que JÁ EXISTEM em cada disciplina com o código de um domínio do
+     * exemplo, e com que nome. O `ProfileBuilder` reutiliza um domínio pelo
+     * código (`ProfileBuilder::domainCode`): se a disciplina tem «ORALIDADE»
+     * chamado «Expressão oral», é esse o nome que o perfil vai ter, e o diálogo
+     * tem de o dizer. Os que não existem são criados na disciplina.
+     *
+     * @param  list<int>  $subjectIds
+     * @param  list<array{name: string, weight: string}>  $domains
+     * @return array<int, array<int, string>> disciplina => posição do domínio no exemplo => nome existente
+     */
+    private function existingDomainNames(array $subjectIds, array $domains): array
+    {
+        $codes = [];
+        foreach ($domains as $index => $domain) {
+            $codes[$index] = ProfileBuilder::domainCode($domain['name'], $index);
+        }
+
+        if ($subjectIds === []) {
+            return [];
+        }
+
+        $existing = [];
+        foreach (Domain::query()->whereIn('subject_id', $subjectIds)->whereIn('code', array_values($codes))->get(['subject_id', 'code', 'name']) as $domain) {
+            foreach ($codes as $index => $code) {
+                if ($code === $domain->code) {
+                    $existing[(int) $domain->subject_id][$index] = (string) $domain->name;
+                }
+            }
+        }
+
+        return $existing;
+    }
+
+    /**
+     * O perfil da organização ativa com este nome, se houver.
+     *
+     * Primeiro pela BASE DE DADOS, com a colação dela: em MySQL
+     * (utf8mb4_unicode_ci) a comparação não distingue maiúsculas nem acentos, como
+     * o índice único `assessment_profiles_identity_unique` — «Portugues» e
+     * «Português» são o mesmo nome. Depois em PHP, para os espaços repetidos e
+     * para as bases sem essa colação (a SQLite dos testes): sem maiúsculas, sem
+     * acentos e sem espaços a mais. Mesmo assim, o pedido apanha a violação do
+     * índice (DemoProfileController), para dois envios em simultâneo.
+     */
     public function existingWithName(string $name): ?AssessmentProfile
     {
+        $byCollation = AssessmentProfile::query()->where('name', trim($name))->first(['id', 'ulid', 'name']);
+
+        if ($byCollation !== null) {
+            return $byCollation;
+        }
+
         $wanted = self::normalizedName($name);
 
         return AssessmentProfile::query()->get(['id', 'ulid', 'name'])
@@ -154,7 +207,7 @@ class CreateProfileFromDemo
 
     public static function normalizedName(string $name): string
     {
-        return mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $name)));
+        return mb_strtolower(Str::ascii(trim((string) preg_replace('/\s+/u', ' ', $name))));
     }
 
     /**
