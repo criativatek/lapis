@@ -8,6 +8,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 
 type InstrumentHeader = {
     ulid: string;
@@ -15,6 +16,7 @@ type InstrumentHeader = {
     class_label: string;
     period: string;
     applied_on: string;
+    total_points?: number | null;
     purpose_label: string;
     counts_toward_classification: boolean;
     state_label: string;
@@ -33,12 +35,12 @@ type StudentRow = {
     state_label: string;
     state_detail: string | null;
     action_label: string;
+    /** Os pontos que contam e o denominador efetivo, segundo o servidor; null sem registos. */
+    points?: PointsFigure | null;
 };
 
 type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
 
-type Item = { id: number; points_possible: number; is_bonus: boolean };
-type Score = { enrollment_id: number; instrument_item_id: number; result_state: string; points_earned: number | null };
 type ScaleBand = { label: string; band_min: string; band_max: string };
 
 const props = defineProps<{
@@ -46,51 +48,53 @@ const props = defineProps<{
     summary: Summary;
     students: StudentRow[];
     nonApplicableStudents: NonApplicableRow[];
-    items: Item[];
-    scores: Score[];
     scaleBands: ScaleBand[];
 }>();
 
-const scoreByCell = computed(() => {
-    const map = new Map<string, Score>();
-
-    for (const score of props.scores) {
-        map.set(`${score.enrollment_id}:${score.instrument_item_id}`, score);
-    }
-
-    return map;
-});
-
-// Reuses, unchanged, the same math instruments/Grid.vue computes its own
-// Total/Apreciação Qualitativa columns with — one implementation, fed here by
-// the same items/scores shape the grid itself receives.
+// A percentage is only shown for a student whose derived state is "assessed" (Corrigida) — every
+// other state (por corrigir, em revisão, dispensada, anulada, não aplicável, situação especial)
+// reads "—" here, even when some items already carry a percentage-worthy mark, so a partial or
+// non-standard correction never looks like a finished result.
 //
-// Only shown for a student whose derived state is "assessed" (Corrigida) —
-// every other state (por corrigir, em revisão, faltou, dispensada, anulada,
-// não aplicável, situação especial) reads "—" here, even when some items
-// already carry a percentage-worthy mark, so a partial or non-standard
-// correction never looks like a finished result.
+// A full absence is its own thing: participation and result are both said — «Faltou · 0%» when the
+// profile counts absences as zero, just «Faltou» when they do not count.
 function resultLabelFor(student: StudentRow): string {
-    if (student.state_key !== 'assessed') {
+    const absent = student.points?.absent === true;
+
+    if (!absent && student.state_key !== 'assessed') {
         return '—';
     }
 
-    const cellFor = (itemId: number) => {
-        const score = scoreByCell.value.get(`${student.enrollment_id}:${itemId}`);
-
-        return score ? { state: score.result_state, points: score.points_earned } : undefined;
-    };
-
-    const percent = percentFor(props.items, cellFor);
+    const percent = percentFor(student.points);
 
     if (percent === null) {
-        return '—';
+        return absent ? 'Faltou' : '—';
     }
 
     const qualitative = qualitativeLabelFor(percent, props.scaleBands);
+    const result = qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
 
-    return qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
+    return absent ? `Faltou · ${result}` : result;
 }
+
+/** Os pontos obtidos, os avaliados e a cotação, quando a percentagem não foi calculada sobre a cotação toda. */
+function resultNoteFor(student: StudentRow): string | null {
+    const points = student.points;
+    const total = props.instrument.total_points ?? null;
+    const shown = resultLabelFor(student).includes('%');
+
+    if (!shown || !points || points.counted === null || total === null || Math.abs(points.possible - total) < 1e-6) {
+        return null;
+    }
+
+    return `${formatPoints(points.counted)} de ${formatPoints(points.possible)} pts avaliados (cotação ${formatPoints(total)})`;
+}
+
+function formatPoints(value: number): string {
+    return String(Number(value.toFixed(4))).replace('.', ',');
+}
+
+const NO_DENOMINATOR_TITLE = 'Sem cotação avaliável — não há percentagem.';
 
 // A mesma condição do botão do cabeçalho e do vazio.
 const canEditElement = computed(() => props.instrument.status !== 'cancelled' && props.instrument.can_edit !== false);
@@ -173,8 +177,8 @@ const stateBadgeClass: Record<string, string> = {
             :description="
                 nonApplicableStudents.length
                     ? canEditElement
-                        ? 'Nenhum aluno da turma estava inscrito na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
-                        : 'Nenhum aluno da turma estava inscrito na data da avaliação.'
+                        ? 'Nenhum aluno da turma estava abrangido na data da avaliação. Pode corrigir a data em «Editar elemento de avaliação».'
+                        : 'Nenhum aluno da turma estava abrangido na data da avaliação.'
                     : 'A turma ainda não tem alunos inscritos. Quando houver, aparecem aqui para corrigir.'
             "
             data-test="students-empty"
@@ -209,7 +213,13 @@ const stateBadgeClass: Record<string, string> = {
                                 {{ student.state_label }}<span v-if="student.state_detail"> ({{ student.state_detail }})</span>
                             </Badge>
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground tabular-nums">{{ resultLabelFor(student) }}</td>
+                        <td
+                            class="px-4 py-3 text-muted-foreground tabular-nums"
+                            :title="student.state_key === 'assessed' && resultLabelFor(student) === '—' ? NO_DENOMINATOR_TITLE : undefined"
+                        >
+                            {{ resultLabelFor(student) }}
+                            <span v-if="resultNoteFor(student)" class="block text-[11px]" data-testid="result-note">{{ resultNoteFor(student) }}</span>
+                        </td>
                         <td class="px-4 py-3 text-right">
                             <Link :href="`/instruments/${instrument.ulid}?from=assessments`" class="inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0">{{ student.action_label }}</Link>
                         </td>
@@ -218,13 +228,13 @@ const stateBadgeClass: Record<string, string> = {
         </TableShell>
 
         <div v-if="nonApplicableStudents.length" class="space-y-2">
-            <p class="text-xs text-muted-foreground">Não aplicável a esta avaliação — não entram no progresso nem contam como falta</p>
+            <p class="text-xs text-muted-foreground">Não abrangidos por esta avaliação — não entram no progresso nem contam como falta</p>
             <ul class="divide-y divide-dashed divide-border rounded-lg border border-dashed border-border text-sm text-muted-foreground">
                 <li v-for="student in nonApplicableStudents" :key="student.enrollment_id" class="flex items-center gap-2 px-4 py-2">
                     <span>{{ student.class_number ?? '—' }}</span>
                     <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable size="xs" />
                     <span>{{ student.name }}</span>
-                    <span class="ml-auto text-xs">Não aplicável</span>
+                    <span class="ml-auto text-xs">Não abrangido</span>
                 </li>
             </ul>
         </div>

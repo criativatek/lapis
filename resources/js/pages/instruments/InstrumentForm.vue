@@ -512,9 +512,9 @@ const importNotesStatus = ref<'loading' | 'failed' | null>(null);
 const importBoxNote = computed<string | null>(() => {
     const notes =
         importNotesStatus.value === 'loading'
-            ? 'A copiar os comentários das questões…'
+            ? 'A copiar os critérios de correção das questões…'
             : importNotesStatus.value === 'failed'
-              ? 'Os comentários das questões não foram copiados: não foi possível lê-los. O resto foi importado.'
+              ? 'Os critérios de correção das questões não foram copiados: não foi possível lê-los. O resto foi importado.'
               : null;
 
     return [importNote.value, notes].filter((text): text is string => text !== null).join(' ') || null;
@@ -1068,7 +1068,7 @@ const codeProblems = computed(() => {
 // While an import's question notes are still on their way, saving would send the questions without
 // them and the late reply would land in a page already gone: lost without a word. Saving waits, and
 // says why. A failed read does not block — the import box says the notes were not copied.
-const notesPendingReason = 'Os comentários das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.';
+const notesPendingReason = 'Os critérios de correção das questões importadas ainda estão a ser copiados; é possível guardar assim que terminar.';
 
 const saveBlockers = computed<string[]>(() => [
     ...codeProblems.value.values(),
@@ -1149,7 +1149,7 @@ const FIELD_LABELS: Record<string, string> = {
 const ITEM_FIELD_LABELS: Record<string, string> = {
     code: 'Código',
     label: 'Enunciado',
-    criterion_note: 'Critério / comentário',
+    criterion_note: 'Critérios de correção',
     points_possible: 'Cotação',
     ulid: 'Identificação',
     is_bonus: 'Bónus',
@@ -2119,9 +2119,9 @@ function submit(intent: 'save' | 'prepare'): void {
                                 v-model="item.criterion_note"
                                 class="mt-2 min-h-0 text-sm"
                                 rows="2"
-                                maxlength="2000"
-                                placeholder="Critério / comentário (opcional)"
-                                :aria-label="`Critério ou comentário de ${item.code}`"
+                                maxlength="10000"
+                                placeholder="Critérios de correção (opcional). Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção."
+                                :aria-label="`Critérios de correção de ${item.code}`"
                                 data-testid="item-criterion-note"
                             />
                             <InstrumentDomainAllocations
@@ -2522,9 +2522,9 @@ function submit(intent: 'save' | 'prepare'): void {
                     v-model="item.criterion_note"
                     class="min-h-0 text-sm"
                     rows="2"
-                    maxlength="2000"
-                    placeholder="Critério / comentário (opcional)"
-                    :aria-label="`Critério ou comentário de ${item.code}`"
+                    maxlength="10000"
+                    placeholder="Critérios de correção (opcional). Indique os critérios de atribuição da pontuação, respostas aceitáveis, níveis de desempenho ou outras orientações de correção."
+                    :aria-label="`Critérios de correção de ${item.code}`"
                     data-testid="item-criterion-note"
                 />
 

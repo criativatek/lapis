@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Check, Copy, Eraser, Info, Save, Trash2 } from '@lucide/vue';
 import { computed, onMounted, ref, watch } from 'vue';
 import AlertError from '@/components/AlertError.vue';
@@ -62,6 +62,8 @@ type Lesson = {
     lesson_number_end: number | null;
     /** O número foi indicado pelo professor e não é recalculado (0.169.0). */
     lesson_number_manual: boolean;
+    /** Q6: entrada para os registos da turma a partir desta aula. */
+    can_register_records?: boolean;
     numbering_frozen?: boolean;
     /** Falso numa aula de professor ausente: não há lição a numerar. */
     can_set_number: boolean;
@@ -137,6 +139,7 @@ const props = withDefaults(
     defineProps<{ lesson: Lesson; attendance: LessonAttendance; day_events: DayEvent[]; calendar_conflict?: CalendarConflict }>(),
     { calendar_conflict: null },
 );
+
 
 const conflictDateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
@@ -785,6 +788,14 @@ function goBack(event: MouseEvent): void {
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <Heading :title="lesson.context_label" :description="lesson.school_class.subject" />
                 <div class="flex items-center gap-2">
+                    <!-- Q6: registar a partir da aula aproveita a turma e a data; só com o módulo dos registos. -->
+                    <Link
+                        v-if="lesson.can_register_records"
+                        :href="`/classes/${lesson.school_class.ulid}/records?aula=${lesson.ulid}&voltar=${encodeURIComponent(`/lessons/${lesson.ulid}`)}`"
+                        class="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm hover:bg-muted"
+                        data-test="lesson-register-records"
+                        >Registar</Link
+                    >
                     <!-- O mesmo número que a lista e o horário mostram: é o
                          mesmo campo da mesma aula, e não um contador de ecrã. -->
                     <Badge v-if="lessonNumberLabel(lesson.lesson_number, lesson.lesson_number_end) !== null" variant="outline" class="tabular-nums"

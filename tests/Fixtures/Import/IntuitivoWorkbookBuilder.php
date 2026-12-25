@@ -40,6 +40,9 @@ class IntuitivoWorkbookBuilder
 
     protected ?string $totalHeader = null;
 
+    /** How «Máximo» is spelt in the question and group headers. */
+    protected string $maximumWord = 'Máximo';
+
     /** @var array<int, float|null> student index => total that overrides the computed one */
     protected array $overriddenTotals = [];
 
@@ -222,6 +225,14 @@ class IntuitivoWorkbookBuilder
         return $this;
     }
 
+    /** The question and group headers spell the token differently: «máximo», «Maximo»… */
+    public function spellingMaximumAs(string $word): self
+    {
+        $this->maximumWord = $word;
+
+        return $this;
+    }
+
     /** The «Total» header exactly as given — spacing, case, a decimal comma. */
     public function totalHeaderReading(string $header): self
     {
@@ -292,6 +303,7 @@ class IntuitivoWorkbookBuilder
             $this->declaredMaximum,
             $this->totalDeclaresMaximum,
             $this->totalHeader,
+            $this->maximumWord,
             $this->overriddenTotals,
             $this->formulaInCell,
             $this->mergeGroupHeaders,
@@ -342,7 +354,7 @@ class IntuitivoWorkbookBuilder
                 $single = $group['single'];
                 $sheet->setCellValue(
                     $letter.'1',
-                    $single['max'] === null ? $group['label'] : sprintf('%s (Máximo: %.2f)', $group['label'], $single['max']),
+                    $single['max'] === null ? $group['label'] : sprintf('%s (%s: %.2f)', $group['label'], $this->maximumWord, $single['max']),
                 );
 
                 if ($single['header'] !== null) {
@@ -360,7 +372,7 @@ class IntuitivoWorkbookBuilder
                 $letter = $this->letter($column);
                 $header = $item['max'] === null
                     ? $item['label']
-                    : sprintf('%s (Máximo: %.2f)', $item['label'], $item['max']);
+                    : sprintf('%s (%s: %.2f)', $item['label'], $this->maximumWord, $item['max']);
 
                 $sheet->setCellValue($letter.'2', $header);
                 $column++;
@@ -368,7 +380,7 @@ class IntuitivoWorkbookBuilder
 
             $sheet->setCellValue(
                 $this->letter($first).'1',
-                isset($group['declared']) ? sprintf('%s (Máximo: %.2f)', $group['label'], $group['declared']) : $group['label'],
+                isset($group['declared']) ? sprintf('%s (%s: %.2f)', $group['label'], $this->maximumWord, $group['declared']) : $group['label'],
             );
 
             if ($this->mergeGroupHeaders && $column - 1 > $first) {

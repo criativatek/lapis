@@ -75,9 +75,12 @@ final readonly class OverallSourceScale
     ) {}
 
     /**
-     * With the teacher's mapping, only rows that will actually be written are
-     * held against the maximum: a test row, or a row left out, above it does
-     * not block the class. Without it (no mapping yet), every row counts.
+     * With a mapping, only rows it assigns to an enrolment are held against
+     * the maximum: a test row, or a row left out, above it does not block the
+     * class. On the very first preview no row is assigned yet, so none is held
+     * against it until the rows are matched — the confirmation applies the same
+     * rule to the same mapping, so the two never disagree. Without a mapping
+     * at all (null), every row counts.
      */
     public static function of(CanonicalCorrectionGrid $grid, ?ImportMapping $mapping = null): self
     {

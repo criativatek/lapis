@@ -40,16 +40,36 @@ enum EvidenceKind: string
     }
 
     /**
-     * homework/participation/incident already carry other descriptive
-     * content (situação/nível/gravidade) — the description stays optional
-     * only for those three; every other kind needs it to say what happened
-     * at all (§4.4). The form and the backup validator read this one rule:
-     * a record the form accepts is a record a restore accepts.
+     * O QUE UMA CÓPIA (E A BASE DE DADOS) ACEITA SEM DESCRIÇÃO — a regra larga, nunca mais estreita
+     * do que já foi. homework/participation/incident sempre puderam ficar vazios (situação, nível,
+     * gravidade); desde a Fase 1 (Q2) também o atraso, a falta de material e o comportamento
+     * meritório. O que o FORMULÁRIO exige é `descriptionOptionalOnEntry()`, que pode ser mais
+     * exigente (a ocorrência disciplinar formal): um registo antigo sem descrição restaura sempre.
      */
     public function allowsEmptyDescription(): bool
     {
         return match ($this) {
-            self::Homework, self::Participation, self::Incident => true,
+            self::Homework, self::Participation, self::Incident,
+            self::Lateness, self::MissingMaterial, self::PositiveBehaviour => true,
+            default => false,
+        };
+    }
+
+    /**
+     * Q2 — QUANDO O PROFESSOR NÃO PRECISA DE ESCREVER. O tipo (e o estado, o nível) já diz o que
+     * aconteceu: um atraso, uma falta de material, um TPC, uma participação, um comportamento
+     * meritório. Escrever só quando quer acrescentar alguma coisa.
+     *
+     * Continuam a exigir texto a observação genérica, a atividade e a ocorrência disciplinar
+     * formal — esta última passa a exigi-lo no formulário (decisão do responsável), mas um registo
+     * antigo sem descrição continua válido e restaura (`allowsEmptyDescription`). Progresso e
+     * dificuldade precisam de dizer o quê, até haver frases rápidas para eles.
+     */
+    public function descriptionOptionalOnEntry(): bool
+    {
+        return match ($this) {
+            self::Homework, self::Participation, self::Lateness,
+            self::MissingMaterial, self::PositiveBehaviour => true,
             default => false,
         };
     }

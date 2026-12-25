@@ -14,6 +14,7 @@ use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
 use App\Services\Reporting\MomentReportBasis;
+use App\Services\Reporting\Source\Concerns\ReadsRecordsByPeriodDates;
 use App\Services\Reporting\YearEnd\YearEndReading;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Builder;
@@ -42,6 +43,8 @@ use Illuminate\Support\Collection;
  */
 class ClassReportSource implements ReportSource
 {
+    use ReadsRecordsByPeriodDates;
+
     public function __construct(
         protected BuildClassStatistics $statistics,
         protected PrimaryResultScope $scope,
@@ -619,15 +622,18 @@ class ClassReportSource implements ReportSource
      */
     protected function recordFacts(Report $report, SchoolClass $class): array
     {
-        $query = EvidenceRecord::query()->forClass($class->id);
+        $query = EvidenceRecord::query()->reportable()->forClass($class->id);
 
         $window = $this->momentWindow($report);
+        $outsidePeriods = null;
 
         if ($window !== null) {
             // D3: lido no dia, limitado ao intervalo do momento.
             $query->whereDate('occurred_at', '>=', $window[0])->whereDate('occurred_at', '<=', $window[1]);
         } elseif ($report->academic_period_id !== null) {
-            $query->where('academic_period_id', $report->academic_period_id);
+            // V1: pela data da ocorrência, não pela coluna que a interface nunca preencheu.
+            $outsidePeriods = $this->recordsOutsidePeriods($query, $report);
+            $this->limitRecordsToPeriod($query, $report);
         }
 
         $records = $query->get(['id', 'kind', 'enrollment_id', 'homework_status', 'occurred_at']);
@@ -669,6 +675,7 @@ class ClassReportSource implements ReportSource
             'students_involved' => $records->whereNotNull('enrollment_id')->pluck('enrollment_id')->unique()->count(),
             'kinds' => $kinds,
             'homework' => $this->homeworkFacts($records),
+            ...($outsidePeriods === null ? [] : ['outside_periods' => $outsidePeriods]),
         ];
     }
 
