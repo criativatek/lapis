@@ -189,6 +189,34 @@ describe('UserMenuContent — Central de Ajuda entry', () => {
     });
 });
 
+describe('UserMenuContent — saída de sessão', () => {
+    it('apaga os rascunhos dos comentários sobre alunos, que estão em claro neste separador', async () => {
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"1:ORG1","text":"x","savedAt":""}');
+        window.sessionStorage.setItem('outra-coisa', 'fica');
+
+        const wrapper = mountMenu();
+
+        await wrapper.find('[data-test="logout-button"]').trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+        expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+        window.sessionStorage.clear();
+    });
+});
+
+describe('UserMenuContent — troca de organização', () => {
+    it('apaga os rascunhos dos comentários antes de trocar de organização', async () => {
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"1:ORG1","text":"x","savedAt":""}');
+
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+        const target = wrapper.findAll('div').filter((candidate) => candidate.text().includes('Escola Secundária X')).at(-1)!;
+
+        await target.trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+    });
+});
+
 describe('UserMenuContent — terminar sessão', () => {
     it('apaga a tarefa em espera do perfil e os rascunhos do elemento (F1)', async () => {
         const owner = storageOwner({ user: { id: 1 }, organization: { ulid: 'ORG1' } });
@@ -252,6 +280,26 @@ describe('UserMenuContent — mudar de organização (G)', () => {
         expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
         // O rascunho não passa para a outra organização: fica do seu dono.
         expect(instrumentDraft('class-b', storageOwner({ user: { id: 1 }, organization: { ulid: 'ORG2' } }))).toBeNull();
+    });
+
+    it('os rascunhos de comentários só se apagam se mudar mesmo: «Ficar» mantém-nos, «Mudar na mesma» apaga-os', async () => {
+        const commentKey = 'lapis:comment-draft:/instruments/i/students/e/comment';
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, owner);
+        window.sessionStorage.setItem(commentKey, '{"owner":"1:ORG1","text":"x","savedAt":""}');
+        const wrapper = mountMenu({ organizations: [personalOrganization, institution] });
+
+        await institutionEntry(wrapper).trigger('click');
+
+        // A pergunta está aberta e o professor ainda não respondeu (ou escolheu ficar).
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(mocks.post).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem(commentKey)).not.toBeNull();
+
+        organizationSwitchPrompt.proceed?.();
+
+        expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
+        expect(window.sessionStorage.getItem(commentKey)).toBeNull();
     });
 
     it('a organização atual não pergunta nem muda', async () => {

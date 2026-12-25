@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\AssessmentProfiles\DescribeProfileRequirement;
+use App\Http\Requests\Assessment\UpdateInstrumentItemNotesRequest;
 use App\Http\Requests\InstrumentRequest;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
@@ -18,11 +19,13 @@ use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
+use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\RecordScores;
 use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
@@ -57,6 +60,7 @@ class InstrumentController extends Controller
         protected HelpCenter $helpCenter,
         protected AuditLog $audit,
         protected BuildResultsAnalysis $resultsAnalysis,
+        protected InstrumentPointsSummary $pointsSummary,
         protected InstrumentEligibility $eligibility,
         protected RemovedDomainContext $removedDomains,
         protected ElementAdaptations $elementAdaptations,
@@ -432,12 +436,25 @@ class InstrumentController extends Controller
     protected function correctionWorkflowState(Instrument $instrument): array
     {
         $progress = app(InstrumentCompleteness::class)->for($instrument);
-        $pending = max(0, $progress['applicable'] - $progress['completed']);
+        $completion = app(InstrumentCompleteness::class)->completion($instrument);
+        $inCorrection = $instrument->status === InstrumentStatus::InCorrection;
 
         return [
             'is_completed' => $instrument->status === InstrumentStatus::Completed,
-            'can_complete' => $instrument->status === InstrumentStatus::InCorrection && $progress['complete'],
-            'pending_count' => $pending,
+            // «Só faltam bónus» keeps the button available: it opens the
+            // confirmation instead of being refused (decision of 23/12/2026).
+            'can_complete' => $inCorrection && $completion['state'] !== InstrumentCompleteness::COMPLETION_BLOCKED,
+            // One source for «por avaliar»: students with MANDATORY questions
+            // still to decide (bonus cells are counted in `completion`).
+            'pending_count' => $completion['mandatory_pending_students'] + $completion['under_review_students'],
+            'completion' => [
+                'state' => $completion['state'],
+                'mandatory_pending_students' => $completion['mandatory_pending_students'],
+                'bonus_pending_students' => $completion['bonus_pending_students'],
+                'bonus_pending_cells' => $completion['bonus_pending_cells'],
+                'bonus_pending' => $completion['bonus_pending'],
+                'bonus_fingerprint' => $completion['bonus_fingerprint'],
+            ],
             'applicable_count' => $progress['applicable'],
             'completed_count' => $progress['completed'],
             'completed_at' => $instrument->completed_at?->toDateTimeString(),
@@ -453,7 +470,10 @@ class InstrumentController extends Controller
      */
     protected function pendingStudentNames(Instrument $instrument): array
     {
-        $enrollmentIds = app(InstrumentCompleteness::class)->pendingEnrollmentIds($instrument);
+        // The same students the «por avaliar» count is about: mandatory questions
+        // still open (or under review). Bonus-only students are not «por avaliar»
+        // any more — the conclusion asks about them in its own dialog.
+        $enrollmentIds = app(InstrumentCompleteness::class)->completion($instrument)['blocking_enrollment_ids'];
 
         if ($enrollmentIds === []) {
             return [];
@@ -479,12 +499,17 @@ class InstrumentController extends Controller
      * its own — a partially corrected instrument must be able to be saved and
      * come back to later.
      */
-    public function completeCorrection(Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
+    public function completeCorrection(Request $request, Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
     {
         Gate::authorize('assess', $instrument->schoolClass);
 
+        $data = $request->validate([
+            'confirm_empty_bonus' => ['sometimes', 'boolean'],
+            'bonus_fingerprint' => ['nullable', 'string', 'size:64'],
+        ]);
+
         try {
-            $workflow->complete($instrument, $this->user());
+            $workflow->complete($instrument, $this->user(), (bool) ($data['confirm_empty_bonus'] ?? false), $data['bonus_fingerprint'] ?? null);
         } catch (CorrectionWorkflowException $exception) {
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
@@ -493,8 +518,12 @@ class InstrumentController extends Controller
             'instrument.correction_completed',
             $instrument,
             $this->user(),
-            "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            // audit_events.summary is 255 characters; a 200-character title plus
+            // the bonus sentence would not fit (MySQL refuses, SQLite would not).
+            Str::limit($workflow->bonusCellsRecorded > 0
+                ? "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}. {$workflow->bonusCellsRecorded} célula(s) de bónus vazia(s) registada(s) como «sem bónus atribuído»."
+                : "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}.", 250),
+            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id, 'bonus_cells_recorded_without_bonus' => $workflow->bonusCellsRecorded],
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Correção concluída.']);
@@ -582,8 +611,8 @@ class InstrumentController extends Controller
 
         // Only the cells that exist — an absent row means "por avaliar" and the
         // grid renders it empty rather than the backend inventing blanks.
-        $scores = StudentItemScore::where('instrument_id', $instrument->id)
-            ->get()
+        $scoreRecords = StudentItemScore::where('instrument_id', $instrument->id)->get();
+        $scores = $scoreRecords
             ->map(fn (StudentItemScore $score) => [
                 'enrollment_id' => $score->enrollment_id,
                 'instrument_item_id' => $score->instrument_item_id,
@@ -622,7 +651,18 @@ class InstrumentController extends Controller
         // working values while correcting; "official" only labels whether the
         // correction is concluded.
         $isConcluded = $instrument->status->isConcluded();
-        $officialCells = $this->resultsAnalysis->officialCells($instrument);
+        $resultsContext = new InstrumentResultsContext($instrument);
+        $officialCells = $this->resultsAnalysis->officialCellsFor($resultsContext);
+        // Os pontos que contam e o denominador efetivo de cada aluno: a percentagem por pontos da
+        // grelha só divide um pelo outro. Os grupos vão pela POSIÇÃO, como nas questões.
+        $points = array_map(function (array $summary) use ($groupIndexById): array {
+            $byIndex = [];
+            foreach ($summary['groups'] as $groupId => $figure) {
+                $byIndex[$groupIndexById[$groupId] ?? 0] = $figure;
+            }
+
+            return ['groups' => $byIndex] + $summary;
+        }, $this->pointsSummary->forInstrument($instrument, $enrollments, $scoreRecords, $resultsContext));
         // Só apresentação: os pesos que o perfil da turma dá a cada domínio (os do cálculo), para o ícone
         // informativo da «Global ponderada». Lidos da versão do perfil, nunca escritos aqui.
         $domainWeights = $instrument->schoolClass->profileVersion?->domains()->pluck('weight_percent', 'domain_id') ?? collect();
@@ -682,6 +722,7 @@ class InstrumentController extends Controller
                 'ulid' => $group->ulid,
                 'label' => $group->label,
             ])->all(),
+            'contentSuggestions' => $this->contentSuggestions($instrument),
             'items' => $instrument->items->map(fn (InstrumentItem $item) => [
                 'id' => $item->id,
                 'ulid' => $item->ulid,
@@ -709,7 +750,7 @@ class InstrumentController extends Controller
                 // O comentário privado do professor sobre este aluno neste
                 // elemento (null quando não há). `lock_version` segue com ele.
                 'comment' => isset($studentComments[$enrollment->id])
-                    ? ['body' => $studentComments[$enrollment->id]->body, 'lock_version' => $studentComments[$enrollment->id]->lock_version]
+                    ? ['exists' => true, 'lock_version' => $studentComments[$enrollment->id]->lock_version]
                     : null,
                 'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
                 // A thumbnail to put a face to the name while correcting; the
@@ -753,6 +794,7 @@ class InstrumentController extends Controller
             ),
             'scaleBands' => $scaleBands,
             'official' => $official,
+            'points' => (object) $points,
         ]);
     }
 
@@ -783,9 +825,17 @@ class InstrumentController extends Controller
         $validItemIds = $instrument->items()->pluck('id')->all();
         $validEnrollmentIds = $instrument->schoolClass->enrollments()->pluck('id')->all();
 
-        foreach ($data['cells'] as $cell) {
+        foreach ($data['cells'] as $index => $cell) {
             abort_unless(in_array($cell['instrument_item_id'], $validItemIds, true), 422);
             abort_unless(in_array($cell['enrollment_id'], $validEnrollmentIds, true), 422);
+
+            // The «sem bónus atribuído» marker is born only in the assisted
+            // completion. A cell coming back from the grid was touched by the
+            // teacher, so it is theirs now: the marker is dropped (and can never
+            // be forged from here).
+            if (($cell['state_reason'] ?? null) === InstrumentCompleteness::BONUS_NOT_AWARDED) {
+                $data['cells'][$index]['state_reason'] = null;
+            }
         }
 
         try {
@@ -917,15 +967,13 @@ class InstrumentController extends Controller
      * «Conteúdo»: allowed once the correction is concluded, refused only when
      * the instrument is cancelled. An empty or whitespace-only text clears it.
      */
-    public function updateItemNotes(Request $request, Instrument $instrument): RedirectResponse
+    public function updateItemNotes(UpdateInstrumentItemNotesRequest $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('assess', $instrument->schoolClass);
+        // A autorização (`assess`) e os limites (10 000 caracteres, cabe na coluna) estão no Form Request.
         $this->ensureNotCancelled($instrument);
 
-        $data = $request->validate([
-            'notes' => ['required', 'array', 'min:1'],
-            'notes.*' => ['nullable', 'string', 'max:2000'],
-        ]);
+        /** @var array{notes: array<int|string, string|null>} $data */
+        $data = $request->validated();
 
         $items = $instrument->items()->get()->keyBy('id');
 
@@ -1227,8 +1275,13 @@ class InstrumentController extends Controller
      */
     protected function importableSourcesQuery(SchoolClass $class): Builder
     {
+        // DR-4, opção C (DEC-RESP-20261224-C): quem só observa uma turma consulta a grelha e os
+        // critérios, mas não copia os critérios de correção nem a estrutura elaborados por outro
+        // professor. Só são fontes as turmas onde o utilizador leciona.
         return Instrument::query()
-            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->whereHas('schoolClass.teachers', fn ($query) => $query
+                ->whereKey($this->user()->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
             ->whereHas('schoolClass', fn ($query) => $query->where('subject_id', $class->subject_id));
     }
 
@@ -1304,5 +1357,47 @@ class InstrumentController extends Controller
         $user = request()->user();
 
         return $user;
+    }
+
+    /**
+     * Conteúdos já usados nesta turma (neste elemento e nos outros da MESMA turma), para sugerir ao professor.
+     *
+     * Âmbito: a turma do elemento — a mesma que a autorização da página já exige ver — e, pelo escopo global
+     * de organização, nunca outra organização. Outras turmas do mesmo professor ficam de fora de propósito:
+     * o conteúdo é pedagógico e específico da disciplina/ano. Só texto de conteúdo; nenhum dado de alunos.
+     * Deduplicado sem distinguir maiúsculas, do mais recente para o mais antigo, no máximo 50. Um rótulo igual
+     * ao código («Item 1», de uma importação) não é conteúdo.
+     *
+     * @return list<string>
+     */
+    private function contentSuggestions(Instrument $instrument): array
+    {
+        $labels = InstrumentItem::query()
+            ->whereHas('instrument', fn ($query) => $query->where('class_id', $instrument->class_id))
+            ->whereNotNull('label')
+            ->whereColumn('label', '!=', 'code')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(500)
+            ->pluck('label');
+
+        $suggestions = [];
+
+        foreach ($labels as $label) {
+            $label = trim((string) $label);
+            $key = mb_strtolower($label);
+
+            if ($label === '' || isset($suggestions[$key])) {
+                continue;
+            }
+
+            $suggestions[$key] = $label;
+
+            if (count($suggestions) >= 50) {
+                break;
+            }
+        }
+
+        return array_values($suggestions);
     }
 }
