@@ -151,6 +151,10 @@ export type ResultsAvailability = {
 export type ItemAnalysisQuestion = {
     code: string;
     content: string;
+    /** Só no separador «Resultados»: a questão e se tem critérios de correção (o texto lê-se a pedido). */
+    item_id?: number;
+    item_ulid?: string;
+    has_criterion_note?: boolean;
     group_id: number;
     quota: string;
     is_bonus: boolean;

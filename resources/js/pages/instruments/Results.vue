@@ -569,7 +569,12 @@ const orderedStudents = computed(() => {
         </section>
 
         <!-- Análise por questão: também durante a correção (a cobertura mostra o que falta) -->
-        <ItemAnalysisSection v-if="item_analysis" :analysis="item_analysis" />
+        <ItemAnalysisSection
+            v-if="item_analysis"
+            :analysis="item_analysis"
+            :instrument-ulid="context.instrument.ulid"
+            :can-edit="can_edit"
+        />
 
         <!-- e) Notas metodológicas -->
         <section
