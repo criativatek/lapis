@@ -178,6 +178,79 @@ class CrossOrganizationCloneTest extends PedagogicalRoundTripTest
         $this->assertContains('Audibilidade 5 + dicção 10; nível 4 exige contacto visual', $restored);
     }
 
+    /**
+     * 0.33x: the note on a question rose from 2 000 to 10 000 characters without a schema
+     * bump. A long note (accents, «» — –, emojis, NBSP, tabs and line breaks) travels and
+     * comes back identical, and a note of 2 000 characters — what any earlier backup
+     * carries — still restores.
+     */
+    #[Test]
+    public function long_and_legacy_length_question_notes_survive_a_backup(): void
+    {
+        $teacher = $this->teacher();
+        $source = $teacher->personalOrganization();
+        $this->completeScenario();
+        $items = $this->inOrganization($source, fn () => InstrumentItem::query()->orderBy('id')->take(2)->get());
+        $this->assertCount(2, $items);
+
+        $chunk = "Critério «nível 4» — contacto visual; dicção\u{00A0}10\tpostura 🙂\n\n1. ponto\n- marcador\n";
+        $long = mb_substr(str_repeat($chunk, intdiv(InstrumentItem::NOTE_MAX_LENGTH, mb_strlen($chunk)) + 1), 0, InstrumentItem::NOTE_MAX_LENGTH - 1).'x';
+        $legacy = str_repeat('a', 2000);
+        $this->assertSame(InstrumentItem::NOTE_MAX_LENGTH, mb_strlen($long));
+
+        $this->inOrganization($source, function () use ($items, $long, $legacy): void {
+            $items[0]->forceFill(['criterion_note' => $long])->save();
+            $items[1]->forceFill(['criterion_note' => $legacy])->save();
+        });
+
+        $backup = $this->freshBackup();
+        $destination = Organization::factory()->withMember($teacher)->create(['owner_id' => $teacher->id, 'name' => 'Destino pessoal']);
+        $this->seedRequiredReferences($source, $destination);
+        $import = $this->upload($backup, $destination, $teacher);
+        $this->confirm($import, $destination, $teacher);
+
+        $restored = $this->inOrganization($destination, fn () => InstrumentItem::query()->pluck('criterion_note')->filter()->values()->all());
+        $this->assertContains($long, $restored);
+        $this->assertContains($legacy, $restored);
+    }
+
+    /** A note past the limit inside the file is still read as «no note», never a refused file. */
+    #[Test]
+    public function an_overlong_question_note_in_a_backup_is_read_as_no_note(): void
+    {
+        $teacher = $this->teacher();
+        $source = $teacher->personalOrganization();
+        $this->completeScenario();
+        $item = $this->inOrganization($source, fn (): InstrumentItem => InstrumentItem::query()->orderBy('id')->firstOrFail());
+        $this->inOrganization($source, fn () => $item->forceFill(['criterion_note' => 'curta'])->save());
+
+        $backup = $this->freshBackup();
+        $copy = tempnam(sys_get_temp_dir(), 'lapis-overlong-note-').'.zip';
+        copy($backup->getPathname(), $copy);
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($copy));
+        $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
+        $json['instrument_items'] = array_map(function (array $row) use ($item): array {
+            if ($row['ulid'] === $item->ulid) {
+                $row['criterion_note'] = str_repeat('b', InstrumentItem::NOTE_MAX_LENGTH + 1);
+            }
+
+            return $row;
+        }, $json['instrument_items']);
+        $zip->addFromString('backup-lapis.json', (string) json_encode($json));
+        $zip->close();
+        $edited = new UploadedFile($copy, 'backup.zip', 'application/zip', null, true);
+
+        $destination = Organization::factory()->withMember($teacher)->create(['owner_id' => $teacher->id, 'name' => 'Destino pessoal']);
+        $this->seedRequiredReferences($source, $destination);
+        $import = $this->upload($edited, $destination, $teacher);
+        $this->confirm($import, $destination, $teacher);
+
+        $restored = $this->inOrganization($destination, fn () => InstrumentItem::query()->pluck('criterion_note')->filter()->values()->all());
+        $this->assertNotContains('curta', $restored);
+        $this->assertSame([], array_values(array_filter($restored, fn (string $note): bool => mb_strlen($note) > InstrumentItem::NOTE_MAX_LENGTH)));
+    }
+
     #[Test]
     public function a_v21_backup_without_the_key_restores_every_question_without_a_comment(): void
     {
