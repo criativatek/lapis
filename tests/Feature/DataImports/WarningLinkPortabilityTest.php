@@ -259,6 +259,33 @@ class WarningLinkPortabilityTest extends TestCase
         $this->assertSame(2, $this->inTenant($destination, fn (): int => EvidenceRecordConsequence::query()->count()));
     }
 
+    /**
+     * Revisão da #494: o restauro segue as regras de associar — uma ocorrência G2 HISTÓRICA nunca
+     * recebe factos, e um facto de um dia posterior ao da advertência também não.
+     */
+    #[Test]
+    public function a_link_to_a_historical_g2_or_to_a_later_fact_is_dropped(): void
+    {
+        $file = $this->rewriteBackup($this->backupUpload(), function (array $json): array {
+            $first = collect($json['evidence_records'])->firstWhere('ulid', $this->first->ulid);
+            // Um facto do mesmo aluno, posterior à advertência (06/10), ainda sem ligação.
+            $json['evidence_records'][] = array_merge($first, ['ulid' => '01JXXXXXXXXXXXXXXXXXXXXXXX', 'occurred_at' => '2025-10-20']);
+            $json['evidence_record_consequences'][] = ['consequence_ulid' => $this->warning->ulid, 'fact_ulid' => '01JXXXXXXXXXXXXXXXXXXXXXXX', 'created_by_email' => null];
+            // Outro facto, ligado à ocorrência G2 histórica.
+            $json['evidence_records'][] = array_merge($first, ['ulid' => '01JWWWWWWWWWWWWWWWWWWWWWWW', 'occurred_at' => '2025-09-15']);
+            $json['evidence_record_consequences'][] = ['consequence_ulid' => $this->historical->ulid, 'fact_ulid' => '01JWWWWWWWWWWWWWWWWWWWWWWW', 'created_by_email' => null];
+
+            return $json;
+        });
+
+        [$other, $destination] = $this->anotherAccount();
+        $import = $this->restoreInto($file, $other, $destination);
+
+        $this->assertSame(2, $import->summary['evidence_record_consequences_created']);
+        $this->assertSame(2, $import->summary['evidence_record_consequences_dropped']);
+        $this->assertSame(2, $this->inTenant($destination, fn (): int => EvidenceRecordConsequence::query()->count()));
+    }
+
     #[Test]
     public function a_restore_into_the_same_account_never_links_records_that_already_exist(): void
     {

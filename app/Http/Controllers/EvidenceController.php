@@ -509,6 +509,8 @@ class EvidenceController extends Controller
                     ...$attributes,
                     'activity_include_in_report' => $this->includeInReports($validated, $item['record']),
                     'enrollment_id' => $item['enrollment_id'],
+                    // Passo A: como na edição, a aula de origem fica a que o registo já tinha.
+                    'lesson_id' => self::phaseOneEnabled() ? $attributes['lesson_id'] : $item['record']->lesson_id,
                 ]);
                 $this->syncMaterials($item['record'], $materials);
                 $corrected[] = $item['record'];
@@ -545,11 +547,32 @@ class EvidenceController extends Controller
             // estava gravado (reconhecido) ou que se corrigiu agora, e que ainda não tem
             // advertência, recebe-a; nunca uma segunda.
             if ($applyWarning) {
+                $late = [];
+
                 foreach ([...$recognised, ...$corrected] as $fact) {
                     if ($fact->isWarningEligibleFact()
                         && ! EvidenceRecordConsequence::query()->live()->where('fact_record_id', $fact->getKey())->exists()) {
-                        $warnings[] = $this->applyWarningTo($fact);
+                        $warning = $this->applyWarningTo($fact);
+                        $warnings[] = $warning;
+                        $late[] = ['warning' => $warning, 'fact' => $fact];
                     }
+                }
+
+                // Uma ocorrência e uma ligação novas nunca ficam sem o seu evento: o `record.created`
+                // só fala dos factos que este pedido criou, por isso estas têm o seu. Só ids.
+                if ($late !== []) {
+                    $this->audit->record(
+                        'record.warning_applied',
+                        $class,
+                        $this->user(),
+                        count($late) === 1 ? 'Advertência aplicada a um registo já guardado.' : 'Advertência aplicada a '.count($late).' registos já guardados.',
+                        [
+                            'class_id' => $class->id,
+                            'count' => count($late),
+                            'evidence_record_ids' => array_map(fn (array $item): int => (int) $item['warning']->getKey(), $late),
+                            'fact_record_ids' => array_map(fn (array $item): int => (int) $item['fact']->getKey(), $late),
+                        ],
+                    );
                 }
             }
 
@@ -634,18 +657,25 @@ class EvidenceController extends Controller
 
         // Desfazer só o que este pedido criou. Num reenvio simples (o professor nunca viu o
         // botão), também o reconhecido — mas só dentro do prazo em que o servidor o aceita.
-        // «Desfazer» desfaz as duas coisas: o facto e a advertência (a ligação vai com elas).
+        // «Desfazer» desfaz a OPERAÇÃO (a chave da submissão), e só ela: o que este pedido criou —
+        // factos e advertências, a ligação vai com elas — e, num reenvio simples em que nada mais
+        // mudou (o professor nunca viu o botão da primeira tentativa), também o facto reconhecido
+        // dessa mesma operação e a sua advertência. Nunca um registo de outra operação, nem um que
+        // este pedido corrigiu (desfazer não repõe uma correção).
         $undoable = [...$created, ...$warnings];
 
-        if ($undoable === [] && $corrected === [] && ! $hadConflict && $tally['outside'] === 0 && $tally['moved'] === 0) {
-            $undoable = array_values(array_filter($recognised, fn (EvidenceRecord $record): bool => $record->created_at?->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)) === true));
+        if ($created === [] && $corrected === [] && ! $hadConflict && $tally['outside'] === 0 && $tally['moved'] === 0) {
+            $facts = array_values(array_filter($recognised, fn (EvidenceRecord $record): bool => $record->created_at?->greaterThanOrEqualTo(now()->subMinutes(self::UNDO_MINUTES)) === true));
+            $undoable = [...$facts, ...$warnings];
 
-            // G2: a advertência que a tentativa anterior aplicou a esses factos desfaz-se com eles.
-            foreach ($undoable as $fact) {
-                foreach ($fact->consequences as $warning) {
+            // G2: a advertência dessa operação (da primeira tentativa ou desta) desfaz-se com o facto.
+            foreach ($facts as $fact) {
+                foreach ($fact->consequences()->get() as $warning) {
                     $undoable[] = $warning;
                 }
             }
+
+            $undoable = array_values(collect($undoable)->unique(fn (EvidenceRecord $record): string => $record->ulid)->all());
         }
 
         $this->flashWithFollowup(implode(' ', $sentences), $followup, undo: $undoable === [] ? null : [
@@ -846,7 +876,7 @@ class EvidenceController extends Controller
         $class = $link->schoolClassOf($record);
         Gate::authorize('writeRecords', $class);
 
-        if (! $record->isWarning() || $record->enrollment_id === null) {
+        if (! $record->isLinkableWarning() || $record->enrollment_id === null) {
             throw ValidationException::withMessages(['facts' => __('Só uma advertência (G2) de um aluno pode ser associada a registos.')]);
         }
 
@@ -946,6 +976,30 @@ class EvidenceController extends Controller
         if ($isLinkedWarning && (! $staysWarning || ! $sameStudent)) {
             throw ValidationException::withMessages(['kind' => __('Esta advertência está associada a registos. Retire as associações antes de mudar o tipo, a gravidade ou o aluno.')]);
         }
+
+        // B6 também ao corrigir: um facto associado nunca fica com data posterior à da sua
+        // advertência, nem a advertência com data anterior a um dos seus factos.
+        $date = isset($validated['occurred_at']) ? Carbon::parse((string) $validated['occurred_at'])->toDateString() : null;
+
+        if ($date !== null && $isLinkedFact) {
+            $warningDate = EvidenceRecord::query()
+                ->whereIn('id', EvidenceRecordConsequence::query()->live()->where('fact_record_id', $record->getKey())->select('consequence_record_id'))
+                ->value('occurred_at');
+
+            if ($warningDate !== null && $date > Carbon::parse($warningDate)->toDateString()) {
+                throw ValidationException::withMessages(['occurred_at' => __('Este registo está associado a uma advertência de uma data anterior. Retire a associação antes de mudar a data.')]);
+            }
+        }
+
+        if ($date !== null && $isLinkedWarning) {
+            $latestFact = EvidenceRecord::query()
+                ->whereIn('id', EvidenceRecordConsequence::query()->live()->where('consequence_record_id', $record->getKey())->select('fact_record_id'))
+                ->max('occurred_at');
+
+            if ($latestFact !== null && $date < Carbon::parse($latestFact)->toDateString()) {
+                throw ValidationException::withMessages(['occurred_at' => __('Esta advertência está associada a registos de uma data posterior. Retire as associações antes de mudar a data.')]);
+            }
+        }
     }
 
     /**
@@ -1028,6 +1082,11 @@ class EvidenceController extends Controller
         $differences = [];
 
         foreach (array_keys($attributes) as $field) {
+            // Passo A: a aula de origem não se escreve, por isso também não é uma diferença.
+            if ($field === 'lesson_id' && ! self::phaseOneEnabled()) {
+                continue;
+            }
+
             if ($comparable($record->getAttribute($field)) !== $comparable($sent->getAttribute($field))) {
                 $differences[] = $labels[$field] ?? $field;
             }

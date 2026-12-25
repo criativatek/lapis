@@ -729,8 +729,12 @@ function statusLabelOf(row: GridRow): string {
         <p v-else-if="rows.length === 0" class="py-8 text-center text-sm text-muted-foreground">Nenhum aluno integrava esta turma nesta data.</p>
 
         <div v-else class="space-y-2 lg:space-y-0 lg:overflow-hidden lg:rounded-md lg:border lg:border-border">
-            <div class="hidden grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem] items-center gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:grid" aria-hidden="true">
-                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span class="text-center">{{ showsNotApplicable ? 'N/A' : '' }}</span><span></span><span></span>
+            <div
+                class="hidden items-center gap-1 bg-muted/30 px-3 py-2 text-xs text-muted-foreground lg:grid"
+                :class="showsNotApplicable ? 'grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem]' : 'grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_2.75rem_7rem]'"
+                aria-hidden="true"
+            >
+                <span>N.º</span><span>Aluno</span><span class="text-center">Realizou</span><span class="text-center">Realizou parcialmente</span><span class="text-center">Não realizou</span><span v-if="showsNotApplicable" class="text-center">N/A</span><span></span><span></span>
             </div>
             <div
                 v-for="(row, rowIndex) in rows"
@@ -740,7 +744,11 @@ function statusLabelOf(row: GridRow): string {
                 :data-test="`homework-row-${row.enrollment_id}`"
                 :data-status="row.status ?? 'unverified'"
             >
-                <div class="grid gap-2 lg:grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem] lg:items-center lg:px-3 lg:py-1.5">
+                <!-- Passo A: sem N/A, a grelha não reserva a coluna (abaixo de 480 px as três escolhas cabem numa linha). -->
+                <div
+                    class="grid gap-2 lg:items-center lg:px-3 lg:py-1.5"
+                    :class="showsNotApplicable ? 'lg:grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_4.5rem_2.75rem_7rem]' : 'lg:grid-cols-[3rem_minmax(10rem,1fr)_repeat(3,9.5rem)_2.75rem_7rem]'"
+                >
                     <span class="hidden text-sm tabular-nums text-muted-foreground lg:block">{{ row.number ?? '—' }}</span>
                     <span class="min-w-0 text-sm">
                         <span class="font-medium"><span class="tabular-nums text-muted-foreground lg:hidden">{{ row.number === null ? '' : `n.º ${row.number} · ` }}</span>{{ row.name }}</span>
@@ -751,7 +759,10 @@ function statusLabelOf(row: GridRow): string {
                     </span>
 
                     <template v-if="row.editable && !readOnly">
-                        <div class="grid grid-cols-2 gap-1.5 min-[480px]:grid-cols-[repeat(3,minmax(0,1fr))_4.5rem] lg:col-span-4 lg:gap-1" role="radiogroup" :aria-label="`Trabalho de casa — ${row.name}`" @keydown="onRowKeydown($event, rowIndex)">
+                        <div
+                            class="grid gap-1.5 lg:gap-1"
+                            :class="showsNotApplicable ? 'grid-cols-2 min-[480px]:grid-cols-[repeat(3,minmax(0,1fr))_4.5rem] lg:col-span-4' : 'grid-cols-3 lg:col-span-3'"
+                            role="radiogroup" :aria-label="`Trabalho de casa — ${row.name}`" @keydown="onRowKeydown($event, rowIndex)">
                             <button
                                 v-for="(status, option) in statusesFor(row)"
                                 :key="status.value"
@@ -792,8 +803,8 @@ function statusLabelOf(row: GridRow): string {
                         </button>
                     </template>
 
-                    <p v-else-if="row.editable" class="text-xs text-muted-foreground lg:col-span-6">{{ statusLabelOf(row) }}</p>
-                    <p v-else class="text-xs text-muted-foreground lg:col-span-6" data-test="row-locked">
+                    <p v-else-if="row.editable" class="text-xs text-muted-foreground" :class="showsNotApplicable ? 'lg:col-span-6' : 'lg:col-span-5'">{{ statusLabelOf(row) }}</p>
+                    <p v-else class="text-xs text-muted-foreground" :class="showsNotApplicable ? 'lg:col-span-6' : 'lg:col-span-5'" data-test="row-locked">
                         {{ lockedText(row) }}
                         <Link v-if="row.lockedReason === 'duplicate'" :href="duplicateSearchHref(row)" class="font-medium text-primary underline">Ver os registos</Link>
                         <Link v-else :href="`/classes/${classUlid}`" class="font-medium text-primary underline">Abrir a turma</Link>

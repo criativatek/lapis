@@ -9,6 +9,7 @@ use App\Models\HomeworkStatus;
 use App\Models\Lesson;
 use App\Models\LessonStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -258,6 +259,113 @@ class RecordPhaseOneReviewTest extends TestCase
         $other = $this->incident($ana->id, ['disciplinary_severity' => 'g3', 'occurred_at' => '2026-10-10']);
         $this->putRecord($other, ['disciplinary_severity' => 'g2'])->assertSessionHasNoErrors();
         $this->assertSame('Advertência / Falta de material (G2)', $this->inTenant($this->organization, fn () => $other->fresh()->severityLabel()));
+    }
+
+    // ------------------------------------------------------------ reavaliação da #494
+
+    /** 1: a advertência aplicada num reenvio tem o seu evento de auditoria (só ids). */
+    #[Test]
+    public function a_warning_applied_on_a_resubmission_is_audited(): void
+    {
+        $this->on();
+        $ana = $this->enroll('Ana Costa');
+        $base = ['kind' => 'lateness', 'description' => '', 'submission_key' => (string) Str::ulid(), 'enrollment_ids' => [$ana->id]];
+        $this->postRecord($base)->assertSessionHasNoErrors();
+        $before = DB::table('audit_events')->count();
+
+        $this->postRecord($base + ['apply_warning' => true])->assertSessionHasNoErrors();
+
+        $events = DB::table('audit_events')->orderBy('id')->skip($before)->take(100)->get();
+        $applied = $events->firstWhere('event', 'record.warning_applied');
+        $this->assertNotNull($applied, 'Eventos novos: '.$events->pluck('event')->implode(', '));
+        [$warning, $fact] = $this->inTenant($this->organization, fn (): array => [
+            EvidenceRecord::query()->where('kind', 'incident')->sole(), EvidenceRecord::query()->where('kind', 'lateness')->sole(),
+        ]);
+        $metadata = json_decode((string) $applied->properties, true);
+        $this->assertSame([$warning->id], $metadata['evidence_record_ids'] ?? null);
+        $this->assertSame([$fact->id], $metadata['fact_record_ids'] ?? null);
+        $this->assertStringNotContainsString('Ana', (string) json_encode($applied));
+    }
+
+    /** 3: «Desfazer» depois desse reenvio desfaz a operação inteira — o facto e a advertência. */
+    #[Test]
+    public function undo_after_a_resubmission_that_applied_the_warning_covers_the_whole_operation(): void
+    {
+        $this->on();
+        $ana = $this->enroll('Ana Costa');
+        $other = $this->record($ana, EvidenceKind::Lateness, '2026-10-11');
+        $base = ['kind' => 'lateness', 'description' => '', 'submission_key' => (string) Str::ulid(), 'enrollment_ids' => [$ana->id]];
+        $this->postRecord($base)->assertSessionHasNoErrors();
+        $this->postRecord($base + ['apply_warning' => true])->assertSessionHasNoErrors();
+
+        $undo = $this->toast()['action']['data']['records'] ?? $this->toast()['undo']['data']['records'] ?? null;
+        $this->assertIsArray($undo, json_encode($this->toast()));
+        [$warning, $fact] = $this->inTenant($this->organization, fn (): array => [
+            EvidenceRecord::query()->where('kind', 'incident')->sole(), EvidenceRecord::query()->where('kind', 'lateness')->whereKeyNot($other->id)->sole(),
+        ]);
+        $this->assertEqualsCanonicalizing([$fact->ulid, $warning->ulid], $undo);
+        $this->assertNotContains($other->ulid, $undo, 'Nunca um registo de outra operação.');
+    }
+
+    /** 2: corrigir a data de um facto associado para depois da advertência — ou o contrário — é recusado. */
+    #[Test]
+    public function editing_dates_never_puts_a_linked_fact_after_its_warning(): void
+    {
+        $this->on();
+        $ana = $this->enroll('Ana Costa');
+        $this->postRecord(['kind' => 'lateness', 'description' => '', 'occurred_at' => '2026-10-05', 'enrollment_ids' => [$ana->id], 'apply_warning' => true])->assertSessionHasNoErrors();
+        [$warning, $fact] = $this->inTenant($this->organization, fn (): array => [
+            EvidenceRecord::query()->where('kind', 'incident')->sole(), EvidenceRecord::query()->where('kind', 'lateness')->sole(),
+        ]);
+
+        $this->putRecord($fact, ['occurred_at' => '2026-10-12', 'description' => 'x'])->assertStatus(422)->assertJsonValidationErrors(['occurred_at']);
+        $this->putRecord($warning, ['disciplinary_severity' => 'g2', 'occurred_at' => '2026-10-01'])->assertStatus(422)->assertJsonValidationErrors(['occurred_at']);
+
+        $this->inTenant($this->organization, function () use ($warning, $fact): void {
+            $this->assertSame('2026-10-05', $fact->fresh()->occurred_at->toDateString());
+            $this->assertSame('2026-10-05', $warning->fresh()->occurred_at->toDateString());
+        });
+        // Uma data que mantém a ordem passa.
+        $this->putRecord($fact, ['occurred_at' => '2026-10-04', 'description' => 'x'])->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->links());
+    }
+
+    /** 4: uma ocorrência G2 histórica nunca recebe factos, com a Fase 1 ligada. */
+    #[Test]
+    public function a_historical_g2_is_never_linkable(): void
+    {
+        $this->on();
+        $ana = $this->enroll('Ana Costa');
+        $historical = $this->incident($ana->id);
+        $fact = $this->record($ana, EvidenceKind::Lateness, '2026-10-10');
+
+        $this->asTeacher()->getJson('/records/'.$historical->ulid.'/advertencia/factos')->assertStatus(422);
+        $this->asTeacher()->postJson('/records/'.$historical->ulid.'/advertencia/factos', ['facts' => [$fact->ulid]])
+            ->assertStatus(422)->assertJsonValidationErrors(['facts']);
+        $this->assertSame(0, $this->links());
+    }
+
+    /** 5: com a chave desligada, uma correção por reenvio mantém a aula que o registo já tinha. */
+    #[Test]
+    public function off_a_corrected_resubmission_keeps_the_existing_lesson(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $lesson = $this->inTenant($this->organization, fn (): Lesson => Lesson::create([
+            'class_id' => $this->schoolClass->id, 'starts_at' => '2026-10-12 09:00:00', 'ends_at' => '2026-10-12 09:50:00',
+            'status' => LessonStatus::cases()[0], 'origin' => 'manual', 'created_by' => $this->teacher->id,
+        ]));
+        $key = (string) Str::ulid();
+        $this->on();
+        $this->postRecord(['kind' => 'lateness', 'description' => '', 'submission_key' => $key, 'enrollment_ids' => [$ana->id], 'lesson_id' => $lesson->id])->assertSessionHasNoErrors();
+
+        $this->off();
+        $second = ['kind' => 'lateness', 'description' => 'Corrigido.', 'submission_key' => $key, 'enrollment_ids' => [$ana->id], 'lesson_id' => $lesson->id];
+        $expected = $this->postRecord($second)->assertStatus(422)->json('errors.submission_version.0');
+        $this->postRecord($second + ['conflict_resolution' => 'update', 'submission_expected' => $expected])->assertSessionHasNoErrors();
+
+        $record = $this->inTenant($this->organization, fn (): EvidenceRecord => EvidenceRecord::query()->sole());
+        $this->assertSame('Corrigido.', $record->description);
+        $this->assertSame($lesson->id, $record->lesson_id);
     }
 
     /** B6: só factos até à data da advertência se lhe associam. */

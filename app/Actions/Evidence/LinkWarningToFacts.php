@@ -143,6 +143,10 @@ final class LinkWarningToFacts
             throw ValidationException::withMessages(['facts' => __('Só uma advertência (G2) pode ser associada a registos.')]);
         }
 
+        if (! $warning->isLinkableWarning()) {
+            throw ValidationException::withMessages(['facts' => __('Esta ocorrência foi registada antes das advertências associadas a registos e não pode ser associada.')]);
+        }
+
         if ($warning->enrollment_id === null) {
             throw ValidationException::withMessages(['facts' => __('Esta advertência não é de um aluno: só uma advertência de um aluno se associa aos seus registos.')]);
         }

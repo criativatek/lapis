@@ -197,6 +197,27 @@ describe('records Show — Fase 1 desligada (passo A)', () => {
         expect(wrapper.findAll('[data-material]').map((chip) => chip.attributes('data-material'))).toEqual(['digital_kit_laptop']);
     });
 
+    it('a corrigir uma ocorrência, a gravidade que já tem lê-se com o seu próprio rótulo (G2 histórico)', async () => {
+        const record = row({
+            ulid: 'I1', kind: 'incident', kind_label: 'Ocorrência disciplinar', disciplinary_severity: 'g2',
+            disciplinary_severity_label: 'Advertência / Falta de material (G2)',
+        });
+        const wrapper = mountShow({
+            kinds: [...KINDS, { value: 'incident', label: 'Ocorrência disciplinar', group: 'behaviour', group_label: 'Comportamento' }],
+            severities: [
+                { value: 'g2', label: 'Advertência (G2)' },
+                { value: 'g3', label: 'Ordem de saída (G3)' },
+            ],
+            records: [record],
+            editingRecord: record,
+        });
+        await nextTick();
+
+        const severities = wrapper.findAll('select').find((select) => select.find('option[value="g3"]').exists())!;
+        expect(severities.find('option[value="g2"]').text()).toBe('Advertência / Falta de material (G2)');
+        expect(severities.find('option[value="g3"]').text()).toBe('Ordem de saída (G3)');
+    });
+
     it('a homework being corrected is not offered «Não aplicável», unless it already was', async () => {
         const plain = mountShow({ editingRecord: row({ ulid: 'H1', kind: 'homework', kind_label: 'TPC', homework_status: 'done' }) });
         await nextTick();

@@ -305,6 +305,24 @@ const phraseGroups = computed<QuickPhraseGroup[]>(() =>
 );
 const hasQuickPhrases = computed(() => phraseGroups.value.length > 0);
 
+// A gravidade que o registo aberto já tem lê-se com o SEU rótulo (um G2 histórico continua
+// «Advertência / Falta de material (G2)»): é o que fica gravado se a gravidade não mudar.
+const editingRow = computed<EvidenceRecordRow | null>(() => {
+    if (editingUlid.value === null) {
+        return null;
+    }
+
+    return props.records.find((record) => record.ulid === editingUlid.value) ?? (props.editingRecord?.ulid === editingUlid.value ? props.editingRecord : null);
+});
+
+const severityOptions = computed(() =>
+    props.severities.map((severity) =>
+        editingRow.value?.kind === 'incident' && editingRow.value.disciplinary_severity === severity.value && editingRow.value.disciplinary_severity_label
+            ? { ...severity, label: editingRow.value.disciplinary_severity_label }
+            : severity,
+    ),
+);
+
 // Passo A: «Não aplicável» só num TPC que já o era.
 const homeworkStatuses = computed(() =>
     HOMEWORK_STATUSES.filter((status) => status.value !== 'not_applicable' || phaseOne.value || form.homework_status === 'not_applicable'),
@@ -1072,7 +1090,7 @@ watch(
                 <span class="mb-1 block text-xs text-muted-foreground">Gravidade</span>
                 <select v-model="form.disciplinary_severity" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
                     <option :value="null" disabled>Escolher…</option>
-                    <option v-for="severity in severities" :key="severity.value" :value="severity.value">{{ severity.label }}</option>
+                    <option v-for="severity in severityOptions" :key="severity.value" :value="severity.value">{{ severity.label }}</option>
                 </select>
                 <p class="mt-1 text-xs text-muted-foreground">Selecione a ocorrência que melhor corresponde à situação registada.</p>
                 <p v-if="form.errors.disciplinary_severity" class="mt-1 text-xs text-red-600">{{ form.errors.disciplinary_severity }}</p>

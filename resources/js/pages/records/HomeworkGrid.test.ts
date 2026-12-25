@@ -367,6 +367,11 @@ describe('records/HomeworkGrid.vue — a grelha', () => {
         expect(wrapper.text()).not.toContain('N/A');
         expect(wrapper.text()).toContain('1, 2, 3 escolhem');
 
+        // E não reserva a coluna vazia: as três escolhas numa linha, também abaixo de 480 px.
+        const group = row(wrapper, 1).find('[role="radiogroup"]');
+        expect(group.classes()).toContain('grid-cols-3');
+        expect(group.classes().some((name) => name.includes('4.5rem'))).toBe(false);
+
         await row(wrapper, 1).find('[role="radio"]').trigger('keydown', { key: '4' });
         expect(row(wrapper, 1).attributes('data-status')).toBe('unverified');
     });

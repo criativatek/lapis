@@ -166,6 +166,16 @@ class EvidenceRecord extends Model
     }
 
     /**
+     * Uma advertência a que se podem associar factos: um G2 escrito com o esquema de 2026-12. Um
+     * G2 histórico («Advertência / Falta de material (G2)») nunca se associa — decisão da
+     * coordenação sobre a revisão da #494.
+     */
+    public function isLinkableWarning(): bool
+    {
+        return $this->isWarning() && $this->severity_scheme === DisciplinarySeverity::CURRENT_SCHEME;
+    }
+
+    /**
      * Um facto que pode motivar uma advertência: atraso, falta de material, TPC não ou parcialmente
      * realizado, observação comportamental. O equipamento indisponível NUNCA: não é imputável ao
      * aluno (condição 5).

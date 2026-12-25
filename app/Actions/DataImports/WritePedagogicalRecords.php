@@ -181,8 +181,10 @@ class WritePedagogicalRecords
 
     private function linkable(EvidenceRecord $warning, EvidenceRecord $fact): bool
     {
-        return $warning->isWarning()
+        return $warning->isLinkableWarning()
             && $fact->isWarningEligibleFact()
+            // Como ao associar: nunca um facto de um dia posterior ao da advertência.
+            && $fact->occurred_at->toDateString() <= $warning->occurred_at->toDateString()
             && $warning->enrollment_id !== null
             && (int) $warning->enrollment_id === (int) $fact->enrollment_id
             && (int) $warning->class_id === (int) $fact->class_id
