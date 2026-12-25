@@ -1,0 +1,321 @@
+/*
+ * EXPERIMENTAL — NÃO INTEGRAR.
+ *
+ * Três propostas de maturidade visual da aplicação autenticada, ligadas por
+ * `data-design="a|b|c"` no <html>. Sem o atributo, a aplicação fica exactamente
+ * como está. Este ficheiro não está dentro de nenhum @layer de propósito: as
+ * regras ganham aos utilitários sem tocar em nenhuma página.
+ *
+ * O que é TOKEN (a parte que se quer levar para um sistema de design) está no
+ * topo; o que são SELECTORES de ligação (andaime do protótipo, a converter em
+ * variantes dos componentes) está em baixo. Guia: ANALISE.md.
+ */
+
+/* ───────────────────────────── A · Evolução conservadora ─── */
+:root[data-design='a']:not(.dark) {
+    --primary: hsl(221 60% 45%);
+    --ring: hsl(221 70% 48%);
+    --border: hsl(40 16% 88%);
+    --input: hsl(40 10% 80%);
+    --action: hsl(221 60% 45%);
+    --action-foreground: hsl(0 0% 100%);
+    --action-hover: hsl(221 62% 38%);
+    --action-border: hsl(222 62% 38%);
+    --action-shadow: 0 1px 2px rgb(16 24 40 / 0.14), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    --quiet-hover: hsl(42 22% 94%);
+    --danger: hsl(4 62% 45%);
+    --danger-foreground: hsl(0 0% 100%);
+    --danger-border: hsl(4 62% 39%);
+    --field: hsl(0 0% 100%);
+    --thead: hsl(42 24% 95%);
+}
+:root[data-design='a'].dark {
+    --primary: hsl(219 62% 68%);
+    --ring: hsl(219 75% 70%);
+    --action: hsl(219 55% 62%);
+    --action-foreground: hsl(222 45% 9%);
+    --action-hover: hsl(219 60% 68%);
+    --action-border: hsl(219 55% 68%);
+    --action-shadow: none;
+    --quiet-hover: hsl(222 16% 16%);
+    --danger: hsl(4 58% 58%);
+    --danger-foreground: hsl(222 45% 8%);
+    --danger-border: hsl(4 58% 62%);
+    --field: hsl(222 18% 10%);
+    --thead: hsl(222 16% 13%);
+}
+:root[data-design='a'] {
+    --r-control: 8px;
+    --r-card: 10px;
+    --r-panel: 12px;
+    --r-large: 14px;
+    --weight-action: 500;
+    --weight-title: 600;
+    --card-shadow: 0 1px 2px rgb(16 24 40 / 0.05), 0 2px 8px -4px rgb(16 24 40 / 0.08);
+    --overlay: rgb(12 20 38 / 0.55);
+}
+
+/* ───────────────────────────── B · Elegância contemporânea ─── */
+:root[data-design='b']:not(.dark) {
+    --background: hsl(40 24% 98%);
+    --foreground: hsl(222 30% 14%);
+    --primary: hsl(224 56% 45%);
+    --ring: hsl(224 70% 50%);
+    --border: hsl(220 16% 90%);
+    --input: hsl(220 14% 82%);
+    --muted: hsl(220 20% 96%);
+    --muted-foreground: hsl(220 11% 40%);
+    --secondary: hsl(220 20% 95%);
+    --accent: hsl(222 40% 95%);
+    --accent-foreground: hsl(224 50% 24%);
+    --action: hsl(222 72% 93%);
+    --action-foreground: hsl(224 64% 29%);
+    --action-hover: hsl(222 72% 89%);
+    --action-border: hsl(222 48% 72%);
+    --action-shadow: 0 1px 2px rgb(31 63 138 / 0.08);
+    --quiet-hover: hsl(220 24% 96%);
+    --danger: hsl(4 72% 96%);
+    --danger-foreground: hsl(4 68% 37%);
+    --danger-border: hsl(4 60% 82%);
+    --field: hsl(0 0% 100%);
+    --thead: hsl(220 24% 97%);
+    --sidebar-background: hsl(222 30% 18%);
+    --sidebar-accent: hsl(222 26% 25%);
+    --sidebar-border: hsl(222 24% 27%);
+}
+:root[data-design='b'].dark {
+    --primary: hsl(220 70% 74%);
+    --ring: hsl(220 80% 74%);
+    --accent: hsl(222 30% 19%);
+    --accent-foreground: hsl(219 70% 88%);
+    --action: hsl(222 42% 22%);
+    --action-foreground: hsl(219 85% 88%);
+    --action-hover: hsl(222 44% 27%);
+    --action-border: hsl(222 40% 38%);
+    --action-shadow: none;
+    --quiet-hover: hsl(222 16% 16%);
+    --danger: hsl(4 40% 18%);
+    --danger-foreground: hsl(4 90% 82%);
+    --danger-border: hsl(4 40% 34%);
+    --field: hsl(222 18% 10%);
+    --thead: hsl(222 16% 13%);
+}
+:root[data-design='b'] {
+    --r-control: 8px;
+    --r-card: 12px;
+    --r-panel: 14px;
+    --r-large: 16px;
+    --weight-action: 600;
+    --weight-title: 600;
+    --card-shadow: 0 1px 2px rgb(16 24 40 / 0.04), 0 6px 18px -10px rgb(16 24 40 / 0.1);
+    --overlay: rgb(20 28 48 / 0.4);
+}
+
+/* ───────────────────────────── C · Minimalismo premium ─── */
+:root[data-design='c']:not(.dark) {
+    --background: hsl(40 20% 99%);
+    --foreground: hsl(222 24% 12%);
+    --primary: hsl(222 48% 26%);
+    --ring: hsl(221 72% 50%);
+    --border: hsl(40 8% 89%);
+    --input: hsl(40 6% 80%);
+    --muted: hsl(40 10% 96%);
+    --muted-foreground: hsl(220 6% 40%);
+    --secondary: hsl(40 8% 94%);
+    --accent: hsl(40 10% 94%);
+    --accent-foreground: hsl(222 30% 14%);
+    --action: hsl(222 48% 24%);
+    --action-foreground: hsl(0 0% 100%);
+    --action-hover: hsl(222 52% 17%);
+    --action-border: hsl(222 48% 24%);
+    --action-shadow: none;
+    --quiet-hover: hsl(40 10% 95%);
+    --danger: hsl(0 0% 100%);
+    --danger-foreground: hsl(4 70% 40%);
+    --danger-border: hsl(4 55% 72%);
+    --field: hsl(0 0% 100%);
+    --thead: hsl(40 20% 99%);
+    --sidebar-background: hsl(40 14% 96%);
+    --sidebar-foreground: hsl(222 14% 32%);
+    --sidebar-primary: hsl(222 48% 22%);
+    --sidebar-primary-foreground: hsl(0 0% 100%);
+    --sidebar-accent: hsl(40 12% 91%);
+    --sidebar-accent-foreground: hsl(222 35% 13%);
+    --sidebar-border: hsl(40 10% 88%);
+    --sidebar-ring: hsl(221 72% 50%);
+}
+:root[data-design='c'].dark {
+    --primary: hsl(219 40% 80%);
+    --ring: hsl(219 80% 70%);
+    --accent: hsl(222 14% 17%);
+    --accent-foreground: hsl(214 25% 94%);
+    --action: hsl(219 40% 82%);
+    --action-foreground: hsl(222 45% 10%);
+    --action-hover: hsl(219 45% 88%);
+    --action-border: hsl(219 40% 82%);
+    --action-shadow: none;
+    --quiet-hover: hsl(222 14% 15%);
+    --danger: transparent;
+    --danger-foreground: hsl(4 85% 74%);
+    --danger-border: hsl(4 45% 40%);
+    --field: hsl(222 18% 10%);
+    --thead: hsl(222 20% 8%);
+}
+:root[data-design='c'] {
+    --r-control: 6px;
+    --r-card: 8px;
+    --r-panel: 10px;
+    --r-large: 12px;
+    --weight-action: 500;
+    --weight-title: 600;
+    --card-shadow: none;
+    --overlay: rgb(16 20 30 / 0.32);
+}
+
+/* ═════════════ Ligação aos componentes (andaime do protótipo) ═════════════ */
+
+/* Raio hierárquico */
+:root[data-design] .rounded-md { border-radius: var(--r-control); }
+:root[data-design] .rounded-lg { border-radius: var(--r-card); }
+:root[data-design] .rounded-xl { border-radius: var(--r-panel); }
+:root[data-design] .rounded-2xl { border-radius: var(--r-large); }
+
+/* Profundidade */
+:root[data-design] .card-soft,
+:root[data-design] [data-slot='card'],
+:root[data-design] .rounded-2xl.shadow-sm { box-shadow: var(--card-shadow); }
+:root[data-design] .shadow-xs { box-shadow: 0 0 #0000; }
+
+/* Primário: Button default + os botões crus com bg-primary */
+:root[data-design] :is([data-slot='button'], button, a, label).bg-primary {
+    background-color: var(--action);
+    color: var(--action-foreground);
+    border: 1px solid var(--action-border);
+    box-shadow: var(--action-shadow);
+    font-weight: var(--weight-action);
+}
+:root[data-design] :is([data-slot='button'], button, a, label).bg-primary:hover {
+    background-color: var(--action-hover);
+    opacity: 1;
+}
+
+/* Secundário (outline) e terciário (ghost) sem âmbar no hover */
+:root[data-design] [data-slot='button'] { font-weight: var(--weight-action); }
+:root[data-design] [data-slot='button'][data-variant='outline'] {
+    background-color: var(--field);
+    border-color: var(--input);
+    color: var(--foreground);
+}
+:root[data-design] [data-slot='button']:is([data-variant='outline'], [data-variant='ghost']):hover {
+    background-color: var(--quiet-hover);
+    color: var(--foreground);
+}
+:root[data-design] [data-slot='button'][data-variant='destructive'] {
+    background-color: var(--danger);
+    color: var(--danger-foreground);
+    border: 1px solid var(--danger-border);
+}
+:root[data-design] [data-slot='button'][data-variant='destructive']:hover { filter: brightness(0.96); }
+
+/* Desactivado: cor própria e legível, em vez de 50% de opacidade */
+:root[data-design] :is([data-slot='button']:not([data-variant='ghost'], [data-variant='link']), button.bg-primary):disabled {
+    opacity: 1;
+    background-color: var(--muted);
+    border: 1px solid var(--border);
+    color: var(--muted-foreground);
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+/* Foco: contorno sólido de 2px com afastamento (>= 3:1) */
+:root[data-design] :is(button, a, input, select, textarea, [tabindex], [role='checkbox']):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    --tw-ring-shadow: 0 0 #0000;
+}
+:root[data-design] :is(input, select, textarea):focus-visible { outline-offset: 0; border-color: var(--ring); }
+
+/* Campos: superfície própria (deixam de herdar o papel) */
+:root[data-design] :is(input, select, textarea, [data-slot='select-trigger']).border-input {
+    background-color: var(--field);
+}
+
+/* Cabeçalhos de tabela e menus */
+:root[data-design] thead :is(th).bg-muted,
+:root[data-design] thead.bg-muted,
+:root[data-design] thead[class*='bg-muted'],
+:root[data-design] thead tr[class*='bg-muted'] { background-color: var(--thead); }
+:root[data-design] [data-slot='dropdown-menu-content'] {
+    border-radius: var(--r-card);
+    box-shadow: 0 8px 24px -8px rgb(16 24 40 / 0.18);
+}
+
+/* Janelas modais */
+:root[data-design] [data-slot='dialog-overlay'] { background-color: var(--overlay); }
+:root[data-design] [data-slot='dialog-content'] {
+    border-radius: var(--r-large);
+    box-shadow: 0 24px 60px -20px rgb(16 24 40 / 0.3);
+}
+
+/* Título de página */
+:root[data-design] h2.text-xl {
+    font-weight: var(--weight-title);
+    letter-spacing: -0.018em;
+}
+
+/* B e C: as tintas dos cartões acalmam */
+:root[data-design='b']:not(.dark) .card-soft[class*='-50/'] {
+    background-color: var(--card);
+}
+:root[data-design='c'] .rounded-2xl.border[class*='-50/'],
+:root[data-design='c'] .card-soft[class*='-50/'] {
+    background-color: var(--card);
+    border-color: var(--border);
+}
+
+/* C: hierarquia tipográfica; a cor fica para foco, selecção e ligações */
+:root[data-design='c'] h2.text-xl { font-size: 1.5rem; letter-spacing: -0.025em; }
+:root[data-design='c'] thead th { font-weight: 500; color: var(--muted-foreground); font-size: 0.75rem; }
+:root[data-design='c'] a.text-primary {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+}
+:root[data-design='c']:not(.dark) [data-slot='sidebar'] [class*='brand-amber'] { color: hsl(222 8% 42%); }
+:root[data-design='c']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'],
+:root[data-design='c']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'] > svg { color: var(--sidebar-foreground); }
+
+/* ═══════ Acrescentado após revisão com as skills de design ═══════ */
+
+/*
+ * SELECÇÃO não é ACÇÃO. No actual, o período escolhido na Pauta tem o mesmo
+ * azul cheio que um botão que grava. Cada proposta dá à selecção um token
+ * próprio, sempre distinto do primário.
+ */
+:root[data-design='a']:not(.dark) { --selected: hsl(221 60% 94%); --selected-foreground: hsl(222 62% 28%); --selected-border: hsl(221 50% 62%); --action-active: hsl(222 62% 33%); }
+:root[data-design='b']:not(.dark) { --selected: hsl(220 18% 92%); --selected-foreground: hsl(222 40% 14%); --selected-border: hsl(220 14% 76%); --action-active: hsl(222 70% 85%); }
+:root[data-design='c']:not(.dark) { --selected: hsl(40 10% 91%); --selected-foreground: hsl(222 40% 10%); --selected-border: hsl(40 6% 74%); --action-active: hsl(222 55% 12%); }
+:root[data-design='a'].dark { --selected: hsl(221 40% 22%); --selected-foreground: hsl(219 80% 88%); --selected-border: hsl(219 50% 55%); --action-active: hsl(219 65% 74%); }
+:root[data-design='b'].dark { --selected: hsl(222 16% 22%); --selected-foreground: hsl(214 25% 96%); --selected-border: hsl(222 14% 36%); --action-active: hsl(222 44% 32%); }
+:root[data-design='c'].dark { --selected: hsl(222 14% 19%); --selected-foreground: hsl(214 25% 96%); --selected-border: hsl(214 20% 76%); --action-active: hsl(219 45% 92%); }
+
+:root[data-design] :is(button, a).border-primary.bg-primary:not([class*='hover:opacity'], [class*='disabled:']) {
+    background-color: var(--selected);
+    color: var(--selected-foreground);
+    border: 1px solid var(--selected-border);
+    font-weight: 600;
+}
+
+/* Premir: resposta curta e sem movimento */
+:root[data-design] :is([data-slot='button'], button, a).bg-primary:not(.border-primary):active { background-color: var(--action-active); }
+
+/*
+ * Rótulos em maiúsculas espaçadas (painel): B e C passam-nos a frase normal,
+ * como o DESIGN.md já pede («sentence case»).
+ */
+:root[data-design='b'] [class*='tracking-[.08em]'],
+:root[data-design='c'] [class*='tracking-[.08em]'] {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.8125rem;
+}
