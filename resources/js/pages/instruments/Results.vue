@@ -323,7 +323,7 @@ const orderedStudents = computed(() => {
             <TableShell v-if="orderedStudents.length > 0">
                 <template #head>
                     <tr>
-                        <th scope="col" class="px-3 py-2 font-medium">Nº</th>
+                        <th scope="col" class="px-3 py-2 font-medium">N.º</th>
                         <th scope="col" class="px-3 py-2 text-left font-medium">Aluno</th>
                         <th
                             v-for="domain in context.domains"

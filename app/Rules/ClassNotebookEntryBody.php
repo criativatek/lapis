@@ -14,7 +14,7 @@ use Illuminate\Contracts\Validation\ValidationRule;
  */
 class ClassNotebookEntryBody implements ValidationRule
 {
-    public const string BLANK_MESSAGE = 'Escreve o registo antes de guardar.';
+    public const string BLANK_MESSAGE = 'Falta escrever o registo antes de guardar.';
 
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
@@ -31,11 +31,11 @@ class ClassNotebookEntryBody implements ValidationRule
         $violation = ClassNotebookEntry::bodyLimitViolation($value);
 
         if ($violation === 'characters') {
-            $fail(__('O registo não pode ter mais de :max caracteres. Reduz o texto e volta a guardar.', [
+            $fail(__('O registo não pode ter mais de :max caracteres. É preciso reduzir o texto e voltar a guardar.', [
                 'max' => number_format(ClassNotebookEntry::BODY_MAX_LENGTH, 0, ',', ' '),
             ]));
         } elseif ($violation === 'bytes') {
-            $fail(__('O registo ocupa demasiado espaço para ser guardado. Emojis e alguns símbolos contam mais do que uma letra — reduz o texto e volta a guardar.'));
+            $fail(__('O registo ocupa demasiado espaço para ser guardado. Emojis e alguns símbolos contam mais do que uma letra — é preciso reduzir o texto e voltar a guardar.'));
         }
     }
 }

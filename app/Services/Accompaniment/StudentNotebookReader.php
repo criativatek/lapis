@@ -240,7 +240,7 @@ final class StudentNotebookReader
             'context_label' => $this->contextLabel($entry),
             'scope' => $entry->scope->value,
             'scope_label' => $entry->scope->label(),
-            'author' => $own ? (string) __('Você') : (string) ($entry->author->name ?? __('Outro utilizador')),
+            'author' => $own ? (string) $viewer->name : (string) ($entry->author->name ?? __('Outro utilizador')),
             'is_own' => $own,
             'edited' => $entry->edited_at !== null,
             // Editar tudo: o autor, enquanto trabalha hoje com o aluno. Estreitar a partilha e
@@ -275,7 +275,7 @@ final class StudentNotebookReader
         $authors = array_values($authorIds
             ->map(fn (int $id): array => [
                 'value' => $this->authorKey($id),
-                'label' => $id === (int) $viewer->getKey() ? (string) __('Você') : (string) ($names->get($id) ?? __('Outro utilizador')),
+                'label' => $id === (int) $viewer->getKey() ? (string) $viewer->name : (string) ($names->get($id) ?? __('Outro utilizador')),
                 'own' => $id === (int) $viewer->getKey(),
             ])
             ->sortBy(fn (array $author): string => ($author['own'] ? '0' : '1').mb_strtolower($author['label']))

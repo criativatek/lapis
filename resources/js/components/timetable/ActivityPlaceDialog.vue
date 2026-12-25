@@ -90,10 +90,10 @@ function submit(): void {
             <DialogHeader>
                 <DialogTitle>{{ moving ? 'Mover' : 'Copiar' }} «{{ activity?.title }}»{{ moving ? '' : ' para…' }}</DialogTitle>
                 <DialogDescription v-if="moving">
-                    Escolhe o novo dia e a nova hora. O que já aconteceu fica onde estava: a mudança vale a partir da data indicada.
+                    Basta escolher o novo dia e a nova hora. O que já aconteceu fica onde estava: a mudança vale a partir da data indicada.
                 </DialogDescription>
                 <DialogDescription v-else>
-                    Cria uma atividade igual noutro dia e hora. Não leva sessões, presenças nem outros registos.
+                    É criada uma atividade igual noutro dia e hora. Não leva sessões, presenças nem outros registos.
                 </DialogDescription>
             </DialogHeader>
 

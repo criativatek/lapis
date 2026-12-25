@@ -142,7 +142,7 @@ const selectedClass = computed(() => registerClasses.value.find((option) => opti
     <Head title="Registos" />
 
     <div class="mx-auto w-full max-w-5xl space-y-5 p-4">
-        <PageHeader title="Registos" description="Regista e consulta informações dos alunos e acompanha os TPC, a assiduidade, os atrasos e as faltas de material.">
+        <PageHeader title="Registos" description="Registo e consulta de informações dos alunos, com o acompanhamento dos TPC, da assiduidade, dos atrasos e das faltas de material.">
             <template v-if="registerClasses.length > 0" #actions>
                 <Button v-if="selectedClass" as-child variant="outline" class="min-h-11">
                     <Link :href="`/classes/${selectedClass.ulid}/records`" data-test="new-record"><Plus class="size-4" /> Novo registo</Link>

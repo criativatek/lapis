@@ -48,7 +48,7 @@ function detail(overrides: Partial<RequestDetail> = {}): RequestDetail {
         student: { identification: 'Aluna Fictícia', href: null },
         context_label: '8.º B · Português',
         requester: 'Professora Que Pede',
-        recipient_label: 'Você',
+        recipient_label: 'Docente Fictício',
         assignee: null,
         purpose: 'Observar a leitura em aula.',
         observations: null,
@@ -91,7 +91,7 @@ describe('collaboration/Request — momento, horário e concretização', () => 
 
         const notice = wrapper.get('[data-testid="request-schedule-notice"]');
         expect(notice.text()).toContain('A essa hora tem: Aula 9.º C (10:00–10:50).');
-        expect(notice.text()).toContain('Só você vê este aviso');
+        expect(notice.text()).toContain('Este aviso, tirado do seu horário, só fica visível para si');
         expect(wrapper.get('[data-testid="action-accept"]').attributes('disabled')).toBeUndefined();
     });
 

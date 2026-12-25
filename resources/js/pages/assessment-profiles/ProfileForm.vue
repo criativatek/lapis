@@ -514,6 +514,7 @@ function submit(): void {
             <div class="grid gap-2 sm:col-span-2">
                 <Label for="name">Nome do perfil</Label>
                 <Input
+                    class="h-11 sm:h-9"
                     id="name"
                     v-model="form.name"
                     placeholder="Ex.: Português – 7.º Ano – Escala 1 a 5"
@@ -580,6 +581,7 @@ function submit(): void {
                         <Label for="grade_level_input">Ano(s) de escolaridade</Label>
                         <div class="flex gap-2">
                             <Input
+                                class="h-11 sm:h-9"
                                 id="grade_level_input"
                                 v-model="gradeLevelInput"
                                 placeholder="Ex.: 7.º"
@@ -597,18 +599,21 @@ function submit(): void {
                                 <Plus class="size-4" /> Adicionar
                             </Button>
                         </div>
-                        <div v-if="form.grade_levels.length" class="flex flex-wrap gap-2">
+                        <div v-if="form.grade_levels.length" class="flex flex-wrap gap-x-2 gap-y-4 py-1 sm:gap-2 sm:py-0">
+                            <!-- O «X» tem 44 px no telemóvel sem alargar o selo: as margens negativas
+                                 deixam-no sair do selo, que por isso não pode cortar (overflow-visible).
+                                 A partir de `sm` volta ao tamanho de antes. -->
                             <Badge
                                 v-for="(gradeLevel, index) in form.grade_levels"
                                 :key="gradeLevel"
                                 variant="secondary"
-                                class="gap-1.5"
+                                class="gap-1.5 overflow-visible"
                             >
                                 {{ gradeLevel }}
                                 <button
                                     v-if="canManage"
                                     type="button"
-                                    class="rounded-full hover:text-destructive"
+                                    class="-my-3 -mr-3 -ml-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full hover:text-destructive sm:m-0 sm:size-auto"
                                     :aria-label="`Remover ${gradeLevel}`"
                                     @click="removeGradeLevel(index)"
                                 >
@@ -715,6 +720,7 @@ function submit(): void {
                             >Domínio</Label
                         >
                         <Input
+                            class="h-11 sm:h-9"
                             :id="`domain-name-${index}`"
                             v-model="domain.name"
                             placeholder="Ex.: Leitura"
@@ -727,6 +733,7 @@ function submit(): void {
                             >Ponderação (%)</Label
                         >
                         <Input
+                            class="h-11 sm:h-9"
                             :id="`domain-weight-${index}`"
                             v-model.number="domain.weight"
                             type="number"
@@ -820,12 +827,13 @@ function submit(): void {
                 <div class="grid gap-4 py-4">
                     <div class="grid gap-2">
                         <Label for="scale-name">Nome</Label>
-                        <Input id="scale-name" v-model="scaleForm.name" />
+                        <Input class="h-11 sm:h-9" id="scale-name" v-model="scaleForm.name" />
                         <InputError :message="scaleForm.errors.name" />
                     </div>
                     <div class="grid gap-2">
                         <Label for="scale-min-value">Valor mínimo</Label>
                         <Input
+                            class="h-11 sm:h-9"
                             id="scale-min-value"
                             :model-value="scaleForm.min_value ?? undefined"
                             type="number"
@@ -842,6 +850,7 @@ function submit(): void {
                     <div class="grid gap-2">
                         <Label for="scale-max-value">Valor máximo</Label>
                         <Input
+                            class="h-11 sm:h-9"
                             id="scale-max-value"
                             :model-value="scaleForm.max_value ?? undefined"
                             type="number"
@@ -858,7 +867,7 @@ function submit(): void {
                 </div>
 
                 <DialogFooter>
-                    <Button type="submit" :disabled="scaleForm.processing"
+                    <Button type="submit" class="min-h-11 sm:min-h-9" :disabled="scaleForm.processing"
                         >Criar escala</Button
                     >
                 </DialogFooter>
@@ -883,6 +892,7 @@ function submit(): void {
                     <div class="grid gap-1">
                         <Label for="scale-display-name">Nome da escala</Label>
                         <Input
+                            class="h-11 sm:h-9"
                             id="scale-display-name"
                             v-model="mentionsForm.scale_name"
                             maxlength="120"
@@ -915,7 +925,7 @@ function submit(): void {
                         <div
                             v-for="(level, index) in mentionsForm.levels"
                             :key="index"
-                            class="grid grid-cols-[1.5rem_1fr_1fr_2rem] items-start gap-2 sm:grid-cols-[1.5rem_1fr_6rem_6rem_2rem]"
+                            class="grid grid-cols-[1.5rem_1fr_1fr_2.75rem] items-start gap-2 sm:grid-cols-[1.5rem_1fr_6rem_6rem_2rem]"
                             data-test="level-row"
                         >
                             <!-- No telemóvel a designação ocupa a linha toda; o
@@ -923,6 +933,7 @@ function submit(): void {
                             <span class="pt-2 text-center font-semibold tabular-nums">{{ index + 1 }}</span>
                             <div class="col-span-3 grid gap-1 sm:col-span-1">
                                 <Input
+                                    class="h-11 sm:h-9"
                                     :id="`level-label-${index}`"
                                     v-model="level.label"
                                     maxlength="64"
@@ -937,6 +948,7 @@ function submit(): void {
                             <div class="col-start-2 grid gap-1 sm:col-start-auto">
                                 <span class="text-xs text-muted-foreground sm:hidden" aria-hidden="true">A partir de (%)</span>
                                 <Input
+                                    class="h-11 sm:h-9"
                                     :id="`level-cut-${index}`"
                                     v-model.number="level.from_percent"
                                     type="number"
@@ -951,6 +963,7 @@ function submit(): void {
                             <div class="grid gap-1">
                                 <span class="text-xs text-muted-foreground sm:hidden" aria-hidden="true">Inovar</span>
                                 <Input
+                                    class="h-11 sm:h-9"
                                     :id="`level-inovar-${index}`"
                                     v-model="level.inovar_code"
                                     :maxlength="INOVAR_CODE_MAX_LENGTH"
@@ -965,7 +978,7 @@ function submit(): void {
                                 size="icon"
                                 :disabled="mentionsForm.levels.length <= MIN_LEVELS"
                                 :aria-label="`Remover o nível ${index + 1}`"
-                                class="self-end sm:self-start"
+                                class="size-11 self-end sm:size-9 sm:self-start"
                                 data-test="remove-level"
                                 @click="removeLevel(index)"
                             >
@@ -989,13 +1002,14 @@ function submit(): void {
                                 type="button"
                                 variant="outline"
                                 size="sm"
+                                class="min-h-11 sm:min-h-8"
                                 :disabled="!canAddLevel"
                                 data-test="add-level"
                                 @click="addLevel"
                             >
                                 <Plus class="size-4" /> Adicionar nível
                             </Button>
-                            <Button type="button" variant="ghost" size="sm" data-test="reset-levels" @click="resetMentions">
+                            <Button type="button" variant="ghost" size="sm" class="min-h-11 sm:min-h-8" data-test="reset-levels" @click="resetMentions">
                                 Repor a escala do Lapispro
                             </Button>
                         </div>
@@ -1017,8 +1031,8 @@ function submit(): void {
                 </div>
 
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="mentionsDialogOpen = false">Cancelar</Button>
-                    <Button type="submit" :disabled="mentionsForm.processing">Guardar</Button>
+                    <Button type="button" variant="outline" class="min-h-11 sm:min-h-9" @click="mentionsDialogOpen = false">Cancelar</Button>
+                    <Button type="submit" class="min-h-11 sm:min-h-9" :disabled="mentionsForm.processing">Guardar</Button>
                 </DialogFooter>
             </form>
         </DialogContent>

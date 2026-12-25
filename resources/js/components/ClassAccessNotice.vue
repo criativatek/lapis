@@ -104,7 +104,7 @@ const handoverLine = computed(() =>
 /** Os professores da turma, com o papel: «Ana Teste (Titular) · Rui Teste (Substituto(a))». */
 const teamLine = computed(() =>
     (substitution.value?.team ?? [])
-        .map((teacher) => `${teacher.self ? 'Você' : (teacher.name ?? 'Um professor')} (${teacher.role})`)
+        .map((teacher) => `${teacher.name ?? 'Um professor'} (${teacher.role})`)
         .join(' · '),
 );
 

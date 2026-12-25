@@ -94,7 +94,7 @@ const summaryLine = computed(() =>
             </Button>
             <Heading
                 title="Histórico das outras atividades"
-                :description="`O que registaste em apoios, clubes, reuniões e direção de turma — ${summaryLine}.`"
+                :description="`O que foi registado em apoios, clubes, reuniões e direção de turma — ${summaryLine}.`"
             />
         </div>
 
@@ -153,7 +153,7 @@ const summaryLine = computed(() =>
         <EmptyState
             v-if="sessions.length === 0"
             title="Ainda sem registos neste período"
-            description="Quando guardares o sumário de uma sessão (ou a marcares como realizada ou não realizada), ela aparece aqui."
+            description="Quando o sumário de uma sessão é guardado (ou a sessão é marcada como realizada ou não realizada), ela aparece aqui."
         />
 
         <ol v-else class="grid gap-3" data-testid="activity-sessions-list">

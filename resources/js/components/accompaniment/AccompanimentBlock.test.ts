@@ -145,7 +145,7 @@ describe('AccompanimentBlock', () => {
             props: {
                 previous: [
                     {
-                        professional: 'Você',
+                        professional: 'Docente Fictício',
                         responsibility_label: 'Apoio direto',
                         starts_on: '2026-09-14',
                         ends_on: '2026-10-15',

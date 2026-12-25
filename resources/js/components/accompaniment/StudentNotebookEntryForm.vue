@@ -64,7 +64,7 @@ const form = useForm({
 const selectedScope = computed(() => props.options.scopes.find((option) => option.value === form.scope) ?? null);
 const scopeDescription = computed(() => {
     if (form.scope === 'accompaniment' && props.options.accompanied === false) {
-        return 'Ninguém acompanha hoje este aluno: por agora só tu o lês, e quem vier a acompanhá-lo passa a lê-lo.';
+        return 'Ninguém acompanha hoje este aluno: por agora este registo só fica visível para si; quem vier a acompanhar o aluno passa a poder lê-lo.';
     }
 
     return selectedScope.value?.description ?? null;
@@ -131,7 +131,7 @@ function cancel(): void {
             </fieldset>
 
             <div class="grid gap-1">
-                <Label :for="`${idPrefix}-body`">O que observaste</Label>
+                <Label :for="`${idPrefix}-body`">O que foi observado</Label>
                 <textarea
                     :id="`${idPrefix}-body`"
                     v-model="form.body"

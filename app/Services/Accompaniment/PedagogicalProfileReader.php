@@ -79,7 +79,7 @@ final class PedagogicalProfileReader
             }
 
             return [
-                'by' => $by === (int) $viewer->getKey() ? (string) __('Você') : (string) ($names->get($by) ?? __('Outro utilizador')),
+                'by' => $by === (int) $viewer->getKey() ? (string) $viewer->name : (string) ($names->get($by) ?? __('Outro utilizador')),
                 'on' => $at->copy()->setTimezone($this->timezone())->toDateString(),
             ];
         };

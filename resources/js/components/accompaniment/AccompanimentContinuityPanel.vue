@@ -55,7 +55,7 @@ function continueGoal(goal: ContinuityGoal): void {
                     <template v-if="index > 0">; </template>
                     {{ row.professional }} ({{ row.responsibility_label }}, {{ continuityDate(row.starts_on) }} a {{ continuityDate(row.ends_on) }})
                 </template>.
-                Nada passa sozinho para este acompanhamento: decide o que continua.
+                Nada passa sozinho para este acompanhamento: o que continua decide-se aqui.
             </p>
 
             <!-- Medidas anteriores por rever: decisão expressa, nunca renovação automática. -->

@@ -366,6 +366,22 @@ class RosterImportTest extends TestCase
             ->assertSessionHasErrors('roster');
     }
 
+    /**
+     * Ensaiado no browser (validação do professor, 25/12): um CSV dava «O campo
+     * roster tem de ser um ficheiro do tipo: xls, xlsx.» — a chave técnica do
+     * formulário no meio de uma frase em português.
+     */
+    #[Test]
+    public function the_wrong_file_type_error_names_the_field_in_portuguese(): void
+    {
+        $class = $this->createClass();
+        $csv = UploadedFile::fake()->createWithContent('lista.csv', "N.º;Nome\n1;Aluno Fictício\n");
+
+        $this->actingAs($this->user)
+            ->post("/classes/{$class->ulid}/roster-imports", ['roster' => $csv])
+            ->assertSessionHasErrors(['roster' => 'O campo lista de turma tem de ser um ficheiro do tipo: xls, xlsx.']);
+    }
+
     #[Test]
     public function a_teacher_who_does_not_teach_the_class_cannot_import(): void
     {

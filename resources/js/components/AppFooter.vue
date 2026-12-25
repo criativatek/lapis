@@ -7,6 +7,6 @@ const version = usePage().props.appVersion;
 <template>
     <footer class="flex items-center justify-between border-t border-border px-4 py-3 text-xs text-muted-foreground">
         <span>Lapispro v{{ version }}</span>
-        <Link href="/novidades" class="hover:underline">Novidades</Link>
+        <Link href="/novidades" class="relative hover:underline after:absolute after:-inset-x-2 after:-inset-y-2" data-test="footer-whats-new">Novidades</Link>
     </footer>
 </template>

@@ -45,7 +45,7 @@ enum WritingMode: string
             self::Pedagogical => __('Linguagem mais próxima do discurso pedagógico, com os mesmos factos.'),
             self::Formal => __('Registo institucional, para documentos que saem da escola.'),
             self::Fluent => __('Melhores transições entre as frases.'),
-            self::SameTone => __('Corrige o que está mal escrito e deixa o resto como está.'),
+            self::SameTone => __('Só o que está mal escrito é corrigido; o resto fica como está.'),
         };
     }
 

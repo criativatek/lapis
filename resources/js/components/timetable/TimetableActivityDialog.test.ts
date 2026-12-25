@@ -129,7 +129,7 @@ describe('TimetableActivityDialog no Horário geral (caracterização)', () => {
               "Cancelar",
               "Guardar",
             ],
-            "description": "Direção de turma, apoio, clube, reuniões, coordenação… Aparecem no teu horário, não geram aulas e cada sessão tem o seu sumário.",
+            "description": "Direção de turma, apoio, clube, reuniões, coordenação… Aparecem no horário, não geram aulas e cada sessão tem o seu sumário.",
             "fields": [
               "select||timetable-activity-kind|Tipo",
               "input||timetable-activity-title|Designação|required|Ex.: DT 6.º D",
@@ -177,7 +177,7 @@ describe('TimetableActivityDialog no Horário geral (caracterização)', () => {
               "Cancelar",
               "Guardar",
             ],
-            "description": "Direção de turma, apoio, clube, reuniões, coordenação… Aparecem no teu horário, não geram aulas e cada sessão tem o seu sumário.",
+            "description": "Direção de turma, apoio, clube, reuniões, coordenação… Aparecem no horário, não geram aulas e cada sessão tem o seu sumário.",
             "fields": [
               "select||timetable-activity-kind|Tipo",
               "input||timetable-activity-title|Designação|required|Ex.: DT 6.º D",

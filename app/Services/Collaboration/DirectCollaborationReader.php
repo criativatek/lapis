@@ -110,7 +110,7 @@ class DirectCollaborationReader
         $isRequester = $this->access->isRequester($viewer, $request);
         $actions = $this->access->actionsFor($viewer, $request);
         $today = CarbonImmutable::now('Europe/Lisbon')->startOfDay();
-        $you = (string) __('Você');
+        $you = (string) $viewer->name;
 
         /** @var Collection<int, DirectCollaborationRequestEvent> $events */
         $events = $request->events()->with('actor:id,name')->orderBy('occurred_at')->orderBy('id')->get();

@@ -422,7 +422,7 @@ class StudentScheduleTest extends TestCase
 
         $this->assertSame(['Apoio individual', 'Apoio em grupo'], array_column($wednesday, 'label'));
         $this->assertSame('Colega de Apoio Fictício', $wednesday[0]['detail']);
-        $this->assertSame('Você · Apoio próprio', $wednesday[1]['detail']);
+        $this->assertSame($this->professional->name.' · Apoio próprio', $wednesday[1]['detail']);
 
         $body = (string) json_encode($schedule, JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('LOCAL-DO-APOIO', $body);

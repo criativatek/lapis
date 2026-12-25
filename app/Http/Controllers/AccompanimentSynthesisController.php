@@ -193,7 +193,7 @@ class AccompanimentSynthesisController extends Controller
                 'status' => $report->status->value,
                 'status_label' => $report->status->label(),
                 'scope_label' => $report->scope_label,
-                'author' => (int) $report->created_by === (int) $user->getKey() ? 'Você' : ($report->author->name ?? ''),
+                'author' => (int) $report->created_by === (int) $user->getKey() ? $user->name : ($report->author->name ?? ''),
                 'is_own' => (int) $report->created_by === (int) $user->getKey(),
                 'created_at' => $report->created_at->toIso8601String(),
                 'finalized_at' => $report->finalized_at?->toIso8601String(),

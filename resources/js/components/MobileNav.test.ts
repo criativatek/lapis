@@ -205,3 +205,38 @@ describe('MobileNav', () => {
         });
     });
 });
+
+describe('MobileNav — turma de demonstração', () => {
+    it('nas páginas /demonstracao nenhuma posição real fica marcada', () => {
+        const items = [
+            item('dashboard', 'Painel do Professor'),
+            item('classes', 'Turmas', { match: ['/pauta'] }),
+            item('assessments', 'Grelhas de correção', {
+                match: ['/evolucao'],
+            }),
+            item('lessons', 'Aulas e Sumários'),
+        ];
+
+        currentUrl.value = '/classes/01ABC/pauta';
+        expect(
+            nav(items)
+                .findAll('a')
+                .filter((link) => link.attributes('aria-current') === 'page')
+                .map((link) => link.text()),
+        ).toEqual(['Turmas']);
+
+        for (const url of [
+            '/demonstracao/pauta',
+            '/demonstracao/evolucao?aluno=s9',
+        ]) {
+            currentUrl.value = url;
+            expect(
+                nav(items)
+                    .findAll('a')
+                    .filter(
+                        (link) => link.attributes('aria-current') === 'page',
+                    ),
+            ).toHaveLength(0);
+        }
+    });
+});

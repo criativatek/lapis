@@ -56,7 +56,7 @@ function emptyDescription(): string {
     }
 
     if (props.personal) {
-        return 'Prepare um pedido sobre um aluno de uma turma sua, a partir da «Evolução do aluno», de um elemento de avaliação ou com «Novo pedido». A aplicação não o envia: copia ou imprime o texto e regista o seguimento.';
+        return 'Prepare um pedido sobre um aluno de uma turma sua, a partir da «Evolução do aluno», de um elemento de avaliação ou com «Novo pedido». A aplicação não o envia: o texto copia-se ou imprime-se, e o seguimento regista-se aqui.';
     }
 
     return props.tab === 'received'

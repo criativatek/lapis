@@ -266,6 +266,15 @@ jobs:
         if: steps.equivalence.outputs.equivalent != 'true'
         run: composer setup
 
+      - name: Demo snapshot matches the engine
+        # A turma de demonstração mostra um snapshot gerado pelo motor real. O
+        # comando volta a gerá-lo numa SQLite em memória criada por ele (nunca
+        # nesta base MySQL: a guarda recusa-a) e falha se diferir do versionado
+        # em resources/demo/. Quem mudar o motor regenera e revê o diff.
+        # Basta uma vez por execução: corre só na fatia 1.
+        if: matrix.fatia == 1 && steps.equivalence.outputs.equivalent != 'true'
+        run: php artisan lapis:demo:build --check
+
       - name: Run Tests
         # PHPUnit em 4 processos (paratest; cada processo tem a sua base
         # lapis_testing_test_N) sobre os ficheiros da fatia. O grupo «serial» —
