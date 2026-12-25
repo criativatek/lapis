@@ -31,6 +31,34 @@ class CalculationEngine
     public const VERSION = '1.2';
 
     /**
+     * As casas do valor canónico — a percentagem do máximo de cada domínio e a global.
+     */
+    public const CANONICAL_DECIMALS = 6;
+
+    /**
+     * O VALOR CANÓNICO ARREDONDA-SE A SEIS CASAS, A MEIO PARA CIMA — NÃO SE TRUNCA
+     * (D-3, DEC-RESP-20261225-L). A causa era a truncagem do DOMÍNIO a seis casas:
+     * Leitura 47/60 = 78,3333333… ficava 78,333333, e com pesos 30/50/20 o global, que
+     * é exatamente 69,5, saía 69,4999999 e truncado 69,499999 — proposta 69 em vez de
+     * 70, nível abaixo do limite. (A divisão a dez casas, por si, perde só 1e-8.)
+     * Arredondar a seis casas devolve exatamente o valor que tem até seis casas, no
+     * domínio e no global, e só muda a sexta casa dos restantes (nunca a proposta,
+     * salvo junto de um limite). As bandas são contíguas a seis casas (69,499999 |
+     * 69,500000), por isso um valor canónico cai sempre numa delas. Usa-o também
+     * quem produz um valor nesta unidade fora do motor: a média da avaliação
+     * contínua, a percentagem de um elemento, a contribuição de um domínio. Não é o
+     * arredondamento pedagógico: esse continua a ser um só, na proposta, com a regra
+     * da versão do perfil (ROUNDING_STAGE_APPLIED).
+     *
+     * @param  numeric-string  $value
+     * @return numeric-string
+     */
+    public static function canonical(string $value): string
+    {
+        return Bc::round($value, self::CANONICAL_DECIMALS, 'half_up');
+    }
+
+    /**
      * @param  list<ScoreInput>  $scores
      * @param  array<int, string>  $domainWeights  domain_id => weight_percent (the profile version's weights)
      * @param  list<ScaleBand>  $scaleBands
@@ -242,7 +270,7 @@ class CalculationEngine
 
         $normalized = Bc::isZero($denominator)
             ? null
-            : Bc::truncate(Bc::mul(Bc::div($numerator, $denominator), '100'), 6);
+            : self::canonical(Bc::mul(Bc::div($numerator, $denominator), '100'));
 
         // A domain with weight but no elements is a coverage gap, not a zero.
         if ($normalized === null && $contributing === 0) {
@@ -419,7 +447,7 @@ class CalculationEngine
         // Division by zero is a state: no domain had any element → no result.
         $normalized = Bc::isZero($weightSum)
             ? null
-            : Bc::truncate(Bc::div($weightedSum, $weightSum), 6);
+            : self::canonical(Bc::div($weightedSum, $weightSum));
 
         // The single rounding point (§9 rule 2): the proposal, with the frozen rule.
         $proposed = $normalized === null

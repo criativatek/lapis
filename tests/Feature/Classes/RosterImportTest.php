@@ -86,6 +86,8 @@ class RosterImportTest extends TestCase
 
         $response->assertOk();
         $this->assertSame('fake-bytes', $response->streamedContent());
+        // A shared computer keeps nothing of it on disk (KeepSignedInPagesPrivate).
+        $response->assertHeader('Cache-Control', 'no-store, private');
     }
 
     #[Test]

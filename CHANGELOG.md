@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.11] — 2026-12-25
+
+> **Lote: arredondamento a seis casas (D-3) e privacidade do «Atrás» (#496, #499).** Revisão independente
+> favorável. Sem migrações. Nenhuma classificação confirmada nem momento consolidado muda. Integrado na main; não
+> publicado.
+
+### Corrigido
+- **Motor 1.2: arredondamento a seis casas (D-3).** O valor de cada domínio, a média ponderada e a média da
+  avaliação contínua passam a ser arredondados (para cima no meio) em vez de truncados. Um 69,5 exato deixa de dar
+  69. Na avaliação contínua com pesos desiguais, também deixa de ficar sem nível nenhum.
+  - Só mudam as propostas abertas que caem exatamente num limite, e sempre para cima.
+  - Nada é recalculado nas classificações confirmadas nem nos momentos consolidados (#496).
+- **Privacidade num computador partilhado.** Depois de terminar a sessão, «Atrás» já não volta a mostrar páginas
+  com nomes de alunos ou do professor. O histórico do browser fica cifrado nas páginas com sessão e a chave é
+  descartada ao sair. As páginas com sessão e as fotografias deixam de ficar na cache do browser (#499).
+
+### Interno
+- `docs/domain-model.md` §9.2 e a ADR-0004 descrevem o arredondamento canónico e onde se aplica (#496).
+
 ## [0.334.10] — 2026-12-25
 
 > **Lote: turma de demonstração (desligada), 3.ª pessoa e validação no browser (#488, #489, #491).** Medidas

@@ -19,7 +19,7 @@ use Tests\TestCase;
  * Uma variação NÃO PUBLICADA do cenário (não entra no snapshot nem nas páginas),
  * gerada pelo mesmo gerador, na mesma SQLite em memória isolada: o n.º 2 tem o
  * «Texto de opinião» (E1) por registar e recebe 1 ponto de bónus (B1). O bónus
- * fica registado mas não conta: o resultado global mantém-se em 46,558730 %.
+ * fica registado mas não conta: o resultado global mantém-se em 46,558731 % (arredondado à 6.ª casa, D-3; era 46,558730 com a truncagem).
  */
 class DemoBonusWithPendingBaseRegressionTest extends TestCase
 {
@@ -41,8 +41,8 @@ class DemoBonusWithPendingBaseRegressionTest extends TestCase
         $before = $this->student($result['original'], (string) $enrollmentId);
         $after = $this->student($result['variation'], (string) $enrollmentId);
 
-        $this->assertSame('46.558730', $before['overall']['normalized_value']);
-        $this->assertSame('46.558730', $after['overall']['normalized_value']);
+        $this->assertSame('46.558731', $before['overall']['normalized_value']);
+        $this->assertSame('46.558731', $after['overall']['normalized_value']);
         $this->assertSame('2', $after['overall']['scale_level_code']);
 
         $opinion = collect($this->domain($after, 'Escrita')['elements'])->firstWhere('title', 'Texto de opinião');
