@@ -80,4 +80,48 @@ describe('DomainAssignmentCallout', () => {
         wrapper.unmount();
         document.body.innerHTML = '';
     });
+
+    it('R7: se a confirmação for recusada (concluída ou anulada entretanto), fecha o impacto e mostra o motivo no passo de associar', async () => {
+        const impact = {
+            rows: [{ name: 'Aluno Exemplo', class_number: 2, cells: [{ reading: '1.º Semestre — período', domain: null, before: '—', after: '64%', decision_kept: false }] }],
+            affected_enrollment_count: 1,
+            changed_result_count: 1,
+            moments: [],
+            fingerprint: 'e'.repeat(64),
+        };
+        const refusal = 'A correção está concluída: use primeiro «Reabrir correção».';
+        inertia.post.mockImplementation((_url: string, options: { onError?: () => void }) => {
+            if (inertia.form?.impact_fingerprint) {
+                inertia.flash = {};
+                (inertia.form as { errors: Record<string, string> }).errors = { assignments: refusal };
+            } else {
+                inertia.flash = { structureImpact: impact };
+            }
+
+            options.onError?.();
+        });
+        const wrapper = mount(DomainAssignmentCallout, {
+            props: {
+                postUrl: '/instruments/x/domains',
+                canEdit: true,
+                assignment: { ...assignment, locked_reason: null, groups: [{ ulid: 'g1', label: 'I', items: 1, items_without_domain: 1, suggested_domain_id: 1 }] },
+            },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="domain-assignment-open"]').trigger('click');
+        await nextTick();
+        (document.body.querySelector('[data-testid="domain-assignment-submit"]') as HTMLButtonElement).click();
+        await nextTick();
+        await nextTick();
+        (document.body.querySelector('[data-testid="structure-impact-confirm"]') as HTMLButtonElement).click();
+        await nextTick();
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="structure-impact-dialog"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="domain-assignment-submit"]')).not.toBeNull();
+        expect(document.body.textContent).toContain(refusal);
+        wrapper.unmount();
+        document.body.innerHTML = '';
+    });
 });

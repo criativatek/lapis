@@ -93,7 +93,16 @@ function post(): void {
                 open.value = false;
                 structureImpact.value = impact;
                 structureImpactOpen.value = true;
+
+                return;
             }
+
+            // Recusado de outra forma (a correção foi concluída ou o elemento
+            // anulado entretanto): o impacto deixa de valer, e o motivo diz-se
+            // no passo de associar, onde o erro se lê.
+            structureImpact.value = null;
+            structureImpactOpen.value = false;
+            open.value = true;
         },
     });
 }

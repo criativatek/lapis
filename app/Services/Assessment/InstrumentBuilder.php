@@ -139,7 +139,7 @@ class InstrumentBuilder
                 throw InstrumentValidationException::cancelled();
             }
 
-            $attributes = $this->applyDiagnosticDefault($attributes, $current);
+            $attributes = $this->applyStatusTransition($this->applyDiagnosticDefault($attributes, $current), $current);
             $lockReason = $this->structureLock->reason($current);
             $changesStructure = $this->changesStructure($current, $attributes, $items);
 
@@ -241,6 +241,35 @@ class InstrumentBuilder
 
             return $current->refresh();
         });
+    }
+
+    /**
+     * N1 — a edição só faz uma transição de estado: rascunho → preparado
+     * (InstrumentController::attributesForSubmission). O estado que o pedido
+     * calculou foi lido ANTES do bloqueio e pode estar obsoleto: um «Concluir»
+     * ou uma publicação feitos entretanto não se desfazem por se ter mudado o
+     * título. Por isso, fora de um rascunho, o estado nunca se escreve aqui; num
+     * rascunho, só fica (ou passa a preparado).
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    protected function applyStatusTransition(array $attributes, Instrument $current): array
+    {
+        if (! array_key_exists('status', $attributes)) {
+            return $attributes;
+        }
+
+        $requested = $attributes['status'] instanceof InstrumentStatus
+            ? $attributes['status']
+            : InstrumentStatus::tryFrom((string) $attributes['status']);
+
+        if ($current->status !== InstrumentStatus::Draft
+            || ! in_array($requested, [InstrumentStatus::Draft, InstrumentStatus::Prepared], true)) {
+            unset($attributes['status']);
+        }
+
+        return $attributes;
     }
 
     /**

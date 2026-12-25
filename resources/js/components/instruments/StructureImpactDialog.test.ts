@@ -42,12 +42,34 @@ describe('StructureImpactDialog (R7)', () => {
         wrapper.unmount();
     });
 
-    it('mostra o que muda em cada domínio', async () => {
+    it('mostra o global por aluno e abre os domínios a pedido', async () => {
         const wrapper = mount(StructureImpactDialog, { props: { open: true, impact }, attachTo: document.body });
+        await nextTick();
+
+        expect(document.body.querySelectorAll('[data-testid="structure-impact-student"]')).toHaveLength(1);
+        expect(document.body.querySelector('[data-testid="structure-impact-domain"]')).toBeNull();
+        const toggle = document.body.querySelector('[data-testid="structure-impact-toggle-domains"]') as HTMLButtonElement;
+        expect(toggle.textContent).toContain('Ver as mudanças por domínio (1)');
+        toggle.click();
         await nextTick();
 
         expect(document.body.querySelector('[data-testid="structure-impact-domain"]')?.textContent).toContain('Domínio: Leitura');
         expect(document.body.querySelector('[data-testid="structure-impact-changed"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('quem só muda nos domínios aparece, com esses domínios à vista', async () => {
+        const onlyDomains = {
+            ...impact,
+            rows: [{ name: 'Aluna Só Domínios', class_number: 5, cells: [{ reading: '1.º Semestre — período', domain: 'Escrita', before: '50%', after: '70%', decision_kept: false }] }],
+        };
+        const wrapper = mount(StructureImpactDialog, { props: { open: true, impact: onlyDomains }, attachTo: document.body });
+        await nextTick();
+
+        expect(document.body.textContent).toContain('Aluna Só Domínios');
+        expect(document.body.textContent).toContain('O resultado global não muda; mudam os domínios');
+        expect(document.body.querySelector('[data-testid="structure-impact-domain"]')?.textContent).toContain('Domínio: Escrita');
+        expect(document.body.querySelector('[data-testid="structure-impact-toggle-domains"]')).toBeNull();
         wrapper.unmount();
     });
 

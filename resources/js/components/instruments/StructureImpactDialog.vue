@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -35,6 +35,36 @@ const summary = computed(() => {
     return count === 1 ? 'Muda o resultado de 1 aluno.' : `Mudam os resultados de ${count} alunos.`;
 });
 
+type Cell = StructureImpact['rows'][number]['cells'][number];
+
+/** Por aluno: o global de cada leitura e, à parte, as mudanças por domínio. */
+const rows = computed(() =>
+    (props.impact?.rows ?? []).map((row) => ({
+        name: row.name,
+        class_number: row.class_number,
+        global: row.cells.filter((cell: Cell) => cell.domain === null),
+        domains: row.cells.filter((cell: Cell) => cell.domain !== null),
+    })),
+);
+
+const expanded = ref<Set<number>>(new Set());
+
+function isExpanded(index: number): boolean {
+    return expanded.value.has(index);
+}
+
+function toggle(index: number): void {
+    const next = new Set(expanded.value);
+
+    if (next.has(index)) {
+        next.delete(index);
+    } else {
+        next.add(index);
+    }
+
+    expanded.value = next;
+}
+
 const anyDecisionKept = computed(() => props.impact?.rows.some((row) => row.cells.some((cell) => cell.decision_kept)) ?? false);
 
 function confirm(): void {
@@ -63,36 +93,42 @@ function confirm(): void {
                 {{ impact.notice }}
             </p>
 
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm" data-testid="structure-impact-table">
-                    <thead>
-                        <tr class="border-b text-left text-muted-foreground">
-                            <th class="py-1 pr-2 font-medium">N.º</th>
-                            <th class="py-1 pr-2 font-medium">Aluno</th>
-                            <th class="py-1 pr-2 font-medium">Leitura</th>
-                            <th class="py-1 pr-2 font-medium">Antes</th>
-                            <th class="py-1 font-medium">Depois</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template v-for="row in impact.rows" :key="`${row.class_number}-${row.name}`">
-                            <tr v-for="(cell, index) in row.cells" :key="`${cell.reading}-${cell.domain ?? ''}`" class="border-b last:border-0 align-top">
-                                <td class="py-1 pr-2 tabular-nums">{{ index === 0 ? (row.class_number ?? '') : '' }}</td>
-                                <td class="py-1 pr-2">{{ index === 0 ? row.name : '' }}</td>
-                                <td class="py-1 pr-2">
-                                    {{ cell.reading }}
-                                    <span v-if="cell.domain" class="block text-xs text-muted-foreground" data-testid="structure-impact-domain">Domínio: {{ cell.domain }}</span>
-                                </td>
-                                <td class="py-1 pr-2 tabular-nums">{{ cell.before }}</td>
-                                <td class="py-1 tabular-nums">
-                                    {{ cell.after }}
-                                    <span v-if="cell.decision_kept" class="block text-xs text-muted-foreground">a decisão já confirmada mantém-se</span>
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-            </div>
+            <!-- N3: uma linha por aluno com o resultado global; os domínios abrem-se a pedido.
+                 Quem só muda nos domínios aparece na mesma, com esses domínios à vista. -->
+            <ul class="divide-y text-sm" data-testid="structure-impact-table">
+                <li v-for="(row, rowIndex) in rows" :key="`${row.class_number}-${row.name}-${rowIndex}`" class="py-2" data-testid="structure-impact-student">
+                    <p class="font-medium">
+                        <span v-if="row.class_number !== null" class="tabular-nums text-muted-foreground">{{ row.class_number }}.</span>
+                        {{ row.name }}
+                    </p>
+                    <ul v-if="row.global.length" class="mt-1 space-y-0.5">
+                        <li v-for="cell in row.global" :key="cell.reading" class="flex flex-wrap gap-x-2">
+                            <span class="text-muted-foreground">{{ cell.reading }}:</span>
+                            <span class="tabular-nums">{{ cell.before }} → {{ cell.after }}</span>
+                            <span v-if="cell.decision_kept" class="text-xs text-muted-foreground">(a decisão já confirmada mantém-se)</span>
+                        </li>
+                    </ul>
+                    <template v-if="row.domains.length">
+                        <button
+                            v-if="row.global.length"
+                            type="button"
+                            class="mt-1 text-xs font-medium underline"
+                            :aria-expanded="isExpanded(rowIndex)"
+                            data-testid="structure-impact-toggle-domains"
+                            @click="toggle(rowIndex)"
+                        >
+                            {{ isExpanded(rowIndex) ? 'Esconder as mudanças por domínio' : `Ver as mudanças por domínio (${row.domains.length})` }}
+                        </button>
+                        <p v-else class="mt-1 text-xs text-muted-foreground">O resultado global não muda; mudam os domínios:</p>
+                        <ul v-if="!row.global.length || isExpanded(rowIndex)" class="mt-1 space-y-0.5 pl-3">
+                            <li v-for="cell in row.domains" :key="`${cell.reading}-${cell.domain}`" class="flex flex-wrap gap-x-2">
+                                <span class="text-muted-foreground" data-testid="structure-impact-domain">{{ cell.reading }} · Domínio: {{ cell.domain }}:</span>
+                                <span class="tabular-nums">{{ cell.before }} → {{ cell.after }}</span>
+                            </li>
+                        </ul>
+                    </template>
+                </li>
+            </ul>
 
             <p v-if="anyDecisionKept" class="text-sm text-muted-foreground">
                 Uma classificação já confirmada ou publicada não é recalculada: muda a leitura da pauta, não a decisão.

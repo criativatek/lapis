@@ -4,6 +4,7 @@ namespace Tests\Feature\Assessment;
 
 use App\Models\AssessmentMomentOrigin;
 use App\Models\AuditEvent;
+use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
@@ -12,7 +13,9 @@ use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
+use App\Services\Assessment\ProposeClassifications;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -278,5 +281,100 @@ class InstrumentImpactRegressionTest extends TestCase
         $this->assertGreaterThan(0, $impact['changed_result_count']);
         // Constante pela turma (não por aluno): a sonda mediu à volta de 200.
         $this->assertLessThan(600, $queries);
+    }
+
+    /** Uma vez, na primeira leitura do elemento no próximo pedido: outro separador muda-lhe o estado. */
+    private function changeStatusRightAfterBinding(Instrument $instrument, InstrumentStatus $status): void
+    {
+        $done = false;
+
+        Instrument::retrieved(function (Instrument $retrieved) use ($instrument, $status, &$done): void {
+            if ($done || $retrieved->getKey() !== $instrument->getKey()) {
+                return;
+            }
+
+            $done = true;
+            DB::table('instruments')->where('id', $instrument->id)->update(['status' => $status->value]);
+        });
+    }
+
+    #[Test]
+    public function a_correction_completed_between_binding_and_lock_is_not_undone_by_a_title_edit(): void
+    {
+        $instrument = $this->instrument();
+        $payload = $this->payload($instrument);
+        $payload['title'] = 'Só o título muda';
+
+        // N1: o pedido leu «em correção»; «Concluir» entra antes do bloqueio.
+        $this->changeStatusRightAfterBinding($instrument, InstrumentStatus::Completed);
+
+        $this->actingAs($this->teacher)->from("/instruments/{$instrument->ulid}/edit")
+            ->put("/instruments/{$instrument->ulid}", $payload)->assertSessionHasNoErrors();
+
+        $fresh = $this->asTenant(fn () => $instrument->fresh());
+        $this->assertSame('Só o título muda', $fresh->title);
+        $this->assertSame(InstrumentStatus::Completed, $fresh->status, 'Uma conclusão feita entretanto não se desfaz.');
+    }
+
+    #[Test]
+    public function an_element_cancelled_between_binding_and_lock_refuses_the_edit_and_the_assignment(): void
+    {
+        $instrument = $this->instrument();
+        $payload = $this->payload($instrument);
+        $payload['title'] = 'Não deve ficar';
+
+        $this->changeStatusRightAfterBinding($instrument, InstrumentStatus::Cancelled);
+        $this->actingAs($this->teacher)->from("/instruments/{$instrument->ulid}/edit")
+            ->put("/instruments/{$instrument->ulid}", $payload)->assertSessionHasErrors('items');
+        $this->assertStringContainsString('anulado', session('errors')->first('items'));
+        $this->assertNotSame('Não deve ficar', $this->asTenant(fn () => $instrument->fresh()->title));
+
+        // O mesmo em «Associar domínios»: relido sob o bloqueio.
+        $this->asTenant(function () use ($instrument): void {
+            DB::table('instruments')->where('id', $instrument->id)->update(['status' => InstrumentStatus::InCorrection->value]);
+            ItemDomainAllocation::query()->whereIn('instrument_item_id', $instrument->items()->pluck('id'))->delete();
+        });
+        [$groups, $domainId] = $this->asTenant(fn (): array => [
+            $instrument->groups()->pluck('ulid')->all(),
+            (int) $instrument->schoolClass->profileVersion->domains()->value('domain_id'),
+        ]);
+        $this->changeStatusRightAfterBinding($instrument, InstrumentStatus::Cancelled);
+        $this->actingAs($this->teacher)->from("/instruments/{$instrument->ulid}")
+            ->post("/instruments/{$instrument->ulid}/domains", ['assignments' => array_map(fn ($ulid) => ['group' => $ulid, 'domain_id' => $domainId], $groups)])
+            ->assertSessionHasErrors('assignments');
+        $this->assertStringContainsString('anulado', session('errors')->first('assignments'));
+        $this->assertSame(0, $this->asTenant(fn () => ItemDomainAllocation::query()->whereIn('instrument_item_id', $instrument->items()->pluck('id'))->count()));
+    }
+
+    #[Test]
+    public function a_decision_confirmed_between_the_preview_and_the_save_forces_a_new_preview(): void
+    {
+        $instrument = $this->instrument();
+        $payload = $this->payload($instrument);
+        $payload['items'][0]['points_possible'] += 1;
+        $payload['items'][1]['points_possible'] -= 1;
+
+        $this->actingAs($this->teacher)->from("/instruments/{$instrument->ulid}/edit")
+            ->put("/instruments/{$instrument->ulid}", $payload)->assertSessionHasErrors('impact');
+        $shown = $this->impactFromSession();
+
+        $this->asTenant(function () use ($instrument): void {
+            $fresh = $instrument->fresh();
+            app(ProposeClassifications::class)->forPeriod($fresh->schoolClass, $fresh->academicPeriod);
+            $classification = Classification::query()
+                ->whereIn('enrollment_id', $fresh->schoolClass->enrollments()->select('id'))
+                ->where('academic_period_id', $fresh->academic_period_id)
+                ->where('scope', ClassificationScope::Period)
+                ->whereNotNull('proposed_value')
+                ->firstOrFail();
+            app(ConfirmClassification::class)->confirm($classification, $this->teacher, $classification->proposed_scale_level_id, $classification->proposed_value);
+        });
+
+        $this->actingAs($this->teacher)->from("/instruments/{$instrument->ulid}/edit")
+            ->put("/instruments/{$instrument->ulid}", [...$payload, 'impact_fingerprint' => $shown['fingerprint']])
+            ->assertSessionHasErrors('impact');
+        $renewed = $this->impactFromSession();
+        $this->assertTrue($renewed['changed_since_shown']);
+        $this->assertNotSame($shown['fingerprint'], $renewed['fingerprint']);
     }
 }
