@@ -2444,7 +2444,7 @@ function submit(intent: 'save' | 'prepare'): void {
                         v-if="unnamedVisibleGroups.has(groupIndex)"
                         class="text-xs text-destructive"
                     >
-                        Dá um nome a este grupo.
+                        Dê um nome a este grupo.
                     </p>
                 </div>
                 <h2 v-else class="text-sm font-semibold">Questões</h2>

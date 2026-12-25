@@ -24,6 +24,8 @@ const roots: { directory: string; extensions: RegExp }[] = [
     { directory: 'app', extensions: /\.php$/ },
     { directory: 'lang', extensions: /\.(php|json)$/ },
     { directory: 'resources/views', extensions: /\.php$/ },
+    // Os artigos do Centro de Ajuda.
+    { directory: 'resources/help', extensions: /\.php$/ },
 ];
 
 /** Código gerado (Wayfinder), tipos e testes: não têm texto para o professor. */
@@ -79,8 +81,9 @@ const pronouns = String.raw`tu|teu|tua|teus|tuas|contigo|você|vocês|(?<=\b(?:p
 /** Presente e conjuntivo de «tu» dos verbos que aparecem em interfaces. */
 const present = String.raw`tens|podes|queres|estás|sabes|vês|precisas|consegues|deves|vais|trabalhas|lecionas|pretendes|consideras|possas|tenhas|queiras|estejas|partilhes|percas|esqueças|ficas|confirmas|escolhes|registas|guardas`;
 
-/** Futuro do conjuntivo de «tu» («se indicares», «até confirmares»). */
-const future = String.raw`(?<=\b(?:se|quando|até|enquanto|de|para|que)\s)\p{L}+(?:ares|eres|ires)|confirmares|escolheres|precisares|quiseres|puderes|souberes|tiveres|fizeres|estiveres`;
+/** Futuro do conjuntivo de «tu» («se indicares», «até confirmares»); em minúscula, para não apanhar apelidos («de Soares»). */
+const future = String.raw`(?<=\b(?:[Ss]e|[Qq]uando|[Aa]té|[Ee]nquanto|[Pp]ara|[Ss]em|[Dd]epois de|[Aa]ntes de)\s)\p{Ll}\p{L}*(?:ares|eres|ires)`;
+const futureForms = String.raw`confirmares|escolheres|precisares|quiseres|puderes|souberes|tiveres|fizeres|estiveres`;
 
 /** Pretérito de «tu» («registaste», «não o adicionaste»). */
 const past = String.raw`registaste|escreveste|observaste|escolheste|adicionaste|cotaste|recebeste|utilizaste|guardaste|confirmaste|indicaste|marcaste|criaste|apagaste|alteraste|abriste|fizeste|disseste|viste|estiveste|tiveste|pediste`;
@@ -90,14 +93,15 @@ const past = String.raw`registaste|escreveste|observaste|escolheste|adicionaste|
  * ou de um ponto). Só verbos que, nesse lugar, não aparecem como descrição na
  * 3.ª pessoa («Volta a ser sugerido», «Descreve o que mudou» ficam).
  */
-const sentenceStart = String.raw`Escolhe|Escreve o|Escreve um|Escreve a|Indica|Clica|Carrega no|Carrega o|Carrega a|Seleciona|Preenche o|Revê|Recarrega|Experimenta|Tenta|Usa|Abre|Pede primeiro|Pede-a|Copia-o|Copia-a|Cola|Arrasta|Desmarca|Adiciona|Corrige-a|Corrige-o|Descreve brevemente|Descreve a outra|Guarda primeiro|Define primeiro|Cria primeiro|Cria um|Cria uma|Reduz|Move|Avisa|Atribui`;
+const sentenceStart = String.raw`Escolhe|Escreve o|Escreve um|Escreve a|Indica|Clica|Carrega no|Carrega o|Carrega a|Seleciona|Preenche o|Revê|Recarrega|Experimenta|Tenta|Usa|Abre-a|Abre-o|Abre cada|Pede primeiro|Pede-a|Copia-o|Copia-a|Cola|Arrasta|Desmarca|Adiciona|Corrige-a|Corrige-o|Descreve brevemente|Descreve a outra|Guarda primeiro|Define primeiro|Cria primeiro|Cria um|Cria uma|Reduz|Move|Avisa|Atribui|Dá um|Dá uma|Passa o|Põe`;
 
 /** O mesmo imperativo, em minúscula, depois de dois pontos ou de um travessão. */
 const afterColon = String.raw`escolhe|indica|clica|seleciona|revê|recarrega|experimenta|tenta outra|abre-a|abre-o|abre cada|pede-a|copia-o|copia-a|desmarca|adiciona|corrige-a|reduz|avisa|decide`;
 
 const forms: RegExp[] = [
     // Fora de identificadores (`$tens`, `self::TENS`, `const TENS =`).
-    new RegExp(String.raw`(?<![\p{L}\-$:_])(?:${pronouns}|${present}|${future}|${past})(?![\p{L}\-_\[(])(?!\s*=[^=>])`, 'giu'),
+    new RegExp(String.raw`(?<![\p{L}\-$:_])(?:${pronouns}|${present}|${futureForms}|${past})(?![\p{L}\-_\[(])(?!\s*=[^=>])`, 'giu'),
+    new RegExp(String.raw`(?<![\p{L}\-$:_])(?:${future})(?![\p{L}\-_\[(])`, 'gu'),
     new RegExp(String.raw`(?:(?<=["'\x60>«])|(?<=[.!?]\s+)|^\s*)(?:${sentenceStart})(?![\p{L}-])`, 'gu'),
     new RegExp(String.raw`(?<=[:—–]\s+)(?:${afterColon})(?![\p{L}-])`, 'gu'),
     // Clíticos de «tu» («lembrar-te», «dar-te»).
@@ -123,9 +127,69 @@ function files(directory: string, extensions: RegExp): string[] {
         .filter((file) => extensions.test(file) && !skipped.test(file));
 }
 
-/** Tira os comentários, mantendo o número das linhas. */
+/**
+ * Tira os comentários, mantendo o número das linhas.
+ *
+ * Os de linha só contam no início da linha. Os de bloco (`/* … *\/`, `<!-- -->`,
+ * `{{-- --}}`) só contam fora de aspas: `'help/articles/*.php'` é texto, não o
+ * início de um comentário.
+ */
 function withoutComments(text: string): string {
-    return text.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|\{\{--[\s\S]*?--\}\}|^\s*(?:\/\/|#(?!\[)).*$/gm, (comment) => comment.replace(/[^\n]/g, ' '));
+    const blank = (chunk: string): string => chunk.replace(/[^\n]/g, ' ');
+    const lines = text.replace(/^\s*(?:\/\/|#(?!\[)).*$/gm, blank);
+    const closers: [string, string][] = [
+        ['/*', '*/'],
+        ['<!--', '-->'],
+        ['{{--', '--}}'],
+    ];
+    let result = '';
+    let quote: string | null = null;
+    let index = 0;
+
+    while (index < lines.length) {
+        const character = lines[index];
+
+        if (quote !== null) {
+            result += character;
+
+            if (character === '\\') {
+                result += lines[index + 1] ?? '';
+                index += 2;
+
+                continue;
+            }
+
+            // Uma linha nova fecha as aspas simples e duplas, que não atravessam linhas:
+            // um apóstrofo solto no texto de um template não engole o resto do ficheiro.
+            if (character === quote || (character === '\n' && quote !== '`')) {
+                quote = null;
+            }
+
+            index += 1;
+
+            continue;
+        }
+
+        const opener = closers.find(([open]) => lines.startsWith(open, index));
+
+        if (opener !== undefined) {
+            const end = lines.indexOf(opener[1], index + opener[0].length);
+            const stop = end === -1 ? lines.length : end + opener[1].length;
+            result += blank(lines.slice(index, stop));
+            index = stop;
+
+            continue;
+        }
+
+        if (character === "'" || character === '"' || character === '`') {
+            quote = character;
+        }
+
+        result += character;
+        index += 1;
+    }
+
+    return result;
 }
 
 function offenders(): string[] {
@@ -182,6 +246,14 @@ describe('tratamento do professor em toda a aplicação (DT-16/D7)', () => {
         }
     });
 
+    it('um «/*» dentro de aspas não é o início de um comentário', () => {
+        const source = "$paths = glob(resource_path('help/articles/*.php'));\n$text = 'Escolhe a turma.';\n/* Escolhe — comentário */";
+        const lines = withoutComments(source).split('\n');
+
+        expect(lines[1]).toContain('Escolhe a turma.');
+        expect(lines[2].trim()).toBe('');
+    });
+
     it.each([
         'Escolhe primeiro a turma.',
         'Só podes referir uma turma que lecionas.',
@@ -193,6 +265,9 @@ describe('tratamento do professor em toda a aplicação (DT-16/D7)', () => {
         'O que registaste em apoios',
         'Já existe uma sessão: escolhe outra data.',
         'O registo deixa de aparecer, para ti e para quem o lia.',
+        'Dá um nome a este grupo.',
+        'Passa o rato por cima para ver o detalhe.',
+        'Se quiser usar uma, cria-a você.',
         'Ficou por guardar — tenta outra vez.',
     ])('apanha «%s»', (sample) => {
         expect(matchesIn(sample)).not.toEqual([]);
@@ -203,7 +278,9 @@ describe('tratamento do professor em toda a aplicação (DT-16/D7)', () => {
         'Só é possível referir uma turma que leciona.',
         'Já existe uma sessão desta atividade nesse dia.',
         'Neste teste, os lugares escolares são pares.',
-        'O professor escreve o sumário. Volta a ser sugerido.',
+        'O professor escreve o sumário. Volta a ser sugerido. Dá acesso ao painel. Abre a Pauta.',
+        'Dê um nome a este grupo. Passe o rato por cima.',
+        'Ana de Soares e Rui de Pires.',
     ])('deixa passar «%s»', (sample) => {
         expect(matchesIn(sample)).toEqual([]);
     });
