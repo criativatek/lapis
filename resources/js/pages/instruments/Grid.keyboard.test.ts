@@ -309,13 +309,15 @@ describe('instruments/Grid — setas entre células', () => {
         // `press` abaixo não volta a disparar `focus` num elemento que já o tem — como num browser.
         (box(wrapper, 0, 0).element as HTMLInputElement).focus();
         await type(wrapper, 0, 0, '3,5');
-        expect(wrapper.text()).toContain('1 alteração por guardar');
+        expect(wrapper.get('[data-testid="autosave-status"]').text()).toBe('Alterações por guardar.');
+        expect(wrapper.get('[data-testid="autosave-detail"]').text()).toBe('1 alteração');
         await type(wrapper, 0, 0, '3,5,1');
         await press(wrapper, 0, 0, 'Escape');
 
         expect(value(wrapper, 0, 0)).toBe('7,5');
         expect(box(wrapper, 0, 0).attributes('aria-invalid')).toBeUndefined();
-        expect(wrapper.text()).toContain('Sem alterações por guardar');
+        expect(wrapper.find('[data-testid="autosave-status"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Alterações por guardar');
     });
 
     it('com texto inválido nem as setas nem o Enter saem da célula', async () => {
@@ -344,6 +346,85 @@ describe('instruments/Grid — setas entre células', () => {
 
     it('mostra a linha de ajuda das teclas', () => {
         expect(build().text()).toContain('Setas: mover entre células');
+        expect(build().text()).toContain('Ctrl+↓ / Ctrl+↑: próximo aluno por corrigir nesta questão');
+    });
+});
+
+describe('instruments/Grid — correção por questão', () => {
+    function pressWith(wrapper: VueWrapper, row: number, column: number, key: string, modifiers: Record<string, boolean> = {}) {
+        (box(wrapper, row, column).element as HTMLInputElement).focus();
+
+        return box(wrapper, row, column).trigger('keydown', { key, ...modifiers });
+    }
+
+    it('Enter e ↓ saltam um aluno ausente na mesma questão (antes paravam no anterior)', async () => {
+        const wrapper = build({ scores: [score(2, 201, 'absent', null)] });
+
+        expect(box(wrapper, 1, 0).attributes('disabled')).toBeDefined();
+
+        await press(wrapper, 0, 0, 'Enter');
+        expect(focused()).toBe('2-0');
+
+        await press(wrapper, 2, 0, 'ArrowUp');
+        expect(focused()).toBe('0-0');
+    });
+
+    it('com só células desativadas abaixo, Enter confirma e fica', async () => {
+        const wrapper = build({ scores: [score(2, 201, 'absent', null), score(3, 201, 'absent', null)] });
+
+        await press(wrapper, 0, 0, 'ArrowDown');
+
+        expect(focused()).toBe('0-0');
+    });
+
+    it('Ctrl+↓ vai ao próximo aluno por corrigir, saltando notas (até zero) e estados', async () => {
+        // Aluno 2 já tem 0 (uma nota), o 3 está por corrigir; na P2 o 2 faltou.
+        const wrapper = build({ scores: [score(2, 201, 'assessed', 0), score(2, 202, 'absent', null)] });
+
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { ctrlKey: true });
+        expect(focused()).toBe('2-0');
+
+        await pressWith(wrapper, 2, 0, 'ArrowUp', { ctrlKey: true });
+        expect(focused()).toBe('0-0');
+    });
+
+    it('⌘+↓ no Mac faz o mesmo', async () => {
+        const wrapper = build({ scores: [score(2, 201, 'assessed', 5)] });
+
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { metaKey: true });
+
+        expect(focused()).toBe('2-0');
+    });
+
+    it('sem ninguém por corrigir, fica e anuncia sem nomes', async () => {
+        const wrapper = build({ scores: [score(2, 201, 'assessed', 5), score(3, 201, 'absent', null)] });
+
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { ctrlKey: true });
+        await nextTick();
+
+        expect(focused()).toBe('0-0');
+        const notice = wrapper.get('[data-testid="undo-notice"]').text();
+        expect(notice).toBe('Não há mais alunos por corrigir nesta questão.');
+        expect(notice).not.toContain('Aluno');
+    });
+
+    it('Ctrl+Shift+↓ (conteúdos) e AltGr (Ctrl+Alt) não são este atalho', async () => {
+        const wrapper = build();
+
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { ctrlKey: true, shiftKey: true });
+        expect(focused()).toBe('0-0');
+
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { ctrlKey: true, altKey: true });
+        expect(focused()).toBe('0-0');
+    });
+
+    it('com texto inválido o Ctrl+↓ não sai da célula', async () => {
+        const wrapper = build();
+
+        await type(wrapper, 0, 0, 'abc');
+        await pressWith(wrapper, 0, 0, 'ArrowDown', { ctrlKey: true });
+
+        expect(focused()).toBe('0-0');
     });
 });
 

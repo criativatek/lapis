@@ -4,6 +4,8 @@ namespace App\Services\Assessment;
 
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
+use App\Models\ResultState;
+use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Support\Assessment\CorrectionWorkflowException;
 use Illuminate\Support\Facades\DB;
@@ -23,10 +25,27 @@ use Illuminate\Support\Facades\DB;
  */
 class CompleteCorrection
 {
-    public function __construct(protected InstrumentCompleteness $completeness) {}
+    /** How many empty bonus cells the last assisted completion recorded as «no bonus», for the audit line. */
+    public int $bonusCellsRecorded = 0;
 
-    public function complete(Instrument $instrument, User $teacher): Instrument
+    public function __construct(
+        protected InstrumentCompleteness $completeness,
+        protected RecordScores $recordScores,
+    ) {}
+
+    /**
+     * Three states (decision of 23/12/2026): mandatory questions pending →
+     * refused; only empty bonus cells → refused UNLESS the teacher confirmed
+     * «concluir sem atribuir bónus» for exactly the cells they were shown
+     * (`$bonusFingerprint`); everything decided → completed as before.
+     *
+     * The state is recomputed here, under a lock on the instrument, never taken
+     * from the screen: another tab may have emptied a mandatory cell since.
+     */
+    public function complete(Instrument $instrument, User $teacher, bool $confirmEmptyBonus = false, ?string $bonusFingerprint = null): Instrument
     {
+        $this->bonusCellsRecorded = 0;
+
         if ($instrument->status === InstrumentStatus::Cancelled) {
             throw CorrectionWorkflowException::cannotCompleteCancelled();
         }
@@ -39,13 +58,37 @@ class CompleteCorrection
             throw CorrectionWorkflowException::notInCorrection($instrument->status->label());
         }
 
-        $pending = $this->completeness->pendingCount($instrument);
+        return DB::transaction(function () use ($instrument, $teacher, $confirmEmptyBonus, $bonusFingerprint): Instrument {
+            // Serialises two «Concluir» on the same instrument (double click, two tabs).
+            $locked = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
 
-        if ($pending > 0 || ! $this->completeness->for($instrument)['complete']) {
-            throw CorrectionWorkflowException::stillPending(max($pending, 1));
-        }
+            if ($locked->status !== InstrumentStatus::InCorrection) {
+                throw $locked->status === InstrumentStatus::Completed
+                    ? CorrectionWorkflowException::alreadyCompleted()
+                    : CorrectionWorkflowException::notInCorrection($locked->status->label());
+            }
 
-        return DB::transaction(function () use ($instrument, $teacher): Instrument {
+            $completion = $this->completeness->completion($instrument);
+
+            if ($completion['state'] === InstrumentCompleteness::COMPLETION_BLOCKED) {
+                throw CorrectionWorkflowException::mandatoryPending(
+                    max(1, $completion['mandatory_pending_students']),
+                    $completion['under_review_students'],
+                );
+            }
+
+            if ($completion['state'] === InstrumentCompleteness::COMPLETION_BONUS_ONLY) {
+                if (! $confirmEmptyBonus) {
+                    throw CorrectionWorkflowException::onlyBonusPending($completion['bonus_pending_students']);
+                }
+
+                if ($bonusFingerprint === null || ! hash_equals($completion['bonus_fingerprint'] ?? '', $bonusFingerprint)) {
+                    throw CorrectionWorkflowException::bonusChangedSinceConfirmation();
+                }
+
+                $this->recordNoBonus($instrument, $completion['empty_bonus_cells'], $teacher);
+            }
+
             $instrument->update([
                 'status' => InstrumentStatus::Completed,
                 'completed_at' => now(),
@@ -73,14 +116,82 @@ class CompleteCorrection
             throw CorrectionWorkflowException::notCompleted($instrument->status->label());
         }
 
-        return DB::transaction(function () use ($instrument): Instrument {
+        return DB::transaction(function () use ($instrument, $teacher): Instrument {
             $instrument->update([
                 'status' => InstrumentStatus::InCorrection,
                 'completed_at' => null,
                 'completed_by' => null,
             ]);
 
+            $this->undoNoBonus($instrument, $teacher);
+
             return $instrument;
         });
+    }
+
+    /**
+     * «Sem bónus atribuído», written as what it is: a 0 the teacher decided,
+     * through the same RecordScores every other mark goes through (lock
+     * versions, audit, former-student guard), and marked so it can be told apart
+     * from a 0 typed by hand and undone on reopen.
+     *
+     * @param  list<array{enrollment_id: int, instrument_item_id: int}>  $cells
+     */
+    protected function recordNoBonus(Instrument $instrument, array $cells, User $teacher): void
+    {
+        $existing = StudentItemScore::query()
+            ->where('instrument_id', $instrument->getKey())
+            ->get(['enrollment_id', 'instrument_item_id', 'lock_version'])
+            ->keyBy(fn (StudentItemScore $score): string => $score->enrollment_id.':'.$score->instrument_item_id);
+
+        $payload = array_map(function (array $cell) use ($existing): array {
+            $score = $existing->get($cell['enrollment_id'].':'.$cell['instrument_item_id']);
+
+            return [
+                'enrollment_id' => $cell['enrollment_id'],
+                'instrument_item_id' => $cell['instrument_item_id'],
+                'result_state' => ResultState::Assessed->value,
+                'points_earned' => 0.0,
+                'state_reason' => InstrumentCompleteness::BONUS_NOT_AWARDED,
+                // No row yet (an empty cell is normally absent): lock version 0.
+                'lock_version' => $score instanceof StudentItemScore ? (int) $score->lock_version : 0,
+            ];
+        }, $cells);
+
+        $result = $this->recordScores->save($instrument, $payload, $teacher);
+
+        // A cell changed between the recount and the write (lock version moved):
+        // nothing is half-done — the whole completion is refused and rolls back.
+        if ($result->stale !== []) {
+            throw CorrectionWorkflowException::bonusChangedSinceConfirmation();
+        }
+
+        $this->bonusCellsRecorded = count($payload);
+    }
+
+    /**
+     * Reopening gives the decision back: only the cells still carrying the
+     * marker, still «avaliado» and still 0 return to «por avaliar». A cell the
+     * teacher has since edited lost the marker and stays as they left it.
+     */
+    protected function undoNoBonus(Instrument $instrument, User $teacher): void
+    {
+        $marked = StudentItemScore::query()
+            ->where('instrument_id', $instrument->getKey())
+            ->where('state_reason', InstrumentCompleteness::BONUS_NOT_AWARDED)
+            ->where('result_state', ResultState::Assessed->value)
+            ->where('points_earned', 0)
+            ->get(['enrollment_id', 'instrument_item_id', 'lock_version']);
+
+        if ($marked->isEmpty()) {
+            return;
+        }
+
+        $this->recordScores->save($instrument, array_values($marked->map(fn (StudentItemScore $score): array => [
+            'enrollment_id' => (int) $score->enrollment_id,
+            'instrument_item_id' => (int) $score->instrument_item_id,
+            'result_state' => ResultState::Pending->value,
+            'lock_version' => (int) $score->lock_version,
+        ])->all()), $teacher);
     }
 }

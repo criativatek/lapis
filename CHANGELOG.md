@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.6] — 2026-12-25
+
+> **Grelhas (Fase 1) e motor de cálculo 1.2 (#420, #400, #413, #401, #403, #409, #399, #405, #408, #410, #411, #427,
+> #425, #443, #445).** Integração coordenada pedida pelo responsável a 25/12. Sem migrações. Integrado na main; não
+> publicado. **O motor 1.2 muda resultados com bónus**; os momentos já consolidados não são recalculados.
+
+### Motor 1.2
+- **Bónus limitado por aluno × elemento × domínio**, com a margem antes da penalização e o piso em zero aprovados
+  (DEC-RESP-20261224-C e -D); a explicação do cálculo diz o bónus atribuído, a margem e o aplicado (#443).
+- **Grelha, «Avaliações», PDF e acumulado coerentes com o motor** (#445): percentagem pelo denominador efetivo dado
+  pelo servidor; «Faltou · 0%» quando as faltas contam como zero e o aluno faltou a todas as questões normais
+  aplicáveis, «Faltou» quando não contam (B2); o bónus nunca transforma uma ausência integral em prova corrigida;
+  alunos não abrangidos (inscrição posterior, saída, não frequência) sem classificação desse elemento; «N de M pts
+  avaliados (cotação T)».
+- **Conclusão assistida quando só faltam bónus** (#427), conciliada com a regra de abrangência e com a B2: o bónus de
+  quem faltou a tudo não é preenchido com 0 nem bloqueia a conclusão.
+
+### Grelhas
+- Comentário do aluno com Alt+A, rascunho e foco devolvido (#399); a grelha deixa de carregar os textos dos
+  comentários, lidos a pedido (#405); aplicar um conteúdo a várias questões (#408); estados da gravação, vermelho só
+  para erros e parcial legível (#410); corrigir por questão sem parar nos ausentes, Ctrl+↓ (#411); comentários e notas
+  até 10 000 caracteres (#425).
+- Análise por questão, grupo, domínio e conteúdo nos Resultados, sem IA (#403), com a distribuição das respostas do
+  Plickers (#409).
+
+### Corrigido
+- Importação: reimportar sobre uma célula com estado mantém o estado do professor (#400); cancelar ou abandonar uma
+  importação descarta os dados dos alunos (#401); seguimento da #404 (#413).
+- Interno: os data providers da suite entregam listas de argumentos (#420).
+
 ## [0.334.5] — 2026-12-25
 
 > **Registos rápidos: integridade, descrições facultativas, comunicação e atalho (#407, #414, #415, #416, #417).**

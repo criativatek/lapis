@@ -91,3 +91,15 @@ describe('AdminLayout — «Utilização» é para quem tem a autorização pró
         expect(linkTo(mountLayout(), 'Utilização')?.attributes('href')).toBe('/admin/usage');
     });
 });
+
+describe('AdminLayout — saída de sessão', () => {
+    it('apaga os rascunhos dos comentários sobre alunos antes de sair', async () => {
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"1:ORG1","text":"x","savedAt":""}');
+
+        const logoutButton = mountLayout().findAll('button').find((button) => button.text().includes('Terminar sessão'))!;
+
+        await logoutButton.trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+    });
+});

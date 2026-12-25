@@ -29,6 +29,58 @@ use App\Models\ResultState;
 class CanonicalCorrectionGridSnapshot
 {
     /**
+     * What is left of a grid nobody is going to import: an import cancelled by
+     * the teacher, or abandoned and closed by the prune.
+     *
+     * Everything about the STUDENTS goes — the rows as the file named them,
+     * every answer and mark, the per-student totals, and the issues (whose
+     * messages can quote a row) — and so does anything the file wrote freely
+     * about itself (title, metadata). What stays is the description of the test
+     * the file carried — its sections, questions, cotações — and how much was read,
+     * so the row still says which kind of file it was. A cancelled import is
+     * never shown again (CorrectionImportController::edit sends it back to step
+     * 1), so nothing reads what is removed.
+     *
+     * Not applied to imports already cancelled: they are history, and changing
+     * them is a decision of its own.
+     *
+     * @param  array<string, mixed>|null  $snapshot
+     * @return array<string, mixed>|null
+     */
+    public static function discarded(?array $snapshot): ?array
+    {
+        if ($snapshot === null) {
+            return null;
+        }
+
+        // A whitelist, not the parsed instrument: its title comes from the file
+        // name (Intuitivo) or the first cell (Plickers), and either can name a
+        // student. Its metadata is the source's own, likewise.
+        $instrument = (array) ($snapshot['instrument'] ?? []);
+
+        return [
+            'source' => $snapshot['source'] ?? null,
+            'instrument' => [
+                'applied_on' => $instrument['applied_on'] ?? null,
+                'source_total' => $instrument['source_total'] ?? null,
+            ],
+            'groups' => array_values((array) ($snapshot['groups'] ?? [])),
+            'items' => array_values((array) ($snapshot['items'] ?? [])),
+            'students' => [],
+            'results' => [],
+            'summaries' => [],
+            'issues' => [],
+            'source_metadata' => [],
+            'counts' => [
+                'students' => count((array) ($snapshot['students'] ?? [])),
+                'results' => count((array) ($snapshot['results'] ?? [])),
+            ],
+            'students_minimised' => true,
+            'discarded' => true,
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $snapshot
      */
     public static function rehydrate(array $snapshot): CanonicalCorrectionGrid
