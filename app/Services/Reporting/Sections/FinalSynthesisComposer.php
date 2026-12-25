@@ -185,6 +185,19 @@ class FinalSynthesisComposer implements SectionComposer
         $assigned = $student['assigned'] ?? null;
         $grade = is_array($assigned) ? ($assigned['label'] ?? $assigned['code'] ?? null) : null;
 
+        // Só a falta da leitura PRINCIPAL: faltar neste período não é ter faltado no acumulado.
+        $absent = ($student['primary_full_absence'] ?? null) !== null;
+
+        if ($absent) {
+            return Phrase::sentence(
+                'Em síntese,',
+                $context->whenClause(),
+                'o aluno faltou aos elementos de avaliação',
+                $average === null ? null : ', com um resultado de '.$average.' por aplicação da regra das faltas',
+                $grade === null ? null : '; a classificação atribuída é '.$grade,
+            );
+        }
+
         if ($average === null && $grade === null) {
             return null;
         }

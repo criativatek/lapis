@@ -157,7 +157,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                                  está persistido — ver o bloco no topo. -->
                             <span
                                 v-if="index === 0"
-                                class="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary"
+                                class="rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary"
                             >
                                 Mais recente
                             </span>
@@ -185,12 +185,12 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
 
                     <div class="flex flex-col items-end gap-1">
                         <span
-                            class="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                            class="rounded-full border px-2 py-0.5 text-xs font-medium"
                             :class="statusClasses(entry)"
                         >
                             {{ entry.status_label }}
                         </span>
-                        <span v-if="entry.warning_count > 0" class="text-[11px] text-amber-800">
+                        <span v-if="entry.warning_count > 0" class="text-xs text-amber-800">
                             {{ entry.warning_count }} {{ entry.warning_count === 1 ? 'aviso' : 'avisos' }}
                         </span>
                         <!-- UMA NAVEGAÇÃO NORMAL, não uma visita Inertia: um
@@ -216,7 +216,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                              Coisa diferente da grelha do Inovar acima — esta é
                              para arquivar e para ler. -->
                         <div class="mt-1 flex items-center gap-1">
-                            <span class="text-[11px] text-muted-foreground">Exportar:</span>
+                            <span class="text-xs text-muted-foreground">Exportar:</span>
                             <a
                                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
                                 class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
@@ -227,7 +227,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                             </a>
                             <a
                                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv?formato=convencional`"
-                                class="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+                                class="text-xs text-muted-foreground underline-offset-2 hover:underline"
                                 :aria-label="`Exportar ${entry.moment_label} em CSV convencional`"
                             >
                                 CSV convencional (separador vírgula)

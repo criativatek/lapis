@@ -11,6 +11,7 @@ import {
 } from '@/lib/appreciation';
 import type { Appreciation, ToneableBand } from '@/lib/appreciation';
 import { resultStateLabel } from '@/lib/coverage';
+import { withFullAbsence } from '@/lib/participation';
 import { pct } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type {
@@ -145,11 +146,11 @@ function elementDescription(element: EvaluationSheetDomainElement): string {
     const head = `«${element.title}» (${element.applied_on_label})`;
 
     if (!element.counted) {
-        return `${head}: ${elementReasonText(element)} — ${questions(element.excluded_item_count)} fora do cálculo.`;
+        return `${head}: ${withFullAbsence(element.full_absence, elementReasonText(element))} — ${questions(element.excluded_item_count)} fora do cálculo.`;
     }
 
     let text =
-        `${head}: ${pct(element.normalized_value)} — ${points(element.points_earned)} de ${points(element.points_possible)} pontos neste domínio` +
+        `${head}: ${withFullAbsence(element.full_absence, pct(element.normalized_value))} — ${points(element.points_earned)} de ${points(element.points_possible)} pontos neste domínio` +
         ` · ${pct(element.weight_percent)} do domínio · ${questions(element.item_count)}`;
 
     if (element.excluded_item_count > 0) {
@@ -313,26 +314,26 @@ function shortOf(appreciation: Appreciation): string {
 }
 
 /** «78,0% · B» com os quantitativos; «B» sem eles; «—» quando não há nada. */
-function compactText(value: string | null, appreciation: Appreciation): string {
+function compactText(value: string | null, appreciation: Appreciation, absence?: EvaluationSheetStudent['overall']['full_absence']): string {
     const short = shortOf(appreciation);
 
     if (!props.showQuantitative) {
-        return short;
+        return withFullAbsence(absence, short);
     }
 
     if (value === null && appreciation.origin === 'none') {
-        return '—';
+        return withFullAbsence(absence, '—');
     }
 
-    return `${pct(value)} · ${short}`;
+    return `${withFullAbsence(absence, pct(value))} · ${short}`;
 }
 
 function compactDomainText(student: EvaluationSheetStudent, domainId: number): string {
-    return compactText(studentDomain(student, domainId)?.normalized_value ?? null, domainCell(student, domainId));
+    return compactText(studentDomain(student, domainId)?.normalized_value ?? null, domainCell(student, domainId), studentDomain(student, domainId)?.full_absence);
 }
 
 function compactOverallText(student: EvaluationSheetStudent): string {
-    return compactText(student.overall.normalized_value, overallCell(student));
+    return compactText(student.overall.normalized_value, overallCell(student), student.overall.full_absence);
 }
 
 /** O asterisco que, no papel, faz as vezes do ícone de cobertura. */
@@ -436,7 +437,7 @@ const compactLegend = computed(() => {
                         <span class="block">atribuído</span>
                     </th>
                 </tr>
-                <tr class="sticky z-20 bg-muted text-left text-[11px] text-muted-foreground" style="top: 2.25rem">
+                <tr class="sticky z-20 bg-muted text-left text-xs print:text-[11px] text-muted-foreground" style="top: 2.25rem">
                     <template v-if="showDomainDetail">
                         <template v-for="domain in domains" :key="`sub-${domain.domain_id}`">
                             <th v-if="showQuantitative" class="border-b border-l border-border px-2 py-1 text-center font-normal" :style="domainCellStyle(domain.color)">
@@ -479,7 +480,7 @@ const compactLegend = computed(() => {
                                 :style="domainCellStyle(domain.color)"
                             >
                                 <span :class="{ 'text-muted-foreground': studentDomain(student, domain.domain_id)?.normalized_value == null }">
-                                    {{ pct(studentDomain(student, domain.domain_id)?.normalized_value ?? null) }}
+                                    {{ withFullAbsence(studentDomain(student, domain.domain_id)?.full_absence, pct(studentDomain(student, domain.domain_id)?.normalized_value ?? null)) }}
                                 </span>
                                 <CoverageWarning
                                     v-if="showWarnings && studentDomain(student, domain.domain_id)?.has_coverage_warning"
@@ -492,11 +493,11 @@ const compactLegend = computed(() => {
                                 <template v-if="showElements && studentDomain(student, domain.domain_id)?.elements !== undefined">
                                     <p
                                         v-if="studentDomain(student, domain.domain_id)!.elements!.length === 0"
-                                        class="sheet-elements mt-1 text-left text-[11px] italic text-muted-foreground"
+                                        class="sheet-elements mt-1 text-left text-xs print:text-[11px] italic text-muted-foreground"
                                     >
                                         Sem elementos
                                     </p>
-                                    <ul v-else class="sheet-elements mt-1 space-y-0.5 text-left text-[11px] leading-tight" data-test="domain-elements">
+                                    <ul v-else class="sheet-elements mt-1 space-y-0.5 text-left text-xs print:text-[11px] leading-tight" data-test="domain-elements">
                                         <li
                                             v-for="element in studentDomain(student, domain.domain_id)!.elements!"
                                             :key="element.instrument_id"
@@ -504,8 +505,8 @@ const compactLegend = computed(() => {
                                             :aria-label="elementDescription(element)"
                                         >
                                             <span class="inline-block max-w-[16ch] truncate align-bottom">{{ element.title }}</span>
-                                            <span v-if="element.counted" class="ml-1 tabular-nums">{{ pct(element.normalized_value) }}</span>
-                                            <span v-else class="ml-1 italic text-muted-foreground">{{ elementReasonText(element) }}</span>
+                                            <span v-if="element.counted" class="ml-1 tabular-nums">{{ withFullAbsence(element.full_absence, pct(element.normalized_value)) }}</span>
+                                            <span v-else class="ml-1 italic text-muted-foreground">{{ element.full_absence ? 'Faltou' : elementReasonText(element) }}</span>
                                         </li>
                                     </ul>
                                 </template>
@@ -575,7 +576,7 @@ const compactLegend = computed(() => {
                                      alguma coisa, que por desenho é raro. -->
                                 <sup
                                     v-if="domainCell(student, domain.domain_id).origin === 'decided'"
-                                    class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                    class="ml-0.5 rounded bg-muted px-1 text-xs print:text-[10px] font-normal whitespace-nowrap text-muted-foreground"
                                     :title="domainCell(student, domain.domain_id).description"
                                     :aria-label="domainCell(student, domain.domain_id).description"
                                 >prof.</sup>
@@ -591,7 +592,7 @@ const compactLegend = computed(() => {
                                     tag="sup"
                                     prefix="A"
                                     compact
-                                    class="ml-0.5 rounded bg-background/70 px-1 text-[10px] font-normal text-muted-foreground"
+                                    class="ml-0.5 rounded bg-background/70 px-1 text-xs print:text-[10px] font-normal text-muted-foreground"
                                 />
                                 <CoverageWarning
                                     v-if="showWarnings && !showQuantitative && studentDomain(student, domain.domain_id)?.has_coverage_warning"
@@ -619,7 +620,7 @@ const compactLegend = computed(() => {
                          escala não tem menção nenhuma a nomear. -->
                     <td v-if="showQuantitative" class="border-b border-l-2 border-border bg-muted/20 px-2 py-2 text-center font-medium tabular-nums">
                         <span :class="{ 'text-muted-foreground': student.overall.normalized_value == null }">
-                            {{ pct(student.overall.normalized_value) }}
+                            {{ withFullAbsence(student.overall.full_absence, pct(student.overall.normalized_value)) }}
                         </span>
                         <CoverageWarning
                             v-if="showWarnings && student.overall.has_coverage_warning"

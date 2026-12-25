@@ -176,7 +176,7 @@ const conflictOutcome = computed<string | null>(() => {
     }
 
     if (conflict.in_scope === false) {
-        return 'Não é de uma turma tua: só os professores da turma a podem corrigir, em Aulas e Sumários.';
+        return 'Não é de uma turma sua: só os professores da turma a podem corrigir, em Aulas e Sumários.';
     }
 
     if (conflict.retirable === true && conflict.kind === 'A') {
@@ -483,9 +483,9 @@ function resolveConflict(choice: 'combine' | 'keep-mine' | 'use-stored'): void {
 
     if (choice === 'combine') {
         summaryForm.content = combineSummaries(summaryForm.content, current.stored);
-        conflictNotice.value = 'Os dois textos foram combinados. Revê e guarda; a versão volta a ser verificada.';
+        conflictNotice.value = 'Os dois textos foram combinados. Reveja e guarde; a versão volta a ser verificada.';
     } else if (choice === 'keep-mine') {
-        conflictNotice.value = 'Ficas com o teu texto. Ao guardar, ele substitui o que está gravado.';
+        conflictNotice.value = 'Fica com o seu texto. Ao guardar, ele substitui o que está gravado.';
     } else {
         summaryForm.content = current.stored;
         conflictNotice.value = null;
@@ -644,13 +644,13 @@ function sendSummary(preview: LessonNumberPreview | null): Promise<boolean> {
             },
             onHttpException: () => {
                 saveFailure.value =
-                    'Não foi possível guardar: o servidor não respondeu como devia. O teu texto continua aqui — tenta outra vez.';
+                    'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
 
                 return false;
             },
             onNetworkError: () => {
                 saveFailure.value =
-                    'Não foi possível guardar: a ligação falhou. O teu texto continua aqui, por gravar — tenta outra vez.';
+                    'Não foi possível guardar: a ligação falhou. O seu texto continua aqui, por gravar — tente outra vez.';
 
                 return false;
             },
@@ -877,7 +877,7 @@ function goBack(event: MouseEvent): void {
             <div v-if="strayStoredSummary" class="space-y-2" data-testid="summary-stray">
                 <p class="text-sm font-medium">Ficou um sumário gravado nesta aula, provavelmente por engano:</p>
                 <p class="rounded-lg border bg-background px-3 py-2 text-sm whitespace-pre-line">{{ strayStoredSummary }}</p>
-                <p class="text-xs text-muted-foreground">Para o remover, usa «Limpar sumário» em «Corrigir esta aula», mais abaixo.</p>
+                <p class="text-xs text-muted-foreground">Para o remover, use «Limpar sumário» em «Corrigir esta aula», mais abaixo.</p>
             </div>
         </section>
 
@@ -949,7 +949,7 @@ function goBack(event: MouseEvent): void {
                         <Copy class="size-4" /> {{ baseOnLabel(previousSummary) }}
                     </Button>
                 </div>
-                <textarea id="lesson-summary" ref="summaryTextarea" v-model="summaryForm.content" name="content" rows="10" maxlength="16000" :required="lesson.status === 'taught'" class="min-h-56 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 text-base leading-relaxed shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50" placeholder="Escreve o sumário desta aula…" :disabled="summaryForm.processing" aria-describedby="lesson-summary-error" />
+                <textarea id="lesson-summary" ref="summaryTextarea" v-model="summaryForm.content" name="content" rows="10" maxlength="16000" :required="lesson.status === 'taught'" class="min-h-56 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 text-base leading-relaxed shadow-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50" placeholder="Escreva o sumário desta aula…" :disabled="summaryForm.processing" aria-describedby="lesson-summary-error" />
                 <InputError id="lesson-summary-error" :message="summaryForm.errors.content" />
                 <p v-if="conflictNotice && !conflict" role="status" class="flex items-start gap-1.5 text-sm">
                     <Info class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />{{ conflictNotice }}

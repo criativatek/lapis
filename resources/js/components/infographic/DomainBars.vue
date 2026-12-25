@@ -69,7 +69,7 @@ function isLit(id: number): boolean {
             >
                 <div class="flex items-baseline gap-2">
                     <span class="size-2.5 shrink-0 translate-y-px rounded-full" :style="{ backgroundColor: bar.colour }"></span>
-                    <span class="truncate text-[11px] font-semibold uppercase tracking-wider">{{ bar.label }}</span>
+                    <span class="truncate text-xs font-semibold uppercase tracking-wider">{{ bar.label }}</span>
                     <span class="ml-auto text-2xl font-semibold leading-none tabular-nums tracking-tight">{{ bar.display }}</span>
                 </div>
 
@@ -88,23 +88,23 @@ function isLit(id: number): boolean {
                 <div class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1">
                     <span
                         v-if="bar.mention"
-                        class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                        class="rounded-full px-2 py-0.5 text-xs font-medium"
                         :class="bar.mentionClass"
                     >{{ bar.mention }}</span>
 
                     <span
                         v-if="bar.change"
-                        class="text-[11px] font-medium tabular-nums"
+                        class="text-xs font-medium tabular-nums"
                         :class="bar.direction === 'up' ? 'text-emerald-700 dark:text-emerald-400'
                             : bar.direction === 'down' ? 'text-rose-700 dark:text-rose-400' : 'text-muted-foreground'"
                     >
                         {{ bar.direction === 'up' ? '↑' : bar.direction === 'down' ? '↓' : '→' }} {{ bar.change }} p.p.
                     </span>
 
-                    <span v-if="bar.percent === null" class="text-[11px] text-muted-foreground">
+                    <span v-if="bar.percent === null" class="text-xs text-muted-foreground">
                         Sem resultado neste período
                     </span>
-                    <span v-else-if="bar.students" class="ml-auto text-[11px] text-muted-foreground">{{ bar.students }}</span>
+                    <span v-else-if="bar.students" class="ml-auto text-xs text-muted-foreground">{{ bar.students }}</span>
                 </div>
             </button>
         </li>

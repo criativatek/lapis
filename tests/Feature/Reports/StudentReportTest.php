@@ -183,16 +183,9 @@ class StudentReportTest extends TestCase
     #[Test]
     public function a_student_with_no_result_is_told_apart_from_a_student_with_a_bad_one(): void
     {
+        // Sem registo nenhum. Quem faltou a tudo tem outra frase (AbsenceSurfacesTest), por isso o caso
+        // faz-se aqui em vez de se aproveitar um aluno da turma de demonstração.
         $enrollment = $this->asTenant(function (): Enrollment {
-            $statistics = app(BuildClassStatistics::class)->for($this->schoolClass(), $this->period(1));
-
-            foreach ($statistics['students'] as $student) {
-                if (($student['primary_average'] ?? null) === null) {
-                    return Enrollment::findOrFail($student['enrollment_id']);
-                }
-            }
-
-            // The demo class has one; if it ever stops having one, make one.
             $enrollment = $this->schoolClass()->enrollments()->orderBy('class_number')->firstOrFail();
             StudentItemScore::query()->where('enrollment_id', $enrollment->id)->delete();
 

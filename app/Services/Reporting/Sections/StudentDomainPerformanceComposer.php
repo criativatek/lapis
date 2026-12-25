@@ -4,6 +4,7 @@ namespace App\Services\Reporting\Sections;
 
 use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\Narrative\Absence;
 use App\Services\Reporting\Narrative\Phrase;
@@ -54,6 +55,7 @@ class StudentDomainPerformanceComposer implements SectionComposer
                     : ($cell['weighted_average'] ?? null),
                 'mention' => is_array($cell['mention'] ?? null) ? ($cell['mention']['label'] ?? null) : null,
                 'coverage_warning' => (bool) ($cell['coverage_warning'] ?? false),
+                ...FullAbsence::key($cell[$accumulated ? 'accumulated_full_absence' : 'full_absence'] ?? null),
             ];
         }
 
@@ -62,13 +64,15 @@ class StudentDomainPerformanceComposer implements SectionComposer
         }
 
         $withValue = array_values(array_filter($rows, fn (array $row) => $row['value'] !== null));
-        $without = array_values(array_filter($rows, fn (array $row) => $row['value'] === null));
+        $without = array_values(array_filter($rows, fn (array $row) => $row['value'] === null && ! isset($row['full_absence'])));
+        $missed = array_values(array_filter($rows, fn (array $row) => $row['value'] === null && isset($row['full_absence'])));
 
         return ComposedSection::of(
             Phrase::body([
                 Phrase::paragraph([
                     $this->valuesSentence($withValue),
                     $this->missingSentence($without),
+                    $this->missedSentence($missed),
                 ]),
             ]),
             [ContentSource::Results],
@@ -105,12 +109,30 @@ class StudentDomainPerformanceComposer implements SectionComposer
             $value = Phrase::percentage($row['value']);
 
             // The mention rides along beside the figure, never in its place.
-            return $row['mention'] === null
-                ? $row['label'].' ('.$value.')'
-                : $row['label'].' ('.$value.', '.$row['mention'].')';
+            $details = array_filter([isset($row['full_absence']) ? 'faltou' : null, $value, $row['mention']]);
+
+            return $row['label'].' ('.implode(', ', $details).')';
         }, $rows);
 
         return Phrase::sentence('Os resultados por domínio foram os seguintes:', Phrase::items($parts));
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows
+     */
+    protected function missedSentence(array $rows): ?string
+    {
+        if ($rows === []) {
+            return null;
+        }
+
+        return Phrase::sentence(
+            count($rows) === 1
+                ? 'O aluno faltou aos elementos do domínio'
+                : 'O aluno faltou aos elementos dos domínios',
+            Phrase::items(array_map(fn (array $row) => (string) $row['label'], $rows)),
+            ', pelo que não há resultado',
+        );
     }
 
     /**

@@ -53,6 +53,19 @@ class StudentSynthesisComposer implements SectionComposer
         }
 
         $value = Phrase::percentage($student['primary_average'] ?? null);
+        // Só a falta da leitura PRINCIPAL: faltar neste período não é ter faltado no acumulado. A falta
+        // do período diz-se na frase do período (supplementarySentence).
+        $absent = ($student['primary_full_absence'] ?? null) !== null;
+
+        if ($value === null && $absent) {
+            return ComposedSection::of(
+                Phrase::body([
+                    'O aluno faltou aos elementos de avaliação considerados no '.$context->periodWindow().', pelo que não há classificação.',
+                ]),
+                [ContentSource::Results],
+                ['student' => ['primary_average' => null]],
+            );
+        }
 
         if ($value === null) {
             return ComposedSection::of(
@@ -69,6 +82,7 @@ class StudentSynthesisComposer implements SectionComposer
             Phrase::body([
                 Phrase::paragraph([
                     $this->headline($context, $student, $value),
+                    $absent ? 'O aluno faltou aos elementos de avaliação considerados; este resultado decorre da regra de avaliação aplicada às faltas, e não de respostas em branco.' : null,
                     $this->bandSentence($student),
                     $this->comparisonSentence($context, $student),
                 ]),
@@ -168,6 +182,12 @@ class StudentSynthesisComposer implements SectionComposer
 
         $value = Phrase::percentage($student['supplementary_average'] ?? null);
 
+        if (($student['full_absence'] ?? null) !== null) {
+            return $value === null
+                ? 'Neste período, o aluno faltou aos elementos de avaliação.'
+                : Phrase::sentence('Neste período, o aluno faltou aos elementos de avaliação; a Média Ponderada deste período, por aplicação da regra das faltas, foi de', $value);
+        }
+
         return $value === null
             ? null
             : Phrase::sentence('Considerando apenas o trabalho realizado neste período, a Média Ponderada foi de', $value);
@@ -178,7 +198,10 @@ class StudentSynthesisComposer implements SectionComposer
      */
     protected function coverageSentence(array $student): ?string
     {
-        if (($student['coverage_warning'] ?? false) !== true) {
+        // O aviso é o do PERÍODO, e o motor também o levanta quando nada produziu resultado (ex.:
+        // faltou a tudo com `exclude_all`). Sem valor no período não há «este resultado» de que
+        // falar — a mesma regra de `partial_coverage_count` em BuildClassStatistics::summary().
+        if (($student['coverage_warning'] ?? false) !== true || ($student['weighted_average'] ?? null) === null) {
             return null;
         }
 

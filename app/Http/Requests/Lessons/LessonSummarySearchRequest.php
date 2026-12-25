@@ -44,7 +44,7 @@ class LessonSummarySearchRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'q.required' => __('Escreve pelo menos dois caracteres para pesquisar.'),
+            'q.required' => __('Escreva pelo menos dois caracteres para pesquisar.'),
             'to.after_or_equal' => __('A data final não pode ser anterior à inicial.'),
             'from.date_format' => __('A data inicial tem de estar no formato AAAA-MM-DD.'),
             'to.date_format' => __('A data final tem de estar no formato AAAA-MM-DD.'),
@@ -59,7 +59,7 @@ class LessonSummarySearchRequest extends FormRequest
             if (is_string($term)
                 && ! $validator->errors()->has('q')
                 && mb_strlen(SummarySearchText::normalize(SummarySearchText::cleanTerm($term))) < 2) {
-                $validator->errors()->add('q', __('Escreve pelo menos dois caracteres para pesquisar.'));
+                $validator->errors()->add('q', __('Escreva pelo menos dois caracteres para pesquisar.'));
             }
 
             if (! $validator->errors()->has('states') && array_diff($this->states(), self::STATES) !== []) {

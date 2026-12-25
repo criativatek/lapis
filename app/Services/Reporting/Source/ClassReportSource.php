@@ -10,6 +10,7 @@ use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
 use App\Services\Assessment\BuildClassStatistics;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
@@ -428,6 +429,7 @@ class ClassReportSource implements ReportSource
 
         return [
             ...$student,
+            ...FullAbsence::key($student[$accumulated ? 'accumulated_full_absence' : 'full_absence'] ?? null, 'primary_full_absence'),
             'primary_average' => $accumulated ? ($student['accumulated_average'] ?? null) : ($student['weighted_average'] ?? null),
             'supplementary_average' => $accumulated ? ($student['weighted_average'] ?? null) : null,
             'band' => $this->liveBand($student['band'] ?? null),

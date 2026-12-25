@@ -14,6 +14,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentItemAnalysis;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Documents\Abbreviations;
@@ -150,7 +151,8 @@ class InstrumentGrid
             'code' => $item->code,
             'short' => Abbreviations::questionNumber($item->code),
             'group' => $instrument->groups->firstWhere('id', $item->instrument_group_id)?->label,
-            'quota' => $this->number($item->points_possible).($item->is_bonus ? ' · '.__('bónus') : ''),
+            // Sem cotação não é zero: traço na coluna, por extenso na legenda das questões.
+            'quota' => ($item->points_possible === null ? self::DASH : $this->number($item->points_possible)).($item->is_bonus ? ' · '.__('bónus') : ''),
             'bonus' => (bool) $item->is_bonus,
         ])->all());
 
@@ -433,7 +435,8 @@ class InstrumentGrid
 
         foreach ($summaryColumns as $column) {
             $cells[] = match ($column['kind']) {
-                'raw' => $this->rawCell($sum, $instrument, $partial),
+                // Quem faltou a tudo não fez a prova: um bónus lançado não vira pontuação bruta.
+                'raw' => $absent ? $this->absentRawCell($sum !== null) : $this->rawCell($sum, $instrument, $partial),
                 'result' => $this->resultCell($officialCells),
                 'level' => $this->levelCell($officialCells, $mentionShorts),
                 default => $this->domainCell($officialCells, (string) $column['domain_key'], $mentionShorts),
@@ -467,6 +470,14 @@ class InstrumentGrid
     }
 
     /**
+     * @return array<string, mixed>
+     */
+    protected function absentRawCell(bool $hasBonusMark): array
+    {
+        return ['text' => self::DASH, 'short' => null, 'detail' => $hasBonusMark ? __('bónus sem efeito: faltou') : null, 'state' => null, 'negative' => null];
+    }
+
+    /**
      * The engine's global figure — or, when there is none, the reason, as the
      * screen shows it («Por classificar», «Ausente»…).
      *
@@ -477,6 +488,19 @@ class InstrumentGrid
     {
         $global = $official['global'] ?? null;
         $percent = is_array($global) ? $this->percent($global) : null;
+
+        $absence = $official['full_absence'] ?? null;
+
+        // «Faltou · 0%» quando as faltas contam como zero; só «Faltou» quando não contam.
+        if ($absence !== null) {
+            return [
+                'text' => FullAbsence::prefix($absence, $percent ?? ''),
+                'short' => null,
+                'detail' => null,
+                'state' => $percent === null ? $absence : 'classified',
+                'negative' => $global['below_threshold'] ?? null,
+            ];
+        }
 
         if ($percent === null) {
             return [
@@ -709,7 +733,7 @@ class InstrumentGrid
             'code' => $item->code,
             'group' => $instrument->groups->firstWhere('id', $item->instrument_group_id)?->label,
             'label' => $item->label,
-            'quota' => $this->number($item->points_possible),
+            'quota' => $item->points_possible === null ? __('sem cotação') : $this->number($item->points_possible),
             'bonus' => (bool) $item->is_bonus,
             'domains' => $item->domainAllocations->map(
                 fn ($allocation): string => $allocation->domain->name.' '.$this->number($allocation->allocation_percent).' %',

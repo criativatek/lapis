@@ -165,7 +165,7 @@ class TimetableActivityPlacementTest extends TestCase
 
         $copy = $this->inTenant($this->organization, fn () => TimetableActivity::query()->whereKeyNot($support->id)->withCount('participants')->sole());
         $this->assertSame(0, $copy->participants_count);
-        $this->assertStringContainsString('não podes apoiar', session('inertia.flash_data')['scheduleNotice']['message'] ?? '');
+        $this->assertStringContainsString('não pode apoiar', session('inertia.flash_data')['scheduleNotice']['message'] ?? '');
     }
 
     #[Test]

@@ -25,6 +25,69 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.8] — 2026-12-25
+
+> **Lote: «Faltou» à parte do resultado, critérios na análise, elegibilidade e leveza (#477, #478, #480, #481, #482,
+> #483).** Medidas aprovadas com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado na main;
+> não publicado.
+
+### Adicionado
+- **Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo indicador da
+  grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).
+
+### Alterado
+- **«Faltou» dito à parte do resultado** (B2, DEC-RESP-20261224-G): nos Resultados do elemento, na pauta, no
+  acumulado, no Quadro Síntese, na Estatística e na evolução do aluno, «Faltou · 0%» ou «Faltou» conforme a regra; nos
+  PDF, CSV e XLSX o número não muda e há uma coluna «Participação» só quando alguém faltou; os relatórios distinguem
+  a falta da resposta em branco. Os momentos novos guardam o estado; os anteriores não o ganham nem mudam (#478).
+- **Leveza:** mínimo de 12 px no calendário (mês e ano), na etiqueta da chave de acesso e na ficha de acompanhamento
+  do aluno; no mês, a hora passa para antes da espécie e entra na dica (#482). Perfil de avaliação com formulário
+  progressivo (escala, anos de escolaridade e nota de alteração recolhidos e ditos no resumo; um erro reabre o grupo
+  mesmo depois de fechado à mão) e alvos de toque de 44 px no telemóvel (#483).
+- **3.ª pessoa** no Horário, nas atividades, nas exceções do calendário, no pedido de colaboração e nas frases da
+  página da aula (DT-16, continuação da #460; ainda há mensagens por rever no Horário e no calendário) (#481).
+
+### Corrigido
+- O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar» (#478).
+- No relatório individual, o aviso de cobertura parcial deixa de sair quando o período não tem resultado (#478).
+
+### Interno
+- Elegibilidade por data: mais duas cópias passam à regra partilhada (`ElementEligibility`), com prova de
+  equivalência e teste de arquitetura (#480).
+- Teste da análise do instrumento com marcador sem acentos; `docs/status.md` e `product-direction.md` §7 deixam de
+  dizer que «preparar o ano seguinte» é só proposta (existe desde a 0.268.0 e a 0.272.0).
+- Dois testes que falhavam ao acaso deixam de depender do sorteio: o nome do utilizador no email de confirmação do
+  suporte e o peso inválido do backup do Ensino Superior (que podia coincidir com um ULID).
+
+## [0.334.7] — 2026-12-25
+
+> **Lote: leveza (2.ª leva), Ensino Superior, período pela data e correções (#460, #462, #463, #464, #465, #466, #467,
+> #470, #471, #472, #473, #474, #475).** Medidas aprovadas com revisão independente. Sem migrações. Integrado na main;
+> não publicado.
+
+### Adicionado
+- **Painel: bloco «A seguir»** (próxima aula, tarefa seguinte, primeiros passos; uma só ação principal; os três
+  cartões mantêm-se) (#471).
+- **Ensino Superior:** ajuda própria na Central de Ajuda (#467) e «Configurações › Níveis de ensino» (#470).
+- **«Pontos fortes»** com a contagem dos registos de progresso do período, sem descrições nem nomes (#475).
+
+### Alterado
+- **Período pela data** (bc-10): a autoavaliação abre no período que contém hoje; o novo elemento de avaliação só
+  pré-seleciona o período quando um único contém a data e avisa nos restantes casos; nada muda num elemento gravado
+  (#474).
+- **Leveza:** mínimo de 12 px no menu, no Painel, nos resultados e nas pautas, com o tamanho de papel preservado
+  (#463, #466); ficha da turma com atalhos agrupados e uma ação principal (#472); ano letivo com formulário
+  progressivo e alvos de toque de 44 px (#473); o resto das Aulas na 3.ª pessoa (#460).
+
+### Corrigido
+- Uma questão sem cotação deixa de fazer falhar a grelha impressa, o Quadro Síntese e o seu XLSX, e a síntese do ano
+  nos momentos formais; a cotação de uma questão com pontos lançados já não pode ser apagada (#464).
+- Os alertas e os «Pontos fortes» passam a contar o último dia do período por inteiro (#475).
+
+### Interno
+- Ações do GitHub atualizadas (setup-php 2.41.0, setup-node 7.2.0), em substituição da #73 (#462).
+- ADR-0021: identidade global única e cinco relações independentes (#465).
+
 ## [0.334.6] — 2026-12-25
 
 > **Grelhas (Fase 1) e motor de cálculo 1.2 (#420, #400, #413, #401, #403, #409, #399, #405, #408, #410, #411, #427,

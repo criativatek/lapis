@@ -11,6 +11,8 @@ import ClassSynopsisTable from '@/components/results/ClassSynopsisTable.vue';
 import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
 import FinalDomainDecisionDialog from '@/components/results/FinalDomainDecisionDialog.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { illegibleScaleNotice, momentsColumnCount, printScale, recommendedPaper, usableWidthPx } from '@/lib/quadroPrint';
 import type { Paper } from '@/lib/quadroPrint';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
@@ -49,6 +51,8 @@ type DomainCell = {
     domain_id: number;
     weighted_average: string | null;
     accumulated_average: string | null;
+    full_absence?: FullAbsenceState;
+    accumulated_full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     evolution: Evolution;
     self_assessment: SelfAssessmentReading;
@@ -60,6 +64,8 @@ type PeriodCell = {
     period_label: string;
     weighted_average: string | null;
     accumulated_average: string | null;
+    full_absence?: FullAbsenceState;
+    accumulated_full_absence?: FullAbsenceState;
     coverage_warning: boolean;
     evolution: Evolution;
     domains: DomainCell[];
@@ -1234,7 +1240,7 @@ function proposalText(proposal: Proposal | undefined): string {
                             <template v-for="(period, index) in student.periods" :key="`${student.enrollment_id}-${domain.id}-${period.period_id}`">
                                 <td class="px-2 py-1.5 text-center tabular-nums" :class="index === 0 ? GROUP_RULE : ''">
                                     <span :class="{ 'text-muted-foreground': (domainCell(period, domain.id)?.weighted_average ?? null) === null }">
-                                        {{ pct(domainCell(period, domain.id)?.weighted_average ?? null) }}
+                                        {{ withFullAbsence(domainCell(period, domain.id)?.full_absence, pct(domainCell(period, domain.id)?.weighted_average ?? null)) }}
                                     </span>
                                     <CircleAlert
                                         v-if="domainCell(period, domain.id)?.coverage_warning"
@@ -1248,7 +1254,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                          e o título traz também a proposta. -->
                                     <span
                                         v-if="periodDomainDecision(student, period, domain.id)"
-                                        class="ml-1 inline-block rounded px-1 text-[10px] leading-4 font-semibold whitespace-nowrap ring-1 ring-current/50 ring-inset"
+                                        class="ml-1 inline-block rounded px-1 text-xs print:text-[10px] leading-4 font-semibold whitespace-nowrap ring-1 ring-current/50 ring-inset"
                                         :class="periodDomainDecision(student, period, domain.id)!.classes"
                                         :title="periodDomainDecision(student, period, domain.id)!.title"
                                         :aria-label="`${domain.name} — ${periodDomainDecision(student, period, domain.id)!.title}`"
@@ -1270,7 +1276,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                         tag="sup"
                                         prefix="Auto "
                                         compact
-                                        class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                        class="ml-0.5 rounded bg-muted px-1 text-xs font-normal print:text-[10px] whitespace-nowrap text-muted-foreground"
                                     />
                                 </td>
                                 <td
@@ -1301,9 +1307,9 @@ function proposalText(proposal: Proposal | undefined): string {
                                     :aria-label="`Ver a decomposição do ${ACCUMULATED.toLowerCase()} de ${student.name} em ${domain.name}`"
                                     @click="openBreakdown(student, student.periods[lastPeriodIndex], domain.ulid)"
                                 >
-                                    {{ pct(domainCell(student.periods[lastPeriodIndex], domain.id)?.accumulated_average ?? null) }}
+                                    {{ withFullAbsence(domainCell(student.periods[lastPeriodIndex], domain.id)?.accumulated_full_absence, pct(domainCell(student.periods[lastPeriodIndex], domain.id)?.accumulated_average ?? null)) }}
                                 </button>
-                                <span v-else class="text-muted-foreground">—</span>
+                                <span v-else class="text-muted-foreground">{{ withFullAbsence(domainCell(student.periods[lastPeriodIndex], domain.id)?.accumulated_full_absence, '—') }}</span>
                             </td>
                             <!-- The band that accumulated figure falls in, on the
                                  profile's own scale. Never a threshold decided
@@ -1326,7 +1332,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                 class="px-2 py-1.5 text-center font-medium tabular-nums"
                                 :class="BLOCK_RULE"
                             >
-                                <span :class="{ 'text-muted-foreground': period.weighted_average === null }">{{ pct(period.weighted_average) }}</span>
+                                <span :class="{ 'text-muted-foreground': period.weighted_average === null }">{{ withFullAbsence(period.full_absence, pct(period.weighted_average)) }}</span>
                                 <CircleAlert
                                     v-if="period.coverage_warning"
                                     class="ml-0.5 inline size-3 text-amber-500"
@@ -1356,9 +1362,9 @@ function proposalText(proposal: Proposal | undefined): string {
                                     :aria-label="`Ver a decomposição do ${ACCUMULATED.toLowerCase()} de ${student.name} até ao fim do ${period.period_label}`"
                                     @click="openBreakdown(student, period, null)"
                                 >
-                                    {{ pct(period.accumulated_average) }}
+                                    {{ withFullAbsence(period.accumulated_full_absence, pct(period.accumulated_average)) }}
                                 </button>
-                                <span v-else class="text-muted-foreground">—</span>
+                                <span v-else class="text-muted-foreground">{{ withFullAbsence(period.accumulated_full_absence, '—') }}</span>
                             </td>
                             <td v-if="!closesTheYear(index)" class="px-2 py-1.5 text-center tabular-nums">
                                 <span v-if="period.classification?.proposal.value" class="rounded bg-muted px-1.5 py-0.5">
@@ -1460,7 +1466,7 @@ function proposalText(proposal: Proposal | undefined): string {
                                 }}</component>
                                 <sup
                                     v-if="domainFinalAppreciation(student, domain.id)?.decided"
-                                    class="ml-0.5 rounded bg-muted px-1 text-[10px] font-normal whitespace-nowrap text-muted-foreground"
+                                    class="ml-0.5 rounded bg-muted px-1 text-xs font-normal print:text-[10px] whitespace-nowrap text-muted-foreground"
                                     :title="domainFinalTitle(student, domain)"
                                     :aria-label="domainFinalTitle(student, domain)"
                                 >prof.</sup>
@@ -1704,7 +1710,7 @@ function proposalText(proposal: Proposal | undefined): string {
         </div>
 
         <!-- O RODAPÉ DO PAPEL: a nota da escola e a data de emissão. -->
-        <footer class="hidden border-t border-border pt-2 text-[11px] print:block" data-test="print-footer">
+        <footer class="hidden border-t border-border pt-2 text-xs print:block print:text-[11px]" data-test="print-footer">
             <p v-if="printDocument.identity.footer_note">{{ printDocument.identity.footer_note }}</p>
             <p>{{ printDocument.issued_label }}</p>
         </footer>

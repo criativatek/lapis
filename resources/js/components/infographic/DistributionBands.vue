@@ -103,7 +103,7 @@ function isLit(key: string): boolean {
 
                         <p
                             v-if="band.label"
-                            class="mt-1 truncate text-[10px] font-medium uppercase tracking-wider"
+                            class="mt-1 truncate text-xs font-medium"
                             :class="band.count === 0 ? 'text-muted-foreground/70' : 'text-foreground/70'"
                         >{{ band.label }}</p>
 
@@ -111,7 +111,7 @@ function isLit(key: string): boolean {
                             <span class="font-semibold">{{ band.count }}</span>
                             <span class="ml-1 text-muted-foreground">{{ band.count === 1 ? 'aluno' : 'alunos' }}</span>
                         </p>
-                        <p class="text-[11px] tabular-nums text-muted-foreground">{{ band.share }}</p>
+                        <p class="text-xs tabular-nums text-muted-foreground">{{ band.share }}</p>
                     </template>
 
                     <!-- The calculated reading has no assigned value to lead
@@ -123,7 +123,7 @@ function isLit(key: string): boolean {
                                 :style="{ backgroundColor: band.colour, opacity: band.count === 0 ? 0.35 : 1 }"
                             ></span>
                             <span
-                                class="truncate text-[10px] font-semibold uppercase tracking-wider"
+                                class="truncate text-xs font-semibold"
                                 :class="band.count === 0 ? 'text-muted-foreground' : 'text-foreground/80'"
                             >{{ band.label }}</span>
                         </span>
@@ -134,7 +134,7 @@ function isLit(key: string): boolean {
                         >
                             {{ band.count }}
                         </p>
-                        <p class="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
+                        <p class="mt-0.5 text-xs tabular-nums text-muted-foreground">
                             {{ band.share }}<span class="ml-1">{{ band.count === 1 ? 'aluno' : 'alunos' }}</span>
                         </p>
                     </template>
@@ -154,7 +154,7 @@ function isLit(key: string): boolean {
             </li>
         </ul>
 
-        <p class="mt-3 text-[11px] text-muted-foreground">
+        <p class="mt-3 text-xs text-muted-foreground">
             {{ placed === 1 ? '1 aluno colocado na escala' : `${placed} alunos colocados na escala` }}.
             Um nível vazio continua visível — é um facto sobre a turma.
         </p>

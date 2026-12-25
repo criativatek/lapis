@@ -65,11 +65,11 @@ const rows = computed(() => [...adaptedThisWeek.value, ...beyond.value]);
                             <span>{{ day.weekday }}</span>
                             <span class="font-medium text-muted-foreground tabular-nums">{{ day.day }}</span>
                         </span>
-                        <span v-if="day.non_teaching" class="text-[11px] leading-[14px] text-muted-foreground italic">{{ day.non_teaching }}</span>
+                        <span v-if="day.non_teaching" class="text-xs leading-[14px] text-muted-foreground italic">{{ day.non_teaching }}</span>
                         <span
                             v-for="lesson in day.lessons"
                             :key="`${lesson.start_time}-${lesson.class.ulid}`"
-                            class="flex min-w-0 items-center gap-1 overflow-hidden rounded-[5px] px-1 py-[3px] text-[10.5px] leading-[14px] whitespace-nowrap"
+                            class="flex min-w-0 items-center gap-1 overflow-hidden rounded-[5px] px-1 py-[3px] text-xs leading-[14px] whitespace-nowrap"
                             :class="toneClasses(lesson)"
                             :title="`${lesson.start_time} ${lesson.label}`"
                         >
@@ -80,7 +80,7 @@ const rows = computed(() => [...adaptedThisWeek.value, ...beyond.value]);
                         <span
                             v-for="event in day.events"
                             :key="`${event.kind}-${event.title}-${event.href}`"
-                            class="flex min-w-0 items-center gap-1 overflow-hidden py-0.5 text-[11px] leading-[14px] whitespace-nowrap"
+                            class="flex min-w-0 items-center gap-1 overflow-hidden py-0.5 text-xs leading-[14px] whitespace-nowrap"
                             :class="event.kind === 'instrument' ? 'font-semibold text-foreground' : 'text-muted-foreground'"
                             :title="`${event.type_label}: ${event.title}${event.class_label ? ' · ' + event.class_label : ''}`"
                         >

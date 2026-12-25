@@ -198,7 +198,7 @@ describe('collaboration/RequestForm — o momento', () => {
         const wrapper = mount(RequestForm, { props: formProps() });
 
         expect(wrapper.get('[data-testid="request-moment-on"]').attributes('min')).toBe('2026-10-15');
-        expect(wrapper.get('[data-testid="request-moment"]').text()).toContain('você não vê o horário de quem recebe');
+        expect(wrapper.get('[data-testid="request-moment"]').text()).toContain('O horário de quem recebe não é mostrado');
 
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
         expect(mocks.forms[0].transformed).toMatchObject({ moment_on: null, moment_starts_at: null, moment_ends_at: null });

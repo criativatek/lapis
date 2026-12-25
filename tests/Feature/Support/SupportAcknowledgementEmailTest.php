@@ -264,7 +264,8 @@ class SupportAcknowledgementEmailTest extends TestCase
     #[Test]
     public function nothing_the_person_wrote_leaves_in_the_acknowledgement(): void
     {
-        $user = User::factory()->create();
+        // Nome fixo: o email cumprimenta pelo nome, e o faker pt_PT pode sortear «Beatriz».
+        $user = User::factory()->create(['name' => 'Ana Sofia Pereira']);
         $pedido = $this->openAuthenticated($user);
 
         SupportMessage::query()->where('support_request_id', $pedido->getKey())->update([

@@ -115,7 +115,7 @@ class RectifyLessonOutcome
 
             if (mb_strlen($motive) < self::MOTIVE_MIN || mb_strlen($motive) > self::MOTIVE_MAX) {
                 throw ValidationException::withMessages([
-                    'rectification_note' => __('Indica o motivo da correção (entre :min e :max carateres).', ['min' => self::MOTIVE_MIN, 'max' => self::MOTIVE_MAX]),
+                    'rectification_note' => __('Indique o motivo da correção (entre :min e :max carateres).', ['min' => self::MOTIVE_MIN, 'max' => self::MOTIVE_MAX]),
                 ]);
             }
 
@@ -217,7 +217,7 @@ class RectifyLessonOutcome
 
             if (mb_strlen($motive) < self::MOTIVE_MIN || mb_strlen($motive) > self::MOTIVE_MAX) {
                 throw ValidationException::withMessages([
-                    'rectification_note' => __('Indica o motivo da correção (entre :min e :max carateres).', ['min' => self::MOTIVE_MIN, 'max' => self::MOTIVE_MAX]),
+                    'rectification_note' => __('Indique o motivo da correção (entre :min e :max carateres).', ['min' => self::MOTIVE_MIN, 'max' => self::MOTIVE_MAX]),
                 ]);
             }
 

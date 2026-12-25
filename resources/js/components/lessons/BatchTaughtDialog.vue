@@ -139,14 +139,14 @@ const modes = computed<{ value: Mode; label: string; hint: string; disabled?: bo
         label: 'Aulas selecionadas',
         hint:
             props.selected.length === 0
-                ? 'Seleciona primeiro aulas na lista ou no horário.'
+                ? 'Selecione primeiro aulas na lista ou no horário.'
                 : `${props.selected.length} aula${props.selected.length === 1 ? '' : 's'} selecionada${props.selected.length === 1 ? '' : 's'}.`,
         disabled: props.selected.length === 0,
     },
     {
         value: 'range',
         label: 'Outro intervalo',
-        hint: 'Escolhe uma data inicial e uma data final.',
+        hint: 'Escolha uma data inicial e uma data final.',
     },
 ]);
 
@@ -247,7 +247,7 @@ function submit(): void {
             <DialogHeader class="space-y-2">
                 <DialogTitle>{{ selectionOnly ? 'Marcar selecionadas como lecionadas' : 'Marcar aulas como lecionadas' }}</DialogTitle>
                 <DialogDescription>
-                    {{ selectionOnly ? 'Confirma o resumo abaixo. Nada é alterado antes de confirmares.' : 'Escolhe quais. Nada é alterado antes de confirmares.' }}
+                    {{ selectionOnly ? 'Confirme o resumo abaixo. Nada é alterado antes de confirmar.' : 'Escolha quais. Nada é alterado antes de confirmar.' }}
                 </DialogDescription>
             </DialogHeader>
 
@@ -306,7 +306,7 @@ function submit(): void {
                     <p v-if="preview.attendance_pending > 0" class="mt-2 text-xs text-muted-foreground">
                         {{ preview.attendance_pending }} aula{{ preview.attendance_pending === 1 ? '' : 's' }}
                         sem rascunho de faltas fica{{ preview.attendance_pending === 1 ? '' : 'm' }} com «Assiduidade por registar».
-                        Podes registá-la depois na página de cada aula.
+                        Pode registá-la depois na página de cada aula.
                     </p>
                     <ul
                         v-if="preview.lessons.length > 0"

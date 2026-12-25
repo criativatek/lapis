@@ -8,6 +8,7 @@ import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCa
 import ItemAnalysisSection from '@/components/instruments/ItemAnalysisSection.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import { statusToneClasses } from '@/lib/statusTone';
@@ -389,7 +390,7 @@ const orderedStudents = computed(() => {
                                 <div class="flex flex-col items-end gap-0.5 whitespace-nowrap">
                                     <span v-if="globalPointsLabel(student)" class="text-xs font-medium" data-testid="global-points">{{ globalPointsLabel(student) }}</span>
                                     <span :class="toneClass(student.global, 'global')" :title="toneTitle(student.global, 'global')" data-testid="global-percent">
-                                        {{ displayValue(student.global) }}<sup
+                                        {{ withFullAbsence(student.full_absence, displayValue(student.global)) }}<sup
                                             v-if="hasPreciseFootnote(student.global)"
                                             class="cursor-help text-amber-600"
                                             title="Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
@@ -569,7 +570,12 @@ const orderedStudents = computed(() => {
         </section>
 
         <!-- Análise por questão: também durante a correção (a cobertura mostra o que falta) -->
-        <ItemAnalysisSection v-if="item_analysis" :analysis="item_analysis" />
+        <ItemAnalysisSection
+            v-if="item_analysis"
+            :analysis="item_analysis"
+            :instrument-ulid="context.instrument.ulid"
+            :can-edit="can_edit"
+        />
 
         <!-- e) Notas metodológicas -->
         <section

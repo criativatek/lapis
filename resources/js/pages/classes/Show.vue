@@ -886,6 +886,14 @@ function deleteResult(student: Student): void {
     });
 }
 
+// Os atalhos da turma, pelo momento em que se usam. A ordem dentro de cada grupo é a do servidor.
+const DAILY_SHORTCUTS = ['lessons', 'records', 'interventions'];
+const shortcutGroups = computed(() =>
+    [
+        { key: 'daily', label: 'Dia a dia', items: (props.shortcuts ?? []).filter((shortcut) => DAILY_SHORTCUTS.includes(shortcut.key)) },
+        { key: 'assessment', label: 'Avaliação', items: (props.shortcuts ?? []).filter((shortcut) => !DAILY_SHORTCUTS.includes(shortcut.key)) },
+    ].filter((group) => group.items.length > 0),
+);
 </script>
 
 <template>
@@ -995,22 +1003,31 @@ function deleteResult(student: Student): void {
             :right-now="rightNow"
         />
 
+        <!-- Atalhos em dois grupos e sem caixa: a ação principal da ficha é a de
+             «Agora nesta turma», por cima. -->
         <nav
             v-if="shortcuts?.length"
             aria-label="Atalhos da turma"
-            class="flex flex-wrap gap-2"
+            class="space-y-1 border-y border-border py-2"
             data-test="class-shortcuts"
         >
-            <Button
-                v-for="shortcut in shortcuts"
-                :key="shortcut.key"
-                as-child
-                variant="outline"
-                size="sm"
-                class="min-h-11"
+            <div
+                v-for="group in shortcutGroups"
+                :key="group.key"
+                class="flex flex-col sm:flex-row sm:items-baseline sm:gap-2"
+                :data-test="`shortcut-group-${group.key}`"
             >
-                <Link :href="shortcut.href" :data-test="`shortcut-${shortcut.key}`">{{ shortcut.label }}</Link>
-            </Button>
+                <p :id="`shortcut-group-${group.key}`" class="shrink-0 text-xs text-muted-foreground sm:w-20">
+                    {{ group.label }}
+                </p>
+                <ul class="flex flex-wrap gap-x-1" :aria-labelledby="`shortcut-group-${group.key}`">
+                    <li v-for="shortcut in group.items" :key="shortcut.key">
+                        <Button as-child variant="ghost" size="sm" class="min-h-11 px-2 text-primary hover:text-primary md:min-h-9">
+                            <Link :href="shortcut.href" :data-test="`shortcut-${shortcut.key}`">{{ shortcut.label }}</Link>
+                        </Button>
+                    </li>
+                </ul>
+            </div>
         </nav>
 
         <p v-if="othersWork" class="text-sm text-muted-foreground" data-test="others-work-entry">
@@ -1313,7 +1330,7 @@ function deleteResult(student: Student): void {
                          nesta página, sem um sinal explícito de «terminei».
                          Este botão é esse sinal — um gesto de saída, não uma
                          mutação de dados. -->
-                    <Button v-if="students.length" as-child size="sm" class="min-h-11 sm:min-h-9">
+                    <Button v-if="students.length" as-child variant="outline" size="sm" class="min-h-11 sm:min-h-9">
                         <Link href="/classes">
                             Concluir
                         </Link>
@@ -1688,7 +1705,7 @@ function deleteResult(student: Student): void {
                 <p class="text-sm text-muted-foreground">
                     Registe e acompanhe informação pedagógica relevante da turma e dos alunos.
                 </p>
-                <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
+                <Button as-child variant="outline" size="sm" class="min-h-11 w-full sm:w-auto">
                     <Link :href="`/classes/${schoolClass.ulid}/characterisation`">Abrir caracterização</Link>
                 </Button>
             </CardContent>
@@ -1711,7 +1728,7 @@ function deleteResult(student: Student): void {
                         <template v-else-if="notebook?.count === 1">1 registo</template>
                         <template v-else>{{ notebook?.count }} registos</template>
                     </p>
-                    <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
+                    <Button as-child variant="outline" size="sm" class="min-h-11 w-full sm:w-auto">
                         <Link :href="`/classes/${schoolClass.ulid}/notebook`">Abrir caderno</Link>
                     </Button>
                 </div>
@@ -1749,7 +1766,7 @@ function deleteResult(student: Student): void {
         <!-- O mesmo «Concluir» do topo, no fim da lista: numa turma de trinta
              alunos o de cima já saiu do ecrã. Navegação pura, mesmo destino. -->
         <div v-if="students.length && !schoolClass.archived && canManageRoster" class="flex justify-end">
-            <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
+            <Button as-child variant="outline" size="sm" class="min-h-11 w-full sm:w-auto">
                 <Link href="/classes">Concluir</Link>
             </Button>
         </div>

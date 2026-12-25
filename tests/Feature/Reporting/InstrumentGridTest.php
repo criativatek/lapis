@@ -21,6 +21,7 @@ use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
+use App\Services\Assessment\Moments\CaptureYearSynthesis;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\RecordScores;
 use App\Services\Reporting\ClassDocuments\InstrumentGrid;
@@ -445,6 +446,47 @@ class InstrumentGridTest extends TestCase
             $value = (float) str_replace(',', '.', explode('/', rtrim($printed, ' *'))[0]);
             $this->assertEqualsWithDelta($screenTotal, $value, 0.00001, "student {$number}");
         }
+    }
+
+    #[Test]
+    public function a_question_without_a_quota_is_printed_as_such_and_never_as_zero(): void
+    {
+        $numeros = $this->domain('Números e Operações');
+        $instrument = $this->asTenant(function () use ($numeros): Instrument {
+            $domains = [['domain_id' => $numeros->id, 'allocation_percent' => 100]];
+            $instrument = $this->makeInstrument(['title' => 'Sem cotação', 'allow_bonus' => true], [
+                ['code' => 'Q1', 'label' => 'Q1', 'points_possible' => 10, 'domains' => $domains],
+                ['code' => 'Q2', 'label' => 'Q2', 'points_possible' => null, 'domains' => $domains],
+                ['code' => 'B1', 'label' => 'Bónus', 'points_possible' => null, 'is_bonus' => true, 'domains' => $domains],
+                ['code' => 'Q3', 'label' => 'Q3', 'points_possible' => null],
+            ]);
+
+            $this->record($instrument, [[1, 'Q1', ResultState::Assessed, 7.5]]);
+
+            return $instrument;
+        });
+
+        $grid = $this->grid($instrument);
+
+        $quotas = array_column(array_slice($grid['blocks'][0]['columns'], 0, 4), 'quota');
+        $this->assertSame(['10', '—', '— · bónus', '—'], $quotas);
+        $this->assertSame(['10', 'sem cotação', 'sem cotação', 'sem cotação'], array_column($grid['legend']['questions'], 'quota'));
+        // As questões sem cotação não entram no resultado: 7,5 em 10.
+        $this->assertSame('75,0 % *', $this->cellOf($grid, '1', 'result')['text']);
+
+        // The grid on screen, Resultados and both outputs of the document, by their real routes.
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")->assertOk();
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}/resultados")->assertOk();
+        $url = "/instruments/{$instrument->ulid}/impressao";
+        $this->actingAs($this->teacher)->get($url)->assertOk();
+        $this->actingAs($this->teacher)->get($url.'/pdf')->assertOk()->assertHeader('content-type', 'application/pdf');
+
+        // O Quadro Síntese, o seu ficheiro e a síntese que o momento formal guarda usam outro adaptador.
+        $summary = "/classes/{$this->asTenant(fn (): string => $this->class()->ulid)}/results/quadro-sintese";
+        $this->actingAs($this->teacher)->get($summary)->assertOk();
+        $this->actingAs($this->teacher)->get($summary.'/xlsx')->assertOk();
+        // `capture()` engole a falha e devolve null: exigir o documento é o que a denuncia.
+        $this->assertNotNull($this->asTenant(fn (): ?array => app(CaptureYearSynthesis::class)->capture($this->class())));
     }
 
     #[Test]

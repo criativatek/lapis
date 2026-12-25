@@ -188,4 +188,54 @@ class InstrumentItemNoteShowTest extends TestCase
             $this->assertStringNotContainsString('dicção', (string) $response->getContent());
         });
     }
+
+    /** GM-07 (DR-5): o mesmo na «Análise do instrumento» — só se existe, sem o texto. */
+    #[Test]
+    public function the_instrument_analysis_says_which_questions_have_criteria_without_the_text(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->makeInstrument($this->user);
+            $items = $instrument->items()->get();
+
+            $this->actingAs($this->user)
+                ->get("/instruments/{$instrument->ulid}/resultados")
+                ->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->component('instruments/Results', false)
+                    ->where('can_edit', true)
+                    ->where('item_analysis.questions.0.item_ulid', $items[0]->ulid)
+                    ->where('item_analysis.questions.0.has_criterion_note', false)
+                    ->where('item_analysis.questions.1.item_id', $items[1]->id)
+                    ->where('item_analysis.questions.1.has_criterion_note', true)
+                    ->missing('item_analysis.questions.1.criterion_note'))
+                // Marcador sem acentos: no JSON da página o «ç» de «dicção» sai escapado,
+                // e procurar o texto inteiro passaria mesmo que ele lá estivesse.
+                ->assertDontSee('Audibilidade 5', false);
+        });
+    }
+
+    #[Test]
+    public function an_observer_reads_the_criteria_from_the_analysis_but_cannot_change_them(): void
+    {
+        $this->inTenant(function (): void {
+            $instrument = $this->makeInstrument($this->user, 'observer');
+            $second = $instrument->items()->get()[1];
+
+            $this->actingAs($this->user)
+                ->get("/instruments/{$instrument->ulid}/resultados")
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->component('instruments/Results', false)
+                    ->where('can_edit', false)
+                    ->where('item_analysis.questions.1.has_criterion_note', true));
+
+            $this->actingAs($this->user)->getJson($this->noteUrl($instrument, $second->ulid))
+                ->assertOk()
+                ->assertJson(['note' => $second->criterion_note]);
+
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}/items/notes", ['notes' => [$second->id => 'Outro critério']])
+                ->assertForbidden();
+            $this->assertSame($second->criterion_note, $second->fresh()->criterion_note);
+        });
+    }
 }

@@ -325,7 +325,7 @@ function onOpenChange(open: boolean): void {
                         </span>
                     </li>
                 </ul>
-                <p v-if="hasSelfAssessment" class="border-t border-border px-3 py-1.5 text-[11px] text-muted-foreground">
+                <p v-if="hasSelfAssessment" class="border-t border-border px-3 py-1.5 text-xs text-muted-foreground">
                     «A» é o que o aluno disse de si próprio. É informação de apoio — nunca determina a
                     classificação.
                     <template v-if="hasEarlierMark">{{ EARLIER_LEGEND }}</template>

@@ -56,7 +56,7 @@ export function useActivityPlacement(options: {
 
         // Uma hora que passa da meia-noite não cabe no dia.
         if (end > 23 * 60 + 59 || endsAt <= cell.startsAt) {
-            toast.error('Esta hora não cabe no dia. Escolhe uma hora mais cedo.');
+            toast.error('Esta hora não cabe no dia. Escolha uma hora mais cedo.');
 
             return;
         }

@@ -45,7 +45,23 @@ final readonly class HelpArticle
          * is the same on every plan.
          */
         public ?string $planNote = null,
+        /**
+         * A quem o artigo se dirige. Null é o ensino básico e secundário (o caso de sempre);
+         * `higher_education` é um artigo só do Ensino Superior; `all` serve os dois contextos.
+         * Ver `HelpCenter::isFor()`.
+         */
+        public ?string $audience = null,
     ) {}
+
+    public const HIGHER_EDUCATION = 'higher_education';
+
+    public const ALL = 'all';
+
+    /** Se o artigo se lista no contexto pedido (escola ou Ensino Superior). */
+    public function isFor(bool $higherEducation): bool
+    {
+        return $this->audience === self::ALL || ($this->audience === self::HIGHER_EDUCATION) === $higherEducation;
+    }
 
     /**
      * @param  array<string, mixed>  $data  The array a `resources/help/articles/*.php` file returns.
@@ -66,6 +82,7 @@ final readonly class HelpArticle
             contexts: $data['contexts'] ?? [],
             order: (int) ($data['order'] ?? 0),
             planNote: $data['plan_note'] ?? null,
+            audience: $data['audience'] ?? null,
         );
     }
 

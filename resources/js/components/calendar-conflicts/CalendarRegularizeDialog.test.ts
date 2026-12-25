@@ -344,7 +344,7 @@ describe('CalendarRegularizeDialog', () => {
         expect(fetchMock).not.toHaveBeenCalled();
         expect(wrapper.text()).toContain('Aulas para rever');
         expect(wrapper.text()).toContain('Já foi corrigido o que podia ser corrigido automaticamente.');
-        expect(wrapper.text()).toContain('Esta aula das tuas turmas cai num dia sem aulas e fica como está');
+        expect(wrapper.text()).toContain('Esta aula das suas turmas cai num dia sem aulas e fica como está');
         expect(wrapper.find('[data-testid="regularize-confirm"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="regularize-review-item"]').exists()).toBe(true);
     });

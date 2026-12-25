@@ -195,11 +195,11 @@ class LessonCalendarConflictController extends Controller implements HasMiddlewa
         }
 
         if ($later > 0) {
-            $message .= ' '.trans_choice('{1} 1 aula com planeamento fica para a próxima correção: volta a «Ver e corrigir».|[2,*] :count aulas com planeamento ficam para a próxima correção: volta a «Ver e corrigir».', $later);
+            $message .= ' '.trans_choice('{1} 1 aula com planeamento fica para a próxima correção: volte a «Ver e corrigir».|[2,*] :count aulas com planeamento ficam para a próxima correção: volte a «Ver e corrigir».', $later);
         }
 
         if ($flagged - $later > 0) {
-            $message .= ' '.trans_choice('{1} 1 aula fica como está, para a reveres.|[2,*] :count aulas ficam como estão, para as reveres.', $flagged - $later);
+            $message .= ' '.trans_choice('{1} 1 aula fica como está, para a rever.|[2,*] :count aulas ficam como estão, para as rever.', $flagged - $later);
         }
 
         return $this->json($this->presenter->result($plan) + ['message' => $message]);

@@ -296,7 +296,7 @@ const description = computed(() => {
                         }}</span>
                         <span
                             v-if="month.is_current"
-                            class="rounded-full bg-foreground px-1.5 py-0.5 text-[0.65rem] text-background"
+                            class="rounded-full bg-foreground px-1.5 py-0.5 text-xs text-background"
                             >mês atual</span
                         >
                     </span>

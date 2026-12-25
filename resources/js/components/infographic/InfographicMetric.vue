@@ -50,8 +50,8 @@ withDefaults(
         ></span>
 
         <div class="flex items-baseline gap-2">
-            <span aria-hidden="true" class="text-[11px] font-semibold tabular-nums text-muted-foreground/70">{{ index }}</span>
-            <p class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ label }}</p>
+            <span aria-hidden="true" class="text-xs font-semibold tabular-nums text-muted-foreground/70">{{ index }}</span>
+            <p class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ label }}</p>
         </div>
 
         <p class="mt-2 text-[2rem] font-semibold leading-none tabular-nums tracking-tight">

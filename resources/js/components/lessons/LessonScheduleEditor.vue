@@ -232,8 +232,8 @@ function remove(slot: RecurringLessonSlot): void {
                 Horário de aulas
             </h2>
             <p class="mt-1 text-xs text-muted-foreground">
-                Define as aulas recorrentes desta turma. A vista semanal cria as
-                ocorrências quando precisares.
+                Defina as aulas recorrentes desta turma. A vista semanal cria as
+                ocorrências quando precisar.
             </p>
         </div>
 

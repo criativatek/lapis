@@ -125,6 +125,8 @@ class InstrumentController extends Controller
             ...$this->formOptions($class),
             'importableInstruments' => $this->importableInstrumentsFor($class),
             'defaultAcademicPeriodId' => $defaultAcademicPeriodId,
+            // bc-10: o período que contém hoje, enquanto o elemento não tem data.
+            'today' => now()->toDateString(),
             'defaultCreationMode' => 'quick',
             // Sem perfil não há domínios: o formulário mostra no topo o que falta e
             // como se resolve, sem sair dele (F1). Com perfil, nada.
@@ -1199,8 +1201,13 @@ class InstrumentController extends Controller
     {
         return [
             'periods' => AcademicPeriod::where('academic_year_id', $class->academic_year_id)
-                ->orderBy('sequence')->get(['id', 'label'])
-                ->map(fn (AcademicPeriod $period) => ['id' => $period->id, 'label' => $period->label]),
+                ->orderBy('sequence')->get(['id', 'label', 'starts_on', 'ends_on'])
+                ->map(fn (AcademicPeriod $period) => [
+                    'id' => $period->id,
+                    'label' => $period->label,
+                    'starts_on' => $period->starts_on->toDateString(),
+                    'ends_on' => $period->ends_on->toDateString(),
+                ]),
             'types' => InstrumentType::where('is_active', true)->orderBy('name')->get(['id', 'name', 'default_purpose'])
                 ->map(fn (InstrumentType $type) => ['id' => $type->id, 'label' => $type->name, 'default_purpose' => $type->default_purpose]),
             // The domains this class's active profile version assesses.
