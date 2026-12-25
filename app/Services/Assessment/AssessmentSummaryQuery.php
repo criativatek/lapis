@@ -180,19 +180,6 @@ class AssessmentSummaryQuery
                 }
             }
 
-            // Só falta o bónus de quem não tem nenhuma questão normal com pontos possíveis (todas
-            // dispensadas, anuladas ou não aplicáveis): o bónus não se lhe aplica (DEC-G.4, como a B2
-            // para quem faltou) e o estado é o das questões normais, não «por avaliar».
-            if ($state['key'] === 'pending' && $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)) {
-                $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
-                    ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
-                    ->values();
-
-                if (InstrumentCompleteness::bonusDoesNotApply(array_values($normalStates->all()))) {
-                    $state = self::studentStateFor($normalStates);
-                }
-            }
-
             $counts[self::summaryBucketFor($state['key'])]++;
 
             $applicableStudents[] = [

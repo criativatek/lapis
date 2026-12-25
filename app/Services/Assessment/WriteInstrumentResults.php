@@ -216,9 +216,9 @@ class WriteInstrumentResults
 
         $this->text($sheet, 2, $row, optional($enrollment->student->identity)->display_name ?? '(sem identidade)');
 
-        // O bónus não se aplica a quem não tem nenhuma questão normal com pontos possíveis (B2, DEC-G.4):
-        // em branco, não está por avaliar.
-        $bonusOff = InstrumentCompleteness::bonusDoesNotApply(array_values($items
+        // Numa ausência integral o bónus não se aplica (B2) e a conclusão nunca o pede: em branco, não
+        // está por avaliar.
+        $bonusOff = InstrumentCompleteness::isFullAbsence(array_values($items
             ->reject(fn (InstrumentItem $item): bool => (bool) $item->is_bonus)
             ->map(fn (InstrumentItem $item): ResultState => $scores->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
             ->all()));

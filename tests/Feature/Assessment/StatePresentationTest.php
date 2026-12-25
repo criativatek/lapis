@@ -50,7 +50,7 @@ use Tests\TestCase;
  * NÚMERO: só os rótulos, as marcas e as frases. Uma turma fictícia, um elemento com duas questões de 10
  * e um bónus de 5, um aluno por situação.
  *
- *  1 classificado · 2 dispensado com bónus em branco (DEC-G.4) · 3 entrou depois · 4 entrou depois e tem
+ *  1 classificado · 2 dispensado com bónus em branco · 3 entrou depois · 4 entrou depois e tem
  *  um valor lançado (Q1) · 5 já tinha saído · 6 não frequentava · 7 parcial (uma questão por avaliar) ·
  *  8 faltou a tudo
  */
@@ -208,7 +208,7 @@ class StatePresentationTest extends TestCase
             $this->assertNotNull($sheet);
 
             $rows = [];
-            foreach (range(3, 9) as $row) {
+            foreach (range(3, 10) as $row) {
                 $rows[(int) $sheet->getCell('A'.$row)->getValue()] = [
                     'Q1' => $sheet->getCell('C'.$row)->getValue(),
                     'Q2' => $sheet->getCell('D'.$row)->getValue(),
@@ -230,9 +230,13 @@ class StatePresentationTest extends TestCase
         $this->assertSame('Por avaliar', $rows[1]['B']);
         $this->assertEqualsWithDelta(0.7, (float) $rows[1]['percent'], 0.000001);
 
-        // Dispensado: o bónus não se lhe aplica (DEC-G.4).
+        // Dispensado: o bónus em branco continua «Por avaliar» — a conclusão assistida ainda o pede.
         $this->assertSame('Dispensado', $rows[2]['Q1']);
-        $this->assertSame('Não aplicável', $rows[2]['B']);
+        $this->assertSame('Por avaliar', $rows[2]['B']);
+
+        // Faltou a tudo (B2): o bónus não se aplica e nunca é pedido.
+        $this->assertSame('Ausente', $rows[8]['Q1']);
+        $this->assertSame('Não aplicável', $rows[8]['B']);
 
         // a / b / c: «Não aplicável» com o motivo, em cada questão e na classificação.
         $this->assertSame('Não aplicável — entrou depois', $rows[3]['Q1']);
@@ -255,7 +259,7 @@ class StatePresentationTest extends TestCase
     }
 
     #[Test]
-    public function a_blank_bonus_does_not_hide_the_state_of_someone_with_no_normal_points(): void
+    public function a_blank_bonus_of_a_full_absence_is_not_por_avaliar_and_the_rest_is_what_the_conclusion_asks(): void
     {
         $this->asTenant(function (): void {
             $instrument = $this->instrument();
@@ -263,29 +267,35 @@ class StatePresentationTest extends TestCase
 
             $summary = app(AssessmentSummaryQuery::class)->summaryFor($instrument);
             $students = collect($summary['students'])->keyBy('enrollment_id');
-            $this->assertSame('exempt', $students[$enrollments[2]->id]['state_key']);
+            // O dispensado com o bónus em branco continua «Por avaliar»: a conclusão ainda lho pede (a
+            // regra da conclusão não muda nesta PR).
+            $this->assertSame('pending', $students[$enrollments[2]->id]['state_key']);
+            $this->assertSame('absent', $students[$enrollments[8]->id]['state_key']);
             $this->assertSame('Por avaliar', $students[$enrollments[7]->id]['state_label']);
 
             $notApplicable = collect($summary['nonApplicableStudents'])->keyBy('enrollment_id');
             $this->assertSame('late_entry', $notApplicable[$enrollments[3]->id]['not_applicable_reason']);
             $this->assertSame('not_attending', $notApplicable[$enrollments[6]->id]['not_applicable_reason']);
 
-            // A conclusão diz o mesmo que a página: a célula de bónus do dispensado não se pede.
+            // A conclusão não muda: pede o bónus do dispensado (e escreve o «sem bónus»), nunca o de quem faltou.
             $completion = app(InstrumentCompleteness::class)->completion($instrument);
             $asked = array_column($completion['empty_bonus_cells'], 'enrollment_id');
             $this->assertContains($enrollments[1]->id, $asked);
-            $this->assertNotContains($enrollments[2]->id, $asked);
+            $this->assertContains($enrollments[2]->id, $asked);
+            $this->assertNotContains($enrollments[8]->id, $asked);
 
-            // Análise por questão: o bónus em branco do dispensado é «não aplicável», não «por avaliar».
+            // Análise por questão: como antes — o bónus em branco de quem faltou conta como falta (B2).
             $bonus = collect(app(InstrumentItemAnalysis::class)->forInstrument($instrument)['questions'])->firstWhere('code', 'B');
-            $this->assertSame(1, $bonus['not_applicable']);
-            $this->assertSame(2, $bonus['pending']);
-            $this->assertSame(0, $bonus['assessed']);
+            $this->assertSame(0, $bonus['not_applicable']);
+            $this->assertSame(3, $bonus['pending']);
+            $this->assertSame(1, $bonus['absent']);
 
-            // PDF do elemento: «N/A» no bónus do dispensado, e a legenda explica-o.
+            // PDF do elemento: «N/A» no bónus de quem faltou (nunca pedido), «—» no do dispensado (ainda pedido).
             $grid = app(InstrumentGrid::class)->build($instrument, new InstrumentGridOptions);
-            $row = collect($grid['blocks'][0]['rows'])->first(fn (array $candidate): bool => (string) $candidate['number'] === '2');
-            $this->assertSame('N/A', $row['cells'][2]['text']);
+            $row = fn (string $number): array => collect($grid['blocks'][0]['rows'])->first(fn (array $candidate): bool => (string) $candidate['number'] === $number);
+            $this->assertSame('N/A', $row('8')['cells'][2]['text']);
+            $this->assertSame('—', $row('2')['cells'][2]['text']);
+            $this->assertContains('Não aplicável', array_column($grid['legend']['states'], 'label'));
             $this->assertStringContainsString('não lhes é aplicável', (string) $grid['excluded_note']);
             $this->assertStringContainsString('entrou depois (2)', (string) $grid['excluded_note']);
         });

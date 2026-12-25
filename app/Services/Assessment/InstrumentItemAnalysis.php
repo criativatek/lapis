@@ -119,8 +119,7 @@ final class InstrumentItemAnalysis
     {
         $covered = count($roster);
 
-        // Quem faltou a tudo (true) e quem não tem questão normal com pontos possíveis (false): a quem o
-        // bónus não se aplica (a regra única, sobre as questões sem bónus).
+        // Quem faltou a tudo (a regra única, sobre as questões sem bónus).
         $fullyAbsent = [];
 
         foreach ($roster as $enrollment) {
@@ -128,9 +127,6 @@ final class InstrumentItemAnalysis
 
             if (InstrumentResultsContext::isFullAbsence($items, $scores[$id] ?? [])) {
                 $fullyAbsent[$id] = true;
-            } elseif (InstrumentResultsContext::bonusDoesNotApply($items, $scores[$id] ?? [])) {
-                // Nenhuma questão normal com pontos possíveis (DEC-G.4): o bónus não se lhe aplica.
-                $fullyAbsent[$id] = false;
             }
         }
 
@@ -202,7 +198,7 @@ final class InstrumentItemAnalysis
      *
      * @param  list<Enrollment>  $roster
      * @param  array<int, array<int, StudentItemScore>>  $scores
-     * @param  array<int, bool>  $fullyAbsent  true: faltou a tudo; false: sem questão normal com pontos (o bónus não se aplica)
+     * @param  array<int, true>  $fullyAbsent
      * @return array<string, mixed>
      */
     protected function question(InstrumentItem $item, array $roster, array $scores, array $fullyAbsent = []): array
@@ -223,10 +219,9 @@ final class InstrumentItemAnalysis
             $score = $scores[(int) $enrollment->getKey()][(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
 
-            // O bónus em branco de quem faltou a tudo não está por avaliar: conta-se como falta. O de quem
-            // não tem nenhuma questão normal com pontos possíveis também não: não se aplica (DEC-G.4).
+            // O bónus em branco de quem faltou a tudo não está por avaliar: conta-se como falta.
             if ($item->is_bonus && $state === ResultState::Pending && isset($fullyAbsent[(int) $enrollment->getKey()])) {
-                $state = $fullyAbsent[(int) $enrollment->getKey()] ? ResultState::Absent : ResultState::NotApplicable;
+                $state = ResultState::Absent;
             }
 
             if ($state === ResultState::Assessed && $score !== null && $score->points_earned !== null) {

@@ -1645,24 +1645,9 @@ function isUnresolved(student: Student): boolean {
     return props.items.some((item) => {
         const state = cell(student.enrollment_id, item.id).state;
 
-        // Numa ausência integral (B2), ou sem nenhuma questão normal que possa ter pontos (DEC-G.4), um
-        // bónus em branco não fica por decidir.
-        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && (isFullAbsence(student) || bonusDoesNotApply(student)));
+        // Numa ausência integral um bónus em branco não fica por decidir (B2).
+        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && isFullAbsence(student));
     });
-}
-
-/**
- * DEC-G.4: nenhuma questão normal deste aluno pode ter pontos (todas dispensadas, não aplicáveis, anuladas
- * ou faltas): o bónus não se aplica e o motor não o conta (`no_normal_points`). Dito sobre as células
- * guardadas e por guardar, como o resto da linha — o par de InstrumentCompleteness::bonusDoesNotApply.
- */
-function bonusDoesNotApply(student: Student): boolean {
-    const normals = props.items.filter((item) => !item.is_bonus);
-
-    return (
-        normals.length > 0 &&
-        normals.every((item) => !['assessed', 'pending', 'under_review'].includes(cell(student.enrollment_id, item.id).state))
-    );
 }
 
 function isPendingCell(student: Student, item: Item): boolean {

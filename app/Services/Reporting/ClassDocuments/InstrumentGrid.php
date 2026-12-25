@@ -408,16 +408,15 @@ class InstrumentGrid
         $cells = [];
         $sum = null;
         $marked = 0;
-        // Numa ausência integral (B2), ou sem nenhuma questão normal com pontos possíveis (DEC-G.4), o
-        // bónus não se aplica: em branco, não está por avaliar — diz-se «N/A», e a legenda explica-o.
+        // Numa ausência integral o bónus não se aplica (B2) e a conclusão nunca o pede: em branco, não
+        // está por avaliar — diz-se «N/A», e a legenda explica-o (em vez de «Por avaliar»).
         $absent = InstrumentResultsContext::isFullAbsence($items, $scores);
-        $bonusOff = InstrumentResultsContext::bonusDoesNotApply($items, $scores);
 
         foreach ($items as $item) {
             $score = $scores[(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
 
-            if ($bonusOff && $item->is_bonus && $state === ResultState::Pending) {
+            if ($absent && $item->is_bonus && $state === ResultState::Pending) {
                 $state = ResultState::NotApplicable;
             }
 

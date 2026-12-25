@@ -404,12 +404,9 @@ class AbsenceSurfacesTest extends TestCase
             $this->assertStringContainsString("{$without} alunos faltaram no", $this->files['class_report']);
         }
 
-        // Análise por questão: o bónus em branco de quem faltou a tudo não está «por avaliar», nem o de
-        // quem não tem nenhuma questão normal com pontos possíveis (dispensa, anulada, não aplicável:
-        // DEC-G.4) — esses três dizem-se «não aplicável».
+        // Análise por questão: o bónus em branco de quem faltou a tudo não está «por avaliar».
         $bonus = collect($this->files['item_analysis']['questions'])->firstWhere('is_bonus', true);
-        $this->assertSame(4, $bonus['pending']);
-        $this->assertSame(3, $bonus['not_applicable']);
+        $this->assertSame(7, $bonus['pending']);
     }
 
     #[Test]
