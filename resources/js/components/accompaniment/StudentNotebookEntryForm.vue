@@ -64,7 +64,7 @@ const form = useForm({
 const selectedScope = computed(() => props.options.scopes.find((option) => option.value === form.scope) ?? null);
 const scopeDescription = computed(() => {
     if (form.scope === 'accompaniment' && props.options.accompanied === false) {
-        return 'Ninguém acompanha hoje este aluno: por agora só fica visível para si, e quem vier a acompanhá-lo passa a lê-lo.';
+        return 'Ninguém acompanha hoje este aluno: por agora este registo só fica visível para si; quem vier a acompanhar o aluno passa a poder lê-lo.';
     }
 
     return selectedScope.value?.description ?? null;

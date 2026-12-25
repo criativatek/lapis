@@ -517,8 +517,8 @@ function submit(): void {
                         <p class="text-xs text-muted-foreground">
                             As datas são diferentes por ano de escolaridade.
                             Esta aplicação guarda uma só data de fim por
-                            período, por isso a escolha é do professor — nada é
-                            decidido por aproximação.
+                            período, por isso a escolha é sua — nada é decidido
+                            por aproximação.
                         </p>
                         <label
                             v-for="candidate in semester.end_candidates"

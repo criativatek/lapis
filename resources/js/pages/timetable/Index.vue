@@ -600,8 +600,8 @@ function badgeOf(ulid: string): string {
                 title="Horário do Professor"
                 :description="
                     !noItems
-                        ? `A semana do professor, de todas as turmas juntas — ${summary}.`
-                        : 'A semana do professor, de todas as turmas juntas.'
+                        ? `A sua semana, de todas as turmas juntas — ${summary}.`
+                        : 'A sua semana, de todas as turmas juntas.'
                 "
             />
 
@@ -675,8 +675,8 @@ function badgeOf(ulid: string): string {
                 </Button>
             </div>
             <p class="text-sm text-muted-foreground">
-                Uma hora livre serve para acrescentar o que falta. Um clique
-                numa aula abre a correção, e numa atividade o registo do
+                Escolha uma hora livre para acrescentar o que falta. Clique numa
+                aula para a corrigir e numa atividade para registar o
                 sumário da sessão. As outras atividades (direção de turma,
                 apoios, clubes, reuniões) ficam no horário, não geram aulas e
                 têm um sumário por sessão.

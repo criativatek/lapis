@@ -288,7 +288,7 @@ const eventsThisMonth = computed(() => {
  */
 const summary = computed(() => {
     if (!props.academicYear || !props.month) {
-        return 'A estrutura do ano letivo, as avaliações e os acontecimentos do professor, lado a lado.';
+        return 'A estrutura do ano letivo, as avaliações e os seus acontecimentos, lado a lado.';
     }
 
     const count = assessmentsThisMonth.value;

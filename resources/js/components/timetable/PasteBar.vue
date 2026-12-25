@@ -19,7 +19,7 @@ defineEmits<{ cancel: [] }>();
     >
         <ClipboardPaste class="size-4 shrink-0 text-primary" aria-hidden="true" />
         <p class="min-w-0 flex-1">
-            A copiar <strong class="font-medium">«{{ title }}»</strong>. Uma hora livre serve para <strong class="font-medium">colar aqui</strong>.
+            A copiar <strong class="font-medium">«{{ title }}»</strong>. Escolha uma hora livre para <strong class="font-medium">colar aqui</strong>.
         </p>
         <Button type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-8" @click="$emit('cancel')">Cancelar (Esc)</Button>
     </div>
