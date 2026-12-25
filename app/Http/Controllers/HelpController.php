@@ -38,7 +38,7 @@ class HelpController extends Controller
     public function index(Request $request): Response
     {
         return Inertia::render('help/Index', [
-            'categories' => $this->helpCenter->categories()
+            'categories' => $this->helpCenter->categories($this->inHigherEducation($request))
                 ->map(fn ($articles, string $category): array => [
                     'category' => $category,
                     'articles' => $articles->map(fn (HelpArticle $article): array => $article->toArray())->values()->all(),
@@ -62,9 +62,14 @@ class HelpController extends Controller
             'query' => $query,
             'results' => $query === ''
                 ? []
-                : $this->helpCenter->search($query)->map(fn (HelpArticle $article): array => $article->toArray())->values()->all(),
+                : $this->helpCenter->search($query, $this->inHigherEducation($request))->map(fn (HelpArticle $article): array => $article->toArray())->values()->all(),
             ...$this->assistantProps($request),
         ]);
+    }
+
+    private function inHigherEducation(Request $request): bool
+    {
+        return app(HigherEducationContext::class)->isHigherEducationRequest($request);
     }
 
     /**
@@ -82,7 +87,7 @@ class HelpController extends Controller
     {
         // No contexto do Ensino Superior o assistente não se oferece (decisão de 23/12) — e o
         // `HelpAssistantController` recusa-o na mesma, no servidor.
-        $inHigherEducation = app(HigherEducationContext::class)->isHigherEducationRequest($request);
+        $inHigherEducation = $this->inHigherEducation($request);
 
         return [
             'ai' => [
@@ -99,17 +104,23 @@ class HelpController extends Controller
      * is a file, not a model. A non-existent id 404s cleanly rather than
      * throwing.
      */
-    public function show(string $article): Response
+    public function show(Request $request, string $article): Response
     {
         $found = $this->helpCenter->find($article);
 
         abort_if($found === null, 404);
+        // Um artigo do Ensino Superior não existe para uma conta sem a capacidade.
+        abort_if($found->audience === HelpArticle::HIGHER_EDUCATION && ! app(HigherEducationContext::class)->isAvailable(), 404);
+
+        // Os «ver também» ficam no público do próprio artigo.
+        $higherEducation = $found->audience === HelpArticle::HIGHER_EDUCATION
+            || ($found->audience === HelpArticle::ALL && $this->inHigherEducation($request));
 
         return Inertia::render('help/Show', [
             'article' => $found->toArray(),
             'related' => collect($found->related)
                 ->map(fn (string $id): ?HelpArticle => $this->helpCenter->find($id))
-                ->filter()
+                ->filter(fn (?HelpArticle $article): bool => $article !== null && $article->isFor($higherEducation))
                 ->map(fn (HelpArticle $article): array => $article->toArray())
                 ->values()
                 ->all(),

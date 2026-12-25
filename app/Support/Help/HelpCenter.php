@@ -47,7 +47,7 @@ final class HelpCenter
     public function __construct(private HelpSearchVocabulary $vocabulary = new HelpSearchVocabulary) {}
 
     /**
-     * Every article, sorted by category then by its own `order` — the order
+     * Every article, of both audiences, sorted by category then by its own `order` — the order
      * `all()`, `categories()` and `forContext()` all present articles in.
      *
      * @return Collection<string, HelpArticle>
@@ -97,7 +97,7 @@ final class HelpCenter
      *
      * @return Collection<int, HelpArticle>
      */
-    public function search(string $query): Collection
+    public function search(string $query, bool $higherEducation = false): Collection
     {
         $phrase = self::normalize($query);
 
@@ -107,7 +107,7 @@ final class HelpCenter
 
         $terms = $this->vocabulary->terms($phrase);
 
-        return $this->articles()
+        return $this->listedIn($higherEducation)
             ->map(fn (HelpArticle $article): array => ['article' => $article, 'score' => $this->score($article, $phrase, $terms)])
             ->filter(fn (array $row): bool => $row['score'] > 0)
             ->sortByDesc(fn (array $row): int => $row['score'])
@@ -124,6 +124,7 @@ final class HelpCenter
      */
     public function forContext(string $routeName): Collection
     {
+        // Sem filtro de público: o nome da rota já diz de que área é a página.
         return $this->articles()
             ->filter(fn (HelpArticle $article): bool => in_array($routeName, $article->contexts, true))
             ->values();
@@ -135,11 +136,23 @@ final class HelpCenter
      *
      * @return Collection<string, Collection<int, HelpArticle>>
      */
-    public function categories(): Collection
+    public function categories(bool $higherEducation = false): Collection
     {
-        return $this->articles()
+        return $this->listedIn($higherEducation)
             ->values()
             ->groupBy(fn (HelpArticle $article): string => $article->category);
+    }
+
+    /**
+     * Os artigos que se listam e se pesquisam num contexto. O Centro de Ajuda no Ensino Superior
+     * não mostra artigos só da escola (turmas, perfis, IA), e a escola não mostra os do superior:
+     * quem não passa o contexto — incluindo o assistente — continua a ver só os da escola.
+     *
+     * @return Collection<string, HelpArticle>
+     */
+    private function listedIn(bool $higherEducation): Collection
+    {
+        return $this->articles()->filter(fn (HelpArticle $article): bool => $article->isFor($higherEducation));
     }
 
     /**
