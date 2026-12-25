@@ -1655,6 +1655,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/records/desfazer', [EvidenceController::class, 'undo'])->name('records.undo');
         Route::put('records/{record}', [EvidenceController::class, 'update'])->name('records.update');
         Route::delete('records/{record}', [EvidenceController::class, 'destroy'])->name('records.destroy');
+        // A advertência (G2) e os factos que a motivaram: decisão do professor, nunca automática.
+        Route::get('records/{record}/advertencia/factos', [EvidenceController::class, 'warningFacts'])->name('records.warning.facts');
+        Route::post('records/{record}/advertencia/factos', [EvidenceController::class, 'linkWarningFacts'])->name('records.warning.link');
+        Route::delete('records/{record}/advertencia/factos/{fact}', [EvidenceController::class, 'unlinkWarningFact'])->name('records.warning.unlink');
         // «Preparar comunicação»: um rascunho para copiar, nunca guardado nem enviado.
         Route::get('records/{record}/comunicacao', [RecordCommunicationController::class, 'show'])->name('records.communication');
 

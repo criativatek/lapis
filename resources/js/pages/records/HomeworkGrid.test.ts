@@ -40,7 +40,7 @@ type Row = {
     ulid?: string;
     number: number | null;
     name: string;
-    homework_status: 'done' | 'partially_done' | 'not_done' | null;
+    homework_status: 'done' | 'partially_done' | 'not_done' | 'not_applicable' | null;
     description?: string;
     record_count?: number;
     version?: string;
@@ -356,6 +356,71 @@ describe('records/HomeworkGrid.vue — a grelha', () => {
         await first.trigger('keydown', { key: 'ArrowDown' });
         await nextTick();
         expect((document.activeElement as HTMLElement | null)?.dataset.row).toBe('1');
+    });
+
+    it('passo A (Fase 1 desligada): sem N/A — nem escolha, nem contador, legenda, coluna ou atalho 4', async () => {
+        const { wrapper } = await mountGrid(ROSTER, { allowNotApplicable: false });
+
+        expect(row(wrapper, 1).find('[role="radio"][aria-label="Não aplicável — Ana Silva"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="summary-not-applicable"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="not-applicable-legend"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('N/A');
+        expect(wrapper.text()).toContain('1, 2, 3 escolhem');
+
+        // E não reserva a coluna vazia: as três escolhas numa linha, também abaixo de 480 px.
+        const group = row(wrapper, 1).find('[role="radiogroup"]');
+        expect(group.classes()).toContain('grid-cols-3');
+        expect(group.classes().some((name) => name.includes('4.5rem'))).toBe(false);
+
+        await row(wrapper, 1).find('[role="radio"]').trigger('keydown', { key: '4' });
+        expect(row(wrapper, 1).attributes('data-status')).toBe('unverified');
+    });
+
+    it('passo A: um TPC que já era N/A continua a mostrá-lo, para se poder corrigir', async () => {
+        const { wrapper } = await mountGrid([...ROSTER, { id: 4, number: 4, name: 'Diana Reis', homework_status: 'not_applicable' }], { allowNotApplicable: false });
+
+        expect(row(wrapper, 4).find('[role="radio"][aria-label="Não aplicável — Diana Reis"]').attributes('aria-checked')).toBe('true');
+        expect(row(wrapper, 1).find('[role="radio"][aria-label="Não aplicável — Ana Silva"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="summary-not-applicable"]').exists()).toBe(true);
+    });
+
+    it('offers «N/A» on the same row, sends `not_applicable`, and never counts it as unverified or not done', async () => {
+        const { wrapper } = await mountGrid();
+
+        expect(wrapper.find('[data-test="not-applicable-legend"]').text()).toBe('N/A — não aplicável (por exemplo, faltou quando o TPC foi marcado).');
+
+        const notApplicable = row(wrapper, 1).find('[role="radio"][aria-label="Não aplicável — Ana Silva"]');
+        expect(notApplicable.exists()).toBe(true);
+        expect(notApplicable.text()).toBe('N/A');
+        expect(notApplicable.classes()).toContain('min-h-11');
+
+        await notApplicable.trigger('click');
+
+        expect(row(wrapper, 1).attributes('data-status')).toBe('not_applicable');
+        expect(notApplicable.attributes('aria-checked')).toBe('true');
+        expect(row(wrapper, 1).text()).toContain('Não aplicável');
+
+        const summary = wrapper.find('[data-test="homework-summary"]').text().replace(/\s+/g, ' ');
+        expect(summary).toContain('N/A 1');
+        expect(summary).toContain('Por verificar 1');
+        expect(summary).toContain('Não realizou 1');
+
+        // «Marcar todos como realizou» never overwrites an explicit N/A.
+        await wrapper.find('[data-test="mark-all-done"]').trigger('click');
+        expect(row(wrapper, 1).attributes('data-status')).toBe('not_applicable');
+
+        await wrapper.find('[data-test="save-homework"]').trigger('click');
+        expect(putCalls[0].rows).toEqual(
+            expect.arrayContaining([expect.objectContaining({ enrollment_id: 1, homework_status: 'not_applicable' })]),
+        );
+    });
+
+    it('keyboard 4 chooses «N/A»', async () => {
+        const { wrapper } = await mountGrid();
+
+        await row(wrapper, 3).find('[role="radio"]').trigger('keydown', { key: '4' });
+
+        expect(row(wrapper, 3).attributes('data-status')).toBe('not_applicable');
     });
 
     it('in read-only mode shows the markings and offers no change', async () => {
