@@ -328,7 +328,7 @@ describe('roster-imports/Preview — várias fichas parecidas', () => {
         const wrapper = mountRows([row()]);
 
         expect(wrapper.find('[data-test="choice-required"]').exists()).toBe(true);
-        expect(wrapper.text()).toContain('Escolhe uma ficha existente');
+        expect(wrapper.text()).toContain('Escolher uma ficha existente');
         expect(wrapper.text()).toContain('É um aluno diferente (criar novo)');
         expect(wrapper.text()).not.toContain('Vai criar um aluno novo');
         expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('');

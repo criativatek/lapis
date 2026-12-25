@@ -104,7 +104,7 @@ class SynthesisLifecycleTest extends TestCase
                 ->has('syntheses', 1)
                 ->where('syntheses.0.ulid', $report->ulid)
                 ->where('syntheses.0.starts_on', '2026-09-14')
-                ->where('syntheses.0.author', 'Você')
+                ->where('syntheses.0.author', $this->author->name)
                 ->has('synthesisPresets'));
     }
 

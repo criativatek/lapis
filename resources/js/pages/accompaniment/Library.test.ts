@@ -33,7 +33,7 @@ function row(ulid: string, title: string, extra: Partial<PedagogicalResourceRow>
         shared: false,
         archived: false,
         own: true,
-        author: 'Você',
+        author: 'Docente Fictício',
         ...extra,
     };
 }

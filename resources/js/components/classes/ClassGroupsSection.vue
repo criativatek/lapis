@@ -471,8 +471,8 @@ function submitSwap(): void {
             v-else
             class="rounded-lg border border-dashed p-4 text-sm text-muted-foreground"
         >
-            Esta turma não está desdobrada em grupos. Cria um grupo se, em
-            alguns tempos, ela funcionar dividida.
+            Esta turma não está desdobrada em grupos. Um grupo só é preciso
+            se, em alguns tempos, ela funcionar dividida.
         </p>
 
         <div
@@ -588,7 +588,7 @@ function submitSwap(): void {
                     <DialogHeader>
                         <DialogTitle>Distribuir alunos pelos grupos</DialogTitle>
                         <DialogDescription>
-                            Marca o grupo de cada aluno. Não é preciso indicar
+                            Basta marcar o grupo de cada aluno. Não é preciso indicar
                             datas: a pertença começa no início do ano letivo,
                             ou no dia em que o aluno entrou na turma. Quem
                             ficar por atribuir fica «Sem grupo», o que é
@@ -658,7 +658,7 @@ function submitSwap(): void {
                             <span class="font-medium text-foreground">{{
                                 groupLabel(movingStudent?.class_group_id ?? null)
                             }}</span>
-                            para o grupo que escolheres, a partir da data
+                            para o grupo escolhido, a partir da data
                             indicada.
                         </DialogDescription>
                     </DialogHeader>

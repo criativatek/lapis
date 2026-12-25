@@ -288,7 +288,7 @@ const eventsThisMonth = computed(() => {
  */
 const summary = computed(() => {
     if (!props.academicYear || !props.month) {
-        return 'A estrutura do ano letivo, as avaliações e os teus acontecimentos, lado a lado.';
+        return 'A estrutura do ano letivo, as avaliações e os acontecimentos do professor, lado a lado.';
     }
 
     const count = assessmentsThisMonth.value;
@@ -786,7 +786,7 @@ function destroyEvent(event: CalendarEvent): void {
         <EmptyState
             v-if="!academicYear || !month || !navigation"
             title="Ainda não há um ano letivo para mostrar"
-            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Ano letivo e disciplinas» e ele aparece aqui."
+            description="O calendário mostra a estrutura do ano letivo selecionado. Depois de criados o ano letivo e os seus períodos em «Ano letivo e disciplinas», ele aparece aqui."
             :icon="CalendarDays"
         >
             <template #action>
@@ -1406,8 +1406,8 @@ function destroyEvent(event: CalendarEvent): void {
                             editing ? 'Acontecimento' : 'Novo acontecimento'
                         }}</DialogTitle>
                         <DialogDescription>
-                            Regista uma reunião, atividade, visita de estudo ou
-                            outro acontecimento relevante.
+                            Para registar uma reunião, atividade, visita de estudo
+                            ou outro acontecimento relevante.
                         </DialogDescription>
                     </DialogHeader>
 
@@ -1505,7 +1505,7 @@ function destroyEvent(event: CalendarEvent): void {
                             v-if="classes.length === 0"
                             class="text-xs text-muted-foreground"
                         >
-                            Ainda não tens turmas para associar. O acontecimento
+                            Ainda não há turmas para associar. O acontecimento
                             pode ficar sem turma nenhuma.
                         </p>
                         <div v-else class="flex flex-wrap gap-x-4 gap-y-2">
@@ -1532,7 +1532,7 @@ function destroyEvent(event: CalendarEvent): void {
                         </div>
                         <InputError :message="form.errors.school_class_ulids" />
                         <p class="text-xs text-muted-foreground">
-                            Nenhuma, uma ou várias — só as turmas que lecionas.
+                            Nenhuma, uma ou várias — só as turmas que leciona.
                         </p>
                     </div>
 

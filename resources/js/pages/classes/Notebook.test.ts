@@ -93,7 +93,7 @@ describe('Caderno da turma', () => {
         const wrapper = mountPage();
 
         expect(wrapper.text()).toContain('Caderno da turma');
-        expect(wrapper.text()).toContain('Ainda não tens registos neste caderno.');
+        expect(wrapper.text()).toContain('Ainda não há registos neste caderno.');
         // 0.161.1: nenhuma indicação de privacidade — nem «Privado», nem a
         // frase da 0.161.0, nem a da primeira versão.
         expect(wrapper.text()).not.toContain('Privado');
@@ -142,7 +142,7 @@ describe('Caderno da turma', () => {
         await wrapper.find('textarea').setValue('  \u00a0 \t ');
         await wrapper.find('form:not([role="search"])').trigger('submit');
 
-        expect(wrapper.text()).toContain('Escreve o registo antes de guardar.');
+        expect(wrapper.text()).toContain('Falta escrever o registo antes de guardar.');
         expect(post).not.toHaveBeenCalled();
     });
 
@@ -179,7 +179,7 @@ describe('Caderno da turma', () => {
         await wrapper.find('textarea').setValue('Rascunho importante');
         await button(wrapper, 'Cancelar')?.trigger('click');
 
-        expect(confirm).toHaveBeenCalledWith('Tens alterações por guardar. Queres descartá-las?');
+        expect(confirm).toHaveBeenCalledWith('Há alterações por guardar. Descartá-las?');
         expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Rascunho importante');
     });
 
@@ -220,6 +220,6 @@ describe('Caderno da turma', () => {
 
         expect(wrapper.text()).toContain('Nenhum registo corresponde a «xyz».');
         expect(wrapper.text()).toContain('Limpar pesquisa');
-        expect(wrapper.text()).not.toContain('Ainda não tens registos neste caderno.');
+        expect(wrapper.text()).not.toContain('Ainda não há registos neste caderno.');
     });
 });

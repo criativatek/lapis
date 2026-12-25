@@ -365,7 +365,7 @@ class StudentNotebookTest extends TestCase
 
         $options = $page([])['filterOptions'];
         $this->assertSame(['Conquista', 'Estratégia útil', 'Autonomia'], array_column($options['kinds'], 'label'));
-        $this->assertSame(['Você', 'Professora Titular Fictícia'], array_column($options['authors'], 'label'));
+        $this->assertSame([$this->professional->name, 'Professora Titular Fictícia'], array_column($options['authors'], 'label'), 'O próprio vem primeiro, pelo nome (DT-16).');
         $this->assertSame(['Acompanhamento', '7.º A · Português', 'Geral'], array_column($options['contexts'], 'label'));
         // O autor vai num código opaco, nunca no id do utilizador.
         $this->assertDoesNotMatchRegularExpression('/^\d+$/', $options['authors'][0]['value']);

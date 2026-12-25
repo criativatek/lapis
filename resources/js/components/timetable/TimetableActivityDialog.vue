@@ -497,7 +497,7 @@ const title = computed(() => {
                 </DialogDescription>
                 <DialogDescription v-else>
                     Direção de turma, apoio, clube, reuniões, coordenação…
-                    Aparecem no teu horário, não geram aulas e cada sessão tem o
+                    Aparecem no horário, não geram aulas e cada sessão tem o
                     seu sumário.
                 </DialogDescription>
             </DialogHeader>

@@ -541,7 +541,7 @@ class RecordLessonOutcome
 
         if ($cause === LessonNotHeldCause::Other && $description === null) {
             throw ValidationException::withMessages([
-                'cause_note' => __('Descreve brevemente a causa.'),
+                'cause_note' => __('Falta descrever brevemente a causa.'),
             ]);
         }
 

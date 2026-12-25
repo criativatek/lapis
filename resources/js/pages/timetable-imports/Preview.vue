@@ -165,8 +165,8 @@ function submit(): void {
             title="Confirmar importação do horário"
             :description="
                 teacherName
-                    ? `Horário de ${teacherName}. Revê cada bloco antes de criar as aulas recorrentes.`
-                    : 'Revê cada bloco antes de criar as aulas recorrentes.'
+                    ? `Horário de ${teacherName}. Cada bloco fica para rever antes de criar as aulas recorrentes.`
+                    : 'Cada bloco fica para rever antes de criar as aulas recorrentes.'
             "
         />
 
@@ -290,7 +290,7 @@ function submit(): void {
                                         class="mt-1 block text-xs text-muted-foreground"
                                     >
                                         Sobrepõe-se a uma aula já marcada.
-                                        Resolve no horário da turma.
+                                        Resolve-se no horário da turma.
                                     </span>
                                     <span
                                         v-else-if="
@@ -310,7 +310,7 @@ function submit(): void {
 
             <EmptyState
                 v-if="form.groups.length === 0"
-                title="Nenhum bloco do ficheiro foi associado a uma turma tua deste ano letivo."
+                title="Nenhum bloco do ficheiro foi associado a uma turma sua deste ano letivo."
             />
 
             <section
@@ -321,8 +321,8 @@ function submit(): void {
                     <h2 class="text-base font-semibold">Não associadas</h2>
                     <p class="mt-1 text-xs text-muted-foreground">
                         Estes blocos não foram associados a nenhuma turma. Nada
-                        é adivinhado: escolhe a turma quando souberes qual é, ou
-                        deixa em branco para ignorar.
+                        é adivinhado: a turma escolhe-se quando se souber qual
+                        é; em branco, o bloco é ignorado.
                     </p>
                 </div>
 

@@ -600,8 +600,8 @@ function badgeOf(ulid: string): string {
                 title="Horário do Professor"
                 :description="
                     !noItems
-                        ? `A tua semana, de todas as turmas juntas — ${summary}.`
-                        : 'A tua semana, de todas as turmas juntas.'
+                        ? `A semana do professor, de todas as turmas juntas — ${summary}.`
+                        : 'A semana do professor, de todas as turmas juntas.'
                 "
             />
 
@@ -675,8 +675,8 @@ function badgeOf(ulid: string): string {
                 </Button>
             </div>
             <p class="text-sm text-muted-foreground">
-                Escolhe uma hora livre para acrescentar o que falta. Clica numa
-                aula para a corrigir e numa atividade para registar o
+                Uma hora livre serve para acrescentar o que falta. Um clique
+                numa aula abre a correção, e numa atividade o registo do
                 sumário da sessão. As outras atividades (direção de turma,
                 apoios, clubes, reuniões) ficam no horário, não geram aulas e
                 têm um sumário por sessão.
@@ -692,13 +692,13 @@ function badgeOf(ulid: string): string {
         <EmptyState
             v-if="noItems && week && !week.is_current"
             title="Sem aulas nesta semana"
-            description="Nenhum bloco do teu horário estava em vigor nesta semana para turmas ativas."
+            description="Nenhum bloco do horário estava em vigor nesta semana para turmas ativas."
             :icon="CalendarX2"
         />
         <EmptyState
             v-else-if="noItems"
-            title="Ainda não tens horário configurado"
-            description="Assim que as aulas recorrentes das tuas turmas estiverem definidas, a tua semana aparece aqui. Podes importar o PDF do horário da escola ou definir os blocos à mão, turma a turma."
+            title="Ainda não há horário configurado"
+            description="Assim que as aulas recorrentes das turmas estiverem definidas, a semana aparece aqui. É possível importar o PDF do horário da escola ou definir os blocos à mão, turma a turma."
             :icon="CalendarX2"
         />
 
@@ -808,8 +808,8 @@ function badgeOf(ulid: string): string {
                     Configurar o horário
                 </h2>
                 <p class="mt-1 text-sm text-muted-foreground">
-                    Duas formas de preencher o horário das tuas turmas — escolhe
-                    a que for mais rápida.
+                    Duas formas de preencher o horário das turmas, à escolha
+                    — a que for mais rápida.
                 </p>
             </div>
 
@@ -822,7 +822,7 @@ function badgeOf(ulid: string): string {
                             Importar horário do professor
                         </h3>
                         <p class="mt-1 text-sm text-muted-foreground">
-                            Carrega o PDF do teu horário e as aulas ficam
+                            Basta carregar o PDF do horário: as aulas ficam
                             associadas às turmas certas, prontas a rever antes
                             de guardar.
                         </p>
@@ -842,8 +842,8 @@ function badgeOf(ulid: string): string {
                             Configurar manualmente
                         </h3>
                         <p class="mt-1 text-sm text-muted-foreground">
-                            Define os dias e horas de cada turma diretamente na
-                            sua página.
+                            Os dias e as horas de cada turma definem-se
+                            diretamente na página da turma.
                         </p>
                     </div>
 
@@ -894,7 +894,7 @@ function badgeOf(ulid: string): string {
         >
             <DialogContent class="max-w-sm" data-testid="choose-entry">
                 <DialogHeader>
-                    <DialogTitle>O que queres acrescentar?</DialogTitle>
+                    <DialogTitle>O que acrescentar?</DialogTitle>
                     <DialogDescription>{{ choosingWhen }}</DialogDescription>
                 </DialogHeader>
                 <div class="grid gap-2">
@@ -918,7 +918,7 @@ function badgeOf(ulid: string): string {
                         v-if="writableClasses.length === 0"
                         class="text-xs text-muted-foreground"
                     >
-                        Para marcar uma aula, cria primeiro uma turma.
+                        Para marcar uma aula, é preciso criar primeiro uma turma.
                     </p>
                 </div>
             </DialogContent>

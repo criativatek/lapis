@@ -764,7 +764,7 @@ class RosterImportController extends Controller
             $candidates = $this->possibleStudents->candidates($user, $name, $row['process_number'] ?? null, $row['birth_date'] ?? null, $class);
 
             if (count($candidates) >= 2) {
-                $errors["rows.{$index}.student_ulid"] = 'Há mais do que uma ficha parecida: escolhe uma das existentes ou indica que é um aluno diferente.';
+                $errors["rows.{$index}.student_ulid"] = 'Há mais do que uma ficha parecida: é preciso escolher uma das existentes ou indicar que é um aluno diferente.';
             }
         }
 

@@ -219,7 +219,7 @@ const description = computed(() => {
         <EmptyState
             v-if="!academicYear"
             title="Ainda não há um ano letivo para mostrar"
-            description="O calendário mostra a estrutura do ano letivo selecionado. Cria um ano letivo e os seus períodos em «Ano letivo e disciplinas» e ele aparece aqui."
+            description="O calendário mostra a estrutura do ano letivo selecionado. Depois de criados o ano letivo e os seus períodos em «Ano letivo e disciplinas», ele aparece aqui."
             :icon="CalendarDays"
         >
             <template #action>

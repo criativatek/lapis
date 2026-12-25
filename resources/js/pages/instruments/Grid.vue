@@ -3382,7 +3382,7 @@ function revertCancellation(): void {
                     <DialogHeader>
                         <DialogTitle>Anular elemento de avaliação</DialogTitle>
                         <DialogDescription>
-                            O elemento de avaliação deixa de contar para o cálculo e fica só-leitura até reverteres a anulação.
+                            O elemento de avaliação deixa de contar para o cálculo e fica só-leitura até a anulação ser revertida.
                         </DialogDescription>
                     </DialogHeader>
                     <div class="grid gap-4 py-4">

@@ -410,8 +410,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
             "
             :description="
                 isPhotoCorrection
-                    ? 'Estes são os alunos que já estão nesta turma. Atribui uma foto a cada um e confirma no fim. Nenhum aluno é eliminado, criado ou alterado nas avaliações.'
-                    : 'Revê cada aluno antes de inscrever. Desmarca uma linha para a excluir.'
+                    ? 'Estes são os alunos que já estão nesta turma. Cada um recebe uma foto e a confirmação faz-se no fim. Nenhum aluno é eliminado, criado ou alterado nas avaliações.'
+                    : 'Cada aluno fica para rever antes de inscrever. Uma linha desmarcada fica excluída.'
             "
         />
         <ContextualHelp :articles="helpArticles" />
@@ -474,7 +474,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 </div>
             </dl>
             <p class="mt-3 text-xs text-muted-foreground">
-                Nada é escrito até confirmares. Avaliações, registos,
+                Nada é escrito antes da confirmação. Avaliações, registos,
                 intervenções e relatórios não são tocados por esta operação.
             </p>
         </div>
@@ -490,8 +490,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
             {{ unnamedPhotoCount }} de {{ photos.length }} fotos deste ficheiro
             não trazem nome — o ficheiro terá sido exportado sem a opção
             «colocar o nome ao lado da foto». Não são associadas
-            automaticamente, para não adivinhar de quem são: usa «escolher» na
-            coluna Foto para atribuir cada uma.
+            automaticamente, para não adivinhar de quem são: cada uma
+            atribui-se com «escolher», na coluna Foto.
         </p>
 
         <div class="space-y-6">
@@ -644,7 +644,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         variant="outline"
                                         class="border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200"
                                         >mais do que um aluno com este nome —
-                                        escolhe qual</Badge
+                                        falta escolher qual</Badge
                                     >
                                     <select
                                         class="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
@@ -710,7 +710,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                             É outro aluno: criar novo
                                         </option>
                                         <option v-else value="" disabled>
-                                            Escolhe uma ficha existente ou
+                                            Escolher uma ficha existente ou
                                             «aluno diferente»…
                                         </option>
                                         <option
@@ -735,8 +735,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                         data-test="choice-required"
                                     >
                                         Há mais do que uma ficha parecida.
-                                        Escolhe uma das existentes ou indica que
-                                        é um aluno diferente.
+                                        É preciso escolher uma das existentes ou
+                                        indicar que é um aluno diferente.
                                     </p>
                                     <p
                                         v-else-if="!row.student_ulid"
@@ -844,11 +844,11 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 <p class="text-xs text-muted-foreground">
                     Ficheiro Word exportado do Inovar (modelo EB019) com as
                     fotos dos alunos. As fotos com nome são associadas por nome
-                    às linhas acima — inclui primeiro quaisquer correções de
-                    nome que já tenhas feito. As fotos sem nome ficam
-                    disponíveis para atribuíres à mão. Podes trocar de ficheiro
-                    aqui quantas vezes precisares; nada é escrito até
-                    confirmares.
+                    às linhas acima — convém incluir primeiro quaisquer
+                    correções de nome já feitas. As fotos sem nome ficam
+                    disponíveis para atribuir à mão. O ficheiro pode ser
+                    trocado aqui as vezes que for preciso; nada é escrito
+                    antes da confirmação.
                 </p>
                 <div class="flex flex-wrap items-end gap-3">
                     <div class="grid gap-2">
@@ -879,9 +879,9 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 v-if="photosFile"
                 class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
             >
-                Escolheste um ficheiro de fotos mas ainda não o adicionaste —
-                clica no botão acima antes de confirmar, ou os alunos ficam sem
-                foto.
+                Foi escolhido um ficheiro de fotos que ainda não foi adicionado
+                — falta usar o botão acima antes de confirmar, ou os alunos
+                ficam sem foto.
             </p>
 
             <div class="space-y-2">

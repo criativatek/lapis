@@ -54,7 +54,7 @@ function props(overrides: Partial<Props> = {}): Props {
         totalEntries: 1,
         form: {
             kinds: [{ value: 'achievement', label: 'Conquista' }],
-            scopes: [{ value: 'private', label: 'Só eu', description: 'Só tu lês este registo.' }],
+            scopes: [{ value: 'private', label: 'Só eu', description: 'Só fica visível para si.' }],
             contexts: [{ value: 'general', label: 'Geral' }],
             default_scope: 'private',
             today: '2026-10-15',
@@ -103,7 +103,7 @@ describe('accompaniment/StudentNotebook', () => {
         const wrapper = mount(StudentNotebook, {
             props: props({
                 can: { write: false, change: true },
-                entries: { data: [entry({ is_own: true, author: 'Você', can_narrow: true, can_delete: true, scope: 'accompaniment', context_token: 'general', lock_version: 0 })], links: [], total: 1 },
+                entries: { data: [entry({ is_own: true, author: 'Docente Fictício', can_narrow: true, can_delete: true, scope: 'accompaniment', context_token: 'general', lock_version: 0 })], links: [], total: 1 },
             }),
         });
 

@@ -61,7 +61,7 @@ class CalendarEventRequest extends FormRequest
     {
         return [
             'ends_on.after_or_equal' => __('A data de fim não pode ser anterior à data de início.'),
-            'ends_at.prohibited' => __('Indica também a hora de início.'),
+            'ends_at.prohibited' => __('Falta indicar também a hora de início.'),
             'ends_at.after' => __('A hora de fim tem de ser depois da hora de início.'),
         ];
     }
@@ -101,7 +101,7 @@ class CalendarEventRequest extends FormRequest
                 if (! in_array($ulid, $mine, true)) {
                     $validator->errors()->add(
                         "school_class_ulids.{$index}",
-                        __('Só podes associar turmas que lecionas.'),
+                        __('Só é possível associar turmas que leciona.'),
                     );
                 }
             }

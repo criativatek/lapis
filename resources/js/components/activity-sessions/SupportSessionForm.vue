@@ -549,7 +549,7 @@ const hasStudents = computed(() => props.session.participants.length > 0);
         <section v-if="hasLibrary" class="space-y-2" data-testid="support-resources">
             <ResourcePicker
                 v-model="form.resources"
-                note="Só você vê os recursos referidos nesta sessão, como o sumário."
+                note="Os recursos referidos nesta sessão, como o sumário, só ficam visíveis para si."
                 :disabled="impersonating"
                 :error="errors.resources"
             />
@@ -796,7 +796,7 @@ const hasStudents = computed(() => props.session.participants.length > 0);
             <div class="grid gap-1.5">
                 <Label for="support-reason">Porque não se realizou</Label>
                 <NativeSelect id="support-reason" v-model="form.reason" class="min-h-11">
-                    <option value="">Escolhe o motivo</option>
+                    <option value="">Escolher o motivo</option>
                     <option v-for="reason in reasons" :key="reason.value" :value="reason.value">
                         {{ reason.label }}
                     </option>
