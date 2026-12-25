@@ -10,6 +10,7 @@ import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import { statusToneClasses } from '@/lib/statusTone';
 import type { Analysis, Cell, ResultsAnalysisProps, ResultsStudent } from '@/types/resultsAnalysis';
@@ -60,7 +61,13 @@ function toneClassFor(band: Cell['band']): string {
  * recalculado aqui.
  */
 function displayValue(cell: Cell): string {
-    return cell.value_precise !== null ? pctPrecise(cell.value_precise) : pct(cell.value);
+    // N4: o valor do aluno CORTADO, como na Pauta e na grelha: o `value_precise` já vem cortado a duas
+    // casas pelo servidor; a uma casa, corta-se o exato (truncatePercent), e não o valor arredondado.
+    if (cell.value_precise !== null) {
+        return pctPrecise(cell.value_precise);
+    }
+
+    return cell.exact !== null ? `${truncatePercent(cell.exact).replace('.', ',')} %` : pct(cell.value);
 }
 
 function hasPreciseFootnote(cell: Cell): boolean {
@@ -151,7 +158,7 @@ const thresholdColumnsAvailable = computed(() => props.context.threshold.value !
 type MissingRow = { key: string; label: string; count: number };
 
 const MISSING_LABELS: Record<string, string> = {
-    pending: 'Por classificar',
+    pending: 'Por avaliar',
     under_review: 'Em revisão',
     absent: 'Ausentes',
     absent_justified: 'Ausências justificadas',
@@ -348,7 +355,7 @@ const orderedStudents = computed(() => {
 
                         <template v-if="student.status === 'out_of_scope'">
                             <td v-if="context.domains.length > 0" class="px-3 py-1.5" :colspan="context.domains.length">—</td>
-                            <td class="px-3 py-1.5 text-right" colspan="1">Não abrangido</td>
+                            <td class="px-3 py-1.5 text-right" colspan="1">{{ student.status_label }}</td>
                             <td class="px-3 py-1.5">—</td>
                         </template>
                         <template v-else-if="student.global.value === null">
@@ -369,7 +376,7 @@ const orderedStudents = computed(() => {
                                             {{ displayValue(student.domains[domain.key]!) }}<sup
                                                 v-if="hasPreciseFootnote(student.domains[domain.key]!)"
                                                 class="cursor-help text-amber-600"
-                                                title="Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
+                                                title="Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
                                             >*</sup>
                                             <span v-if="toneTitle(student.domains[domain.key]!, domain.key)" class="sr-only">{{ toneTitle(student.domains[domain.key]!, domain.key) }}</span>
                                         </span>
@@ -389,12 +396,19 @@ const orderedStudents = computed(() => {
                             </td>
                             <td class="px-3 py-1.5 text-right align-top tabular-nums">
                                 <div class="flex flex-col items-end gap-0.5 whitespace-nowrap">
-                                    <span v-if="globalPointsLabel(student)" class="text-xs font-medium" data-testid="global-points">{{ globalPointsLabel(student) }}</span>
+                                    <!-- D-A2 (validação A): a fração é a SOMA dos pontos dos domínios e a percentagem pondera os
+                                         domínios pelo perfil — duas bases, por isso cada uma diz a sua. -->
+                                    <span
+                                        v-if="globalPointsLabel(student)"
+                                        class="text-xs font-medium"
+                                        title="Soma dos pontos dos domínios. A classificação global, por baixo, pondera os domínios com os pesos do perfil."
+                                        data-testid="global-points"
+                                    >{{ globalPointsLabel(student) }} pts (soma)</span>
                                     <span :class="toneClass(student.global, 'global')" :title="toneTitle(student.global, 'global')" data-testid="global-percent">
                                         {{ withFullAbsence(student.full_absence, displayValue(student.global)) }}<sup
                                             v-if="hasPreciseFootnote(student.global)"
                                             class="cursor-help text-amber-600"
-                                            title="Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
+                                            title="Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato."
                                             aria-describedby="precise-footnote"
                                         >*</sup>
                                         <span v-if="toneTitle(student.global, 'global')" class="sr-only">{{ toneTitle(student.global, 'global') }}</span>
@@ -416,7 +430,7 @@ const orderedStudents = computed(() => {
 
             <p v-if="students.some((student) => student.global.value_precise !== null || Object.values(student.domains).some((cell) => cell?.value_precise))" id="precise-footnote" class="flex items-start gap-1 text-xs text-muted-foreground">
                 <span aria-hidden="true">*</span>
-                Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.
+                Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.
             </p>
         </section>
 
@@ -486,7 +500,7 @@ const orderedStudents = computed(() => {
                     <li v-for="row in missingBreakdown" :key="row.key">{{ row.label }}: {{ row.count }}</li>
                 </ul>
                 <p v-else class="mt-1 text-muted-foreground">Nenhuma classificação em falta.</p>
-                <p class="mt-1 text-muted-foreground">Não abrangidos: {{ selectedAnalysis.out_of_scope }}</p>
+                <p class="mt-1 text-muted-foreground">Não aplicável (fora das datas do aluno): {{ selectedAnalysis.out_of_scope }}</p>
                 <p v-if="selectedAnalysis.partial > 0" class="mt-1 text-amber-700 dark:text-amber-400">
                     {{ selectedAnalysis.partial }} {{ selectedAnalysis.partial === 1 ? 'resultado parcial' : 'resultados parciais' }}
                 </p>

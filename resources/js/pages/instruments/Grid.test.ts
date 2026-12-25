@@ -256,7 +256,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         const wrapper = mount(Grid, { props: props() });
 
         expect(wrapper.text()).toContain('Desempenho por domínio');
-        expect(wrapper.text()).toContain('72,4 %');
+        expect(wrapper.text()).toContain('72,3 %');
         expect(wrapper.text()).toContain('Suficiente');
     });
 
@@ -319,7 +319,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
         expect(cell.querySelector('.truncate')).toBeNull();
 
         const global = wrapper.get('[data-testid="official-global"]');
-        expect(global.text()).toContain('72,4 %');
+        expect(global.text()).toContain('72,3 %');
         expect(global.text()).not.toContain('Suficiente');
         expect(global.find('.badge, [class*="bg-emerald"], [class*="bg-amber-100"]').exists()).toBe(false);
         // Os domínios continuam com a sua menção.

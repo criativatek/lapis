@@ -319,9 +319,10 @@ class EvaluationSheetReadinessTest extends TestCase
         $this->assertStringContainsString('Educação Literária', $domains['label']);
 
         // Diogo was absent from everything; Filipe enrolled after the test —
-        // both are «sem elementos», which is a lack of data, never a zero.
-        $this->assertContains('Sem elementos avaliados neste momento', $this->pendingLabelsFor($readiness, 'Diogo Ferreira'));
-        $this->assertContains('Sem elementos avaliados neste momento', $this->pendingLabelsFor($readiness, 'Filipe Andrade'));
+        // both have no elements, which is a lack of data, never a zero — and
+        // each is now said by its own state (validação B, N4; D-6 e 13.6).
+        $this->assertContains('Faltou a todos os elementos deste momento', $this->pendingLabelsFor($readiness, 'Diogo Ferreira'));
+        $this->assertContains('Não aplicável — os elementos deste momento não se aplicam a este aluno', $this->pendingLabelsFor($readiness, 'Filipe Andrade'));
 
         // Eva has Q3 still «por avaliar» — Gramática holds data for others, so
         // hers is a personal, named gap.

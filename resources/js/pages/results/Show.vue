@@ -530,7 +530,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                         </td>
                         <td class="px-2 py-2 text-right tabular-nums" :title="trendTitle(row.evolution, row.accumulated)">
                             <span :class="[TREND_SHAPE, 'font-semibold', trendClasses(row.evolution)]">
-                                <span :class="{ 'text-muted-foreground': !row.has_value }">{{ withFullAbsence(row.full_absence, pct(row.overall)) }}</span>
+                                <span :class="{ 'text-muted-foreground': !row.has_value }" data-testid="overall-value">{{ withFullAbsence(row.full_absence, pct(row.overall)) }}</span>
                                 <span class="text-xs font-normal">{{ trendArrow(row.evolution) }}</span>
                             </span>
                             <CoverageWarning

@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Domain\Assessment\ElementEligibility;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\ResultState;
@@ -405,6 +406,22 @@ class InstrumentCompleteness
     public static function covers(Enrollment $enrollment, Instrument $instrument, Collection $windows): bool
     {
         return ElementEligibility::appliesTo(
+            $enrollment->enrolled_on,
+            $enrollment->left_on,
+            ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),
+            $instrument->applied_on,
+        );
+    }
+
+    /**
+     * PORQUE é que o elemento não é deste aluno (entrou depois, já tinha saído, não frequentava), ou
+     * null quando é — a mesma resposta que covers(), com o motivo (NotApplicableReason).
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  o resultado de `ClassCohort::windowsFor()`
+     */
+    public static function notApplicableReason(Enrollment $enrollment, Instrument $instrument, Collection $windows): ?NotApplicableReason
+    {
+        return NotApplicableReason::forDates(
             $enrollment->enrolled_on,
             $enrollment->left_on,
             ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),

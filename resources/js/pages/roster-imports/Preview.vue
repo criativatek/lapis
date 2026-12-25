@@ -37,6 +37,8 @@ type PreviewRow = {
     situation_label: string | null;
     /** What the record says today, when the student is already on the roll. */
     current_state: string | null;
+    /** O estado de destino nas palavras do registo (as de `current_state`); ausente em payloads antigos. */
+    target_state?: string | null;
     state_changes: boolean;
     process_number: string | null;
     note: string | null;
@@ -830,7 +832,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                     variant="outline"
                                     class="border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200"
                                 >
-                                    {{ row.current_state }} → {{ row.situation_label }}
+                                    {{ row.current_state }} → {{ row.target_state ?? row.situation_label }}
                                 </Badge>
 
                                 <Badge

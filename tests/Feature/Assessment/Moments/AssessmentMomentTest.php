@@ -28,6 +28,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use LogicException;
 use PHPUnit\Framework\Attributes\Test;
@@ -562,6 +563,58 @@ class AssessmentMomentTest extends TestCase
             $this->assertSame(AssessmentMomentStatus::Valid, AssessmentMoment::query()->firstOrFail()->status);
         });
         $this->assertSame(0, AuditEvent::query()->where('event', 'assessment_moment.rectified')->count());
+    }
+
+    /**
+     * Revisão da #493: um momento consolidado ANTES das chaves de apresentação do 13.6 (o motivo de «não
+     * aplicável» e o porquê do ⚠ sem valor) continua a ser reconhecido como «nada mudou».
+     */
+    #[Test]
+    public function an_old_moment_without_the_presentation_keys_is_still_recognised_as_unchanged(): void
+    {
+        $this->save()->assertRedirect();
+        $moment = $this->moment();
+
+        $stripped = 0;
+        $this->asTenant(function () use (&$stripped): void {
+            foreach (EvaluationSheetExport::query()->get() as $export) {
+                $payload = $this->withoutKeys($export->payload, ['unassessed', 'not_applicable_reason'], $stripped);
+                // Como uma pauta guardada antes destas chaves existirem: íntegra, só sem elas.
+                DB::table('evaluation_sheet_exports')->where('id', $export->id)->update([
+                    'payload' => json_encode($payload),
+                    'payload_hash' => CanonicalPayload::hash($payload),
+                ]);
+            }
+        });
+        $this->assertGreaterThan(0, $stripped, 'a turma de demonstração tem estas chaves (Filipe entrou depois)');
+
+        $response = $this->rectify($moment);
+
+        $response->assertSessionHasErrors('reason');
+        $this->assertStringContainsString('Nada mudou', session('errors')->first('reason'));
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $value
+     * @param  list<string>  $keys
+     * @return array<array-key, mixed>
+     */
+    private function withoutKeys(array $value, array $keys, int &$stripped): array
+    {
+        foreach ($value as $key => $child) {
+            if (is_string($key) && in_array($key, $keys, true)) {
+                unset($value[$key]);
+                $stripped++;
+
+                continue;
+            }
+
+            if (is_array($child)) {
+                $value[$key] = $this->withoutKeys($child, $keys, $stripped);
+            }
+        }
+
+        return $value;
     }
 
     #[Test]

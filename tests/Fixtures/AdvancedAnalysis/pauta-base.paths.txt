@@ -34,6 +34,7 @@ readiness.students[].name
 readiness.students[].pending[].action
 readiness.students[].pending[].label
 readiness.students[].pending[].state
+readiness.students[].pending[].verb
 readiness.summary.attention_count
 readiness.summary.notice_count
 readiness.summary.students_ready
@@ -110,6 +111,7 @@ sheet.students[].coverage.absences[].item_count
 sheet.students[].coverage.absences[].reason
 sheet.students[].coverage.excluded_domain_ids[]
 sheet.students[].coverage.no_elements
+sheet.students[].coverage.unassessed
 sheet.students[].domains[].coverage.absences = []
 sheet.students[].domains[].coverage.absences[].applied_on
 sheet.students[].domains[].coverage.absences[].instrument
@@ -117,6 +119,7 @@ sheet.students[].domains[].coverage.absences[].item_count
 sheet.students[].domains[].coverage.absences[].reason
 sheet.students[].domains[].coverage.excluded_domain_ids = []
 sheet.students[].domains[].coverage.no_elements
+sheet.students[].domains[].coverage.unassessed
 sheet.students[].domains[].decided_scale_level_code
 sheet.students[].domains[].decided_scale_level_id
 sheet.students[].domains[].decided_scale_level_label
@@ -134,6 +137,7 @@ sheet.students[].domains[].elements[].points_earned
 sheet.students[].domains[].elements[].points_possible
 sheet.students[].domains[].elements[].reasons = []
 sheet.students[].domains[].elements[].reasons[].item_count
+sheet.students[].domains[].elements[].reasons[].not_applicable_reason
 sheet.students[].domains[].elements[].reasons[].reason
 sheet.students[].domains[].elements[].title
 sheet.students[].domains[].elements[].weight_percent
@@ -150,6 +154,7 @@ sheet.students[].domains[].weight_percent_applied
 sheet.students[].enrollment_id
 sheet.students[].enrollment_ulid
 sheet.students[].name
+sheet.students[].no_proposal_basis
 sheet.students[].overall.full_absence
 sheet.students[].overall.has_coverage_warning
 sheet.students[].overall.normalized_value

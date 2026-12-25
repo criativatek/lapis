@@ -272,7 +272,7 @@ class InstrumentResultsWorkbookTest extends TestCase
     }
 
     #[Test]
-    public function a_zero_that_was_given_is_a_zero_and_an_uncorrected_question_is_empty(): void
+    public function a_zero_that_was_given_is_a_zero_and_an_uncorrected_question_says_por_avaliar(): void
     {
         $book = $this->workbook();
         $second = $this->row($book, 7);
@@ -281,13 +281,13 @@ class InstrumentResultsWorkbookTest extends TestCase
         $this->assertNotNull($zero);
         $this->assertSame(0.0, (float) $zero);
 
-        // Q3 for #7 was never marked: empty, not 0.
-        $this->assertNull($second[$this->key($second, 'Q3')]);
+        // Q3 for #7 was never marked: «Por avaliar», not 0 and not a blank (13.6).
+        $this->assertSame(ResultState::Pending->label(), $second[$this->key($second, 'Q3')]);
 
-        // The student nobody marked has nothing at all on any question.
+        // The student nobody marked says «Por avaliar» on every question — never a number.
         $fourth = $this->row($book, 19);
         foreach (['Q1', 'Q2', 'Q3', 'Q4'] as $code) {
-            $this->assertNull($fourth[$this->key($fourth, $code)], "{$code} must stay empty");
+            $this->assertSame(ResultState::Pending->label(), $fourth[$this->key($fourth, $code)], "{$code} is still to assess");
         }
     }
 
@@ -340,7 +340,8 @@ class InstrumentResultsWorkbookTest extends TestCase
                 $this->assertSame($cells['status_label'], $classification);
             } else {
                 $this->assertEqualsWithDelta((float) $global['exact'] / 100, (float) $row['Global — %'], 0.0000001);
-                $this->assertSame($global['band']['label'] ?? '—', $classification);
+                // A14: a partial result says so beside its mention; the number above is unchanged.
+                $this->assertSame(($global['band']['label'] ?? '—').(($global['is_partial'] ?? false) === true ? ' (parcial)' : ''), $classification);
             }
         }
     }
@@ -365,7 +366,8 @@ class InstrumentResultsWorkbookTest extends TestCase
                 $score = $stored->first(fn ($s): bool => $s->enrollment_id === $enrollment->id && $s->instrument_item_id === $item->id);
 
                 if ($score === null) {
-                    $this->assertNull($cell, "{$item->code} #{$enrollment->class_number}: no stored row, so the cell stays empty");
+                    // No stored row: «Por avaliar», or «Não aplicável — <motivo>» when the element does not apply.
+                    $this->assertTrue($cell === ResultState::Pending->label() || str_starts_with((string) $cell, 'Não aplicável'), "{$item->code} #{$enrollment->class_number}: no stored row, so the cell names its state");
                 } elseif ($score->result_state === ResultState::Assessed) {
                     $this->assertEqualsWithDelta((float) $score->points_earned, (float) $cell, 0.00001);
                 } else {

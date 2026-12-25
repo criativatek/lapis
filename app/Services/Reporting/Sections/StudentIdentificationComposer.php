@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting\Sections;
 
+use App\Domain\Assessment\NotApplicableReason;
 use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Services\Reporting\ComposedSection;
@@ -56,6 +57,8 @@ class StudentIdentificationComposer implements SectionComposer
                 Phrase::paragraph([
                     $this->lateEntrySentence($enrollment),
                     $this->departureSentence($enrollment),
+                    $this->leftSentence($enrollment),
+                    $this->notAttendingSentence($enrollment),
                 ]),
             ]),
             [ContentSource::Results, ContentSource::Identity],
@@ -68,11 +71,35 @@ class StudentIdentificationComposer implements SectionComposer
      */
     protected function lateEntrySentence(array $enrollment): ?string
     {
-        if (($enrollment['is_late_entry'] ?? false) !== true) {
+        // A11: pelas DATAS dos elementos do âmbito (NotApplicableReason), quando a fonte as leu; sem
+        // elas (fonte antiga), pela marca da inscrição, como antes.
+        $reasons = $enrollment['not_applicable_reasons'] ?? null;
+        $late = is_array($reasons)
+            ? in_array(NotApplicableReason::LateEntry->value, $reasons, true)
+            : ($enrollment['is_late_entry'] ?? false) === true;
+
+        if (! $late) {
             return null;
         }
 
         return 'Integrou a turma após o início do ano letivo, pelo que não realizou os instrumentos anteriores à sua entrada. Essa ausência não é considerada como resultado.';
+    }
+
+    /**
+     * A11 (c): esteve inscrito mas sem frequentar a disciplina durante parte do âmbito. Dito como
+     * circunstância, como a entrada tardia: os elementos desse intervalo não se lhe aplicam.
+     *
+     * @param  array<string, mixed>  $enrollment
+     */
+    protected function notAttendingSentence(array $enrollment): ?string
+    {
+        $reasons = $enrollment['not_applicable_reasons'] ?? null;
+
+        if (! is_array($reasons) || ! in_array(NotApplicableReason::NotAttending->value, $reasons, true)) {
+            return null;
+        }
+
+        return 'Durante parte do período a que este relatório se reporta não frequentou a disciplina; os elementos de avaliação aplicados nesse intervalo não lhe são aplicáveis e não são considerados como resultado.';
     }
 
     /**
@@ -94,5 +121,21 @@ class StudentIdentificationComposer implements SectionComposer
             $left === null ? null : ', desde '.$left,
             '. Os resultados obtidos enquanto integrou a turma mantêm-se no historial',
         );
+    }
+
+    /**
+     * A11 (b): elementos do âmbito aplicados depois da saída da turma não se lhe aplicam.
+     *
+     * @param  array<string, mixed>  $enrollment
+     */
+    protected function leftSentence(array $enrollment): ?string
+    {
+        $reasons = $enrollment['not_applicable_reasons'] ?? null;
+
+        if (! is_array($reasons) || ! in_array(NotApplicableReason::Left->value, $reasons, true)) {
+            return null;
+        }
+
+        return 'Os elementos de avaliação aplicados depois da sua saída da turma não lhe são aplicáveis e não são considerados como resultado.';
     }
 }

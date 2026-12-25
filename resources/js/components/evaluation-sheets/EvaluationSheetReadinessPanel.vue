@@ -176,7 +176,7 @@ const headline = computed(() => {
                                     :href="href(entry.action, student)!"
                                     class="ml-1 text-primary hover:underline"
                                 >
-                                    Resolver
+                                    {{ entry.verb === 'view' ? 'Ver' : 'Resolver' }}
                                 </Link>
                             </span>
                         </li>

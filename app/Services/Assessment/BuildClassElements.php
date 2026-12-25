@@ -5,6 +5,7 @@ namespace App\Services\Assessment;
 use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationEngine;
 use App\Domain\Assessment\CalculationRule;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Domain\Assessment\ScaleBand;
 use App\Domain\Assessment\ScoreInput;
 use App\Models\AcademicPeriod;
@@ -276,7 +277,7 @@ class BuildClassElements
             'points_earned' => Bc::truncate($earned, 4),
             'points_possible' => Bc::truncate($possible, 4),
             'result_state' => $outcome->resultState,
-            'state_label' => $this->stateLabel($applicable, $withinEnrollmentWindow, $states, $outcome->normalizedValue),
+            'state_label' => $this->stateLabel($applicable ? null : NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $instrument->applied_on), $states, $outcome->normalizedValue),
             'level' => $level === null ? null : [
                 'scale_level_id' => (int) $level->id,
                 'code' => (string) $level->code,
@@ -360,20 +361,20 @@ class BuildClassElements
      * aluno neste elemento», e a resposta mais importante é a primeira: o
      * elemento não se aplicava a ele.
      *
-     * M3: DUAS RAZÕES, DUAS FRASES. «Fora do período de matrícula» só é
-     * verdade quando a matrícula (`enrolled_on`/`left_on`) é a causa — quando
-     * a matrícula continua dentro da janela e é a frequência da disciplina
-     * (regra das duas perguntas) que exclui o elemento, dizer «fora do
-     * período de matrícula» a um aluno matriculado seria falso.
+     * M3 e 13.6: «Não aplicável» com o motivo, o mesmo em todas as
+     * superfícies (NotApplicableReason): entrou depois, já tinha saído, não
+     * frequentava a disciplina. Dizer «fora do período de matrícula» a um
+     * aluno matriculado que só não frequentava seria falso.
+     *
+     * «Por avaliar», e não «Por corrigir»: é o mesmo estado que a grelha e a
+     * pauta dizem com esse nome.
      *
      * @param  list<ResultState>  $states
      */
-    protected function stateLabel(bool $applicable, bool $withinEnrollmentWindow, array $states, ?string $value): string
+    protected function stateLabel(?NotApplicableReason $notApplicable, array $states, ?string $value): string
     {
-        if (! $applicable) {
-            return $withinEnrollmentWindow
-                ? 'Não aplicável — não frequentava a disciplina nesta data'
-                : 'Não aplicável — fora do período de matrícula';
+        if ($notApplicable !== null) {
+            return $notApplicable->label();
         }
 
         if ($states === []) {
@@ -387,7 +388,7 @@ class BuildClassElements
         $unique = array_unique(array_map(fn (ResultState $state): string => $state->value, $states));
 
         if ($unique === [ResultState::Pending->value]) {
-            return 'Por corrigir';
+            return ResultState::Pending->label();
         }
 
         // Estados sem valor: falta, dispensa, anulação. Cada um diz-se pelo seu

@@ -602,7 +602,7 @@ class InstrumentGridTest extends TestCase
         $numbers = array_keys($this->rowsByNumber($grid));
         $this->assertSame(['1', '2', '3', '4', '5', '7'], array_map('strval', $numbers));
         $this->assertSame(1, $grid['summary']['excluded']);
-        $this->assertSame('1 aluno não abrangido por este elemento de avaliação não consta.', $grid['excluded_note']);
+        $this->assertSame('1 aluno não consta: este elemento de avaliação não lhe é aplicável — entrou depois.', $grid['excluded_note']);
         $this->assertStringNotContainsString('Aluno 6', json_encode($grid, JSON_UNESCAPED_UNICODE));
         $this->assertStringContainsString('Aluno 7', json_encode($grid, JSON_UNESCAPED_UNICODE));
     }

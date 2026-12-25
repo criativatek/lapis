@@ -371,7 +371,7 @@ class AbsenceSurfacesTest extends TestCase
         $this->assertSame('Dispensado', $matrix['dispensa']['resultados']['status']);
         $this->assertSame('Anulado', $matrix['anulada']['resultados']['status']);
         $this->assertSame('Não aplicável', $matrix['nao_aplicavel']['resultados']['status']);
-        $this->assertSame('Por classificar', $matrix['sem_registo']['resultados']['status']);
+        $this->assertSame('Por avaliar', $matrix['sem_registo']['resultados']['status']);
         $this->assertSame('0.000000', $matrix['em_branco']['pauta']['normalized']);
 
         // Os ficheiros da turma.

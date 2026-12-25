@@ -168,7 +168,15 @@ class EvaluationSheetReadiness
             $notices = [];
 
             if (($coverage['no_elements'] ?? false) === true) {
-                $gapLines[] = ['state' => self::STATE_ATTENTION, 'label' => 'Sem elementos avaliados neste momento', 'action' => 'results'];
+                // D-6 e 13.6 (validação B, N4): o mesmo ponto, dito pelo estado que o explica — quem faltou
+                // a tudo não está «sem elementos avaliados», e a quem nada se aplica não há nada a
+                // «resolver». O estado da linha e as contagens ficam como estavam; muda a frase e o verbo
+                // da ligação («Ver», em vez de «Resolver»).
+                $gapLines[] = match (true) {
+                    ($student['overall']['full_absence'] ?? null) !== null => ['state' => self::STATE_ATTENTION, 'label' => 'Faltou a todos os elementos deste momento', 'action' => 'results', 'verb' => 'view'],
+                    ($coverage['unassessed'] ?? null) === 'not_applicable' => ['state' => self::STATE_ATTENTION, 'label' => 'Não aplicável — os elementos deste momento não se aplicam a este aluno', 'action' => 'results', 'verb' => 'view'],
+                    default => ['state' => self::STATE_ATTENTION, 'label' => 'Sem elementos avaliados neste momento', 'action' => 'results'],
+                };
             } else {
                 foreach ($student['domains'] as $domain) {
                     if ($domain['normalized_value'] !== null || isset($emptyDomainIds[(int) $domain['domain_id']])) {

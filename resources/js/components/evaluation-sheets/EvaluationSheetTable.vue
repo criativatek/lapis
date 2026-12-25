@@ -11,12 +11,14 @@ import {
 } from '@/lib/appreciation';
 import type { Appreciation, ToneableBand } from '@/lib/appreciation';
 import { resultStateLabel } from '@/lib/coverage';
+import { notApplicableLabel } from '@/lib/notApplicable';
 import { withFullAbsence } from '@/lib/participation';
 import { pct } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type {
     EvaluationSheetDomain,
     EvaluationSheetDomainElement,
+    EvaluationSheetDomainElementReason,
     EvaluationSheetStudent,
     EvaluationSheetStudentDomain,
 } from '@/types';
@@ -113,21 +115,29 @@ function studentDomain(student: EvaluationSheetStudent, domainId: number): Evalu
     return student.domains.find((domain) => domain.domain_id === domainId);
 }
 
-/** O motivo de um item ficar fora do cálculo, em palavras. */
-function reasonLabel(reason: string): string {
-    if (reason === 'not_applicable_to_enrollment') {
-        return 'Fora do período de matrícula';
+/**
+ * O motivo de um item ficar fora do cálculo, em palavras. «Não aplicável» diz sempre porquê quando o
+ * servidor o sabe (13.6): entrou depois, já tinha saído, não frequentava a disciplina — nunca «fora do
+ * período de matrícula» a quem estava matriculado mas não frequentava.
+ */
+function reasonLabel(entry: EvaluationSheetDomainElementReason): string {
+    if (entry.reason === 'not_applicable_to_enrollment') {
+        return notApplicableLabel(entry.not_applicable_reason);
     }
 
-    if (reason === 'pending') {
+    if (entry.reason === 'not_applicable') {
+        return notApplicableLabel('teacher');
+    }
+
+    if (entry.reason === 'pending') {
         return 'Por avaliar';
     }
 
-    return resultStateLabel(reason);
+    return resultStateLabel(entry.reason);
 }
 
 function elementReasonText(element: EvaluationSheetDomainElement): string {
-    const labels = [...new Set(element.reasons.map((entry) => reasonLabel(entry.reason)))];
+    const labels = [...new Set(element.reasons.map((entry) => reasonLabel(entry)))];
 
     return labels.length > 0 ? labels.join(' · ') : 'Fora do cálculo';
 }

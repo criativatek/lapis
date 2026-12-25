@@ -287,8 +287,9 @@ class StudentProgressPanelTest extends TestCase
         $this->assertIsArray($comparison);
         $this->assertIsArray($movement);
 
-        $from = Phrase::percentage($comparison['from']);
-        $to = Phrase::percentage($comparison['to']);
+        // Results are CUT in the sentence, as in the cards beside it (validação B, N5).
+        $from = Phrase::resultPercentage($comparison['from']);
+        $to = Phrase::resultPercentage($comparison['to']);
         $points = Phrase::number(ltrim((string) $movement['points'], '-'));
         $fromLabel = $comparison['from_label'];
         $toLabel = $comparison['to_label'];
@@ -817,7 +818,7 @@ class StudentProgressPanelTest extends TestCase
                     }
 
                     $this->assertIsArray($lowest, 'Uma percentagem apareceu em "Margem de progressão" sem um domínio mais baixo real para a justificar.');
-                    $this->assertSame(Phrase::percentage($lowest['value']), $match[0]);
+                    $this->assertSame(Phrase::resultPercentage($lowest['value']), $match[0]);
 
                     return true;
                 });
@@ -881,11 +882,13 @@ class StudentProgressPanelTest extends TestCase
                         $this->assertSame($highlight['name'], $proposal['domain']);
                         $this->assertSame($highlight['value'], $proposal['value']);
                         $this->assertStringContainsString($expectation['needle'], $proposal['justification']);
-                        // Rounded to one decimal, exactly as Phrase::number()
-                        // rounds it — never the raw canonical precision
-                        // (§1 of the panel review, round 2).
+                        // One decimal — never the raw canonical precision (§1 of the panel review, round 2). A
+                        // RESULT is cut, like the cards beside it (revisão da #498, N4/N5); the p.p. movement is
+                        // not a result and keeps Phrase::number().
                         $this->assertStringContainsString(
-                            (string) Phrase::number(ltrim((string) $highlight['value'], '+-')),
+                            $expectation['needle'] === '%'
+                                ? (string) Phrase::resultPercentage(ltrim((string) $highlight['value'], '+-'))
+                                : (string) Phrase::number(ltrim((string) $highlight['value'], '+-')),
                             $proposal['justification'],
                         );
                     }

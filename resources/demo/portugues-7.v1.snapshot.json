@@ -7950,7 +7950,8 @@
                                 "reasons": [
                                     {
                                         "reason": "not_applicable_to_enrollment",
-                                        "item_count": 1
+                                        "item_count": 1,
+                                        "not_applicable_reason": "late_entry"
                                     }
                                 ]
                             },
@@ -8005,7 +8006,8 @@
                                 "reasons": [
                                     {
                                         "reason": "not_applicable_to_enrollment",
-                                        "item_count": 2
+                                        "item_count": 2,
+                                        "not_applicable_reason": "late_entry"
                                     }
                                 ]
                             },
@@ -8110,7 +8112,8 @@
                                 "reasons": [
                                     {
                                         "reason": "not_applicable_to_enrollment",
-                                        "item_count": 1
+                                        "item_count": 1,
+                                        "not_applicable_reason": "late_entry"
                                     }
                                 ]
                             },
@@ -8198,7 +8201,8 @@
                                 "reasons": [
                                     {
                                         "reason": "not_applicable_to_enrollment",
-                                        "item_count": 1
+                                        "item_count": 1,
+                                        "not_applicable_reason": "late_entry"
                                     }
                                 ]
                             },
@@ -9900,6 +9904,7 @@
                         "status": "Em correção",
                         "counts_toward_classification": true,
                         "result": null,
+                        "pending": true,
                         "scale_label": null,
                         "evolution": null
                     },
@@ -10871,6 +10876,7 @@
                         "status": "Concluído",
                         "counts_toward_classification": true,
                         "result": null,
+                        "not_applicable_reason": "late_entry",
                         "scale_label": null,
                         "evolution": null
                     },
@@ -10881,6 +10887,7 @@
                         "status": "Concluído",
                         "counts_toward_classification": true,
                         "result": null,
+                        "not_applicable_reason": "late_entry",
                         "scale_label": null,
                         "evolution": null
                     },
@@ -10891,6 +10898,7 @@
                         "status": "Concluído",
                         "counts_toward_classification": false,
                         "result": null,
+                        "not_applicable_reason": "late_entry",
                         "scale_label": null,
                         "evolution": null
                     }
@@ -12274,7 +12282,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Por corrigir",
+                                "state_label": "Por avaliar",
                                 "level": null
                             },
                             {
@@ -13308,7 +13316,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Por corrigir",
+                                "state_label": "Por avaliar",
                                 "level": null
                             },
                             {
@@ -15904,7 +15912,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Por corrigir",
+                                "state_label": "Por avaliar",
                                 "level": null
                             },
                             {
@@ -16938,7 +16946,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Por corrigir",
+                                "state_label": "Por avaliar",
                                 "level": null
                             },
                             {
@@ -23606,7 +23614,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Não aplicável — fora do período de matrícula",
+                                "state_label": "Não aplicável — entrou depois",
                                 "level": null
                             },
                             {
@@ -23616,7 +23624,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Não aplicável — fora do período de matrícula",
+                                "state_label": "Não aplicável — entrou depois",
                                 "level": null
                             },
                             {
@@ -23626,7 +23634,7 @@
                                 "points_earned": "0.0000",
                                 "points_possible": "0.0000",
                                 "result_state": "pending",
-                                "state_label": "Não aplicável — fora do período de matrícula",
+                                "state_label": "Não aplicável — entrou depois",
                                 "level": null
                             },
                             {

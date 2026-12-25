@@ -7,6 +7,8 @@ import TrajectorySummary from '@/components/assessment-analysis/TrajectorySummar
 import { levelChangeText, percent, points } from '@/lib/assessmentComparison';
 import { categoryAxis, chromeColours, percentAxis } from '@/lib/chartTheme';
 import type { TooltipContent } from '@/lib/chartTheme';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { seriesColour, trendArrow, trendWord } from '@/lib/studentYear';
 import type { YearPoint, YearReading } from '@/lib/studentYear';
 import { card } from '@/lib/surfaces';
@@ -87,9 +89,38 @@ function reasonText(reason: string | null): string {
 const chart = computed(() => props.reading.series);
 
 const lines = computed(() => [
-    { key: 'result', label: 'Resultado global', values: chart.value.result, colour: '#27272a', width: 3 },
-    ...chart.value.domains.map((domain, index) => ({ key: domain.ulid, label: domain.name, values: domain.values, colour: seriesColour(index), width: 2 })),
+    {
+        key: 'result',
+        label: 'Resultado global',
+        values: chart.value.result,
+        absences: (chart.value.result_full_absence ?? []) as Array<FullAbsenceState | null>,
+        colour: '#27272a',
+        width: 3,
+    },
+    ...chart.value.domains.map((domain, index) => ({
+        key: domain.ulid,
+        label: domain.name,
+        values: domain.values,
+        absences: [] as Array<FullAbsenceState | null>,
+        colour: seriesColour(index),
+        width: 2,
+    })),
 ]);
+
+/** D-6: o valor de um momento com «Faltou» ao lado quando o aluno faltou a tudo nesse momento. */
+function lineValue(line: { values: Array<string | null>; absences: Array<FullAbsenceState | null> }, index: number): string {
+    return withFullAbsence(line.absences[index] ?? null, percent(line.values[index]));
+}
+
+/** D-6: os momentos da comparação em que o aluno faltou a tudo, para o dizer junto da mudança de nível. */
+const absentMoments = computed(() =>
+    props.reading.state !== 'ready'
+        ? []
+        : [
+              ...(props.reading.result?.from?.full_absence ? [props.reading.from?.label ?? ''] : []),
+              ...(props.reading.result?.to?.full_absence ? [props.reading.to?.label ?? ''] : []),
+          ].filter((label) => label !== ''),
+);
 
 const chartConfig = computed<ChartConfiguration>(() => {
     const chrome = chromeColours();
@@ -129,12 +160,12 @@ const chartTooltip = (index: number): TooltipContent | null => {
     return {
         title: point.label,
         subtitle: point.basis_kind === 'frozen' ? 'Momento guardado' : 'Calculado com os dados de hoje',
-        rows: lines.value.map((line) => ({ label: line.label, value: percent(line.values[index]), strong: line.key === 'result' })),
+        rows: lines.value.map((line) => ({ label: line.label, value: lineValue(line, index), strong: line.key === 'result' })),
     };
 };
 
 const chartHeaders = computed(() => ['Momento', ...lines.value.map((line) => line.label)]);
-const chartRows = computed(() => chart.value.points.map((point, index) => [point.label, ...lines.value.map((line) => percent(line.values[index]))]));
+const chartRows = computed(() => chart.value.points.map((point, index) => [point.label, ...lines.value.map((line) => lineValue(line, index))]));
 </script>
 
 <template>
@@ -217,9 +248,9 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
                 <div class="rounded-lg border border-border/70 p-3">
                     <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Resultado global</dt>
                     <dd class="mt-1 tabular-nums">
-                        {{ percent(reading.result.from?.value) }}
+                        {{ withFullAbsence(reading.result.from?.full_absence, percent(reading.result.from?.value)) }}
                         <span class="mx-1 text-muted-foreground">→</span>
-                        <span class="font-medium">{{ percent(reading.result.to?.value) }}</span>
+                        <span class="font-medium">{{ withFullAbsence(reading.result.to?.full_absence, percent(reading.result.to?.value)) }}</span>
                     </dd>
                     <dd class="mt-1 text-xs" :class="MOVEMENT_CLASS[reading.result.movement.state]">
                         {{ trendArrow(reading.result.movement.state) }} {{ trendWord(reading.result.movement.state) }}
@@ -232,6 +263,12 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
                 <div class="rounded-lg border border-border/70 p-3">
                     <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nível</dt>
                     <dd class="mt-1 text-sm" data-test="year-result-level">{{ levelChangeText(reading.result.level) }}</dd>
+                    <!-- D-6: a mudança de nível que parte (ou chega) de uma falta diz-se como tal; os números e a
+                         regra da evolução ficam como estão (a P3 da validação B é decisão pedagógica). -->
+                    <dd v-if="absentMoments.length" class="mt-1 text-xs text-muted-foreground" data-test="year-result-absence">
+                        Faltou a todos os elementos em «{{ absentMoments.join('» e «') }}»: o valor desse momento resulta da
+                        regra das faltas, e não de respostas.
+                    </dd>
                     <dd v-if="reading.assigned && (reading.assigned.from || reading.assigned.to)" class="mt-2 border-t border-border/60 pt-2 text-xs" data-test="year-assigned">
                         <span class="text-muted-foreground">Nível atribuído:</span>
                         {{ levelChangeText(reading.assigned.change) }}
@@ -258,8 +295,8 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
                     <tbody class="divide-y divide-border/60">
                         <tr v-for="domain in reading.domains" :key="domain.ulid">
                             <th scope="row" class="py-2 pr-3 text-left font-normal">{{ domain.name }}</th>
-                            <td class="py-2 text-right tabular-nums">{{ percent(domain.from) }}</td>
-                            <td class="py-2 text-right tabular-nums">{{ percent(domain.to) }}</td>
+                            <td class="py-2 text-right tabular-nums">{{ withFullAbsence(domain.from_full_absence, percent(domain.from)) }}</td>
+                            <td class="py-2 text-right tabular-nums">{{ withFullAbsence(domain.to_full_absence, percent(domain.to)) }}</td>
                             <td class="py-2 text-right tabular-nums">
                                 <span v-if="domain.movement.state !== 'unavailable'" :class="MOVEMENT_CLASS[domain.movement.state]">
                                     {{ trendArrow(domain.movement.state) }} {{ points(domain.movement.points) }}

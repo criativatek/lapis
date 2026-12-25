@@ -101,7 +101,7 @@ function baseProps(overrides: Partial<ResultsAnalysisProps> = {}): ResultsAnalys
                 domains: { d1: { value: '72.4', value_precise: null, exact: '72.399123', band: null, below_threshold: false, is_partial: false } },
             },
             {
-                enrollment_id: 2, class_number: 2, name: 'Rui Santos', status: 'out_of_scope', status_label: 'Não abrangido',
+                enrollment_id: 2, class_number: 2, name: 'Rui Santos', status: 'out_of_scope', status_label: 'Não aplicável — entrou depois',
                 global: { value: null, value_precise: null, exact: null, band: null, below_threshold: null, is_partial: false },
                 domains: {},
             },
@@ -192,7 +192,7 @@ describe('Results.vue', () => {
     it('mostra só as categorias de «sem classificação» com contagem diferente de zero', () => {
         const wrapper = mount(Results, { props: baseProps() });
 
-        expect(wrapper.text()).toContain('Por classificar');
+        expect(wrapper.text()).toContain('Por avaliar');
         expect(wrapper.text()).toContain('Ausentes');
         expect(wrapper.text()).not.toContain('Em revisão');
         expect(wrapper.text()).not.toContain('Ausências justificadas');
@@ -232,7 +232,7 @@ describe('Results.vue', () => {
         expect(wrapper.find('sup').exists()).toBe(true);
         expect(wrapper.text()).toContain('49,46 %');
         expect(wrapper.text()).toContain(
-            'Valor apresentado com duas casas: o arredondamento a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.',
+            'Valor apresentado com duas casas: o corte a uma casa sugeriria outra apreciação ou o outro lado do limiar; a apreciação usa o valor exato.',
         );
     });
 
@@ -336,7 +336,7 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const cell = wrapper.findAll('tbody tr')[0].get('[data-testid="domain-cell-d1"]');
 
         expect(cell.get('[data-testid="domain-points"]').text()).toBe('15,83/20');
-        expect(cell.text()).toContain('79,2 %');
+        expect(cell.text()).toContain('79,1 %');
         expect(cell.text()).toContain('Bom');
     });
 
@@ -344,7 +344,8 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         const wrapper = mount(Results, { props: twoDomains() });
         const rows = wrapper.findAll('tbody tr');
 
-        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30');
+        // D-A2: a fração diz que é a soma (a percentagem global pondera os domínios).
+        expect(rows[0].get('[data-testid="global-points"]').text()).toBe('23,83/30 pts (soma)');
         expect(rows[1].find('[data-testid="global-points"]').exists()).toBe(false);
         expect(rows[1].get('[data-testid="domain-points"]').text()).toBe('8/20');
     });
@@ -372,16 +373,16 @@ describe('Results.vue — tabela por aluno: domínios, pontos e cores', () => {
         expect(rows[1].get('[data-testid="global-percent"]').classes()).toContain('text-red-700');
     });
 
-    it('mantém os ramos «Não abrangido» e sem valor com o colspan dos domínios', () => {
+    it('mantém os ramos «Não aplicável» e sem valor com o colspan dos domínios', () => {
         const props = twoDomains();
-        props.students[0] = { ...props.students[0], status: 'out_of_scope', status_label: 'Não abrangido', global: { ...cellOf('0'), value: null, exact: null, band: null }, domains: {} };
+        props.students[0] = { ...props.students[0], status: 'out_of_scope', status_label: 'Não aplicável — entrou depois', global: { ...cellOf('0'), value: null, exact: null, band: null }, domains: {} };
 
         const wrapper = mount(Results, { props });
         const row = wrapper.findAll('tbody tr').find((tr) => tr.text().includes('Ana Martins'))!;
         const cells = row.findAll('td');
 
         expect(cells[2].attributes('colspan')).toBe('2');
-        expect(cells[3].text()).toBe('Não abrangido');
+        expect(cells[3].text()).toBe('Não aplicável — entrou depois');
     });
     it('mostra a «Análise por questão» também durante a correção, e nada quando não vem', () => {
         const item = {

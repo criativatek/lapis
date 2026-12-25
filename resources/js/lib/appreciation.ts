@@ -220,7 +220,10 @@ export function overallAppreciation(
                 level: null,
                 text: scaleValue,
                 origin: 'proposed',
-                description: `Proposta do Lapispro sobre o resultado global: ${scaleValue}.`,
+                // N3 (revisão crítica): é a LEITURA da média, como no ramo das menções — a proposta de
+                // classificação é outra coisa, gerada em Classificações; chamar-lhe proposta contradizia o
+                // «Atribuir», que diz que ela ainda não existe.
+                description: `Leitura do Lapispro sobre o resultado global: ${scaleValue}.`,
                 detail: scaleValue,
             };
         }

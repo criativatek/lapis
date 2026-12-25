@@ -8,6 +8,7 @@ use App\Domain\Assessment\Analysis\Observation;
 use App\Domain\Assessment\Analysis\ObservationStatus;
 use App\Domain\Assessment\Analysis\ResultsAnalyzer;
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultsAnalysisNote;
@@ -151,7 +152,8 @@ class BuildResultsAnalysis
                 'status_label' => $student['status_label'],
                 'global' => $student['global'],
                 'domains' => $student['domains'],
-            ] + FullAbsence::key($student['full_absence'] ?? null);
+            ] + FullAbsence::key($student['full_absence'] ?? null)
+                + (isset($student['not_applicable_reason']) ? ['not_applicable_reason' => $student['not_applicable_reason']] : []);
 
             // Motor v1.2: o bónus do aluno, para a grelha mostrar os pontos que contam e o
             // «atribuído · aplicado» sem refazer a regra no cliente (desenho técnico, A15).
@@ -318,6 +320,23 @@ class BuildResultsAnalysis
                     : $this->cell($global, $bands, $threshold),
                 'domains' => $domainsCell,
             ];
+
+            // 13.6: «Não aplicável» com o motivo — o motor já disse que o elemento não se aplicava pelas
+            // datas; aqui só se diz porquê (entrou depois, já tinha saído, não frequentava a disciplina).
+            if ($global?->status === ObservationStatus::OutOfScope) {
+                $reason = NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $instrument->applied_on);
+                $students[array_key_last($students)]['status_label'] = $reason->label();
+                $students[array_key_last($students)]['not_applicable_reason'] = $reason->value;
+            }
+
+            // Validação A, 3.6: sem resultado e com a linha fechada a classificações (saiu sem data de saída,
+            // E09), diz-se o mesmo que a grelha e «Avaliações», e não «Por avaliar» — a grelha não deixa
+            // avaliá-lo. O número e quem conta ficam como o motor os deu.
+            $refusal = $global?->status === ObservationStatus::Pending ? $enrollment->scoreRefusalFor($instrument->applied_on) : null;
+
+            if ($refusal !== null) {
+                $students[array_key_last($students)]['status_label'] = $refusal->shortLabel();
+            }
 
             // «Faltou» é o estado de participação; o número (ou a falta dele) fica como o motor o deu.
             $absence = $global === null || $global->status === ObservationStatus::OutOfScope
