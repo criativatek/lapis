@@ -23,6 +23,8 @@ import {
 export type DomainAssignment = {
     needed: boolean;
     can_assign: boolean;
+    /** Correção concluída ou elemento publicado: porque é que não se associa agora. */
+    locked_reason?: string | null;
     items_without_domain: number;
     groups: {
         ulid: string;
@@ -101,7 +103,10 @@ function submit(): void {
                 <p class="mt-1">
                     Sem domínio, as classificações não entram no cálculo: não há classificação
                     oficial, resultados por domínio nem acompanhamento da turma.
-                    <template v-if="assignment.can_assign">
+                    <template v-if="assignment.locked_reason">
+                        {{ assignment.locked_reason }}
+                    </template>
+                    <template v-else-if="assignment.can_assign">
                         Associe cada grupo a um domínio do perfil da turma — uma vez, sem voltar a
                         introduzir classificações.
                     </template>
@@ -112,7 +117,7 @@ function submit(): void {
             </div>
         </div>
         <Button
-            v-if="assignment.can_assign && canEdit"
+            v-if="assignment.can_assign && canEdit && !assignment.locked_reason"
             type="button"
             size="sm"
             data-testid="domain-assignment-open"

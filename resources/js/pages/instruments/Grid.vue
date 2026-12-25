@@ -3327,7 +3327,8 @@ function revertCancellation(): void {
                 <DialogHeader>
                     <DialogTitle>Reabrir a correção deste elemento de avaliação?</DialogTitle>
                     <DialogDescription>
-                        Voltará a ser possível alterar as classificações.
+                        Voltará a ser possível alterar as classificações e a cotação. Se mudar a cotação, os domínios, o bónus ou as
+                        questões, os resultados mudam.
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

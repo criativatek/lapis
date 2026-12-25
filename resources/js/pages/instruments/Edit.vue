@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
@@ -46,6 +46,8 @@ const props = defineProps<{
     };
     /** Sem resultados registados: o elemento pode eliminar-se (os rascunhos incluídos). */
     can_delete?: boolean;
+    /** Correção concluída ou publicado: porque é que a cotação não pode mudar agora. */
+    structure_lock?: string | null;
     schoolClass: { ulid: string; label: string };
     periods: Option[];
     types: Option[];
@@ -79,6 +81,15 @@ const initial = computed(() => ({
             :title="`Elemento de Avaliação — ${instrument.title}`"
             description="Grelha de correção — Defina os domínios, questões e cotações deste Elemento de Avaliação."
         />
+        <div
+            v-if="structure_lock"
+            class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+            role="status"
+            data-testid="structure-lock-notice"
+        >
+            <p>{{ structure_lock }}</p>
+            <Link :href="`/instruments/${instrument.ulid}`" class="mt-1 inline-block font-medium underline">Ir para a grelha</Link>
+        </div>
         <div v-if="can_delete" class="flex justify-end">
             <DeleteInstrumentButton :ulid="instrument.ulid" :title="instrument.title" />
         </div>

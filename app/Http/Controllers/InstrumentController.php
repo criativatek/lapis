@@ -26,6 +26,7 @@ use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\InstrumentPointsSummary;
+use App\Services\Assessment\InstrumentStructureLock;
 use App\Services\Assessment\RecordScores;
 use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
@@ -259,6 +260,9 @@ class InstrumentController extends Controller
         return Inertia::render('instruments/Edit', [
             ...$this->assessmentAdaptationsProp($instrument, $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument)),
             'can_delete' => ! $this->hasRecordedResults($instrument),
+            // R7: porque é que a cotação não pode mudar agora (null = pode).
+            // Só avisa; quem recusa é o InstrumentBuilder.
+            'structure_lock' => app(InstrumentStructureLock::class)->reason($instrument),
             'instrument' => [
                 'ulid' => $instrument->ulid,
                 'title' => $instrument->title,

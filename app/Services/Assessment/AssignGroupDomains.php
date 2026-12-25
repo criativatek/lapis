@@ -30,7 +30,10 @@ use Illuminate\Validation\ValidationException;
  */
 class AssignGroupDomains
 {
-    public function __construct(protected InstrumentBuilder $builder) {}
+    public function __construct(
+        protected InstrumentBuilder $builder,
+        protected InstrumentStructureLock $structureLock,
+    ) {}
 
     /**
      * What the grid needs to say about its missing domains, and what it can
@@ -39,6 +42,7 @@ class AssignGroupDomains
      * @return array{
      *     needed: bool,
      *     can_assign: bool,
+     *     locked_reason: string|null,
      *     items_without_domain: int,
      *     groups: list<array{ulid: string, label: string|null, items: int, items_without_domain: int, suggested_domain_id: int|null}>,
      *     domains: list<array{id: int, name: string}>
@@ -69,6 +73,8 @@ class AssignGroupDomains
         return [
             'needed' => $without > 0,
             'can_assign' => $domains !== [],
+            // R7: dar um domínio a uma questão muda resultados.
+            'locked_reason' => $without > 0 ? $this->structureLock->reason($instrument) : null,
             'items_without_domain' => $without,
             'groups' => $groups,
             'domains' => array_map(fn (Domain $domain): array => ['id' => (int) $domain->getKey(), 'name' => $domain->name], $domains),
@@ -109,6 +115,10 @@ class AssignGroupDomains
         return DB::transaction(function () use ($instrument, $domainByGroupUlid, $groupsByUlid): int {
             $created = 0;
 
+            // R7: como na edição, o estado relê-se com o elemento bloqueado.
+            $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
+            $lockReason = $this->structureLock->reason($current);
+
             foreach ($domainByGroupUlid as $ulid => $domainId) {
                 /** @var InstrumentGroup $group */
                 $group = $groupsByUlid->get($ulid);
@@ -116,6 +126,10 @@ class AssignGroupDomains
                 foreach ($instrument->items->where('instrument_group_id', $group->id) as $item) {
                     if ($item->domainAllocations->isNotEmpty()) {
                         continue;
+                    }
+
+                    if ($lockReason !== null) {
+                        throw ValidationException::withMessages(['assignments' => $lockReason]);
                     }
 
                     ItemDomainAllocation::create([

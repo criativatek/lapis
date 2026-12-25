@@ -7,6 +7,7 @@ use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
+use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
 use App\Support\Assessment\InstrumentValidationException;
 use Illuminate\Support\Collection;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  */
 class InstrumentBuilder
 {
+    public function __construct(protected InstrumentStructureLock $structureLock) {}
+
     /**
      * @param  array<string, mixed>  $attributes
      * @param  list<array{code: string, label?: ?string, points_possible: ?float, domains?: list<array{domain_id: int, allocation_percent: float}>, is_bonus?: bool}>  $items
@@ -122,6 +125,24 @@ class InstrumentBuilder
         }
 
         return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $toRemove, $existingItems): Instrument {
+            // R7: o estado relê-se com o elemento bloqueado, que é o que
+            // «Concluir» também bloqueia — outro separador pode ter concluído
+            // entretanto.
+            $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
+            $lockReason = $this->structureLock->reason($current);
+
+            if ($lockReason !== null && $this->changesStructure($current, $attributes, $items)) {
+                throw InstrumentValidationException::structureLocked($lockReason);
+            }
+
+            // Fechado e sem mudança de estrutura: as colunas e as alocações que
+            // entram no cálculo nem sequer se reescrevem. O formulário converte
+            // percentagens em pontos e de volta, e um arredondamento na ida e
+            // volta não pode mexer num resultado fechado.
+            if ($lockReason !== null) {
+                unset($attributes['total_points'], $attributes['allow_bonus']);
+            }
+
             $instrument->update($attributes);
 
             // Items leave before groups are reconciled, so a group emptied in
@@ -156,13 +177,22 @@ class InstrumentBuilder
                 $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
 
                 if ($existing !== null) {
+                    $itemAttributes = $this->itemAttributes($itemData);
+
+                    if ($lockReason !== null) {
+                        unset($itemAttributes['points_possible'], $itemAttributes['is_bonus'], $itemAttributes['scoring_mode']);
+                    }
+
                     $existing->update([
-                        ...$this->itemAttributes($itemData),
+                        ...$itemAttributes,
                         'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
                         'sequence' => $index + 1,
                     ]);
-                    $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
-                    $this->syncAllocations($existing, $itemData['domains'] ?? []);
+
+                    if ($lockReason === null) {
+                        $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
+                        $this->syncAllocations($existing, $itemData['domains'] ?? []);
+                    }
                 } else {
                     $created = $instrument->items()->create([
                         ...$this->itemAttributes($itemData),
@@ -175,6 +205,99 @@ class InstrumentBuilder
 
             return $instrument->refresh();
         });
+    }
+
+    /**
+     * Se o que se submeteu muda o que entra no cálculo: a cotação total, o
+     * bónus, as questões (acrescentadas ou retiradas) e, em cada uma, a
+     * cotação, o bónus, o modo e os domínios. Títulos, códigos, conteúdos,
+     * critérios de correção, grupos e ordem não contam.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function changesStructure(Instrument $instrument, array $attributes, array $items): bool
+    {
+        if (array_key_exists('total_points', $attributes)
+            && $this->decimal($attributes['total_points']) !== $this->decimal($instrument->total_points)) {
+            return true;
+        }
+
+        if (array_key_exists('allow_bonus', $attributes) && (bool) $attributes['allow_bonus'] !== $instrument->allow_bonus) {
+            return true;
+        }
+
+        $existing = $instrument->items()->with('domainAllocations')->get()->keyBy('ulid');
+
+        if (count($items) !== $existing->count()) {
+            return true;
+        }
+
+        $seen = [];
+
+        foreach ($items as $itemData) {
+            $item = isset($itemData['ulid']) ? $existing->get($itemData['ulid']) : null;
+
+            if ($item === null || isset($seen[$item->getKey()])) {
+                return true;
+            }
+
+            $seen[$item->getKey()] = true;
+
+            if ($this->decimal($itemData['points_possible'] ?? null) !== $this->decimal($item->points_possible)
+                || (bool) ($itemData['is_bonus'] ?? false) !== (bool) $item->is_bonus
+                || (isset($itemData['scoring_mode']) && $itemData['scoring_mode'] !== $item->scoring_mode)
+                || $this->changesAllocations($item, $itemData['domains'] ?? [])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Os mesmos domínios, na mesma repartição. A repartição compara-se como o
+     * formulário a escreve: em pontos, com duas casas (uma percentagem guardada
+     * como 33,3333 volta como 33,3).
+     *
+     * @param  list<array{domain_id: int, allocation_percent: float}>  $domains
+     */
+    protected function changesAllocations(InstrumentItem $item, array $domains): bool
+    {
+        $stored = $item->domainAllocations->mapWithKeys(
+            fn (ItemDomainAllocation $allocation): array => [(int) $allocation->domain_id => (float) $allocation->allocation_percent],
+        );
+
+        if (count($domains) !== $stored->count()) {
+            return true;
+        }
+
+        $points = (float) $item->points_possible;
+
+        foreach ($domains as $allocation) {
+            $current = $stored->get((int) $allocation['domain_id']);
+
+            if ($current === null) {
+                return true;
+            }
+
+            $submitted = (float) $allocation['allocation_percent'];
+
+            if (abs($submitted - $current) <= 0.0001) {
+                continue;
+            }
+
+            if ($points <= 0.0 || round($points * $submitted / 100, 2) !== round($points * $current / 100, 2)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function decimal(mixed $value): ?string
+    {
+        return $value === null || $value === '' ? null : number_format((float) $value, 4, '.', '');
     }
 
     /**
