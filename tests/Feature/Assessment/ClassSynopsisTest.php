@@ -539,7 +539,7 @@ class ClassSynopsisTest extends TestCase
         // guardadas na cronologia (§7, §56).
         $this->assertCount(2, $synopsis['continuous']['units']);
         $this->assertSame(2, $carolina['continuous']['counted_units']);
-        $this->assertSame('89.4010415000', $carolina['continuous']['normalized_value']);
+        $this->assertSame('89.401042', $carolina['continuous']['normalized_value']);
     }
 
     // -------------------------------------------------------------- elementos

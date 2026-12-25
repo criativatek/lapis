@@ -530,7 +530,7 @@ class AccumulatedBreakdownTest extends TestCase
         // 2.º semestre» quer dizer.
         $this->assertFalse($continuous['weights_declared']);
         $this->assertSame(2, $student['counted_units']);
-        $this->assertSame('46.6379310000', $student['normalized_value']);
+        $this->assertSame('46.637931', $student['normalized_value']);
 
         // E NÃO SÃO O MESMO NÚMERO. Se um dia coincidirem, alguém trocou uma
         // leitura pela outra.

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/vue3';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'vue-sonner';
 import { initializeFlashToast } from './flashToast';
+import { projectionForTests, resetProjectionForTests } from './projection';
 
 let listener: ((event: Event) => void) | null = null;
 
@@ -64,5 +65,22 @@ describe('flashToast', () => {
         expect(options.cancel.label).toBe('Consultar');
         options.cancel.onClick();
         expect(router.visit).toHaveBeenCalledWith('/records?class=X');
+    });
+
+    it('com a Sala de Aula a projetar, o aviso espera e aparece ao sair', () => {
+        vi.useFakeTimers();
+        projectionForTests.enter();
+        flash({ type: 'success', message: 'Guardado.' });
+        expect(toast.success).not.toHaveBeenCalled();
+
+        projectionForTests.leave();
+        vi.runAllTimers();
+        // Ao sair, só um aviso neutro; o toast aparece com «Ver».
+        expect(toast.success).not.toHaveBeenCalled();
+        const options = vi.mocked(toast.info).mock.calls[0][1] as { action: { onClick: () => void } };
+        options.action.onClick();
+        expect(toast.success).toHaveBeenCalledWith('Guardado.', undefined);
+        resetProjectionForTests();
+        vi.useRealTimers();
     });
 });

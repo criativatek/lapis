@@ -39,6 +39,7 @@ import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { truncatePercent } from '@/lib/results';
+import { REOPEN_CORRECTION_DESCRIPTION } from '@/lib/reopenCorrection';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
@@ -3422,8 +3423,8 @@ function revertCancellation(): void {
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>Reabrir a correção deste elemento de avaliação?</DialogTitle>
-                    <DialogDescription>
-                        Voltará a ser possível alterar as classificações.
+                    <DialogDescription data-testid="reopen-correction-description">
+                        {{ REOPEN_CORRECTION_DESCRIPTION }}
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>

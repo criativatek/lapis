@@ -75,6 +75,10 @@ const otherReaderLines: [string, string, string][] = [
     ['app/Http/Controllers/Admin/AdminAiController.php', "instruction: 'Responde exclusivamente", 'modelo de IA'],
     // O rascunho que o professor envia, em seu nome, ao diretor de turma.
     ['app/Services/Evidence/Communication/RecordCommunicationDraft.php', "'Para teu conhecimento, '", 'colega'],
+    // Sala de Aula: as frases projetadas falam à turma (no plural), não ao professor.
+    ['resources/js/classroom/phrases.ts', 'E vocês, para ouvir?', 'turma (frase projetada)'],
+    // O texto de origem de uma frase adaptada, guardado como referência; não se mostra.
+    ['resources/js/classroom/phrases.ts', "original: 'Guarda contigo", 'referência (não se mostra)'],
 ];
 
 /** Pronomes e possessivos de «tu» e de «você». */

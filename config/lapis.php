@@ -740,4 +740,25 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Sala de Aula (Fase 1, experimental)
+    |--------------------------------------------------------------------------
+    |
+    | O ecrã projetado da aula: temporizador, leitura individual, ambientes,
+    | frases, sinal sonoro e cortina. DESLIGADA por omissão: com a flag
+    | desligada a rota responde 404 e nenhuma entrada a mostra. É o contrato
+    | para a experimentação numa aula real antes de qualquer exposição pública
+    | — liga-se só por CLASSROOM_ENABLED=true num ambiente escolhido.
+    |
+    | Não toca em planos, módulos nem limites, e não guarda nada no servidor:
+    | as preferências ficam no navegador do professor. Nunca mostra dados de
+    | alunos, não usa IA e não faz pedidos a serviços externos.
+    |
+    */
+
+    'classroom' => [
+        'enabled' => (bool) env('CLASSROOM_ENABLED', false),
+    ],
+
 ];

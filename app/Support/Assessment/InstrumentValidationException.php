@@ -15,6 +15,18 @@ class InstrumentValidationException extends RuntimeException
         return new self(__('O elemento de avaliação precisa de pelo menos uma questão ou critério.'));
     }
 
+    /** Anulado entretanto (relido sob o bloqueio do elemento). */
+    public static function cancelled(): self
+    {
+        return new self(__('Este elemento de avaliação está anulado — reverta a anulação antes de o editar ou lançar notas.'));
+    }
+
+    /** R7: a estrutura de cotação de um elemento concluído ou publicado. */
+    public static function structureLocked(string $reason): self
+    {
+        return new self($reason);
+    }
+
     /**
      * A code identifies a question inside its group, not across the whole
      * instrument — Oralidade/Q2 and Gramática/Q2 are two different questions.
