@@ -18,6 +18,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
@@ -63,10 +64,12 @@ function switchTo(ulid: string): void {
         return;
     }
 
-    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro.
-    guardOrganizationSwitch(() =>
-        router.post('/organizations/switch', { organization: ulid }),
-    );
+    // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro. Os rascunhos de
+    // comentários são de quem os escreveu, nesta organização: só se esquecem se mudar mesmo.
+    guardOrganizationSwitch(() => {
+        forgetCommentDrafts();
+        router.post('/organizations/switch', { organization: ulid });
+    });
 }
 
 const handleLogout = () => {
@@ -76,6 +79,8 @@ const handleLogout = () => {
     forgetSummarySearch();
     // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
     forgetProfileTasks();
+    // E os rascunhos dos comentários sobre alunos, em claro neste separador.
+    forgetCommentDrafts();
 };
 </script>
 

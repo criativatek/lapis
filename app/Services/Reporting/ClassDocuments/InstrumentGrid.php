@@ -14,6 +14,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\InstrumentItemAnalysis;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Documents\Abbreviations;
 
@@ -87,6 +88,7 @@ class InstrumentGrid
         protected DocumentIdentity $identity,
         protected BuildResultsAnalysis $analysis,
         protected InstrumentGridCharts $charts,
+        protected InstrumentItemAnalysis $itemAnalysis,
     ) {}
 
     /**
@@ -188,10 +190,13 @@ class InstrumentGrid
         $drawCharts = $options->charts && $concluded;
         $charts = $drawCharts
             ? $this->charts->build(
+                $instrument,
                 $this->analysis->dimensionsAnalysis($context),
                 $context->threshold(),
                 array_values($items->all()),
-                $roster,
+                // The chart's roster is the screen's (`rosterFor`), not the printed rows':
+                // «Média por questão» must read the same students as Resultados.
+                $this->itemAnalysis->rosterFor($instrument),
                 $scores,
             )
             : null;
@@ -243,7 +248,7 @@ class InstrumentGrid
                 'questions' => $options->legend ? $this->questionsLegend($instrument, array_values($items->all())) : null,
                 'states' => $this->statesLegend($statesSeen),
             ],
-            'notes' => $this->notes($context, $options, $touched, $anyPartial),
+            'notes' => $this->notes($context, $options, $touched, $anyPartial, $this->anyBonusAdjusted($official)),
             // Só existe quando o professor o pediu: desligado, o documento não tem a chave.
             ...($options->comments ? ['comments' => $comments] : []),
             'notice' => __('Documento gerado a partir dos registos à data de emissão; não é um relatório finalizado.'),
@@ -396,12 +401,14 @@ class InstrumentGrid
         $cells = [];
         $sum = null;
         $marked = 0;
+        // Numa ausência integral o bónus não se aplica (B2): em branco, não está por avaliar.
+        $absent = InstrumentResultsContext::isFullAbsence($items, $scores);
 
         foreach ($items as $item) {
             $score = $scores[(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
 
-            if ($state !== ResultState::Pending) {
+            if ($state !== ResultState::Pending || ($absent && $item->is_bonus)) {
                 $marked++;
             }
 
@@ -738,9 +745,15 @@ class InstrumentGrid
      * @param  list<array{id: int, name: string, weight_percent: string|null}>  $touched
      * @return list<string>
      */
-    protected function notes(InstrumentResultsContext $context, InstrumentGridOptions $options, array $touched, bool $anyPartial): array
+    protected function notes(InstrumentResultsContext $context, InstrumentGridOptions $options, array $touched, bool $anyPartial, bool $anyBonusAdjusted = false): array
     {
         $notes = $context->notes();
+
+        // Motor v1.2: a pontuação bruta continua a ser a soma do que foi lançado (fica registada),
+        // e por isso pode ficar ao lado de um resultado limitado (12/10 e 100 %). Diz-se porquê.
+        if ($anyBonusAdjusted && $options->rawScore) {
+            $notes[] = __('A pontuação bruta é a soma dos pontos lançados. O resultado aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.');
+        }
 
         if ($options->result) {
             $notes[] = __('O resultado é calculado pelo motor de avaliação a partir das pontuações registadas; não é a classificação do período.');
@@ -765,6 +778,24 @@ class InstrumentGrid
         }
 
         return $notes;
+    }
+
+    /**
+     * Algum aluno com a pontuação que conta diferente da soma das células (BonusSummary::adjustment).
+     *
+     * @param  array<string, mixed>  $official
+     */
+    protected function anyBonusAdjusted(array $official): bool
+    {
+        foreach ($official['students'] ?? [] as $student) {
+            $adjustment = $student['bonus']['adjustment'] ?? null;
+
+            if ($adjustment !== null && ! Bc::isZero(Bc::of((string) $adjustment))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected function excludedNote(int $excluded): ?string

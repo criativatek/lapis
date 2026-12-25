@@ -6,6 +6,8 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import AdaptationMarker from '@/components/instruments/AdaptationMarker.vue';
+import ContentBulkDialog from '@/components/instruments/ContentBulkDialog.vue';
+import type { BulkQuestion } from '@/components/instruments/ContentBulkDialog.vue';
 import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
@@ -28,8 +30,10 @@ import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composab
 import type { UndoChange } from '@/composables/useUndoHistory';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
+import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
-import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
@@ -74,7 +78,7 @@ type Student = {
     enrollment_id: number;
     enrollment_ulid?: string;
     /** Comentário privado do professor sobre este aluno neste elemento. */
-    comment?: { body: string; lock_version: number } | null;
+    comment?: { exists: true; lock_version: number } | null;
     name: string;
     photo_url: string | null;
     class_number: number | null;
@@ -112,7 +116,21 @@ type StateOption = { value: string; label: string; carries_value: boolean; resol
 
 // `can_edit` sem valor por omissão: uma prop booleana ausente seria `false` e deixaria a grelha só de
 // leitura; ausente quer dizer «o servidor não disse», e aí nada se esconde (a recusa é do servidor).
+/** O bónus de um aluno no elemento (motor v1.2), tal como o servidor o resume (App\\Services\\Assessment\\BonusSummary). */
+type GridBonus = {
+    awarded: string;
+    applied: string;
+    adjustment: string;
+    deductions: string;
+    items: Array<{ item: string; awarded: string }>;
+    states: string[];
+    floored_at_zero: boolean;
+    without_domain: string[];
+};
+
 const props = withDefaults(defineProps<{
+    /** Por inscrição: os pontos que contam e o denominador efetivo, no total e por grupo (posição). */
+    points?: Record<string, PointsFigure & { groups: Record<string, PointsFigure> }>;
     instrument: {
         ulid: string;
         title: string;
@@ -127,6 +145,19 @@ const props = withDefaults(defineProps<{
         completed_count: number;
         completed_at: string | null;
         pending_students: string[];
+        /**
+         * Estado da conclusão calculado pelo servidor (InstrumentCompleteness::completion): `blocked` — há
+         * questões obrigatórias por decidir; `bonus_only` — só faltam células de bónus, e «Concluir correção»
+         * abre a confirmação; `ready` — completo. Opcional para páginas que ainda não o enviam.
+         */
+        completion?: {
+            state: 'blocked' | 'bonus_only' | 'ready';
+            mandatory_pending_students: number;
+            bonus_pending_students: number;
+            bonus_pending_cells: number;
+            bonus_pending: { item_ulid: string; code: string; label: string | null; students: number; cells: number }[];
+            bonus_fingerprint: string | null;
+        };
         status: string;
         cancellation_reason: string | null;
         total_points: number | null;
@@ -146,6 +177,8 @@ const props = withDefaults(defineProps<{
     assessmentAdaptations?: AssessmentAdaptations;
     /** As secções do teste; só se desenham quando há mais do que uma (um teste simples não mostra estrutura). */
     groups?: { ulid: string; label: string | null }[];
+    /** Conteúdos já usados nesta turma (máx. 50, recentes primeiro): só texto, para sugerir ao professor. */
+    contentSuggestions?: string[];
     items: Item[];
     students: Student[];
     scores: Score[];
@@ -156,9 +189,9 @@ const props = withDefaults(defineProps<{
         label: string;
         threshold: string | null;
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
-        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
+        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
-}>(), { can_edit: undefined });
+}>(), { can_edit: undefined, contentSuggestions: () => [] });
 
 /**
  * A data da avaliação como se escreve em Portugal — «13/09/2026», e não o
@@ -723,6 +756,47 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         return;
     }
 
+    // Alt+A abre o comentário do aluno desta linha e devolve-lhe o foco ao fechar. Só esta
+    // combinação é tratada: nenhuma outra tecla da grelha muda.
+    if (event.altKey && event.code === 'KeyA' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        const commentButton = commentButtons.get(student.enrollment_id);
+
+        // Texto inválido prende o foco na célula (regra da grelha): o editor não abre por cima.
+        // Só se previne o evento quando o editor abre de facto (comentário não editável: nada muda).
+        if (commentButton && !(key in invalidRaw) && commentButton.openEditor(input)) {
+            event.preventDefault();
+        }
+
+        return;
+    }
+
+    // Ctrl+↓ / Ctrl+↑ (⌘ no Mac): o aluno seguinte/anterior POR CORRIGIR nesta questão — salta as
+    // células com nota e as desativadas. Só Ctrl (ou ⌘) puro: com Shift é das células de conteúdo
+    // (Ctrl+Shift+↓) e com Alt é AltGr no Windows, que escreve caracteres.
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+        event.preventDefault();
+
+        if (key in invalidRaw) {
+            return; // Texto inválido prende o foco (regra da grelha).
+        }
+
+        const nextToCorrect = findCellToCorrect(rowIndex, columnIndex, event.key === 'ArrowDown' ? 1 : -1);
+
+        if (nextToCorrect === null) {
+            // Sem nomes: o anúncio pode estar a ser projetado.
+            announceUndo('Não há mais alunos por corrigir nesta questão.');
+
+            return;
+        }
+
+        editing.value = null;
+        nextToCorrect.focus();
+        nextToCorrect.select();
+        nextToCorrect.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+
+        return;
+    }
+
     if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
         return;
     }
@@ -765,7 +839,7 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     }
 
     const next = rowStep !== 0
-        ? findEnabledCell(rowIndex + rowStep, columnIndex, 0)
+        ? findEnabledCellVertically(rowIndex, columnIndex, rowStep)
         : findEnabledCell(rowIndex, columnIndex, columnStep);
 
     if (event.key === 'Enter') {
@@ -784,6 +858,60 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     next.focus();
     next.select();
     next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+type CommentButtonHandle = { openEditor: (returnFocusTo?: HTMLElement) => boolean };
+
+/** O comentário sobre o aluno é editável nas mesmas condições em que o botão o é. */
+function commentEditable(student: { enrollment_ulid?: string }): boolean {
+    return Boolean(student.enrollment_ulid) && props.can_edit === true && !isCancelled.value;
+}
+
+const commentButtons = new Map<number, CommentButtonHandle>();
+
+function setCommentButton(enrollmentId: number, component: unknown): void {
+    if (component && typeof (component as CommentButtonHandle).openEditor === 'function') {
+        commentButtons.set(enrollmentId, component as CommentButtonHandle);
+    } else {
+        commentButtons.delete(enrollmentId);
+    }
+}
+
+/**
+ * A célula editável seguinte/anterior na MESMA pergunta, a saltar as desativadas — um aluno ausente,
+ * dispensado, «não aplicável» ou uma linha bloqueada já não interrompem o percurso por questão, como
+ * já acontecia na horizontal (antes, Enter parava no aluno anterior e obrigava a ir ao rato).
+ * Fora da tabela (nenhuma célula nessa linha) não há destino.
+ */
+function findEnabledCellVertically(row: number, column: number, rowStep: number): HTMLInputElement | null {
+    for (let candidate = row + rowStep; ; candidate += rowStep) {
+        const found = document.querySelector<HTMLInputElement>(`[data-cell="${candidate}-${column}"]`);
+
+        if (found === null) {
+            return null;
+        }
+
+        if (! found.disabled) {
+            return found;
+        }
+    }
+}
+
+/**
+ * A célula seguinte/anterior da mesma pergunta que ainda está por corrigir: editável e vazia. Uma
+ * célula com nota (mesmo zero) ou com estado já foi decidida e salta-se.
+ */
+function findCellToCorrect(row: number, column: number, rowStep: number): HTMLInputElement | null {
+    for (let candidate = findEnabledCellVertically(row, column, rowStep); candidate !== null; ) {
+        if (candidate.value.trim() === '') {
+            return candidate;
+        }
+
+        const [candidateRow] = (candidate.getAttribute('data-cell') ?? '').split('-');
+        candidate = findEnabledCellVertically(Number(candidateRow), column, rowStep);
+    }
+
+    return null;
 }
 
 /**
@@ -820,7 +948,8 @@ function findEnabledCell(row: number, column: number, columnStep: number): HTMLI
  * backwards: an absent student, or one who joined after the test, would appear
  * to have scored nothing. No marks means no total — shown as "—".
  */
-function totalFor(student: Student): number | null {
+/** A soma simples das células lançadas (sem a regra do bónus); null sem nenhuma. */
+function rawTotalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
 
@@ -834,6 +963,61 @@ function totalFor(student: Student): number | null {
     }
 
     return assessed === 0 ? null : sum;
+}
+
+/**
+ * Só há bónus lançado e o servidor não tem denominador (nenhuma questão normal classificada nem falta a
+ * contar como zero): o bónus sozinho não faz um total.
+ */
+function onlyBonusWithoutDenominator(student: Student): boolean {
+    const normalAssessed = props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return !item.is_bonus && current?.state === 'assessed' && current.points !== null;
+    });
+
+    return !normalAssessed && (props.points?.[String(student.enrollment_id)]?.possible ?? 0) <= 0;
+}
+
+/**
+ * Ausência integral, dita pelo servidor: o total diz-o (com o 0 % quando as faltas contam como
+ * zero) e um bónus lançado não faz dela uma prova realizada. Com células por guardar não se afirma.
+ */
+function isFullAbsence(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.absent === true && !studentIsDirty(student);
+}
+
+function absencePercent(student: Student): number | null {
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
+}
+
+/** O elemento não é deste aluno (datas ou não frequência, dito pelo servidor): sem total nem subtotais. */
+function isNotCovered(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.applies === false;
+}
+
+function totalFor(student: Student): number | null {
+    let sum = 0;
+    let assessed = 0;
+
+    for (const item of props.items) {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        if (current?.state === 'assessed' && current.points !== null) {
+            sum += current.points;
+            assessed += 1;
+        }
+    }
+
+    if (assessed === 0 || isNotCovered(student) || onlyBonusWithoutDenominator(student)) {
+        return null;
+    }
+
+    // Motor v1.2: os pontos que contam são os lançados mais o ajuste que o SERVIDOR deu à regra do
+    // bónus (margem por domínio, piso do desconto). A regra não se refaz aqui (desenho técnico, A15).
+    const bonus = bonusFor(student);
+
+    return bonus === null ? sum : sum + Number(bonus.adjustment);
 }
 
 /**
@@ -910,6 +1094,11 @@ const columns = computed<Column[]>(() => {
     return result;
 });
 
+/** Sobre que denominador foi a percentagem do grupo, quando não é a cotação do grupo. */
+function subtotalNote(student: Student, section: Section): string | null {
+    return denominatorNote(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)], section.max);
+}
+
 /** O subtotal de um grupo: a soma das classificações já registadas nas suas perguntas; null se nenhuma. */
 function subtotalFor(student: Student, section: Section): number | null {
     let sum = 0;
@@ -924,7 +1113,27 @@ function subtotalFor(student: Student, section: Section): number | null {
         }
     }
 
-    return assessed === 0 ? null : sum;
+    return assessed === 0 || isNotCovered(student) ? null : sum;
+}
+
+/** Porque é que a linha não tem total. */
+function noTotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return hasBonusMarks(student)
+        ? 'Só há bónus lançado, sem questões normais classificadas: não há total.'
+        : 'Sem classificações registadas — não é zero.';
+}
+
+/** Porque é que um grupo não tem subtotal. */
+function noSubtotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return isFullAbsence(student) ? 'Ausência: sem subtotal neste grupo.' : 'Sem classificações neste grupo — não é zero.';
 }
 
 // ------------------------------------------------- menções indicativas e cores
@@ -965,39 +1174,52 @@ function subtotalPercentExact(student: Student, section: Section): number | null
         return current !== undefined && current.state !== 'pending';
     });
 
-    return subtotal === null || section.max <= 0 || !complete ? null : (subtotal / section.max) * 100;
-}
-
-/**
- * A percentagem do total sobre as perguntas já classificadas (vazio não é zero; bónus soma ao numerador mas
- * não ao denominador) — a mesma regra de percentFor() em instrumentQualitativeRating.ts, mas sem arredondar,
- * porque é com o valor exato que se decide a menção e a cor. null quando nada está classificado — e null
- * enquanto a correção do aluno estiver parcial (ver subtotalPercentExact: uma soma a meio não tem menção).
- */
-function totalPercentExact(student: Student): number | null {
-    if (isPartial(student)) {
+    // Com bónus ou desconto lançado na secção, o subtotal é só descritivo (a soma das células): o limite
+    // do bónus é por domínio, não por grupo, e uma menção sobre 110 % do grupo não teria fundamento.
+    if (subtotal === null || !complete || isFullAbsence(student) || sectionHasBonusMarks(student, section) || studentIsDirty(student)) {
         return null;
     }
 
-    let earned = 0;
-    let possible = 0;
-    let assessed = 0;
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)]);
+}
 
-    for (const item of props.items) {
-        const current = cells[cellKey(student.enrollment_id, item.id)];
-
-        if (current?.state === 'assessed' && current.points !== null) {
-            earned += current.points;
-
-            if (!item.is_bonus) {
-                possible += item.points_possible ?? 0;
-            }
-
-            assessed += 1;
-        }
+/**
+ * A percentagem do total por pontos: os pontos que contam sobre o denominador efetivo, ambos dados pelo
+ * SERVIDOR (InstrumentPointsSummary — regra de faltas do perfil e regra do bónus já aplicadas), sem
+ * arredondar, porque é com o valor exato que se decide a menção e a cor. null quando a correção do aluno
+ * está parcial (ver subtotalPercentExact) e enquanto houver células por guardar: os valores do servidor
+ * ainda são os da última gravação.
+ */
+function totalPercentExact(student: Student): number | null {
+    // Numa ausência integral não há questões normais por avaliar: um bónus em branco não a torna parcial.
+    if ((isPartial(student) && !isFullAbsence(student)) || studentIsDirty(student)) {
+        return null;
     }
 
-    return assessed === 0 || possible === 0 ? null : (earned / possible) * 100;
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
+}
+
+/**
+ * A nota junto ao total: porque é que não há percentagem, ou sobre que denominador ela foi calculada
+ * quando não é a cotação mostrada; null quando não há nada a explicar.
+ */
+function percentNote(student: Student): string | null {
+    const figure = props.points?.[String(student.enrollment_id)];
+
+    if (figure?.applies === false) {
+        return 'não abrangido';
+    }
+
+    // Ausência integral, sem total, ou com o total já à espera da gravação (bónus): a célula já diz o estado.
+    if (isFullAbsence(student) || totalFor(student) === null || totalAwaitsSave(student) || isPartial(student)) {
+        return null;
+    }
+
+    if (totalPercentExact(student) !== null) {
+        return denominatorNote(figure, totalMax.value);
+    }
+
+    return studentIsDirty(student) ? '— por guardar' : '— sem cotação avaliável';
 }
 
 const subtotalMeans = computed(
@@ -1010,7 +1232,10 @@ const subtotalMeans = computed(
         ),
 );
 
-const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));
+// O 0 % de uma ausência integral não entra na média das cores (até decisão do responsável).
+const totalMean = computed(() =>
+    meanOf(props.students.map((student) => (isFullAbsence(student) ? null : totalPercentExact(student)))),
+);
 
 /** Média exata da turma (só alunos com valor oficial) por «global» e por cada domínio. */
 const officialMeans = computed(() => {
@@ -1041,8 +1266,23 @@ function officialTone(cell: OfficialCell | null | undefined, key: string): Resul
     return resultTone(cell?.exact != null ? Number(cell.exact) : null, officialMeans.value[key] ?? null);
 }
 
+/**
+ * D6 — o vermelho nunca classifica um aluno. `resultToneClasses` (partilhado com outras páginas) pinta o
+ * «negativo» de vermelho; na grelha o negativo fica em tom neutro e é dito por símbolo (▼) + texto
+ * («Inferior a 49,5 %», no `title` e em `sr-only`). O vermelho fica para erros de validação e ações destrutivas.
+ */
+const gridToneClasses: Record<ResultTone, string> = {
+    negative: 'text-foreground',
+    above: resultToneClasses.above,
+};
+
 function toneClass(tone: ResultTone | null): string {
-    return tone === null ? '' : resultToneClasses[tone];
+    return tone === null ? '' : gridToneClasses[tone];
+}
+
+/** O símbolo visível que acompanha o tom «negativo»: o desempenho nunca é dito só pela cor. */
+function toneMark(tone: ResultTone | null): string {
+    return tone === 'negative' ? ' ▼' : '';
 }
 
 // ------------------------------------------------- classificação oficial
@@ -1050,6 +1290,84 @@ function toneClass(tone: ResultTone | null): string {
 /** O resultado oficial (ou provisório) deste aluno, tal como o motor o calculou — nunca recalculado no cliente. */
 function officialFor(student: Student) {
     return props.official.students[String(student.enrollment_id)] ?? null;
+}
+
+// ------------------------------------------------- bónus (motor v1.2), lido do servidor
+
+/** O bónus do aluno como o motor o explicou (BonusSummary); null sem bónus nem desconto. */
+function bonusFor(student: Student): GridBonus | null {
+    return officialFor(student)?.bonus ?? null;
+}
+
+/** Há pontos de bónus ou de desconto lançados nas células deste aluno. */
+function hasBonusMarks(student: Student): boolean {
+    return props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/**
+ * Com bónus em jogo e células por guardar, o ajuste do servidor ainda é o da última gravação: o total
+ * e a percentagem esperam pela gravação (segundos, com a automática) em vez de mostrar uma conta que
+ * não é a do motor — por exemplo 103 % onde o resultado vai ser 100 %.
+ */
+function totalAwaitsSave(student: Student): boolean {
+    return (hasBonusMarks(student) || bonusFor(student) !== null) && studentIsDirty(student);
+}
+
+/** A linha contextual do total: «Bónus atribuído: 4 · Aplicado: 2 (Q7: +2 · Q9: +2)», mais as razões. */
+function bonusLine(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || totalAwaitsSave(student)) {
+        return null;
+    }
+
+    const parts: string[] = [];
+    const awardedApplied = awardedAppliedText(bonus.awarded, bonus.applied);
+
+    if (awardedApplied !== null) {
+        const items = bonusItemsText(student);
+        parts.push(items === null ? awardedApplied : `${awardedApplied} (${items})`);
+    }
+
+    for (const state of bonus.states) {
+        if (BONUS_STATE_TEXT[state]) {
+            parts.push(BONUS_STATE_TEXT[state]);
+        }
+    }
+
+    if (bonus.floored_at_zero) {
+        parts.push('o desconto não leva o resultado abaixo de 0');
+    }
+
+    if (bonus.without_domain.length > 0) {
+        parts.push(`sem domínio no perfil, sem efeito: ${bonus.without_domain.join(', ')}`);
+    }
+
+    return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/** Há bónus ou desconto lançado nesta secção: o subtotal fica só descritivo. */
+function sectionHasBonusMarks(student: Student, section: Section): boolean {
+    return section.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/** «Q7: +2 · Q9: +2» — o que cada questão de bónus atribuiu, sem ordem inventada nem repartição do aplicado. */
+function bonusItemsText(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || bonus.items.length === 0) {
+        return null;
+    }
+
+    return bonus.items.map((entry) => `${entry.item}: +${formatBonus(entry.awarded)}`).join(' · ');
 }
 
 /** Os pesos que a «Global ponderada» usou (os do perfil, para os domínios deste elemento). */
@@ -1085,7 +1403,10 @@ function officialToneClass(cell: OfficialCell): string {
         return qualitativeToneClasses.neutral;
     }
 
-    return qualitativeToneClasses[qualitativeToneFor(cell.band, props.scaleBands)];
+    const tone = qualitativeToneFor(cell.band, props.scaleBands);
+
+    // D6: a banda negativa não vai a vermelho na grelha; o rótulo da banda já a diz por texto.
+    return qualitativeToneClasses[tone === 'red' ? 'neutral' : tone];
 }
 
 /**
@@ -1095,6 +1416,23 @@ function officialToneClass(cell: OfficialCell): string {
  */
 function studentIsDirty(student: Student): boolean {
     return props.items.some((item) => dirty.has(cellKey(student.enrollment_id, item.id)));
+}
+
+/** Quantas perguntas do aluno ainda estão por corrigir (sem célula ou em «por avaliar»). */
+function pendingCountFor(student: Student): number {
+    return props.items.filter((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return current === undefined || current.state === 'pending';
+    }).length;
+}
+
+/** «41 pontos obtidos · 1 questão por corrigir» — um total parcial não se lê como classificação final. */
+function partialTotalText(student: Student): string {
+    const points = totalFor(student) ?? 0;
+    const pending = pendingCountFor(student);
+
+    return `${formatPoints(points)} ${points === 1 ? 'ponto obtido' : 'pontos obtidos'} · ${pending} ${pending === 1 ? 'questão por corrigir' : 'questões por corrigir'}`;
 }
 
 /** True while some cells are marked and others are still pending. */
@@ -1167,21 +1505,51 @@ const lastAutosavedLabel = computed(() => {
     return new Intl.DateTimeFormat('pt-PT', { hour: 'numeric', minute: '2-digit', timeZone: 'Europe/Lisbon' }).format(lastAutosavedAt.value);
 });
 
-/** O que a gravação automática está a fazer, dito ao lado do contador. */
-const autosaveStatus = computed(() => {
+/**
+ * O estado da gravação, dito ao lado do «Guardar» (D4). Cinco estados, inequívocos e
+ * mutuamente exclusivos — nunca dois ao mesmo tempo:
+ *  «A guardar…» · «Sem ligação.» · «Não foi possível guardar.» · «Alterações por guardar.» · «Guardado às HH:MM»
+ * Sem alterações e sem nenhuma gravação nesta sessão não há estado a dizer (o «Guardar» desativado
+ * diz o resto). O detalhe — o número de alterações, o motivo do erro — vai numa linha secundária
+ * (`autosaveDetail`), nunca colado ao estado.
+ */
+type SaveStatusKind = 'saving' | 'offline' | 'error' | 'dirty' | 'saved';
+
+const autosaveState = computed<{ kind: SaveStatusKind; label: string } | null>(() => {
     if (autosaveInFlight.value) {
-        return 'A guardar…';
+        return { kind: 'saving', label: 'A guardar…' };
+    }
+
+    if (!isOnline.value) {
+        return { kind: 'offline', label: 'Sem ligação.' };
     }
 
     if (saveError.value !== null) {
-        return `Não foi possível guardar: ${saveError.value}`;
+        return { kind: 'error', label: 'Não foi possível guardar.' };
     }
 
     if (dirtyCount.value > 0) {
-        return isOnline.value ? 'Guarda sozinho daqui a instantes.' : null;
+        return { kind: 'dirty', label: 'Alterações por guardar.' };
     }
 
-    return lastAutosavedLabel.value === null ? null : `Guardado automaticamente às ${lastAutosavedLabel.value}.`;
+    return lastAutosavedLabel.value === null ? null : { kind: 'saved', label: `Guardado às ${lastAutosavedLabel.value}` };
+});
+
+const autosaveStatus = computed(() => autosaveState.value?.label ?? null);
+
+/** Linha secundária: o motivo do erro, ou quantas alterações estão por guardar. */
+const autosaveDetail = computed<string | null>(() => {
+    const kind = autosaveState.value?.kind;
+
+    if (kind === 'error') {
+        return saveError.value;
+    }
+
+    if ((kind === 'dirty' || kind === 'offline') && dirtyCount.value > 0) {
+        return dirtyCount.value === 1 ? '1 alteração' : `${dirtyCount.value} alterações`;
+    }
+
+    return null;
 });
 
 /**
@@ -1205,15 +1573,32 @@ const resolvingStates = computed(
  */
 function isUnresolved(student: Student): boolean {
     // A row the teacher may not mark owes nothing: it cannot block the conclusion (E09).
-    if (student.joined_after_instrument || isRowLocked(student)) {
+    if (student.joined_after_instrument || isNotCovered(student) || isRowLocked(student)) {
         return false;
     }
 
-    return props.items.some((item) => !resolvingStates.value.has(cell(student.enrollment_id, item.id).state));
+    return props.items.some((item) => {
+        const state = cell(student.enrollment_id, item.id).state;
+
+        // Numa ausência integral um bónus em branco não fica por decidir (B2).
+        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && isFullAbsence(student));
+    });
 }
 
 function isPendingCell(student: Student, item: Item): boolean {
-    return cell(student.enrollment_id, item.id).state === 'pending';
+    // Numa linha não abrangida não se pede avaliação.
+    return !isNotCovered(student) && cell(student.enrollment_id, item.id).state === 'pending';
+}
+
+/** A palavra do seletor de estado; numa linha não abrangida, uma célula por marcar não diz «Por avaliar». */
+function cellStateLabel(student: Student, item: Item): string | undefined {
+    const state = cell(student.enrollment_id, item.id).state;
+
+    if (isNotCovered(student) && state === 'pending') {
+        return '—';
+    }
+
+    return shortLabels[state] ?? props.states.find((option) => option.value === state)?.label;
 }
 
 /** «Guardar»: tudo o que está por guardar, como sempre. */
@@ -1309,9 +1694,8 @@ function submitCells(keys: string[], auto: boolean): void {
                 return;
             }
 
-            if (auto) {
-                lastAutosavedAt.value = new Date();
-            }
+            // «Guardado às HH:MM» vale para qualquer gravação com sucesso, automática ou pelo «Guardar» (D4).
+            lastAutosavedAt.value = new Date();
 
             const confirmed: string[] = [];
 
@@ -1680,6 +2064,42 @@ const contentSaved = reactive<Record<number, string>>({ ...contentLabels });
 const contentBusy = reactive<Record<number, boolean>>({});
 const contentError = ref<string | null>(null);
 
+/** Um só PUT com várias perguntas; ao falhar, cada uma volta ao que estava gravado. */
+function putContents(entries: Record<number, string>, onDone?: () => void): void {
+    const ids = Object.keys(entries).map(Number);
+
+    for (const id of ids) {
+        contentBusy[id] = true;
+    }
+
+    contentError.value = null;
+
+    router.put(`/instruments/${props.instrument.ulid}/items/labels`, { labels: entries }, {
+        preserveScroll: true,
+        preserveState: true,
+        only: [],
+        onSuccess: () => {
+            for (const id of ids) {
+                contentSaved[id] = entries[id];
+            }
+
+            onDone?.();
+        },
+        onError: (errors) => {
+            for (const id of ids) {
+                contentLabels[id] = contentSaved[id] ?? '';
+            }
+
+            contentError.value = Object.values(errors)[0] ?? 'Não foi possível guardar o conteúdo.';
+        },
+        onFinish: () => {
+            for (const id of ids) {
+                contentBusy[id] = false;
+            }
+        },
+    });
+}
+
 function saveContent(item: Item): void {
     const value = (contentLabels[item.id] ?? '').trim();
 
@@ -1689,24 +2109,61 @@ function saveContent(item: Item): void {
         return;
     }
 
-    contentBusy[item.id] = true;
-    contentError.value = null;
+    putContents({ [item.id]: value });
+}
 
-    router.put(`/instruments/${props.instrument.ulid}/items/labels`, { labels: { [item.id]: value } }, {
-        preserveScroll: true,
-        preserveState: true,
-        only: [],
-        onSuccess: () => {
-            contentSaved[item.id] = value;
-        },
-        onError: (errors) => {
-            contentLabels[item.id] = contentSaved[item.id] ?? '';
-            contentError.value = Object.values(errors)[0] ?? 'Não foi possível guardar o conteúdo.';
-        },
-        onFinish: () => {
-            contentBusy[item.id] = false;
-        },
+// As perguntas por ordem de coluna (as de um grupo seguem-se às do anterior), só as que têm input.
+const contentItems = computed<Item[]>(() => columns.value.flatMap((column) => (column.item ? [column.item] : [])));
+
+const contentBulkQuestions = computed<BulkQuestion[]>(() =>
+    contentItems.value.map((item) => ({
+        id: item.id,
+        code: item.code,
+        groupIndex: item.group_index ?? 0,
+        content: (contentLabels[item.id] ?? '').trim(),
+    })),
+);
+const contentBulkGroups = computed(() => sections.value.map((section) => ({ index: section.index, label: section.label })));
+const contentBulkOpen = ref(false);
+
+function applyContentToMany(payload: { ids: number[]; content: string }): void {
+    const entries: Record<number, string> = {};
+
+    for (const id of payload.ids) {
+        contentLabels[id] = payload.content;
+        entries[id] = payload.content;
+    }
+
+    putContents(entries, () => {
+        contentBulkOpen.value = false;
     });
+}
+
+/**
+ * Ctrl+Shift+↓ numa célula de conteúdo copia-o para a pergunta seguinte, se esta estiver vazia (nunca
+ * substitui o que lá está), grava as duas num só PUT e passa o foco à seguinte. Fora da grelha de notas:
+ * os inputs de conteúdo não têm data-cell, e o atalho exige as três teclas, que a navegação ignora.
+ */
+function copyContentToNext(event: KeyboardEvent, item: Item): void {
+    const position = contentItems.value.findIndex((candidate) => candidate.id === item.id);
+    const next = contentItems.value[position + 1];
+    const value = (contentLabels[item.id] ?? '').trim();
+
+    event.preventDefault();
+
+    if (!next) {
+        return;
+    }
+
+    const nextInput = (event.target as HTMLElement).closest('tr')?.querySelector<HTMLInputElement>(`[data-content-item="${next.id}"]`);
+
+    if (value !== '' && (contentLabels[next.id] ?? '').trim() === '' && !contentBusy[item.id] && !contentBusy[next.id]) {
+        contentLabels[item.id] = value;
+        contentLabels[next.id] = value;
+        putContents({ [item.id]: value, [next.id]: value });
+    }
+
+    nextInput?.focus();
 }
 
 function leaveContentInput(event: Event): void {
@@ -1752,11 +2209,45 @@ const workflowBusy = ref(false);
  */
 const allStudentsLocked = computed(
     () =>
-        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data) está bloqueado…
-        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument) &&
-        // …e todos os outros ou estão bloqueados ou entraram depois.
-        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument),
+        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data e frequentava) está
+        // bloqueado…
+        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument && !isNotAttending(student)) &&
+        // …e todos os outros ou estão bloqueados, ou entraram depois, ou não frequentavam nessa data.
+        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument || isNotAttending(student)),
 );
+
+/** Inscrito na data, mas sem frequentar a disciplina (dito pelo servidor). */
+function isNotAttending(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.not_attending === true;
+}
+
+/** Porque é que o elemento não se aplica a ninguém: a inscrição posterior e a não frequência não são a mesma coisa. */
+function nobodyCoveredReason(): string {
+    const dated = `Esta avaliação está datada de ${appliedOnLabel.value}`;
+    const notAttending = props.students.filter((student) => isNotAttending(student)).length;
+    const fix = 'Corrija a data da avaliação em «Editar elemento de avaliação».';
+
+    if (notAttending === 0) {
+        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma página não pode escrever a
+        // mesma data de duas formas diferentes.
+        return `${dated} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. ${fix}`;
+    }
+
+    if (notAttending === props.students.length) {
+        return `${dated} e nenhum aluno da turma frequentava a disciplina nessa data, por isso não se aplica a ninguém. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+    }
+
+    // Mais do que uma causa: dizem-se as que há. Quem não entrou depois nem está sem frequentar, já tinha saído.
+    const uncovered = props.students.filter((student) => isNotCovered(student) && !isNotAttending(student));
+    const causes = [
+        'não frequentavam a disciplina',
+        ...(uncovered.some((student) => student.joined_after_instrument) ? ['ainda não estavam inscritos'] : []),
+        ...(uncovered.some((student) => !student.joined_after_instrument) ? ['já tinham saído da turma'] : []),
+    ];
+    const listed = `${causes.slice(0, -1).join(', ')}${causes.length > 1 ? ' ou ' : ''}${causes[causes.length - 1]}`;
+
+    return `${dated} e não se aplica a ninguém: nessa data, os alunos da turma ${listed}. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+}
 
 const completeBlockedReason = computed<string | null>(() => {
     if (props.instrument.is_completed || isCancelled.value) {
@@ -1766,7 +2257,7 @@ const completeBlockedReason = computed<string | null>(() => {
     // Saving first, because completeness is about what is persisted — a cell
     // resolved on screen but not yet sent genuinely does not count yet.
     if (dirtyCount.value > 0) {
-        return 'Guarde as alterações antes de concluir a correção.';
+        return 'As alterações têm de ser guardadas antes de concluir a correção.';
     }
 
     if (props.instrument.can_complete) {
@@ -1786,9 +2277,7 @@ const completeBlockedReason = computed<string | null>(() => {
             return 'Todos os alunos deste elemento de avaliação já saíram da turma, por isso as pontuações estão bloqueadas e não há nada a concluir.';
         }
 
-        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma
-        // página não pode escrever a mesma data de duas formas diferentes.
-        return `Esta avaliação está datada de ${appliedOnLabel.value} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. Corrija a data da avaliação em «Editar elemento de avaliação».`;
+        return nobodyCoveredReason();
     }
 
     const count = props.instrument.pending_count;
@@ -1825,7 +2314,13 @@ const pendingNamesText = computed<string | null>(() => {
 
 const applicableIsZero = computed(() => props.instrument.applicable_count === 0 && dirtyCount.value === 0);
 
-const completeHint = computed(() => completeBlockedReason.value ?? 'Declarar a correção concluída.');
+const completeHint = computed(
+    () =>
+        completeBlockedReason.value ??
+        (props.instrument.completion?.state === 'bonus_only'
+            ? 'Só falta decidir o bónus: concluir pede confirmação de que não foi atribuído.'
+            : 'Declarar a correção concluída.'),
+);
 
 /** The other half of the same problem: a disabled Guardar that explains nothing. */
 const saveHint = computed(() => {
@@ -1838,7 +2333,7 @@ const saveHint = computed(() => {
     }
 
     if (dirtyCount.value === 0) {
-        return 'Sem alterações por guardar.';
+        return 'Nada por guardar.';
     }
 
     return dirtyCount.value === 1 ? 'Guardar 1 alteração.' : `Guardar ${dirtyCount.value} alterações.`;
@@ -1864,8 +2359,73 @@ const completedAtLabel = computed(() => {
     }).format(new Date(props.instrument.completed_at));
 });
 
+/** Só faltam bónus: a conclusão pede a confirmação de que esses alunos não receberam bónus. */
+const bonusOnly = computed(() => props.instrument.completion?.state === 'bonus_only');
+
+/** Marcador escrito pelo servidor numa célula de bónus concluída sem bónus atribuído. */
+const BONUS_NOT_AWARDED = 'lapis:bonus_not_awarded';
+
+function isNoBonusCell(student: Student, item: Item): boolean {
+    const current = cell(student.enrollment_id, item.id);
+
+    return item.is_bonus && current.reason === BONUS_NOT_AWARDED && current.state === 'assessed' && current.points === 0;
+}
+
+const bonusDialogQuestion = computed(() => {
+    const completion = props.instrument.completion;
+
+    if (completion === undefined || completion.bonus_pending.length === 0) {
+        return null;
+    }
+
+    const students = completion.bonus_pending_students;
+    const subject = students === 1 ? 'Existe 1 aluno' : `Existem ${students} alunos`;
+    const names = completion.bonus_pending.map((entry) => `«${entry.label ?? entry.code}»`);
+    const itemsText =
+        names.length === 1
+            ? `no item de bónus ${names[0]}`
+            : `nos itens de bónus ${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+
+    return `${subject} sem pontuação atribuída ${itemsText}. Pretende concluir a correção considerando que ${students === 1 ? 'este aluno não recebeu' : 'estes alunos não receberam'} bónus?`;
+});
+
+function bonusEntrySummary(entry: { students: number; cells: number }): string {
+    const students = entry.students === 1 ? '1 aluno' : `${entry.students} alunos`;
+    const cells = entry.cells === 1 ? '1 célula' : `${entry.cells} células`;
+
+    return `${students} · ${cells} por preencher`;
+}
+
+/** «Voltar à correção»: fecha o diálogo e leva o foco à primeira célula de bónus por preencher. */
+function backToCorrection(): void {
+    completeDialogOpen.value = false;
+
+    const pendingCodes = new Set((props.instrument.completion?.bonus_pending ?? []).map((entry) => entry.code));
+
+    for (const [rowIndex, student] of props.students.entries()) {
+        if (isRowLocked(student) || student.joined_after_instrument) {
+            continue;
+        }
+
+        for (const [columnIndex, item] of props.items.entries()) {
+            if (!item.is_bonus || (pendingCodes.size > 0 && !pendingCodes.has(item.code)) || !isPendingCell(student, item)) {
+                continue;
+            }
+
+            // Depois de o diálogo devolver o foco ao botão que o abriu.
+            window.setTimeout(() => document.querySelector<HTMLInputElement>(`[data-cell="${rowIndex}-${columnIndex}"]`)?.focus(), 50);
+
+            return;
+        }
+    }
+}
+
 function completeCorrection(): void {
-    router.post(`/instruments/${props.instrument.ulid}/complete`, {}, {
+    const payload = bonusOnly.value
+        ? { confirm_empty_bonus: true, bonus_fingerprint: props.instrument.completion?.bonus_fingerprint ?? null }
+        : {};
+
+    router.post(`/instruments/${props.instrument.ulid}/complete`, payload, {
         preserveScroll: true,
         onStart: () => (workflowBusy.value = true),
         onSuccess: () => (justCompleted.value = true),
@@ -1999,25 +2559,29 @@ function revertCancellation(): void {
                             </Button>
                         </div>
                         <span class="max-w-64 truncate text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="undo-notice">{{ undoNotice }}</span>
-                        <span v-if="dirtyCount" class="text-sm text-amber-700">
-                            {{ dirtyCount }} alteraç{{ dirtyCount === 1 ? 'ão' : 'ões' }} por guardar
-                        </span>
-                        <!-- Said out loud rather than left to a grey button. The
-                             smoke read a disabled Guardar as a broken one. -->
-                        <span v-else-if="!hasOverMaxCell && !hasInvalidCell && lastAutosavedAt === null" class="text-sm text-muted-foreground">
-                            Sem alterações por guardar.
-                        </span>
-                        <!-- A gravação automática (0.195.0) diz o que está a fazer
-                             aqui, em texto, nunca em toast: uma pausa de três
-                             segundos não é uma notícia. -->
-                        <span
-                            v-if="autosaveStatus"
-                            class="text-sm"
-                            :class="saveError ? 'text-destructive' : 'text-muted-foreground'"
-                            role="status"
-                            data-testid="autosave-status"
-                        >
-                            {{ autosaveStatus }}
+                        <!-- Um só estado de cada vez (D4); o detalhe — nº de alterações ou motivo do
+                             erro — fica numa linha secundária, ligada ao estado por aria-describedby. -->
+                        <span class="flex flex-col leading-tight">
+                            <span
+                                v-if="autosaveStatus"
+                                class="text-sm"
+                                :class="autosaveState?.kind === 'error' ? 'text-destructive' : autosaveState?.kind === 'dirty' ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground'"
+                                role="status"
+                                aria-live="polite"
+                                :aria-describedby="autosaveDetail ? 'autosave-detail' : undefined"
+                                data-testid="autosave-status"
+                            >
+                                {{ autosaveStatus }}
+                            </span>
+                            <span
+                                v-if="autosaveStatus && autosaveDetail"
+                                id="autosave-detail"
+                                class="text-xs"
+                                :class="autosaveState?.kind === 'error' ? 'text-destructive' : 'text-muted-foreground'"
+                                data-testid="autosave-detail"
+                            >
+                                {{ autosaveDetail }}
+                            </span>
                         </span>
                         <span v-if="hasOverMaxCell" class="text-sm text-destructive">
                             Há notas acima da cotação máxima
@@ -2132,7 +2696,7 @@ function revertCancellation(): void {
                 Por avaliar: <strong>{{ pendingNamesText }}</strong>.
             </p>
             <p v-if="pendingNamesText" class="mt-0.5 text-xs">
-                Registe uma classificação ou escolha um estado no seletor da linha.
+                Falta registar uma classificação ou escolher um estado no seletor da linha.
             </p>
         </div>
 
@@ -2245,7 +2809,18 @@ function revertCancellation(): void {
                     </tr>
                     <!-- «Conteúdo»: o que cada pergunta avalia; fora das células de classificação (sem data-cell). -->
                     <tr class="bg-muted" data-testid="content-row">
-                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium">Conteúdo</th>
+                        <th scope="row" class="sticky left-0 z-10 bg-muted px-3 py-1 text-left text-xs font-medium">
+                            Conteúdo
+                            <button
+                                v-if="!isCancelled && canEditGrid"
+                                type="button"
+                                class="mt-0.5 block text-left text-[11px] font-normal text-primary underline-offset-2 hover:underline"
+                                data-testid="content-bulk-open"
+                                @click="contentBulkOpen = true"
+                            >
+                                Aplicar a várias questões…
+                            </button>
+                        </th>
                         <template v-for="column in columns" :key="column.key">
                             <td v-if="column.item" class="px-1.5 py-1">
                                 <input
@@ -2259,8 +2834,12 @@ function revertCancellation(): void {
                                     :data-content-item="column.item.id"
                                     class="h-7 w-full min-w-28 rounded border border-input bg-transparent px-1.5 text-xs"
                                     data-testid="content-input"
+                                    :list="contentSuggestions.length > 0 ? 'content-suggestions' : undefined"
+                                    title="Ctrl+Shift+↓ copia este conteúdo para a pergunta seguinte, se estiver vazia"
+                                    aria-keyshortcuts="Control+Shift+ArrowDown"
                                     @blur="saveContent(column.item)"
                                     @keydown.enter.prevent="leaveContentInput"
+                                    @keydown.ctrl.shift.down="copyContentToNext($event, column.item)"
                                 >
                                 <span v-else class="block min-w-28 px-1.5 text-center text-xs text-muted-foreground" data-testid="content-text">
                                     {{ contentLabels[column.item.id] || '—' }}
@@ -2274,7 +2853,7 @@ function revertCancellation(): void {
                 </thead>
                 <tbody class="divide-y divide-border">
                     <tr v-for="(student, rowIndex) in students" :key="student.enrollment_id" class="group/row hover:bg-muted/20">
-                        <td class="sticky left-0 z-10 bg-background px-3 py-0.5 whitespace-nowrap">
+                        <td class="sticky left-0 z-10 bg-background px-2 py-0.5 whitespace-nowrap sm:px-3">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-muted-foreground">{{ student.class_number ?? '—' }}</span>
                                 <!-- Hidden on narrow viewports only here: this column is
@@ -2287,7 +2866,7 @@ function revertCancellation(): void {
                                     size="xs"
                                     class="hidden sm:inline-flex"
                                 />
-                                <span class="font-medium">{{ student.name }}</span>
+                                <span class="max-w-[7rem] truncate font-medium sm:max-w-none" :title="student.name">{{ student.name }}</span>
                                 <AdaptationMarker
                                     v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
                                     :student-name="student.name"
@@ -2297,6 +2876,7 @@ function revertCancellation(): void {
                                 />
                                 <StudentCommentButton
                                     v-if="student.enrollment_ulid"
+                                    :ref="(component) => setCommentButton(student.enrollment_id, component)"
                                     :url="`/instruments/${instrument.ulid}/students/${student.enrollment_ulid}/comment`"
                                     :student-name="student.name"
                                     :comment="student.comment ?? null"
@@ -2345,7 +2925,7 @@ function revertCancellation(): void {
                                 <select
                                     v-if="!isReadOnly && !isRowLocked(student) && items.length > 1"
                                     :value="rowStateOf(student)"
-                                    class="ml-1 h-6 cursor-pointer rounded border border-input bg-transparent text-[11px] text-muted-foreground"
+                                    class="ml-1 h-6 max-w-[4.5rem] cursor-pointer truncate rounded border border-input bg-transparent text-[11px] text-muted-foreground sm:max-w-none"
                                     :aria-label="`Estado de ${student.name} em toda a avaliação`"
                                     title="Aplica o mesmo estado a todas as perguntas deste aluno."
                                     @change="onRowStateChange(student, ($event.target as HTMLSelectElement).value)"
@@ -2380,8 +2960,8 @@ function revertCancellation(): void {
 
                         <template v-for="{ key, item, columnIndex, section } in columns" :key="key">
                         <td v-if="section" class="bg-muted/30 px-2 py-0.5 text-right font-semibold tabular-nums" data-testid="subtotal-cell">
-                            <template v-if="subtotalFor(student, section) === null">
-                                <span class="text-muted-foreground" title="Sem classificações neste grupo — não é zero.">—</span>
+                            <template v-if="subtotalFor(student, section) === null || isFullAbsence(student)">
+                                <span class="text-muted-foreground" :title="noSubtotalTitle(student)">—</span>
                             </template>
                             <template v-else>
                                 <span class="whitespace-nowrap">
@@ -2392,8 +2972,18 @@ function revertCancellation(): void {
                                         :class="toneClass(subtotalTone(student, section))"
                                         :title="MENTION_TITLE"
                                         data-testid="subtotal-mention"
-                                    > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template></span>
+                                    > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template>{{ toneMark(subtotalTone(student, section)) }}</span>
                                     <span v-if="subtotalTone(student, section)" class="sr-only">{{ resultToneTitle[subtotalTone(student, section)!] }}</span>
+                                    <span
+                                        v-if="sectionHasBonusMarks(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-bonus-note"
+                                    >com bónus: só a soma (o bónus conta por domínio)</span>
+                                    <span
+                                        v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-percent-note"
+                                    >{{ subtotalNote(student, section) }}</span>
                                 </span>
                             </template>
                         </td>
@@ -2408,12 +2998,14 @@ function revertCancellation(): void {
                                 -->
                                 <input
                                     :data-cell="`${rowIndex}-${columnIndex}`"
+                                    :aria-keyshortcuts="commentEditable(student) ? 'Alt+A' : undefined"
                                     type="text"
                                     inputmode="decimal"
                                     autocomplete="off"
                                     :data-min="minimumFor(item)"
                                     :data-max="item.points_possible"
                                     :aria-invalid="isInvalidCell(student, item) ? 'true' : undefined"
+                                    :aria-describedby="isNoBonusCell(student, item) ? `no-bonus-${student.enrollment_id}-${item.id}` : undefined"
                                     :value="displayedText(student, item)"
                                     :readonly="isReadOnly || isRowLocked(student)"
                                     :disabled="isRowLocked(student) || (!isReadOnly && cell(student.enrollment_id, item.id).state !== 'assessed' && cell(student.enrollment_id, item.id).state !== 'pending')"
@@ -2422,7 +3014,7 @@ function revertCancellation(): void {
                                         isReadOnly || isRowLocked(student) ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
                                     ]"
                                     :aria-label="`Nota de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
+                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Valor inválido: só números, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
                                     @input="onPointsInput(student, item, ($event.target as HTMLInputElement).value)"
                                     @keydown="onKeydown($event, rowIndex, columnIndex, student, item)"
                                     @focus="onPointsFocus(student, item)"
@@ -2441,6 +3033,13 @@ function revertCancellation(): void {
                                     <CircleAlert class="size-3.5" aria-hidden="true" />
                                     excede {{ item.points_possible }} pts
                                 </span>
+                                <span
+                                    v-if="isNoBonusCell(student, item)"
+                                    :id="`no-bonus-${student.enrollment_id}-${item.id}`"
+                                    class="text-xs text-muted-foreground"
+                                    title="0 pontos, sem bónus atribuído na conclusão da correção."
+                                    data-testid="no-bonus-marker"
+                                ><span aria-hidden="true">sem bónus</span><span class="sr-only">0 pontos, sem bónus atribuído na conclusão da correção.</span></span>
                                 <div
                                     :class="[
                                         'relative inline-flex h-7 items-center rounded-md border bg-transparent text-xs focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
@@ -2453,14 +3052,14 @@ function revertCancellation(): void {
                                     ]"
                                 >
                                     <span class="pointer-events-none flex-1 truncate pl-2 pr-5" aria-hidden="true">
-                                        {{ shortLabels[cell(student.enrollment_id, item.id).state] ?? states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label }}
+                                        {{ cellStateLabel(student, item) }}
                                     </span>
                                     <select
                                         :value="cell(student.enrollment_id, item.id).state"
                                         :disabled="isReadOnly || isRowLocked(student)"
                                         class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
                                         :aria-label="`Estado de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                        :title="states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
+                                        :title="isNotCovered(student) ? 'Não abrangido por este elemento.' : states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
                                         @change="onStateChange(student, item, ($event.target as HTMLSelectElement).value)"
                                     >
                                         <option v-for="state in states" :key="state.value" :value="state.value">
@@ -2474,21 +3073,55 @@ function revertCancellation(): void {
                         </template>
 
                         <td class="px-3 py-0.5 text-right font-semibold tabular-nums" data-testid="total-cell">
-                            <template v-if="totalFor(student) === null">
-                                <span class="text-muted-foreground" title="Sem classificações registadas — não é zero.">—</span>
+                            <template v-if="isFullAbsence(student)">
+                                <span class="whitespace-nowrap" data-testid="total-absent">Faltou<span
+                                        v-if="absencePercent(student) !== null"
+                                        class="text-xs font-normal"
+                                        :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
+                                        :title="MENTION_TITLE"
+                                        data-testid="total-mention"
+                                    > · {{ formatPercent(absencePercent(student)!) }}<template v-if="mentionFor(absencePercent(student))"> · {{ mentionFor(absencePercent(student)) }}</template></span></span>
+                                <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
+                            </template>
+                            <template v-else-if="totalFor(student) === null">
+                                <span
+                                    class="text-muted-foreground"
+                                    :title="noTotalTitle(student)"
+                                >—</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
+                            </template>
+                            <template v-else-if="totalAwaitsSave(student)">
+                                <span class="font-normal text-muted-foreground" data-testid="total-awaiting-save">
+                                    {{ formatPoints(rawTotalFor(student)!) }} lançados · por guardar
+                                </span>
+                                <span class="sr-only">O total com a regra do bónus atualiza-se quando a alteração ficar guardada.</span>
                             </template>
                             <template v-else>
-                                {{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span>
+                                <span v-if="isPartial(student)" class="text-xs font-normal" title="Ainda há questões por corrigir: não é o total final." data-testid="total-partial">{{ partialTotalText(student) }}</span>
+                                <template v-else>{{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span></template>
                                 <span
                                     v-if="totalPercentExact(student) !== null"
                                     class="text-xs font-normal"
                                     :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
                                     :title="MENTION_TITLE"
                                     data-testid="total-mention"
-                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template></span>
+                                > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
-                                <span v-if="isPartial(student)" class="ml-1 text-xs font-normal text-amber-600" title="Ainda há questões por avaliar.">parcial</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
                             </template>
+                            <span
+                                v-if="percentNote(student)"
+                                class="text-xs font-normal text-muted-foreground"
+                                title="A percentagem é calculada pelo servidor a partir do que está guardado."
+                                data-testid="total-percent-note"
+                            > · {{ percentNote(student) }}</span>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha
                              («Educação Literária 15,83/20 79,2 % Bom») em duas ou três e cada aluno passava a ocupar 300 px. -->
@@ -2508,7 +3141,7 @@ function revertCancellation(): void {
                                                 :class="toneClass(officialTone(officialFor(student)!.domains[domain.key], domain.key))"
                                                 :title="officialTone(officialFor(student)!.domains[domain.key], domain.key) ? resultToneTitle[officialTone(officialFor(student)!.domains[domain.key], domain.key)!] : undefined"
                                                 :data-testid="`official-value-${domain.key}`"
-                                            >{{ officialCellDisplay(officialFor(student)!.domains[domain.key]!) }}</span>
+                                            >{{ officialCellDisplay(officialFor(student)!.domains[domain.key]!) }}{{ toneMark(officialTone(officialFor(student)!.domains[domain.key], domain.key)) }}</span>
                                             <span v-if="officialTone(officialFor(student)!.domains[domain.key], domain.key)" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.domains[domain.key], domain.key)!] }}</span>
                                         </span>
                                         <Badge
@@ -2538,7 +3171,7 @@ function revertCancellation(): void {
                                     </span>
                                     <template v-if="officialFor(student)">
                                         <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
-                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}</span>
+                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}{{ toneMark(officialTone(officialFor(student)!.global, 'global')) }}</span>
                                             <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
                                         </template>
                                         <span v-else>{{ officialFor(student)!.status_label }}</span>
@@ -2590,19 +3223,57 @@ function revertCancellation(): void {
         </p>
 
         <p v-if="!isReadOnly" class="text-xs text-muted-foreground">
-            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Esc: repor ·
+            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Ctrl+↓ / Ctrl+↑: próximo
+            aluno por corrigir nesta questão · Esc: repor ·
             Ctrl+Z / Ctrl+Y: anular / refazer (fora de uma caixa em edição)
         </p>
 
         <p class="flex items-start gap-2 text-xs text-muted-foreground">
             <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
             Uma célula vazia significa "por avaliar" — nunca zero. Para registar uma ausência ou
-            dispensa, use o seletor de estado ao lado da caixa. Um zero só é guardado se o
-            introduzir como classificação.
+            dispensa, usa-se o seletor de estado ao lado da caixa. Um zero só é guardado se for
+            introduzido como classificação.
         </p>
 
+        <datalist v-if="contentSuggestions.length > 0" id="content-suggestions" data-testid="content-suggestions">
+            <option v-for="suggestion in contentSuggestions" :key="suggestion" :value="suggestion" />
+        </datalist>
+
+        <ContentBulkDialog
+            v-model:open="contentBulkOpen"
+            :questions="contentBulkQuestions"
+            :groups="contentBulkGroups"
+            :suggestions="contentSuggestions"
+            :busy="Object.values(contentBusy).some(Boolean)"
+            @apply="applyContentToMany"
+        />
+
         <Dialog v-model:open="completeDialogOpen">
-            <DialogContent>
+            <DialogContent v-if="bonusOnly" data-testid="bonus-completion-dialog">
+                <DialogHeader>
+                    <DialogTitle>Concluir sem atribuir bónus?</DialogTitle>
+                    <DialogDescription>{{ bonusDialogQuestion }}</DialogDescription>
+                </DialogHeader>
+                <ul class="space-y-1 text-sm" data-testid="bonus-pending-summary">
+                    <li v-for="entry in instrument.completion?.bonus_pending ?? []" :key="entry.item_ulid" class="flex justify-between gap-4">
+                        <span class="font-medium">{{ entry.label ?? entry.code }}</span>
+                        <span class="text-muted-foreground tabular-nums">{{ bonusEntrySummary(entry) }}</span>
+                    </li>
+                </ul>
+                <p class="text-xs text-muted-foreground">
+                    Só as células de bónus vazias recebem 0, marcadas como «sem bónus atribuído». As restantes
+                    pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
+                </p>
+                <DialogFooter>
+                    <Button type="button" variant="outline" @click="backToCorrection">
+                        Voltar à correção
+                    </Button>
+                    <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
+                        Concluir sem atribuir bónus
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+            <DialogContent v-else>
                 <DialogHeader>
                     <DialogTitle>Concluir a correção deste elemento de avaliação?</DialogTitle>
                     <DialogDescription>

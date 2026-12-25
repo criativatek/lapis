@@ -5,6 +5,7 @@ import DataTable from '@/components/analysis/DataTable.vue';
 import LabelledBarChart from '@/components/analysis/LabelledBarChart.vue';
 import Heading from '@/components/Heading.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
+import ItemAnalysisSection from '@/components/instruments/ItemAnalysisSection.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
@@ -566,6 +567,9 @@ const orderedStudents = computed(() => {
                 </template>
             </TableShell>
         </section>
+
+        <!-- Análise por questão: também durante a correção (a cobertura mostra o que falta) -->
+        <ItemAnalysisSection v-if="item_analysis" :analysis="item_analysis" />
 
         <!-- e) Notas metodológicas -->
         <section

@@ -257,8 +257,12 @@ class ImportedGridPendingTest extends CorrectionImportHttpTest
         // `>` onto its own line, and where the bracket sits is not the claim.
         $this->assertStringContainsString('Por avaliar: <strong>{{ pendingNamesText }}', $grid);
 
-        // And never an inference the teacher did not make.
-        $this->assertStringNotContainsString('Faltou', $grid);
+        // And never an inference the teacher did not make. B2 lets the grid say «Faltou» in ONE
+        // place only: the full absence the server derived from absences the teacher recorded
+        // (InstrumentPointsSummary) — never from an unmarked row.
+        $this->assertSame(1, substr_count($grid, 'Faltou'));
+        $this->assertMatchesRegularExpression('/v-if="isFullAbsence\(student\)">\s*<span[^>]*>Faltou/', $grid);
+        $this->assertStringContainsString('?.absent === true', $grid);
     }
 
     // ------------------------------------------------ 5. the row is findable
@@ -349,7 +353,9 @@ class ImportedGridPendingTest extends CorrectionImportHttpTest
 
         // Preference A: the button is disabled AND the page says why. It was
         // already disabled; what was missing was anything explaining it.
-        $this->assertStringContainsString('Sem alterações por guardar.', $grid);
+        // D4 (23/12/2026): the hint of the disabled «Guardar» is «Nada por guardar.»;
+        // the save status itself is one of the five states, none when there is nothing.
+        $this->assertStringContainsString('Nada por guardar.', $grid);
         // The condition, not the attribute quoting: Prettier puts a long binding
         // value on its own line, which changes the punctuation and not the rule.
         $this->assertStringContainsString('dirtyCount === 0 || saving || hasOverMaxCell', $grid);
