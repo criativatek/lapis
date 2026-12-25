@@ -1872,7 +1872,7 @@ defineExpose({ tick });
                         {{ pendingTextMessage }}
                     </p>
                     <p class="note">
-                        A verificação é feita só neste computador e pode
+                        A verificação é feita só neste aparelho e pode
                         enganar-se. A decisão é sua.
                     </p>
                     <div class="actions">
@@ -2215,10 +2215,13 @@ defineExpose({ tick });
     gap: 2vw;
     transition: opacity 0.3s ease;
 }
-/* Com os controlos à vista, a marca e a turma do rodapé dão lugar à barra (que
-   as tapava, sobretudo num telemóvel ou tablet); voltam quando ela se esconde. */
-.lp-stage:not(.idle) .st-bottom {
-    opacity: 0;
+/* Num telemóvel ou tablet (ecrã estreito ou toque), com os controlos à vista a
+   marca e a turma do rodapé dão lugar à barra, que as tapava; voltam quando ela
+   se esconde. Num ecrã largo (projetor) o rodapé fica como estava. */
+@media (max-width: 1100px), (pointer: coarse) {
+    .lp-stage:not(.idle) .st-bottom {
+        opacity: 0;
+    }
 }
 .st-brand {
     display: flex;

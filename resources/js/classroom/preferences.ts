@@ -572,7 +572,7 @@ export type ClassroomConflict = {
 };
 
 const REINSTATED_MESSAGE =
-    'Este texto foi alterado noutro dispositivo depois de o apagar aqui. Voltou a versão mais recente; pode apagá-lo outra vez, se quiser.';
+    'Este texto foi alterado noutro aparelho depois de o apagar aqui. Voltou a versão mais recente; pode apagá-lo outra vez, se quiser.';
 
 /** O mesmo texto (sem contar a posição). */
 function sameContent(
@@ -1023,6 +1023,14 @@ export function createClassroomStore(
         return queue.failure(result.status);
     }
 
+    function inConflict(id: string): boolean {
+        const key = resolve(id);
+
+        return conflicts.some(
+            (conflict) => conflict.id === key || resolve(conflict.id) === key,
+        );
+    }
+
     function openConflict(
         id: string,
         mine: ClassroomItemPayload,
@@ -1116,6 +1124,12 @@ export function createClassroomStore(
             const payload = payloadOf();
 
             if (!entry) {
+                return 'done';
+            }
+
+            // Em conflito: nada se envia até o professor escolher (o texto desta
+            // página fica na página; a escolha decide o que vai para o servidor).
+            if (inConflict(id)) {
                 return 'done';
             }
 
@@ -1215,6 +1229,11 @@ export function createClassroomStore(
                 return 'done';
             }
 
+            // Em conflito: apagar também espera pela escolha do professor.
+            if (inConflict(key)) {
+                return 'done';
+            }
+
             // Uma criação sem resposta pode ter chegado: primeiro o ulid, depois apagar.
             const learned = await learnUlid(key, value);
 
@@ -1234,9 +1253,11 @@ export function createClassroomStore(
                 return 'done';
             }
 
+            // Sempre com a revisão vista: o servidor recusa apagar o que outro
+            // aparelho alterou (também se a revisão conhecida for 0).
             const result = await transport.deleteItem(
                 current.ulid,
-                current.revision || undefined,
+                current.revision,
             );
 
             if (result.ok || result.status === 404) {
@@ -1586,6 +1607,87 @@ export function createClassroomStore(
             state.minhas = state.minhas.filter((item) => item.id !== id);
             deleteItem(id);
         },
+        /**
+         * Apagar com «Anular»: sai já da lista, mas o pedido ao servidor só vai
+         * ao fim de `delayMs`. Devolve a função que o anula (volta ao mesmo
+         * lugar, sem pedido nenhum). Se a página fechar antes, nada se apaga.
+         */
+        removeActivityWithUndo(input: string, delayMs = 8000): () => void {
+            const id = resolve(input);
+            const index = state.minhas.findIndex((item) => item.id === id);
+            const removed = state.minhas[index];
+
+            if (!removed) {
+                return () => undefined;
+            }
+
+            state.minhas = state.minhas.filter((item) => item.id !== id);
+
+            const timer = setTimeout(() => deleteItem(id), delayMs);
+
+            return () => {
+                clearTimeout(timer);
+
+                if (!state.minhas.some((item) => item.id === resolve(id))) {
+                    const next = [...state.minhas];
+
+                    next.splice(Math.min(index, next.length), 0, removed);
+                    state.minhas = next;
+                }
+            };
+        },
+        /** O mesmo para uma frase própria (e as favoritas que a tinham). */
+        removePhraseWithUndo(input: string, delayMs = 8000): () => void {
+            const id = resolve(input);
+            const before = state.frases;
+            const index = before.proprias.findIndex(
+                (phrase) => phrase.id === id,
+            );
+            const removed = before.proprias[index];
+
+            if (!removed) {
+                return () => undefined;
+            }
+
+            const wasFavourite = before.fav.includes(id);
+            const wasHidden = before.ocultas.includes(id);
+
+            state.frases = {
+                ...before,
+                proprias: before.proprias.filter((phrase) => phrase.id !== id),
+            };
+
+            const timer = setTimeout(() => {
+                const current = state.frases;
+
+                state.frases = {
+                    ...current,
+                    fav: current.fav.filter((item) => item !== id),
+                    ocultas: current.ocultas.filter((item) => item !== id),
+                };
+
+                if (wasFavourite || wasHidden) {
+                    saveSettings();
+                }
+
+                deleteItem(id);
+            }, delayMs);
+
+            return () => {
+                clearTimeout(timer);
+
+                if (
+                    !state.frases.proprias.some(
+                        (phrase) => phrase.id === resolve(id),
+                    )
+                ) {
+                    const next = [...state.frases.proprias];
+
+                    next.splice(Math.min(index, next.length), 0, removed);
+                    state.frases = { ...state.frases, proprias: next };
+                }
+            };
+        },
         /** Volta a tentar o que ficou por guardar (a ligação voltou). */
         retrySync(): Promise<void> {
             return queue.retry().then(() => {
@@ -1627,6 +1729,9 @@ export function createClassroomStore(
             if (conflict.kind === 'reading') {
                 syncReading();
             } else {
+                // A mensagem final daqui pode ter ficado vazia: apagar, mas com a
+                // revisão da versão do outro aparelho que o professor viu.
+                closingId = conflict.id;
                 syncClosing();
             }
         },

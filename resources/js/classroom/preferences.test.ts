@@ -1099,7 +1099,7 @@ describe('dois dispositivos: nada se perde em silêncio (DEC-RESP-20261225-N §5
             'Do outro dispositivo',
         ]);
         expect(notify).toHaveBeenCalledWith(
-            expect.stringContaining('alterado noutro dispositivo'),
+            expect.stringContaining('alterado noutro aparelho'),
         );
         expect(notify).not.toHaveBeenCalledWith(SYNC_MESSAGES.changed);
 
@@ -1241,6 +1241,181 @@ describe('dois dispositivos: nada se perde em silêncio (DEC-RESP-20261225-N §5
         store.updateReading({ nome: 'Igual' });
         await store.settled();
         expect(store.conflicts).toHaveLength(0);
+    });
+});
+
+describe('conflitos: nada se envia até à escolha (revisão de 3c9e18d7)', () => {
+    const closingAccount = () => ({
+        items: [
+            {
+                ulid: '01C',
+                kind: 'closing' as const,
+                title: null,
+                body: 'Do outro aparelho',
+                duration_minutes: null,
+                ambient: null,
+                position: 0,
+                revision: 1,
+            },
+        ],
+    });
+
+    it('mensagem final criada noutro aparelho e depois esvaziada aqui: não se apaga em silêncio', async () => {
+        const server = fakeServer(closingAccount());
+        // Esta página abriu antes de o outro aparelho a criar.
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await store.settled();
+        expect(store.conflicts).toHaveLength(1);
+
+        server.calls.length = 0;
+        store.updatePrefs({ agradecimentoProprio: '' });
+        await store.settled();
+
+        expect(server.calls).toEqual([]);
+        expect(server.items.get('01C')!.body).toBe('Do outro aparelho');
+        expect(store.conflicts).toHaveLength(1);
+
+        // Escolher «a deste aparelho» (vazia) apaga — com a revisão vista.
+        store.resolveConflict('01C', 'mine');
+        await store.settled();
+        expect(server.items.has('01C')).toBe(false);
+    });
+
+    it('depois de adiar, editar a leitura não envia nada (nem 422) e a escolha continua por fazer', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01R',
+                    kind: 'reading',
+                    title: 'Do outro',
+                    body: null,
+                    duration_minutes: 10,
+                    ambient: 'noite',
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updateReading({ nome: 'Daqui' });
+        await store.settled();
+        server.calls.length = 0;
+
+        store.updateReading({ nome: 'Daqui 2' });
+        store.updateReading({ amb: 'marcador' });
+        await store.settled();
+
+        expect(server.calls).toEqual([]);
+        expect(store.conflicts).toHaveLength(1);
+        expect(store.sync.problem).toBeNull();
+    });
+
+    it('a diferença só de ambiente também é conflito (e as duas versões diferem)', async () => {
+        const server = fakeServer({
+            items: [
+                {
+                    ulid: '01R',
+                    kind: 'reading',
+                    title: 'Leitura individual',
+                    body: null,
+                    duration_minutes: 15,
+                    ambient: 'noite',
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        });
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updateReading({ amb: 'marcador' });
+        await store.settled();
+
+        expect(store.conflicts).toHaveLength(1);
+        expect(store.conflicts[0].mine.ambient).toBe('marcador');
+        expect(store.conflicts[0].theirs.ambient).toBe('noite');
+    });
+});
+
+describe('apagar com «Anular»', () => {
+    it('a atividade sai já da lista; «Anular» devolve-a sem pedido nenhum', async () => {
+        vi.useFakeTimers();
+
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        store.saveActivity({
+            id: 'A2',
+            nome: 'Debate',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await vi.runAllTimersAsync();
+        server.calls.length = 0;
+
+        const id = store.state.minhas[1].id;
+        const undo = store.removeActivityWithUndo(id);
+
+        expect(store.state.minhas.map((item) => item.nome)).toEqual(['Debate']);
+        undo();
+        expect(store.state.minhas.map((item) => item.nome)).toEqual([
+            'Debate',
+            'Pares',
+        ]);
+        await vi.advanceTimersByTimeAsync(9000);
+        expect(server.calls).toEqual([]);
+        vi.useRealTimers();
+    });
+
+    it('sem «Anular», apaga no servidor ao fim de alguns segundos', async () => {
+        vi.useFakeTimers();
+
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updatePhrases({
+            proprias: [
+                {
+                    id: 'P1',
+                    category: 'leitura',
+                    text: 'Ler é viajar',
+                    origin: 'professor',
+                },
+            ],
+            fav: ['P1'],
+        });
+        await vi.runAllTimersAsync();
+        const id = store.state.frases.proprias[0].id;
+
+        store.removePhraseWithUndo(id);
+        expect(store.state.frases.proprias).toEqual([]);
+        expect(server.items.size).toBe(1);
+
+        await vi.advanceTimersByTimeAsync(8500);
+        await vi.runAllTimersAsync();
+        expect(server.items.size).toBe(0);
+        expect(store.state.frases.fav).toEqual([]);
+        vi.useRealTimers();
     });
 });
 

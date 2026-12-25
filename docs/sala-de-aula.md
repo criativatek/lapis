@@ -31,7 +31,7 @@ Sair da Sala para as páginas do professor com o projetor ainda ligado seria pro
 
 O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente. O **modo de projeção** liga-se com o palco: enquanto o palco está à vista, os avisos da aplicação esperam pela saída; no ecrã de escolha e nas preferências aparecem normalmente. Com uma gravação por fazer há mais de um segundo, ou depois de uma falhar, o ecrã de escolha mostra uma linha neutra («Há uma alteração por guardar.» / «Uma alteração à Sala de Aula não ficou guardada.»). Depois de uma gravação com êxito aparece, durante uns segundos, um «Guardado» discreto no ecrã de escolha e nas Preferências — nunca no palco.
 
-**«Começar com»** (antes «A minha atividade inicial»): a atividade em destaque no ecrã de escolha. Com o Temporizador, não há um segundo cartão: o bloco «Temporizador» aparece uma só vez, em destaque.
+**«Começar com»** (antes «A minha atividade inicial»): a atividade em destaque no ecrã de escolha; muda-se nas Preferências (ligação «Mudar nas Preferências» no próprio cartão). Com o Temporizador, não há um segundo cartão: o bloco «Temporizador» aparece uma só vez, em destaque.
 
 **Ecrã inteiro:** se o navegador não o permitir (por exemplo, o Safari no iPhone), a preferência fica desativada com uma explicação curta; a Sala funciona na mesma. Por confirmar num aparelho real no ensaio.
 
@@ -50,7 +50,7 @@ Limpezas no navegador:
 
 - ao abrir a página, a chave antiga `lapispro.classroom.v1:*` (que guardava tudo, com textos) apaga-se;
 - ao terminar a sessão (menu do utilizador), apaga-se a referência da atividade em curso de todas as pessoas desse separador;
-- «Esquecer este computador», nas preferências, apaga também a configuração do equipamento.
+- «Esquecer este aparelho», nas preferências, apaga também a configuração do equipamento.
 
 `storage_scope` é um HMAC (`app.key`) do utilizador e da organização: sem a chave da aplicação não se reconstrói a partir do id e do ulid.
 
@@ -67,7 +67,8 @@ Limpezas no navegador:
 - As gravações levam `X-Classroom-Scope`, um HMAC **só da pessoa**: se outra pessoa entrou entretanto no mesmo navegador, o servidor recusa (409). Mudar de organização noutro separador não o invalida.
 - As posições das frases e atividades ficam fixas (uma nova recebe a seguinte); apagar ou acrescentar não regrava as outras. As frases mostram-se por ordem crescente, as atividades a mais recente primeiro.
 - Respostas perdidas: repetir uma criação com a mesma `client_key` aplica o conteúdo mais recente se ninguém lhe mexeu (revisão 1); se outro dispositivo já o alterou, 409. Um 409 que devolve o que a própria página enviou (a resposta perdeu-se) não é conflito: aprende-se a revisão e grava-se o mais recente.
-- **Nada se sobrescreve em silêncio entre dispositivos.** «Eliminar» leva a revisão vista (`DELETE …?revision=`): se outro dispositivo alterou o item entretanto, o servidor recusa (409), a página repõe a versão mais recente e avisa; apagar outra vez é uma decisão do professor. A **leitura** e a **mensagem final** (uma de cada por pessoa) alteradas nos dois sítios abrem uma escolha: «Ficar com a deste computador» ou «Ficar com a do outro dispositivo»; fechar adia a escolha e nada se grava por cima.
+- **Nada se sobrescreve em silêncio entre aparelhos.** «Eliminar» leva sempre a revisão vista (`DELETE …?revision=`): se outro aparelho alterou o item entretanto, o servidor recusa (409), a página repõe a versão mais recente e avisa; apagar outra vez é uma decisão do professor. A **leitura** e a **mensagem final** (uma de cada por pessoa) alteradas nos dois sítios ficam **em conflito**: nada se envia (nem gravação nem apagar) até o professor escolher. O ecrã de escolha (e as Preferências) mostram só uma linha neutra, «Há uma diferença por resolver», com «Resolver a diferença»; os dois textos (incluindo o ambiente) aparecem só depois desse gesto. A diferença por resolver conta no aviso ao recarregar e no ecrã neutro de saída («Ao sair, fica a versão do outro aparelho»).
+- **Apagar com «Anular».** Apagar uma frase própria ou uma atividade é um toque; durante 8 s há «Anular» (como o «Desfazer» dos registos), e só depois o pedido vai ao servidor. Se a página fechar antes, nada se apaga.
 - **Encerramento de conta**: `AnonymiseClosedAccount` apaga as duas tabelas da pessoa ([account-closure.md](account-closure.md)).
 - **Cópias da organização**: não entram (como os restantes dados de `users`); `schema_version` não muda.
 
@@ -77,7 +78,7 @@ Abrir a página precisa de Internet, como o resto da aplicação. Depois de aber
 
 ## Telemóvel e tablet
 
-Verificado com emulação de dispositivo (toque) a 390 px, 768 px (retrato) e 1024 px (paisagem): ecrã de escolha sem deslocamento horizontal e alvos de toque com 44 px; preferências com campos e listas de 44 px; no palco, um toque mostra os controlos escondidos; a cortina põe-se pelo menu «…» e só sai com «Mostrar o ecrã»; o ecrã neutro de saída responde ao toque. Com os controlos à vista, a marca e a turma do rodapé dão lugar à barra (que as tapava); num ecrã estreito o menu abre acima da barra de duas linhas; com toque, os atalhos de teclado não aparecem nos menus.
+Verificado com emulação de dispositivo (toque) a 390 px, 768 px (retrato) e 1024 px (paisagem): ecrã de escolha sem deslocamento horizontal e alvos de toque com 44 px; preferências com campos e listas de 44 px; no palco, um toque mostra os controlos escondidos; a cortina põe-se pelo menu «…» e só sai com «Mostrar o ecrã»; o ecrã neutro de saída responde ao toque. Num ecrã estreito ou tátil, com os controlos à vista, a marca e a turma do rodapé dão lugar à barra (que as tapava); num ecrã largo (projetor) o rodapé fica como estava. Num ecrã estreito o menu abre acima da barra de duas linhas; com toque, os atalhos de teclado não aparecem nos menus.
 
 ## Verificação manual (ambiente de ensaio, dados fictícios)
 

@@ -856,12 +856,24 @@ describe('classroom/Index — a leitura alterada noutro dispositivo', () => {
         await new Promise((resolve) => setTimeout(resolve, 20));
         await flush();
 
+        // Não abre sozinho (o ecrã pode estar projetado): fica o botão.
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        (
+            document.querySelector(
+                '[data-test="classroom-preferences-conflict-open"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+
         const dialog = document.querySelector(
             '[data-test="classroom-conflict"]',
         ) as HTMLElement;
 
         expect(dialog).not.toBeNull();
         expect(dialog.textContent).toContain('Do outro dispositivo');
+        expect(dialog.textContent).toContain('Ambiente: Minimalista escuro');
         expect(dialog.textContent).toContain('Daqui');
 
         (
@@ -1005,6 +1017,87 @@ describe('classroom/Index — ecrã inteiro indisponível (ex.: Safari no iPhone
                     .querySelector('#pref-fullscreen')
                     ?.getAttribute('data-disabled') !== null,
         ).toBe(true);
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — diferença por resolver: neutra até ao gesto', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('a linha «Há uma diferença por resolver» fica no ecrã de escolha, sem textos, e o recarregar avisa', async () => {
+        const theirs = {
+            ulid: '01CLOSE',
+            kind: 'closing',
+            title: null,
+            body: 'Mensagem do outro aparelho',
+            duration_minutes: null,
+            ambient: null,
+            position: 0,
+            revision: 1,
+        };
+
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async () => ({
+                ok: false,
+                status: 409,
+                redirected: false,
+                json: async () => ({ message: 'Já existe.', item: theirs }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-diff' },
+            attachTo: document.body,
+        });
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        // Uma mensagem final escrita aqui, que já existia no outro aparelho.
+        const { useExitNote } = await import('@/classroom/safeExit');
+        const note = useExitNote();
+
+        (
+            wrapper.vm as unknown as {
+                $: {
+                    setupState: { store: { updatePrefs: (p: object) => void } };
+                };
+            }
+        ).$.setupState.store.updatePrefs({ agradecimentoProprio: 'Daqui' });
+        await new Promise((resolve) => setTimeout(resolve, 20));
+
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+        }
+
+        const status = wrapper.find('[data-test="classroom-conflict-status"]');
+
+        expect(status.exists()).toBe(true);
+        expect(status.text()).not.toContain('Mensagem do outro aparelho');
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]'),
+        ).toBeNull();
+        expect(note.value).toContain('diferença por resolver');
+
+        const event = new Event('beforeunload', { cancelable: true });
+
+        window.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+
+        await wrapper
+            .find('[data-test="classroom-conflict-open"]')
+            .trigger('click');
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        expect(
+            document.querySelector('[data-test="classroom-conflict"]')
+                ?.textContent,
+        ).toContain('Mensagem do outro aparelho');
         wrapper.unmount();
     });
 });

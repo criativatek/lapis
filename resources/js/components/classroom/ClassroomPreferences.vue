@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Play, Star } from '@lucide/vue';
 import { computed, ref, useId } from 'vue';
+import { toast } from 'vue-sonner';
 import { QUICK_DURATIONS } from '@/classroom/activities';
 import {
     ambientBackground,
@@ -180,10 +181,13 @@ function addPhrase(): void {
     phraseTab.value = 'proprias';
 }
 
+// Apagar uma frase própria é um toque, com «Anular» durante alguns segundos.
 function removePhrase(id: string): void {
-    props.store.updatePhrases({
-        proprias: library.value.proprias.filter((phrase) => phrase.id !== id),
-        fav: library.value.fav.filter((item) => item !== id),
+    const undo = props.store.removePhraseWithUndo(id);
+
+    toast.success('Frase apagada.', {
+        duration: 8000,
+        action: { label: 'Anular', onClick: () => undo() },
     });
 }
 </script>

@@ -29,6 +29,16 @@ type InertiaRouter = {
 };
 
 const pending = ref<ExitTarget | null>(null);
+/** Uma linha neutra no ecrã de saída (ex.: uma diferença por resolver). */
+const exitNote = ref<string | null>(null);
+
+export function setExitNote(note: string | null): void {
+    exitNote.value = note;
+}
+
+export function useExitNote() {
+    return readonly(exitNote);
+}
 let leaving = false;
 /** O caminho da Sala (`/sala-de-aula`): sair é ir para outro. */
 let classroomPath: string | null = null;

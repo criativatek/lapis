@@ -40,7 +40,11 @@ import {
     privacyHints,
     projectedTextOf,
 } from '@/classroom/privacy';
-import { isExitPending, useExitPending } from '@/classroom/safeExit';
+import {
+    isExitPending,
+    setExitNote,
+    useExitPending,
+} from '@/classroom/safeExit';
 import { SOUNDS, unlockAudio } from '@/classroom/sound';
 import ClassroomPreferences from '@/components/classroom/ClassroomPreferences.vue';
 import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
@@ -143,38 +147,56 @@ watch(
     },
 );
 
-// A leitura ou a mensagem final alteradas aqui e noutro dispositivo: o
-// professor escolhe (fora do palco, que pode estar projetado).
-// Fechar sem escolher adia a decisão: nada se grava por cima, e a pergunta
-// volta na gravação seguinte desse texto.
-const postponedConflict = ref<unknown>(null);
-const conflict = computed(() => {
-    const first = store.conflicts[0] ?? null;
-
-    return state.run || first === postponedConflict.value ? null : first;
-});
+// A leitura ou a mensagem final alteradas aqui e noutro aparelho: nada se
+// envia até o professor escolher. O ecrã de escolha pode estar projetado, por
+// isso só mostra uma linha neutra com «Resolver a diferença»; os dois textos
+// aparecem só depois desse gesto, nunca sozinhos.
+const conflictOpen = ref(false);
+const hasConflict = computed(() => store.conflicts.length > 0);
+const conflict = computed(() =>
+    conflictOpen.value && !state.run ? (store.conflicts[0] ?? null) : null,
+);
 
 function conflictText(item: {
     title: string | null;
     body: string | null;
     duration_minutes?: number | null;
+    ambient?: string | null;
 }): string {
-    return conflict.value?.kind === 'closing'
-        ? item.body || '(vazia)'
-        : [
-              item.title,
-              item.body,
-              item.duration_minutes ? `${item.duration_minutes} min` : null,
-          ]
-              .filter(Boolean)
-              .join(' · ');
+    if (conflict.value?.kind === 'closing') {
+        return item.body || '(vazia)';
+    }
+
+    return [
+        item.title,
+        item.body,
+        item.duration_minutes ? `${item.duration_minutes} min` : null,
+        item.ambient ? `Ambiente: ${findAmbient(item.ambient).name}` : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 }
 
 function resolveConflict(choice: 'mine' | 'theirs'): void {
     if (conflict.value) {
         store.resolveConflict(conflict.value.id, choice);
     }
+
+    conflictOpen.value = false;
 }
+
+// Ao sair (ecrã neutro) e ao recarregar, a diferença por resolver também conta.
+watch(
+    hasConflict,
+    (pending) => {
+        setExitNote(
+            pending
+                ? 'Há uma diferença por resolver na Sala de Aula. Ao sair, fica a versão do outro aparelho.'
+                : null,
+        );
+    },
+    { immediate: true },
+);
 
 // «Guardado»: uma confirmação curta, só fora do palco (que pode estar projetado).
 const savedVisible = ref(false);
@@ -214,7 +236,7 @@ function retrySync(): void {
 
 // Com alterações ainda por gravar, o navegador pergunta antes de fechar a página.
 function warnIfUnsaved(event: BeforeUnloadEvent): void {
-    if (store.pendingSync > 0) {
+    if (store.pendingSync > 0 || store.conflicts.length > 0) {
         event.preventDefault();
     }
 }
@@ -457,7 +479,6 @@ const activityError = ref('');
 // A lista das atividades guardadas (nomes escritos pelo professor) fica fechada
 // por omissão: o ecrã de escolha pode estar duplicado no projetor (D-7).
 const activitiesOpen = ref(false);
-const confirmingRemoval = ref<string | null>(null);
 
 function formActivity(): MyActivity | null {
     const nome = activityForm.value.nome.trim();
@@ -533,19 +554,19 @@ function editActivity(activity: MyActivity): void {
     document.getElementById('classroom-activity-name')?.focus();
 }
 
+// Apagar é um toque, com «Anular» durante alguns segundos (como o «Desfazer»
+// dos registos): só depois o pedido vai ao servidor.
 function removeActivity(id: string): void {
-    if (confirmingRemoval.value !== id) {
-        confirmingRemoval.value = id;
-
-        return;
-    }
-
-    store.removeActivity(id);
-    confirmingRemoval.value = null;
+    const undo = store.removeActivityWithUndo(id);
 
     if (activityForm.value.id === id) {
         resetActivityForm();
     }
+
+    toast.success('Atividade apagada.', {
+        duration: 8000,
+        action: { label: 'Anular', onClick: () => undo() },
+    });
 }
 
 function focusActivityForm(): void {
@@ -696,6 +717,23 @@ function previewAmbient(ambient: string): void {
             {{ syncLine }}
         </p>
 
+        <div
+            v-if="hasConflict && !state.run"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm"
+            role="status"
+            data-test="classroom-conflict-status"
+        >
+            <span>Há uma diferença por resolver.</span>
+            <Button
+                variant="outline"
+                class="min-h-11"
+                data-test="classroom-conflict-open"
+                @click="conflictOpen = true"
+            >
+                Resolver a diferença
+            </Button>
+        </div>
+
         <section
             v-if="restorable"
             class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 card-soft"
@@ -751,11 +789,21 @@ function previewAmbient(ambient: string): void {
                 aria-labelledby="classroom-initial"
                 data-test="classroom-initial"
             >
-                <p
-                    class="text-xs font-semibold tracking-wider text-primary uppercase"
-                >
-                    Começar com
-                </p>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p
+                        class="text-xs font-semibold tracking-wider text-primary uppercase"
+                    >
+                        Começar com
+                    </p>
+                    <button
+                        type="button"
+                        class="min-h-11 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        data-test="classroom-change-start"
+                        @click="preferencesOpen = true"
+                    >
+                        Mudar nas Preferências
+                    </button>
+                </div>
 
                 <template v-if="state.prefs.inicial === 'leitura'">
                     <!-- D-7: o nome e o título discreto que o professor deu à
@@ -880,12 +928,24 @@ function previewAmbient(ambient: string): void {
                 aria-labelledby="classroom-timer"
                 data-test="classroom-timer"
             >
-                <p
+                <div
                     v-if="timerFirst"
-                    class="text-xs font-semibold tracking-wider text-primary uppercase"
+                    class="flex flex-wrap items-center justify-between gap-2"
                 >
-                    Começar com
-                </p>
+                    <p
+                        class="text-xs font-semibold tracking-wider text-primary uppercase"
+                    >
+                        Começar com
+                    </p>
+                    <button
+                        type="button"
+                        class="min-h-11 text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                        data-test="classroom-change-start"
+                        @click="preferencesOpen = true"
+                    >
+                        Mudar nas Preferências
+                    </button>
+                </div>
                 <h2
                     id="classroom-timer"
                     :class="
@@ -1103,13 +1163,10 @@ function previewAmbient(ambient: string): void {
                             size="sm"
                             variant="ghost"
                             class="min-h-11"
+                            data-test="classroom-activity-remove"
                             @click="removeActivity(activity.id)"
                         >
-                            {{
-                                confirmingRemoval === activity.id
-                                    ? 'Confirmar eliminação'
-                                    : 'Eliminar'
-                            }}
+                            Eliminar
                         </Button>
                     </li>
                 </ul>
@@ -1195,8 +1252,8 @@ function previewAmbient(ambient: string): void {
 
         <p class="text-xs text-muted-foreground">
             Funciona sem IA e, depois de aberta, sem Internet. As frases, as
-            atividades e as preferências ficam na conta. Neste computador fica
-            só o volume, o ecrã inteiro, o contraste e o tempo para esconder os
+            atividades e as preferências ficam na conta. Neste aparelho fica só
+            o volume, o ecrã inteiro, o contraste e o tempo para esconder os
             controlos, sem nenhum texto.
         </p>
     </div>
@@ -1259,7 +1316,7 @@ function previewAmbient(ambient: string): void {
                 </DialogDescription>
             </DialogHeader>
             <p class="text-sm text-muted-foreground">
-                A verificação é feita só neste computador e pode enganar-se. A
+                A verificação é feita só neste aparelho e pode enganar-se. A
                 decisão é sua; se quiser alterar o texto, faça-o na página da
                 aula.
             </p>
@@ -1291,13 +1348,21 @@ function previewAmbient(ambient: string): void {
                 <DialogTitle>Preferências da Sala de Aula</DialogTitle>
                 <DialogDescription>
                     As frases, as atividades e as preferências ficam na conta:
-                    encontram-se em qualquer computador. Neste computador ficam
-                    só o volume, o ecrã inteiro, o contraste e o tempo para
-                    esconder os controlos. Nada aqui é obrigatório.
+                    encontram-se em qualquer aparelho. Neste aparelho ficam só o
+                    volume, o ecrã inteiro, o contraste e o tempo para esconder
+                    os controlos. Nada aqui é obrigatório.
                 </DialogDescription>
             </DialogHeader>
             <ClassroomPreferences :store="store" @preview="previewAmbient" />
             <DialogFooter class="gap-2">
+                <Button
+                    v-if="hasConflict"
+                    variant="outline"
+                    data-test="classroom-preferences-conflict-open"
+                    @click="conflictOpen = true"
+                >
+                    Resolver a diferença
+                </Button>
                 <p
                     v-if="showSaved"
                     class="text-sm text-muted-foreground"
@@ -1311,49 +1376,50 @@ function previewAmbient(ambient: string): void {
                     class="text-sm text-muted-foreground"
                     role="status"
                 >
-                    Este computador já não guarda nada da Sala de Aula.
+                    Este aparelho já não guarda nada da Sala de Aula.
                 </p>
                 <Button
                     variant="outline"
                     data-test="classroom-forget-device"
                     @click="forgetDevice"
                 >
-                    Esquecer este computador
+                    Esquecer este aparelho
                 </Button>
                 <Button @click="preferencesOpen = false">Fechar</Button>
             </DialogFooter>
         </DialogScrollContent>
     </Dialog>
 
-    <!-- Duas versões do mesmo texto (este computador e outro dispositivo).
+    <!-- Duas versões do mesmo texto (este aparelho e outro aparelho).
          Depois das Preferências, para ficar por cima delas se estiverem abertas. -->
     <Dialog
         :open="conflict !== null"
-        @update:open="(open) => !open && (postponedConflict = conflict)"
+        @update:open="(open) => !open && (conflictOpen = false)"
     >
         <DialogScrollContent class="sm:max-w-lg" data-test="classroom-conflict">
             <DialogHeader>
                 <DialogTitle>
                     {{
                         conflict?.kind === 'closing'
-                            ? 'A mensagem final foi alterada noutro dispositivo'
-                            : 'A leitura foi alterada noutro dispositivo'
+                            ? 'A mensagem final foi alterada noutro aparelho'
+                            : 'A leitura foi alterada noutro aparelho'
                     }}
                 </DialogTitle>
                 <DialogDescription>
                     Há duas versões. Escolha a que fica; a outra perde-se.
-                    Fechar adia a escolha (nada se grava por cima).
+                    Fechar deixa a escolha para depois; até lá nada se grava nem
+                    se apaga.
                 </DialogDescription>
             </DialogHeader>
             <dl v-if="conflict" class="space-y-3 text-sm">
                 <div class="rounded-md border p-3">
-                    <dt class="font-semibold">Neste computador</dt>
+                    <dt class="font-semibold">Neste aparelho</dt>
                     <dd data-test="classroom-conflict-mine">
                         {{ conflictText(conflict.mine) }}
                     </dd>
                 </div>
                 <div class="rounded-md border p-3">
-                    <dt class="font-semibold">No outro dispositivo</dt>
+                    <dt class="font-semibold">No outro aparelho</dt>
                     <dd data-test="classroom-conflict-theirs">
                         {{ conflictText(conflict.theirs) }}
                     </dd>
@@ -1365,13 +1431,13 @@ function previewAmbient(ambient: string): void {
                     data-test="classroom-conflict-theirs-keep"
                     @click="resolveConflict('theirs')"
                 >
-                    Ficar com a do outro dispositivo
+                    Ficar com a do outro aparelho
                 </Button>
                 <Button
                     data-test="classroom-conflict-mine-keep"
                     @click="resolveConflict('mine')"
                 >
-                    Ficar com a deste computador
+                    Ficar com a deste aparelho
                 </Button>
             </DialogFooter>
         </DialogScrollContent>

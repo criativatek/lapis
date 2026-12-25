@@ -164,7 +164,7 @@ export function createHttpTransport(scope: string): ClassroomTransport {
             send(
                 scope,
                 'DELETE',
-                `/sala-de-aula/itens/${encodeURIComponent(ulid)}${revision ? `?revision=${revision}` : ''}`,
+                `/sala-de-aula/itens/${encodeURIComponent(ulid)}${revision !== undefined ? `?revision=${revision}` : ''}`,
             ),
     };
 }
