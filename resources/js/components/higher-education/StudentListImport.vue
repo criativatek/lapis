@@ -41,6 +41,12 @@ type PreviewRow = {
     warnings: string[];
     /** Ficha pendente com UMA só ficha do mesmo número e nome: entra na confirmação coletiva. */
     unambiguous_association: boolean;
+    /** Outra linha aponta para a mesma ficha e é essa que a pode usar. */
+    same_record_as_line?: number | null;
+    /** A outra linha cria ficha nova: a ficha existente continua livre para esta. */
+    may_use_record?: boolean;
+    /** Há uma ficha com este número que não se pode usar: a ficha nova pede escolha explícita. */
+    requires_new_record_choice?: boolean;
 };
 
 type Preview = {
@@ -121,6 +127,8 @@ const notice = ref<string | null>(null);
  * linha só sai daqui quando é decidida de novo (ou quando o texto muda ou se inscreve).
  */
 const droppedLines = ref<number[]>([]);
+/** Das acima, as que caíram por uma escolha do docente noutra linha, e não por a informação ter mudado. */
+const droppedByChoice = ref<number[]>([]);
 /** O que está no ecrã foi calculado com escolhas entretanto retiradas: não serve para confirmar. */
 const outdated = ref(false);
 const success = ref<StudentListImportResult | null>(null);
@@ -195,6 +203,36 @@ const linesToRedecide = computed(() =>
                 (decisions.value[row.line_number] ?? '') === '',
         )
         .map((row) => row.line_number),
+);
+/** Uma frase por causa: a informação mudou, ou o docente mudou outra linha. */
+const redecideSentences = computed(() =>
+    [false, true].flatMap((byChoice) => {
+        const lines = linesToRedecide.value.filter(
+            (line) => droppedByChoice.value.includes(line) === byChoice,
+        );
+
+        if (lines.length === 0) {
+            return [];
+        }
+
+        const what =
+            lines.length === 1
+                ? 'A sua escolha foi retirada'
+                : 'As suas escolhas foram retiradas';
+        const why = byChoice
+            ? 'mudou o que decidiu noutra linha'
+            : 'a informação mudou';
+
+        return [`${what} porque ${why}: decida de novo ${lineList(lines)}.`];
+    }),
+);
+/** Numa linha que partilha a ficha com outras, «criar ficha nova» não é a única saída. */
+const mayLeaveUndecided = computed(() =>
+    droppedRows().some(
+        (row) =>
+            typeof row.same_record_as_line === 'number' &&
+            linesToRedecide.value.includes(row.line_number),
+    ),
 );
 /** As que deixaram de pedir decisão: é preciso dizer porque é que a escolha desapareceu. */
 const linesNoLongerDecidable = computed(() =>
@@ -374,29 +412,47 @@ async function announceFailure(message: string): Promise<void> {
     failureRegion.value?.focus();
 }
 
+/** O que a informação diz de uma linha, independentemente das decisões. */
+function rowState(row: PreviewRow | undefined): string {
+    return JSON.stringify([
+        row?.category,
+        row?.match?.reference,
+        row?.unambiguous_association,
+    ]);
+}
+
 /**
  * Uma escolha feita sobre uma linha que entretanto mudou (categoria, ficha ou inequivocidade)
  * deixa de valer. Nada disto depende das decisões, por isso a comparação é segura sempre. Sem isto, uma confirmação coletiva continuaria a associar um
  * número que passou a ser de duas fichas. Devolve as linhas cuja escolha foi retirada.
  */
 function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
-    const state = (row: PreviewRow | undefined): string =>
-        JSON.stringify([
-            row?.category,
-            row?.match?.reference,
-            row?.unambiguous_association,
-        ]);
     const changed = before.rows
-        .filter(
-            (row) =>
-                (decisions.value[row.line_number] ?? '') !== '' &&
-                state(row) !==
-                    state(
-                        after.rows.find(
-                            (next) => next.line_number === row.line_number,
-                        ),
-                    ),
-        )
+        .filter((row) => {
+            const chosen = decisions.value[row.line_number] ?? '';
+
+            if (chosen === '') {
+                return false;
+            }
+
+            const next = after.rows.find(
+                (candidate) => candidate.line_number === row.line_number,
+            );
+
+            // Também quando a escolha deixa de ser oferecida (outra linha ficou com a ficha, ou largou-a).
+            return (
+                rowState(row) !== rowState(next) ||
+                // «É o mesmo estudante da linha N» não passa em silêncio para outra linha.
+                (chosen === 'same' &&
+                    (row.same_record_as_line ?? null) !==
+                        (next?.same_record_as_line ?? null)) ||
+                (next !== undefined &&
+                    decisionOptions(next).length > 0 &&
+                    !decisionOptions(next).some(
+                        (option) => option.value === chosen,
+                    ))
+            );
+        })
         .map((row) => row.line_number);
 
     if (changed.length > 0) {
@@ -413,11 +469,27 @@ function dropDecisionsOnChangedRows(before: Preview, after: Preview): number[] {
 }
 
 /** Mostra a pré-visualização, regista e devolve as linhas cuja escolha teve de ser retirada. */
-function applyPreview(next: Preview): number[] {
+function applyPreview(next: Preview, afterChoice = false): number[] {
+    const before = preview.value;
     const dropped =
-        preview.value === null
-            ? []
-            : dropDecisionsOnChangedRows(preview.value, next);
+        before === null ? [] : dropDecisionsOnChangedRows(before, next);
+    // Só se culpa a escolha do docente se nada do que a informação diz mudou.
+    const byChoice =
+        afterChoice &&
+        before !== null &&
+        before.rows.every(
+            (row) =>
+                rowState(row) ===
+                rowState(
+                    next.rows.find(
+                        (other) => other.line_number === row.line_number,
+                    ),
+                ),
+        );
+    droppedByChoice.value = [
+        ...droppedByChoice.value.filter((line) => !dropped.includes(line)),
+        ...(byChoice ? dropped : []),
+    ];
     preview.value = next;
     roles.value = [...next.columns.roles];
     operation.value = newOperationId();
@@ -432,7 +504,7 @@ function applyPreview(next: Preview): number[] {
  * estava (a do mesmo texto — um texto novo anula-a em `onTextChanged`) e as decisões ficam,
  * e quem chamou desfaz a alteração que a pediu.
  */
-async function loadPreview(): Promise<boolean> {
+async function loadPreview(afterChoice = false): Promise<boolean> {
     failure.value = null;
     notice.value = null;
     success.value = null;
@@ -466,7 +538,7 @@ async function loadPreview(): Promise<boolean> {
                 return applied;
             }
 
-            const lines = applyPreview(body as Preview);
+            const lines = applyPreview(body as Preview, afterChoice);
             applied = true;
 
             if (lines.length === 0) {
@@ -485,7 +557,10 @@ async function loadPreview(): Promise<boolean> {
 }
 
 /** Aplica uma alteração e pede a pré-visualização; se o pedido falhar, a alteração é desfeita. */
-async function changeAndPreview(change: () => void): Promise<boolean> {
+async function changeAndPreview(
+    change: () => void,
+    isChoice = false,
+): Promise<boolean> {
     const before = {
         roles: [...roles.value],
         confirmedRoles:
@@ -496,7 +571,7 @@ async function changeAndPreview(change: () => void): Promise<boolean> {
 
     change();
 
-    if (!(await loadPreview())) {
+    if (!(await loadPreview(isChoice))) {
         roles.value = before.roles;
         confirmedRoles.value = before.confirmedRoles;
         firstRowIsHeader.value = before.firstRowIsHeader;
@@ -519,6 +594,7 @@ function onTextChanged(): void {
     firstRowIsHeader.value = null;
     decisions.value = {};
     droppedLines.value = [];
+    droppedByChoice.value = [];
     preview.value = null;
     success.value = null;
 }
@@ -576,7 +652,7 @@ async function decide(
 ): Promise<void> {
     const applied = await changeAndPreview(() => {
         decisions.value = { ...decisions.value, [line]: decision };
-    });
+    }, true);
 
     // O rádio nativo já ficou marcado: desfeita a decisão, o ecrã tem de o mostrar.
     if (!applied && event?.target instanceof HTMLInputElement) {
@@ -600,7 +676,7 @@ async function associateAllUnambiguous(): Promise<void> {
         }
 
         decisions.value = next;
-    });
+    }, true);
 }
 
 async function confirm(): Promise<void> {
@@ -650,6 +726,7 @@ async function confirm(): Promise<void> {
         success.value = result;
         notice.value = null;
         droppedLines.value = [];
+        droppedByChoice.value = [];
         preview.value = null;
         text.value = '';
         decisions.value = {};
@@ -678,8 +755,37 @@ function decisionOptions(
         ];
     }
 
+    if (row.requires_new_record_choice === true) {
+        return [{ value: 'other', label: 'Criar ficha nova e inscrever' }];
+    }
+
     if (row.category !== 'possible_duplicate') {
         return [];
+    }
+
+    // Outra linha representa o estudante; a ficha só se oferece aqui se essa criar uma nova.
+    if (typeof row.same_record_as_line === 'number') {
+        const options: { value: Decision; label: string }[] = [
+            {
+                value: 'same',
+                label: `É o mesmo estudante da linha ${row.same_record_as_line}: não inscrever outra vez`,
+            },
+        ];
+
+        if (row.may_use_record === true) {
+            // Nunca «a mesma pessoa» aqui: podia ler-se como «a mesma da outra linha».
+            options.push({
+                value: 'associate',
+                label: `É o estudante da ficha existente «${row.match?.name ?? row.name}»`,
+            });
+        }
+
+        options.push({
+            value: 'other',
+            label: 'É outra pessoa: criar ficha nova',
+        });
+
+        return options;
     }
 
     return row.match?.source === 'record'
@@ -758,7 +864,7 @@ function columnExample(index: number): string {
                     type="button"
                     :disabled="loading || confirming || text.trim() === ''"
                     data-test="student-list-preview"
-                    @click="loadPreview"
+                    @click="loadPreview()"
                 >
                     {{ loading ? 'A ler…' : 'Pré-visualizar' }}
                 </Button>
@@ -839,13 +945,11 @@ function columnExample(index: number): string {
                         class="mt-1 block"
                         data-test="student-list-redecide"
                     >
-                        {{
-                            linesToRedecide.length === 1
-                                ? 'A sua escolha foi retirada'
-                                : 'As suas escolhas foram retiradas'
-                        }}
-                        porque a informação mudou: decida de novo
-                        {{ lineList(linesToRedecide) }}.
+                        {{ redecideSentences.join(' ') }}
+                        <template v-if="mayLeaveUndecided">
+                            Também é válido não decidir agora: uma linha por
+                            decidir não é inscrita nem cria ficha.
+                        </template>
                     </span>
                     <span
                         v-if="linesNoLongerDecidable.length > 0"

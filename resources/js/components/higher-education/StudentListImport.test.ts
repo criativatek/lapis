@@ -590,6 +590,261 @@ describe('StudentListImport', () => {
         expect(area().attributes('readonly')).toBeUndefined();
     });
 
+    describe('two lines pointing to the same record', () => {
+        const match = {
+            source: 'record',
+            reference: 'R1',
+            name: 'Ana Fictícia',
+            number: 'F001',
+        };
+        const lines = (owner: number, second: string) =>
+            preview({
+                rows: [
+                    row({
+                        line_number: 2,
+                        number: 'F001',
+                        category: 'association_pending',
+                        action: owner === 2 ? 'associate_existing' : 'none',
+                        match,
+                        warnings: [
+                            'Há 2 fichas com o número F001: «Ana Fictícia», «Joana Outra».',
+                        ],
+                    }),
+                    row({
+                        line_number: 3,
+                        number: null,
+                        category: 'possible_duplicate',
+                        action: second,
+                        match,
+                        same_record_as_line: owner,
+                    }),
+                ],
+                to_enroll_count: 1,
+            });
+
+        it('never offers the record to the second line and sends «é o mesmo estudante»', async () => {
+            fetchMock
+                .mockResolvedValueOnce(
+                    response(200, lines(2, 'pending_decision')),
+                )
+                .mockResolvedValueOnce(response(200, lines(2, 'none')));
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+            await paste(wrapper);
+
+            const second = wrapper.find('tr[data-line="3"]');
+            expect(second.findAll('input[type="radio"]')).toHaveLength(2);
+            expect(second.text()).toContain(
+                'É o mesmo estudante da linha 2: não inscrever outra vez',
+            );
+            expect(second.text()).not.toContain('usar a ficha existente');
+            expect(wrapper.find('tr[data-line="2"]').text()).toContain(
+                'Há 2 fichas com o número F001',
+            );
+
+            await second.findAll('input[type="radio"]')[0].trigger('change');
+            await flushPromises();
+            const sent = JSON.parse(fetchMock.mock.calls[1][1].body);
+            expect(sent.decisions).toEqual({
+                '3': { is_same_enrolled: true },
+            });
+        });
+
+        /** Linhas só com o nome e uma ficha: `owner` representa o estudante; as outras referem-na. */
+        const homonyms = (
+            owner: number,
+            actions: Record<number, string>,
+            creates = false,
+        ) =>
+            preview({
+                rows: Object.entries(actions).map(([line, action]) =>
+                    row({
+                        line_number: Number(line),
+                        number: null,
+                        category: 'possible_duplicate',
+                        action,
+                        match,
+                        same_record_as_line:
+                            Number(line) === owner ? null : owner,
+                        may_use_record: Number(line) !== owner && creates,
+                    }),
+                ),
+            });
+        const choose = async (
+            wrapper: ReturnType<typeof mount>,
+            line: number,
+            label: string,
+        ) => {
+            const option = wrapper
+                .findAll(`tr[data-line="${line}"] label`)
+                .find((candidate) => candidate.text().includes(label));
+            await option!.find('input').trigger('change');
+            await flushPromises();
+        };
+        const checked = (wrapper: ReturnType<typeof mount>, line: number) =>
+            wrapper
+                .findAll(`tr[data-line="${line}"] label`)
+                .filter(
+                    (label) =>
+                        (label.find('input').element as HTMLInputElement)
+                            .checked,
+                )
+                .map((label) => label.text());
+
+        it('keeps «é o mesmo estudante da linha 2» when line 2 creates a new record', async () => {
+            const pending = { 2: 'pending_decision', 3: 'pending_decision' };
+            fetchMock
+                .mockResolvedValueOnce(response(200, homonyms(2, pending)))
+                .mockResolvedValueOnce(
+                    response(
+                        200,
+                        homonyms(2, { 2: 'pending_decision', 3: 'none' }),
+                    ),
+                )
+                .mockResolvedValueOnce(
+                    response(
+                        200,
+                        homonyms(2, { 2: 'create_student', 3: 'none' }, true),
+                    ),
+                );
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+            await paste(wrapper);
+
+            await choose(wrapper, 3, 'mesmo estudante da linha 2');
+            await choose(wrapper, 2, 'outra pessoa');
+
+            expect(fetchMock).toHaveBeenCalledTimes(3);
+            expect(
+                JSON.parse(fetchMock.mock.calls[2][1].body).decisions,
+            ).toEqual({
+                '2': { is_other_person: true },
+                '3': { is_same_enrolled: true },
+            });
+            expect(checked(wrapper, 3)).toEqual([
+                'É o mesmo estudante da linha 2: não inscrever outra vez',
+            ]);
+            // A ficha existente continua disponível para a linha 3, sem se confundir com «a mesma da linha 2».
+            const third = wrapper.find('tr[data-line="3"]').text();
+            expect(third).toContain(
+                'É o estudante da ficha existente «Ana Fictícia»',
+            );
+            expect(third).not.toContain('É a mesma pessoa');
+            expect(
+                wrapper.find('[data-test="student-list-redecide"]').exists(),
+            ).toBe(false);
+        });
+
+        it.each([
+            ['her own choice', 'R1', 'mudou o que decidiu noutra linha'],
+            ['the information', 'S9', 'a informação mudou'],
+        ])(
+            'flags «linha 2» becoming «linha 4» and blames %s',
+            async (_cause, referenceAfter, why) => {
+                const three = (
+                    owner: number,
+                    actions: Record<number, string>,
+                ) => homonyms(owner, actions, true);
+                const initial = three(2, {
+                    2: 'create_student',
+                    3: 'none',
+                    4: 'pending_decision',
+                });
+                const draft = three(4, {
+                    2: 'create_student',
+                    3: 'none',
+                    4: 'associate_existing',
+                });
+                // Na segunda variante, a ficha de OUTRA linha também mudou entretanto.
+                const after = preview({
+                    rows: draft.rows.map((candidate) => ({
+                        ...candidate,
+                        match:
+                            candidate.line_number === 2
+                                ? { ...match, reference: referenceAfter }
+                                : match,
+                    })),
+                });
+                const before = preview({
+                    rows: initial.rows.map((candidate) => ({
+                        ...candidate,
+                        match,
+                    })),
+                });
+                fetchMock
+                    .mockResolvedValueOnce(response(200, before))
+                    .mockResolvedValueOnce(response(200, before))
+                    .mockResolvedValueOnce(response(200, after))
+                    .mockResolvedValue(response(200, after));
+                const wrapper = mount(StudentListImport, {
+                    props: { classUlid: 'U1' },
+                });
+                await paste(wrapper);
+
+                await choose(wrapper, 3, 'mesmo estudante da linha 2');
+                await choose(wrapper, 4, 'da ficha existente');
+
+                const sent = JSON.parse(
+                    fetchMock.mock.calls.at(-1)![1].body,
+                ).decisions;
+                expect(sent['3']).toBeUndefined();
+                const reminder = wrapper
+                    .find('[data-test="student-list-redecide"]')
+                    .text();
+                expect(reminder).toContain(why);
+                expect(reminder).toContain('a linha 3');
+                expect(reminder).toContain('Também é válido não decidir agora');
+                expect(checked(wrapper, 3)).toEqual([]);
+            },
+        );
+    });
+
+    it('never creates by default a line whose number belongs to a record that cannot be used', async () => {
+        const flagged = (action: string) =>
+            preview({
+                rows: [
+                    row({
+                        action,
+                        warnings: ['Existe outra ficha com o número A001.'],
+                        requires_new_record_choice: true,
+                    }),
+                ],
+                to_enroll_count: action === 'create_student' ? 1 : 0,
+                pending_decision_count: action === 'create_student' ? 0 : 1,
+            });
+        fetchMock
+            .mockResolvedValueOnce(response(200, flagged('pending_decision')))
+            .mockResolvedValueOnce(response(200, flagged('create_student')));
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+        await paste(wrapper);
+
+        const radios = wrapper.findAll('input[type="radio"]');
+        expect(radios).toHaveLength(1);
+        expect((radios[0].element as HTMLInputElement).checked).toBe(false);
+        expect(wrapper.text()).toContain('Criar ficha nova e inscrever');
+        expect(
+            wrapper
+                .find('[data-test="student-list-confirm"]')
+                .attributes('disabled'),
+        ).toBeDefined();
+        expect(
+            wrapper.find('[data-test="student-list-associate-all"]').exists(),
+        ).toBe(false);
+
+        await radios[0].trigger('change');
+        await flushPromises();
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body).decisions).toEqual({
+            '2': { is_other_person: true },
+        });
+        expect(wrapper.find('[data-test="student-list-confirm"]').text()).toBe(
+            'Inscrever 1',
+        );
+    });
+
     it('re-previews with the teacher decision on a possible duplicate', async () => {
         const duplicate = row({
             category: 'possible_duplicate',
