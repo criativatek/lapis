@@ -723,6 +723,20 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         return;
     }
 
+    // Alt+A abre o comentário do aluno desta linha e devolve-lhe o foco ao fechar. Só esta
+    // combinação é tratada: nenhuma outra tecla da grelha muda.
+    if (event.altKey && event.code === 'KeyA' && !event.ctrlKey && !event.metaKey && !event.shiftKey) {
+        const commentButton = commentButtons.get(student.enrollment_id);
+
+        // Texto inválido prende o foco na célula (regra da grelha): o editor não abre por cima.
+        // Só se previne o evento quando o editor abre de facto (comentário não editável: nada muda).
+        if (commentButton && !(key in invalidRaw) && commentButton.openEditor(input)) {
+            event.preventDefault();
+        }
+
+        return;
+    }
+
     if (event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) {
         return;
     }
@@ -784,6 +798,23 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
     next.focus();
     next.select();
     next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+}
+
+type CommentButtonHandle = { openEditor: (returnFocusTo?: HTMLElement) => boolean };
+
+/** O comentário sobre o aluno é editável nas mesmas condições em que o botão o é. */
+function commentEditable(student: { enrollment_ulid?: string }): boolean {
+    return Boolean(student.enrollment_ulid) && props.can_edit === true && !isCancelled.value;
+}
+
+const commentButtons = new Map<number, CommentButtonHandle>();
+
+function setCommentButton(enrollmentId: number, component: unknown): void {
+    if (component && typeof (component as CommentButtonHandle).openEditor === 'function') {
+        commentButtons.set(enrollmentId, component as CommentButtonHandle);
+    } else {
+        commentButtons.delete(enrollmentId);
+    }
 }
 
 /**
@@ -2274,7 +2305,7 @@ function revertCancellation(): void {
                 </thead>
                 <tbody class="divide-y divide-border">
                     <tr v-for="(student, rowIndex) in students" :key="student.enrollment_id" class="group/row hover:bg-muted/20">
-                        <td class="sticky left-0 z-10 bg-background px-3 py-0.5 whitespace-nowrap">
+                        <td class="sticky left-0 z-10 bg-background px-2 py-0.5 whitespace-nowrap sm:px-3">
                             <div class="flex items-center gap-1.5">
                                 <span class="text-muted-foreground">{{ student.class_number ?? '—' }}</span>
                                 <!-- Hidden on narrow viewports only here: this column is
@@ -2287,7 +2318,7 @@ function revertCancellation(): void {
                                     size="xs"
                                     class="hidden sm:inline-flex"
                                 />
-                                <span class="font-medium">{{ student.name }}</span>
+                                <span class="max-w-[7rem] truncate font-medium sm:max-w-none" :title="student.name">{{ student.name }}</span>
                                 <AdaptationMarker
                                     v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
                                     :student-name="student.name"
@@ -2297,6 +2328,7 @@ function revertCancellation(): void {
                                 />
                                 <StudentCommentButton
                                     v-if="student.enrollment_ulid"
+                                    :ref="(component) => setCommentButton(student.enrollment_id, component)"
                                     :url="`/instruments/${instrument.ulid}/students/${student.enrollment_ulid}/comment`"
                                     :student-name="student.name"
                                     :comment="student.comment ?? null"
@@ -2345,7 +2377,7 @@ function revertCancellation(): void {
                                 <select
                                     v-if="!isReadOnly && !isRowLocked(student) && items.length > 1"
                                     :value="rowStateOf(student)"
-                                    class="ml-1 h-6 cursor-pointer rounded border border-input bg-transparent text-[11px] text-muted-foreground"
+                                    class="ml-1 h-6 max-w-[4.5rem] cursor-pointer truncate rounded border border-input bg-transparent text-[11px] text-muted-foreground sm:max-w-none"
                                     :aria-label="`Estado de ${student.name} em toda a avaliação`"
                                     title="Aplica o mesmo estado a todas as perguntas deste aluno."
                                     @change="onRowStateChange(student, ($event.target as HTMLSelectElement).value)"
@@ -2408,6 +2440,7 @@ function revertCancellation(): void {
                                 -->
                                 <input
                                     :data-cell="`${rowIndex}-${columnIndex}`"
+                                    :aria-keyshortcuts="commentEditable(student) ? 'Alt+A' : undefined"
                                     type="text"
                                     inputmode="decimal"
                                     autocomplete="off"

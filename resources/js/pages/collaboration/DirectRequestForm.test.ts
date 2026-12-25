@@ -194,6 +194,30 @@ describe('collaboration/DirectRequestForm', () => {
         ).toBe(false);
     });
 
+    it('os rascunhos de comentários só se apagam se mudar mesmo: «Ficar» mantém-nos, «Mudar na mesma» apaga-os', async () => {
+        mocks.router.post.mockClear();
+        organizationSwitchPrompt.hosts = 1;
+        saveInstrumentDraft('class-b', { class_label: '7.º B' }, storageOwner({ user: { id: 7 }, organization: { ulid: 'org-a' } }));
+        window.sessionStorage.setItem('lapis:comment-draft:/instruments/i/students/e/comment', '{"owner":"7:org-a","text":"x","savedAt":""}');
+
+        const wrapper = mount(DirectRequestForm, { props: props({ selected: 'rel-2' }) });
+        await wrapper.get('[data-testid="go-institutional"]').trigger('click');
+
+        // A pergunta está aberta: enquanto o professor não muda (ou escolhe ficar), nada se apaga.
+        expect(organizationSwitchPrompt.open).toBe(true);
+        expect(mocks.router.post).not.toHaveBeenCalled();
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).not.toBeNull();
+
+        organizationSwitchPrompt.proceed?.();
+        expect(mocks.router.post).toHaveBeenCalledOnce();
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+
+        organizationSwitchPrompt.open = false;
+        organizationSwitchPrompt.proceed = null;
+        organizationSwitchPrompt.hosts = 0;
+        window.sessionStorage.clear();
+    });
+
     it('G: com um rascunho do elemento de avaliação por guardar, pergunta antes de mudar para a instituição', async () => {
         mocks.router.post.mockClear();
         organizationSwitchPrompt.hosts = 1;
