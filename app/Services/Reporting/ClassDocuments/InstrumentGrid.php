@@ -14,6 +14,7 @@ use App\Models\StudentItemScore;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\InstrumentItemAnalysis;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Documents\Abbreviations;
 
@@ -87,6 +88,7 @@ class InstrumentGrid
         protected DocumentIdentity $identity,
         protected BuildResultsAnalysis $analysis,
         protected InstrumentGridCharts $charts,
+        protected InstrumentItemAnalysis $itemAnalysis,
     ) {}
 
     /**
@@ -188,10 +190,13 @@ class InstrumentGrid
         $drawCharts = $options->charts && $concluded;
         $charts = $drawCharts
             ? $this->charts->build(
+                $instrument,
                 $this->analysis->dimensionsAnalysis($context),
                 $context->threshold(),
                 array_values($items->all()),
-                $roster,
+                // The chart's roster is the screen's (`rosterFor`), not the printed rows':
+                // «Média por questão» must read the same students as Resultados.
+                $this->itemAnalysis->rosterFor($instrument),
                 $scores,
             )
             : null;
