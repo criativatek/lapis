@@ -145,6 +145,7 @@ class PendingWorkTest extends TestCase
 
         $this->assertSame(['Leitura orientada'], array_column($pending['reviews'], 'title'));
         $this->assertSame('Ana Costa', $pending['reviews'][0]['target_label']);
+        $this->assertSame('student', $pending['reviews'][0]['target_type']);
         $this->assertSame('2026-10-23', $pending['reviews'][0]['review_on']);
         $this->assertSame(1, $pending['record_alerts']['count']);
         $this->assertSame(1, $pending['per_class'][$this->schoolClass->id]['alerts']);

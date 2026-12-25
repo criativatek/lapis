@@ -106,6 +106,22 @@ describe('dashboard — a fila', () => {
         expect(buildQueue(pending, '2026-10-26', { revealNames: true })[0]?.title).toBe('Rever a medida de João M. — 7.º A');
     });
 
+    it('D-7: só a medida de UM aluno se oculta; turma inteira e grupo ficam como eram', () => {
+        const review = { ulid: 'i1', title: 'Leitura orientada', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' };
+        const pending: PendingWork = {
+            ...emptyPending,
+            reviews: [
+                { ...review, ulid: 's', target_label: 'João M.', target_type: 'student' },
+                { ...review, ulid: 'c', target_label: 'Turma inteira', target_type: 'class' },
+                { ...review, ulid: 'g', target_label: '3 alunos', target_type: 'group' },
+            ],
+        };
+
+        const queue = buildQueue(pending, '2026-10-26');
+        expect(queue.map((item) => item.title)).toEqual(['Rever uma medida — 7.º A', 'Rever a medida de Turma inteira — 7.º A', 'Rever a medida de 3 alunos — 7.º A']);
+        expect(queue.map((item) => item.names_student)).toEqual([true, false, false]);
+    });
+
     it('uma fila vazia com turmas e nada por registar é o fecho', () => {
         const dashboard = data();
         const queue = buildQueue(dashboard.pending, '2026-10-26');

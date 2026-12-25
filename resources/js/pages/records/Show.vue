@@ -648,7 +648,16 @@ watch(
 
                     <!-- Editing always targets the one student (or none) the
                     record already has — no grid, same select as before. -->
-                    <select v-if="editingUlid" v-model="form.enrollment_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                    <!-- D-7: com os nomes ocultos, o aluno do registo não se mostra (nem a lista
+                    de nomes do seletor); o `enrollment_id` fica como está e grava-se igual.
+                    O mesmo «Mostrar nomes» da lista revela-o. -->
+                    <div v-if="editingUlid && !namesRevealed" class="flex flex-wrap items-center gap-x-3 gap-y-1" data-test="editing-student-hidden">
+                        <span class="inline-flex min-h-9 items-center rounded-md border border-border bg-muted/30 px-2 py-1.5 text-muted-foreground">
+                            {{ form.enrollment_id === null ? 'Turma inteira' : 'Aluno (oculto)' }}
+                        </span>
+                        <NamesVisibilityToggle v-model="namesRevealed" />
+                    </div>
+                    <select v-else-if="editingUlid" v-model="form.enrollment_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5" data-test="editing-student-select">
                         <option :value="null">Turma inteira</option>
                         <option v-for="enrollment in enrollments" :key="enrollment.id" :value="enrollment.id">{{ enrollment.name }}</option>
                     </select>
@@ -1039,7 +1048,7 @@ watch(
             v-if="communication"
             :key="communication.ulid"
             :record-ulid="communication.ulid"
-            :student-name="communication.student"
+            :student-name="namesRevealed ? communication.student : null"
             :return-focus="communication.trigger"
             @close="communication = null"
         />

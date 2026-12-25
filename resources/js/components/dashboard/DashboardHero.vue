@@ -2,7 +2,7 @@
 import { Link, router } from '@inertiajs/vue3';
 import { CalendarDays, ClipboardCheck, ListChecks, NotebookPen, PenLine } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import HeroStat from '@/components/dashboard/HeroStat.vue';
 import PendingList from '@/components/dashboard/PendingList.vue';
 import NamesVisibilityToggle from '@/components/NamesVisibilityToggle.vue';
@@ -31,8 +31,8 @@ const props = defineProps<{
  */
 const namesRevealed = defineModel<boolean>('namesRevealed', { default: false });
 
-/** Só as medidas a rever podem trazer o nome de um aluno; sem elas não há o que mostrar. */
-const queueHasNames = computed(() => props.queue.some((item) => item.kind === 'review'));
+/** Só a medida de UM aluno traz um nome; sem nenhuma, não há o que mostrar (nem botão). */
+const queueHasNames = computed(() => props.queue.some((item) => item.names_student === true));
 
 const STORAGE_KEY = 'lapis.dashboard.pendencias';
 const PANEL_ID = 'dashboard-pendencias';
@@ -77,6 +77,23 @@ watch(open, (value) => {
 
 // Sem pendências não há painel (nem beco): nada de aberto, nada de botão.
 const showPanel = computed(() => open.value && props.queue.length > 0);
+
+// D-7: fechar a lista, ou deixar o separador (projeção trocada, outra janela), volta a
+// ocultar os nomes — revelá-los é sempre um gesto de agora, nunca uma herança.
+watch(showPanel, (visible) => {
+    if (!visible) {
+        namesRevealed.value = false;
+    }
+});
+
+function hideNamesWhenTabHidden(): void {
+    if (document.visibilityState === 'hidden') {
+        namesRevealed.value = false;
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', hideNamesWhenTabHidden));
+onUnmounted(() => document.removeEventListener('visibilitychange', hideNamesWhenTabHidden));
 
 // Só para leitores de ecrã: o contador muda depois de uma revalidação.
 const announcement = computed(() => `${props.queue.length} ${props.queue.length === 1 ? 'pendência' : 'pendências'}`);

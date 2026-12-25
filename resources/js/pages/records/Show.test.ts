@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, reactive } from 'vue';
+import { defineComponent, h, nextTick, reactive } from 'vue';
 import Show from './Show.vue';
 
 const { routerPost } = vi.hoisted(() => ({ routerPost: vi.fn() }));
@@ -449,6 +449,48 @@ describe('records Show — nomes ocultos nos registos mais recentes (D-7)', () =
         expect(again.get('[data-test="names-toggle"]').attributes('aria-pressed')).toBe('false');
         expect(window.localStorage.length).toBe(0);
         expect(window.sessionStorage.length).toBe(0);
+    });
+
+    it('«Preparar comunicação» não leva o nome ao diálogo enquanto os nomes estão ocultos', async () => {
+        const wrapper = mount(Show, { props: baseProps({ records: [studentRecord] }), global: { stubs: { RecordCommunicationDialog: true } } });
+        wrappers.push(wrapper);
+        const prepare = () => wrapper.findAll('button').find((button) => button.text() === 'Preparar comunicação')!;
+
+        await prepare().trigger('click');
+        const hidden = wrapper.findComponent({ name: 'RecordCommunicationDialog' });
+        expect(hidden.exists()).toBe(true);
+        expect(hidden.props('studentName')).toBeNull();
+
+        await wrapper.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.findComponent({ name: 'RecordCommunicationDialog' }).props('studentName')).toBe('Aluna Fictícia');
+    });
+
+    it('a corrigir um registo (aberto pelo endereço, sem clicar), o aluno fica oculto e o enrollment_id intacto', async () => {
+        const wrapper = mountShow({ records: [studentRecord], editingRecord: studentRecord, enrollments: [{ id: 1, name: 'Aluna Fictícia' }] });
+        await nextTick();
+        const hidden = wrapper.get('[data-test="editing-student-hidden"]');
+
+        expect(hidden.text()).toContain('Aluno (oculto)');
+        expect(wrapper.find('[data-test="editing-student-select"]').exists()).toBe(false);
+        expect(wrapper.get('form').html()).not.toContain('Aluna Fictícia');
+        expect((wrapper.vm as unknown as { form: { enrollment_id: number | null } }).form.enrollment_id).toBe(1);
+
+        // O mesmo «Mostrar nomes» revela o seletor, já no aluno do registo.
+        await hidden.get('[data-test="names-toggle"]').trigger('click');
+        const select = wrapper.get('[data-test="editing-student-select"]');
+        expect((select.element as HTMLSelectElement).value).toBe('1');
+        expect(select.text()).toContain('Aluna Fictícia');
+        expect(recentList(wrapper).get('[data-test="record-subject"]').text()).toBe('Aluna Fictícia');
+    });
+
+    it('a corrigir pelo lápis da lista, o aluno também fica oculto', async () => {
+        const wrapper = mountShow({ records: [studentRecord], enrollments: [{ id: 1, name: 'Aluna Fictícia' }] });
+
+        await wrapper.get('button[aria-label="Editar registo de um aluno"]').trigger('click');
+
+        expect(wrapper.get('[data-test="editing-student-hidden"]').text()).toContain('Aluno (oculto)');
+        expect(wrapper.get('form').html()).not.toContain('Aluna Fictícia');
+        expect((wrapper.vm as unknown as { form: { enrollment_id: number | null } }).form.enrollment_id).toBe(1);
     });
 
     it('um registo da turma inteira diz-se sempre como tal, e sem nomes na lista não há botão', () => {

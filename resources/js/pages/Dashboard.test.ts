@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/vue3';
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { nextTick } from 'vue';
 import type { DashboardData, DoneItem, PendingWork } from '@/lib/dashboard';
 import { resetHistoryRestorationForTests, startHistoryRestorationTracking } from '@/lib/historyRestoration';
 import Dashboard from './Dashboard.vue';
@@ -782,6 +783,64 @@ describe('Dashboard — nomes ocultos nas pendências (D-7)', () => {
         expect(JSON.stringify({ ...window.sessionStorage })).not.toContain('Aluno');
         expect(window.localStorage.length).toBe(0);
         again.unmount();
+    });
+
+    it('as medidas da turma inteira e de um grupo ficam como eram, e sem nenhuma de um aluno não há botão', async () => {
+        const wrapper = dashboard({
+            pending: {
+                ...emptyPending,
+                reviews: [
+                    { ulid: 'i2', title: 'Tutoria de turma', target_label: 'Turma inteira', target_type: 'class', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                    { ulid: 'i3', title: 'Grupo de leitura', target_label: '3 alunos', target_type: 'group', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                ],
+            },
+        });
+        const panel = await openPending(wrapper);
+
+        expect(panel.text()).toContain('Rever a medida de Turma inteira');
+        expect(panel.text()).toContain('Rever a medida de 3 alunos');
+        expect(panel.find('[data-test="names-toggle"]').exists()).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('só a medida de um aluno se oculta, ao lado de uma de grupo', async () => {
+        const wrapper = dashboard({
+            pending: {
+                ...emptyPending,
+                reviews: [
+                    { ...withReview.reviews[0], target_type: 'student' },
+                    { ulid: 'i3', title: 'Grupo de leitura', target_label: '3 alunos', target_type: 'group', review_on: '2026-10-23', support_measure_level: null, class: turma, href: '/classes/c7a/interventions' },
+                ],
+            },
+        });
+        const panel = await openPending(wrapper);
+
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        expect(panel.text()).toContain('Rever a medida de 3 alunos');
+        expect(panel.find('[data-test="names-toggle"]').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('fechar a lista ou esconder o separador volta a ocultar os nomes', async () => {
+        const wrapper = dashboard({ pending: withReview });
+        let panel = await openPending(wrapper);
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.text()).toContain('Aluno Fictício');
+
+        // Fechar e reabrir.
+        await wrapper.find('[data-testid="hero-pending"]').trigger('click');
+        panel = await openPending(wrapper);
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+
+        // Revelar e esconder o separador.
+        await panel.get('[data-test="names-toggle"]').trigger('click');
+        expect(wrapper.text()).toContain('Aluno Fictício');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
+        document.dispatchEvent(new Event('visibilitychange'));
+        await nextTick();
+        expect(wrapper.text()).not.toContain('Aluno Fictício');
+        Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+        wrapper.unmount();
     });
 
     it('sem medidas a rever não há botão: nada a mostrar', async () => {
