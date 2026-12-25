@@ -1330,7 +1330,7 @@ const shortcutGroups = computed(() =>
                          nesta página, sem um sinal explícito de «terminei».
                          Este botão é esse sinal — um gesto de saída, não uma
                          mutação de dados. -->
-                    <Button v-if="students.length" as-child size="sm" class="min-h-11 sm:min-h-9">
+                    <Button v-if="students.length" as-child variant="outline" size="sm" class="min-h-11 sm:min-h-9">
                         <Link href="/classes">
                             Concluir
                         </Link>
