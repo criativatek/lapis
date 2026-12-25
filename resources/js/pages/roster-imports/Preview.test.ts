@@ -236,7 +236,7 @@ describe('roster-imports/Preview — aluno parecido que já existe', () => {
 
         const include = wrapper.get('[data-test="roster-row-include-target"]');
         expect(include.classes()).toContain('p-3');
-        expect(include.get('input[type="checkbox"]').attributes('aria-label')).toBe('Incluir Tiago Neves');
+        expect(include.get('input[type="checkbox"]').attributes('aria-label')).toBe('Incluir Tiago Neves (n.º 1)');
 
         const pick = wrapper.findAll('button').find((button) => button.text() === 'escolher');
         expect(pick?.classes()).toContain('min-h-6');
@@ -245,11 +245,27 @@ describe('roster-imports/Preview — aluno parecido que já existe', () => {
         expect(headers).toContain('N.º');
         expect(headers).not.toContain('Nº');
 
-        // Numa reimportação os avisos largos espremiam o nome até três letras.
-        expect(wrapper.get('[data-test="roster-row-name"]').classes()).toContain('min-w-48');
+        // Numa reimportação os avisos largos espremiam o nome até três letras, e
+        // um mínimo só no nome empurrava os avisos para fora do ecrã: o nome tem
+        // largura mínima e os selos dos avisos quebram linha. (O jsdom não mede;
+        // a largura foi medida no browser a 1366 e 390 px.)
+        expect(wrapper.get('[data-test="roster-row-name"]').classes()).toContain('min-w-52');
+        expect(wrapper.get('[data-test="roster-row-warnings"]').classes()).toEqual(
+            expect.arrayContaining(['[&_[data-slot=badge]]:shrink', '[&_[data-slot=badge]]:whitespace-normal']),
+        );
 
         expect(wrapper.text()).toContain('11/02/2014');
         expect(wrapper.text()).not.toContain('2014-02-11');
+    });
+
+    it('dá nomes acessíveis diferentes a dois homónimos em «Incluir»', () => {
+        const wrapper = mountRows([
+            previewRow({ class_number: 3, possible_students: [] }),
+            previewRow({ class_number: 7, possible_students: [] }),
+        ]);
+
+        const labels = wrapper.findAll('[data-test="roster-row-include-target"] input').map((input) => input.attributes('aria-label'));
+        expect(labels).toEqual(['Incluir Tiago Neves (n.º 3)', 'Incluir Tiago Neves (n.º 7)']);
     });
 
     it('offers the choice and warns while «criar novo» is selected', () => {

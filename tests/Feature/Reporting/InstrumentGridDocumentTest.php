@@ -716,12 +716,12 @@ class InstrumentGridDocumentTest extends TestCase
             $captions = $xpath->query('./preceding-sibling::h2', $table);
             $this->assertSame($block['caption'], $captions->length > 0 ? $clean($captions->item($captions->length - 1)->textContent) : null);
 
-            // Header: Nº, Nome, then each column's header.
+            // Header: N.º, Nome, then each column's header.
             $headers = [];
             foreach ($xpath->query('./thead/tr[not(@class)]/th', $table) as $th) {
                 $headers[] = $clean($th->textContent);
             }
-            $expectedHeaders = ['Nº', 'Nome', ...array_map(fn (array $column): string => $column['kind'] === 'item' ? $column['code'] : $column['label'], $block['columns'])];
+            $expectedHeaders = ['N.º', 'Nome', ...array_map(fn (array $column): string => $column['kind'] === 'item' ? $column['code'] : $column['label'], $block['columns'])];
             $this->assertSame($expectedHeaders, $headers, "block {$index}");
 
             // The group line: the labels, in order, with their spans.

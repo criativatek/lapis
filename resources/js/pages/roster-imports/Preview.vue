@@ -388,6 +388,13 @@ const discardHref = computed(
         `/classes/${props.schoolClassUlid}/roster-imports/${props.token}?flow=${props.flow ?? 'roster'}`,
 );
 
+/** O nome acessível de «Incluir»: com o número, dois homónimos não se confundem. */
+function includeLabel(row: Pick<FormRow, 'name' | 'class_number'>): string {
+    const name = row.name || 'esta linha';
+
+    return row.class_number === '' ? `Incluir ${name}` : `Incluir ${name} (n.º ${row.class_number})`;
+}
+
 // `limit` (App\Support\Limits\Limits::assertCanIncreaseFor, tripped by a
 // reactivation via fillFromRoster()) is never a field of this form — read
 // through a string index the same way academic-years/Form.vue does for its
@@ -526,7 +533,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                     <input
                                         v-model="row.include"
                                         type="checkbox"
-                                        :aria-label="`Incluir ${row.name || 'esta linha'}`"
+                                        :aria-label="includeLabel(row)"
                                         :disabled="
                                             row.ambiguous &&
                                             row.ambiguous_choice === ''
@@ -614,8 +621,8 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                 </Collapsible>
                             </td>
                             <td class="px-3 py-2.5">
-                                <!-- min-w-48: numa reimportação, os avisos largos espremiam o nome até três letras. -->
-                                <Input v-model="row.name" class="h-8 min-w-48" data-test="roster-row-name" />
+                                <!-- min-w-52: numa reimportação, os avisos largos espremiam o nome até três letras (os avisos quebram linha, ver a última coluna). -->
+                                <Input v-model="row.name" class="h-8 min-w-52" data-test="roster-row-name" />
                                 <!-- «Nome atual → Nome novo» (§5): a mesma
                                      pessoa com a grafia corrigida, e não um
                                      segundo aluno. -->
@@ -645,7 +652,11 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                             >
                                 {{ row.note ?? '—' }}
                             </td>
-                            <td class="px-3 py-2.5">
+                            <!-- Os avisos quebram linha em vez de empurrar a tabela para fora do ecrã (os selos não encolhem por omissão). -->
+                            <td
+                                class="min-w-44 px-3 py-2.5 [&_[data-slot=badge]]:shrink [&_[data-slot=badge]]:whitespace-normal"
+                                data-test="roster-row-warnings"
+                            >
                                 <!-- DOIS ALUNOS RESPONDEM A ESTA LINHA. Não se
                                      escolhe por eles: enquanto não for dito
                                      qual, a linha fica de fora (§3). -->

@@ -9,6 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
+import { formatDate } from '@/lib/usageFormat';
 
 type InstrumentHeader = {
     ulid: string;
@@ -123,7 +124,7 @@ const stateBadgeClass: Record<string, string> = {
             <span>·</span>
             <span>{{ instrument.period }}</span>
             <span>·</span>
-            <span>{{ instrument.applied_on }}</span>
+            <span>{{ formatDate(instrument.applied_on) }}</span>
             <span>·</span>
             <span>{{ instrument.purpose_label }}</span>
             <span>·</span>
