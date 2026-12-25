@@ -918,7 +918,7 @@ class ClassController extends Controller
         $ulid = $class->ulid;
 
         $candidates = [
-            ['instruments', 'Elementos de avaliação', "/classes/{$ulid}/instruments/create", $canWrite && $writable('instruments')],
+            ['instruments', 'Novo elemento de avaliação', "/classes/{$ulid}/instruments/create", $canWrite && $writable('instruments')],
             ['classifications', 'Classificações', "/classes/{$ulid}/classifications", $readable('results')],
             ['evaluation-sheet', 'Pauta', "/classes/{$ulid}/pauta-avaliacao", $readable('results')],
             ['results', 'Análise de resultados', "/classes/{$ulid}/results/estatistica", $readable('results')],
