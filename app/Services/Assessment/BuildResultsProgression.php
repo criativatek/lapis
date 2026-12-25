@@ -238,6 +238,8 @@ class BuildResultsProgression
                 : ($standalone[$previousPeriodId][$enrollmentId]['outcome'] ?? null);
 
             $selfAssessment = $selfAssessments[$enrollmentId.':'.$period->id] ?? null;
+            $ownAbsence = $standalone[$period->id][$enrollmentId]['full_absence'] ?? [];
+            $runningAbsence = $accumulated[$period->id][$enrollmentId]['full_absence'] ?? [];
 
             $rows[] = [
                 'period_id' => $period->id,
@@ -249,7 +251,7 @@ class BuildResultsProgression
                 'accumulated_average' => $running?->normalizedValue,
                 'coverage_warning' => $own->coverageWarning ?? false,
                 'evolution' => $this->evolution($before?->normalizedValue, $own?->normalizedValue),
-                'domains' => $this->domainRows($domains, $own, $running, $before, $selfAssessment, $scale),
+                'domains' => $this->domainRows($domains, $own, $running, $before, $selfAssessment, $scale, $ownAbsence, $runningAbsence),
                 'self_assessment' => $this->globalSelfAssessment($selfAssessment),
                 'classification' => $classifications[$enrollmentId.':'.$period->id] ?? null,
                 // O aluno continua NA LISTA — RÓTULADO, nunca omitido (ver o
@@ -261,6 +263,9 @@ class BuildResultsProgression
                 // frequentava», e a grelha tem de o dizer com essa palavra e
                 // não com a ausência de uma.
                 'participation' => $participations[$enrollmentId.':'.$period->id] ?? null,
+                // Faltou a tudo (FullAbsence) — no período e até ele; só existe quando é verdade.
+                ...FullAbsence::key($ownAbsence['overall'] ?? null),
+                ...FullAbsence::key($runningAbsence['overall'] ?? null, 'accumulated_full_absence'),
             ];
 
             $previousPeriodId = $period->id;
@@ -312,6 +317,8 @@ class BuildResultsProgression
 
     /**
      * @param  Collection<int, Domain>  $domains
+     * @param  array{domains?: array<int, string>}  $ownAbsence  FullAbsence::fromInputs do período
+     * @param  array{domains?: array<int, string>}  $runningAbsence  o mesmo, até ele
      * @return list<array<string, mixed>>
      */
     protected function domainRows(
@@ -321,6 +328,8 @@ class BuildResultsProgression
         ?CalculationOutcome $before,
         ?SelfAssessment $selfAssessment,
         ?Scale $scale = null,
+        array $ownAbsence = [],
+        array $runningAbsence = [],
     ): array {
         $find = fn (?CalculationOutcome $outcome, int $domainId): ?DomainOutcome => $outcome === null
             ? null
@@ -347,6 +356,8 @@ class BuildResultsProgression
                 // What the student said about THIS domain, kept beside what the
                 // evidence says about it (§9 of the self-assessment decision).
                 'self_assessment' => $this->levelOf($selfAssessment, $domain->id),
+                ...FullAbsence::key($ownAbsence['domains'][(int) $domain->id] ?? null),
+                ...FullAbsence::key($runningAbsence['domains'][(int) $domain->id] ?? null, 'accumulated_full_absence'),
             ];
         }
 

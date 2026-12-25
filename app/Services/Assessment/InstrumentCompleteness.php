@@ -413,12 +413,12 @@ class InstrumentCompleteness
     }
 
     /**
-     * Whether this instrument was ever meant to produce a result for this
-     * student: enrolled by the day it was applied, and not already gone.
+     * SÓ a inscrição: inscrito até ao dia em que o elemento foi aplicado e sem ter saído antes. Não
+     * vê a frequência da disciplina — para «este elemento é deste aluno?» usa-se covers(). Existe
+     * para quem tem de distinguir «fora do período de inscrição» de «não frequentava».
      */
-    public static function isApplicable(Enrollment $enrollment, CarbonInterface $appliedOn): bool
+    public static function isWithinEnrolment(Enrollment $enrollment, CarbonInterface $appliedOn): bool
     {
-        return $enrollment->enrolled_on->lessThanOrEqualTo($appliedOn)
-            && ($enrollment->left_on === null || $enrollment->left_on->greaterThanOrEqualTo($appliedOn));
+        return ElementEligibility::appliesTo($enrollment->enrolled_on, $enrollment->left_on, [], $appliedOn);
     }
 }

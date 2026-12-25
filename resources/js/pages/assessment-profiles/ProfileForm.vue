@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -454,6 +454,46 @@ const gradeLevelsError = computed(() => {
     return messages.length === 0 ? undefined : [...new Set(messages)].join(' ');
 });
 
+// PROGRESSIVO (LV-08): a escala já vem preenchida e o ano de escolaridade é opcional,
+// por isso recolhem-se e dizem-se no resumo. O «aberto à partida» decide-se ao montar:
+// escolher a escala não fecha o grupo a meio. Depois, o estado é do professor (o
+// `toggle` do <details> escreve-o de volta), e só um erro num campo recolhido o reabre,
+// mesmo que seja o mesmo erro de antes, depois de o grupo ter sido fechado à mão.
+// Nunca se fecha sozinho. (O `-mx-1` do <details> com o `px-1` de dentro dá margem ao
+// anel de foco, que o `::details-content` pode cortar, sem mudar o alinhamento.)
+const moreOpen = ref(form.scale_id === null);
+const noteOpen = ref(Boolean(props.initial?.change_note));
+
+function isMoreField(key: string): boolean {
+    return key === 'scale_id' || key === 'grade_levels' || /^grade_levels\.\d+$/.test(key);
+}
+
+function openGroupsWithErrors(errors: Record<string, string | undefined>): void {
+    const keys = Object.keys(errors).filter((key) => Boolean(errors[key]));
+
+    if (keys.some(isMoreField)) {
+        moreOpen.value = true;
+    }
+
+    if (keys.includes('change_note')) {
+        noteOpen.value = true;
+    }
+}
+
+// Dois caminhos para o mesmo efeito: o `watch` apanha os erros quando mudam; o
+// `onError` do envio apanha um erro igual ao anterior, que pode não mudar nada.
+watch(
+    () => form.errors,
+    (errors) => openGroupsWithErrors(errors as Record<string, string | undefined>),
+    { deep: true },
+);
+const moreSummary = computed(() => {
+    const scale = selectedScale.value?.label ?? 'por escolher';
+    const levels = form.grade_levels.length ? form.grade_levels.join(', ') : 'nenhum indicado';
+
+    return `Escala: ${scale} · Ano(s) de escolaridade: ${levels}`;
+});
+
 function submit(): void {
     // What was typed but not yet «Adicionado» is still part of the field: sending
     // the form without it would silently save a profile with no grade level.
@@ -461,7 +501,10 @@ function submit(): void {
         addGradeLevel();
     }
 
-    form.submit(props.method, props.submitUrl, { preserveScroll: true });
+    form.submit(props.method, props.submitUrl, {
+        preserveScroll: true,
+        onError: (errors) => openGroupsWithErrors(errors),
+    });
 }
 </script>
 
@@ -483,7 +526,7 @@ function submit(): void {
                 <select
                     id="academic_year_id"
                     v-model.number="form.academic_year_id"
-                    class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                    class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
                     :disabled="!canManage"
                 >
                     <option :value="null" disabled>Escolher…</option>
@@ -502,7 +545,7 @@ function submit(): void {
                 <select
                     id="subject_id"
                     v-model.number="form.subject_id"
-                    class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                    class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
                     :disabled="!canManage"
                 >
                     <option :value="null" disabled>Escolher…</option>
@@ -523,103 +566,118 @@ function submit(): void {
                 </p>
                 <InputError :message="form.errors.subject_id" />
             </div>
-            <div class="grid gap-2">
-                <Label for="grade_level_input">Ano(s) de escolaridade</Label>
-                <div class="flex gap-2">
-                    <Input
-                        id="grade_level_input"
-                        v-model="gradeLevelInput"
-                        placeholder="Ex.: 7.º"
-                        :disabled="!canManage"
-                        @keydown.enter.prevent="addGradeLevel"
-                    />
-                    <Button
-                        v-if="canManage"
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        @click="addGradeLevel"
-                    >
-                        <Plus class="size-4" /> Adicionar
-                    </Button>
-                </div>
-                <div v-if="form.grade_levels.length" class="flex flex-wrap gap-2">
-                    <Badge
-                        v-for="(gradeLevel, index) in form.grade_levels"
-                        :key="gradeLevel"
-                        variant="secondary"
-                        class="gap-1.5"
-                    >
-                        {{ gradeLevel }}
-                        <button
-                            v-if="canManage"
-                            type="button"
-                            class="rounded-full hover:text-destructive"
-                            :aria-label="`Remover ${gradeLevel}`"
-                            @click="removeGradeLevel(index)"
+            <details
+                class="-mx-1 sm:col-span-2"
+                :open="moreOpen"
+                data-test="profile-more"
+                @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
+            >
+                <summary class="cursor-pointer px-1 py-3 text-sm text-muted-foreground sm:py-2">
+                    {{ moreSummary }}
+                </summary>
+                <div class="grid gap-4 px-1 pt-1 pb-1 sm:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="grade_level_input">Ano(s) de escolaridade</Label>
+                        <div class="flex gap-2">
+                            <Input
+                                id="grade_level_input"
+                                v-model="gradeLevelInput"
+                                placeholder="Ex.: 7.º"
+                                :disabled="!canManage"
+                                @keydown.enter.prevent="addGradeLevel"
+                            />
+                            <Button
+                                v-if="canManage"
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                class="min-h-11 sm:min-h-9"
+                                @click="addGradeLevel"
+                            >
+                                <Plus class="size-4" /> Adicionar
+                            </Button>
+                        </div>
+                        <div v-if="form.grade_levels.length" class="flex flex-wrap gap-2">
+                            <Badge
+                                v-for="(gradeLevel, index) in form.grade_levels"
+                                :key="gradeLevel"
+                                variant="secondary"
+                                class="gap-1.5"
+                            >
+                                {{ gradeLevel }}
+                                <button
+                                    v-if="canManage"
+                                    type="button"
+                                    class="rounded-full hover:text-destructive"
+                                    :aria-label="`Remover ${gradeLevel}`"
+                                    @click="removeGradeLevel(index)"
+                                >
+                                    <X class="size-3" />
+                                </button>
+                            </Badge>
+                        </div>
+                        <InputError :message="gradeLevelsError" />
+                    </div>
+                    <div class="grid gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <Label for="scale_id">Escala</Label>
+                            <div v-if="canManage" class="flex flex-wrap gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-11 sm:min-h-9"
+                                    :disabled="!canCustomiseMentions"
+                                    :title="canCustomiseMentions ? undefined : 'Só uma escala de níveis se pode personalizar'"
+                                    @click="openMentionsDialog"
+                                >
+                                    <Pencil class="size-4" /> Personalizar escala
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-11 sm:min-h-9"
+                                    @click="openScaleDialog"
+                                >
+                                    <Plus class="size-4" /> Criar escala personalizada
+                                </Button>
+                            </div>
+                        </div>
+                        <select
+                            id="scale_id"
+                            v-model.number="form.scale_id"
+                            class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
+                            :disabled="!canManage"
                         >
-                            <X class="size-3" />
-                        </button>
-                    </Badge>
-                </div>
-                <InputError :message="gradeLevelsError" />
-            </div>
-            <div class="grid gap-2">
-                <div class="flex flex-wrap items-center justify-between gap-3">
-                    <Label for="scale_id">Escala</Label>
-                    <div v-if="canManage" class="flex flex-wrap gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            :disabled="!canCustomiseMentions"
-                            :title="canCustomiseMentions ? undefined : 'Só uma escala de níveis se pode personalizar'"
-                            @click="openMentionsDialog"
-                        >
-                            <Pencil class="size-4" /> Personalizar escala
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            @click="openScaleDialog"
-                        >
-                            <Plus class="size-4" /> Criar escala personalizada
-                        </Button>
+                            <option :value="null" disabled>Escolher…</option>
+                            <optgroup label="Escalas do sistema">
+                                <option
+                                    v-for="scale in scales.filter(
+                                        (item) => item.system === true,
+                                    )"
+                                    :key="scale.id"
+                                    :value="scale.id"
+                                >
+                                    {{ scale.label }}
+                                </option>
+                            </optgroup>
+                            <optgroup label="Escalas personalizadas">
+                                <option
+                                    v-for="scale in scales.filter(
+                                        (item) => item.system === false,
+                                    )"
+                                    :key="scale.id"
+                                    :value="scale.id"
+                                >
+                                    {{ scale.label }}{{ scale.organization_default ? ' (escala da organização)' : '' }}
+                                </option>
+                            </optgroup>
+                        </select>
+                        <InputError :message="form.errors.scale_id" />
                     </div>
                 </div>
-                <select
-                    id="scale_id"
-                    v-model.number="form.scale_id"
-                    class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-                    :disabled="!canManage"
-                >
-                    <option :value="null" disabled>Escolher…</option>
-                    <optgroup label="Escalas do sistema">
-                        <option
-                            v-for="scale in scales.filter(
-                                (item) => item.system === true,
-                            )"
-                            :key="scale.id"
-                            :value="scale.id"
-                        >
-                            {{ scale.label }}
-                        </option>
-                    </optgroup>
-                    <optgroup label="Escalas personalizadas">
-                        <option
-                            v-for="scale in scales.filter(
-                                (item) => item.system === false,
-                            )"
-                            :key="scale.id"
-                            :value="scale.id"
-                        >
-                            {{ scale.label }}{{ scale.organization_default ? ' (escala da organização)' : '' }}
-                        </option>
-                    </optgroup>
-                </select>
-                <InputError :message="form.errors.scale_id" />
-            </div>
+            </details>
         </section>
 
         <section class="space-y-4">
@@ -638,6 +696,7 @@ function submit(): void {
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11 shrink-0 sm:min-h-9"
                     @click="addDomain"
                 >
                     <Plus class="size-4" /> Adicionar domínio
@@ -683,6 +742,7 @@ function submit(): void {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        class="size-11 sm:size-9"
                         :disabled="form.domains.length <= 1"
                         aria-label="Remover domínio"
                         @click="removeDomain(index)"
@@ -708,23 +768,32 @@ function submit(): void {
             </div>
         </section>
 
-        <div v-if="canManage && method === 'put'" class="grid gap-2" data-test="change-note-field">
-            <Label for="change_note">Nota de alteração (opcional)</Label>
-            <Textarea
-                id="change_note"
-                v-model="form.change_note"
-                rows="2"
-                maxlength="500"
-                placeholder="Ex.: Passa a dar mais peso à oralidade no 2.º período."
-            />
-            <p class="text-xs text-muted-foreground">
-                Fica no histórico desta versão, para quem a consultar mais tarde perceber porque mudou.
-            </p>
-            <InputError :message="form.errors.change_note" />
-        </div>
+        <details
+            v-if="canManage && method === 'put'"
+            class="-mx-1"
+            :open="noteOpen"
+            data-test="change-note-field"
+            @toggle="noteOpen = ($event.target as HTMLDetailsElement).open"
+        >
+            <summary class="cursor-pointer px-1 py-3 text-sm font-medium sm:py-2">Nota de alteração (opcional)</summary>
+            <div class="grid gap-2 px-1 pt-1 pb-1">
+                <Label for="change_note" class="sr-only">Nota de alteração (opcional)</Label>
+                <Textarea
+                    id="change_note"
+                    v-model="form.change_note"
+                    rows="2"
+                    maxlength="500"
+                    placeholder="Ex.: Passa a dar mais peso à oralidade no 2.º período."
+                />
+                <p class="text-xs text-muted-foreground">
+                    Fica no histórico desta versão, para quem a consultar mais tarde perceber porque mudou.
+                </p>
+                <InputError :message="form.errors.change_note" />
+            </div>
+        </details>
 
         <div v-if="canManage" class="flex items-center gap-3">
-            <Button type="submit" :disabled="form.processing"
+            <Button type="submit" class="min-h-11 sm:min-h-9" :disabled="form.processing"
                 >Guardar perfil</Button
             >
             <span class="text-sm text-muted-foreground"
@@ -937,7 +1006,7 @@ function submit(): void {
                         <select
                             id="first-positive-level"
                             v-model.number="mentionsForm.first_positive_level"
-                            class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                            class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
                         >
                             <option v-for="(level, index) in mentionsForm.levels" :key="index" :value="index + 1">
                                 {{ index + 1 }} · {{ level.label || 'Sem nome' }}

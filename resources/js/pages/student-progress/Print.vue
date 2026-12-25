@@ -3,6 +3,8 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { formatPoints, pct } from '@/lib/chartTheme';
 import { decidedValueText } from '@/lib/decidedValue';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { printText } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 
@@ -54,6 +56,7 @@ type Evolution = { direction: 'up' | 'down' | 'flat'; points: string } | null;
 type Coverage = 'complete' | 'partial' | 'none';
 
 type Moment = {
+    full_absence?: FullAbsenceState;
     key: string;
     kind: 'period' | 'interim';
     label: string;
@@ -66,6 +69,7 @@ type Moment = {
 };
 
 type DomainRow = {
+    full_absence?: FullAbsenceState;
     domain_id: number;
     name: string;
     accumulated_average: string | null;
@@ -110,6 +114,7 @@ type RecordRow = {
 type FactualNote = { key: string; sentence: string };
 
 type RecentInstrument = {
+    full_absence?: FullAbsenceState;
     ulid: string;
     title: string;
     type: string | null;
@@ -171,6 +176,7 @@ const props = defineProps<{
     reading: { kind: 'accumulated' | 'period'; label: string; caption: string };
     selectedPeriod: { id: number; label: string } | null;
     headline: {
+        full_absence?: FullAbsenceState;
         value: string | null;
         band: Level | null;
         coverage: Coverage;
@@ -196,6 +202,8 @@ const props = defineProps<{
         };
     };
     sinceLast: {
+        from_full_absence?: FullAbsenceState;
+        to_full_absence?: FullAbsenceState;
         from_label: string;
         to_label: string;
         from: string | null;
@@ -287,6 +295,11 @@ function dimensionClass(state: string): string {
 
     return 'dim-neutral';
 }
+
+/** O destaque nomeia o domínio; o estado de participação lê-se na linha dele. */
+function domainAbsence(name: string): FullAbsenceState | undefined {
+    return props.domains.rows.find((row) => row.name === name)?.full_absence;
+}
 </script>
 
 <template>
@@ -334,7 +347,7 @@ function dimensionClass(state: string): string {
                 <dl class="doc-grid">
                     <div>
                         <dt>{{ reading.label }}</dt>
-                        <dd>{{ headline.value === null ? '—' : pct(headline.value) }}
+                        <dd>{{ withFullAbsence(headline.full_absence, headline.value === null ? '—' : pct(headline.value)) }}
                             <span v-if="headline.band?.label" class="doc-sub">({{ headline.band.label }})</span>
                         </dd>
                     </div>
@@ -366,10 +379,10 @@ function dimensionClass(state: string): string {
                             <td>{{ row.name }}</td>
                             <td>
                                 <template v-if="row.accumulated_average !== null">
-                                    {{ pct(row.accumulated_average) }}
+                                    {{ withFullAbsence(row.full_absence, pct(row.accumulated_average)) }}
                                     <span v-if="row.mention?.label" class="doc-sub"> · {{ row.mention.label }}</span>
                                 </template>
-                                <template v-else>Sem elementos avaliados</template>
+                                <template v-else>{{ row.full_absence ? 'Faltou' : 'Sem elementos avaliados' }}</template>
                             </td>
                             <td>
                                 <template v-if="row.evolution">
@@ -382,8 +395,8 @@ function dimensionClass(state: string): string {
                     </tbody>
                 </table>
                 <ul class="doc-highlights">
-                    <li v-if="domains.highlights.highest">Resultado mais elevado: {{ domains.highlights.highest.name }} ({{ pct(domains.highlights.highest.value) }})</li>
-                    <li v-if="domains.highlights.lowest">Resultado mais baixo: {{ domains.highlights.lowest.name }} ({{ pct(domains.highlights.lowest.value) }})</li>
+                    <li v-if="domains.highlights.highest">Resultado mais elevado: {{ domains.highlights.highest.name }} ({{ withFullAbsence(domainAbsence(domains.highlights.highest.name), pct(domains.highlights.highest.value)) }})</li>
+                    <li v-if="domains.highlights.lowest">Resultado mais baixo: {{ domains.highlights.lowest.name }} ({{ withFullAbsence(domainAbsence(domains.highlights.lowest.name), pct(domains.highlights.lowest.value)) }})</li>
                     <li v-if="domains.highlights.largest_rise">Maior subida: {{ domains.highlights.largest_rise.name }} ({{ formatPoints(domains.highlights.largest_rise.value) }} p.p.)</li>
                     <li v-if="domains.highlights.largest_fall">Maior descida: {{ domains.highlights.largest_fall.name }} ({{ formatPoints(domains.highlights.largest_fall.value) }} p.p.)</li>
                 </ul>
@@ -405,7 +418,7 @@ function dimensionClass(state: string): string {
                         <tr v-for="moment in moments" :key="moment.key">
                             <td>{{ moment.label }}</td>
                             <td>{{ moment.kind === 'interim' ? 'Avaliação intercalar' : 'Fim do período' }}</td>
-                            <td>{{ moment.value === null ? '—' : pct(moment.value) }}</td>
+                            <td>{{ withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)) }}</td>
                             <td>{{ moment.before_enrolment ? 'Anterior à matrícula' : COVERAGE_LABEL[moment.coverage] }}</td>
                         </tr>
                     </tbody>
@@ -418,7 +431,7 @@ function dimensionClass(state: string): string {
                     <p>
                         {{ sinceLast.from_label }} → {{ sinceLast.to_label }}:
                         <template v-if="sinceLast.from !== null && sinceLast.to !== null">
-                            {{ reading.label }} de {{ pct(sinceLast.from) }} para {{ pct(sinceLast.to) }}.
+                            {{ reading.label }} de {{ withFullAbsence(sinceLast.from_full_absence, pct(sinceLast.from)) }} para {{ withFullAbsence(sinceLast.to_full_absence, pct(sinceLast.to)) }}.
                         </template>
                         <template v-if="sinceLast.classification_from?.code && sinceLast.classification_to?.code">
                             Classificação atribuída de {{ sinceLast.classification_from.code }} para {{ sinceLast.classification_to.code }}.
@@ -427,7 +440,7 @@ function dimensionClass(state: string): string {
                 </div>
 
                 <p v-if="classComparison" class="doc-since">
-                    Em relação à turma: aluno {{ pct(classComparison.student) }} · turma {{ pct(classComparison.class) }}
+                    Em relação à turma: aluno {{ withFullAbsence(headline.full_absence, pct(classComparison.student)) }} · turma {{ pct(classComparison.class) }}
                     ({{ formatPoints(classComparison.difference) }} p.p., média de {{ classComparison.students_with_result }} alunos com resultado apurado).
                 </p>
             </section>
@@ -446,10 +459,10 @@ function dimensionClass(state: string): string {
                             <td>{{ instrument.type ?? '—' }}</td>
                             <td>
                                 <template v-if="instrument.result !== null">
-                                    {{ pct(instrument.result) }}
+                                    {{ withFullAbsence(instrument.full_absence, pct(instrument.result)) }}
                                     <span v-if="instrument.scale_label" class="doc-sub"> · {{ instrument.scale_label }}</span>
                                 </template>
-                                <template v-else>Sem resultado individual</template>
+                                <template v-else>{{ instrument.full_absence ? 'Faltou' : 'Sem resultado individual' }}</template>
                             </td>
                             <td>
                                 <template v-if="instrument.evolution">

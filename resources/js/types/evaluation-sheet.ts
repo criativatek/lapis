@@ -1,3 +1,4 @@
+import type { FullAbsenceState } from '@/lib/participation';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import type { Coverage } from './assessment';
 
@@ -29,6 +30,8 @@ export type EvaluationSheetDomain = {
 
 export type EvaluationSheetOverall = {
     normalized_value: string | null;
+    /** Só quando faltou a tudo neste âmbito (B2). */
+    full_absence?: FullAbsenceState;
     scale_value: string | null;
     scale_level_id: number | null;
     /** Ausente nos snapshots guardados antes da 0.130.1 — o leitor recorre ao rótulo. */
@@ -59,6 +62,8 @@ export type EvaluationSheetStudentDomain = {
     name: string;
     sequence: number;
     normalized_value: string | null;
+    /** Só quando faltou a tudo neste âmbito (B2). */
+    full_absence?: FullAbsenceState;
     weight_percent_applied: string;
     /**
      * A PROPOSTA DO LAPISPRO — a banda em que o quantitativo calculado cai.
@@ -108,6 +113,8 @@ export type EvaluationSheetDomainElement = {
     counted: boolean;
     /** A % do instrumento neste domínio; null se nada contou. */
     normalized_value: string | null;
+    /** Só quando faltou a tudo neste âmbito (B2). */
+    full_absence?: FullAbsenceState;
     /** Já ponderados pela alocação ao domínio. */
     points_earned: string | null;
     points_possible: string | null;

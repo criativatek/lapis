@@ -51,6 +51,8 @@ import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import type { StudentRecordIndicators } from '@/lib/recordFollowup';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
@@ -101,6 +103,7 @@ type Evolution = { direction: 'up' | 'down' | 'flat'; points: string } | null;
 type Coverage = 'complete' | 'partial' | 'none';
 
 type Moment = {
+    full_absence?: FullAbsenceState;
     key: string;
     kind: 'period' | 'interim';
     label: string;
@@ -114,6 +117,7 @@ type Moment = {
 };
 
 type DomainRow = {
+    full_absence?: FullAbsenceState;
     domain_id: number;
     name: string;
     weighted_average: string | null;
@@ -207,6 +211,7 @@ type InterventionRow = {
 type FactualNote = { key: string; sentence: string; count?: number };
 
 type RecentInstrument = {
+    full_absence?: FullAbsenceState;
     ulid: string;
     title: string;
     type: string | null;
@@ -318,6 +323,7 @@ const props = defineProps<{
         caption: string;
     };
     headline: {
+        full_absence?: FullAbsenceState;
         value: string | null;
         supplementary_value: string | null;
         band: Level | null;
@@ -346,6 +352,8 @@ const props = defineProps<{
         };
     };
     sinceLast: {
+        from_full_absence?: FullAbsenceState;
+        to_full_absence?: FullAbsenceState;
         from_label: string;
         to_label: string;
         from_date: string | null;
@@ -631,7 +639,7 @@ const evolutionTooltip = (index: number): TooltipContent | null => {
     const rows: TooltipContent['rows'] = [
         {
             label: moment.reading === 'accumulated' ? 'Média Ponderada Acumulada' : 'Média Ponderada',
-            value: moment.value === null ? '—' : pct(moment.value),
+            value: withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)),
             strong: true,
         },
         { label: 'Cobertura', value: COVERAGE_LABEL[moment.coverage] },
@@ -655,7 +663,7 @@ const chartRows = computed(() =>
     props.moments.map((moment) => [
         moment.label,
         moment.kind === 'interim' ? 'Avaliação intercalar' : 'Fim do período',
-        moment.value === null ? '—' : pct(moment.value),
+        withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)),
         COVERAGE_LABEL[moment.coverage],
     ]),
 );
@@ -960,6 +968,11 @@ const PURPOSE_LABEL: Record<string, string> = {
     consolidation: 'Consolidação',
     improvement: 'Melhoria',
 };
+
+/** O destaque nomeia o domínio; o estado de participação lê-se na linha dele. */
+function domainAbsence(name: string): FullAbsenceState | undefined {
+    return props.domains.rows.find((row) => row.name === name)?.full_absence;
+}
 </script>
 
 <template>
@@ -1103,41 +1116,41 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                 <dl class="mt-4 grid gap-4 sm:grid-cols-2">
                     <div>
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Situação atual</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Situação atual</dt>
                         <dd class="mt-1 text-sm">
-                            {{ pro.conversationPrep.situation.value === null ? 'Sem resultado apurado' : `${pro.conversationPrep.situation.reading_label}: ${pct(pro.conversationPrep.situation.value)}` }}
+                            {{ pro.conversationPrep.situation.value === null ? (headline.full_absence ? 'Faltou' : 'Sem resultado apurado') : `${pro.conversationPrep.situation.reading_label}: ${withFullAbsence(headline.full_absence, pct(pro.conversationPrep.situation.value))}` }}
                             <span class="text-xs text-muted-foreground">({{ COVERAGE_LABEL[pro.conversationPrep.situation.coverage] }})</span>
                         </dd>
                     </div>
 
                     <div>
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Potencialidades</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Potencialidades</dt>
                         <dd class="mt-1 text-sm">{{ pro.conversationPrep.potentialities ?? 'Sem elementos suficientes.' }}</dd>
                     </div>
 
                     <div v-if="pro.conversationPrep.difficulties.length > 0">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Dificuldades</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Dificuldades</dt>
                         <dd class="mt-1 space-y-1 text-sm">
                             <p v-for="(item, index) in pro.conversationPrep.difficulties" :key="index">{{ item }}</p>
                         </dd>
                     </div>
 
                     <div v-if="pro.conversationPrep.strengths.length > 0">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pontos fortes</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pontos fortes</dt>
                         <dd class="mt-1 space-y-1 text-sm">
                             <p v-for="(item, index) in pro.conversationPrep.strengths" :key="index">{{ item }}</p>
                         </dd>
                     </div>
 
                     <div v-if="pro.conversationPrep.changes.length > 0">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">O que mudou</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">O que mudou</dt>
                         <dd class="mt-1 space-y-1 text-sm">
                             <p v-for="(item, index) in pro.conversationPrep.changes" :key="index">{{ item }}</p>
                         </dd>
                     </div>
 
                     <div v-if="pro.conversationPrep.ongoingStrategies.length > 0">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Estratégias em curso</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Estratégias em curso</dt>
                         <dd class="mt-1 space-y-1 text-sm">
                             <p v-for="(row, index) in pro.conversationPrep.ongoingStrategies" :key="index">
                                 {{ row.title ?? 'Intervenção' }}
@@ -1147,7 +1160,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     </div>
 
                     <div v-if="pro.conversationPrep.topicsToDiscuss.length > 0" class="sm:col-span-2">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tópicos a abordar</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Tópicos a abordar</dt>
                         <dd class="mt-1 space-y-1 text-sm">
                             <p v-for="(item, index) in pro.conversationPrep.topicsToDiscuss" :key="index">{{ item }}</p>
                         </dd>
@@ -1190,11 +1203,11 @@ const PURPOSE_LABEL: Record<string, string> = {
                 <!-- §47: four figures, and not one more. -->
                 <dl class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div :class="INSET" class="p-4">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             {{ reading.label }}
                         </dt>
                         <dd class="mt-1 text-2xl font-semibold tabular-nums">
-                            {{ headline.value === null ? '—' : pct(headline.value) }}
+                            {{ withFullAbsence(headline.full_absence, headline.value === null ? '—' : pct(headline.value)) }}
                         </dd>
                         <dd v-if="headline.band?.label" class="mt-0.5 text-xs text-muted-foreground">
                             {{ headline.band.label }}
@@ -1202,7 +1215,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     </div>
 
                     <div :class="INSET" class="p-4">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Classificação atribuída
                         </dt>
                         <dd v-if="assignedLabel" class="mt-1 text-2xl font-semibold tabular-nums" :title="assignedTitle ?? undefined">
@@ -1212,7 +1225,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     </div>
 
                     <div :class="INSET" class="p-4">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Autoavaliação
                         </dt>
                         <dd v-if="headline.self_assessment?.code" class="mt-1 font-semibold tabular-nums" :class="isOtherCriteria(headline.self_assessment) ? 'text-base' : 'text-2xl'">
@@ -1222,7 +1235,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     </div>
 
                     <div :class="INSET" class="p-4">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             Cobertura do cálculo
                         </dt>
                         <dd class="mt-1 text-sm font-medium">{{ COVERAGE_LABEL[headline.coverage] }}</dd>
@@ -1252,7 +1265,7 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                     <!-- Pro: a interpretação, nunca no lugar do facto — ao lado dele. -->
                     <template v-if="pro && pro.analyticalAlerts.length > 0">
-                        <h3 class="mt-4 flex items-center gap-1.5 border-t border-border/60 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <h3 class="mt-4 flex items-center gap-1.5 border-t border-border/60 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             <Sparkles class="size-3.5" />
                             Leitura analítica
                         </h3>
@@ -1271,19 +1284,19 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                     <div v-if="strengths.length > 0" class="mt-3 space-y-3 text-sm">
                         <div v-if="currentStrengths.length > 0">
-                            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Ponto forte atual</h3>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ponto forte atual</h3>
                             <ul class="mt-1 space-y-1">
                                 <li v-for="strength in currentStrengths" :key="strength.key">{{ strength.sentence }}</li>
                             </ul>
                         </div>
                         <div v-if="progressingStrengths.length > 0">
-                            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Domínio em progressão</h3>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Domínio em progressão</h3>
                             <ul class="mt-1 space-y-1">
                                 <li v-for="strength in progressingStrengths" :key="strength.key">{{ strength.sentence }}</li>
                             </ul>
                         </div>
                         <div v-if="otherStrengths.length > 0">
-                            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Outros sinais positivos</h3>
+                            <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Outros sinais positivos</h3>
                             <ul class="mt-1 space-y-1">
                                 <li v-for="strength in otherStrengths" :key="strength.key">{{ strength.sentence }}</li>
                             </ul>
@@ -1292,7 +1305,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                     <p v-else class="mt-3 text-sm text-muted-foreground">Ainda não existem elementos suficientes para identificar pontos fortes.</p>
 
                     <template v-if="pro && pro.positiveSignals.length > 0">
-                        <h3 class="mt-4 flex items-center gap-1.5 border-t border-border/60 pt-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <h3 class="mt-4 flex items-center gap-1.5 border-t border-border/60 pt-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             <Sparkles class="size-3.5" />
                             Sinais positivos
                         </h3>
@@ -1315,7 +1328,7 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                 <dl class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
                     <div v-for="dimension in pro.estado360.dimensions" :key="dimension.key" class="rounded-lg border p-3" :class="dimensionClass(dimension.state)">
-                        <dt class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{{ dimension.label }}</dt>
+                        <dt class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{{ dimension.label }}</dt>
                         <dd class="mt-1 text-sm font-medium">{{ dimension.state_label }}</dd>
                         <dd class="mt-1 text-xs text-muted-foreground">{{ dimension.detail }}</dd>
                     </div>
@@ -1347,15 +1360,15 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                 <!-- §37: facts, and the list is allowed to be short. -->
                 <div v-if="sinceLast" class="mt-5 border-t border-border/60 pt-4">
-                    <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         {{ sinceLast.from_label }} → {{ sinceLast.to_label }}
                     </h3>
                     <ul class="mt-2 space-y-1 text-sm">
                         <li v-if="sinceLast.from !== null && sinceLast.to !== null">
                             {{ reading.label }}:
-                            <span class="tabular-nums">{{ pct(sinceLast.from) }}</span>
+                            <span class="tabular-nums">{{ withFullAbsence(sinceLast.from_full_absence, pct(sinceLast.from)) }}</span>
                             <span class="mx-1 text-muted-foreground">→</span>
-                            <span class="font-medium tabular-nums">{{ pct(sinceLast.to) }}</span>
+                            <span class="font-medium tabular-nums">{{ withFullAbsence(sinceLast.to_full_absence, pct(sinceLast.to)) }}</span>
                             <span class="ml-1 text-xs text-muted-foreground">
                                 ({{ sinceLast.from_label }} → {{ sinceLast.to_label }})
                             </span>
@@ -1376,7 +1389,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <dd class="text-muted-foreground">
                                     {{ sinceLast.from_label }}
                                     <template v-if="sinceLast.from_date"> · terminou em {{ longDate(sinceLast.from_date) }}</template>
-                                    <template v-if="sinceLast.from !== null"> · {{ pct(sinceLast.from) }}</template>
+                                    <template v-if="sinceLast.from !== null || sinceLast.from_full_absence"> · {{ withFullAbsence(sinceLast.from_full_absence, pct(sinceLast.from)) }}</template>
                                 </dd>
                             </div>
                             <div>
@@ -1384,7 +1397,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <dd class="text-muted-foreground">
                                     {{ sinceLast.to_label }}
                                     <template v-if="sinceLast.to_date"> · terminou em {{ longDate(sinceLast.to_date) }}</template>
-                                    <template v-if="sinceLast.to !== null"> · {{ pct(sinceLast.to) }}</template>
+                                    <template v-if="sinceLast.to !== null || sinceLast.to_full_absence"> · {{ withFullAbsence(sinceLast.to_full_absence, pct(sinceLast.to)) }}</template>
                                 </dd>
                             </div>
                         </dl>
@@ -1393,11 +1406,11 @@ const PURPOSE_LABEL: Record<string, string> = {
 
                 <!-- §40: two figures and the distance between them. No ranking. -->
                 <div v-if="classComparison" class="mt-5 border-t border-border/60 pt-4">
-                    <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Em relação à turma
                     </h3>
                     <p class="mt-2 text-sm">
-                        Aluno <span class="font-medium tabular-nums">{{ pct(classComparison.student) }}</span>
+                        Aluno <span class="font-medium tabular-nums">{{ withFullAbsence(headline.full_absence, pct(classComparison.student)) }}</span>
                         <span class="mx-2 text-muted-foreground">·</span>
                         Turma <span class="font-medium tabular-nums">{{ pct(classComparison.class) }}</span>
                         <span class="ml-2 text-xs text-muted-foreground">
@@ -1414,7 +1427,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                      do brief Pro). Um estado vazio real, nunca um array vazio
                      deixado à interpretação da interface. -->
                 <div v-if="pro" class="mt-5 border-t border-border/60 pt-4">
-                    <h3 class="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         <Sparkles class="size-3.5" />
                         O que mudou
                     </h3>
@@ -1425,7 +1438,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                 </div>
 
                 <div v-if="recentInstruments.length > 0" class="mt-5 border-t border-border/60 pt-4">
-                    <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Últimas avaliações
                     </h3>
                     <ul class="mt-2 space-y-2 text-sm">
@@ -1437,10 +1450,10 @@ const PURPOSE_LABEL: Record<string, string> = {
                             </span>
                             <span class="flex flex-wrap items-baseline gap-2 text-xs">
                                 <span v-if="instrument.result !== null" class="font-medium tabular-nums">
-                                    {{ pct(instrument.result) }}
+                                    {{ withFullAbsence(instrument.full_absence, pct(instrument.result)) }}
                                     <span v-if="instrument.scale_label" class="font-normal text-muted-foreground"> · {{ instrument.scale_label }}</span>
                                 </span>
-                                <span v-else class="text-muted-foreground">Sem resultado individual</span>
+                                <span v-else class="text-muted-foreground">{{ instrument.full_absence ? 'Faltou' : 'Sem resultado individual' }}</span>
                                 <span
                                     v-if="instrument.evolution"
                                     :class="trendClass(instrument.evolution.direction)"
@@ -1473,7 +1486,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                         Resultado por domínio, variação e cobertura de {{ student.name }}.
                     </caption>
                     <thead>
-                        <tr class="text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        <tr class="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                             <th scope="col" class="pb-2">Domínio</th>
                             <th scope="col" class="pb-2 text-right">Resultado</th>
                             <th scope="col" class="pb-2 text-right">Variação</th>
@@ -1493,12 +1506,12 @@ const PURPOSE_LABEL: Record<string, string> = {
                             </th>
                             <td class="py-2 text-right tabular-nums">
                                 <template v-if="row.accumulated_average !== null">
-                                    {{ pct(row.accumulated_average) }}
+                                    {{ withFullAbsence(row.full_absence, pct(row.accumulated_average)) }}
                                     <span v-if="row.mention?.label" class="block text-xs text-muted-foreground">
                                         {{ row.mention.label }}
                                     </span>
                                 </template>
-                                <span v-else class="text-xs text-muted-foreground">Sem elementos avaliados</span>
+                                <span v-else class="text-xs text-muted-foreground">{{ row.full_absence ? 'Faltou' : 'Sem elementos avaliados' }}</span>
                             </td>
                             <!-- §22: «não comparável» rather than a zero. -->
                             <td class="py-2 text-right tabular-nums">
@@ -1525,7 +1538,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                         {{ entry.label }}:
                         <span class="font-medium text-foreground">{{ entry.name }}</span>
                         <span v-if="entry.kind === 'result'" class="ml-1 font-medium tabular-nums text-foreground">
-                            {{ pct(entry.value) }}
+                            {{ withFullAbsence(domainAbsence(entry.name), pct(entry.value)) }}
                         </span>
                         <span v-else-if="entry.direction" class="ml-1 font-medium tabular-nums" :class="trendClass(entry.direction)">
                             {{ arrow(entry.direction) }}
@@ -1560,21 +1573,21 @@ const PURPOSE_LABEL: Record<string, string> = {
                 </p>
                 <div class="mt-4 grid gap-3 sm:grid-cols-3">
                     <div class="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
-                        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pontos fortes</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Pontos fortes</h3>
                         <ul v-if="pro.potentialities.strengths.length > 0" class="mt-1 space-y-1 text-sm">
                             <li v-for="item in pro.potentialities.strengths" :key="item.domain_id">{{ item.detail }}</li>
                         </ul>
                         <p v-else class="mt-1 text-xs text-muted-foreground">Sem ponto forte atual isolado.</p>
                     </div>
                     <div class="rounded-lg border border-primary/30 bg-primary/5 p-3">
-                        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Em progressão</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Em progressão</h3>
                         <ul v-if="pro.potentialities.progressing.length > 0" class="mt-1 space-y-1 text-sm">
                             <li v-for="item in pro.potentialities.progressing" :key="item.domain_id">{{ item.detail }}</li>
                         </ul>
                         <p v-else class="mt-1 text-xs text-muted-foreground">Sem evolução recente isolada.</p>
                     </div>
                     <div class="rounded-lg border border-border p-3">
-                        <h3 class="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Próximo passo</h3>
+                        <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próximo passo</h3>
                         <p class="mt-1 text-sm">{{ pro.potentialities.next_step ?? 'Sem elementos suficientes para formular um próximo passo.' }}</p>
                     </div>
                 </div>

@@ -74,7 +74,9 @@ class AccumulatedBreakdown
         $version = $class->profileVersion;
         $units = $this->unitsInScope($class, $period);
 
-        $accumulated = $this->outcomeOf($this->calculator->forAccumulated($class, $period), $enrollment);
+        $accumulatedResults = $this->calculator->forAccumulated($class, $period);
+        $accumulated = $this->outcomeOf($accumulatedResults, $enrollment);
+        $fullAbsence = $this->fullAbsenceOf($accumulatedResults, $enrollment);
 
         $scale = $version?->scale()->with('levels')->first();
         $roundingMode = $this->roundingMode($version?->rounding_mode);
@@ -113,10 +115,13 @@ class AccumulatedBreakdown
         ];
 
         if ($domain === null) {
-            return $shared + ['scope' => 'overall'] + $this->overall($accumulated, $class, $roundingMode, $roundingScale, $scale);
+            $overall = $this->overall($accumulated, $class, $roundingMode, $roundingScale, $scale);
+            $overall['total'] += FullAbsence::key($fullAbsence['overall'] ?? null);
+
+            return $shared + ['scope' => 'overall'] + $overall;
         }
 
-        return $shared + ['scope' => 'domain'] + $this->domain(
+        $breakdown = $shared + ['scope' => 'domain'] + $this->domain(
             $class,
             $period,
             $enrollment,
@@ -127,6 +132,9 @@ class AccumulatedBreakdown
             $roundingScale,
             $scale,
         );
+        $breakdown['total'] += FullAbsence::key($fullAbsence['domains'][(int) $domain->getKey()] ?? null);
+
+        return $breakdown;
     }
 
     /**
@@ -149,7 +157,13 @@ class AccumulatedBreakdown
     public function forClassByDomain(SchoolClass $class, AcademicPeriod $period): array
     {
         $units = $this->unitsInScope($class, $period);
-        $accumulated = $this->byEnrollment($this->calculator->forAccumulated($class, $period));
+        $accumulatedResults = $this->calculator->forAccumulated($class, $period);
+        $accumulated = $this->byEnrollment($accumulatedResults);
+        $fullAbsences = [];
+
+        foreach ($accumulatedResults as $result) {
+            $fullAbsences[(int) $result['enrollment']->getKey()] = $result['full_absence']['domains'];
+        }
 
         $byUnit = [];
         foreach ($units as $unit) {
@@ -185,7 +199,7 @@ class AccumulatedBreakdown
                     'points_possible' => $totalPossible,
                     'normalized_value' => $domainOutcome->normalizedValue,
                     'coverage_warning' => $domainOutcome->coverageWarning,
-                ];
+                ] + FullAbsence::key($fullAbsences[$enrollmentId][$domainId] ?? null);
             }
         }
 
@@ -495,6 +509,21 @@ class AccumulatedBreakdown
         }
 
         return Bc::truncate(Bc::mul(Bc::div(Bc::of($part), Bc::of($total)), '100'), 6);
+    }
+
+    /**
+     * @param  list<array{enrollment: Enrollment, outcome: CalculationOutcome, full_absence: array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}}>  $results
+     * @return array{overall?: string|null, domains?: array<int, string>}
+     */
+    protected function fullAbsenceOf(array $results, Enrollment $enrollment): array
+    {
+        foreach ($results as $result) {
+            if ($result['enrollment']->getKey() === $enrollment->getKey()) {
+                return $result['full_absence'];
+            }
+        }
+
+        return [];
     }
 
     /**

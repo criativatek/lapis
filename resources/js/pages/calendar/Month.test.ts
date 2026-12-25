@@ -1109,7 +1109,42 @@ describe('calendar/Month', () => {
 
         expect(
             wrapper.find('[data-date="2026-10-15"] [data-event-ulid="event-a"]').text(),
-        ).toContain('REUNIÃO · 16:30');
+        ).toContain('16:30 · REUNIÃO');
+    });
+
+    /**
+     * A linha da espécie é truncada à direita: com a hora no fim, uma etiqueta
+     * longa («DATA RELEVANTE») escondia-a. A hora vai à frente, e o `title`
+     * repete-a para quem passa o rato por cima de uma linha cortada.
+     */
+    it('puts the start time first, where truncation cannot hide it, and in the title', () => {
+        const wrapper = mountPage({
+            days: octoberDays(
+                covering(
+                    event({
+                        type: 'other',
+                        type_label: 'Data relevante',
+                        type_short_label: 'DATA RELEVANTE',
+                        starts_at: '09:05',
+                        ends_at: '10:35',
+                    }),
+                ),
+            ),
+        });
+
+        const card = wrapper.find('[data-date="2026-10-15"] [data-event-ulid="event-a"]');
+        const lead = card.find('span.truncate');
+
+        expect(lead.text().startsWith('09:05 · ')).toBe(true);
+        expect(card.attributes('title')).toBe('09:05 · Data relevante · Conselho de turma');
+    });
+
+    it('leaves the time out of the title of an acontecimento without one', () => {
+        const wrapper = mountPage({ days: octoberDays(covering(event())) });
+
+        const card = wrapper.find('[data-date="2026-10-15"] [data-event-ulid="event-a"]');
+
+        expect(card.attributes('title')).toBe('Reunião · Conselho de turma');
     });
 
     /**
@@ -1159,7 +1194,7 @@ describe('calendar/Month', () => {
         for (const kind of kinds) {
             expect(
                 wrapper.find(`[data-event-ulid="event-${kind.type}"]`).text(),
-            ).toContain(`${kind.short} · 09:05`);
+            ).toContain(`09:05 · ${kind.short}`);
         }
     });
 
@@ -1197,7 +1232,7 @@ describe('calendar/Month', () => {
 
         expect(
             wrapper.find('[data-event-ulid="escondido"]').text(),
-        ).toContain('REUNIÃO · 18:00');
+        ).toContain('18:00 · REUNIÃO');
     });
 
     it('gives each of the four kinds its own written label and its own icon', () => {

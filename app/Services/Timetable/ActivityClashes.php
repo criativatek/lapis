@@ -41,7 +41,7 @@ final class ActivityClashes
 
     public function message(TimetableActivity $clash): string
     {
-        return __('Já tens a atividade «:title» (:start–:end) neste dia, em vigor no mesmo período.', [
+        return __('Já tem a atividade «:title» (:start–:end) neste dia, em vigor no mesmo período.', [
             'title' => $clash->title,
             'start' => substr($clash->starts_at, 0, 5),
             'end' => substr($clash->ends_at, 0, 5),

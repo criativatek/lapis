@@ -185,6 +185,12 @@ class EvaluationSheetXlsxWriter
         $sheet->setCellValue([$column, $headerRow], 'Avisos de cobertura');
         $sheet->mergeCells([$column, $headerRow, $column, $secondRow]);
 
+        if ($document->hasFullAbsence()) {
+            $column++;
+            $sheet->setCellValue([$column, $headerRow], 'Participação');
+            $sheet->mergeCells([$column, $headerRow, $column, $secondRow]);
+        }
+
         return $column;
     }
 
@@ -271,6 +277,10 @@ class EvaluationSheetXlsxWriter
 
             $this->writeText($sheet, $column, $row, implode('; ', $warnings));
 
+            if ($document->hasFullAbsence()) {
+                $this->writeText($sheet, $column + 1, $row, EvaluationSheetCellText::participation($student, $document->domains));
+            }
+
             if ($index % 2 === 1) {
                 // A risca só nas colunas que não têm cor de domínio: sobrepô-la
                 // à cor apagaria a identidade que a cor está lá para dar.
@@ -347,7 +357,7 @@ class EvaluationSheetXlsxWriter
             $sheet->getColumnDimensionByColumn($column)->setWidth(13);
         }
 
-        // A última coluna leva frases, não códigos.
+        // A coluna dos avisos leva frases, não códigos.
         $sheet->getColumnDimensionByColumn($columnCount)->setWidth(34);
         $sheet->getRowDimension($headerRow)->setRowHeight(22);
         $sheet->getRowDimension($secondRow)->setRowHeight(28);

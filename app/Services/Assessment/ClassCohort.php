@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment;
 
+use App\Domain\Assessment\ElementEligibility;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
@@ -169,23 +170,10 @@ class ClassCohort
      */
     public static function wasAttendingOn(Collection $windows, int $enrollmentId, string $on): bool
     {
-        $enrollmentWindows = $windows->get($enrollmentId);
-
-        if ($enrollmentWindows === null || $enrollmentWindows->isEmpty()) {
-            return true;
-        }
-
-        foreach ($enrollmentWindows as $window) {
-            if ($window->effective_from->toDateString() > $on) {
-                continue;
-            }
-
-            if ($window->effective_until === null || $window->effective_until->toDateString() >= $on) {
-                return false;
-            }
-        }
-
-        return true;
+        return ElementEligibility::wasAttendingOn(
+            ClassResultsCalculator::plainNonAttendanceWindows($windows, $enrollmentId),
+            $on,
+        );
     }
 
     /**

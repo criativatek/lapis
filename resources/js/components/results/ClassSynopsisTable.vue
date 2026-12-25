@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, CircleAlert, Camera } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
+import { withFullAbsence } from '@/lib/participation';
 import { CONTINUOUS, CONTINUOUS_EXPLANATION } from '@/lib/readings';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import {
@@ -417,7 +418,7 @@ const continuousUnitsSentence = computed(() => {
                             <template v-for="moment in synopsis.moments" :key="`${student.enrollment_id}-${moment.key}`">
                                 <td v-if="showQuantitative" class="border-l-2 border-border px-2 py-1.5 text-center tabular-nums">
                                     <span :class="{ 'text-muted-foreground': (readingOf(student, moment.key)?.overall?.normalized_value ?? null) === null }">
-                                        {{ percent(readingOf(student, moment.key)?.overall?.normalized_value ?? null) }}
+                                        {{ withFullAbsence(readingOf(student, moment.key)?.overall?.full_absence, percent(readingOf(student, moment.key)?.overall?.normalized_value ?? null)) }}
                                     </span>
                                     <CircleAlert
                                         v-if="readingOf(student, moment.key)?.overall?.has_coverage_warning"
@@ -482,9 +483,9 @@ const continuousUnitsSentence = computed(() => {
                                     >{{ domainCell(readingOf(student, moment.key), domain.domain_id)!.current!.text }}</span>
                                     <span v-else class="text-muted-foreground">—</span>
                                     <span
-                                        v-if="showQuantitative && domainCell(readingOf(student, moment.key), domain.domain_id)?.normalized_value"
+                                        v-if="showQuantitative && (domainCell(readingOf(student, moment.key), domain.domain_id)?.normalized_value || domainCell(readingOf(student, moment.key), domain.domain_id)?.full_absence)"
                                         class="ml-1 text-xs print:text-[10px] text-muted-foreground tabular-nums"
-                                    >{{ percent(domainCell(readingOf(student, moment.key), domain.domain_id)!.normalized_value) }}</span>
+                                    >{{ withFullAbsence(domainCell(readingOf(student, moment.key), domain.domain_id)!.full_absence, percent(domainCell(readingOf(student, moment.key), domain.domain_id)!.normalized_value)) }}</span>
                                     <!-- O QUE O ALUNO DISSE SOBRE ESTE DOMÍNIO,
                                          em expoente e a meia-voz. É informação
                                          de apoio: não entra em cálculo nenhum e
@@ -622,7 +623,7 @@ const continuousUnitsSentence = computed(() => {
                                                      os quer de volta ao abrir o detalhe; o nível ao lado continua
                                                      a dizer o que aconteceu. -->
                                                 <td v-if="showQuantitative" class="py-1 pr-3 text-right tabular-nums">
-                                                    {{ percent(row.result.normalized_value) }}
+                                                    {{ withFullAbsence(row.result.full_absence, percent(row.result.normalized_value)) }}
                                                     <!-- Domínio retirado da versão atual (9.6): o que ficou registado vê-se
                                                          à parte, com os pontos, e nunca entra no resultado nem no nível. -->
                                                     <span

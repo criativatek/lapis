@@ -835,6 +835,18 @@ class BuildClassStatistics
     }
 
     /**
+     * O estado de participação da mesma leitura que `primaryValueOf()` mostra.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function primaryAbsenceOf(array $row, string $kind): ?string
+    {
+        return $kind === 'accumulated'
+            ? ($row['period']['accumulated_full_absence'] ?? null)
+            : ($row['period']['full_absence'] ?? null);
+    }
+
+    /**
      * The chosen figure of a student's period row.
      *
      * @param  array<string, mixed>  $row
@@ -1005,6 +1017,8 @@ class BuildClassStatistics
         ));
         $withoutResult = count($withoutExternal) - count($this->valuesOf($withoutExternal, 'weighted_average'));
 
+        $absences = $this->absenceCounts($rows, $primaryKind);
+
         $partial = 0;
 
         foreach ($rows as $row) {
@@ -1045,6 +1059,7 @@ class BuildClassStatistics
             'domain_students_total' => $domainStudentsTotal ?? count($rows),
             'students_with_result' => count($standalone),
             'students_without_result' => $withoutResult,
+            ...$absences,
             'class_average' => $this->mean($standalone),
             'accumulated_average' => $this->mean($accumulated),
             // THE ANSWER, and the other one. Both are already above under their
@@ -1060,6 +1075,65 @@ class BuildClassStatistics
             'most_common_band' => $this->mostCommonBand($rows, $scale),
             'success' => $this->success($rows, $scale),
         ];
+    }
+
+    /**
+     * Quantos faltaram a tudo, dito POR LEITURA. Só há chaves quando há alguém; a média e a
+     * distribuição não mudam.
+     *
+     * - `absent_counted_count`: faltaram na leitura principal e entram nela com o resultado da regra;
+     * - `absent_without_result_count`: faltaram na leitura principal e não têm resultado nela;
+     * - `absent_period_only_*`: com leitura acumulada, faltaram só neste período — contam na
+     *   acumulada com o que já tinham, e no período com 0 % (`counted`) ou não (`without_count`);
+     * - `absent_period_without_result_count`: quantos dos `students_without_result` JÁ ESTÃO numa
+     *   das frases acima (só quando difere de `absent_without_result_count`).
+     *
+     * O relatório da turma diz «ainda sem resultado apurado» de `students_without_result` menos
+     * este último número. Por isso ele conta exatamente os que entraram numa frase de falta E
+     * estão no `students_without_result` (mesmo teste: sem resultado externo e sem
+     * `weighted_average`) — nunca quem faltou sem entrar em frase nenhuma. Ex.: na leitura
+     * acumulada, quem não tem registos no 1.º período e faltou a tudo no 2.º não faltou na
+     * leitura principal nem tem valor nela; não está em frase de falta, fica no «ainda sem
+     * resultado». Assim cada aluno sem resultado está em exatamente uma frase, em qualquer
+     * leitura e com qualquer regra de faltas.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<string, int>
+     */
+    protected function absenceCounts(array $rows, string $primaryKind): array
+    {
+        $counts = ['absent_counted_count' => 0, 'absent_without_result_count' => 0, 'absent_period_only_counted_count' => 0, 'absent_period_only_without_count' => 0];
+        $saidWithoutResult = 0;
+
+        foreach ($rows as $row) {
+            $value = $this->primaryValueOf($row, $primaryKind);
+            $sentence = null;
+
+            if ($this->primaryAbsenceOf($row, $primaryKind) !== null) {
+                $sentence = $value !== null ? 'absent_counted_count' : 'absent_without_result_count';
+            } elseif (($row['period']['full_absence'] ?? null) !== null && $value !== null) {
+                $sentence = ($row['period']['weighted_average'] ?? null) !== null ? 'absent_period_only_counted_count' : 'absent_period_only_without_count';
+            }
+
+            if ($sentence === null) {
+                continue;
+            }
+
+            $counts[$sentence]++;
+
+            // O mesmo teste que `students_without_result` usa em `summary()`.
+            if (($row['period']['external'] ?? null) === null && ($row['period']['weighted_average'] ?? null) === null) {
+                $saidWithoutResult++;
+            }
+        }
+
+        $present = array_filter($counts);
+
+        if ($saidWithoutResult !== $counts['absent_without_result_count']) {
+            $present['absent_period_without_result_count'] = $saidWithoutResult;
+        }
+
+        return $present;
     }
 
     /**
@@ -2108,6 +2182,9 @@ class BuildClassStatistics
                 'primary_average' => ($scopes[$entry['period_id']] ?? 'period') === 'accumulated'
                     ? $entry['accumulated_average']
                     : $entry['weighted_average'],
+                ...FullAbsence::key(($scopes[$entry['period_id']] ?? 'period') === 'accumulated'
+                    ? ($entry['accumulated_full_absence'] ?? null)
+                    : ($entry['full_absence'] ?? null), 'primary_full_absence'),
                 'coverage_warning' => (bool) $entry['coverage_warning'],
                 'evolution' => $entry['evolution'],
                 'domains' => array_map(fn (array $cell): array => [
@@ -2171,6 +2248,10 @@ class BuildClassStatistics
                 // same word the class counts are grouped by, so a card and a
                 // student can never disagree about who crossed.
                 'transition' => $this->transitionOf($row, $before[(int) $row['enrollment_id']] ?? null, $scale),
+                // O estado de participação, à parte de qualquer número (B2). Só quando é verdade.
+                ...FullAbsence::key($period['full_absence'] ?? null),
+                ...FullAbsence::key($period['accumulated_full_absence'] ?? null, 'accumulated_full_absence'),
+                ...FullAbsence::key($this->primaryAbsenceOf($row, $primaryKind), 'primary_full_absence'),
             ];
         }
 
