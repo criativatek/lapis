@@ -6,6 +6,8 @@ Escreve em $GITHUB_OUTPUT:
   mode       full | docs | draft
   code_hash  identidade do código (ver code_hash())
   docs_guard on | off
+  shards      lista JSON das fatias da bateria PHPUnit (ci_shard.py)
+  shard_total quantas são
 
 Regra transversal: em QUALQUER dúvida (erro, git sem histórico, padrão novo),
 o resultado é `mode=full` — a bateria completa. Este script nunca faz falhar a
@@ -36,6 +38,9 @@ import os
 import re
 import subprocess
 import sys
+
+# Em quantas máquinas se reparte a bateria PHPUnit. Com CI_OTIMIZACAO=off: uma.
+SHARD_TOTAL = 4
 
 DOCS_FILE = re.compile(r"docs/[^\n]+\.md")  # usar sempre com fullmatch
 
@@ -303,7 +308,10 @@ def main() -> int:
     else:
         reason = f"evento {event} — bateria completa, salvo equivalência comprovada"
 
+    total = 1 if switched_off else SHARD_TOTAL
     lines = {
+        "shards": "[" + ",".join(str(i) for i in range(1, total + 1)) + "]",
+        "shard_total": str(total),
         "mode": mode,
         "code_hash": digest,
         "docs_guard": "on" if guard_ok else "off",

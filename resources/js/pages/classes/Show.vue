@@ -4,6 +4,8 @@ import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, P
 import { computed, nextTick, onMounted, ref } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
+import ClassRightNow from '@/components/classes/ClassRightNow.vue';
+import type { RightNow } from '@/components/classes/ClassRightNow.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
 import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
@@ -163,6 +165,7 @@ const props = defineProps<{
      * inclui e quem olha pode usar. Apresentação — cada destino volta a perguntar.
      */
     shortcuts?: { key: string; label: string; href: string }[];
+    rightNow?: RightNow | null;
     /**
      * «Enquanto esteve ausente» (E15-5): só com uma substituição temporária a decorrer ou
      * terminada há pouco, e só para quem leciona a turma sem ser observador.
@@ -984,6 +987,13 @@ function deleteResult(student: Student): void {
                 </p>
             </div>
         </div>
+
+        <!-- O trabalho de hoje antes da configuração. Sem alunos, a inscrição
+             é o passo seguinte e este bloco não aparece. -->
+        <ClassRightNow
+            v-if="rightNow && !rosterIsEmpty"
+            :right-now="rightNow"
+        />
 
         <nav
             v-if="shortcuts?.length"

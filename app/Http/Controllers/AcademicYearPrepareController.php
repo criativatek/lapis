@@ -60,9 +60,14 @@ class AcademicYearPrepareController extends Controller
         /** @var User $user */
         $user = $request->user();
 
+        // Ano fechado: cada bloco explica porquê e não oferece candidatos.
+        $profilesRefusal = AcademicYearAcceptsNewClasses::profilesRefusalFor($academicYear);
+        $sequencesRefusal = AcademicYearAcceptsNewClasses::sequencesRefusalFor($academicYear);
+        $classesRefusal = AcademicYearAcceptsNewClasses::refusalFor($academicYear);
+
         $groups = [];
 
-        foreach ($can['profiles'] ? $prepare->candidates($academicYear) : [] as ['profile' => $profile, 'exists' => $exists]) {
+        foreach ($can['profiles'] && $profilesRefusal === null ? $prepare->candidates($academicYear) : [] as ['profile' => $profile, 'exists' => $exists]) {
             $key = $profile->academicYear->ulid;
             $groups[$key] ??= [
                 'year' => ['ulid' => $key, 'label' => $profile->academicYear->label],
@@ -79,7 +84,7 @@ class AcademicYearPrepareController extends Controller
 
         $sequenceGroups = [];
 
-        foreach ($can['sequences'] ? $sequences->candidates($academicYear, $user) : [] as ['sequence' => $sequence, 'exists' => $exists]) {
+        foreach ($can['sequences'] && $sequencesRefusal === null ? $sequences->candidates($academicYear, $user) : [] as ['sequence' => $sequence, 'exists' => $exists]) {
             $key = $sequence->academicYear->ulid;
             $sequenceGroups[$key] ??= [
                 'year' => ['ulid' => $key, 'label' => $sequence->academicYear->label],
@@ -96,8 +101,6 @@ class AcademicYearPrepareController extends Controller
         }
 
         $classGroups = [];
-        // Ano fechado: o bloco das turmas explica porquê e não oferece candidatos.
-        $classesRefusal = AcademicYearAcceptsNewClasses::refusalFor($academicYear);
 
         foreach ($can['classes'] && $classesRefusal === null ? $classes->candidates($academicYear, $user) : [] as ['class' => $class, 'suggested_grade_level' => $suggested, 'exists' => $exists]) {
             $key = $class->academicYear->ulid;
@@ -121,6 +124,8 @@ class AcademicYearPrepareController extends Controller
             'groups' => array_values($groups),
             'sequenceGroups' => array_values($sequenceGroups),
             'classGroups' => array_values($classGroups),
+            'profilesBlocked' => $profilesRefusal,
+            'sequencesBlocked' => $sequencesRefusal,
             'classesBlocked' => $classesRefusal,
         ]);
     }
@@ -161,10 +166,15 @@ class AcademicYearPrepareController extends Controller
         abort_if($sequenceUlids !== [] && ! $can['sequences'], 403);
         abort_if($classRows !== [] && ! $can['classes'], 403);
 
-        // Um ano encerrado ou arquivado não recebe turmas novas, como em «Nova turma».
-        $classesRefusal = AcademicYearAcceptsNewClasses::refusalFor($academicYear);
-        if ($classRows !== [] && $classesRefusal !== null) {
-            throw ValidationException::withMessages(['classes' => $classesRefusal]);
+        // Um ano encerrado ou arquivado não recebe nada novo: a regra das turmas,
+        // como em «Nova turma», vale também para os perfis e as sequências.
+        $refusals = array_filter([
+            'profiles' => $profileUlids === [] ? null : AcademicYearAcceptsNewClasses::profilesRefusalFor($academicYear),
+            'sequences' => $sequenceUlids === [] ? null : AcademicYearAcceptsNewClasses::sequencesRefusalFor($academicYear),
+            'classes' => $classRows === [] ? null : AcademicYearAcceptsNewClasses::refusalFor($academicYear),
+        ]);
+        if ($refusals !== []) {
+            throw ValidationException::withMessages($refusals);
         }
 
         /** @var User $user */

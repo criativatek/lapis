@@ -86,7 +86,7 @@ final class TeacherDayAgenda
                     continue;
                 }
 
-                $items[] = $this->occurrenceItem($context, $class, $occurrence['starts_at'], $occurrence['ends_at']);
+                $items[] = $this->occurrenceItem($context, $class, $occurrence['starts_at'], $occurrence['ends_at'], $occurrence['class_group_id']);
             }
         }
 
@@ -142,6 +142,7 @@ final class TeacherDayAgenda
 
         return [
             'kind' => 'lesson',
+            'class_group_id' => $lesson->class_group_id === null ? null : (int) $lesson->class_group_id,
             'key' => 'lesson-'.$lesson->ulid,
             'starts_at' => $startsAt->toIso8601String(),
             'ends_at' => $endsAt?->toIso8601String(),
@@ -172,10 +173,11 @@ final class TeacherDayAgenda
     /**
      * @return array<string, mixed>
      */
-    private function occurrenceItem(DashboardContext $context, SchoolClass $class, CarbonImmutable $startsAt, CarbonImmutable $endsAt): array
+    private function occurrenceItem(DashboardContext $context, SchoolClass $class, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?int $classGroupId): array
     {
         return [
             'kind' => 'lesson',
+            'class_group_id' => $classGroupId,
             'key' => 'occurrence-'.$class->ulid.'-'.$startsAt->getTimestamp(),
             'starts_at' => $startsAt->toIso8601String(),
             'ends_at' => $endsAt->toIso8601String(),

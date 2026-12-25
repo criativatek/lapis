@@ -9,6 +9,7 @@ use App\Models\AcademicYear;
 use App\Models\LessonSequence;
 use App\Models\LessonSequenceItem;
 use App\Models\User;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Services\Audit\AuditLog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -87,6 +88,11 @@ final class PrepareYearSequences
      */
     public function handle(AcademicYear $target, array $sequenceUlids, User $actor): int
     {
+        // Defesa em profundidade: o controlador já recusa, mas nenhuma sequência se copia para um ano fechado.
+        if (($refusal = AcademicYearAcceptsNewClasses::sequencesRefusalFor($target)) !== null) {
+            throw new PrepareYearConflictException('sequences', $refusal);
+        }
+
         return DB::transaction(function () use ($target, $sequenceUlids, $actor): int {
             $created = 0;
 

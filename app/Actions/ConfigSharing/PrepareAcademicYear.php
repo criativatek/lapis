@@ -7,6 +7,7 @@ namespace App\Actions\ConfigSharing;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\User;
+use App\Rules\AcademicYearAcceptsNewClasses;
 use App\Services\Audit\AuditLog;
 use Illuminate\Support\Facades\DB;
 
@@ -70,6 +71,11 @@ final class PrepareAcademicYear
      */
     public function handle(AcademicYear $target, array $profileUlids, User $actor): int
     {
+        // Defesa em profundidade: o controlador já recusa, mas nenhum perfil novo se prepara num ano fechado.
+        if (($refusal = AcademicYearAcceptsNewClasses::profilesRefusalFor($target)) !== null) {
+            throw new PrepareYearConflictException('profiles', $refusal);
+        }
+
         return DB::transaction(function () use ($target, $profileUlids, $actor): int {
             $created = 0;
 

@@ -7,6 +7,13 @@ use App\Models\Enrollment;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\HomeworkStatus;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionEffectiveness;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -515,5 +522,253 @@ class StudentProgressPrintTest extends TestCase
 
         $this->givePlan('pro');
         $this->visitPrint($enrollment)->assertInertia(fn ($page) => $page->where('document.title', 'Síntese de Acompanhamento do Aluno'));
+    }
+
+    // ------------------------------------- «Disponível para relatórios»
+
+    /**
+     * One measure of each reach — individual, group and whole class — each with
+     * everything that could give it away: a name, a frequency, an indicator, a
+     * review date already past and a favourable follow-up.
+     */
+    private function measuresOfEveryReach(Enrollment $enrollment, Enrollment $colleague, bool $available, string $marker): void
+    {
+        $this->asTenant(function () use ($enrollment, $colleague, $available, $marker): void {
+            $reaches = [
+                'INDIVIDUAL' => [InterventionTargetType::Student, [$enrollment->id]],
+                'GRUPO' => [InterventionTargetType::Group, [$enrollment->id, $colleague->id]],
+                'TURMA' => [InterventionTargetType::SchoolClass, []],
+            ];
+
+            foreach ($reaches as $reach => [$target, $participants]) {
+                $measure = new Intervention;
+                $measure->forceFill([
+                    'class_id' => $enrollment->class_id,
+                    'enrollment_id' => $target === InterventionTargetType::Student ? $enrollment->id : null,
+                    'target_type' => $target,
+                    'intervention_type' => InterventionType::LearningReinforcement,
+                    'domain_relation' => InterventionDomainRelation::None,
+                    'title' => "{$marker}-{$reach}",
+                    'description_source' => InterventionDescriptionSource::Manual,
+                    'status' => InterventionStatus::InProgress,
+                    'started_on' => '2026-01-15',
+                    'review_on' => '2026-02-15',
+                    'frequency' => "{$marker}-FREQUENCIA-{$reach}",
+                    'tracking_indicator' => "{$marker}-INDICADOR-{$reach}",
+                    'available_for_reports' => $available,
+                    'include_in_report' => $available,
+                    'created_by' => $this->teacher->id,
+                ])->save();
+                $measure->participants()->sync($participants);
+                $measure->reviews()->create([
+                    'reviewed_on' => '2026-02-01',
+                    'effectiveness' => InterventionEffectiveness::Effective,
+                    'reviewed_by' => $this->teacher->id,
+                ]);
+            }
+        });
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function printedProps(Enrollment $enrollment): array
+    {
+        return json_decode($this->propsJson($this->visitPrint($enrollment)->assertOk()), true);
+    }
+
+    /**
+     * NOT ONLY THE NAMES: the whole document has to be the one the student would
+     * get with no such measure at all — section list, totals, alerts, strengths,
+     * analytical reading and narrative included.
+     */
+    #[Test]
+    public function measures_not_available_for_reports_leave_no_trace_on_the_printed_document(): void
+    {
+        foreach (['base', 'pro'] as $plan) {
+            $this->givePlan($plan);
+            $enrollment = $this->enrollment($plan === 'base' ? 1 : 3);
+            $before = $this->printedProps($enrollment);
+
+            $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+            $after = $this->printedProps($enrollment);
+
+            $this->assertStringNotContainsString('EXCLUIDA', json_encode($after));
+
+            foreach (['document', 'interventions', 'factualAlerts', 'strengths', 'narrative', 'pro'] as $key) {
+                // A única diferença admitida: a dimensão «Acompanhamento» sai, em vez de
+                // afirmar que não existem intervenções.
+                $this->assertSame(
+                    $this->withoutTracking($before[$key] ?? null),
+                    $this->withoutTracking($after[$key] ?? null),
+                    "{$plan}: «{$key}» denuncia a medida excluída",
+                );
+            }
+
+            $this->asTenant(fn () => Intervention::query()->where('class_id', $enrollment->class_id)->get()->each->delete());
+        }
+    }
+
+    private function withoutTracking(mixed $value): mixed
+    {
+        if (isset($value['estado360'])) {
+            $value['estado360']['dimensions'] = array_values(array_filter(
+                $value['estado360']['dimensions'],
+                fn (array $dimension): bool => $dimension['key'] !== 'acompanhamento',
+            ));
+        }
+
+        return $value;
+    }
+
+    #[Test]
+    public function the_document_never_states_there_are_no_interventions_when_all_are_excluded(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $tracking = fn (): ?array => collect($this->printedProps($enrollment)['pro']['estado360']['dimensions'])
+            ->firstWhere('key', 'acompanhamento');
+
+        // Sem medida nenhuma, o texto de sempre continua verdadeiro.
+        $this->assertSame([], $this->printedProps($enrollment)['interventions']['rows']);
+        $this->assertSame('sem_intervencao', $tracking()['state'] ?? null);
+
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+
+        $this->assertNull($tracking());
+        $this->assertStringNotContainsString('Não existem intervenções', $this->propsJson($this->visitPrint($enrollment)));
+    }
+
+    #[Test]
+    public function measures_available_for_reports_are_printed_and_counted_on_their_own(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $colleague = $this->enrollment(2);
+        $before = $this->printedProps($enrollment)['interventions'];
+
+        $this->measuresOfEveryReach($enrollment, $colleague, true, 'INCLUIDA');
+        $this->measuresOfEveryReach($enrollment, $colleague, false, 'EXCLUIDA');
+
+        $props = $this->printedProps($enrollment);
+        $titles = array_column($props['interventions']['rows'], 'title');
+
+        foreach (['INDIVIDUAL', 'GRUPO', 'TURMA'] as $reach) {
+            $this->assertContains("INCLUIDA-{$reach}", $titles);
+        }
+
+        $this->assertSame($before['total'] + 3, $props['interventions']['total']);
+        $this->assertSame($before['needing_review'] + 3, $props['interventions']['needing_review']);
+        $this->assertContains('strategies', array_column($props['document']['sections'], 'key'));
+        $this->assertStringNotContainsString('EXCLUIDA', json_encode($props));
+    }
+
+    /** The screen is the teacher's working view: it keeps showing everything. */
+    #[Test]
+    public function the_panel_still_shows_measures_not_available_for_reports(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), true, 'INCLUIDA');
+        $this->measuresOfEveryReach($enrollment, $this->enrollment(2), false, 'EXCLUIDA');
+
+        $titles = array_column(
+            json_decode($this->propsJson($this->visitPanel($enrollment)->assertOk()), true)['interventions']['rows'],
+            'title',
+        );
+
+        foreach (['INDIVIDUAL', 'GRUPO', 'TURMA'] as $reach) {
+            $this->assertContains("INCLUIDA-{$reach}", $titles);
+            $this->assertContains("EXCLUIDA-{$reach}", $titles);
+        }
+    }
+
+    // --------------------------------------- atividades fora dos relatórios
+
+    private function activity(Enrollment $enrollment, ?bool $include, string $description, ?int $domainId = null): void
+    {
+        $this->record($enrollment, EvidenceKind::Activity, '2026-02-10', [
+            'activity_include_in_report' => $include,
+            'description' => $description,
+            'domain_id' => $domainId,
+        ]);
+    }
+
+    /** Como nas medidas: a ficha tem de ser a que sairia se o registo não existisse. */
+    #[Test]
+    public function an_activity_excluded_from_reports_leaves_no_trace_on_the_printed_document(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $domains = array_column($this->printedProps($enrollment)['domains']['rows'], 'domain_id');
+        $this->assertGreaterThan(1, count($domains));
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-09', ['domain_id' => $domains[0]]);
+        $before = $this->printedProps($enrollment);
+
+        $this->activity($enrollment, false, 'ATIVIDADE-EXCLUIDA', $domains[1]);
+        $after = $this->printedProps($enrollment);
+
+        $this->assertStringNotContainsString('ATIVIDADE-EXCLUIDA', json_encode($after));
+
+        // Alertas e leitura analítica mudam só no que o teste seguinte fixa: o domínio da
+        // atividade excluída deixa de ser dado como «sem registo».
+        foreach (['records', 'strengths', 'narrative'] as $key) {
+            $this->assertSame($before[$key] ?? null, $after[$key] ?? null, "«{$key}» denuncia a atividade excluída");
+        }
+    }
+
+    #[Test]
+    public function the_document_never_says_a_domain_has_no_record_when_its_record_is_excluded(): void
+    {
+        $this->givePlan('pro');
+        $enrollment = $this->enrollment(1);
+        $domains = $this->printedProps($enrollment)['domains']['rows'];
+        $this->assertGreaterThan(1, count($domains));
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-09', ['domain_id' => $domains[0]['domain_id']]);
+        $sentence = fn (): string => (string) (collect($this->printedProps($enrollment)['factualAlerts'])
+            ->firstWhere('key', 'domains_without_evidence')['sentence'] ?? '');
+
+        $this->assertStringContainsString($domains[1]['name'], $sentence());
+
+        $this->activity($enrollment, false, 'ATIVIDADE-EXCLUIDA', $domains[1]['domain_id']);
+
+        $this->assertStringNotContainsString($domains[1]['name'], $sentence());
+
+        foreach (array_slice($domains, 2) as $domain) {
+            $this->assertStringContainsString($domain['name'], $sentence());
+        }
+    }
+
+    #[Test]
+    public function activities_without_an_explicit_exclusion_are_printed_and_the_panel_shows_all(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $before = $this->printedProps($enrollment)['records']['total'];
+
+        $this->activity($enrollment, true, 'ATIVIDADE-SIM');
+        $this->activity($enrollment, null, 'ATIVIDADE-SEM-ESCOLHA');
+        $this->activity($enrollment, false, 'ATIVIDADE-NAO');
+        // Só uma atividade se exclui: nos outros tipos o campo não significa nada.
+        $this->record($enrollment, EvidenceKind::Note, '2026-02-10', [
+            'activity_include_in_report' => false,
+            'description' => 'NOTA-COM-FALSE',
+        ]);
+
+        $records = $this->printedProps($enrollment)['records'];
+        $printed = array_column($records['rows'], 'description');
+
+        $this->assertContains('ATIVIDADE-SIM', $printed);
+        $this->assertContains('ATIVIDADE-SEM-ESCOLHA', $printed);
+        $this->assertContains('NOTA-COM-FALSE', $printed);
+        $this->assertNotContains('ATIVIDADE-NAO', $printed);
+        $this->assertSame($before + 3, $records['total']);
+
+        $panel = array_column(
+            json_decode($this->propsJson($this->visitPanel($enrollment)->assertOk()), true)['records']['rows'],
+            'description',
+        );
+
+        foreach (['ATIVIDADE-SIM', 'ATIVIDADE-SEM-ESCOLHA', 'ATIVIDADE-NAO'] as $description) {
+            $this->assertContains($description, $panel);
+        }
     }
 }
