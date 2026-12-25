@@ -676,8 +676,16 @@ erDiagram
 
 1. A unidade interna é a percentagem do máximo. Tudo é normalizado à entrada e
    convertido para a escala só no fim.
-2. **Há um único ponto de arredondamento**, na proposta, com o modo e as casas
-   da versão do perfil. Entre a pontuação e a proposta nada é arredondado.
+2. **Há um único ponto de arredondamento pedagógico**, na proposta, com o modo e
+   as casas da versão do perfil. Entre a pontuação e a proposta, a única
+   operação de precisão é a do valor canónico (a percentagem de cada domínio e a
+   global), guardado com seis casas: desde a D-3 (DEC-RESP-20261225-L) arredonda
+   a meio para cima a seis casas, em vez de truncar
+   (`CalculationEngine::canonical()`). Um valor exato com até seis casas sai
+   exato — 69,5 % deixou de chegar à proposta como 69,499999 — e os restantes
+   só mudam na sexta casa. O que já foi confirmado ou consolidado não é
+   recalculado: as propostas confirmadas, os snapshots e as pautas guardadas
+   mantêm o valor com que foram feitos.
 3. Nunca vírgula flutuante, em colunas ou em variáveis.
 4. Denominador zero é um estado («sem elementos»), nunca um zero.
 5. Quando a versão do perfil não define o tratamento das ausências, o código

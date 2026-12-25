@@ -5,7 +5,7 @@ namespace App\Domain\Assessment;
 /**
  * The engine's result for one domain. normalizedValue is null when the domain had
  * no eligible elements — "sem elementos", never zero (§9 rule 5). Values are
- * percent-of-max strings, truncated to 6 decimals.
+ * percent-of-max strings, rounded half up to 6 decimals (CalculationEngine::canonical()).
  */
 final readonly class DomainOutcome
 {
