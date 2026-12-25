@@ -55,6 +55,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import { deferWhileProjecting } from '@/lib/projection';
 
 /**
@@ -83,6 +84,10 @@ function notify(message: string): void {
     }
 }
 
+// Os textos vêm nas props: o que o navegador repõe («Atrás», separador reaberto)
+// não se mostra; a página volta a pedir-se ao servidor.
+const stale = useServerCopyOnly();
+
 const store = createClassroomStore(props.storage_scope, {
     account: props.account ?? null,
     context: props.context,
@@ -101,6 +106,13 @@ const restorableWithoutText = ref(false);
 
 function retrySync(): void {
     void store.retrySync();
+}
+
+// Com alterações ainda por gravar, o navegador pergunta antes de fechar a página.
+function warnIfUnsaved(event: BeforeUnloadEvent): void {
+    if (store.pendingSync > 0) {
+        event.preventDefault();
+    }
 }
 
 onMounted(() => {
@@ -127,11 +139,13 @@ onMounted(() => {
     mounted.value = true;
     document.addEventListener('keydown', onHubKeydown);
     window.addEventListener('online', retrySync);
+    window.addEventListener('beforeunload', warnIfUnsaved);
 });
 
 onBeforeUnmount(() => {
     document.removeEventListener('keydown', onHubKeydown);
     window.removeEventListener('online', retrySync);
+    window.removeEventListener('beforeunload', warnIfUnsaved);
 });
 
 function discardRestorable(): void {
@@ -434,7 +448,10 @@ function previewAmbient(ambient: string): void {
 <template>
     <Head title="Sala de Aula" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-6">
+    <div
+        v-if="!stale"
+        class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-6"
+    >
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
                 <h1 class="text-2xl font-semibold tracking-tight">
@@ -1110,7 +1127,7 @@ function previewAmbient(ambient: string): void {
         </DialogScrollContent>
     </Dialog>
 
-    <Teleport v-if="mounted && state.run" to="body">
+    <Teleport v-if="mounted && !stale && state.run" to="body">
         <ClassroomStage :store="store" :context="context" @exit="exitStage" />
     </Teleport>
 </template>

@@ -3,6 +3,7 @@
 use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnsureAccountIsOperational;
 use App\Http\Middleware\EnsureClassroomEnabled;
+use App\Http\Middleware\EnsureClassroomScope;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSchoolAcademicYear;
 use App\Http\Middleware\EnsureSchoolClass;
@@ -63,6 +64,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'usage' => RecordUsage::class,
             'personal-collaboration' => RequirePersonalCollaboration::class,
             'classroom' => EnsureClassroomEnabled::class,
+            'classroom-scope' => EnsureClassroomScope::class,
         ]);
 
         // Resolve the tenant BEFORE route-model binding runs. Otherwise

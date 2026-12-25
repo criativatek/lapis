@@ -5,7 +5,7 @@ import type {
     ClassroomItemPayload,
     ClassroomTransport,
 } from './account';
-import { createSyncQueue, emptyAccount, httpTransport } from './account';
+import { createHttpTransport, createSyncQueue, emptyAccount } from './account';
 import type { ClassroomContext } from './activities';
 import type { AmbientId } from './ambients';
 import { isAmbientId } from './ambients';
@@ -557,7 +557,7 @@ export function createClassroomStore(
     options: ClassroomStoreOptions = {},
 ) {
     const account = options.account ?? emptyAccount();
-    const transport = options.transport ?? httpTransport;
+    const transport = options.transport ?? createHttpTransport(scope);
     const context = options.context ?? null;
     const state = reactive<ClassroomState>(stateFromAccount(account));
     const queue = createSyncQueue(options.notify ?? (() => undefined));
@@ -704,7 +704,11 @@ export function createClassroomStore(
                 return 'done';
             }
 
-            if (result.status === 409 && isRecord(result.data)) {
+            if (
+                result.status === 409 &&
+                isRecord(result.data) &&
+                'revision' in result.data
+            ) {
                 // Outra janela ou outro computador gravou primeiro: fica o do servidor.
                 const data = result.data as {
                     preferences?: unknown;
@@ -1153,7 +1157,11 @@ export function createClassroomStore(
             state.leitura = parseReading({ ...state.leitura, ...patch });
             syncReading();
         },
-        saveActivity(activity: MyActivity): void {
+        saveActivity(input: MyActivity): void {
+            // O formulário pode ainda ter o id provisório (editado antes de o
+            // servidor responder): é a mesma atividade.
+            const activity = { ...input, id: resolve(input.id) };
+            const before = state.minhas.map((item) => item.id);
             const index = state.minhas.findIndex(
                 (item) => item.id === activity.id,
             );
@@ -1167,11 +1175,17 @@ export function createClassroomStore(
 
             state.minhas = parseMyActivities(next);
 
-            if (state.minhas.some((item) => item.id === activity.id)) {
-                syncItem(activity.id, activityPayload(activity.id));
-            }
+            // A posição de cada atividade também se grava: a primeira é a
+            // «atividade minha» inicial e tem de ser a mesma depois de recarregar.
+            state.minhas.forEach((item, position) => {
+                if (item.id === activity.id || before[position] !== item.id) {
+                    syncItem(item.id, activityPayload(item.id));
+                }
+            });
         },
-        removeActivity(id: string): void {
+        removeActivity(input: string): void {
+            const id = resolve(input);
+
             state.minhas = state.minhas.filter((item) => item.id !== id);
             deleteItem(id);
         },

@@ -580,6 +580,120 @@ describe('opção C — o que vai para a conta', () => {
     });
 });
 
+describe('opção C — revisão independente (correções)', () => {
+    it('editar com o id provisório (antes de o servidor responder) não duplica nem perde a edição', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'A',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        // O formulário ficou com o id provisório.
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'A editada',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+
+        expect(store.state.minhas).toHaveLength(1);
+        expect(server.items.size).toBe(1);
+        expect([...server.items.values()][0].title).toBe('A editada');
+
+        store.removeActivity('Atemp');
+        await store.settled();
+        expect(server.items.size).toBe(0);
+    });
+
+    it('a nova atividade fica primeiro também depois de recarregar (posições gravadas)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        store.saveActivity({
+            id: 'A2',
+            nome: 'Debate',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+
+        const reloaded = stateFromAccount({
+            ...server.account(),
+            items: [...server.items.values()].sort(
+                (a, b) => a.position - b.position,
+            ),
+        });
+
+        expect(reloaded.minhas.map((item) => item.nome)).toEqual([
+            'Debate',
+            'Pares',
+        ]);
+    });
+
+    it('um erro do servidor (503) volta a tentar-se sozinho, sem esperar pelo evento «online»', async () => {
+        vi.useFakeTimers();
+
+        let fail = true;
+        const calls: number[] = [];
+        const notify = vi.fn();
+        const queue = createSyncQueue(notify, [1_000]);
+
+        void queue.push(async () => {
+            calls.push(Date.now());
+
+            return fail ? queue.failure(503) : 'done';
+        });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(queue.pending).toBe(1);
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.unavailable);
+
+        fail = false;
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(queue.pending).toBe(0);
+        expect(calls).toHaveLength(2);
+        vi.useRealTimers();
+    });
+
+    it('uma recusa por a sessão ter mudado (409 sem revisão) não apaga as preferências locais', async () => {
+        const notify = vi.fn();
+        const transport: ClassroomTransport = {
+            ...fakeServer().transport,
+            saveSettings: async () => ({
+                ok: false,
+                status: 409,
+                data: { message: 'A sessão mudou.' },
+            }),
+        };
+        const store = createClassroomStore('scope-a', { transport, notify });
+
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+
+        expect(store.state.prefs.ambiente).toBe('noite');
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.changed);
+    });
+});
+
 describe('opção C — a atividade em curso: referência sem texto no separador', () => {
     const start = Date.UTC(2026, 11, 23, 9, 0, 0);
     const context = {

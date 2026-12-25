@@ -308,10 +308,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // organização (opção C): pedidos JSON com fetch, no grupo `web` (CSRF).
     Route::middleware('classroom')->group(function () {
         Route::get('sala-de-aula', [ClassroomController::class, 'index'])->name('classroom.index');
-        Route::put('sala-de-aula/preferencias', [ClassroomSettingsController::class, 'update'])->name('classroom.settings.update');
-        Route::post('sala-de-aula/itens', [ClassroomItemController::class, 'store'])->name('classroom.items.store');
-        Route::put('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'update'])->name('classroom.items.update');
-        Route::delete('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'destroy'])->name('classroom.items.destroy');
+        Route::middleware('classroom-scope')->group(function () {
+            Route::put('sala-de-aula/preferencias', [ClassroomSettingsController::class, 'update'])->name('classroom.settings.update');
+            Route::post('sala-de-aula/itens', [ClassroomItemController::class, 'store'])->name('classroom.items.store');
+            Route::put('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'update'])->name('classroom.items.update');
+            Route::delete('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'destroy'])->name('classroom.items.destroy');
+        });
     });
 
     // The "Primeiros passos" card's own state (A1a, Onboarding & Help) — see

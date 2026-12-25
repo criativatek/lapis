@@ -12,7 +12,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * A Sala de Aula (Fase 1, experimental): o ecrã que o professor projeta na aula —
@@ -57,14 +57,36 @@ class ClassroomController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User, 403);
 
-        return Inertia::render('classroom/Index', [
+        // Os textos do professor (atividades, frases) e o sumário da aula vão nas props: no
+        // histórico do navegador ficam cifrados, e o logout (clearHistory) torna-os ilegíveis
+        // para quem carregar «Atrás» a seguir, no mesmo computador.
+        Inertia::encryptHistory();
+
+        $page = Inertia::render('classroom/Index', [
             'context' => $this->context($request->query('aula')),
             // HMAC com a chave da aplicação e não um hash simples: o id e o ulid da organização
             // não são segredos, e sem a chave ninguém reconstrói o âmbito a partir deles (nem
             // reconhece, num navegador partilhado, de quem é cada chave guardada).
-            'storage_scope' => substr(hash_hmac('sha256', $user->getKey().'|'.$organization->get()->ulid, (string) config('app.key')), 0, 20),
+            'storage_scope' => self::storageScope($user, $organization),
             'account' => $this->account($user),
         ]);
+
+        // Sem cópia em cache nem na cache de retrocesso do navegador: «Atrás» depois de
+        // terminar a sessão volta a pedir a página ao servidor (que pede o login).
+        $response = $page->toResponse($request);
+        $response->headers->set('Cache-Control', 'private, no-store, max-age=0');
+
+        return $response;
+    }
+
+    /**
+     * O âmbito opaco desta pessoa nesta organização. As gravações enviam-no no cabeçalho
+     * `X-Classroom-Scope`: um separador antigo com uma alteração por gravar não escreve na
+     * conta de outra pessoa que entretanto entrou no mesmo navegador.
+     */
+    public static function storageScope(User $user, CurrentOrganization $organization): string
+    {
+        return substr(hash_hmac('sha256', $user->getKey().'|'.$organization->get()->ulid, (string) config('app.key')), 0, 20);
     }
 
     /**

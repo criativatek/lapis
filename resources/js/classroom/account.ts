@@ -70,6 +70,7 @@ function xsrfToken(): string {
 }
 
 async function send<T>(
+    scope: string,
     method: 'POST' | 'PUT' | 'DELETE',
     url: string,
     body?: unknown,
@@ -83,13 +84,29 @@ async function send<T>(
                 'Content-Type': 'application/json',
                 'X-Requested-With': 'XMLHttpRequest',
                 'X-XSRF-TOKEN': xsrfToken(),
+                // O servidor recusa (409) se outra pessoa entretanto entrou neste navegador.
+                'X-Classroom-Scope': scope,
             },
             body: body === undefined ? undefined : JSON.stringify(body),
         });
+
+        // Redirecionado para uma página (sessão terminada, conta desligada): não gravou.
+        if (response.redirected) {
+            return { ok: false, status: 401, data: null };
+        }
+
         const data =
             response.status === 204
                 ? null
-                : await response.json().catch(() => null);
+                : await response.json().catch(() => undefined);
+
+        if (data === undefined) {
+            return {
+                ok: false,
+                status: response.ok ? 401 : response.status,
+                data: null,
+            };
+        }
 
         return response.ok
             ? { ok: true, data: data as T }
@@ -100,20 +117,39 @@ async function send<T>(
     }
 }
 
-export const httpTransport: ClassroomTransport = {
-    saveSettings: (preferences, revision) =>
-        send('PUT', '/sala-de-aula/preferencias', { preferences, revision }),
-    createItem: (payload) => send('POST', '/sala-de-aula/itens', payload),
-    updateItem: (ulid, payload) =>
-        send('PUT', `/sala-de-aula/itens/${encodeURIComponent(ulid)}`, payload),
-    deleteItem: (ulid) =>
-        send('DELETE', `/sala-de-aula/itens/${encodeURIComponent(ulid)}`),
-};
+export function createHttpTransport(scope: string): ClassroomTransport {
+    return {
+        saveSettings: (preferences, revision) =>
+            send(scope, 'PUT', '/sala-de-aula/preferencias', {
+                preferences,
+                revision,
+            }),
+        createItem: (payload) =>
+            send(scope, 'POST', '/sala-de-aula/itens', payload),
+        updateItem: (ulid, payload) =>
+            send(
+                scope,
+                'PUT',
+                `/sala-de-aula/itens/${encodeURIComponent(ulid)}`,
+                payload,
+            ),
+        deleteItem: (ulid) =>
+            send(
+                scope,
+                'DELETE',
+                `/sala-de-aula/itens/${encodeURIComponent(ulid)}`,
+            ),
+    };
+}
 
 /** Mensagens ao professor (pt-PT, sem «tu» nem «você»). */
 export const SYNC_MESSAGES = {
     offline:
         'Sem ligação: a alteração à Sala de Aula fica por guardar. Volta a tentar-se quando houver ligação.',
+    unavailable:
+        'Não foi possível guardar a alteração à Sala de Aula. Volta a tentar-se daqui a pouco; não feche a página entretanto.',
+    changed:
+        'A sessão mudou desde que a página foi aberta: a alteração à Sala de Aula não foi guardada.',
     expired:
         'A sessão terminou: a alteração à Sala de Aula não foi guardada. Depois de voltar a entrar, é preciso repeti-la.',
     refused: 'A alteração à Sala de Aula não foi aceite e não ficou guardada.',
@@ -121,16 +157,47 @@ export const SYNC_MESSAGES = {
 
 /**
  * Uma fila de pedidos, um de cada vez. Se um pedido falha por falta de ligação
- * (ou erro do servidor), fica à cabeça e volta a tentar-se com `retry()` (a
- * página chama-o quando a ligação volta). Uma sessão expirada (401/419) ou uma
+ * (ou erro do servidor), fica à cabeça e volta a tentar-se sozinho, com intervalos
+ * crescentes (5 s até 60 s), a cada alteração nova e com `retry()` (a página
+ * chama-o quando a ligação volta). Uma sessão expirada (401/419) ou uma
  * recusa (403/422) não se repetem: o pedido sai da fila e avisa-se. O texto nunca
  * fica guardado no navegador à espera — fica só na memória desta página.
  */
-export function createSyncQueue(notify: (message: string) => void) {
+export function createSyncQueue(
+    notify: (message: string) => void,
+    delays: readonly number[] = [5_000, 15_000, 30_000, 60_000],
+) {
     type Job = () => Promise<'done' | 'retry' | 'drop'>;
     const jobs: Job[] = [];
     let current: Promise<void> | null = null;
     let blocked = false;
+    let attempts = 0;
+    let notified = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
+    function scheduleRetry(): void {
+        if (timer || delays.length === 0) {
+            return;
+        }
+
+        const delay = delays[Math.min(attempts, delays.length - 1)];
+
+        attempts += 1;
+        timer = setTimeout(() => {
+            timer = null;
+            blocked = false;
+            void drain();
+        }, delay);
+    }
+
+    function unblock(): void {
+        blocked = false;
+
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+        }
+    }
 
     async function run(): Promise<void> {
         while (jobs.length > 0 && !blocked) {
@@ -144,9 +211,12 @@ export function createSyncQueue(notify: (message: string) => void) {
 
             if (outcome === 'retry') {
                 blocked = true;
+                scheduleRetry();
                 break;
             }
 
+            attempts = 0;
+            notified = false;
             jobs.shift();
         }
     }
@@ -168,11 +238,13 @@ export function createSyncQueue(notify: (message: string) => void) {
     return {
         push(job: Job): Promise<void> {
             jobs.push(job);
+            // Uma alteração nova é também uma nova tentativa para o que esperava.
+            unblock();
 
             return drain();
         },
         retry(): Promise<void> {
-            blocked = false;
+            unblock();
 
             return drain();
         },
@@ -186,8 +258,13 @@ export function createSyncQueue(notify: (message: string) => void) {
         /** Classifica uma falha e avisa uma vez. */
         failure(status: number): 'retry' | 'drop' {
             if (status === 0 || status >= 500) {
-                if (!blocked) {
-                    notify(SYNC_MESSAGES.offline);
+                if (!notified) {
+                    notified = true;
+                    notify(
+                        status === 0
+                            ? SYNC_MESSAGES.offline
+                            : SYNC_MESSAGES.unavailable,
+                    );
                 }
 
                 return 'retry';
@@ -196,7 +273,9 @@ export function createSyncQueue(notify: (message: string) => void) {
             notify(
                 status === 401 || status === 419
                     ? SYNC_MESSAGES.expired
-                    : SYNC_MESSAGES.refused,
+                    : status === 409
+                      ? SYNC_MESSAGES.changed
+                      : SYNC_MESSAGES.refused,
             );
 
             return 'drop';

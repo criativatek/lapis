@@ -616,4 +616,37 @@ class ClassroomAccountStorageTest extends TestCase
         $this->assertSame(1, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
         $this->assertNotSame('Pelo suporte', $item->fresh()?->title);
     }
+
+    // ------------------------------------------------------------ o âmbito da página
+
+    #[Test]
+    public function a_write_from_a_page_opened_by_someone_else_is_refused(): void
+    {
+        $this->enable();
+        // A página foi aberta por outra pessoa neste navegador: o cabeçalho traz o âmbito dela.
+        $stranger = User::factory()->create();
+        $theirs = substr(hash_hmac('sha256', $stranger->getKey().'|'.$stranger->personalOrganization()->ulid, (string) config('app.key')), 0, 20);
+
+        $this->asTeacher()->withHeader('X-Classroom-Scope', $theirs)
+            ->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'Frase de outra pessoa'])
+            ->assertStatus(409);
+        $this->assertSame(0, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
+
+        // A da própria pessoa passa.
+        $mine = $this->asTeacher()->get('/sala-de-aula')->assertOk()->viewData('page')['props']['storage_scope'];
+        $this->asTeacher()->withHeader('X-Classroom-Scope', $mine)
+            ->postJson('/sala-de-aula/itens', ['kind' => 'phrase', 'title' => 'leitura', 'body' => 'A minha frase'])
+            ->assertCreated();
+    }
+
+    #[Test]
+    public function the_page_asks_for_its_history_entry_to_be_encrypted(): void
+    {
+        $this->enable();
+
+        $response = $this->asTeacher()->get('/sala-de-aula')->assertOk();
+
+        $this->assertTrue($response->viewData('page')['encryptHistory']);
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+    }
 }
