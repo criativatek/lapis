@@ -1,62 +1,182 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { createSession } from './engine';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+    ClassroomAccount,
+    ClassroomAccountItem,
+    ClassroomItemPayload,
+    ClassroomTransport,
+} from './account';
+import { createSyncQueue, SYNC_MESSAGES } from './account';
 import {
+    messageConfig,
+    myActivityConfig,
+    onceActivityConfig,
+    quickTimerConfig,
+    readingConfig,
+    summaryConfig,
+} from './activities';
+import { createSession } from './engine';
+import type { StageConfig } from './engine';
+import {
+    accountPreferencesOf,
     createClassroomStore,
     defaultPreferences,
     defaultState,
-    loadState,
+    DEVICE_STORAGE_KEY,
+    forgetClassroomBrowserData,
+    forgetThisDevice,
+    LEGACY_STORAGE_PREFIX,
     parsePreferences,
-    saveState,
-    storageKey,
+    runStorageKey,
+    stateFromAccount,
 } from './preferences';
+
+/** Um servidor de mentira, com o mesmo contrato do ClassroomItemController. */
+function fakeServer(initial: Partial<ClassroomAccount> = {}) {
+    const items = new Map<string, ClassroomAccountItem>(
+        (initial.items ?? []).map((item) => [item.ulid, { ...item }]),
+    );
+    const settings = {
+        preferences: initial.preferences ?? null,
+        revision: initial.revision ?? 0,
+    };
+    let next = 1;
+    const calls: string[] = [];
+    let offline = false;
+    let status: number | null = null;
+
+    const transport: ClassroomTransport = {
+        async saveSettings(preferences, revision) {
+            calls.push('settings');
+
+            if (offline) {
+                return { ok: false, status: 0, data: null };
+            }
+
+            if (status) {
+                return { ok: false, status, data: null };
+            }
+
+            if (revision !== settings.revision) {
+                return {
+                    ok: false,
+                    status: 409,
+                    data: { message: 'Alteradas noutra janela.', ...settings },
+                };
+            }
+
+            settings.preferences = preferences;
+            settings.revision += 1;
+
+            return {
+                ok: true,
+                data: { revision: settings.revision, preferences },
+            };
+        },
+        async createItem(payload: ClassroomItemPayload) {
+            calls.push(`create:${payload.kind}`);
+
+            if (offline) {
+                return { ok: false, status: 0, data: null };
+            }
+
+            const existing = [...items.values()].find(
+                (item) =>
+                    item.kind === payload.kind &&
+                    (payload.kind === 'reading' || payload.kind === 'closing'),
+            );
+
+            if (existing) {
+                return {
+                    ok: false,
+                    status: 409,
+                    data: { message: 'Já existe.', item: existing },
+                };
+            }
+
+            const item = {
+                ...payload,
+                ulid: `01SERVER${String(next++).padStart(4, '0')}`,
+                revision: 1,
+            };
+
+            items.set(item.ulid, item);
+
+            return { ok: true, data: { item } };
+        },
+        async updateItem(ulid, payload) {
+            calls.push(`update:${payload.kind}`);
+
+            const current = items.get(ulid);
+
+            if (!current) {
+                return { ok: false, status: 404, data: null };
+            }
+
+            if (current.revision !== payload.revision) {
+                return {
+                    ok: false,
+                    status: 409,
+                    data: { message: 'Alterado noutra janela.', item: current },
+                };
+            }
+
+            const rest: Partial<typeof payload> = { ...payload };
+
+            delete rest.revision;
+            const item = {
+                ...current,
+                ...rest,
+                revision: current.revision + 1,
+            };
+
+            items.set(ulid, item);
+
+            return { ok: true, data: { item } };
+        },
+        async deleteItem(ulid) {
+            calls.push('delete');
+            items.delete(ulid);
+
+            return { ok: true, data: null };
+        },
+    };
+
+    return {
+        transport,
+        items,
+        settings,
+        calls,
+        goOffline: (value = true) => (offline = value),
+        failWith: (code: number | null) => (status = code),
+        account: (): ClassroomAccount => ({
+            preferences: settings.preferences,
+            revision: settings.revision,
+            items: [...items.values()],
+        }),
+    };
+}
+
+/** Todo o texto que ficou no navegador, de todas as chaves. */
+function everythingInTheBrowser(): string {
+    const dump: string[] = [];
+
+    for (const storage of [localStorage, sessionStorage]) {
+        for (let index = 0; index < storage.length; index++) {
+            const key = storage.key(index)!;
+
+            dump.push(key, storage.getItem(key) ?? '');
+        }
+    }
+
+    return dump.join('\n');
+}
 
 beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
 });
 
-describe('classroom preferences', () => {
-    it('stores under a key per scope', () => {
-        expect(storageKey('abc123')).toBe('lapispro.classroom.v1:abc123');
-
-        const state = defaultState();
-
-        state.prefs.ambiente = 'marcador';
-        saveState('abc123', state);
-
-        expect(localStorage.getItem('lapispro.classroom.v1:abc123')).toContain(
-            '"marcador"',
-        );
-        expect(loadState('abc123').prefs.ambiente).toBe('marcador');
-    });
-
-    it('different scopes (teachers sharing a school PC) do not see each other', () => {
-        const teacherA = createClassroomStore('scope-a');
-        const teacherB = createClassroomStore('scope-b');
-
-        teacherA.load();
-        teacherB.load();
-        teacherA.updatePrefs({ ambiente: 'imaginacao', som: 'gotas' });
-        teacherA.saveActivity({
-            id: 'x',
-            nome: 'Trabalho de pares',
-            dur: 10,
-            instr: '',
-            amb: 'pref',
-        });
-
-        const reloadedB = createClassroomStore('scope-b');
-
-        reloadedB.load();
-        expect(reloadedB.state.prefs.ambiente).toBe('minimal');
-        expect(reloadedB.state.minhas).toEqual([]);
-
-        const reloadedA = createClassroomStore('scope-a');
-
-        reloadedA.load();
-        expect(reloadedA.state.prefs.ambiente).toBe('imaginacao');
-        expect(reloadedA.state.minhas).toHaveLength(1);
-    });
-
+describe('classroom preferences — valores', () => {
     it('falls back to defaults for invalid values', () => {
         const parsed = parsePreferences({
             ambiente: 'discoteca',
@@ -70,14 +190,6 @@ describe('classroom preferences', () => {
         });
 
         expect(parsed).toEqual({ ...defaultPreferences(), volume: 1 });
-    });
-
-    it('survives corrupted JSON and wrong versions', () => {
-        localStorage.setItem(storageKey('s'), '{not json');
-        expect(loadState('s')).toEqual(defaultState());
-
-        localStorage.setItem(storageKey('s'), JSON.stringify({ v: 9 }));
-        expect(loadState('s')).toEqual(defaultState());
     });
 
     it('defaults match the approved decisions', () => {
@@ -98,57 +210,616 @@ describe('classroom preferences', () => {
             amb: 'biblioteca',
         });
     });
+
+    it('D-7: «depois do fim: sumário» já não existe — passa a ecrã neutro', () => {
+        expect(parsePreferences({ depoisDoFim: 'sumario' }).depoisDoFim).toBe(
+            'neutro',
+        );
+    });
 });
 
-describe('classroom store — restoring the saved session', () => {
-    const start = Date.UTC(2026, 11, 23, 9, 0, 0);
-    const save = (lessonUlid: string | null, curtain = true) => {
-        const store = createClassroomStore('restore');
+describe('opção C — o que vai para a conta', () => {
+    it('as preferências da conta não levam a configuração do equipamento nem textos', () => {
+        const state = defaultState();
 
-        store.setRun({
-            ...createSession(
-                { kind: 'timer', name: 'T', durationMinutes: 10 },
-                start,
-                { ambient: 'minimal', showClock: false, lessonUlid, curtain },
-            ),
+        state.prefs.agradecimentoProprio = 'Obrigado, leitores!';
+        state.frases.fav = ['L001'];
+
+        const payload = accountPreferencesOf(state);
+
+        expect(Object.keys(payload).sort()).toEqual(
+            [
+                'ambiente',
+                'som',
+                'mostrarHora',
+                'aviso30',
+                'fraseModo',
+                'fraseFixa',
+                'rotacao',
+                'depoisDoFim',
+                'genero',
+                'fraseFimFixa',
+                'inicial',
+                'inicialDestaque',
+                'marcadorFecho',
+                'fav',
+                'ocultas',
+            ].sort(),
+        );
+        expect(JSON.stringify(payload)).not.toContain('Obrigado');
+    });
+
+    it('o estado monta-se a partir da conta: frases, atividades, leitura e fecho', () => {
+        const state = stateFromAccount({
+            preferences: { ambiente: 'noite', fav: ['01P'], ocultas: [] },
+            revision: 3,
+            items: [
+                {
+                    ulid: '01P',
+                    kind: 'phrase',
+                    title: 'leitura',
+                    body: 'Ler é viajar.',
+                    duration_minutes: null,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+                {
+                    ulid: '01A',
+                    kind: 'activity',
+                    title: 'Trabalho de pares',
+                    body: 'Ler a página 12.',
+                    duration_minutes: 10,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+                {
+                    ulid: '01R',
+                    kind: 'reading',
+                    title: 'Prazer de Ler',
+                    body: 'PLA',
+                    duration_minutes: 12,
+                    ambient: 'natureza',
+                    position: 0,
+                    revision: 1,
+                },
+                {
+                    ulid: '01C',
+                    kind: 'closing',
+                    title: null,
+                    body: 'Até amanhã!',
+                    duration_minutes: null,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+            ],
         });
-        // setRun stamps savedAt with the real clock: pin it for the test.
-        const raw = JSON.parse(localStorage.getItem(storageKey('restore'))!);
 
-        raw.run.savedAt = start;
-        localStorage.setItem(storageKey('restore'), JSON.stringify(raw));
+        expect(state.prefs.ambiente).toBe('noite');
+        expect(state.prefs.agradecimentoProprio).toBe('Até amanhã!');
+        expect(state.frases.fav).toEqual(['01P']);
+        expect(state.frases.proprias).toEqual([
+            {
+                id: '01P',
+                category: 'leitura',
+                text: 'Ler é viajar.',
+                origin: 'professor',
+            },
+        ]);
+        expect(state.minhas).toEqual([
+            {
+                id: '01A',
+                nome: 'Trabalho de pares',
+                dur: 10,
+                instr: 'Ler a página 12.',
+                amb: 'pref',
+            },
+        ]);
+        expect(state.leitura).toEqual({
+            nome: 'Prazer de Ler',
+            eyebrow: 'PLA',
+            dur: 12,
+            amb: 'natureza',
+        });
+    });
+
+    it('guardar uma atividade, uma frase, a leitura e o fecho grava na conta; o navegador fica sem texto', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.load();
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'Apoio ao aluno Martim',
+            dur: 10,
+            instr: 'Ler a página 12.',
+            amb: 'pref',
+        });
+        store.updatePhrases({
+            proprias: [
+                {
+                    id: 'Ptemp',
+                    category: 'leitura',
+                    text: 'Frase muito própria',
+                    origin: 'professor',
+                },
+            ],
+            fav: ['Ptemp'],
+        });
+        store.updateReading({ nome: 'Leitura do Martim', eyebrow: 'Clube' });
+        store.updatePrefs({
+            genero: 'propria',
+            agradecimentoProprio: 'Obrigado, leitores do 7.º B!',
+            volume: 0.3,
+            contraste: true,
+        });
+        await store.settled();
+
+        // Os ids provisórios passaram a ulids, também nas favoritas.
+        expect(store.state.minhas[0].id).toMatch(/^01SERVER/);
+        expect(store.state.frases.proprias[0].id).toMatch(/^01SERVER/);
+        expect(store.state.frases.fav).toEqual([
+            store.state.frases.proprias[0].id,
+        ]);
+        expect(
+            [...server.items.values()].map((item) => item.kind).sort(),
+        ).toEqual(['activity', 'closing', 'phrase', 'reading']);
+        expect(server.settings.preferences).toMatchObject({
+            genero: 'propria',
+            fav: [store.state.frases.proprias[0].id],
+        });
+
+        // O navegador: só o equipamento, sem texto nenhum.
+        const browser = everythingInTheBrowser();
+
+        expect(browser).not.toContain('Martim');
+        expect(browser).not.toContain('Frase muito própria');
+        expect(browser).not.toContain('Obrigado');
+        expect(browser).not.toContain('Clube');
+        expect(JSON.parse(localStorage.getItem(DEVICE_STORAGE_KEY)!)).toEqual({
+            volume: 0.3,
+            ecraInteiro: true,
+            contraste: true,
+            esconderApos: 3,
+        });
+    });
+
+    it('uma alteração feita logo a seguir a criar vai para o mesmo item (sem duplicar)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'A',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'B',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+
+        expect(server.items.size).toBe(1);
+        expect([...server.items.values()][0].title).toBe('B');
+        expect(store.state.minhas).toHaveLength(1);
+    });
+
+    it('apagar uma atividade e esvaziar a mensagem final apagam na conta', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'Atemp',
+            nome: 'A',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        store.updatePrefs({ agradecimentoProprio: 'Até já' });
+        await store.settled();
+        expect(server.items.size).toBe(2);
+
+        store.removeActivity(store.state.minhas[0].id);
+        store.updatePrefs({ agradecimentoProprio: '' });
+        await store.settled();
+        expect(server.items.size).toBe(0);
+    });
+
+    it('outro professor no mesmo navegador não recebe nada: a conta é dele e o navegador não tem texto', async () => {
+        const serverA = fakeServer();
+        const teacherA = createClassroomStore('scope-a', {
+            transport: serverA.transport,
+        });
+
+        teacherA.load();
+        teacherA.updatePrefs({ ambiente: 'imaginacao', som: 'gotas' });
+        teacherA.saveActivity({
+            id: 'x',
+            nome: 'Trabalho de pares',
+            dur: 10,
+            instr: '',
+            amb: 'pref',
+        });
+        await teacherA.settled();
+
+        const teacherB = createClassroomStore('scope-b', {
+            account: fakeServer().account(),
+            transport: fakeServer().transport,
+        });
+
+        teacherB.load();
+        expect(teacherB.state.prefs.ambiente).toBe('minimal');
+        expect(teacherB.state.minhas).toEqual([]);
+
+        // A mesma pessoa noutro computador encontra tudo (vem da conta).
+        const teacherAElsewhere = createClassroomStore('scope-a', {
+            account: serverA.account(),
+            transport: serverA.transport,
+        });
+
+        expect(teacherAElsewhere.state.prefs.ambiente).toBe('imaginacao');
+        expect(teacherAElsewhere.state.minhas).toHaveLength(1);
+    });
+
+    it('a chave antiga (v1, com textos) apaga-se ao abrir a página', () => {
+        localStorage.setItem(
+            `${LEGACY_STORAGE_PREFIX}:outra-pessoa`,
+            JSON.stringify({
+                v: 1,
+                minhas: [{ id: 'x', nome: 'Apoio ao Martim' }],
+            }),
+        );
+        localStorage.setItem('outra.chave', 'fica');
+
+        createClassroomStore('scope-a', {
+            transport: fakeServer().transport,
+        }).load();
+
+        expect(
+            localStorage.getItem(`${LEGACY_STORAGE_PREFIX}:outra-pessoa`),
+        ).toBeNull();
+        expect(localStorage.getItem('outra.chave')).toBe('fica');
+    });
+
+    it('revisão antiga nas preferências: fica o que está no servidor e avisa-se', async () => {
+        const server = fakeServer({
+            preferences: {
+                ...accountPreferencesOf(defaultState()),
+                ambiente: 'noite',
+            },
+            revision: 5,
+        });
+        const notify = vi.fn();
+        // A página foi aberta com a revisão 4: outra janela gravou entretanto.
+        const store = createClassroomStore('scope-a', {
+            account: { ...server.account(), revision: 4 },
+            transport: server.transport,
+            notify,
+        });
+
+        store.updatePrefs({ ambiente: 'marcador' });
+        await store.settled();
+
+        expect(store.state.prefs.ambiente).toBe('noite');
+        expect(notify).toHaveBeenCalledWith('Alteradas noutra janela.');
+    });
+
+    it('sem ligação, a alteração fica na fila (só em memória) e segue quando a ligação volta', async () => {
+        const server = fakeServer();
+        const notify = vi.fn();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+            notify,
+        });
+
+        server.goOffline();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares',
+            dur: 5,
+            instr: 'Texto',
+            amb: 'pref',
+        });
+        await store.settled();
+
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.offline);
+        expect(store.pendingSync).toBe(1);
+        expect(everythingInTheBrowser()).not.toContain('Pares');
+
+        server.goOffline(false);
+        await store.retrySync();
+        expect(store.pendingSync).toBe(0);
+        expect(server.items.size).toBe(1);
+    });
+
+    it('sessão expirada (419): não se repete e diz que é preciso voltar a fazer', async () => {
+        const server = fakeServer();
+        const notify = vi.fn();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+            notify,
+        });
+
+        server.failWith(419);
+        store.updatePrefs({ ambiente: 'noite' });
+        await store.settled();
+
+        expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.expired);
+        expect(store.pendingSync).toBe(0);
+    });
+
+    it('começar uma atividade não faz pedidos (as recentes ficam em memória)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.updatePhrases({ recentes: ['L001'] });
+        store.setRun(
+            createSession(readingConfig(store.state), Date.now(), {
+                ambient: 'minimal',
+                showClock: false,
+            }),
+        );
+        await store.settled();
+
+        expect(server.calls).toEqual([]);
+    });
+});
+
+describe('opção C — a atividade em curso: referência sem texto no separador', () => {
+    const start = Date.UTC(2026, 11, 23, 9, 0, 0);
+    const context = {
+        lesson_ulid: 'L1',
+        class_label: '7.º B',
+        subject: 'Português',
+        lesson_number: 3,
+        date_label: '23/12',
+        ends_at: null,
+        summary: 'Leitura orientada do conto.',
+        homework: 'Ler o capítulo 2.',
+        lesson_url: '/lessons/L1',
     };
-    const reload = (lessonUlid: string | null, now: number) => {
-        const store = createClassroomStore('restore');
+
+    function save(
+        cfg: StageConfig,
+        options: {
+            lessonUlid?: string | null;
+            curtain?: boolean;
+            account?: ClassroomAccount;
+        } = {},
+    ) {
+        const store = createClassroomStore('restore', {
+            account: options.account,
+            context,
+            transport: fakeServer().transport,
+        });
+
+        store.setRun(
+            createSession(cfg, start, {
+                ambient: 'minimal',
+                showClock: false,
+                lessonUlid:
+                    options.lessonUlid === undefined
+                        ? 'L1'
+                        : options.lessonUlid,
+                curtain: options.curtain ?? true,
+                phrase: { id: 'start', text: 'Frase inicial da atividade' },
+            }),
+        );
+
+        // setRun carimba savedAt com o relógio real: fixa-o para o teste.
+        const raw = JSON.parse(
+            sessionStorage.getItem(runStorageKey('restore'))!,
+        );
+
+        raw.savedAt = start;
+        sessionStorage.setItem(runStorageKey('restore'), JSON.stringify(raw));
+    }
+
+    const reload = (
+        lessonUlid: string | null,
+        now: number,
+        account?: ClassroomAccount,
+        withContext = true,
+    ) => {
+        const store = createClassroomStore('restore', {
+            account,
+            context: withContext ? context : null,
+            transport: fakeServer().transport,
+        });
 
         store.load(lessonUlid, now);
 
         return store;
     };
 
-    it('restores the session of the same lesson', () => {
-        save('L1');
+    it('a referência guardada não tem texto: nem o sumário, nem a mensagem, nem a frase', () => {
+        save(summaryConfig(context));
+        expect(sessionStorage.getItem(runStorageKey('restore'))).not.toContain(
+            'Leitura orientada',
+        );
+        save(messageConfig('Martim e Eva: falar comigo no fim.'));
+
+        const raw = sessionStorage.getItem(runStorageKey('restore'))!;
+
+        expect(raw).not.toContain('Martim');
+        expect(raw).not.toContain('Frase inicial');
+        expect(localStorage.length).toBe(0);
+    });
+
+    it('o sumário retoma-se com o texto da aula, que a página voltou a receber', () => {
+        save(summaryConfig(context));
+
+        const store = reload('L1', start + 60_000);
+
+        expect(store.state.run?.cfg.text).toBe('Leitura orientada do conto.');
+        expect(store.restoredWithoutText).toBe(false);
+    });
+
+    it('uma atividade minha retoma-se com o texto da conta', () => {
+        const account: ClassroomAccount = {
+            preferences: null,
+            revision: 0,
+            items: [
+                {
+                    ulid: '01A',
+                    kind: 'activity',
+                    title: 'Pares',
+                    body: 'Ler a página 12.',
+                    duration_minutes: 10,
+                    ambient: null,
+                    position: 0,
+                    revision: 1,
+                },
+            ],
+        };
+
+        save(
+            myActivityConfig({
+                id: '01A',
+                nome: 'Pares',
+                dur: 10,
+                instr: 'Ler a página 12.',
+                amb: 'pref',
+            }),
+            { account },
+        );
+
+        const store = reload('L1', start + 60_000, account);
+
+        expect(store.state.run?.cfg.instructions).toBe('Ler a página 12.');
+        expect(store.state.run?.cfg.name).toBe('Pares');
+    });
+
+    it('uma mensagem escrita no momento não se retoma com texto', () => {
+        save(messageConfig('Martim e Eva: falar comigo no fim.'));
+
+        const store = reload('L1', start + 60_000);
+
+        expect(store.restoredWithoutText).toBe(true);
+        expect(JSON.stringify(store.state.run)).not.toContain('Martim');
+    });
+
+    it('uma atividade «só desta vez» retoma o tempo, sem o nome nem as instruções', () => {
+        save(
+            onceActivityConfig({
+                nome: 'Apoio ao Martim',
+                dur: 10,
+                instr: 'Ver o Martim',
+                amb: 'pref',
+            }),
+        );
+
+        const store = reload('L1', start + 60_000);
+
+        expect(store.restoredWithoutText).toBe(true);
+        expect(store.state.run?.kind).toBe('timer');
+        expect(JSON.stringify(store.state.run)).not.toContain('Martim');
+    });
+
+    it('o sumário de uma aula que já não vem na página não se retoma', () => {
+        save(summaryConfig(context));
+        expect(
+            reload('L1', start + 60_000, undefined, false).state.run,
+        ).toBeNull();
+    });
+
+    it('restores the session of the same lesson, with the curtain', () => {
+        save(readingConfig(defaultState()));
         expect(reload('L1', start + 60_000).state.run?.curtain).toBe(true);
     });
 
     it('discards a session of another lesson, and the curtain with it', () => {
-        save('L1');
+        save(readingConfig(defaultState()));
 
         const store = reload('L2', start + 60_000);
 
         expect(store.state.run).toBeNull();
-        expect(loadState('restore').run).toBeNull();
+        expect(sessionStorage.getItem(runStorageKey('restore'))).toBeNull();
     });
 
     it('discards a session saved more than 4 h ago', () => {
-        save(null);
+        save(readingConfig(defaultState()), { lessonUlid: null });
         expect(reload(null, start + 4 * 3_600_000 + 1).state.run).toBeNull();
     });
 
     it('discards a countdown that ended more than 30 min ago', () => {
-        save('L1');
+        save(quickTimerConfig(defaultState(), 10));
         expect(reload('L1', start + 41 * 60_000).state.run).toBeNull();
-        save('L1');
+        save(quickTimerConfig(defaultState(), 10));
         expect(reload('L1', start + 20 * 60_000).state.run).not.toBeNull();
+    });
+
+    it('survives corrupted JSON and wrong versions', () => {
+        sessionStorage.setItem(runStorageKey('restore'), '{not json');
+        expect(reload('L1', start).state.run).toBeNull();
+
+        sessionStorage.setItem(
+            runStorageKey('restore'),
+            JSON.stringify({ v: 1 }),
+        );
+        expect(reload('L1', start).state.run).toBeNull();
+    });
+});
+
+describe('opção C — ao terminar a sessão e «Esquecer este computador»', () => {
+    it('terminar a sessão apaga a atividade em curso (de todos) e a chave antiga; o equipamento fica', () => {
+        sessionStorage.setItem(runStorageKey('a'), '{}');
+        sessionStorage.setItem(runStorageKey('b'), '{}');
+        sessionStorage.setItem('outra.chave', 'fica');
+        localStorage.setItem(`${LEGACY_STORAGE_PREFIX}:a`, '{"v":1}');
+        localStorage.setItem(DEVICE_STORAGE_KEY, '{"volume":0.2}');
+
+        forgetClassroomBrowserData();
+
+        expect(sessionStorage.getItem(runStorageKey('a'))).toBeNull();
+        expect(sessionStorage.getItem(runStorageKey('b'))).toBeNull();
+        expect(sessionStorage.getItem('outra.chave')).toBe('fica');
+        expect(localStorage.getItem(`${LEGACY_STORAGE_PREFIX}:a`)).toBeNull();
+        expect(localStorage.getItem(DEVICE_STORAGE_KEY)).not.toBeNull();
+    });
+
+    it('«Esquecer este computador» apaga também o equipamento', () => {
+        localStorage.setItem(DEVICE_STORAGE_KEY, '{"volume":0.2}');
+        forgetThisDevice();
+        expect(localStorage.getItem(DEVICE_STORAGE_KEY)).toBeNull();
+    });
+});
+
+describe('fila de gravação', () => {
+    it('um pedido de cada vez, pela ordem', async () => {
+        const order: number[] = [];
+        const queue = createSyncQueue(() => undefined);
+
+        await Promise.all([
+            queue.push(async () => {
+                await new Promise((resolve) => setTimeout(resolve, 5));
+                order.push(1);
+
+                return 'done';
+            }),
+            queue.push(async () => {
+                order.push(2);
+
+                return 'done';
+            }),
+        ]);
+        await queue.idle();
+
+        expect(order).toEqual([1, 2]);
     });
 });

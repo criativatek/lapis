@@ -340,18 +340,11 @@ function scheduleAfterEnd(ended: StageSession): void {
             return;
         }
 
-        if (behaviour === 'sumario' && hasSummary.value) {
-            const summary = summaryConfig(props.context);
-
-            // Sozinho, o ecrã nunca projeta um texto que ainda pede confirmação:
-            // fica neutro, e o professor projeta-o quando quiser.
-            if (configNeedsProjectionCheck(summary)) {
-                startConfig(neutralConfig());
-                showToast('O sumário fica por projetar: pede confirmação.');
-            } else {
-                startConfig(summary);
-            }
-        } else if (behaviour === 'neutro') {
+        // D-7: só se projeta o que o professor escolhe em «Mostrar no ecrã».
+        // Sozinho, o ecrã nunca mostra o sumário (nem nenhum texto): uma
+        // preferência antiga «sumario» fica ecrã neutro, e o sumário fica a um
+        // clique, no botão «Sumário» da barra.
+        if (behaviour === 'neutro' || behaviour === 'sumario') {
             startConfig(neutralConfig());
         }
     }, AFTER_END_DELAY_MS);
@@ -1365,7 +1358,7 @@ defineExpose({ tick });
                     <button
                         v-if="hasSummary"
                         type="button"
-                        title="Projetar o sumário da aula"
+                        title="Mostrar no ecrã o sumário da aula"
                         data-test="stage-bar-summary"
                         @click="startText(summaryConfig(context))"
                     >
@@ -1838,7 +1831,7 @@ defineExpose({ tick });
                     data-test="stage-projection-check"
                     @keydown="trapFocusIn(pendingTextBox, $event)"
                 >
-                    <h2 id="stage-check-title">Antes de projetar</h2>
+                    <h2 id="stage-check-title">Antes de mostrar no ecrã</h2>
                     <p id="stage-check-text" class="lead">
                         {{ pendingTextMessage }}
                     </p>
@@ -1853,7 +1846,7 @@ defineExpose({ tick });
                             data-test="stage-projection-cancel"
                             @click="cancelPendingText"
                         >
-                            Não projetar
+                            Não mostrar
                         </button>
                         <button
                             type="button"
@@ -1861,7 +1854,7 @@ defineExpose({ tick });
                             data-test="stage-projection-confirm"
                             @click="confirmPendingText"
                         >
-                            Projetar assim
+                            Mostrar assim
                         </button>
                     </div>
                 </div>

@@ -503,7 +503,7 @@ describe('ClassroomStage — texto livre com o que parece um dado pessoal', () =
         wrapper.unmount();
     });
 
-    it('«Projetar assim» projeta e não volta a perguntar pelo mesmo texto', async () => {
+    it('«Mostrar assim» projeta e não volta a perguntar pelo mesmo texto', async () => {
         const { store, wrapper } = mountWith(flagged);
 
         await openSummary(wrapper);
@@ -554,7 +554,7 @@ describe('ClassroomStage — texto livre com o que parece um dado pessoal', () =
         wrapper.unmount();
     });
 
-    it('depois do fim, um sumário sem nada a assinalar projeta-se (controlo)', async () => {
+    it('D-7: depois do fim, o sumário nunca se mostra sozinho, mesmo sem nada a assinalar', async () => {
         const { store, wrapper } = mountWith(lessonContext);
 
         store.updatePrefs({ depoisDoFim: 'sumario' });
@@ -563,7 +563,7 @@ describe('ClassroomStage — texto livre com o que parece um dado pessoal', () =
         vi.advanceTimersByTime(13_000);
         await nextTick();
 
-        expect(store.state.run?.kind).toBe('text');
+        expect(store.state.run?.kind).toBe('neutral');
         wrapper.unmount();
     });
 

@@ -11,6 +11,7 @@ import {
     University,
 } from '@lucide/vue';
 import { computed } from 'vue';
+import { forgetClassroomBrowserData } from '@/classroom/browserData';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -79,6 +80,9 @@ const handleLogout = () => {
     forgetSummarySearch();
     // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
     forgetProfileTasks();
+    // E a atividade em curso da Sala de Aula deste separador (opção C: só a
+    // referência sem texto, mas não fica para quem vier a seguir).
+    forgetClassroomBrowserData();
     // E os rascunhos dos comentários sobre alunos, em claro neste separador.
     forgetCommentDrafts();
 };

@@ -59,7 +59,28 @@ export type StageConfig = {
     sub?: { heading: string; text: string } | null;
     /** Atividade de origem (`leitura` ou o id de uma atividade minha). */
     activityId?: string | null;
+    /**
+     * De onde veio (opção C): é o que permite retomar depois de recarregar sem
+     * guardar texto nenhum no navegador — o texto reconstrói-se a partir daqui.
+     */
+    origin?: StageOrigin;
 };
+
+/**
+ * `once` (atividade «só desta vez») e `message` (mensagem escrita no momento)
+ * têm texto que não está guardado em lado nenhum: não se retomam com texto.
+ */
+export type StageOrigin =
+    | 'reading'
+    | 'autonomous'
+    | 'mine'
+    | 'once'
+    | 'quick'
+    | 'clock'
+    | 'neutral'
+    | 'summary'
+    | 'homework'
+    | 'message';
 
 export type StagePhrase = { id: string; text: string };
 export type StageClosing = { title: string; phrase: string };

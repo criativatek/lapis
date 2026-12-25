@@ -59,6 +59,7 @@ export function readingConfig(
         ambient: reading.amb,
         category: 'leitura',
         activityId: 'leitura',
+        origin: 'reading',
     };
 }
 
@@ -74,6 +75,7 @@ export function quickTimerConfig(
         // A biblioteca é o ambiente da leitura: um temporizador simples fica no papel.
         ambient: state.prefs.ambiente === 'biblioteca' ? 'minimal' : 'pref',
         category: 'nenhuma',
+        origin: 'quick',
     };
 }
 
@@ -89,6 +91,7 @@ export function autonomousConfig(): StageConfig {
         instructions:
             'Escolham um tema da lista do quadro.\nAnotem as dúvidas para o fim.',
         activityId: 'autonomo',
+        origin: 'autonomous',
     };
 }
 
@@ -109,7 +112,18 @@ export function myActivityConfig(
         ambient: activity.amb,
         category: 'nenhuma',
         activityId: activity.id ?? null,
+        origin: 'mine',
     };
+}
+
+/**
+ * «Iniciar só desta vez»: a mesma atividade, mas com um texto que não fica
+ * guardado — depois de recarregar não se retoma com ele.
+ */
+export function onceActivityConfig(
+    activity: Pick<MyActivity, 'nome' | 'dur' | 'instr' | 'amb'>,
+): StageConfig {
+    return { ...myActivityConfig(activity), activityId: null, origin: 'once' };
 }
 
 export function clockConfig(): StageConfig {
@@ -119,6 +133,7 @@ export function clockConfig(): StageConfig {
         label: 'Hora atual',
         ambient: 'pref',
         category: 'nenhuma',
+        origin: 'clock',
     };
 }
 
@@ -129,6 +144,7 @@ export function neutralConfig(): StageConfig {
         label: '',
         ambient: 'pref',
         category: 'nenhuma',
+        origin: 'neutral',
     };
 }
 
@@ -143,6 +159,7 @@ export function messageConfig(text: string): StageConfig {
         text: lines.slice(1).join('\n').trim(),
         ambient: 'pref',
         category: 'nenhuma',
+        origin: 'message',
     };
 }
 
@@ -157,6 +174,7 @@ export function summaryConfig(context: ClassroomContext): StageConfig {
             : null,
         ambient: 'pref',
         category: 'nenhuma',
+        origin: 'summary',
     };
 }
 
@@ -168,6 +186,7 @@ export function homeworkConfig(context: ClassroomContext): StageConfig {
         text: context?.homework?.trim() || 'Sem trabalho de casa.',
         ambient: 'pref',
         category: 'nenhuma',
+        origin: 'homework',
     };
 }
 

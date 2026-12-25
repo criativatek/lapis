@@ -2,6 +2,8 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Settings2 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { toast } from 'vue-sonner';
+import type { ClassroomAccount } from '@/classroom/account';
 import type { ClassroomContext } from '@/classroom/activities';
 import {
     autonomousConfig,
@@ -13,6 +15,7 @@ import {
     messageConfig,
     myActivityConfig,
     neutralConfig,
+    onceActivityConfig,
     QUICK_DURATIONS,
     quickTimerConfig,
     readingConfig,
@@ -24,6 +27,7 @@ import { setCurtain } from '@/classroom/engine';
 import type { MyActivity } from '@/classroom/preferences';
 import {
     createClassroomStore,
+    forgetThisDevice,
     MAX_MINUTES,
     parseMinutes,
 } from '@/classroom/preferences';
@@ -51,18 +55,39 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { deferWhileProjecting } from '@/lib/projection';
 
 /**
- * Sala de Aula — o que projetar agora. A aplicação não traz dados de alunos para
+ * Sala de Aula — o que mostrar no ecrã agora. Só se projeta o que o professor
+ * escolher em «Mostrar no ecrã» (D-7). A aplicação não traz dados de alunos para
  * este ecrã, mas o que o professor escrever (atividades, mensagem) fica à vista
  * de quem o vir.
+ *
+ * Persistência (opção C, D-8): as frases, as atividades e as preferências vêm da
+ * conta (`account`) e gravam-se lá; no navegador fica só a configuração do
+ * equipamento, sem texto, e a atividade em curso como referência sem texto no
+ * separador. Ver `classroom/preferences.ts`.
  */
 const props = defineProps<{
     context: ClassroomContext;
     storage_scope: string;
+    account?: ClassroomAccount | null;
 }>();
 
-const store = createClassroomStore(props.storage_scope);
+// Um aviso só do professor (gravar falhou): durante a projeção espera pela saída.
+function notify(message: string): void {
+    const show = () => toast.warning(message);
+
+    if (!deferWhileProjecting(show)) {
+        show();
+    }
+}
+
+const store = createClassroomStore(props.storage_scope, {
+    account: props.account ?? null,
+    context: props.context,
+    notify,
+});
 const mounted = ref(false);
 const state = store.state;
 
@@ -70,6 +95,13 @@ const state = store.state;
 // fica à espera de «Retomar». A exceção é a cortina — se estava posta, o ecrã
 // volta tapado, que é o mais seguro.
 const restorable = ref<StageSession | null>(null);
+// O texto de uma mensagem (ou de uma atividade «só desta vez») não se guarda:
+// depois de recarregar, retoma-se sem ele ou escreve-se de novo.
+const restorableWithoutText = ref(false);
+
+function retrySync(): void {
+    void store.retrySync();
+}
 
 onMounted(() => {
     // Uma sessão de outra aula, ou antiga, não se recupera (nem a cortina).
@@ -77,19 +109,45 @@ onMounted(() => {
 
     if (state.run && !state.run.curtain) {
         restorable.value = state.run;
+        restorableWithoutText.value = store.restoredWithoutText;
         store.setRun(null);
+    } else if (state.run && store.restoredWithoutText) {
+        // Com a cortina posta volta tapado, mas sem o texto: fica o ecrã neutro.
+        const { session } = beginSession(
+            neutralConfig(),
+            state,
+            Date.now(),
+            state.run,
+            { lessonUlid: props.context?.lesson_ulid ?? null },
+        );
+
+        store.setRun(setCurtain(session, true));
     }
 
     mounted.value = true;
     document.addEventListener('keydown', onHubKeydown);
+    window.addEventListener('online', retrySync);
 });
 
-onBeforeUnmount(() => document.removeEventListener('keydown', onHubKeydown));
+onBeforeUnmount(() => {
+    document.removeEventListener('keydown', onHubKeydown);
+    window.removeEventListener('online', retrySync);
+});
+
+function discardRestorable(): void {
+    restorable.value = null;
+    restorableWithoutText.value = false;
+}
+
+function writeAgain(): void {
+    discardRestorable();
+    messageOpen.value = true;
+}
 
 function resume(): void {
     const session = restorable.value;
 
-    restorable.value = null;
+    discardRestorable();
 
     if (session) {
         requestFullscreen();
@@ -126,7 +184,7 @@ function onHubKeydown(event: KeyboardEvent): void {
 
     if (ctrlDot || plainB) {
         event.preventDefault();
-        restorable.value = null;
+        discardRestorable();
         projectCurtain();
     }
 }
@@ -152,7 +210,7 @@ function requestFullscreen(): void {
 }
 
 function start(cfg: StageConfig, options: { curtain?: boolean } = {}): void {
-    restorable.value = null;
+    discardRestorable();
     // É no gesto «Iniciar» que o navegador deixa pedir o ecrã inteiro e o som.
     requestFullscreen();
     unlockAudio();
@@ -215,6 +273,9 @@ function submitQuick(): void {
 // ── Atividade simples ───────────────────────────────────
 const activityForm = ref({ id: '', nome: '', dur: '', instr: '' });
 const activityError = ref('');
+// A lista das atividades guardadas (nomes escritos pelo professor) fica fechada
+// por omissão: o ecrã de escolha pode estar duplicado no projetor (D-7).
+const activitiesOpen = ref(false);
 const confirmingRemoval = ref<string | null>(null);
 
 function formActivity(): MyActivity | null {
@@ -258,7 +319,8 @@ function startActivityOnce(): void {
     const activity = formActivity();
 
     if (activity) {
-        start(myActivityConfig(activity));
+        // O texto escrito só desta vez não fica guardado em lado nenhum.
+        start(onceActivityConfig(activity));
     }
 }
 
@@ -268,6 +330,7 @@ function saveActivity(): void {
     if (activity) {
         store.saveActivity(activity);
         resetActivityForm();
+        activitiesOpen.value = true;
     }
 }
 
@@ -301,7 +364,7 @@ function focusActivityForm(): void {
     document.getElementById('classroom-activity-name')?.focus();
 }
 
-// ── Projetar ────────────────────────────────────────────
+// ── Mostrar no ecrã ─────────────────────────────────────
 const messageOpen = ref(false);
 const messageText = ref('');
 
@@ -313,7 +376,8 @@ function projectMessage(): void {
     }
 
     messageOpen.value = false;
-    // O aviso esteve à vista enquanto escrevia: projetar é a confirmação.
+    messageText.value = '';
+    // O aviso esteve à vista enquanto escrevia: mostrar é a confirmação.
     confirmForProjection(text);
     start(messageConfig(text));
 }
@@ -354,6 +418,12 @@ function projectCurtain(): void {
 
 // ── Preferências ────────────────────────────────────────
 const preferencesOpen = ref(false);
+const deviceForgotten = ref(false);
+
+function forgetDevice(): void {
+    forgetThisDevice();
+    deviceForgotten.value = true;
+}
 
 function previewAmbient(ambient: string): void {
     preferencesOpen.value = false;
@@ -378,9 +448,9 @@ function previewAmbient(ambient: string): void {
                     {{ contextLine }}
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    O que projetar agora. O Lapispro não traz dados de alunos
-                    para este ecrã. O que escrever aqui fica visível a quem o
-                    vir.
+                    Só vai para o ecrã o que escolher aqui. O Lapispro não traz
+                    dados de alunos para este ecrã. O que escrever aqui fica
+                    visível a quem o vir.
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
@@ -409,7 +479,12 @@ function previewAmbient(ambient: string): void {
             class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4 card-soft"
             data-test="classroom-restore"
         >
-            <p class="text-sm">
+            <p v-if="restorableWithoutText" class="text-sm">
+                A página foi recarregada a meio de
+                <strong>«{{ restorable.cfg.name }}»</strong>. Por privacidade, o
+                texto não ficou guardado.
+            </p>
+            <p v-else class="text-sm">
                 A página foi recarregada a meio de
                 <strong>«{{ restorable.cfg.name }}»</strong>. Nada volta ao ecrã
                 sem o seu gesto; a contagem continuou.
@@ -419,16 +494,29 @@ function previewAmbient(ambient: string): void {
                     variant="outline"
                     class="min-h-11"
                     data-test="classroom-restore-discard"
-                    @click="restorable = null"
+                    @click="discardRestorable"
                 >
                     Descartar
                 </Button>
                 <Button
+                    v-if="restorableWithoutText && restorable.kind === 'text'"
+                    class="min-h-11"
+                    data-test="classroom-restore-write-again"
+                    @click="writeAgain"
+                >
+                    Escrever de novo
+                </Button>
+                <Button
+                    v-else
                     class="min-h-11"
                     data-test="classroom-restore-resume"
                     @click="resume"
                 >
-                    Retomar
+                    {{
+                        restorableWithoutText
+                            ? 'Retomar sem o texto'
+                            : 'Retomar'
+                    }}
                 </Button>
             </div>
         </section>
@@ -753,8 +841,26 @@ function previewAmbient(ambient: string): void {
             </form>
 
             <div v-if="state.minhas.length" class="space-y-2">
-                <h3 class="text-sm font-semibold">As minhas atividades</h3>
-                <ul class="divide-y rounded-md border">
+                <Button
+                    variant="ghost"
+                    class="min-h-11 px-2"
+                    :aria-expanded="activitiesOpen"
+                    aria-controls="classroom-my-activities"
+                    data-test="classroom-my-activities-toggle"
+                    @click="activitiesOpen = !activitiesOpen"
+                >
+                    {{
+                        activitiesOpen
+                            ? 'Esconder as minhas atividades'
+                            : `Ver as minhas atividades (${state.minhas.length})`
+                    }}
+                </Button>
+                <ul
+                    v-if="activitiesOpen"
+                    id="classroom-my-activities"
+                    class="divide-y rounded-md border"
+                    data-test="classroom-my-activities"
+                >
                     <li
                         v-for="activity in state.minhas"
                         :key="activity.id"
@@ -803,13 +909,13 @@ function previewAmbient(ambient: string): void {
             </div>
         </section>
 
-        <!-- Projetar -->
+        <!-- Mostrar no ecrã (D-7: só vai para o ecrã o que se escolhe aqui) -->
         <section
             class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
             aria-labelledby="classroom-project"
         >
             <h2 id="classroom-project" class="text-lg font-semibold">
-                Projetar
+                Mostrar no ecrã
             </h2>
             <div class="grid gap-2 sm:grid-cols-3 lg:grid-cols-5">
                 <template v-if="context">
@@ -881,8 +987,10 @@ function previewAmbient(ambient: string): void {
         </section>
 
         <p class="text-xs text-muted-foreground">
-            Funciona sem Internet e sem IA. As preferências ficam só neste
-            navegador, separadas por professor.
+            Funciona sem IA e, depois de aberta, sem Internet. As frases, as
+            atividades e as preferências ficam na conta. Neste computador fica
+            só o volume, o ecrã inteiro, o contraste e o tempo para esconder os
+            controlos, sem nenhum texto.
         </p>
     </div>
 
@@ -896,7 +1004,7 @@ function previewAmbient(ambient: string): void {
                 </DialogDescription>
             </DialogHeader>
             <div class="space-y-1.5">
-                <Label for="classroom-message">Texto a projetar</Label>
+                <Label for="classroom-message">Texto a mostrar no ecrã</Label>
                 <Textarea
                     id="classroom-message"
                     v-model="messageText"
@@ -909,7 +1017,7 @@ function previewAmbient(ambient: string): void {
                     class="text-xs font-medium text-foreground"
                 >
                     Não escrever nomes de alunos: o texto é projetado para a
-                    turma.
+                    turma. Não fica guardado.
                 </p>
                 <ClassroomPrivacyNote :text="messageText" />
             </div>
@@ -922,7 +1030,7 @@ function previewAmbient(ambient: string): void {
                     data-test="classroom-message-project"
                     @click="projectMessage"
                 >
-                    Projetar
+                    Mostrar no ecrã
                 </Button>
             </DialogFooter>
         </DialogScrollContent>
@@ -938,7 +1046,7 @@ function previewAmbient(ambient: string): void {
             data-test="classroom-projection-check"
         >
             <DialogHeader>
-                <DialogTitle>Antes de projetar</DialogTitle>
+                <DialogTitle>Antes de mostrar no ecrã</DialogTitle>
                 <DialogDescription class="text-base text-foreground">
                     {{ pendingTextMessage }}
                 </DialogDescription>
@@ -957,13 +1065,13 @@ function previewAmbient(ambient: string): void {
                     data-test="classroom-projection-cancel"
                     @click="pendingText = null"
                 >
-                    Não projetar
+                    Não mostrar
                 </Button>
                 <Button
                     data-test="classroom-projection-confirm"
                     @click="confirmPendingText"
                 >
-                    Projetar assim
+                    Mostrar assim
                 </Button>
             </DialogFooter>
         </DialogScrollContent>
@@ -975,11 +1083,28 @@ function previewAmbient(ambient: string): void {
             <DialogHeader>
                 <DialogTitle>Preferências da Sala de Aula</DialogTitle>
                 <DialogDescription>
-                    Ficam guardadas só neste navegador. Nada aqui é obrigatório.
+                    As frases, as atividades e as preferências ficam na conta:
+                    encontram-se em qualquer computador. Neste computador ficam
+                    só o volume, o ecrã inteiro, o contraste e o tempo para
+                    esconder os controlos. Nada aqui é obrigatório.
                 </DialogDescription>
             </DialogHeader>
             <ClassroomPreferences :store="store" @preview="previewAmbient" />
-            <DialogFooter>
+            <DialogFooter class="gap-2">
+                <p
+                    v-if="deviceForgotten"
+                    class="text-sm text-muted-foreground"
+                    role="status"
+                >
+                    Este computador já não guarda nada da Sala de Aula.
+                </p>
+                <Button
+                    variant="outline"
+                    data-test="classroom-forget-device"
+                    @click="forgetDevice"
+                >
+                    Esquecer este computador
+                </Button>
                 <Button @click="preferencesOpen = false">Fechar</Button>
             </DialogFooter>
         </DialogScrollContent>

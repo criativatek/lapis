@@ -1,6 +1,19 @@
 import { reactive } from 'vue';
+import type {
+    ClassroomAccount,
+    ClassroomAccountItem,
+    ClassroomItemPayload,
+    ClassroomTransport,
+} from './account';
+import { createSyncQueue, emptyAccount, httpTransport } from './account';
+import type { ClassroomContext } from './activities';
 import type { AmbientId } from './ambients';
 import { isAmbientId } from './ambients';
+import {
+    DEVICE_STORAGE_KEY,
+    purgeLegacyClassroomStorage,
+    runStorageKey,
+} from './browserData';
 import type { StageSession } from './engine';
 import { isRestorable, MAX_MINUTES, parseSession } from './engine';
 import type {
@@ -10,27 +23,42 @@ import type {
     PhraseMode,
 } from './phrases';
 import { isPhraseCategory } from './phrases';
+import { fromReference, toReference } from './runReference';
 import type { SoundPreference } from './sound';
 import { isSoundPreference } from './sound';
 
 /**
- * Preferências e memória local da Sala de Aula.
+ * Preferências e memória da Sala de Aula — persistência híbrida (opção C).
  *
- * Tudo fica no localStorage deste navegador, numa chave por utilizador e
- * organização (`storage_scope`, um hash opaco vindo do servidor): os PCs das
- * escolas são partilhados, e um professor não pode herdar as preferências —
- * nem a sessão em curso — de outro. Nada daqui sai do navegador e nada daqui
- * é sobre alunos.
+ *  - Recursos reutilizáveis (frases próprias, favoritas e ocultas; mensagem
+ *    final própria; leitura; «As minhas atividades»; ambiente, som e as outras
+ *    preferências do ecrã): na CONTA do professor, no servidor (`account.ts`).
+ *    Seguem a pessoa e encontram-se em qualquer computador.
+ *  - Configuração do equipamento (volume, ecrã inteiro, contraste, esconder os
+ *    controlos): no `localStorage`, numa chave SEM âmbito de pessoa e sem texto
+ *    nenhum (`DEVICE_STORAGE_KEY`). Não é sensível.
+ *  - A atividade em curso: em memória, mais uma referência SEM TEXTO no
+ *    `sessionStorage` do separador (`runReference.ts`), na chave do professor
+ *    (`storage_scope`, um HMAC opaco vindo do servidor). Morre com o separador
+ *    e apaga-se ao terminar a sessão.
+ *  - O sumário, o TPC e a mensagem escrita no momento: só em memória.
+ *
+ * No navegador não fica nenhum texto do professor: outra pessoa no mesmo
+ * computador não recupera nada. Nada daqui é sobre alunos.
  *
  * Cada valor lido é validado: um valor inválido (versão antiga, edição
  * manual) cai no valor por omissão em vez de rebentar o palco.
  */
 
-export const STORAGE_PREFIX = 'lapispro.classroom.v1';
-
-export function storageKey(scope: string): string {
-    return `${STORAGE_PREFIX}:${scope}`;
-}
+export {
+    DEVICE_STORAGE_KEY,
+    forgetClassroomBrowserData,
+    forgetThisDevice,
+    LEGACY_STORAGE_PREFIX,
+    purgeLegacyClassroomStorage,
+    RUN_STORAGE_PREFIX,
+    runStorageKey,
+} from './browserData';
 
 export type InitialActivity =
     'leitura' | 'autonomo' | 'personalizada' | 'temporizador' | 'nenhuma';
@@ -83,7 +111,7 @@ export type ClassroomState = {
     frases: PhraseLibraryState;
     leitura: ReadingActivity;
     minhas: MyActivity[];
-    /** A sessão do palco em curso, para recuperar ao recarregar (sem tocar). */
+    /** A sessão do palco em curso (em memória; no separador só a referência sem texto). */
     run: StageSession | null;
 };
 
@@ -193,11 +221,15 @@ export function parsePreferences(value: unknown): ClassroomPreferences {
         ),
         fraseFixa: nullableString(value.fraseFixa),
         rotacao: oneOf(value.rotacao, [0, 5, 10] as const, defaults.rotacao),
-        depoisDoFim: oneOf(
-            value.depoisDoFim,
-            ['manter', 'sumario', 'neutro'] as const,
-            defaults.depoisDoFim,
-        ),
+        // D-7: o sumário já não se mostra sozinho no fim; «sumario» passa a neutro.
+        depoisDoFim:
+            value.depoisDoFim === 'sumario'
+                ? 'neutro'
+                : oneOf(
+                      value.depoisDoFim,
+                      ['manter', 'neutro'] as const,
+                      defaults.depoisDoFim,
+                  ),
         genero: oneOf(
             value.genero,
             ['o', 'a', 'neutro', 'propria', 'nenhuma'] as const,
@@ -327,108 +359,799 @@ export function parseState(value: unknown): ClassroomState {
     };
 }
 
-function resolveStorage(storage?: Storage | null): Storage | null {
-    if (storage) {
+function resolveStorage(
+    kind: 'local' | 'session',
+    storage?: Storage | null,
+): Storage | null {
+    if (storage !== undefined) {
         return storage;
     }
 
     try {
-        return typeof window !== 'undefined' ? window.localStorage : null;
+        if (typeof window === 'undefined') {
+            return null;
+        }
+
+        return kind === 'local' ? window.localStorage : window.sessionStorage;
     } catch {
         return null;
     }
 }
 
-export function loadState(
-    scope: string,
-    storage?: Storage | null,
-): ClassroomState {
-    const target = resolveStorage(storage);
+// ── Configuração do equipamento ─────────────────────────
 
-    if (!target || !scope) {
-        return defaultState();
+/** Os únicos campos que ficam no navegador: nenhum é texto. */
+export const DEVICE_FIELDS = [
+    'volume',
+    'ecraInteiro',
+    'contraste',
+    'esconderApos',
+] as const;
+
+type DeviceField = (typeof DEVICE_FIELDS)[number];
+export type DevicePreferences = Pick<ClassroomPreferences, DeviceField>;
+
+/** As preferências que vão para a conta (o resto do ecrã, sem os textos). */
+export const ACCOUNT_PREFERENCE_FIELDS = [
+    'ambiente',
+    'som',
+    'mostrarHora',
+    'aviso30',
+    'fraseModo',
+    'fraseFixa',
+    'rotacao',
+    'depoisDoFim',
+    'genero',
+    'fraseFimFixa',
+    'inicial',
+    'inicialDestaque',
+    'marcadorFecho',
+] as const satisfies readonly (keyof ClassroomPreferences)[];
+
+function pick<T extends object, K extends keyof T>(
+    source: T,
+    keys: readonly K[],
+): Pick<T, K> {
+    const result = {} as Pick<T, K>;
+
+    for (const key of keys) {
+        result[key] = source[key];
+    }
+
+    return result;
+}
+
+export function loadDevicePreferences(
+    storage?: Storage | null,
+): DevicePreferences {
+    const defaults = pick(defaultPreferences(), DEVICE_FIELDS);
+    const target = resolveStorage('local', storage);
+
+    if (!target) {
+        return defaults;
     }
 
     try {
-        const raw = target.getItem(storageKey(scope));
+        const raw = target.getItem(DEVICE_STORAGE_KEY);
+        const parsed = raw ? (JSON.parse(raw) as unknown) : null;
 
-        return raw ? parseState(JSON.parse(raw)) : defaultState();
+        return pick(
+            parsePreferences(isRecord(parsed) ? parsed : {}),
+            DEVICE_FIELDS,
+        );
     } catch {
-        return defaultState();
+        return defaults;
     }
 }
 
-export function saveState(
-    scope: string,
-    state: ClassroomState,
+export function saveDevicePreferences(
+    preferences: ClassroomPreferences,
     storage?: Storage | null,
 ): boolean {
-    const target = resolveStorage(storage);
+    const target = resolveStorage('local', storage);
 
-    if (!target || !scope) {
+    if (!target) {
         return false;
     }
 
     try {
-        target.setItem(storageKey(scope), JSON.stringify(state));
+        target.setItem(
+            DEVICE_STORAGE_KEY,
+            JSON.stringify(pick(preferences, DEVICE_FIELDS)),
+        );
 
         return true;
     } catch {
-        // Cheio ou bloqueado (modo privado): continua a funcionar sem memória.
         return false;
     }
+}
+
+// ── A conta ─────────────────────────────────────────────
+
+/** O estado da Sala de Aula a partir do que a conta trouxe (e do equipamento). */
+export function stateFromAccount(
+    account: ClassroomAccount,
+    device: Partial<DevicePreferences> = {},
+): ClassroomState {
+    const items = account.items ?? [];
+    const remote = isRecord(account.preferences) ? account.preferences : {};
+    const closing = items.find((item) => item.kind === 'closing');
+    const reading = items.find((item) => item.kind === 'reading');
+
+    return {
+        v: 1,
+        prefs: parsePreferences({
+            ...remote,
+            ...device,
+            agradecimentoProprio: closing?.body ?? '',
+        }),
+        frases: parsePhraseLibrary({
+            fav: remote.fav,
+            ocultas: remote.ocultas,
+            recentes: [],
+            proprias: items
+                .filter((item) => item.kind === 'phrase')
+                .map((item) => ({
+                    id: item.ulid,
+                    category: item.title,
+                    text: item.body ?? '',
+                })),
+        }),
+        leitura: reading
+            ? parseReading({
+                  nome: reading.title,
+                  eyebrow: reading.body ?? '',
+                  dur: reading.duration_minutes,
+                  amb: reading.ambient,
+              })
+            : defaultReading(),
+        minhas: parseMyActivities(
+            items
+                .filter((item) => item.kind === 'activity')
+                .map((item) => ({
+                    id: item.ulid,
+                    nome: item.title,
+                    dur: item.duration_minutes,
+                    instr: item.body ?? '',
+                    amb: item.ambient ?? 'pref',
+                })),
+        ),
+        run: null,
+    };
+}
+
+/** O que se grava nas preferências da conta: sem textos, só escolhas e ids. */
+export function accountPreferencesOf(
+    state: ClassroomState,
+): Record<string, unknown> {
+    return {
+        ...pick(state.prefs, ACCOUNT_PREFERENCE_FIELDS),
+        fav: [...state.frases.fav],
+        ocultas: [...state.frases.ocultas],
+    };
 }
 
 export type ClassroomStore = ReturnType<typeof createClassroomStore>;
 
+export type ClassroomStoreOptions = {
+    account?: ClassroomAccount | null;
+    context?: ClassroomContext;
+    transport?: ClassroomTransport;
+    notify?: (message: string) => void;
+    local?: Storage | null;
+    session?: Storage | null;
+};
+
+type TrackedItem = { ulid: string | null; revision: number };
+
+const sameList = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((item, index) => item === b[index]);
+
 /**
- * Estado reativo da Sala de Aula. Começa nos valores por omissão (igual no
+ * Estado reativo da Sala de Aula. Começa no que a conta trouxe (igual no
  * servidor e no cliente, para não haver diferenças de hidratação) e só lê o
- * localStorage em `load()`, chamado depois de montar.
+ * navegador em `load()`, chamado depois de montar.
  */
-export function createClassroomStore(scope: string, storage?: Storage | null) {
-    const state = reactive<ClassroomState>(defaultState());
-    const persist = () => saveState(scope, state as ClassroomState, storage);
+export function createClassroomStore(
+    scope: string,
+    options: ClassroomStoreOptions = {},
+) {
+    const account = options.account ?? emptyAccount();
+    const transport = options.transport ?? httpTransport;
+    const context = options.context ?? null;
+    const state = reactive<ClassroomState>(stateFromAccount(account));
+    const queue = createSyncQueue(options.notify ?? (() => undefined));
+    let settingsRevision = account.revision ?? 0;
+    // Cada item escrito pelo professor, pelo id que o estado usa. Um item criado
+    // agora tem um id provisório até o servidor responder com o ulid.
+    const tracked = new Map<string, TrackedItem>();
+    const queuedKeys = new Set<string>();
+    // Provisório → ulid, para os pedidos que já estavam na fila com o provisório.
+    const aliases = new Map<string, string>();
+    const resolve = (id: string): string => aliases.get(id) ?? id;
+    let withoutText = false;
+    let readingId: string | null = null;
+    let closingId: string | null = null;
+    let sequence = 0;
+
+    for (const item of account.items ?? []) {
+        tracked.set(item.ulid, { ulid: item.ulid, revision: item.revision });
+
+        if (item.kind === 'reading') {
+            readingId = item.ulid;
+        }
+
+        if (item.kind === 'closing') {
+            closingId = item.ulid;
+        }
+    }
+
+    /** Põe um pedido na fila; um pedido igual ainda por começar não se repete. */
+    function enqueue(
+        key: string,
+        job: () => Promise<'done' | 'retry' | 'drop'>,
+    ): Promise<void> {
+        if (queuedKeys.has(key)) {
+            return queue.idle();
+        }
+
+        queuedKeys.add(key);
+
+        return queue.push(async () => {
+            queuedKeys.delete(key);
+            const outcome = await job();
+
+            // A tentar de novo: fica outra vez marcado, para não se duplicar.
+            if (outcome === 'retry') {
+                queuedKeys.add(key);
+            }
+
+            return outcome;
+        });
+    }
+
+    function provisionalId(prefix: string): string {
+        sequence += 1;
+
+        return `${prefix}${Date.now().toString(36)}${sequence}`;
+    }
+
+    /** O id provisório passa a ser o ulid em todo o lado onde aparece. */
+    function renameId(from: string, to: string): void {
+        if (from === to) {
+            return;
+        }
+
+        aliases.set(from, to);
+
+        // As favoritas, ocultas e frases fixas são preferências da conta: com o
+        // ulid no lugar do provisório, voltam a gravar-se.
+        const referenced =
+            state.frases.fav.includes(from) ||
+            state.frases.ocultas.includes(from) ||
+            state.prefs.fraseFixa === from ||
+            state.prefs.fraseFimFixa === from;
+
+        const swap = (id: string) => (id === from ? to : id);
+
+        state.frases = {
+            ...state.frases,
+            proprias: state.frases.proprias.map((phrase) =>
+                phrase.id === from ? { ...phrase, id: to } : phrase,
+            ),
+            fav: state.frases.fav.map(swap),
+            ocultas: state.frases.ocultas.map(swap),
+            recentes: state.frases.recentes.map(swap),
+        };
+        state.minhas = state.minhas.map((activity) =>
+            activity.id === from ? { ...activity, id: to } : activity,
+        );
+
+        if (
+            state.prefs.fraseFixa === from ||
+            state.prefs.fraseFimFixa === from
+        ) {
+            state.prefs = {
+                ...state.prefs,
+                fraseFixa:
+                    state.prefs.fraseFixa === from ? to : state.prefs.fraseFixa,
+                fraseFimFixa:
+                    state.prefs.fraseFimFixa === from
+                        ? to
+                        : state.prefs.fraseFimFixa,
+            };
+        }
+
+        if (state.run?.cfg.activityId === from) {
+            state.run = {
+                ...state.run,
+                cfg: { ...state.run.cfg, activityId: to },
+            };
+            writeReference();
+        }
+
+        const entry = tracked.get(from);
+
+        if (entry) {
+            tracked.delete(from);
+            tracked.set(to, entry);
+        }
+
+        if (readingId === from) {
+            readingId = to;
+        }
+
+        if (closingId === from) {
+            closingId = to;
+        }
+
+        if (referenced) {
+            saveSettings();
+        }
+    }
+
+    // ── Preferências da conta ──
+    function saveSettings(): void {
+        void enqueue('settings', async () => {
+            const result = await transport.saveSettings(
+                accountPreferencesOf(state as ClassroomState),
+                settingsRevision,
+            );
+
+            if (result.ok) {
+                settingsRevision = result.data.revision;
+
+                return 'done';
+            }
+
+            if (result.status === 409 && isRecord(result.data)) {
+                // Outra janela ou outro computador gravou primeiro: fica o do servidor.
+                const data = result.data as {
+                    preferences?: unknown;
+                    revision?: unknown;
+                    message?: unknown;
+                };
+                const remote = isRecord(data.preferences)
+                    ? data.preferences
+                    : {};
+
+                settingsRevision = Number(data.revision) || 0;
+                state.prefs = parsePreferences({
+                    ...state.prefs,
+                    ...remote,
+                    ...pick(state.prefs, DEVICE_FIELDS),
+                    agradecimentoProprio: state.prefs.agradecimentoProprio,
+                });
+                state.frases = {
+                    ...state.frases,
+                    fav: stringList(remote.fav),
+                    ocultas: stringList(remote.ocultas),
+                };
+                options.notify?.(
+                    typeof data.message === 'string'
+                        ? data.message
+                        : 'As preferências da Sala de Aula foram alteradas noutro sítio. Ficaram as mais recentes.',
+                );
+
+                return 'done';
+            }
+
+            return queue.failure(result.status);
+        });
+    }
+
+    // ── Itens (frases, atividades, leitura, fecho) ──
+    /**
+     * Um item que o servidor devolveu. Depois de gravar com êxito só se aprende o
+     * ulid e a revisão (o professor pode ter continuado a escrever entretanto);
+     * num conflito (409) fica o texto do servidor.
+     */
+    function adoptServerItem(
+        clientId: string,
+        item: ClassroomAccountItem,
+        overwrite = false,
+    ): void {
+        tracked.set(clientId, { ulid: item.ulid, revision: item.revision });
+        renameId(clientId, item.ulid);
+
+        if (!overwrite) {
+            if (item.kind === 'reading') {
+                readingId = item.ulid;
+            }
+
+            if (item.kind === 'closing') {
+                closingId = item.ulid;
+            }
+
+            return;
+        }
+
+        const id = item.ulid;
+
+        if (item.kind === 'phrase') {
+            state.frases = {
+                ...state.frases,
+                proprias: parsePhraseLibrary({
+                    proprias: state.frases.proprias.map((phrase) =>
+                        phrase.id === id
+                            ? {
+                                  id,
+                                  category: item.title,
+                                  text: item.body ?? '',
+                              }
+                            : phrase,
+                    ),
+                }).proprias,
+            };
+        } else if (item.kind === 'activity') {
+            state.minhas = parseMyActivities(
+                state.minhas.map((activity) =>
+                    activity.id === id
+                        ? {
+                              id,
+                              nome: item.title,
+                              dur: item.duration_minutes,
+                              instr: item.body ?? '',
+                              amb: item.ambient ?? 'pref',
+                          }
+                        : activity,
+                ),
+            );
+        } else if (item.kind === 'reading') {
+            readingId = id;
+            state.leitura = parseReading({
+                nome: item.title,
+                eyebrow: item.body ?? '',
+                dur: item.duration_minutes,
+                amb: item.ambient,
+            });
+        } else {
+            closingId = id;
+            state.prefs = parsePreferences({
+                ...state.prefs,
+                agradecimentoProprio: item.body ?? '',
+            });
+        }
+    }
+
+    function syncItem(
+        clientId: string,
+        payloadOf: () => ClassroomItemPayload | null,
+    ): void {
+        if (!tracked.has(resolve(clientId))) {
+            tracked.set(resolve(clientId), { ulid: null, revision: 0 });
+        }
+
+        void enqueue(`item:${resolve(clientId)}`, async () => {
+            // O id pode ter mudado (provisório → ulid) enquanto esperava na fila.
+            const id = resolve(clientId);
+            const entry = tracked.get(id);
+            const payload = payloadOf();
+
+            if (!entry || !payload) {
+                return 'done';
+            }
+
+            const result = entry.ulid
+                ? await transport.updateItem(entry.ulid, {
+                      ...payload,
+                      revision: entry.revision,
+                  })
+                : await transport.createItem(payload);
+
+            if (result.ok) {
+                adoptServerItem(id, result.data.item);
+
+                return 'done';
+            }
+
+            const conflict = isRecord(result.data) ? result.data : null;
+
+            if (result.status === 409 && conflict && isRecord(conflict.item)) {
+                // A leitura ou a mensagem de fecho já existiam (outra janela criou
+                // primeiro): fica a saber-se qual é, e grava-se lá o que se escreveu.
+                if (
+                    !entry.ulid &&
+                    (payload.kind === 'reading' || payload.kind === 'closing')
+                ) {
+                    adoptServerItem(id, conflict.item as ClassroomAccountItem);
+                    syncItem(resolve(id), payloadOf);
+
+                    return 'done';
+                }
+
+                // Atualizado noutro sítio, ou já existia (leitura, fecho): fica o do servidor.
+                adoptServerItem(
+                    id,
+                    conflict.item as ClassroomAccountItem,
+                    true,
+                );
+
+                if (typeof conflict.message === 'string') {
+                    options.notify?.(conflict.message);
+                }
+
+                return 'done';
+            }
+
+            return queue.failure(result.status);
+        });
+    }
+
+    function deleteItem(clientId: string): void {
+        void enqueue(`delete:${clientId}`, async () => {
+            const key = resolve(clientId);
+            const value = tracked.get(key);
+
+            if (!value) {
+                return 'done';
+            }
+
+            if (!value.ulid) {
+                tracked.delete(key);
+
+                return 'done';
+            }
+
+            const result = await transport.deleteItem(value.ulid);
+
+            if (result.ok || result.status === 404) {
+                tracked.delete(key);
+
+                return 'done';
+            }
+
+            return queue.failure(result.status);
+        });
+    }
+
+    const phrasePayload = (id: string) => (): ClassroomItemPayload | null => {
+        const index = state.frases.proprias.findIndex(
+            (phrase) => phrase.id === resolve(id),
+        );
+        const phrase = state.frases.proprias[index];
+
+        return phrase
+            ? {
+                  kind: 'phrase',
+                  title: phrase.category,
+                  body: phrase.text,
+                  duration_minutes: null,
+                  ambient: null,
+                  position: index,
+              }
+            : null;
+    };
+
+    const activityPayload = (id: string) => (): ClassroomItemPayload | null => {
+        const index = state.minhas.findIndex(
+            (activity) => activity.id === resolve(id),
+        );
+        const activity = state.minhas[index];
+
+        return activity
+            ? {
+                  kind: 'activity',
+                  title: activity.nome,
+                  body: activity.instr,
+                  duration_minutes: activity.dur,
+                  ambient: activity.amb === 'pref' ? null : activity.amb,
+                  position: index,
+              }
+            : null;
+    };
+
+    function syncReading(): void {
+        readingId ??= provisionalId('R');
+        syncItem(readingId, () => ({
+            kind: 'reading',
+            title: state.leitura.nome,
+            body: state.leitura.eyebrow || null,
+            duration_minutes: state.leitura.dur,
+            ambient: state.leitura.amb,
+            position: 0,
+        }));
+    }
+
+    function syncClosing(): void {
+        const text = state.prefs.agradecimentoProprio.trim();
+
+        if (!text) {
+            if (closingId) {
+                deleteItem(closingId);
+                closingId = null;
+            }
+
+            return;
+        }
+
+        closingId ??= provisionalId('C');
+        syncItem(closingId, () => {
+            const body = state.prefs.agradecimentoProprio.trim();
+
+            return body
+                ? {
+                      kind: 'closing',
+                      title: null,
+                      body,
+                      duration_minutes: null,
+                      ambient: null,
+                      position: 0,
+                  }
+                : null;
+        });
+    }
+
+    // ── A atividade em curso (só a referência, sem texto, no separador) ──
+    const sessionStorageTarget = () =>
+        resolveStorage('session', options.session);
+
+    function writeReference(): void {
+        const target = sessionStorageTarget();
+
+        if (!target || !scope) {
+            return;
+        }
+
+        try {
+            if (state.run) {
+                target.setItem(
+                    runStorageKey(scope),
+                    JSON.stringify(toReference(state.run as StageSession)),
+                );
+            } else {
+                target.removeItem(runStorageKey(scope));
+            }
+        } catch {
+            // Cheio ou bloqueado (modo privado): continua a funcionar sem memória.
+        }
+    }
+
+    function readReference(): unknown {
+        const target = sessionStorageTarget();
+
+        if (!target || !scope) {
+            return null;
+        }
+
+        try {
+            const raw = target.getItem(runStorageKey(scope));
+
+            return raw ? JSON.parse(raw) : null;
+        } catch {
+            return null;
+        }
+    }
 
     return {
         state,
         /**
-         * Lê o localStorage. A sessão guardada só se recupera se for desta
-         * aula e recente (ver `isRestorable`); caso contrário descarta-se,
-         * com a cortina que tivesse.
+         * Depois de recarregar, se a atividade em curso era uma mensagem escrita
+         * no momento ou uma atividade «só desta vez»: o texto não se guardou.
+         */
+        get restoredWithoutText(): boolean {
+            return withoutText;
+        },
+        /**
+         * Lê o navegador: apaga a chave antiga, aplica a configuração do
+         * equipamento e reconstrói a atividade em curso a partir da referência
+         * sem texto. Só se recupera se for desta aula e recente (`isRestorable`);
+         * caso contrário descarta-se, com a cortina que tivesse.
          */
         load(lessonUlid: string | null = null, now: number = Date.now()): void {
-            const loaded = loadState(scope, storage);
-            const stale =
-                loaded.run !== null &&
-                !isRestorable(loaded.run, lessonUlid, now);
+            purgeLegacyClassroomStorage(options.local);
+            state.prefs = parsePreferences({
+                ...state.prefs,
+                ...loadDevicePreferences(options.local),
+            });
 
-            if (stale) {
-                loaded.run = null;
-            }
+            const rebuilt = fromReference(
+                readReference(),
+                state as ClassroomState,
+                context,
+            );
 
-            Object.assign(state, loaded);
-
-            if (stale) {
-                persist();
+            if (rebuilt && isRestorable(rebuilt.session, lessonUlid, now)) {
+                state.run = rebuilt.session;
+                withoutText = rebuilt.withoutText;
+            } else {
+                state.run = null;
+                withoutText = false;
+                writeReference();
             }
         },
-        persist,
+        persist(): void {
+            saveDevicePreferences(
+                state.prefs as ClassroomPreferences,
+                options.local,
+            );
+            writeReference();
+        },
         setRun(run: StageSession | null): void {
             state.run = run ? { ...run, savedAt: Date.now() } : null;
-            persist();
+            writeReference();
         },
         updatePrefs(patch: Partial<ClassroomPreferences>): void {
+            const before = { ...state.prefs };
+
             state.prefs = parsePreferences({ ...state.prefs, ...patch });
-            persist();
+
+            const changed = (
+                Object.keys(patch) as (keyof ClassroomPreferences)[]
+            ).filter((key) => before[key] !== state.prefs[key]);
+
+            if (
+                changed.some((key) =>
+                    (DEVICE_FIELDS as readonly string[]).includes(key),
+                )
+            ) {
+                saveDevicePreferences(
+                    state.prefs as ClassroomPreferences,
+                    options.local,
+                );
+            }
+
+            if (
+                changed.some((key) =>
+                    (ACCOUNT_PREFERENCE_FIELDS as readonly string[]).includes(
+                        key,
+                    ),
+                )
+            ) {
+                saveSettings();
+            }
+
+            if (changed.includes('agradecimentoProprio')) {
+                syncClosing();
+            }
         },
         updatePhrases(patch: Partial<PhraseLibraryState>): void {
-            state.frases = { ...state.frases, ...patch };
-            persist();
+            const before = state.frases;
+            const next = { ...state.frases, ...patch };
+
+            state.frases = next;
+
+            if (
+                !sameList(before.fav, next.fav) ||
+                !sameList(before.ocultas, next.ocultas)
+            ) {
+                saveSettings();
+            }
+
+            if (patch.proprias) {
+                const previous = new Map(
+                    before.proprias.map((phrase) => [phrase.id, phrase]),
+                );
+                const current = new Set(
+                    next.proprias.map((phrase) => phrase.id),
+                );
+
+                for (const phrase of before.proprias) {
+                    if (!current.has(phrase.id)) {
+                        deleteItem(phrase.id);
+                    }
+                }
+
+                next.proprias.forEach((phrase, index) => {
+                    const old = previous.get(phrase.id);
+                    const oldIndex = before.proprias.indexOf(old as Phrase);
+
+                    if (
+                        !old ||
+                        old.text !== phrase.text ||
+                        old.category !== phrase.category ||
+                        oldIndex !== index
+                    ) {
+                        syncItem(phrase.id, phrasePayload(phrase.id));
+                    }
+                });
+            }
+            // `recentes` fica só em memória: não é preferência, e começar uma
+            // atividade não faz pedidos.
         },
         updateReading(patch: Partial<ReadingActivity>): void {
             state.leitura = parseReading({ ...state.leitura, ...patch });
-            persist();
+            syncReading();
         },
         saveActivity(activity: MyActivity): void {
             const index = state.minhas.findIndex(
@@ -443,11 +1166,25 @@ export function createClassroomStore(scope: string, storage?: Storage | null) {
             }
 
             state.minhas = parseMyActivities(next);
-            persist();
+
+            if (state.minhas.some((item) => item.id === activity.id)) {
+                syncItem(activity.id, activityPayload(activity.id));
+            }
         },
         removeActivity(id: string): void {
             state.minhas = state.minhas.filter((item) => item.id !== id);
-            persist();
+            deleteItem(id);
+        },
+        /** Volta a tentar o que ficou por guardar (a ligação voltou). */
+        retrySync(): Promise<void> {
+            return queue.retry();
+        },
+        /** Resolve quando não há pedidos a correr (testes). */
+        settled(): Promise<void> {
+            return queue.idle();
+        },
+        get pendingSync(): number {
+            return queue.pending;
         },
     };
 }

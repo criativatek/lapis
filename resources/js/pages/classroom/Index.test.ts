@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
-import { storageKey } from '@/classroom/preferences';
+import { runStorageKey } from '@/classroom/preferences';
 import { resetProjectionConfirmations } from '@/classroom/privacy';
 import Index from './Index.vue';
 
@@ -45,6 +45,7 @@ const context = {
 
 beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
     playSound.mockClear();
 });
 afterEach(() => {
@@ -91,7 +92,7 @@ describe('classroom/Index', () => {
         },
     );
 
-    it('starts a timer from the hub and persists it in the scoped key', async () => {
+    it('starts a timer from the hub and keeps only a text-free reference in the tab', async () => {
         const wrapper = mount(Index, {
             props: { context: null, storage_scope: 'scope-x' },
             attachTo: document.body,
@@ -104,7 +105,12 @@ describe('classroom/Index', () => {
         expect(
             document.querySelector('[data-test="classroom-stage"]'),
         ).not.toBeNull();
-        expect(localStorage.getItem(storageKey('scope-x'))).toContain('"run"');
+        expect(sessionStorage.getItem(runStorageKey('scope-x'))).toContain(
+            '"origin":"quick"',
+        );
+        // Nada da Sala de Aula fica no localStorage: o equipamento só se grava
+        // quando muda.
+        expect(localStorage.length).toBe(0);
         wrapper.unmount();
     });
 });
@@ -227,12 +233,17 @@ describe('classroom/Index — texto livre com o que parece um dado pessoal', () 
 
 describe('classroom/Index — nada começa sozinho', () => {
     it('abrir a página não inicia nenhuma atividade; «Nenhuma» tira o destaque', async () => {
-        localStorage.setItem(
-            storageKey('scope-n'),
-            JSON.stringify({ v: 1, prefs: { inicial: 'nenhuma' } }),
-        );
         const wrapper = mount(Index, {
-            props: { context, storage_scope: 'scope-n' },
+            props: {
+                context,
+                storage_scope: 'scope-n',
+                // As preferências vêm da conta (opção C).
+                account: {
+                    preferences: { inicial: 'nenhuma' },
+                    revision: 1,
+                    items: [],
+                },
+            },
             attachTo: document.body,
         });
 
@@ -420,5 +431,115 @@ describe('classroom/Index — o que o ecrã projetado não mostra nem faz', () =
         expect(stage()).not.toBeNull();
         expect(playSound).not.toHaveBeenCalled();
         reloaded.unmount();
+    });
+});
+
+describe('classroom/Index — D-7 e opção C', () => {
+    const flush = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+    const account = {
+        preferences: null,
+        revision: 0,
+        items: [
+            {
+                ulid: '01ACTIVITY',
+                kind: 'activity' as const,
+                title: 'Apoio ao aluno Martim',
+                body: 'Ver com o Martim',
+                duration_minutes: 10,
+                ambient: null,
+                position: 0,
+                revision: 1,
+            },
+        ],
+    };
+
+    it('a secção chama-se «Mostrar no ecrã» e não há «Projetar»', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-d7' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(wrapper.find('#classroom-project').text()).toBe(
+            'Mostrar no ecrã',
+        );
+        expect(wrapper.text()).not.toMatch(/\bProjetar\b/);
+        wrapper.unmount();
+    });
+
+    it('as atividades guardadas (texto do professor) ficam fechadas até as pedir', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-d7', account },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(wrapper.text()).not.toContain('Martim');
+        expect(
+            wrapper.find('[data-test="classroom-my-activities"]').exists(),
+        ).toBe(false);
+
+        await wrapper
+            .find('[data-test="classroom-my-activities-toggle"]')
+            .trigger('click');
+        expect(wrapper.text()).toContain('Apoio ao aluno Martim');
+        wrapper.unmount();
+    });
+
+    it('recarregar a meio de uma mensagem: o texto não volta, e pode escrever-se de novo', async () => {
+        const first = mount(Index, {
+            props: { context, storage_scope: 'scope-msg' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await first
+            .find('[data-test="classroom-project-message"]')
+            .trigger('click');
+        await flush();
+
+        const textarea = document.querySelector(
+            '#classroom-message',
+        ) as HTMLTextAreaElement;
+
+        textarea.value = 'Aviso: amanhã há visita de estudo.';
+        textarea.dispatchEvent(new Event('input'));
+        await flush();
+        (
+            document.querySelector(
+                '[data-test="classroom-message-project"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        expect(
+            sessionStorage.getItem(runStorageKey('scope-msg')),
+        ).not.toContain('visita');
+        first.unmount();
+        document.body.innerHTML = '';
+
+        const second = mount(Index, {
+            props: { context, storage_scope: 'scope-msg' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+        expect(second.find('[data-test="classroom-restore"]').text()).toContain(
+            'Por privacidade, o texto não ficou guardado.',
+        );
+        expect(
+            second.find('[data-test="classroom-restore-write-again"]').exists(),
+        ).toBe(true);
+        expect(document.body.textContent).not.toContain('visita');
+        second.unmount();
     });
 });

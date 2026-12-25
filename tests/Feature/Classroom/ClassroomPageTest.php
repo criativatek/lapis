@@ -121,6 +121,8 @@ class ClassroomPageTest extends TestCase
         $this->assertNotSame((string) $this->teacher->getKey(), $mine);
         $this->assertStringNotContainsString((string) $this->teacher->email, $mine);
         $this->assertStringNotContainsString($this->organization->ulid, $mine);
+        // Um HMAC com a chave da aplicação: sem ela não se reconstrói a partir do id e do ulid.
+        $this->assertNotSame(substr(hash('sha256', $this->teacher->getKey().'|'.$this->organization->ulid), 0, 20), $mine);
     }
 
     #[Test]

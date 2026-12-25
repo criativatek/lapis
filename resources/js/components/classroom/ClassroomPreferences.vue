@@ -27,8 +27,10 @@ import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 
 /**
- * As preferências essenciais da Sala de Aula. Ficam só neste navegador, na
- * chave do professor (ver `preferences.ts`). Nada aqui é obrigatório.
+ * As preferências essenciais da Sala de Aula. Ficam na conta do professor,
+ * exceto a configuração do equipamento (volume, ecrã inteiro, contraste e
+ * esconder os controlos), que fica neste navegador sem texto nenhum (opção C,
+ * ver `preferences.ts`). Nada aqui é obrigatório.
  */
 const props = defineProps<{ store: ClassroomStore }>();
 
@@ -500,9 +502,6 @@ function removePhrase(id: string): void {
                     >
                         <option value="manter">
                             Manter a mensagem de fim até decidir
-                        </option>
-                        <option value="sumario">
-                            Depois de 12 s, mostrar o sumário (se houver)
                         </option>
                         <option value="neutro">
                             Depois de 12 s, ecrã neutro

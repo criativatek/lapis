@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\ClassroomItem;
+use App\Models\ClassroomSetting;
 use App\Models\Lesson;
+use App\Models\User;
 use App\Services\Lessons\LessonPreparationContext;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -33,9 +36,15 @@ use Inertia\Response;
  *    do básico/secundário. A guarda não serve, porque a aula chega por `?aula=` e
  *    não por um parâmetro da rota, por isso a regra repete-se aqui, explícita.
  *
- * Não grava nada: as preferências ficam no navegador, numa chave própria de cada
- * pessoa em cada organização (`storage_scope`), porque o computador da sala é
- * partilhado. Nada se regista por um temporizador ter sido iniciado.
+ * Abrir não grava nada. Persistência híbrida (opção C): os recursos reutilizáveis do
+ * professor — preferências do ecrã, frases próprias, atividades, leitura e mensagem de
+ * fecho — ficam na CONTA (`account`; gravam-se em ClassroomSettingsController e
+ * ClassroomItemController) e seguem a pessoa em todas as organizações. No navegador fica
+ * só a configuração do equipamento (volume, ecrã inteiro, contraste, esconder os controlos),
+ * sem texto, e a atividade em curso como uma referência SEM TEXTO no sessionStorage do
+ * separador, numa chave própria de cada pessoa em cada organização (`storage_scope`),
+ * porque o computador da sala é partilhado. Nada se regista por um temporizador ter sido
+ * iniciado.
  */
 class ClassroomController extends Controller
 {
@@ -45,10 +54,44 @@ class ClassroomController extends Controller
     {
         abort_unless(config('lapis.classroom.enabled'), 404);
 
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
         return Inertia::render('classroom/Index', [
             'context' => $this->context($request->query('aula')),
-            'storage_scope' => substr(hash('sha256', $request->user()->getKey().'|'.$organization->get()->ulid), 0, 20),
+            // HMAC com a chave da aplicação e não um hash simples: o id e o ulid da organização
+            // não são segredos, e sem a chave ninguém reconstrói o âmbito a partir deles (nem
+            // reconhece, num navegador partilhado, de quem é cada chave guardada).
+            'storage_scope' => substr(hash_hmac('sha256', $user->getKey().'|'.$organization->get()->ulid, (string) config('app.key')), 0, 20),
+            'account' => $this->account($user),
         ]);
+    }
+
+    /**
+     * O que a Sala de Aula guarda na CONTA desta pessoa (opção C) — o mesmo em todas as
+     * organizações: as preferências (null e revisão 0 enquanto não gravou nenhuma) e os itens
+     * que escreveu. Só os seus, nunca os de outra pessoa; nada de alunos.
+     *
+     * @return array{preferences: array<string, mixed>|null, revision: int, items: list<array<string, mixed>>}
+     */
+    protected function account(User $user): array
+    {
+        $setting = ClassroomSetting::query()->where('user_id', $user->getKey())->first();
+
+        $items = ClassroomItem::query()
+            ->where('user_id', $user->getKey())
+            ->orderBy('kind')
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (ClassroomItem $item): array => $item->toClassroomArray())
+            ->all();
+
+        return [
+            'preferences' => $setting?->preferences,
+            'revision' => $setting->revision ?? 0,
+            'items' => array_values($items),
+        ];
     }
 
     /**
