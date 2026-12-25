@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import { Pencil, Plus, Trash2, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -455,11 +455,38 @@ const gradeLevelsError = computed(() => {
 });
 
 // PROGRESSIVO (LV-08): a escala já vem preenchida e o ano de escolaridade é opcional,
-// por isso recolhem-se e dizem-se no resumo. Um erro em qualquer um abre o grupo. O
-// «aberto à partida» decide-se ao montar: escolher a escala não fecha o grupo a meio.
-const scaleMissingAtStart = form.scale_id === null;
-const noteWrittenAtStart = Boolean(props.initial?.change_note);
-const moreOpen = computed(() => scaleMissingAtStart || Boolean(form.errors.scale_id || gradeLevelsError.value));
+// por isso recolhem-se e dizem-se no resumo. O «aberto à partida» decide-se ao montar:
+// escolher a escala não fecha o grupo a meio. Depois, o estado é do professor (o
+// `toggle` do <details> escreve-o de volta), e só um erro num campo recolhido o reabre,
+// mesmo que seja o mesmo erro de antes, depois de o grupo ter sido fechado à mão.
+// Nunca se fecha sozinho. (O `-mx-1` do <details> com o `px-1` de dentro dá margem ao
+// anel de foco, que o `::details-content` pode cortar, sem mudar o alinhamento.)
+const moreOpen = ref(form.scale_id === null);
+const noteOpen = ref(Boolean(props.initial?.change_note));
+
+function isMoreField(key: string): boolean {
+    return key === 'scale_id' || key === 'grade_levels' || /^grade_levels\.\d+$/.test(key);
+}
+
+function openGroupsWithErrors(errors: Record<string, string | undefined>): void {
+    const keys = Object.keys(errors).filter((key) => Boolean(errors[key]));
+
+    if (keys.some(isMoreField)) {
+        moreOpen.value = true;
+    }
+
+    if (keys.includes('change_note')) {
+        noteOpen.value = true;
+    }
+}
+
+// Dois caminhos para o mesmo efeito: o `watch` apanha os erros quando mudam; o
+// `onError` do envio apanha um erro igual ao anterior, que pode não mudar nada.
+watch(
+    () => form.errors,
+    (errors) => openGroupsWithErrors(errors as Record<string, string | undefined>),
+    { deep: true },
+);
 const moreSummary = computed(() => {
     const scale = selectedScale.value?.label ?? 'por escolher';
     const levels = form.grade_levels.length ? form.grade_levels.join(', ') : 'nenhum indicado';
@@ -474,7 +501,10 @@ function submit(): void {
         addGradeLevel();
     }
 
-    form.submit(props.method, props.submitUrl, { preserveScroll: true });
+    form.submit(props.method, props.submitUrl, {
+        preserveScroll: true,
+        onError: (errors) => openGroupsWithErrors(errors),
+    });
 }
 </script>
 
@@ -536,11 +566,16 @@ function submit(): void {
                 </p>
                 <InputError :message="form.errors.subject_id" />
             </div>
-            <details class="sm:col-span-2" :open="moreOpen || undefined" data-test="profile-more">
-                <summary class="cursor-pointer py-3 text-sm text-muted-foreground sm:py-2">
+            <details
+                class="-mx-1 sm:col-span-2"
+                :open="moreOpen"
+                data-test="profile-more"
+                @toggle="moreOpen = ($event.target as HTMLDetailsElement).open"
+            >
+                <summary class="cursor-pointer px-1 py-3 text-sm text-muted-foreground sm:py-2">
                     {{ moreSummary }}
                 </summary>
-                <div class="grid gap-4 pt-1 sm:grid-cols-2">
+                <div class="grid gap-4 px-1 pt-1 pb-1 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="grade_level_input">Ano(s) de escolaridade</Label>
                         <div class="flex gap-2">
@@ -735,11 +770,13 @@ function submit(): void {
 
         <details
             v-if="canManage && method === 'put'"
-            :open="noteWrittenAtStart || Boolean(form.errors.change_note) || undefined"
+            class="-mx-1"
+            :open="noteOpen"
             data-test="change-note-field"
+            @toggle="noteOpen = ($event.target as HTMLDetailsElement).open"
         >
-            <summary class="cursor-pointer py-3 text-sm font-medium sm:py-2">Nota de alteração (opcional)</summary>
-            <div class="grid gap-2 pt-1">
+            <summary class="cursor-pointer px-1 py-3 text-sm font-medium sm:py-2">Nota de alteração (opcional)</summary>
+            <div class="grid gap-2 px-1 pt-1 pb-1">
                 <Label for="change_note" class="sr-only">Nota de alteração (opcional)</Label>
                 <Textarea
                     id="change_note"
