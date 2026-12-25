@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import DemoBanner from '@/components/demo/DemoBanner.vue';
 import DemoExperience from '@/components/demo/DemoExperience.vue';
 import DemoInstruments from '@/components/demo/DemoInstruments.vue';
+import DemoProfileStarter from '@/components/demo/DemoProfileStarter.vue';
 import DemoScaleLegend from '@/components/demo/DemoScaleLegend.vue';
 import DemoTeacherDecision from '@/components/demo/DemoTeacherDecision.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
@@ -38,11 +39,15 @@ const showSelfAssessment = ref(false);
     <div class="space-y-6 p-4">
         <DemoBanner :notice="notice" current="pauta" :variation-key="variation?.key ?? null" />
 
-        <header class="space-y-1">
-            <h1 class="text-[22px] leading-7 font-semibold">Pauta · {{ demoClass.label }}</h1>
-            <p class="text-sm text-muted-foreground">
-                {{ demoClass.subject }} · {{ demoClass.grade_level }} ano · {{ demoClass.period }} · {{ demoClass.academic_year }}
-            </p>
+        <header class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <h1 class="text-[22px] leading-7 font-semibold">Pauta · {{ demoClass.label }}</h1>
+                <p class="text-sm text-muted-foreground">
+                    {{ demoClass.subject }} · {{ demoClass.grade_level }} ano · {{ demoClass.period }} · {{ demoClass.academic_year }}
+                </p>
+            </div>
+            <!-- D13: a única ponte para os dados reais; só a estrutura do perfil, com confirmação. -->
+            <DemoProfileStarter :starter="profileStarter" />
         </header>
 
         <DemoExperience page="pauta" :variations="variations" :variation="variation" :canonical="sheet" />

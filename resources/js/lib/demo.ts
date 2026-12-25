@@ -65,6 +65,27 @@ export type DemoTeacherDecisionExample = {
 
 export type DemoClass = { label: string; subject: string; grade_level: string; academic_year: string; period: string };
 
+/**
+ * «Usar este perfil como ponto de partida» (D13): o que o diálogo precisa para
+ * rever a estrutura e escolher o destino. Chega por recarga parcial, só quando
+ * o diálogo abre. `reason` diz porque a ação não está disponível (módulo,
+ * plano suspenso, permissão, sem ano letivo, sem disciplina); `null` = disponível.
+ */
+export type DemoProfileStarter = {
+    reason: 'module' | 'read_only' | 'permission' | 'no_year' | 'no_subject' | null;
+    message: string | null;
+    structure: { domains: { name: string; weight: string }[]; scale: string; subject: string; grade_level: string };
+    academicYears: { id: number; label: string }[];
+    subjects: { id: number; label: string }[];
+    existingProfiles: { ulid: string; name: string }[];
+    defaultName: string | null;
+};
+
+/** O nome como a deteção de duplicados o compara: sem maiúsculas e sem espaços a mais (igual ao servidor). */
+export function normalizedProfileName(name: string): string {
+    return name.trim().replace(/\s+/gu, ' ').toLocaleLowerCase('pt-PT');
+}
+
 export type DemoPageProps = {
     notice: string | null;
     demoClass: DemoClass;
@@ -78,6 +99,8 @@ export type DemoPageProps = {
     teacherDecisionExample: DemoTeacherDecisionExample;
     variations: DemoVariationSummary[];
     variation: DemoVariation | null;
+    /** Opcional: só existe depois de o diálogo «Usar este perfil como ponto de partida» a pedir. */
+    profileStarter?: DemoProfileStarter;
 };
 
 /** O que o motor deu a um aluno, para pôr lado a lado. */

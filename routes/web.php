@@ -53,6 +53,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\Demo\DemoClassController;
+use App\Http\Controllers\Demo\DemoProfileController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -555,6 +556,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('avaliacao', [DemoClassController::class, 'assessment'])->name('assessment');
         Route::get('evolucao', [DemoClassController::class, 'progress'])->name('progress');
         Route::get('reuniao', [DemoClassController::class, 'meeting'])->name('meeting');
+        // «Usar este perfil como ponto de partida» (D13): a ÚNICA escrita da demonstração,
+        // só com confirmação explícita. Cria um perfil real em rascunho, por isso exige o
+        // mesmo módulo que a criação de perfis; a Policy está no Form Request.
+        Route::post('perfil', [DemoProfileController::class, 'store'])
+            ->middleware('module:assessment_profiles')->name('profile.store');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

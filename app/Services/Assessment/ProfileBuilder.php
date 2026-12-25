@@ -21,7 +21,7 @@ class ProfileBuilder
 {
     /**
      * @param  array<string, mixed>  $attributes  name, academic_year_id, subject_id, description
-     * @param  list<array{name: string, weight: float}>  $domains
+     * @param  list<array{name: string, weight: float|string}>  $domains  weight as a decimal string where possible (DECIMAL column)
      * @param  list<string>  $gradeLevels
      */
     public function create(array $attributes, int $scaleId, array $domains, array $gradeLevels = []): AssessmentProfile
@@ -139,7 +139,7 @@ class ProfileBuilder
     }
 
     /**
-     * @param  list<array{name: string, weight: float}>  $domains
+     * @param  list<array{name: string, weight: float|string}>  $domains
      * @param  array<int, array{expected_element_count: int|null, minimum_element_count: int|null}>  $counts  by domain id
      */
     protected function syncDomains(AssessmentProfileVersion $version, int $subjectId, array $domains, array $counts = []): void
