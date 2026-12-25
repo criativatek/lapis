@@ -495,7 +495,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                          fonte da Pauta, dita antes de se clicar. -->
                                     <span
                                         v-if="row.classification?.proposal_is_stale"
-                                        class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                        class="ml-1 inline-flex items-center gap-0.5 rounded border border-sky-300 bg-sky-50 px-1 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                                         :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Use «Gerar / atualizar propostas» antes de a usar.`"
                                         data-test="stale-proposal"
                                     >
@@ -522,7 +522,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                         </span>
                                         <CircleAlert
                                             v-if="row.classification.overridden"
-                                            class="ml-0.5 inline size-3 text-amber-500"
+                                            class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400"
                                             :title="
                                                 row.classification.observation
                                                     ? `Diferente da proposta. ${row.classification.observation}`
