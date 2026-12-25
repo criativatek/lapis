@@ -397,6 +397,18 @@ avaliação». São a mesma coisa.
 - **`instrument_items`** (§4.2): as questões, com cotação, modo de pontuação,
   marca de bónus e `criterion_note` (comentário privado do professor sobre a
   questão; acompanha a grelha quando esta é copiada para outra turma).
+  **Bónus no motor v1.2** (`CalculationEngine::VERSION`; adenda definitiva do
+  bónus e DEC-RESP-20261224-C/D). O limite é por aluno × elemento × domínio: o
+  bónus soma ao numerador, nunca ao denominador, e só até à margem
+  (cotação normal aplicável − pontos normais obtidos). O excedente não passa a
+  outro domínio, elemento ou momento, e vários bónus do mesmo domínio somam-se
+  antes do limite. Espera enquanto houver uma questão normal desse domínio e
+  elemento por corrigir ou em revisão (o resultado fica parcial). Não se aplica
+  sem cotação normal aplicável nem a quem faltou a todas as normais. A margem
+  conta-se antes do desconto, e um desconto nunca leva o elemento abaixo de 0
+  no domínio. As células ficam como o professor as lançou. A explicação leva,
+  por domínio, `bonus` (atribuído, aplicado, estado, descontos, piso e
+  `adjustment`) e, no topo, `bonus_without_domain`, só onde existem.
 - **`item_domain_allocations`** (§4.3): que percentagem de cada questão conta
   para cada domínio.
 - **`student_item_scores`** (§4.4): a pontuação de uma inscrição numa questão,

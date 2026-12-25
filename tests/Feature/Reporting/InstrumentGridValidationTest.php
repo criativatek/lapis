@@ -392,7 +392,7 @@ class InstrumentGridValidationTest extends TestCase
     // ============================================== bónus acima de 100 % e deduções
 
     #[Test]
-    public function a_result_above_one_hundred_percent_is_printed_as_it_is_and_the_chart_does_not_hide_it(): void
+    public function a_bonus_beyond_the_margin_is_kept_in_the_raw_score_and_the_result_stops_at_one_hundred_percent(): void
     {
         [$class, $a] = $this->scenario();
         $instrument = $this->make($class, [
@@ -412,28 +412,64 @@ class InstrumentGridValidationTest extends TestCase
         $document = $this->document($instrument, 'graficos=1');
         $kinds = array_column($document['blocks'][0]['columns'], 'kind');
 
-        // 10 + 2 over 10 is 120 %: the sheet says 120,0 %, and the raw score says 12/10.
-        $this->assertSame('120,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
+        // 10 + 2 over 10: engine v1.2 bounds the bonus by the element's margin in the domain
+        // (DEC-RESP-20261224-C), so the result is 100,0 % (it was 120,0 % up to v1.1). The raw
+        // score is the sum of the cells and keeps what the teacher gave: 12/10.
+        $this->assertSame('100,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
         $this->assertSame('12/10', $document['blocks'][0]['rows'][0]['cells'][array_search('raw', $kinds, true)]['text']);
 
-        // The distribution cannot lose the student that no level of the scale reaches:
-        // the bars and the note together account for every student with a result.
+        // No result is out of the scale any more: every student with a result is in a bar.
         $chart = $document['charts']['distribution'];
         $placed = array_sum(array_map(fn (array $bar): int => (int) explode(' · ', $bar['value_text'])[0], $chart['bars']));
 
         $this->assertSame(6, $chart['n']);
-        $this->assertSame(5, $placed, 'the 120 % result is in no band of the scale');
-        $this->assertNotNull($chart['unplaced_note'], 'and the chart says so instead of adding up to less than the class');
-        $this->assertStringContainsString('1 resultado', (string) $chart['unplaced_note']);
-        $this->assertStringContainsString((string) $chart['unplaced_note'], $this->pdfText($instrument, '?graficos=1'), 'the PDF says it too');
+        $this->assertSame(6, $placed);
+        $this->assertNull($chart['unplaced_note']);
 
         // The chart by question: the bonus question is 3 points earned over 6 × 2 possible.
         $bonus = array_column($document['charts']['questions']['bars'], null, 'label')['B1'];
         $this->assertSame('25,0 %', $bonus['value_text']);
-        // The mean of the six results — 120, 80, 70, 60, 100 and 50 — is 80, on an absolute axis.
+        // The mean of the six results — 100, 80, 70, 60, 100 and 50 — is 76,67 (76,7 %), on an absolute axis.
         $mean = $document['charts']['means']['bars'][0];
-        $this->assertSame('80,0 %', $mean['value_text']);
-        $this->assertSame('80.0', $mean['width']);
+        $this->assertSame('76,7 %', $mean['value_text']);
+        $this->assertSame('76.7', $mean['width']);
+    }
+
+    #[Test]
+    public function a_cotacao_lowered_after_marking_is_printed_as_it_is_and_the_bonus_never_subtracts(): void
+    {
+        // A cotação de Q1 desce de 10 para 8 depois de lançados os 10 pontos: o resultado passa
+        // de 100 % (125 %) sem bónus nenhum, e nenhuma banda o alcança. O bónus de 2 já não tem
+        // margem e não tira nada (a margem nunca fica negativa, motor v1.2).
+        [$class, $a] = $this->scenario();
+        $instrument = $this->make($class, [
+            ['code' => 'Q1', 'label' => 'Q1', 'points_possible' => 10, 'domains' => [['domain_id' => $a->id, 'allocation_percent' => 100]]],
+            ['code' => 'B1', 'label' => 'Bónus', 'points_possible' => 2, 'is_bonus' => true, 'domains' => [['domain_id' => $a->id, 'allocation_percent' => 100]]],
+        ], ['total_points' => 10, 'allow_bonus' => true]);
+        $this->score($instrument, $class, [
+            1 => ['Q1' => [ResultState::Assessed, 10.0], 'B1' => [ResultState::Assessed, 2.0]],
+            2 => ['Q1' => [ResultState::Assessed, 8.0], 'B1' => [ResultState::Assessed, 0.0]],
+            3 => ['Q1' => [ResultState::Assessed, 7.0], 'B1' => [ResultState::Assessed, 0.0]],
+            4 => ['Q1' => [ResultState::Assessed, 6.0], 'B1' => [ResultState::Assessed, 0.0]],
+            5 => ['Q1' => [ResultState::Assessed, 4.0], 'B1' => [ResultState::Assessed, 1.0]],
+            6 => ['Q1' => [ResultState::Assessed, 5.0], 'B1' => [ResultState::Assessed, 0.0]],
+        ]);
+        $this->asTenant(fn () => $instrument->items()->where('code', 'Q1')->update(['points_possible' => 8]));
+        $this->conclude($instrument);
+
+        $document = $this->document($instrument, 'graficos=1');
+        $kinds = array_column($document['blocks'][0]['columns'], 'kind');
+
+        // 10/8 = 125 %, e não 10/8 − 2 nem (10 + 2)/8: o bónus fica fora, e nada se subtrai.
+        $this->assertSame('125,0 %', $document['blocks'][0]['rows'][0]['cells'][array_search('result', $kinds, true)]['text']);
+
+        $chart = $document['charts']['distribution'];
+        $placed = array_sum(array_map(fn (array $bar): int => (int) explode(' · ', $bar['value_text'])[0], $chart['bars']));
+
+        $this->assertSame(6, $chart['n']);
+        $this->assertSame(5, $placed, 'the 125 % result is in no band of the scale');
+        $this->assertNotNull($chart['unplaced_note'], 'and the chart says so instead of adding up to less than the class');
+        $this->assertStringContainsString('1 resultado', (string) $chart['unplaced_note']);
     }
 
     #[Test]
