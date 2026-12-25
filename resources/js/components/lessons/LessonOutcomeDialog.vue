@@ -235,7 +235,7 @@ function submit(): void {
                     <DialogDescription>
                         <span v-if="lessonContext" class="block font-medium text-foreground">{{ lessonContext }}</span>
                         <template v-if="annul">
-                            A aula passa a «Aula não realizada», com a causa e o motivo que indicares. A correção fica no
+                            A aula passa a «Aula não realizada», com a causa e o motivo que indicar. A correção fica no
                             histórico da aula.
                         </template>
                         <template v-else-if="rectify">
@@ -251,7 +251,7 @@ function submit(): void {
                 <div v-if="unsavedChanges && !rectify && !annul" :class="['space-y-3 rounded-xl border p-4 text-sm', SURFACE.sky]" data-testid="outcome-unsaved">
                     <p class="flex items-start gap-2">
                         <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                        Tens alterações por guardar no sumário desta aula. Guarda-as primeiro: a preparação que passa
+                        Tem alterações por guardar no sumário desta aula. Guarde-as primeiro: a preparação que passa
                         para a aula seguinte é a que está guardada.
                     </p>
                     <Button
@@ -273,7 +273,7 @@ function submit(): void {
                     data-testid="retroactive-info"
                 >
                     <p>
-                        A aula de {{ retroactive.closed_after }}, depois desta, já está fechada. Podes registar esta aula como
+                        A aula de {{ retroactive.closed_after }}, depois desta, já está fechada. Pode registar esta aula como
                         não realizada: nenhuma aula já lecionada muda de número, e fica uma lacuna na numeração no sítio
                         onde esta aula estava.
                     </p>
@@ -333,7 +333,7 @@ function submit(): void {
                 <div v-if="form.outcome === 'teacher_absent'" class="grid gap-2">
                     <Label for="outcome-reason">Motivo</Label>
                     <NativeSelect id="outcome-reason" v-model="form.reason" name="reason" required>
-                        <option value="" disabled>Escolhe o motivo</option>
+                        <option value="" disabled>Escolha o motivo</option>
                         <option v-for="reason in reasons" :key="reason.value" :value="reason.value">{{ reason.label }}</option>
                     </NativeSelect>
                     <InputError :message="form.errors.reason" />
@@ -343,7 +343,7 @@ function submit(): void {
                     <div class="grid gap-2">
                         <Label for="outcome-cause">Causa</Label>
                         <NativeSelect id="outcome-cause" v-model="form.cause" name="cause" required>
-                            <option value="" disabled>Escolhe a causa</option>
+                            <option value="" disabled>Escolha a causa</option>
                             <option v-for="cause in notHeldOptions.causes" :key="cause.value" :value="cause.value">{{ cause.label }}</option>
                         </NativeSelect>
                         <InputError :message="form.errors.cause" />
@@ -360,7 +360,7 @@ function submit(): void {
                             {{ option.label }}
                         </label>
                         <p v-if="form.situation === 'adhered'" class="text-xs text-muted-foreground" data-testid="adhesion-note">
-                            «Greve do professor» é uma declaração tua e facultativa: só tu a vês.
+                            «Greve do professor» é uma declaração sua e facultativa: só fica visível para si.
                         </p>
                         <InputError :message="form.errors.situation" />
                     </fieldset>
@@ -376,7 +376,7 @@ function submit(): void {
                             class="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
                             aria-describedby="outcome-cause-note-hint"
                         />
-                        <p id="outcome-cause-note-hint" class="text-xs text-muted-foreground">Evita incluir dados pessoais.</p>
+                        <p id="outcome-cause-note-hint" class="text-xs text-muted-foreground">Evite incluir dados pessoais.</p>
                         <InputError :message="form.errors.cause_note" />
                     </div>
 
@@ -412,7 +412,7 @@ function submit(): void {
                         aria-describedby="outcome-rectification-note-hint"
                     />
                     <p id="outcome-rectification-note-hint" class="text-xs text-muted-foreground">
-                        Fica no histórico da aula<template v-if="rectify">, visível só para ti</template>. Evita incluir dados pessoais.
+                        Fica no histórico da aula<template v-if="rectify">, visível só para si</template>. Evite incluir dados pessoais.
                     </p>
                     <InputError :message="form.errors.rectification_note" />
                 </div>

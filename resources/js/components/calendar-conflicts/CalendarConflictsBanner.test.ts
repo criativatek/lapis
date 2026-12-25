@@ -167,7 +167,7 @@ describe('CalendarConflictsBanner', () => {
         const wrapper = await mountBanner();
         const alert = wrapper.get('[data-testid="calendar-conflicts-alert"]');
 
-        expect(alert.text()).toContain('Há 4 aulas das tuas turmas em dias sem aulas (Interrupção de Natal)');
+        expect(alert.text()).toContain('Há 4 aulas das suas turmas em dias sem aulas (Interrupção de Natal)');
         expect(wrapper.get('[data-testid="calendar-conflicts-open"]').text()).toBe('Ver e corrigir');
     });
 
@@ -223,7 +223,7 @@ describe('CalendarConflictsBanner', () => {
 
         const wrapper = await mountBanner();
 
-        expect(wrapper.get('[data-testid="calendar-conflicts-alert"]').text()).toContain('Há 4 aulas das tuas turmas em dias sem aulas (Ponte, Interrupção de Natal)');
+        expect(wrapper.get('[data-testid="calendar-conflicts-alert"]').text()).toContain('Há 4 aulas das suas turmas em dias sem aulas (Ponte, Interrupção de Natal)');
         const classes = wrapper.get('[data-testid="calendar-conflicts-open"]').classes();
         expect(classes).toContain('min-h-11');
         expect(classes.some((name) => name.startsWith('sm:min-h-'))).toBe(false);
@@ -237,10 +237,10 @@ describe('CalendarConflictsBanner', () => {
         const wrapper = await mountBanner();
         const alert = wrapper.get('[data-testid="calendar-conflicts-alert"]').text();
 
-        expect(alert).toContain('Há 1 aula das tuas turmas em dias sem aulas (Interrupção de Natal) que precisa da tua revisão');
+        expect(alert).toContain('Há 1 aula das suas turmas em dias sem aulas (Interrupção de Natal) que precisa da sua revisão');
         expect(wrapper.get('[data-testid="calendar-conflicts-text"]').text()).toContain('Já foi corrigido o que podia ser corrigido automaticamente.');
         // Uma só aula: no singular.
-        expect(wrapper.get('[data-testid="calendar-conflicts-text"]').text()).toContain('Esta fica como está: abre-a e decide.');
+        expect(wrapper.get('[data-testid="calendar-conflicts-text"]').text()).toContain('Esta fica como está: abra-a e decida.');
         expect(alert).not.toContain('Podem ser corrigidas daqui');
         expect(wrapper.get('[data-testid="calendar-conflicts-open"]').text()).toBe('Ver aulas para rever');
 
@@ -304,7 +304,7 @@ describe('CalendarConflictsBanner', () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="regularize-error"]').text()).toContain(
-            'O calendário ou as aulas mudaram entretanto. Vê de novo a pré-visualização antes de confirmar.',
+            'O calendário ou as aulas mudaram entretanto. Veja de novo a pré-visualização antes de confirmar.',
         );
         expect(previews).toBe(2);
         expect(wrapper.emitted('changed')).toBeUndefined();

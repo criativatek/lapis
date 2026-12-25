@@ -162,7 +162,7 @@ function forbiddenMessage(body: unknown): string {
 
     return message && message !== 'This action is unauthorized.' && message !== 'Forbidden'
         ? `${message} Nada foi alterado.`
-        : 'Não tens permissão para corrigir estas aulas. Nada foi alterado.';
+        : 'Não tem permissão para corrigir estas aulas. Nada foi alterado.';
 }
 
 function lessonsOf(item: ReconciliationClass, kind: 'A' | 'B'): ReconciliationLesson[] {
@@ -272,7 +272,7 @@ async function confirm(): Promise<void> {
         }
 
         if (!result.ok || result.body === null) {
-            error.value = 'Não foi possível corrigir. Nada foi alterado — tenta outra vez.';
+            error.value = 'Não foi possível corrigir. Nada foi alterado — tente outra vez.';
             submitting.value = false;
 
             return;
@@ -317,27 +317,27 @@ async function confirm(): Promise<void> {
                         Já foi corrigido o que podia ser corrigido automaticamente.
                         {{
                             reviewList.length === 1
-                                ? 'Esta aula das tuas turmas cai num dia sem aulas e fica como está: abre-a e decide.'
-                                : 'Estas aulas das tuas turmas caem em dias sem aulas e ficam como estão: abre cada uma e decide.'
+                                ? 'Esta aula das suas turmas cai num dia sem aulas e fica como está: abra-a e decida.'
+                                : 'Estas aulas das suas turmas caem em dias sem aulas e ficam como estão: abra cada uma e decida.'
                         }}
                     </template>
                     <template v-else-if="canRegularize">
-                        Vê o que acontece às aulas das tuas turmas que caem em feriados e interrupções. Nada
-                        muda até confirmares.
+                        Veja o que acontece às aulas das suas turmas que caem em feriados e interrupções. Nada
+                        muda até confirmar.
                     </template>
                     <template v-else>
                         {{
                             reviewList.length === 1
-                                ? 'Esta aula das tuas turmas cai num feriado ou numa interrupção.'
-                                : 'Estas aulas das tuas turmas caem em feriados ou interrupções.'
+                                ? 'Esta aula das suas turmas cai num feriado ou numa interrupção.'
+                                : 'Estas aulas das suas turmas caem em feriados ou interrupções.'
                         }}
                         <template v-if="blockedReason === 'read_only'">
-                            O plano da organização só permite consultar as aulas, por isso aqui só podes vê-las.
+                            O plano da organização só permite consultar as aulas, por isso aqui só pode vê-las.
                         </template>
                         <template v-else-if="blockedReason === 'support_session'">
-                            Numa sessão de suporte não se corrigem aulas: aqui só podes consultá-las.
+                            Numa sessão de suporte não se corrigem aulas: aqui só pode consultá-las.
                         </template>
-                        <template v-else>O ano letivo está fechado, por isso aqui só podes consultá-las.</template>
+                        <template v-else>O ano letivo está fechado, por isso aqui só pode consultá-las.</template>
                     </template>
                 </DialogDescription>
             </DialogHeader>
@@ -359,7 +359,7 @@ async function confirm(): Promise<void> {
             </Alert>
 
             <p v-if="loading" class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-                <Spinner /> A ver as tuas aulas…
+                <Spinner /> A ver as suas aulas…
             </p>
 
             <div v-if="plan && !loading" class="space-y-4 text-sm" data-testid="regularize-preview">
@@ -446,7 +446,7 @@ async function confirm(): Promise<void> {
             >
                 <h3 id="regularize-review" class="font-semibold">Aulas para rever uma a uma</h3>
                 <p class="text-muted-foreground">
-                    Não são alteradas automaticamente — cada uma diz porquê. Abre cada uma e decide.
+                    Não são alteradas automaticamente — cada uma diz porquê. Abra cada uma e decida.
                 </p>
                 <ul class="space-y-2">
                     <li v-for="lesson in reviewList" :key="lesson.ulid" class="space-y-0.5" data-testid="regularize-review-item">

@@ -189,7 +189,7 @@ final class AnnulTaughtLesson
 
         if (mb_strlen($motive) < RectifyLessonOutcome::MOTIVE_MIN || mb_strlen($motive) > RectifyLessonOutcome::MOTIVE_MAX) {
             throw ValidationException::withMessages([
-                'rectification_note' => __('Indica o motivo da correção (entre :min e :max carateres).', ['min' => RectifyLessonOutcome::MOTIVE_MIN, 'max' => RectifyLessonOutcome::MOTIVE_MAX]),
+                'rectification_note' => __('Indique o motivo da correção (entre :min e :max carateres).', ['min' => RectifyLessonOutcome::MOTIVE_MIN, 'max' => RectifyLessonOutcome::MOTIVE_MAX]),
             ]);
         }
 

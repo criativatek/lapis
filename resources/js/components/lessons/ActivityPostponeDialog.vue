@@ -207,7 +207,7 @@ async function requestPreview(): Promise<void> {
         }
 
         if (!response.ok || body === null) {
-            previewError.value = 'Não foi possível pré-visualizar. Nada foi alterado — tenta outra vez.';
+            previewError.value = 'Não foi possível pré-visualizar. Nada foi alterado — tente outra vez.';
 
             return;
         }
@@ -315,14 +315,14 @@ function confirm(): void {
                         {{ event.title }} · {{ eventTimeLabel(event) }}
                     </span>
                     A aula fica registada como atividade do calendário e a preparação avança uma aula. Nada
-                    muda até confirmares.
+                    muda até confirmar.
                 </DialogDescription>
             </DialogHeader>
 
             <div v-if="hasUnsavedChanges" :class="['space-y-3 rounded-xl border p-4 text-sm', SURFACE.sky]" data-testid="postpone-unsaved">
                 <p class="flex items-start gap-2">
                     <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-                    Tens alterações por guardar no sumário desta aula. Guarda-as primeiro: a preparação que passa
+                    Tem alterações por guardar no sumário desta aula. Guarde-as primeiro: a preparação que passa
                     para a aula seguinte é a que está guardada.
                 </p>
                 <Button
@@ -356,7 +356,7 @@ function confirm(): void {
                         como se mostra abaixo.
                     </p>
                     <p v-if="hasEventNotes" class="text-muted-foreground" data-testid="postpone-notes-stay">
-                        As notas da atividade não são copiadas para o registo da aula: continuam completas no teu
+                        As notas da atividade não são copiadas para o registo da aula: continuam completas no seu
                         calendário.
                     </p>
                     <p class="text-muted-foreground">O texto da preparação segue inteiro, sem cortes.</p>

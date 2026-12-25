@@ -75,7 +75,7 @@ const when = (iso: string): string =>
         </p>
         <p v-if="outcomeCauseLabel" class="text-sm" data-testid="lesson-outcome-cause">Causa: {{ outcomeCauseLabel }}</p>
         <p v-if="outcomeTeacherSituationLabel" class="text-sm" data-testid="lesson-outcome-situation">
-            A tua situação: {{ outcomeTeacherSituationLabel }}
+            A sua situação: {{ outcomeTeacherSituationLabel }}
         </p>
         <p v-if="outcomeCauseNote" class="text-sm">{{ outcomeCauseNote }}</p>
         <p v-if="outcomeNote" class="text-sm">{{ outcomeNote }}</p>

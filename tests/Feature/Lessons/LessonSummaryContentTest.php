@@ -311,7 +311,7 @@ class LessonSummaryContentTest extends TestCase
         $this->seedSummary($lesson, ['content' => 'Registo da aula.']);
 
         $this->patchContent($lesson, ['content' => '   '])
-            ->assertSessionHasErrors(['content' => 'Escreve o sumário desta aula.']);
+            ->assertSessionHasErrors(['content' => 'Escreva o sumário desta aula.']);
 
         $this->assertSame('Registo da aula.', $this->summaryRow($lesson)['content']);
     }
@@ -364,7 +364,7 @@ class LessonSummaryContentTest extends TestCase
         $response = $this->patchContent($lesson, ['content' => 'X.'], version: 99);
 
         $response->assertSessionHasErrors([
-            'summary_version' => 'O sumário desta aula foi alterado noutra janela depois de o abrires. O teu texto não foi gravado.',
+            'summary_version' => 'O sumário desta aula foi alterado noutra janela depois de o abrir. O seu texto não foi gravado.',
         ]);
     }
 

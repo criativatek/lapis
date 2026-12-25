@@ -103,10 +103,10 @@ const titles = computed(() => {
 
 const headline = computed(() => {
     const count = Math.max(total.value, reviewLessons.value.length);
-    const base = `Há ${plural(count, 'aula das tuas turmas', 'aulas das tuas turmas')} em dias sem aulas`;
+    const base = `Há ${plural(count, 'aula das suas turmas', 'aulas das suas turmas')} em dias sem aulas`;
     const named = titles.value.length > 0 ? `${base} (${titles.value.join(', ')})` : base;
 
-    return onlyReview.value ? `${named} que ${count === 1 ? 'precisa' : 'precisam'} da tua revisão` : named;
+    return onlyReview.value ? `${named} que ${count === 1 ? 'precisa' : 'precisam'} da sua revisão` : named;
 });
 
 async function onDone(message: string): Promise<void> {
@@ -125,13 +125,13 @@ async function onDone(message: string): Promise<void> {
                 <p data-testid="calendar-conflicts-text">
                     <template v-if="canRegularize && onlyReview">
                         Já foi corrigido o que podia ser corrigido automaticamente.
-                        {{ reviewCount === 1 ? 'Esta fica como está: abre-a e decide.' : 'Estas ficam como estão: abre cada uma e decide.' }}
+                        {{ reviewCount === 1 ? 'Esta fica como está: abra-a e decida.' : 'Estas ficam como estão: abra cada uma e decida.' }}
                     </template>
                     <template v-else-if="canRegularize">
                         Podem ser corrigidas daqui: as aulas vazias saem e o planeamento passa para a aula seguinte.
-                        As que não podem ser corrigidas automaticamente ficam como estão, para as reveres.
+                        As que não podem ser corrigidas automaticamente ficam como estão, para as rever.
                     </template>
-                    <template v-else>Ficam como estão: aqui só podes consultá-las.</template>
+                    <template v-else>Ficam como estão: aqui só pode consultá-las.</template>
                 </p>
                 <!-- Alvo táctil de 44 px em qualquer largura (tablets incluídos). -->
                 <Button

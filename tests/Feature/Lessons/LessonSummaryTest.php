@@ -246,7 +246,7 @@ class LessonSummaryTest extends TestCase
         $this->asTeacher()->put("/lessons/{$lesson->ulid}/summary", [
             'summary_version' => $this->summaryVersion($lesson),
             'content' => '   ',
-        ])->assertSessionHasErrors(['content' => 'Escreve o sumário desta aula.']);
+        ])->assertSessionHasErrors(['content' => 'Escreva o sumário desta aula.']);
 
         $this->inTenant($this->organization, fn () => $this->assertSame('Registo da aula.', $lesson->refresh()->summary?->content));
     }

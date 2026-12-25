@@ -231,7 +231,7 @@ class SaveLessonSummary
     public static function summaryRequired(): ValidationException
     {
         return ValidationException::withMessages([
-            'content' => __('Escreve o sumário desta aula.'),
+            'content' => __('Escreva o sumário desta aula.'),
         ]);
     }
 
@@ -250,7 +250,7 @@ class SaveLessonSummary
     public static function staleVersion(): ValidationException
     {
         return ValidationException::withMessages([
-            'summary_version' => __('O sumário desta aula foi alterado noutra janela depois de o abrires. O teu texto não foi gravado.'),
+            'summary_version' => __('O sumário desta aula foi alterado noutra janela depois de o abrir. O seu texto não foi gravado.'),
         ]);
     }
 }

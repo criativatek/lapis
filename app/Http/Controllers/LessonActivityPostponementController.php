@@ -81,7 +81,7 @@ class LessonActivityPostponementController extends Controller implements HasMidd
     {
         if (! $this->entitlements->canRead('calendar')) {
             throw ValidationException::withMessages([
-                'calendar_event' => __('O Calendário do Ano Letivo não está disponível no teu plano.'),
+                'calendar_event' => __('O Calendário do Ano Letivo não está disponível no seu plano.'),
             ]);
         }
 

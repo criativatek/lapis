@@ -99,7 +99,7 @@ class SetLessonNumber
 
             if ($plan['requires_confirmation'] && ($confirmation === null || ! hash_equals((string) $plan['confirmation'], $confirmation))) {
                 throw ValidationException::withMessages([
-                    'lesson_number' => __('Esta alteração muda o número de outras aulas já registadas. Revê a lista e confirma.'),
+                    'lesson_number' => __('Esta alteração muda o número de outras aulas já registadas. Reveja a lista e confirme.'),
                 ]);
             }
 

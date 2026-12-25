@@ -220,7 +220,7 @@ defineExpose({
             :aria-invalid="error ? true : undefined"
             :aria-describedby="`${fieldId}-status ${fieldId}-help${error ? ` ${fieldId}-error` : ''}`"
             rows="5"
-            placeholder="Escreve o sumário desta aula…"
+            placeholder="Escreva o sumário desta aula…"
             class="min-h-36 w-full resize-none overflow-hidden rounded-[10px] border border-input bg-background px-3.5 py-3 text-base leading-relaxed shadow-xs outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
             @input="onInput"
             @keydown="onKeydown"
