@@ -100,6 +100,10 @@ function periodError(index: number, field: string): string | undefined {
     return (form.errors as Record<string, string>)[`periods.${index}.${field}`];
 }
 
+function kindLabel(value: string): string {
+    return props.periodKinds.find((kind) => kind.value === value)?.label ?? value;
+}
+
 function submit(): void {
     form.submit(props.method, props.submitUrl, { preserveScroll: true });
 }
@@ -123,7 +127,7 @@ function submit(): void {
                     <select
                         id="status"
                         v-model="form.status"
-                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+                        class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
                     >
                         <option
                             v-for="status in statuses"
@@ -165,6 +169,7 @@ function submit(): void {
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11 shrink-0 sm:min-h-9"
                     @click="addPeriod"
                 >
                     <Plus class="size-4" /> Adicionar período
@@ -172,10 +177,13 @@ function submit(): void {
             </div>
             <InputError :message="form.errors.periods" />
 
+            <!-- Cada período pede o que o professor sabe de cor (nome e datas). O tipo
+                 e a ordem já vêm preenchidos e abrem-se a pedido. -->
             <div
                 v-for="(period, index) in form.periods"
                 :key="index"
-                class="grid items-end gap-3 rounded-lg border border-border p-4 sm:grid-cols-[1fr_1fr_5rem_1fr_1fr_auto]"
+                class="grid items-end gap-3 rounded-lg border border-border p-4 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                data-test="period-row"
             >
                 <div class="grid gap-1.5">
                     <Label :for="`period-label-${index}`" class="text-xs"
@@ -185,35 +193,6 @@ function submit(): void {
                         :id="`period-label-${index}`"
                         v-model="period.label"
                         placeholder="Ex.: 1.º Semestre"
-                    />
-                </div>
-                <div class="grid gap-1.5">
-                    <Label :for="`period-kind-${index}`" class="text-xs"
-                        >Tipo</Label
-                    >
-                    <select
-                        :id="`period-kind-${index}`"
-                        v-model="period.kind"
-                        class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
-                    >
-                        <option
-                            v-for="kind in periodKinds"
-                            :key="kind.value"
-                            :value="kind.value"
-                        >
-                            {{ kind.label }}
-                        </option>
-                    </select>
-                </div>
-                <div class="grid gap-1.5">
-                    <Label :for="`period-seq-${index}`" class="text-xs"
-                        >Ordem</Label
-                    >
-                    <Input
-                        :id="`period-seq-${index}`"
-                        v-model.number="period.sequence"
-                        type="number"
-                        min="1"
                     />
                 </div>
                 <div class="grid gap-1.5">
@@ -240,6 +219,7 @@ function submit(): void {
                     type="button"
                     variant="ghost"
                     size="icon"
+                    class="size-11 sm:size-9"
                     :disabled="form.periods.length <= 1"
                     aria-label="Remover período"
                     @click="removePeriod(index)"
@@ -247,14 +227,59 @@ function submit(): void {
                     <Trash2 class="size-4" />
                 </Button>
                 <InputError
-                    class="sm:col-span-6"
-                    :message="periodError(index, 'starts_on')"
+                    v-for="field in ['label', 'starts_on', 'ends_on']"
+                    :key="field"
+                    class="sm:col-span-4"
+                    :message="periodError(index, field)"
                 />
+                <!-- Um erro no tipo ou na ordem abre o grupo: nunca fica escondido. -->
+                <details
+                    class="sm:col-span-4"
+                    :open="Boolean(periodError(index, 'kind') || periodError(index, 'sequence')) || undefined"
+                    data-test="period-more"
+                >
+                    <summary class="cursor-pointer py-3 text-sm text-muted-foreground sm:py-2">
+                        Tipo e ordem: {{ kindLabel(period.kind) }}, {{ period.sequence }}.º
+                    </summary>
+                    <div class="grid gap-3 pt-1 sm:grid-cols-[1fr_6rem]">
+                        <div class="grid gap-1.5">
+                            <Label :for="`period-kind-${index}`" class="text-xs"
+                                >Tipo</Label
+                            >
+                            <select
+                                :id="`period-kind-${index}`"
+                                v-model="period.kind"
+                                class="min-h-11 rounded-md border border-input bg-transparent px-3 text-sm sm:min-h-9"
+                            >
+                                <option
+                                    v-for="kind in periodKinds"
+                                    :key="kind.value"
+                                    :value="kind.value"
+                                >
+                                    {{ kind.label }}
+                                </option>
+                            </select>
+                            <InputError :message="periodError(index, 'kind')" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label :for="`period-seq-${index}`" class="text-xs"
+                                >Ordem</Label
+                            >
+                            <Input
+                                :id="`period-seq-${index}`"
+                                v-model.number="period.sequence"
+                                type="number"
+                                min="1"
+                            />
+                            <InputError :message="periodError(index, 'sequence')" />
+                        </div>
+                    </div>
+                </details>
             </div>
         </section>
 
         <div class="flex items-center gap-3">
-            <Button type="submit" :disabled="form.processing"
+            <Button type="submit" class="min-h-11 sm:min-h-9" :disabled="form.processing"
                 >Guardar ano letivo</Button
             >
         </div>

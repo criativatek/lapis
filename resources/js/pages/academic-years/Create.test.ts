@@ -45,3 +45,15 @@ describe('academic-years/Create — valores iniciais', () => {
         expect(captured.initial).toMatchObject({ label: '', starts_on: '', status: 'draft' });
     });
 });
+
+describe('academic-years/Create — formulário progressivo', () => {
+    it('cada período pede nome e datas; o tipo e a ordem ficam recolhidos e ditos no resumo', () => {
+        const wrapper = mount(Create, { props: { statuses, periodKinds: [{ value: 'semester', label: 'Semestre' }], suggestion } });
+        const more = wrapper.findAll('[data-test="period-more"]');
+
+        expect(more).toHaveLength(2);
+        expect(more[1]!.attributes('open')).toBeUndefined();
+        expect(more[1]!.get('summary').text()).toBe('Tipo e ordem: Semestre, 2.º');
+        expect(more[1]!.find('input#period-seq-1').exists()).toBe(true);
+    });
+});
