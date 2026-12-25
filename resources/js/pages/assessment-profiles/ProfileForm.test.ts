@@ -513,3 +513,159 @@ describe('ProfileForm — valores iniciais de um perfil novo', () => {
         expect(form.subject_id).toBe(7);
     });
 });
+
+describe('ProfileForm — formulário progressivo (LV-08)', () => {
+    const more = (wrapper: VueWrapper) => wrapper.get('[data-test="profile-more"]');
+
+    it('recolhe a escala e o ano de escolaridade quando a escala já vem preenchida', () => {
+        const wrapper = mount(ProfileForm, {
+            props: {
+                academicYears: [],
+                subjects: [],
+                scales: [{ id: 1, label: 'Escala 1 a 5', system: true, kind: 'level', min_value: 1, max_value: 5 }],
+                defaultScaleId: 1,
+                submitUrl: '/assessment-profiles',
+                method: 'post',
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(more(wrapper).attributes('open')).toBeUndefined();
+        expect(more(wrapper).get('summary').text()).toBe('Escala: Escala 1 a 5 · Ano(s) de escolaridade: nenhum indicado');
+    });
+
+    it('abre sem escala escolhida e não fecha ao escolher uma', async () => {
+        const wrapper = mountForm();
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+
+        profileForm().scale_id = 1;
+        await wrapper.vm.$nextTick();
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+    });
+
+    it.each(['scale_id', 'grade_levels', 'grade_levels.0'])('abre com um erro em %s e mostra-o', async (key) => {
+        const wrapper = mount(ProfileForm, {
+            props: {
+                academicYears: [],
+                subjects: [],
+                scales: [],
+                defaultScaleId: 1,
+                submitUrl: '/assessment-profiles',
+                method: 'post',
+            },
+        });
+        wrappers.push(wrapper);
+        expect(more(wrapper).attributes('open')).toBeUndefined();
+
+        profileForm().errors[key] = 'Erro devolvido.';
+        await wrapper.vm.$nextTick();
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+        expect(more(wrapper).text()).toContain('Erro devolvido.');
+    });
+
+    /** Fecha o <details> como o professor: o browser tira o `open` e dispara `toggle`. */
+    async function closeByHand(wrapper: VueWrapper, details: ReturnType<VueWrapper['get']>) {
+        (details.element as HTMLDetailsElement).open = false;
+        await details.trigger('toggle');
+        await wrapper.vm.$nextTick();
+    }
+
+    /** «Guardar» outra vez, e o servidor devolve os erros pelo `onError` do envio. */
+    async function submitAndFail(wrapper: VueWrapper, errors: Record<string, string>) {
+        await wrapper.get('form').trigger('submit');
+        const options = profileForm().submit.mock.calls.at(-1)?.[2] as { onError: (errors: Record<string, string>) => void };
+        options.onError(errors);
+        await wrapper.vm.$nextTick();
+    }
+
+    it('fechar o grupo e voltar a guardar com o mesmo erro reabre o grupo', async () => {
+        const wrapper = mount(ProfileForm, {
+            props: { academicYears: [], subjects: [], scales: [], defaultScaleId: 1, submitUrl: '/assessment-profiles', method: 'post' },
+        });
+        wrappers.push(wrapper);
+        const error = { 'grade_levels.0': 'O campo grade_levels.0 não pode ter mais de 16 caracteres.' };
+
+        profileForm().errors = { ...error };
+        await wrapper.vm.$nextTick();
+        expect(more(wrapper).attributes('open')).toBeDefined();
+
+        await closeByHand(wrapper, more(wrapper));
+        expect(more(wrapper).attributes('open')).toBeUndefined();
+
+        // O mesmo erro, no mesmo objeto: o `watch` não tem nada para ver.
+        await submitAndFail(wrapper, error);
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+        expect(more(wrapper).text()).toContain('não pode ter mais de 16 caracteres');
+    });
+
+    it('aberto por não haver escala, fechado à mão, reabre com o erro da escala', async () => {
+        const wrapper = mountForm();
+        expect(more(wrapper).attributes('open')).toBeDefined();
+
+        await closeByHand(wrapper, more(wrapper));
+        expect(more(wrapper).attributes('open')).toBeUndefined();
+
+        await submitAndFail(wrapper, { scale_id: 'Escolha uma escala.' });
+        profileForm().errors.scale_id = 'Escolha uma escala.';
+        await wrapper.vm.$nextTick();
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+        expect(more(wrapper).text()).toContain('Escolha uma escala.');
+    });
+
+    it('não se fecha sozinho quando o erro passa do grupo para o nome', async () => {
+        const wrapper = mount(ProfileForm, {
+            props: { academicYears: [], subjects: [], scales: [], defaultScaleId: 1, submitUrl: '/assessment-profiles', method: 'post' },
+        });
+        wrappers.push(wrapper);
+
+        profileForm().errors = { grade_levels: 'Erro da lista.' };
+        await wrapper.vm.$nextTick();
+        expect(more(wrapper).attributes('open')).toBeDefined();
+
+        profileForm().errors = { name: 'Indique o nome.' };
+        await wrapper.vm.$nextTick();
+
+        expect(more(wrapper).attributes('open')).toBeDefined();
+    });
+
+    it('a nota de alteração fechada à mão reabre com o mesmo erro', async () => {
+        const wrapper = mount(ProfileForm, {
+            props: { academicYears: [], subjects: [], scales: [], submitUrl: '/assessment-profiles/x', method: 'put' },
+        });
+        wrappers.push(wrapper);
+        const note = () => wrapper.get('[data-test="change-note-field"]');
+        const error = { change_note: 'Nota demasiado longa.' };
+
+        profileForm().errors = { ...error };
+        await wrapper.vm.$nextTick();
+        expect(note().attributes('open')).toBeDefined();
+
+        await closeByHand(wrapper, note());
+        expect(note().attributes('open')).toBeUndefined();
+
+        await submitAndFail(wrapper, error);
+
+        expect(note().attributes('open')).toBeDefined();
+    });
+
+    it('recolhe a nota de alteração e abre-a com um erro', async () => {
+        const wrapper = mount(ProfileForm, {
+            props: { academicYears: [], subjects: [], scales: [], submitUrl: '/assessment-profiles/x', method: 'put' },
+        });
+        wrappers.push(wrapper);
+        const note = () => wrapper.get('[data-test="change-note-field"]');
+
+        expect(note().attributes('open')).toBeUndefined();
+
+        profileForm().errors.change_note = 'Nota demasiado longa.';
+        await wrapper.vm.$nextTick();
+
+        expect(note().attributes('open')).toBeDefined();
+        expect(note().text()).toContain('Nota demasiado longa.');
+    });
+});
