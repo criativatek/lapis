@@ -30,6 +30,10 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
      * @var array<string, string>
      */
     public const EXEMPT = [
+        // Fase 1 dos registos (Esquema 57): atrás de `lapis.records_phase_one_enabled`, desligada por omissão (404 a todos);
+        // com a chave ligada, a escrita exige `writeRecords` na turma da advertência — WarningLinkTest e RecordPhaseOneReviewTest.
+        'records.warning.link' => 'Fase 1 dos registos, atrás da chave (404 desligada) — WarningLinkTest',
+        'records.warning.unlink' => 'Fase 1 dos registos, atrás da chave (404 desligada) — WarningLinkTest',
         // Ensino Superior: área própria, fechada pela concessão `higher_education`;
         // a escrita exige `manageAssessmentMoments` numa turma de um ano do superior — HigherEducationWorkflowTest.
         'higher-education.regimes.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
