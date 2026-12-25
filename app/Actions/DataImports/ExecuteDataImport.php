@@ -391,6 +391,10 @@ class ExecuteDataImport
                 'instruments_created' => $dataCounts['instruments'],
                 'instrument_items_created' => $dataCounts['instrument_items'],
                 'student_item_scores_created' => $dataCounts['student_item_scores'],
+                // «Sem bónus atribuído» incoerente com a célula: restaurada sem a marca (conclusão assistida).
+                'bonus_markers_not_restored' => collect($rows['student_item_scores'])
+                    ->filter(fn (array $row): bool => $row['classification'] === 'new' && ($row['bonus_marker_dropped'] ?? false) === true)
+                    ->count(),
                 'classifications_created' => $dataCounts['classifications'],
                 'self_assessments_created' => $dataCounts['self_assessments'],
                 'interim_assessments_created' => $recordCounts['interim_assessments'],

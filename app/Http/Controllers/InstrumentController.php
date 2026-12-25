@@ -432,12 +432,25 @@ class InstrumentController extends Controller
     protected function correctionWorkflowState(Instrument $instrument): array
     {
         $progress = app(InstrumentCompleteness::class)->for($instrument);
-        $pending = max(0, $progress['applicable'] - $progress['completed']);
+        $completion = app(InstrumentCompleteness::class)->completion($instrument);
+        $inCorrection = $instrument->status === InstrumentStatus::InCorrection;
 
         return [
             'is_completed' => $instrument->status === InstrumentStatus::Completed,
-            'can_complete' => $instrument->status === InstrumentStatus::InCorrection && $progress['complete'],
-            'pending_count' => $pending,
+            // «Só faltam bónus» keeps the button available: it opens the
+            // confirmation instead of being refused (decision of 23/12/2026).
+            'can_complete' => $inCorrection && $completion['state'] !== InstrumentCompleteness::COMPLETION_BLOCKED,
+            // One source for «por avaliar»: students with MANDATORY questions
+            // still to decide (bonus cells are counted in `completion`).
+            'pending_count' => $completion['mandatory_pending_students'] + $completion['under_review_students'],
+            'completion' => [
+                'state' => $completion['state'],
+                'mandatory_pending_students' => $completion['mandatory_pending_students'],
+                'bonus_pending_students' => $completion['bonus_pending_students'],
+                'bonus_pending_cells' => $completion['bonus_pending_cells'],
+                'bonus_pending' => $completion['bonus_pending'],
+                'bonus_fingerprint' => $completion['bonus_fingerprint'],
+            ],
             'applicable_count' => $progress['applicable'],
             'completed_count' => $progress['completed'],
             'completed_at' => $instrument->completed_at?->toDateTimeString(),
@@ -453,7 +466,10 @@ class InstrumentController extends Controller
      */
     protected function pendingStudentNames(Instrument $instrument): array
     {
-        $enrollmentIds = app(InstrumentCompleteness::class)->pendingEnrollmentIds($instrument);
+        // The same students the «por avaliar» count is about: mandatory questions
+        // still open (or under review). Bonus-only students are not «por avaliar»
+        // any more — the conclusion asks about them in its own dialog.
+        $enrollmentIds = app(InstrumentCompleteness::class)->completion($instrument)['blocking_enrollment_ids'];
 
         if ($enrollmentIds === []) {
             return [];
@@ -479,12 +495,17 @@ class InstrumentController extends Controller
      * its own — a partially corrected instrument must be able to be saved and
      * come back to later.
      */
-    public function completeCorrection(Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
+    public function completeCorrection(Request $request, Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
     {
         Gate::authorize('assess', $instrument->schoolClass);
 
+        $data = $request->validate([
+            'confirm_empty_bonus' => ['sometimes', 'boolean'],
+            'bonus_fingerprint' => ['nullable', 'string', 'size:64'],
+        ]);
+
         try {
-            $workflow->complete($instrument, $this->user());
+            $workflow->complete($instrument, $this->user(), (bool) ($data['confirm_empty_bonus'] ?? false), $data['bonus_fingerprint'] ?? null);
         } catch (CorrectionWorkflowException $exception) {
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
@@ -493,8 +514,12 @@ class InstrumentController extends Controller
             'instrument.correction_completed',
             $instrument,
             $this->user(),
-            "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            // audit_events.summary is 255 characters; a 200-character title plus
+            // the bonus sentence would not fit (MySQL refuses, SQLite would not).
+            Str::limit($workflow->bonusCellsRecorded > 0
+                ? "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}. {$workflow->bonusCellsRecorded} célula(s) de bónus vazia(s) registada(s) como «sem bónus atribuído»."
+                : "Correção de «{$instrument->title}» concluída — {$instrument->schoolClass->label}.", 250),
+            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id, 'bonus_cells_recorded_without_bonus' => $workflow->bonusCellsRecorded],
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Correção concluída.']);
@@ -784,9 +809,17 @@ class InstrumentController extends Controller
         $validItemIds = $instrument->items()->pluck('id')->all();
         $validEnrollmentIds = $instrument->schoolClass->enrollments()->pluck('id')->all();
 
-        foreach ($data['cells'] as $cell) {
+        foreach ($data['cells'] as $index => $cell) {
             abort_unless(in_array($cell['instrument_item_id'], $validItemIds, true), 422);
             abort_unless(in_array($cell['enrollment_id'], $validEnrollmentIds, true), 422);
+
+            // The «sem bónus atribuído» marker is born only in the assisted
+            // completion. A cell coming back from the grid was touched by the
+            // teacher, so it is theirs now: the marker is dropped (and can never
+            // be forged from here).
+            if (($cell['state_reason'] ?? null) === InstrumentCompleteness::BONUS_NOT_AWARDED) {
+                $data['cells'][$index]['state_reason'] = null;
+            }
         }
 
         try {
