@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsureUsageInsightsAccess;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RecordUsage;
 use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
@@ -36,6 +37,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            // Signed-in pages stay out of the browser caches and encrypted in its history, so
+            // that «Atrás» after «Terminar sessão» on a shared computer redraws nothing. Ahead of the
+            // checks below, so that an early refusal by one of them is covered too.
+            KeepSignedInPagesPrivate::class,
             // Before ResolveOrganization: a deactivated account is shown the door
             // rather than given a tenant.
             EnsureUserIsActive::class,
