@@ -46,7 +46,7 @@ export type ClassroomTransport = {
         SyncResult<{ preferences: Record<string, unknown>; revision: number }>
     >;
     createItem(
-        payload: ClassroomItemPayload,
+        payload: ClassroomItemPayload & { client_key?: string },
     ): Promise<SyncResult<{ item: ClassroomAccountItem }>>;
     updateItem(
         ulid: string,
@@ -54,6 +54,31 @@ export type ClassroomTransport = {
     ): Promise<SyncResult<{ item: ClassroomAccountItem }>>;
     deleteItem(ulid: string): Promise<SyncResult<null>>;
 };
+
+/**
+ * Uma chave aleatória (UUID v4) para cada criação: se a resposta se perder e o
+ * pedido se repetir, o servidor devolve o item já criado em vez de o duplicar.
+ * O `crypto.randomUUID` só existe em contextos seguros; fora deles, o mesmo a
+ * partir de `getRandomValues`.
+ */
+export function newClientKey(): string {
+    if (
+        typeof crypto !== 'undefined' &&
+        typeof crypto.randomUUID === 'function'
+    ) {
+        return crypto.randomUUID();
+    }
+
+    const bytes = new Uint8Array(16);
+
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+
+    const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0'));
+
+    return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex.slice(6, 8).join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
+}
 
 export function emptyAccount(): ClassroomAccount {
     return { preferences: null, revision: 0, items: [] };

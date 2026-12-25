@@ -5,7 +5,12 @@ import type {
     ClassroomItemPayload,
     ClassroomTransport,
 } from './account';
-import { createHttpTransport, createSyncQueue, emptyAccount } from './account';
+import {
+    createHttpTransport,
+    createSyncQueue,
+    emptyAccount,
+    newClientKey,
+} from './account';
 import type { ClassroomContext } from './activities';
 import type { AmbientId } from './ambients';
 import { isAmbientId } from './ambients';
@@ -116,7 +121,7 @@ export type ClassroomState = {
 };
 
 export { MAX_MINUTES };
-const MAX_MY_ACTIVITIES = 50;
+export const MAX_MY_ACTIVITIES = 50;
 const MAX_OWN_PHRASES = 200;
 
 export function defaultPreferences(): ClassroomPreferences {
@@ -542,7 +547,12 @@ export type ClassroomStoreOptions = {
     session?: Storage | null;
 };
 
-type TrackedItem = { ulid: string | null; revision: number };
+type TrackedItem = {
+    ulid: string | null;
+    revision: number;
+    /** A chave de idempotência da criação, a mesma em todas as tentativas. */
+    clientKey?: string;
+};
 
 const sameList = (a: string[], b: string[]) =>
     a.length === b.length && a.every((item, index) => item === b[index]);
@@ -841,7 +851,10 @@ export function createClassroomStore(
                       ...payload,
                       revision: entry.revision,
                   })
-                : await transport.createItem(payload);
+                : await transport.createItem({
+                      ...payload,
+                      client_key: (entry.clientKey ??= newClientKey()),
+                  });
 
             if (result.ok) {
                 adoptServerItem(id, result.data.item);
@@ -1157,7 +1170,12 @@ export function createClassroomStore(
             state.leitura = parseReading({ ...state.leitura, ...patch });
             syncReading();
         },
-        saveActivity(input: MyActivity): void {
+        /**
+         * Guarda uma atividade. Devolve `false` (e não muda nada) se for nova e
+         * já houver o máximo: o servidor recusá-la-ia, e a lista local não perde
+         * a mais antiga.
+         */
+        saveActivity(input: MyActivity): boolean {
             // O formulário pode ainda ter o id provisório (editado antes de o
             // servidor responder): é a mesma atividade.
             const activity = { ...input, id: resolve(input.id) };
@@ -1165,6 +1183,11 @@ export function createClassroomStore(
             const index = state.minhas.findIndex(
                 (item) => item.id === activity.id,
             );
+
+            if (index < 0 && state.minhas.length >= MAX_MY_ACTIVITIES) {
+                return false;
+            }
+
             const next = [...state.minhas];
 
             if (index >= 0) {
@@ -1182,6 +1205,8 @@ export function createClassroomStore(
                     syncItem(item.id, activityPayload(item.id));
                 }
             });
+
+            return true;
         },
         removeActivity(input: string): void {
             const id = resolve(input);

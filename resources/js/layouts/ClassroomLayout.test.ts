@@ -105,3 +105,46 @@ describe('ClassroomLayout — a projeção sem nada do que é só do professor',
         wrapper.unmount();
     });
 });
+
+describe('ClassroomLayout — saída segura (D-7)', () => {
+    it('o ecrã neutro tapa tudo, só com a marca e a pergunta; «Ficar» volta à Sala', async () => {
+        const { requestExit, resetSafeExitForTests } =
+            await import('@/classroom/safeExit');
+        const { nextTick } = await import('vue');
+        const wrapper = mount(ClassroomLayout, {
+            slots: { default: '<p data-test="page">Página da Sala</p>' },
+            attachTo: document.body,
+        });
+
+        requestExit({ kind: 'visit', href: '/lessons/01X' });
+        await nextTick();
+
+        const overlay = document.querySelector(
+            '[data-test="classroom-safe-exit"]',
+        ) as HTMLElement;
+
+        expect(overlay).not.toBeNull();
+        expect(overlay.textContent).toContain(
+            'Confirme que o projetor já não mostra este ecrã.',
+        );
+        expect(overlay.textContent).toContain('Continuar');
+        expect(overlay.textContent).not.toContain(teacher.name);
+        expect(overlay.textContent).not.toContain(teacher.email);
+        // O foco fica na pergunta: um Enter sem querer não sai.
+        await nextTick();
+        expect(document.activeElement?.id).toBe('classroom-exit-title');
+
+        (
+            document.querySelector(
+                '[data-test="classroom-exit-stay"]',
+            ) as HTMLButtonElement
+        ).click();
+        await nextTick();
+        expect(
+            document.querySelector('[data-test="classroom-safe-exit"]'),
+        ).toBeNull();
+
+        wrapper.unmount();
+        resetSafeExitForTests();
+    });
+});

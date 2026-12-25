@@ -46,6 +46,7 @@ import {
     privacyHints,
     projectedTextOf,
 } from '@/classroom/privacy';
+import { isExitPending } from '@/classroom/safeExit';
 import { audioReady, playSound, unlockAudio } from '@/classroom/sound';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import AppLogoWordmark from '@/components/AppLogoWordmark.vue';
@@ -902,8 +903,9 @@ function isActivatable(target: EventTarget | null): boolean {
 function onKeydown(event: KeyboardEvent): void {
     const current = session.value;
 
-    // Uma tecla mantida premida não repete nenhuma ação.
-    if (!current || event.repeat) {
+    // Uma tecla mantida premida não repete nenhuma ação. Com o ecrã neutro de
+    // saída à vista, o palco por baixo não reage.
+    if (!current || event.repeat || isExitPending()) {
         return;
     }
 

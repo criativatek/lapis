@@ -543,3 +543,60 @@ describe('classroom/Index — D-7 e opção C', () => {
         second.unmount();
     });
 });
+
+describe('classroom/Index — «Retomar» volta a verificar o sumário', () => {
+    const flush = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+
+    it('um sumário que agora parece ter um dado pessoal pede confirmação antes de voltar ao ecrã', async () => {
+        const first = mount(Index, {
+            props: { context, storage_scope: 'scope-sum' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await first
+            .find('[data-test="classroom-project-summary"]')
+            .trigger('click');
+        await flush();
+        first.unmount();
+        document.body.innerHTML = '';
+
+        // Entretanto o sumário mudou na aula e passou a ter um contacto.
+        const changed = {
+            ...context,
+            summary: 'Ligar ao encarregado: 912 345 678.',
+        };
+        const second = mount(Index, {
+            props: { context: changed, storage_scope: 'scope-sum' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await second
+            .find('[data-test="classroom-restore-resume"]')
+            .trigger('click');
+        await flush();
+
+        expect(
+            document.querySelector('[data-test="classroom-projection-check"]'),
+        ).not.toBeNull();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).toBeNull();
+
+        (
+            document.querySelector(
+                '[data-test="classroom-projection-confirm"]',
+            ) as HTMLButtonElement
+        ).click();
+        await flush();
+        expect(
+            document.querySelector('[data-test="classroom-stage"]'),
+        ).not.toBeNull();
+        second.unmount();
+    });
+});

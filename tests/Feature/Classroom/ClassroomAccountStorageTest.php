@@ -649,4 +649,24 @@ class ClassroomAccountStorageTest extends TestCase
         $this->assertTrue($response->viewData('page')['encryptHistory']);
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
     }
+
+    #[Test]
+    public function repeating_a_creation_with_the_same_client_key_does_not_duplicate(): void
+    {
+        $this->enable();
+        $payload = ['kind' => 'activity', 'title' => 'Pares', 'client_key' => '9b2f4c1e-7a3d-4e8b-9c0f-1d2e3f4a5b6c'];
+
+        $first = $this->postItem($payload)->assertCreated()->json('item.ulid');
+        $again = $this->postItem($payload)->assertOk()->json('item.ulid');
+
+        $this->assertSame($first, $again);
+        $this->assertSame(1, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
+
+        // A mesma chave noutra pessoa é outra criação.
+        $stranger = User::factory()->create();
+        $this->actingAs($stranger)->withSession(['organization_id' => $stranger->personalOrganization()->id])
+            ->postJson('/sala-de-aula/itens', $payload)->assertCreated();
+
+        $this->postItem(['kind' => 'activity', 'title' => 'X', 'client_key' => 'não-é-uuid'])->assertUnprocessable();
+    }
 }

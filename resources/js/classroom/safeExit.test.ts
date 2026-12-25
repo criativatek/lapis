@@ -1,0 +1,146 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installPopstateGate } from '@/lib/popstateGate';
+import {
+    installSafeExit,
+    isExitPending,
+    proceedExit,
+    resetSafeExitForTests,
+    stayInClassroom,
+    useExitPending,
+} from './safeExit';
+
+function fakeRouter() {
+    const listeners: ((event: CustomEvent) => boolean | void)[] = [];
+
+    return {
+        visit: vi.fn(),
+        on: vi.fn(
+            (
+                _name: 'before',
+                callback: (event: CustomEvent) => boolean | void,
+            ) => {
+                listeners.push(callback);
+
+                return () => listeners.splice(listeners.indexOf(callback), 1);
+            },
+        ),
+        before(href: string, method = 'get') {
+            const event = new CustomEvent('inertia:before', {
+                cancelable: true,
+                detail: {
+                    visit: { url: new URL(href, 'http://localhost'), method },
+                },
+            });
+
+            listeners.forEach((listener) => listener(event));
+
+            return event;
+        },
+    };
+}
+
+let uninstall: (() => void) | null = null;
+
+beforeEach(() => {
+    resetSafeExitForTests();
+    window.history.replaceState(
+        { page: { component: 'classroom/Index' } },
+        '',
+        '/sala-de-aula?aula=01X',
+    );
+});
+afterEach(() => {
+    uninstall?.();
+    uninstall = null;
+});
+
+describe('saída segura da Sala de Aula (D-7)', () => {
+    it('ao montar, empurra uma entrada-guarda igual à atual', () => {
+        const before = window.history.length;
+
+        uninstall = installSafeExit(fakeRouter());
+
+        expect(window.history.length).toBe(before + 1);
+        expect(window.history.state).toMatchObject({
+            classroomExitGuard: true,
+            page: { component: 'classroom/Index' },
+        });
+        expect(window.location.pathname).toBe('/sala-de-aula');
+    });
+
+    it('uma visita para fora da Sala para e espera pelo ecrã neutro; «Continuar» segue', () => {
+        const router = fakeRouter();
+
+        uninstall = installSafeExit(router);
+
+        const event = router.before('/lessons/01X');
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(useExitPending().value).toEqual({
+            kind: 'visit',
+            href: 'http://localhost/lessons/01X',
+        });
+        expect(isExitPending()).toBe(true);
+
+        proceedExit(router);
+        expect(router.visit).toHaveBeenCalledWith(
+            'http://localhost/lessons/01X',
+        );
+        expect(isExitPending()).toBe(false);
+        // Depois de confirmar, a visita já não volta a parar.
+        expect(router.before('/lessons/01X').defaultPrevented).toBe(false);
+    });
+
+    it('dentro da Sala (outra aula, mesmo caminho) ou um pedido que não é GET não param', () => {
+        const router = fakeRouter();
+
+        uninstall = installSafeExit(router);
+
+        expect(router.before('/sala-de-aula?aula=01Y').defaultPrevented).toBe(
+            false,
+        );
+        expect(
+            router.before('/sala-de-aula/itens', 'post').defaultPrevented,
+        ).toBe(false);
+        expect(isExitPending()).toBe(false);
+    });
+
+    it('o Retroceder é apanhado antes do Inertia: a página anterior não se desenha', () => {
+        const inertia = vi.fn();
+
+        // Como em `app.ts`: a porta do «Voltar» antes do Inertia.
+        installPopstateGate();
+        window.addEventListener('popstate', inertia);
+        uninstall = installSafeExit(fakeRouter());
+
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+
+        expect(inertia).not.toHaveBeenCalled();
+        expect(useExitPending().value).toEqual({ kind: 'back' });
+        expect(window.history.state).toMatchObject({
+            classroomExitGuard: true,
+        });
+
+        stayInClassroom();
+        expect(isExitPending()).toBe(false);
+        window.removeEventListener('popstate', inertia);
+    });
+
+    it('«Continuar» depois do Retroceder recua a guarda e a Sala', () => {
+        const go = vi
+            .spyOn(window.history, 'go')
+            .mockImplementation(() => undefined);
+        const router = fakeRouter();
+
+        uninstall = installSafeExit(router);
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        proceedExit(router);
+
+        expect(go).toHaveBeenCalledWith(-2);
+        go.mockRestore();
+    });
+});

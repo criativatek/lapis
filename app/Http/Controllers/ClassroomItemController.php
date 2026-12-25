@@ -43,6 +43,20 @@ class ClassroomItemController extends Controller
             // nem passam os dois o limite.
             User::query()->whereKey($user->getKey())->lockForUpdate()->first();
 
+            // O mesmo pedido outra vez (a resposta perdeu-se): devolve o que já se criou.
+            $clientKey = $data['client_key'] ?? null;
+
+            if (is_string($clientKey) && $clientKey !== '') {
+                $repeated = ClassroomItem::query()
+                    ->where('user_id', $user->getKey())
+                    ->where('client_key', $clientKey)
+                    ->first();
+
+                if ($repeated instanceof ClassroomItem) {
+                    return response()->json(['item' => $repeated->toClassroomArray()]);
+                }
+            }
+
             $mine = ClassroomItem::query()->where('user_id', $user->getKey())->where('kind', $kind->value);
 
             if ($kind->isSingleton()) {
@@ -72,6 +86,7 @@ class ClassroomItemController extends Controller
                 'user_id' => $user->getKey(),
                 'kind' => $kind,
                 'revision' => 1,
+                'client_key' => is_string($clientKey) && $clientKey !== '' ? $clientKey : null,
             ])->save();
 
             return response()->json(['item' => $item->toClassroomArray()], 201);

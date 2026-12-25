@@ -43,6 +43,8 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
     const calls: string[] = [];
     let offline = false;
     let status: number | null = null;
+    let loseNextResponse = false;
+    const byClientKey = new Map<string, string>();
 
     const transport: ClassroomTransport = {
         async saveSettings(preferences, revision) {
@@ -72,11 +74,21 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
                 data: { revision: settings.revision, preferences },
             };
         },
-        async createItem(payload: ClassroomItemPayload) {
+        async createItem(
+            payload: ClassroomItemPayload & { client_key?: string },
+        ) {
             calls.push(`create:${payload.kind}`);
 
             if (offline) {
                 return { ok: false, status: 0, data: null };
+            }
+
+            const repeated = payload.client_key
+                ? byClientKey.get(payload.client_key)
+                : undefined;
+
+            if (repeated) {
+                return { ok: true, data: { item: items.get(repeated)! } };
             }
 
             const existing = [...items.values()].find(
@@ -93,13 +105,25 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
                 };
             }
 
+            const { client_key: clientKey, ...fields } = payload;
             const item = {
-                ...payload,
+                ...fields,
                 ulid: `01SERVER${String(next++).padStart(4, '0')}`,
                 revision: 1,
             };
 
             items.set(item.ulid, item);
+
+            if (clientKey) {
+                byClientKey.set(clientKey, item.ulid);
+            }
+
+            // Gravou, mas a resposta perdeu-se pelo caminho.
+            if (loseNextResponse) {
+                loseNextResponse = false;
+
+                return { ok: false, status: 0, data: null };
+            }
 
             return { ok: true, data: { item } };
         },
@@ -147,6 +171,7 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
         settings,
         calls,
         goOffline: (value = true) => (offline = value),
+        loseNextResponse: () => (loseNextResponse = true),
         failWith: (code: number | null) => (status = code),
         account: (): ClassroomAccount => ({
             preferences: settings.preferences,
@@ -691,6 +716,68 @@ describe('opção C — revisão independente (correções)', () => {
 
         expect(store.state.prefs.ambiente).toBe('noite');
         expect(notify).toHaveBeenCalledWith(SYNC_MESSAGES.changed);
+    });
+});
+
+describe('opção C — pontos baixos da revisão', () => {
+    it('uma criação cuja resposta se perdeu repete-se com a mesma chave e não duplica', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.loseNextResponse();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Pares',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        expect(store.pendingSync).toBe(1);
+
+        await store.retrySync();
+        expect(server.items.size).toBe(1);
+        expect(store.state.minhas[0].id).toMatch(/^01SERVER/);
+    });
+
+    it('a 51.ª atividade é recusada sem tirar nenhuma da lista', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        for (let index = 0; index < 50; index++) {
+            expect(
+                store.saveActivity({
+                    id: `A${index}`,
+                    nome: `Atividade ${index}`,
+                    dur: 5,
+                    instr: '',
+                    amb: 'pref',
+                }),
+            ).toBe(true);
+        }
+
+        await store.settled();
+        expect(
+            store.saveActivity({
+                id: 'A50',
+                nome: 'A mais',
+                dur: 5,
+                instr: '',
+                amb: 'pref',
+            }),
+        ).toBe(false);
+        expect(store.state.minhas).toHaveLength(50);
+        expect(
+            store.state.minhas.some((item) => item.nome === 'Atividade 0'),
+        ).toBe(true);
+        // Alterar uma das 50 continua a poder-se.
+        expect(
+            store.saveActivity({ ...store.state.minhas[0], nome: 'Alterada' }),
+        ).toBe(true);
     });
 });
 

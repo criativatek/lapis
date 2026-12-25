@@ -60,6 +60,9 @@ class ClassroomItemRequest extends FormRequest
 
         if ($item !== null) {
             $rules['revision'] = ['required', 'integer', 'min:1'];
+        } else {
+            // A chave de idempotência da criação (gerada no navegador, sem significado).
+            $rules['client_key'] = ['nullable', 'string', 'uuid'];
         }
 
         return array_merge($rules, match ($kind) {

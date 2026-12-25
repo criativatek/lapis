@@ -38,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property ClassroomAmbient|null $ambient
  * @property int $position
  * @property int $revision
+ * @property string|null $client_key
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */

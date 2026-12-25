@@ -17,6 +17,15 @@ Só o que o professor escolhe em **«Mostrar no ecrã»** (sumário, TPC, mensag
 - quando o tempo acaba, o ecrã mantém a mensagem de fim ou passa a ecrã neutro; **o sumário nunca se mostra sozinho** (a antiga preferência «mostrar o sumário» passa a ecrã neutro);
 - a lista das atividades guardadas (texto escrito pelo professor) fica fechada no ecrã de escolha até se pedir.
 
+### Saída segura
+
+Sair da Sala para as páginas do professor com o projetor ainda ligado seria projetar o que o professor não escolheu. Por isso «Voltar à aula», «Sair da Sala de Aula», qualquer outra ligação para fora da Sala e o **Retroceder do navegador** passam primeiro por um ecrã neutro, só com a marca e a pergunta «Confirme que o projetor já não mostra este ecrã.» (`classroom/safeExit.ts`, desenhado no `ClassroomLayout`):
+
+- «Continuar» segue para onde ia; «Ficar na Sala de Aula» fecha o ecrã neutro, e o palco continua como estava;
+- as visitas Inertia param no evento `before`;
+- o Retroceder: ao montar, a Sala empurra uma entrada-guarda no histórico; o `popstate` é tratado pela porta do «Voltar» (`lib/popstateGate.ts`) antes do Inertia, que nem chega a desenhar a página anterior;
+- o foco vai para a pergunta, para um Enter ou Espaço premidos sem querer não saírem; os atalhos do palco não atuam por baixo.
+
 O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente, e os avisos da aplicação esperam até se sair da projeção.
 
 ## Onde fica cada coisa (persistência híbrida)
@@ -44,7 +53,9 @@ Limpezas no navegador:
 - `classroom_items`: `ulid`, `user_id`, `kind` (`phrase` | `activity` | `reading` | `closing`), `title` (≤ 120; numa frase guarda a categoria), `body` (≤ 4000), `duration_minutes`, `ambient`, `position`, `revision`.
 - **Por pessoa, não por organização**: não usam `BelongsToOrganization`; seguem o professor em todas as organizações. A política é «só o próprio» (`ClassroomItemPolicy`, 404 para qualquer outra pessoa).
 - Revisões: gravar com uma revisão antiga responde **409** com o estado atual (outra janela ou outro computador gravou primeiro); a página fica com o do servidor e avisa.
-- `reading` e `closing` são únicos por pessoa; no máximo 200 frases e 50 atividades.
+- `reading` e `closing` são únicos por pessoa; no máximo 200 frases e 50 atividades (a 51.ª é recusada logo na página, sem tirar nenhuma da lista).
+- Cada criação leva uma chave aleatória (`client_key`): se a resposta se perder e o pedido se repetir, o servidor devolve o item já criado em vez de o duplicar.
+- «Retomar» um sumário ou TPC volta a fazer a verificação de dados pessoais (o texto pode ter mudado na aula).
 - Pedidos JSON no grupo `web` (CSRF). Uma sessão de suporte não grava estes textos (`RefusesDuringImpersonation`).
 - **Encerramento de conta**: `AnonymiseClosedAccount` apaga as duas tabelas da pessoa ([account-closure.md](account-closure.md)).
 - **Cópias da organização**: não entram (como os restantes dados de `users`); `schema_version` não muda.
@@ -62,5 +73,6 @@ Abrir a página precisa de Internet, como o resto da aplicação. Depois de aber
 5. Mostrar uma mensagem e recarregar: aparece «Por privacidade, o texto não ficou guardado».
 6. Iniciar a leitura, pôr a cortina (B) e recarregar: volta tapado.
 7. Terminar a sessão: o `sessionStorage` fica sem chaves da Sala de Aula. Entrar com outra conta: não vê nada da primeira.
-8. Repetir 2–6 a 390 px de largura.
-9. Desligar a flag: `sala-de-aula` e `sala-de-aula/itens` dão 404 e o botão desaparece da aula.
+8. «Voltar à aula», «Sair da Sala de Aula» e o Retroceder do navegador (também com o palco aberto): aparece o ecrã neutro; «Ficar» volta à Sala, «Continuar» segue.
+9. Repetir 2–8 a 390 px de largura.
+10. Desligar a flag: `sala-de-aula` e `sala-de-aula/itens` dão 404 e o botão desaparece da aula.

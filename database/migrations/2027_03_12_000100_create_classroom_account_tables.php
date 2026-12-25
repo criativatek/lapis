@@ -50,9 +50,13 @@ return new class extends Migration
                 $table->string('ambient', 16)->nullable();
                 $table->unsignedInteger('position')->default(0);
                 $table->unsignedInteger('revision')->default(1);
+                // A chave que o navegador gera para cada criação: repetir o mesmo pedido
+                // (a resposta perdeu-se) devolve o item já criado, sem o duplicar.
+                $table->string('client_key', 36)->nullable();
                 $table->timestamps();
 
                 $table->index(['user_id', 'kind', 'position'], 'classroom_items_user_kind_position_idx');
+                $table->unique(['user_id', 'client_key'], 'classroom_items_user_client_key_unique');
             });
         }
     }

@@ -29,6 +29,7 @@ import {
     createClassroomStore,
     forgetThisDevice,
     MAX_MINUTES,
+    MAX_MY_ACTIVITIES,
     parseMinutes,
 } from '@/classroom/preferences';
 import {
@@ -39,6 +40,7 @@ import {
     privacyHints,
     projectedTextOf,
 } from '@/classroom/privacy';
+import { isExitPending } from '@/classroom/safeExit';
 import { SOUNDS, unlockAudio } from '@/classroom/sound';
 import ClassroomPreferences from '@/components/classroom/ClassroomPreferences.vue';
 import ClassroomPrivacyNote from '@/components/classroom/ClassroomPrivacyNote.vue';
@@ -161,13 +163,27 @@ function writeAgain(): void {
 function resume(): void {
     const session = restorable.value;
 
-    discardRestorable();
-
-    if (session) {
-        requestFullscreen();
-        unlockAudio();
-        store.setRun(session);
+    if (!session) {
+        return;
     }
+
+    // O sumário ou o TPC voltam a ler-se da aula e podem ter mudado: se parecerem
+    // ter um dado pessoal, pergunta-se outra vez antes de os mostrar.
+    if (configNeedsProjectionCheck(session.cfg)) {
+        pendingResume.value = session;
+        pendingText.value = session.cfg;
+
+        return;
+    }
+
+    resumeNow(session);
+}
+
+function resumeNow(session: StageSession): void {
+    discardRestorable();
+    requestFullscreen();
+    unlockAudio();
+    store.setRun(session);
 }
 
 /**
@@ -175,7 +191,7 @@ function resume(): void {
  * (fora de um campo de texto) põem a cortina — o mesmo gesto do palco.
  */
 function onHubKeydown(event: KeyboardEvent): void {
-    if (state.run || event.repeat) {
+    if (state.run || event.repeat || isExitPending()) {
         return;
     }
 
@@ -341,11 +357,18 @@ function startActivityOnce(): void {
 function saveActivity(): void {
     const activity = formActivity();
 
-    if (activity) {
-        store.saveActivity(activity);
-        resetActivityForm();
-        activitiesOpen.value = true;
+    if (!activity) {
+        return;
     }
+
+    if (!store.saveActivity(activity)) {
+        activityError.value = `Chegou ao limite de ${MAX_MY_ACTIVITIES} atividades guardadas: apague as que já não usa.`;
+
+        return;
+    }
+
+    resetActivityForm();
+    activitiesOpen.value = true;
 }
 
 function editActivity(activity: MyActivity): void {
@@ -399,6 +422,8 @@ function projectMessage(): void {
 // Sumário e TPC vêm escritos de antes: se parecerem conter um dado pessoal,
 // pergunta-se uma vez, dizendo só a categoria (este ecrã pode estar duplicado).
 const pendingText = ref<StageConfig | null>(null);
+// «Retomar» à espera da mesma pergunta (o sumário pode ter mudado na aula).
+const pendingResume = ref<StageSession | null>(null);
 const pendingTextMessage = computed(() =>
     pendingText.value
         ? privacyHintMessage(privacyHints(projectedTextOf(pendingText.value)))
@@ -417,13 +442,25 @@ function startText(cfg: StageConfig): void {
 
 function confirmPendingText(): void {
     const cfg = pendingText.value;
+    const session = pendingResume.value;
 
     pendingText.value = null;
+    pendingResume.value = null;
 
     if (cfg) {
         confirmConfigForProjection(cfg);
-        start(cfg);
+
+        if (session) {
+            resumeNow(session);
+        } else {
+            start(cfg);
+        }
     }
+}
+
+function cancelPendingText(): void {
+    pendingText.value = null;
+    pendingResume.value = null;
 }
 
 function projectCurtain(): void {
@@ -1056,7 +1093,7 @@ function previewAmbient(ambient: string): void {
     <!-- Antes de projetar um sumário ou TPC -->
     <Dialog
         :open="pendingText !== null"
-        @update:open="(open) => !open && (pendingText = null)"
+        @update:open="(open) => !open && cancelPendingText()"
     >
         <DialogScrollContent
             class="sm:max-w-lg"
@@ -1080,7 +1117,7 @@ function previewAmbient(ambient: string): void {
                 <Button
                     variant="outline"
                     data-test="classroom-projection-cancel"
-                    @click="pendingText = null"
+                    @click="cancelPendingText"
                 >
                     Não mostrar
                 </Button>
