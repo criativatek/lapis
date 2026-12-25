@@ -5,8 +5,10 @@ import type { NextUpStep } from './nextUp';
 
 const turma = { ulid: 'c7a', label: '7.º A', subject: 'Português', tone: 'blue' };
 
+const at = (time: string, minutes = 0): string => new Date(Date.parse(`2026-10-26T${time}:00+00:00`) + minutes * 60_000).toISOString();
+
 const lesson = (state: DayItem['state'], startsAt: string, key = 'l1'): DayItem => ({
-    kind: 'lesson', key, starts_at: `2026-10-26T${startsAt}:00+00:00`, ends_at: null, start_time: startsAt, end_time: null,
+    kind: 'lesson', key, starts_at: at(startsAt), ends_at: at(startsAt, 50), start_time: startsAt, end_time: null,
     title: '7.º A', subtitle: 'Português', class: turma, lesson: null, session: null, state, href: `/lessons/${key}`,
 });
 
@@ -39,6 +41,23 @@ describe('buildNextUp', () => {
 
     it('a aula a decorrer é a ação principal', () => {
         expect(buildNextUp({ data: data([lesson('current', '09:30')]), queue: [task('correction')], step: null, stepBlocks: false })?.main.detail).toBe('A decorrer');
+    });
+
+    it('a aula com o sumário preparado com antecedência continua a ser sugerida', () => {
+        // O servidor marca-a como `done` por ter sumário: decide a hora.
+        for (const [startsAt, detail] of [['09:30', 'A decorrer'], ['10:45', 'Começa às 10:45']] as const) {
+            const next = buildNextUp({ data: data([lesson('done', startsAt)]), queue: [task('correction')], step: null, stepBlocks: false });
+
+            expect(next?.main.action).toBe('Abrir a aula');
+            expect(next?.main.detail).toBe(detail);
+        }
+    });
+
+    it('uma aula não lecionada não é sugerida', () => {
+        const absent = { ...lesson('done', '09:30'), lesson: { outcome: 'teacher_absent' } as DayItem['lesson'] };
+        const notHeld = { ...lesson('done', '10:30', 'l2'), lesson: { outcome: 'not_held' } as DayItem['lesson'] };
+
+        expect(buildNextUp({ data: data([absent, notHeld]), queue: [], step: null, stepBlocks: false })).toBeNull();
     });
 
     it('uma aula longe não passa à frente da tarefa', () => {

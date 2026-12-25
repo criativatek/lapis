@@ -49,9 +49,15 @@ export type NextUpInput = {
     stepBlocks: boolean;
 };
 
-function lessonEntry(item: DayItem): NextUpEntry {
+/** Uma aula (ou sessão) que não se dá não se sugere abrir. */
+function isNotTaught(item: DayItem): boolean {
+    const outcome = item.lesson?.outcome ?? null;
+
+    return (outcome !== null && outcome !== 'taught') || item.session?.status === 'not_held';
+}
+
+function lessonEntry(item: DayItem, current: boolean): NextUpEntry {
     const isLesson = item.kind === 'lesson';
-    const current = item.state === 'current';
     // O título de uma atividade é texto livre e pode nomear um aluno: fica de fora.
     const subject = isLesson ? (item.class?.label ?? item.title) : (item.class?.label ?? 'Atividade do horário');
 
@@ -102,12 +108,17 @@ export function buildNextUp({ data, queue, step, stepBlocks }: NextUpInput): Nex
     const now = Date.parse(data.context.now);
     const items = data.day.available ? data.day.items : [];
 
-    const current = items.find((item) => item.state === 'current');
-    const next = items.find((item) => item.state === 'upcoming');
+    // Pela hora e não pelo estado: o servidor dá por `done` a aula com o sumário
+    // preparado com antecedência, que continua a ser a aula a abrir.
+    const taught = items.filter((item) => !isNotTaught(item));
+    const current = taught.find(
+        (item) => Date.parse(item.starts_at) <= now && item.ends_at !== null && Date.parse(item.ends_at) > now,
+    );
+    const next = taught.find((item) => Date.parse(item.starts_at) > now);
     const lesson = current ?? next;
     const lessonIsSoon = current !== undefined || (next !== undefined && Date.parse(next.starts_at) - now <= LESSON_WINDOW_MINUTES * 60_000);
 
-    const lessonLine = lesson ? lessonEntry(lesson) : null;
+    const lessonLine = lesson ? lessonEntry(lesson, lesson === current) : null;
     const tasks = queue.map((item) => taskEntry(item, today, data));
     const stepLine: NextUpEntry | null = step
         ? { key: `step-${step.id}`, kind: 'step', origin: 'Preparação', title: step.name, detail: step.description, action: step.cta.label, href: step.cta.href }
