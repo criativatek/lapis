@@ -319,3 +319,10 @@
     letter-spacing: 0;
     font-size: 0.8125rem;
 }
+
+/* C: as acções de texto também ficam sublinhadas; sem cor viva, pareciam texto. */
+:root[data-design='c'] button.text-primary:not([data-slot], .border) {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+    text-underline-offset: 3px;
+}
