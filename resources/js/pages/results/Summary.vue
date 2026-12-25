@@ -3,10 +3,10 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { CircleAlert, FileSpreadsheet, Lock, Printer } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
-import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import ReportLetterhead from '@/components/reports/ReportLetterhead.vue';
 import AccumulatedBreakdownPanel from '@/components/results/AccumulatedBreakdownPanel.vue';
+import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
 import ClassSynopsisTable from '@/components/results/ClassSynopsisTable.vue';
 import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
 import FinalDomainDecisionDialog from '@/components/results/FinalDomainDecisionDialog.vue';
@@ -821,7 +821,11 @@ function proposalText(proposal: Proposal | undefined): string {
             Esta turma não tem perfil de avaliação associado, por isso não há resultados a sintetizar.
         </p>
 
-        <EmptyState v-else-if="students.length === 0" title="Sem alunos nesta turma." />
+        <ClassReadingEmptyState
+            v-else-if="students.length === 0"
+            :class-ulid="schoolClass.ulid"
+            :has-periods="periods.length > 0"
+        />
 
         <template v-else>
             <!-- DUAS LEITURAS DO MESMO ANO. «Ao longo do ano» segue os momentos
