@@ -11,6 +11,7 @@ use App\Http\Middleware\EnsureUsageInsightsAccess;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\KeepSignedInPagesPrivate;
 use App\Http\Middleware\RecordUsage;
 use App\Http\Middleware\RequireDemoClass;
 use App\Http\Middleware\RequireModule;
@@ -37,6 +38,12 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->web(append: [
             HandleAppearance::class,
+            // Signed-in pages stay out of the browser caches and encrypted in its history, so
+            // that «Atrás» after «Terminar sessão» on a shared computer redraws nothing. Ahead of the
+            // account and tenant checks below, so that a refusal by one of them is covered too.
+            // What is answered before it runs (a 419 from the CSRF check, a 404 from route binding,
+            // the redirect of a guest to the login) does not pass through it and carries no data.
+            KeepSignedInPagesPrivate::class,
             // Before ResolveOrganization: a deactivated account is shown the door
             // rather than given a tenant.
             EnsureUserIsActive::class,
