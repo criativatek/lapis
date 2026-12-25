@@ -3,6 +3,7 @@
 namespace App\Services\Reporting\ClassDocuments;
 
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
@@ -134,10 +135,14 @@ class InstrumentGrid
 
         $roster = [];
         $excluded = 0;
+        /** @var array<string, int> $excludedReasons */
+        $excludedReasons = [];
 
         foreach ($enrollments as $enrollmentId => $enrollment) {
             if (($official['students'][$enrollmentId]['status'] ?? null) === 'out_of_scope') {
                 $excluded++;
+                $reason = (string) ($official['students'][$enrollmentId]['not_applicable_reason'] ?? '');
+                $excludedReasons[$reason] = ($excludedReasons[$reason] ?? 0) + 1;
 
                 continue;
             }
@@ -245,7 +250,7 @@ class InstrumentGrid
                 'blocks' => count($blocks),
                 'domains' => count($touched),
             ],
-            'excluded_note' => $this->excludedNote($excluded),
+            'excluded_note' => $this->excludedNote($excluded, $excludedReasons),
             'legend' => [
                 'questions' => $options->legend ? $this->questionsLegend($instrument, array_values($items->all())) : null,
                 'states' => $this->statesLegend($statesSeen),
@@ -403,14 +408,20 @@ class InstrumentGrid
         $cells = [];
         $sum = null;
         $marked = 0;
-        // Numa ausência integral o bónus não se aplica (B2): em branco, não está por avaliar.
+        // Numa ausência integral (B2), ou sem nenhuma questão normal com pontos possíveis (DEC-G.4), o
+        // bónus não se aplica: em branco, não está por avaliar — diz-se «N/A», e a legenda explica-o.
         $absent = InstrumentResultsContext::isFullAbsence($items, $scores);
+        $bonusOff = InstrumentResultsContext::bonusDoesNotApply($items, $scores);
 
         foreach ($items as $item) {
             $score = $scores[(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
 
-            if ($state !== ResultState::Pending || ($absent && $item->is_bonus)) {
+            if ($bonusOff && $item->is_bonus && $state === ResultState::Pending) {
+                $state = ResultState::NotApplicable;
+            }
+
+            if ($state !== ResultState::Pending) {
                 $marked++;
             }
 
@@ -822,17 +833,31 @@ class InstrumentGrid
         return false;
     }
 
-    protected function excludedNote(int $excluded): ?string
+    /**
+     * Quem fica fora da tabela, e porquê: «Não aplicável» com o motivo (13.6) — entrou depois, já tinha
+     * saído, não frequentava a disciplina.
+     *
+     * @param  array<string, int>  $reasons  motivo (NotApplicableReason) => quantos
+     */
+    protected function excludedNote(int $excluded, array $reasons = []): ?string
     {
         if ($excluded === 0) {
             return null;
         }
 
+        $known = array_filter($reasons, fn (string $reason): bool => NotApplicableReason::tryFrom($reason) !== null, ARRAY_FILTER_USE_KEY);
+        $details = array_map(
+            fn (string $reason, int $count): string => NotApplicableReason::from($reason)->detail().(count($known) > 1 ? ' ('.$count.')' : ''),
+            array_keys($known),
+            array_values($known),
+        );
+        $why = $details === [] ? '' : ' — '.implode(', ', $details);
+
         if ($excluded === 1) {
-            return __('1 aluno não abrangido por este elemento de avaliação não consta.');
+            return __('1 aluno não consta: este elemento de avaliação não lhe é aplicável').$why.'.';
         }
 
-        return __(':count alunos não abrangidos por este elemento de avaliação não constam.', ['count' => $excluded]);
+        return __(':count alunos não constam: este elemento de avaliação não lhes é aplicável', ['count' => $excluded]).$why.'.';
     }
 
     /**

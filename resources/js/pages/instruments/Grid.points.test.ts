@@ -82,6 +82,7 @@ function build(
         applies?: boolean;
         absent?: boolean;
         not_attending?: boolean;
+        not_applicable_reason?: string;
     } | null,
     scores = [score(1, 'assessed', 8), score(2, 'absent', null)],
 ) {
@@ -217,15 +218,28 @@ describe('instruments/Grid — percentage by points', () => {
         );
     });
 
-    it("says «não abrangido» and shows no percentage when the element is not the student's", () => {
+    it("says «não aplicável» and shows no percentage when the element is not the student's", () => {
         const wrapper = build({ applies: false, counted: null, possible: 0 });
 
         expect(wrapper.find('[data-testid="total-mention"]').exists()).toBe(
             false,
         );
         expect(wrapper.get('[data-testid="total-percent-note"]').text()).toBe(
-            '· não abrangido',
+            '· não aplicável',
         );
+    });
+
+    it.each([
+        ['late_entry', 'Não aplicável — entrou depois'],
+        ['left', 'Não aplicável — já tinha saído'],
+        ['not_attending', 'Não aplicável — não frequentava a disciplina'],
+    ])('names the reason the element does not apply (%s) beside the name and in the cells', (reason, label) => {
+        const wrapper = build({ applies: false, counted: null, possible: 0, not_applicable_reason: reason }, [score(1, 'pending', null), score(2, 'pending', null)]);
+
+        expect(wrapper.get('[data-testid="not-applicable-badge"]').text()).toBe(label);
+        const cellSelects = wrapper.findAll('tbody tr select[aria-label^="Estado de"]').filter((select) => !select.attributes('aria-label')?.endsWith('toda a avaliação'));
+        expect(cellSelects.length).toBeGreaterThan(0);
+        cellSelects.forEach((select) => expect(select.attributes('title')).toBe(`${label}: este elemento não conta para este aluno.`));
     });
 
     it('does not total a bonus alone when the server has no denominator', () => {
@@ -322,11 +336,21 @@ describe('instruments/Grid — percentage by points', () => {
         ['with marks', [score(1, 'assessed', 8), score(2, 'assessed', 0)]],
         ['with marks above the maximum', [score(1, 'assessed', 10), score(2, 'assessed', 10), score(3, 'assessed', 5)]],
     ])('shows no total at all for a student the element does not cover, %s', (_, scores) => {
-        const wrapper = build({ applies: false, counted: null, possible: 0 }, scores);
+        const wrapper = build({ applies: false, counted: null, possible: 0, not_applicable_reason: 'late_entry' }, scores);
 
-        expect(totalText(wrapper)).toBe('— · não abrangido');
-        // The cells stay in sight.
+        expect(totalText(wrapper)).toBe('— · não aplicável');
+        // The cells stay in sight — and say they do not count (Q1, pending decision): the value is kept.
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).not.toBe('');
+        const marker = wrapper.get('[data-testid="not-counted-marker"]');
+        expect(marker.text()).toContain('não conta');
+        expect(marker.attributes('title')).toBe('Este valor não conta: o elemento não se aplica a este aluno nesta data (entrou depois).');
+        expect(wrapper.get('input[data-cell="0-0"]').attributes('aria-describedby')).toBe(marker.attributes('id'));
+    });
+
+    it('never marks «não conta» on a row the element covers', () => {
+        const wrapper = build({ counted: 8, possible: 20 }, [score(1, 'assessed', 8), score(2, 'assessed', 0)]);
+
+        expect(wrapper.find('[data-testid="not-counted-marker"]').exists()).toBe(false);
     });
 
     it('never says «Faltou» on a row still to be marked', () => {
@@ -335,9 +359,9 @@ describe('instruments/Grid — percentage by points', () => {
         expect(wrapper.get('tbody tr').text()).not.toContain('Faltou');
     });
 
-    it('keeps a full absence out of the class mean of the total', () => {
-        // 60 % and 80 %: the mean is 70, so 60 % is not above it. With the 0 % of the absence in, the mean
-        // would be 46,7 and 60 % would turn green.
+    it('counts the 0 % of a full absence in the class mean of the total (D-6)', () => {
+        // 60 %, 80 % and the 0 % of the absence: the mean is 46,7, so 60 % is above it. Without the 0 % the
+        // mean would be 70 and 60 % would not be (as before D-6). Only the colour reference changes.
         const props = build({ counted: 12, possible: 20 }, [score(1, 'assessed', 6), score(2, 'assessed', 6)]).props() as any;
         const row = (id: number, name: string) => ({ ...props.students[0], enrollment_id: id, name });
         const figure = (counted: number, absent = false) => ({ counted, possible: 20, absent, groups: {} });
@@ -358,7 +382,7 @@ describe('instruments/Grid — percentage by points', () => {
         });
         const mentions = wrapper.findAll('[data-testid="total-mention"]');
 
-        expect(mentions[0].classes()).not.toContain('text-green-700');
+        expect(mentions[0].classes()).toContain('text-green-700');
         expect(mentions[1].classes()).toContain('text-green-700');
     });
 

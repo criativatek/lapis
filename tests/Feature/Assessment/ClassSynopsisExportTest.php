@@ -283,7 +283,7 @@ class ClassSynopsisExportTest extends TestCase
         $this->assertStringContainsString('Peso declarado', $text);
         // Um elemento anterior ao ingresso de um aluno diz-se por palavras e
         // nunca por um zero (§11, §53).
-        $this->assertStringContainsString('Não aplicável — fora do período de matrícula', $text);
+        $this->assertStringContainsString('Não aplicável — entrou depois', $text);
     }
 
     #[Test]

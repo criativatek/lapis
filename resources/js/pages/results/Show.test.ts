@@ -246,3 +246,41 @@ describe('results/Show — vazio com o passo seguinte', () => {
         expect(wrapper.get('[data-test="class-reading-empty"] a').attributes('href')).toBe('/classes/cls-1');
     });
 });
+
+// D-6 (DEC-RESP-20261225-L): a grelha de Resultados diz «Faltou» como a Pauta e o Quadro Síntese; o número
+// fica o do motor.
+describe('results/Show — «Faltou»', () => {
+    const selfAssessment = { code: '3', label: 'Muito Bom', display: '3', sequence: 3, is_negative: false, previous_criteria: false, earlier: false } as SelfAssessmentReading;
+
+    async function withRow(row: Record<string, unknown>) {
+        page.props = {};
+        const wrapper = mountWith(selfAssessment);
+        const base = (wrapper.props('rows') as Record<string, unknown>[])[0];
+        await wrapper.setProps({ domains: [{ id: 7, name: 'Leitura' }], rows: [{ ...base, ...row }] as never });
+
+        return wrapper;
+    }
+
+    it('com as faltas a contar como zero diz «Faltou · 0%», no global e no domínio', async () => {
+        const wrapper = await withRow({
+            overall: '0.000000',
+            full_absence: 'absent',
+            domains: [{ domain_id: 7, value: '0.000000', full_absence: 'absent', warning: false, coverage: { absences: [], no_elements: false, excluded_domain_ids: [] }, evolution: null }],
+        });
+
+        expect(wrapper.get('[data-testid="overall-value"]').text()).toBe('Faltou · 0,0%');
+        expect(wrapper.get('tbody tr').text()).toContain('Faltou · 0,0%');
+    });
+
+    it('sem as faltas a contar diz só «Faltou», e não «—»', async () => {
+        const wrapper = await withRow({ overall: null, has_value: false, full_absence: 'absent_justified', domains: [] });
+
+        expect(wrapper.get('[data-testid="overall-value"]').text()).toBe('Faltou');
+    });
+
+    it('quem não faltou fica como estava', async () => {
+        const wrapper = await withRow({});
+
+        expect(wrapper.get('[data-testid="overall-value"]').text()).toBe('78,0%');
+    });
+});

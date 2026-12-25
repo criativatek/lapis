@@ -151,7 +151,7 @@ const thresholdColumnsAvailable = computed(() => props.context.threshold.value !
 type MissingRow = { key: string; label: string; count: number };
 
 const MISSING_LABELS: Record<string, string> = {
-    pending: 'Por classificar',
+    pending: 'Por avaliar',
     under_review: 'Em revisão',
     absent: 'Ausentes',
     absent_justified: 'Ausências justificadas',
@@ -347,7 +347,7 @@ const orderedStudents = computed(() => {
 
                         <template v-if="student.status === 'out_of_scope'">
                             <td v-if="context.domains.length > 0" class="px-3 py-1.5" :colspan="context.domains.length">—</td>
-                            <td class="px-3 py-1.5 text-right" colspan="1">Não abrangido</td>
+                            <td class="px-3 py-1.5 text-right" colspan="1">{{ student.status_label }}</td>
                             <td class="px-3 py-1.5">—</td>
                         </template>
                         <template v-else-if="student.global.value === null">
@@ -485,7 +485,7 @@ const orderedStudents = computed(() => {
                     <li v-for="row in missingBreakdown" :key="row.key">{{ row.label }}: {{ row.count }}</li>
                 </ul>
                 <p v-else class="mt-1 text-muted-foreground">Nenhuma classificação em falta.</p>
-                <p class="mt-1 text-muted-foreground">Não abrangidos: {{ selectedAnalysis.out_of_scope }}</p>
+                <p class="mt-1 text-muted-foreground">Não aplicável (fora das datas do aluno): {{ selectedAnalysis.out_of_scope }}</p>
                 <p v-if="selectedAnalysis.partial > 0" class="mt-1 text-amber-700 dark:text-amber-400">
                     {{ selectedAnalysis.partial }} {{ selectedAnalysis.partial === 1 ? 'resultado parcial' : 'resultados parciais' }}
                 </p>

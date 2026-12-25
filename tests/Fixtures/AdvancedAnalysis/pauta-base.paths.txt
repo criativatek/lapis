@@ -110,6 +110,7 @@ sheet.students[].coverage.absences[].item_count
 sheet.students[].coverage.absences[].reason
 sheet.students[].coverage.excluded_domain_ids[]
 sheet.students[].coverage.no_elements
+sheet.students[].coverage.unassessed
 sheet.students[].domains[].coverage.absences = []
 sheet.students[].domains[].coverage.absences[].applied_on
 sheet.students[].domains[].coverage.absences[].instrument
@@ -117,6 +118,7 @@ sheet.students[].domains[].coverage.absences[].item_count
 sheet.students[].domains[].coverage.absences[].reason
 sheet.students[].domains[].coverage.excluded_domain_ids = []
 sheet.students[].domains[].coverage.no_elements
+sheet.students[].domains[].coverage.unassessed
 sheet.students[].domains[].decided_scale_level_code
 sheet.students[].domains[].decided_scale_level_id
 sheet.students[].domains[].decided_scale_level_label
@@ -134,6 +136,7 @@ sheet.students[].domains[].elements[].points_earned
 sheet.students[].domains[].elements[].points_possible
 sheet.students[].domains[].elements[].reasons = []
 sheet.students[].domains[].elements[].reasons[].item_count
+sheet.students[].domains[].elements[].reasons[].not_applicable_reason
 sheet.students[].domains[].elements[].reasons[].reason
 sheet.students[].domains[].elements[].title
 sheet.students[].domains[].elements[].weight_percent

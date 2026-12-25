@@ -28,14 +28,16 @@ enum ObservationStatus: string
     {
         return match ($this) {
             self::Classified => 'Avaliado',
-            self::Pending => 'Por classificar',
+            // O mesmo nome que a grelha, a pauta e «Avaliações» lhe dão (13.6).
+            self::Pending => 'Por avaliar',
             self::UnderReview => 'Em revisão',
             self::Absent => 'Ausente',
             self::AbsentJustified => 'Ausência justificada',
             self::Exempt => 'Dispensado',
             self::NotApplicable => 'Não aplicável',
             self::Annulled => 'Anulado',
-            self::OutOfScope => 'Não abrangido',
+            // «Não aplicável» por datas; o motivo diz-se ao lado (NotApplicableReason), quando se sabe.
+            self::OutOfScope => 'Não aplicável',
         };
     }
 }

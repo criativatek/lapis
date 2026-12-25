@@ -371,7 +371,7 @@ class AbsenceSurfacesTest extends TestCase
         $this->assertSame('Dispensado', $matrix['dispensa']['resultados']['status']);
         $this->assertSame('Anulado', $matrix['anulada']['resultados']['status']);
         $this->assertSame('Não aplicável', $matrix['nao_aplicavel']['resultados']['status']);
-        $this->assertSame('Por classificar', $matrix['sem_registo']['resultados']['status']);
+        $this->assertSame('Por avaliar', $matrix['sem_registo']['resultados']['status']);
         $this->assertSame('0.000000', $matrix['em_branco']['pauta']['normalized']);
 
         // Os ficheiros da turma.
@@ -404,9 +404,12 @@ class AbsenceSurfacesTest extends TestCase
             $this->assertStringContainsString("{$without} alunos faltaram no", $this->files['class_report']);
         }
 
-        // Análise por questão: o bónus em branco de quem faltou a tudo não está «por avaliar».
+        // Análise por questão: o bónus em branco de quem faltou a tudo não está «por avaliar», nem o de
+        // quem não tem nenhuma questão normal com pontos possíveis (dispensa, anulada, não aplicável:
+        // DEC-G.4) — esses três dizem-se «não aplicável».
         $bonus = collect($this->files['item_analysis']['questions'])->firstWhere('is_bonus', true);
-        $this->assertSame(7, $bonus['pending']);
+        $this->assertSame(4, $bonus['pending']);
+        $this->assertSame(3, $bonus['not_applicable']);
     }
 
     #[Test]

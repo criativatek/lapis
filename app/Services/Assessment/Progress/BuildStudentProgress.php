@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Progress;
 
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
 use App\Models\EvidenceKind;
@@ -14,10 +15,13 @@ use App\Models\InterventionTargetType;
 use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
+use App\Models\SubjectParticipation;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\FullAbsence;
+use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Assessment\ScaleProposalResolver;
@@ -356,6 +360,10 @@ class BuildStudentProgress
                 'self_assessment' => $entry['self_assessment'] ?? null,
                 // Not «zero», not «regressão»: this period is not theirs.
                 'before_enrolment' => ! $enrolled,
+                // 13.6: porquê — ainda não tinha entrado, ou já tinha saído. Só quando não estava.
+                ...($enrolled ? [] : ['not_enrolled_reason' => $enrollment->enrolled_on->greaterThan($model->ends_on)
+                    ? NotApplicableReason::LateEntry->value
+                    : NotApplicableReason::Left->value]),
             ];
         }
 
@@ -1101,6 +1109,7 @@ class BuildStudentProgress
             ->whereIn('instrument_id', $instruments->modelKeys())
             ->get(['instrument_item_id', 'result_state'])
             ->keyBy('instrument_item_id');
+        $windows = ClassCohort::windowsFor(collect([(int) $enrollment->getKey()]));
         $chronological = $instruments->sortBy([
             ['applied_on', 'asc'],
             ['id', 'asc'],
@@ -1115,12 +1124,16 @@ class BuildStudentProgress
                 : Bc::round(Bc::of($outcome->normalizedValue), BuildResultsProgression::PRECISION, 'half_up');
             $level = $this->proposals->bandFor($class->profileVersion?->scale, $outcome?->normalizedValue);
 
+            $normalStates = array_values($instrument->items
+                ->reject(fn ($item): bool => (bool) $item->is_bonus)
+                ->map(fn ($item): ResultState => $states->get($item->getKey())->result_state ?? ResultState::Pending)
+                ->all());
+
             $byInstrument[(int) $instrument->getKey()] = [
                 'result' => $value,
-                ...FullAbsence::key(FullAbsence::of(array_values($instrument->items
-                    ->reject(fn ($item): bool => (bool) $item->is_bonus)
-                    ->map(fn ($item): ResultState => $states->get($item->getKey())->result_state ?? ResultState::Pending)
-                    ->all()))),
+                ...FullAbsence::key(FullAbsence::of($normalStates)),
+                // 13.6: sem resultado, diz-se qual é o estado — e não só «sem resultado individual».
+                ...($value === null ? $this->unassessedKeys($enrollment, $instrument, $windows, $normalStates) : []),
                 'scale_label' => $level?->label,
                 'evolution' => $this->instrumentEvolution($previous, $value),
             ];
@@ -1149,6 +1162,30 @@ class BuildStudentProgress
         }
 
         return $rows;
+    }
+
+    /**
+     * O estado de um elemento sem resultado, quando é um destes dois (13.6): não se aplicava
+     * (`not_applicable_reason`: entrou depois, já tinha saído, não frequentava, ou marcado pelo
+     * professor em todas as questões) ou está por avaliar (`pending`). Os restantes (faltou,
+     * dispensado, anulado) dizem-se como antes. Só a chave que se aplica.
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows
+     * @param  list<ResultState>  $normalStates
+     * @return array<string, string|bool>
+     */
+    protected function unassessedKeys(Enrollment $enrollment, Instrument $instrument, Collection $windows, array $normalStates): array
+    {
+        $reason = InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows)
+            ?? ($normalStates !== [] && array_filter($normalStates, fn (ResultState $state): bool => $state !== ResultState::NotApplicable) === []
+                ? NotApplicableReason::Teacher
+                : null);
+
+        if ($reason !== null) {
+            return ['not_applicable_reason' => $reason->value];
+        }
+
+        return in_array(ResultState::Pending, $normalStates, true) ? ['pending' => true] : [];
     }
 
     /**

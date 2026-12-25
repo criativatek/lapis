@@ -2,7 +2,9 @@
 
 namespace App\Services\Reporting\Source;
 
+use App\Models\Enrollment;
 use App\Models\EvidenceRecord;
+use App\Models\Instrument;
 use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
@@ -11,6 +13,9 @@ use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Assessment\BuildClassStatistics;
+use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\InstrumentCompleteness;
+use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Interventions\AdaptationExceptions;
 use App\Services\Lessons\ClassAttendanceSummary;
@@ -178,7 +183,49 @@ class StudentReportSource extends ClassReportSource
             'status_label' => $enrollment->status->label(),
             'is_current' => $enrollment->status->isCurrent(),
             'status_reason' => $enrollment->status_reason?->label(),
+            // Só quando há: o relatório já guardado (e quem não tem nenhum) fica com a forma de antes.
+            ...$this->notApplicableFacts($report, $enrollment),
         ];
+    }
+
+    /**
+     * PORQUE é que elementos deste âmbito não se aplicaram a este aluno (A11, 13.6): entrou depois,
+     * já tinha saído, não frequentava a disciplina — pelas datas de cada elemento que conta, com a
+     * mesma regra do motor (InstrumentCompleteness::notApplicableReason). Não lista nem exclui
+     * ninguém e não mexe em nenhum número: só diz o motivo para a frase da identificação.
+     *
+     * @return array<string, list<string>>
+     */
+    protected function notApplicableFacts(Report $report, Enrollment $enrollment): array
+    {
+        if ($report->class_id === null) {
+            return [];
+        }
+
+        [$from, $to] = $this->attendanceDateRange($report);
+
+        $instruments = app(InstrumentEligibility::class)->constrain(Instrument::query())
+            ->where('class_id', $report->class_id)
+            ->when($from !== null, fn ($query) => $query->whereDate('applied_on', '>=', $from))
+            ->when($to !== null, fn ($query) => $query->whereDate('applied_on', '<=', $to))
+            ->get(['id', 'class_id', 'applied_on']);
+
+        if ($instruments->isEmpty()) {
+            return [];
+        }
+
+        $windows = ClassCohort::windowsFor(collect([(int) $enrollment->getKey()]));
+        $reasons = [];
+
+        foreach ($instruments as $instrument) {
+            $reason = InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows);
+
+            if ($reason !== null) {
+                $reasons[$reason->value] = true;
+            }
+        }
+
+        return $reasons === [] ? [] : ['not_applicable_reasons' => array_keys($reasons)];
     }
 
     /**

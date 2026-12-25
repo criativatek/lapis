@@ -5,6 +5,7 @@ namespace App\Services\Assessment;
 use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationOutcome;
 use App\Domain\Assessment\DomainOutcome;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use Illuminate\Support\Collection;
@@ -53,6 +54,7 @@ class EvaluationSheetElements
                     $explanation,
                     $instruments,
                     $domainOutcomes->get($domainId),
+                    $row['enrollment'],
                 );
             }
 
@@ -113,7 +115,7 @@ class EvaluationSheetElements
      * @param  Collection<int, Instrument>  $instruments
      * @return list<array<string, mixed>>
      */
-    protected function elementsOf(array $explanation, Collection $instruments, ?DomainOutcome $domainOutcome): array
+    protected function elementsOf(array $explanation, Collection $instruments, ?DomainOutcome $domainOutcome, ?Enrollment $enrollment = null): array
     {
         /** @var array<int, array{earned: numeric-string, possible: numeric-string, count: int, reasons: array<string, int>, excluded: int}> $groups */
         $groups = [];
@@ -193,7 +195,12 @@ class EvaluationSheetElements
                 'item_count' => $group['count'],
                 'excluded_item_count' => $group['excluded'],
                 'reasons' => array_map(
-                    fn (string $reason, int $count): array => ['reason' => $reason, 'item_count' => $count],
+                    fn (string $reason, int $count): array => ['reason' => $reason, 'item_count' => $count]
+                        // 13.6: PORQUE não se aplicava (entrou depois, já tinha saído, não frequentava), pelas
+                        // datas da inscrição — o motor já disse que não se aplicava; aqui só se diz o motivo.
+                        + ($reason === 'not_applicable_to_enrollment' && $enrollment !== null
+                            ? ['not_applicable_reason' => NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $appliedOn)->value]
+                            : []),
                     array_keys($group['reasons']),
                     array_values($group['reasons']),
                 ),

@@ -96,7 +96,12 @@ export type EvaluationSheetStudentDomain = {
 };
 
 /** Um motivo cru pelo qual itens de um instrumento ficaram fora do cálculo do domínio. */
-export type EvaluationSheetDomainElementReason = { reason: string; item_count: number };
+export type EvaluationSheetDomainElementReason = {
+    reason: string;
+    item_count: number;
+    /** Com `not_applicable_to_enrollment`: porque não se aplicava (NotApplicableReason). Pautas guardadas antes não o têm. */
+    not_applicable_reason?: string;
+};
 
 /**
  * Um instrumento considerado no cálculo de um domínio, com a sua classificação.

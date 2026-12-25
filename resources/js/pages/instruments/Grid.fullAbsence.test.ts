@@ -124,7 +124,7 @@ const bonusOnly: Completion = {
     bonus_fingerprint: 'f'.repeat(64),
 };
 
-type Extra = { points?: ReturnType<typeof serverPoints> };
+type Extra = { points?: ReturnType<typeof serverPoints>; states?: { value: string; label: string; carries_value: boolean; resolves: boolean }[] };
 
 function build(
     completion: Completion,
@@ -318,6 +318,29 @@ describe('instruments/Grid — ausência integral e só o bónus por preencher',
         expect(text).toContain(
             'as de quem faltou a tudo ou não está abrangido por este elemento ficam vazias',
         );
+        wrapper.unmount();
+    });
+});
+
+// DEC-G.4 (A10): sem nenhuma questão normal com pontos possíveis, o bónus em branco não se aplica — a
+// linha não diz «Falta o bónus» nem «Por avaliar», como a conclusão da correção já não o pede.
+describe('instruments/Grid — bónus de quem não tem questões normais com pontos', () => {
+    it('um dispensado com o bónus em branco não fica «por avaliar»', () => {
+        const rows: ScoreRow[] = [
+            absentAndBonusOnly[0],
+            { ...absentAndBonusOnly[1], result_state: 'exempt', points_earned: null },
+        ];
+        const states = [
+            { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
+            { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
+            { value: 'absent', label: 'Ausente', carries_value: false, resolves: true },
+            { value: 'exempt', label: 'Dispensado', carries_value: false, resolves: true },
+        ];
+        const wrapper = build(bonusOnly, {}, rows, { points: serverPoints(), states } as Extra);
+        const row = wrapper.findAll('tbody tr')[1];
+
+        expect(row.text()).not.toContain('Falta o bónus');
+        expect(row.findAll('span.rounded').map((badge) => badge.text())).not.toContain('Por avaliar');
         wrapper.unmount();
     });
 });

@@ -53,14 +53,24 @@ class StudentProgressNarrative
     {
         $value = Phrase::percentage($progress['headline']['value'] ?? null);
         $label = (string) ($progress['reading']['label'] ?? 'Média Ponderada');
+        // «Faltou» da MESMA leitura que o valor mostra (D-6, DEC-RESP-20261225-L): o 0 % de quem faltou
+        // a tudo não é um 0 % de respostas em branco, e sem faltas a contar não é «sem resultados».
+        $absent = ($progress['headline']['full_absence'] ?? null) !== null;
 
         if ($value === null) {
             // NOT A LOW RESULT. An absence of evidence is not a bad figure, and
             // the sentence that says so is the same one the reports use (§24).
-            return 'Não existem resultados apurados para este aluno no período analisado.';
+            return $absent
+                ? 'O aluno faltou aos elementos de avaliação considerados no período analisado, pelo que não há classificação.'
+                : 'Não existem resultados apurados para este aluno no período analisado.';
         }
 
-        return Phrase::sentence('O aluno apresenta atualmente uma', $label, 'de', $value);
+        $sentence = Phrase::sentence('O aluno apresenta atualmente uma', $label, 'de', $value);
+
+        // As mesmas palavras do relatório individual (StudentSynthesisComposer).
+        return $absent
+            ? Phrase::paragraph([$sentence, 'O aluno faltou aos elementos de avaliação considerados; este resultado decorre da regra de avaliação aplicada às faltas, e não de respostas em branco.'])
+            : $sentence;
     }
 
     /**
@@ -179,8 +189,20 @@ class StudentProgressNarrative
      */
     protected function coverage(array $progress): ?string
     {
-        return ($progress['headline']['coverage'] ?? null) === 'partial'
-            ? 'Este resultado assenta em parte dos instrumentos previstos, pelo que deve ser lido com essa reserva.'
-            : null;
+        if (($progress['headline']['coverage'] ?? null) !== 'partial') {
+            return null;
+        }
+
+        // O aviso é o do PERÍODO, e o motor também o levanta quando nada produziu resultado no período
+        // (ex.: faltou a tudo com `exclude_all_warn`). Na leitura acumulada, sem valor no período não há
+        // «este resultado» parcial de que falar — a mesma regra do relatório individual (#478,
+        // StudentSynthesisComposer::coverageSentence) e de `partial_coverage_count`.
+        $periodValue = ($progress['reading']['kind'] ?? null) === 'accumulated'
+            ? ($progress['headline']['supplementary_value'] ?? null)
+            : ($progress['headline']['value'] ?? null);
+
+        return $periodValue === null
+            ? null
+            : 'Este resultado assenta em parte dos instrumentos previstos, pelo que deve ser lido com essa reserva.';
     }
 }

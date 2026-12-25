@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment;
 
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
@@ -35,9 +36,19 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
  * allocation, eligibility and absence rules, and the first time they differed
  * the workbook would be the one telling the teacher the wrong number.
  *
- * AN EMPTY CELL IS «POR AVALIAR» AND A ZERO IS A ZERO. A state that carries no
+ * «POR AVALIAR» IS WRITTEN, AND A ZERO IS A ZERO. A state that carries no
  * value (absent, exempt, not applicable…) is written as its label, so it is
- * neither of those.
+ * neither of those — and a question nobody decided yet says «Por avaliar»
+ * rather than being left blank (13.6: each state keeps its identity).
+ *
+ * NOT APPLICABLE SAYS WHY (13.6). A student the element does not apply to on
+ * its date — joined later, had already left, was not attending the subject
+ * (NotApplicableReason) — gets «Não aplicável — <motivo>» in every question,
+ * never a blank. A mark the teacher typed for such a student stays as it was
+ * (the number is not touched) and carries a cell note saying it does not
+ * count: that is the engine's rule today (Q1 is a decision still pending).
+ * A partial result says «parcial» beside its mention, as on screen. No
+ * number in the file changes.
  */
 class WriteInstrumentResults
 {
@@ -78,6 +89,8 @@ class WriteInstrumentResults
             ->get()
             ->keyBy(fn (StudentItemScore $score): string => $score->enrollment_id.':'.$score->instrument_item_id);
 
+        $windows = ClassCohort::windowsFor($enrollments->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey()));
+
         $spreadsheet = new Spreadsheet;
 
         try {
@@ -101,7 +114,7 @@ class WriteInstrumentResults
 
             $row = self::FIRST_STUDENT_ROW;
             foreach ($enrollments as $enrollment) {
-                $this->studentRow($sheet, $row, $instrument, $enrollment, $items, $scores, $official, $domains, $firstDomainColumn, $globalColumn);
+                $this->studentRow($sheet, $row, $instrument, $enrollment, $items, $scores, $official, $domains, $firstDomainColumn, $globalColumn, InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows));
 
                 if ($participationColumn !== null && ($official['students'][$enrollment->id]['full_absence'] ?? null) !== null) {
                     $this->text($sheet, $participationColumn, $row, FullAbsence::LABEL);
@@ -195,6 +208,7 @@ class WriteInstrumentResults
         array $domains,
         int $firstDomainColumn,
         int $globalColumn,
+        ?NotApplicableReason $notApplicable = null,
     ): void {
         if ($enrollment->class_number !== null) {
             $this->number($sheet, 1, $row, (float) $enrollment->class_number, '0');
@@ -202,27 +216,36 @@ class WriteInstrumentResults
 
         $this->text($sheet, 2, $row, optional($enrollment->student->identity)->display_name ?? '(sem identidade)');
 
-        $joinedAfter = $enrollment->enrolled_on->greaterThan($instrument->applied_on);
+        // O bónus não se aplica a quem não tem nenhuma questão normal com pontos possíveis (B2, DEC-G.4):
+        // em branco, não está por avaliar.
+        $bonusOff = InstrumentCompleteness::bonusDoesNotApply(array_values($items
+            ->reject(fn (InstrumentItem $item): bool => (bool) $item->is_bonus)
+            ->map(fn (InstrumentItem $item): ResultState => $scores->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
+            ->all()));
 
         foreach ($items as $index => $item) {
             $column = self::FIRST_ITEM_COLUMN + $index;
             $score = $scores->get($enrollment->id.':'.$item->id);
+            $state = $score->result_state ?? ResultState::Pending;
 
-            if ($score === null) {
-                // No row at all: never decided. The one exception is someone
-                // who joined after the instrument was applied — it never
-                // applied to them, which is not «por avaliar».
-                if ($joinedAfter) {
-                    $this->text($sheet, $column, $row, ResultState::NotApplicable->label());
+            if ($state === ResultState::Assessed && $score?->points_earned !== null) {
+                $this->number($sheet, $column, $row, $this->decimal($score->points_earned));
+
+                // Q1: o valor fica como foi lançado, mas o motor não o conta — o elemento não se aplica.
+                if ($notApplicable !== null) {
+                    $this->note($sheet, $column, $row, 'Não conta: o elemento não se aplica a este aluno nesta data ('.$notApplicable->detail().').');
                 }
 
                 continue;
             }
 
-            if ($score->result_state === ResultState::Assessed && $score->points_earned !== null) {
-                $this->number($sheet, $column, $row, $this->decimal($score->points_earned));
-            } elseif ($score->result_state !== ResultState::Pending) {
-                $this->text($sheet, $column, $row, $score->result_state->label());
+            if ($notApplicable !== null && ($state === ResultState::Pending || $state === ResultState::NotApplicable)) {
+                // Nunca lhe foi aplicado: não está «por avaliar», e diz-se porquê.
+                $this->text($sheet, $column, $row, $notApplicable->label());
+            } elseif ($state === ResultState::Pending) {
+                $this->text($sheet, $column, $row, $bonusOff && $item->is_bonus ? NotApplicableReason::LABEL : ResultState::Pending->label());
+            } else {
+                $this->text($sheet, $column, $row, $state->label());
             }
         }
 
@@ -242,9 +265,14 @@ class WriteInstrumentResults
             }
 
             $this->percent($sheet, $column + 2, $row, $cell);
+            $this->partialNote($sheet, $column + 2, $row, $cell);
         }
 
         if ($cells === null) {
+            if ($notApplicable !== null) {
+                $this->text($sheet, $globalColumn + 1, $row, $notApplicable->label());
+            }
+
             return;
         }
 
@@ -252,10 +280,29 @@ class WriteInstrumentResults
 
         if ($global['exact'] !== null) {
             $this->percent($sheet, $globalColumn, $row, $global);
-            $this->text($sheet, $globalColumn + 1, $row, $global['band']['label'] ?? '—');
+            $this->partialNote($sheet, $globalColumn, $row, $global);
+            // A14: «parcial» no texto, como no ecrã; o número fica como está.
+            $this->text($sheet, $globalColumn + 1, $row, ($global['band']['label'] ?? '—').(($global['is_partial'] ?? false) === true ? ' (parcial)' : ''));
         } else {
             $this->text($sheet, $globalColumn + 1, $row, (string) $cells['status_label']);
         }
+    }
+
+    /**
+     * A14: um resultado parcial (há questões por avaliar) diz-o numa nota da célula; o número não muda.
+     *
+     * @param  array<string, mixed>  $cell
+     */
+    protected function partialNote(Worksheet $sheet, int $column, int $row, array $cell): void
+    {
+        if (($cell['is_partial'] ?? false) === true) {
+            $this->note($sheet, $column, $row, 'Parcial: ainda há questões por avaliar.');
+        }
+    }
+
+    protected function note(Worksheet $sheet, int $column, int $row, string $text): void
+    {
+        $sheet->getComment($this->coordinate($column, $row))->getText()->createText($text);
     }
 
     /**

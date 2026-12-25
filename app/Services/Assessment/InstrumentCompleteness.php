@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Domain\Assessment\ElementEligibility;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\ResultState;
@@ -125,8 +126,9 @@ class InstrumentCompleteness
      * A missing row IS «por avaliar» — the grid stores no blank, so absence and
      * `pending` are the same fact and are treated as one here.
      *
-     * Numa ausência integral o bónus não se aplica (decisão B2): uma célula de bónus em branco
-     * não fica por decidir. «Em revisão» continua em aberto.
+     * Numa ausência integral o bónus não se aplica (decisão B2), nem a quem não tem nenhuma questão
+     * normal que possa ter pontos (DEC-G.4, bonusDoesNotApply): uma célula de bónus em branco não fica
+     * por decidir. «Em revisão» continua em aberto.
      *
      * @param  Collection<int, int|string>  $itemIds
      * @param  Collection<int, int|string>  $bonusIds
@@ -135,7 +137,7 @@ class InstrumentCompleteness
     protected function unresolvedItems(Enrollment $enrollment, Collection $itemIds, Collection $bonusIds, Collection $scores): int
     {
         $stateOf = fn (int|string $itemId): ResultState => $scores->get($enrollment->getKey().':'.$itemId)->result_state ?? ResultState::Pending;
-        $absent = self::isFullAbsence(array_values($itemIds->diff($bonusIds)->map($stateOf)->all()));
+        $absent = self::bonusDoesNotApply(array_values($itemIds->diff($bonusIds)->map($stateOf)->all()));
         $unresolved = 0;
 
         foreach ($itemIds as $itemId) {
@@ -171,6 +173,28 @@ class InstrumentCompleteness
         }
 
         return $absent;
+    }
+
+    /**
+     * O BÓNUS NÃO SE APLICA a este aluno neste elemento: nenhuma questão normal está classificada, por
+     * avaliar ou em revisão — faltou a todas (B2), ou foram todas dispensadas, anuladas ou não
+     * aplicáveis (DEC-RESP-20261224-G.4: «um aluno não abrangido por um elemento de avaliação não
+     * deverá apresentar uma classificação decorrente desse elemento»).
+     *
+     * Não muda o motor: aí o bónus já fica sem efeito (`absent` ou `no_normal_points`). Diz só que a
+     * célula de bónus em branco não está por decidir — nem bloqueia a conclusão, nem se pede.
+     *
+     * @param  list<ResultState>  $normalStates  o estado de cada questão sem bónus
+     */
+    public static function bonusDoesNotApply(array $normalStates): bool
+    {
+        foreach ($normalStates as $state) {
+            if (in_array($state, [ResultState::Assessed, ResultState::Pending, ResultState::UnderReview], true)) {
+                return false;
+            }
+        }
+
+        return $normalStates !== [];
     }
 
     /**
@@ -327,9 +351,10 @@ class InstrumentCompleteness
                 continue;
             }
 
-            // Ausência integral (decisão B2): o bónus não se aplica a quem faltou. A célula em branco
-            // fica de fora — não bloqueia, não se pede confirmação e nunca recebe um 0 «classificado».
-            if (self::isFullAbsence(array_values($mandatory->map(fn ($itemId): ResultState => $states[$itemId] ?? ResultState::Pending)->all()))) {
+            // Ausência integral (decisão B2) ou nenhuma questão normal com pontos possíveis (DEC-G.4): o
+            // bónus não se aplica. A célula em branco fica de fora — não bloqueia, não se pede
+            // confirmação e nunca recebe um 0 «classificado».
+            if (self::bonusDoesNotApply(array_values($mandatory->map(fn ($itemId): ResultState => $states[$itemId] ?? ResultState::Pending)->all()))) {
                 continue;
             }
 
@@ -405,6 +430,22 @@ class InstrumentCompleteness
     public static function covers(Enrollment $enrollment, Instrument $instrument, Collection $windows): bool
     {
         return ElementEligibility::appliesTo(
+            $enrollment->enrolled_on,
+            $enrollment->left_on,
+            ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),
+            $instrument->applied_on,
+        );
+    }
+
+    /**
+     * PORQUE é que o elemento não é deste aluno (entrou depois, já tinha saído, não frequentava), ou
+     * null quando é — a mesma resposta que covers(), com o motivo (NotApplicableReason).
+     *
+     * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  o resultado de `ClassCohort::windowsFor()`
+     */
+    public static function notApplicableReason(Enrollment $enrollment, Instrument $instrument, Collection $windows): ?NotApplicableReason
+    {
+        return NotApplicableReason::forDates(
             $enrollment->enrolled_on,
             $enrollment->left_on,
             ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),

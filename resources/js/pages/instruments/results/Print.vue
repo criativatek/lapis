@@ -280,7 +280,7 @@ function printPage(): void {
                         <td class="px-3 py-1.5">{{ student.class_number ?? '—' }}</td>
                         <td class="px-3 py-1.5 font-medium">{{ student.name }}</td>
                         <template v-if="student.status === 'out_of_scope'">
-                            <td class="px-3 py-1.5 text-right">Não abrangido</td>
+                            <td class="px-3 py-1.5 text-right">{{ student.status_label }}</td>
                             <td class="px-3 py-1.5" :colspan="1 + context.domains.length">—</td>
                         </template>
                         <template v-else-if="student.global.value === null">

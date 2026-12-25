@@ -563,7 +563,7 @@ class ClassSynopsisTest extends TestCase
 
         $this->assertFalse($first['applicable']);
         $this->assertNull($first['normalized_value']);
-        $this->assertSame('Não aplicável — fora do período de matrícula', $first['state_label']);
+        $this->assertSame('Não aplicável — entrou depois', $first['state_label']);
     }
 
     // -------------------------------------------------- visão de turma e links

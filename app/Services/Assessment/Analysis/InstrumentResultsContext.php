@@ -464,6 +464,26 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
+     * O bónus não se aplica a UM aluno neste elemento (InstrumentCompleteness::bonusDoesNotApply): faltou
+     * a tudo, ou nenhuma questão normal pode ter pontos (DEC-G.4).
+     *
+     * @param  iterable<int, InstrumentItem>  $items
+     * @param  array<int, StudentItemScore>  $scoresByItemId
+     */
+    public static function bonusDoesNotApply(iterable $items, array $scoresByItemId): bool
+    {
+        $normalStates = [];
+
+        foreach ($items as $item) {
+            if (! $item->is_bonus) {
+                $normalStates[] = ($scoresByItemId[(int) $item->getKey()] ?? null)->result_state ?? ResultState::Pending;
+            }
+        }
+
+        return InstrumentCompleteness::bonusDoesNotApply($normalStates);
+    }
+
+    /**
      * As células só se leem quando há o que procurar: o elemento tem questões de bónus, ou o motor
      * viu alguma falta. Sem isso ninguém faltou a tudo e não há consulta nenhuma.
      */

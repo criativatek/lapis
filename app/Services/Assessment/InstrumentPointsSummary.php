@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationEngine;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
@@ -24,8 +25,8 @@ use App\Services\Assessment\Analysis\InstrumentResultsContext;
  *   InstrumentCompleteness::isFullAbsence). É a participação; o número é à parte: 0 quando as faltas contam como zero
  *   (com ou sem bónus), null quando não contam.
  * - `applies` false: o elemento não é deste aluno (InstrumentCompleteness::covers: datas e janelas de não
- *   frequência, §11.4). Não leva valores; `not_attending` diz se foi por não frequência (as datas
- *   da inscrição abrangem o elemento).
+ *   frequência, §11.4). Não leva valores; `not_applicable_reason` diz porquê (NotApplicableReason:
+ *   `late_entry`, `left`, `not_attending`) e `not_attending` continua a dizer se foi por não frequência.
  * - `groups`: o mesmo por grupo de questões, só com a soma das células (sem ajuste: o limite do
  *   bónus é por domínio, não por grupo).
  *
@@ -38,7 +39,7 @@ class InstrumentPointsSummary
      * @param  iterable<int, Enrollment>  $enrollments  as inscrições que a página mostra
      * @param  iterable<int, StudentItemScore>  $scores  as células do elemento
      * @param  InstrumentResultsContext|null  $results  só faz falta quando há questões de bónus
-     * @return array<int, array{applies: bool, not_attending?: bool, absent: bool, absence_justified: bool, counted: float|null, possible: float, groups: array<int, array{counted: float|null, possible: float}>}> por inscrição; abrangida e sem células, sem entrada
+     * @return array<int, array{applies: bool, not_attending?: bool, not_applicable_reason?: string, absent: bool, absence_justified: bool, counted: float|null, possible: float, groups: array<int, array{counted: float|null, possible: float}>}> por inscrição; abrangida e sem células, sem entrada
      */
     public function forInstrument(Instrument $instrument, iterable $enrollments, iterable $scores, ?InstrumentResultsContext $results = null): array
     {
@@ -53,8 +54,10 @@ class InstrumentPointsSummary
         $summaries = [];
 
         foreach ($enrollments as $enrollment) {
-            if (! InstrumentCompleteness::covers($enrollment, $instrument, $windows)) {
-                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'not_attending' => InstrumentCompleteness::isWithinEnrolment($enrollment, $instrument->applied_on), 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
+            $reason = InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows);
+
+            if ($reason !== null) {
+                $summaries[(int) $enrollment->getKey()] = ['applies' => false, 'not_attending' => $reason === NotApplicableReason::NotAttending, 'not_applicable_reason' => $reason->value, 'absent' => false, 'absence_justified' => false, 'counted' => null, 'possible' => 0.0, 'groups' => []];
             }
         }
 

@@ -50,7 +50,7 @@ export type DomainResult = {
  * them (App\\Services\\Assessment\\InstrumentPointsSummary): the profile's absence rule and the
  * bonus rule are already applied there and are NOT redone here.
  */
-export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean; not_attending?: boolean };
+export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean; not_attending?: boolean; not_applicable_reason?: string };
 
 /**
  * The note for a percentage whose effective denominator differs from the marks shown beside it

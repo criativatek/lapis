@@ -51,6 +51,7 @@ import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
+import { notApplicableLabel } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import type { StudentRecordIndicators } from '@/lib/recordFollowup';
@@ -113,6 +114,8 @@ type Moment = {
     reading: 'accumulated' | 'period';
     coverage: Coverage;
     before_enrolment: boolean;
+    /** Com `before_enrolment`: ainda não tinha entrado (`late_entry`) ou já tinha saído (`left`). */
+    not_enrolled_reason?: 'late_entry' | 'left';
     is_available?: boolean;
 };
 
@@ -212,6 +215,10 @@ type FactualNote = { key: string; sentence: string; count?: number };
 
 type RecentInstrument = {
     full_absence?: FullAbsenceState;
+    /** Sem resultado porque não se aplicava (NotApplicableReason). */
+    not_applicable_reason?: string;
+    /** Sem resultado porque está por avaliar. */
+    pending?: boolean;
     ulid: string;
     title: string;
     type: string | null;
@@ -552,6 +559,22 @@ function trendClass(direction: 'up' | 'down' | 'flat'): string {
           : 'text-muted-foreground';
 }
 
+/**
+ * Um elemento sem resultado diz qual é o estado (13.6): «Faltou», «Não aplicável — <motivo>», «Por
+ * avaliar»; só o que não é nenhum destes (dispensa, anulação) fica «Sem resultado individual».
+ */
+function unassessedLabel(instrument: RecentInstrument): string {
+    if (instrument.full_absence) {
+        return 'Faltou';
+    }
+
+    if (instrument.not_applicable_reason) {
+        return notApplicableLabel(instrument.not_applicable_reason);
+    }
+
+    return instrument.pending ? 'Por avaliar' : 'Sem resultado individual';
+}
+
 const COVERAGE_LABEL: Record<Coverage, string> = {
     complete: 'Completa',
     partial: 'Cobertura parcial',
@@ -652,7 +675,9 @@ const evolutionTooltip = (index: number): TooltipContent | null => {
             : 'Fim do período',
         rows,
         footer: moment.before_enrolment
-            ? 'O aluno ainda não integrava a turma neste momento.'
+            ? moment.not_enrolled_reason === 'left'
+                ? 'O aluno já tinha saído da turma neste momento.'
+                : 'O aluno ainda não integrava a turma neste momento.'
             : moment.value === null
               ? 'Sem resultado apurado neste momento.'
               : undefined,
@@ -1453,7 +1478,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                                     {{ withFullAbsence(instrument.full_absence, pct(instrument.result)) }}
                                     <span v-if="instrument.scale_label" class="font-normal text-muted-foreground"> · {{ instrument.scale_label }}</span>
                                 </span>
-                                <span v-else class="text-muted-foreground">{{ instrument.full_absence ? 'Faltou' : 'Sem resultado individual' }}</span>
+                                <span v-else class="text-muted-foreground">{{ unassessedLabel(instrument) }}</span>
                                 <span
                                     v-if="instrument.evolution"
                                     :class="trendClass(instrument.evolution.direction)"

@@ -423,7 +423,9 @@ const continuousUnitsSentence = computed(() => {
                                     <CircleAlert
                                         v-if="readingOf(student, moment.key)?.overall?.has_coverage_warning"
                                         class="ml-0.5 inline size-3 text-amber-500"
-                                        title="Cobertura parcial — houve avaliação, mas nem todos os elementos previstos foram realizados."
+                                        :title="(readingOf(student, moment.key)?.overall?.normalized_value ?? null) === null
+                                            ? 'Sem resultado — nenhum elemento considerado produziu um valor.'
+                                            : 'Cobertura parcial — houve avaliação, mas nem todos os elementos previstos foram realizados.'"
                                     />
                                 </td>
                                 <td

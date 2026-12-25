@@ -260,7 +260,9 @@ class BasePagesCharacterizationTest extends TestCase
         $props = $this->withoutKey($this->propsOf($this->pages()[$page]), 'accumulated_students_with_result');
         // DEC-RESP-20261224-G: o estado «faltou a tudo» é a outra chave acrescentada depois; a turma de
         // demonstração tem um aluno assim. Tiradas as chaves, os valores continuam os de antes.
-        foreach (['full_absence', 'accumulated_full_absence', 'primary_full_absence', 'absent_counted_count', 'absent_without_result_count', 'absent_period_only_counted_count', 'absent_period_only_without_count', 'absent_period_without_result_count'] as $added) {
+        // DEC-RESP-20261225-L, 13.6: o motivo de «não aplicável» (`not_applicable_reason`, `not_enrolled_reason`)
+        // e o porquê do ⚠ sem valor (`unassessed`) são as chaves seguintes — só texto ao lado dos números.
+        foreach (['full_absence', 'accumulated_full_absence', 'primary_full_absence', 'absent_counted_count', 'absent_without_result_count', 'absent_period_only_counted_count', 'absent_period_only_without_count', 'absent_period_without_result_count', 'not_applicable_reason', 'not_enrolled_reason', 'unassessed'] as $added) {
             $props = $this->withoutKey($props, $added);
         }
         $hash = hash('sha256', (string) json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n";

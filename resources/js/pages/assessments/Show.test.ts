@@ -26,7 +26,7 @@ type StudentRow = {
     points?: { counted: number | null; possible: number; absent?: boolean } | null;
 };
 
-type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
+type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null; not_applicable_reason?: string | null };
 
 function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApplicableStudents: NonApplicableRow[] = [], canEdit?: boolean) {
     const wrapper = mount(Show, {
@@ -77,7 +77,7 @@ describe('assessments/Show — ações do cabeçalho', () => {
                 photo_url: null,
                 class_number: 1,
                 state_key: 'pending',
-                state_label: 'Por corrigir',
+                state_label: 'Por avaliar',
                 state_detail: null,
                 action_label: 'Corrigir',
             },
@@ -187,10 +187,16 @@ describe('assessments/Show — full absence', () => {
 });
 
 describe('assessments/Show — students the element does not cover', () => {
-    it('says «Não abrangido», never the cell state «Não aplicável»', () => {
-        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2 }]);
+    // 13.6 (DEC-RESP-20261225-L): «Não aplicável» com o motivo — o que o distingue do estado que o
+    // professor marca numa célula é o motivo, não outra palavra.
+    it.each([
+        ['late_entry', 'Não aplicável — entrou depois'],
+        ['left', 'Não aplicável — já tinha saído'],
+        ['not_attending', 'Não aplicável — não frequentava a disciplina'],
+    ])('says «Não aplicável» with the reason (%s)', (reason, label) => {
+        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2, not_applicable_reason: reason }]);
 
-        expect(wrapper.text()).toContain('Não abrangido');
-        expect(wrapper.text()).not.toContain('Não aplicável');
+        expect(wrapper.get('[data-testid="not-applicable-reason"]').text()).toBe(label);
+        expect(wrapper.text()).not.toContain('Não abrangido');
     });
 });

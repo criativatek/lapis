@@ -142,13 +142,15 @@ class AssessmentSummaryQuery
                     'name' => $name,
                     'photo_url' => $photoUrl,
                     'class_number' => $enrollment->class_number,
+                    // Porque não se aplica (13.6): entrou depois, já tinha saído, não frequentava.
+                    'not_applicable_reason' => $points[$enrollment->id]['not_applicable_reason'] ?? null,
                 ];
 
                 continue;
             }
 
             if ($itemIds->isEmpty()) {
-                $state = ['key' => 'pending', 'label' => (string) __('Por corrigir'), 'detail' => null];
+                $state = ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
             } else {
                 $itemStates = $itemIds->map(function (int $itemId) use ($scoresByCell, $enrollment) {
                     $score = $scoresByCell->get($enrollment->id.':'.$itemId);
@@ -174,6 +176,19 @@ class AssessmentSummaryQuery
                     ->values();
 
                 if ($normalStates->isNotEmpty() && ! $normalStates->contains(ResultState::Assessed)) {
+                    $state = self::studentStateFor($normalStates);
+                }
+            }
+
+            // Só falta o bónus de quem não tem nenhuma questão normal com pontos possíveis (todas
+            // dispensadas, anuladas ou não aplicáveis): o bónus não se lhe aplica (DEC-G.4, como a B2
+            // para quem faltou) e o estado é o das questões normais, não «por avaliar».
+            if ($state['key'] === 'pending' && $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)) {
+                $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
+                    ->values();
+
+                if (InstrumentCompleteness::bonusDoesNotApply(array_values($normalStates->all()))) {
                     $state = self::studentStateFor($normalStates);
                 }
             }
@@ -283,7 +298,7 @@ class AssessmentSummaryQuery
      *
      * Priority, matching what the teacher needs to act on first:
      *  B. any item under_review  → "Em revisão", not completed.
-     *  C. any item pending       → "Por corrigir", not completed.
+     *  C. any item pending       → "Por avaliar", not completed (the same word as the grid).
      *  D/E/F. every item has some resolved state:
      *    - any item assessed     → "Corrigida" (a real mark exists).
      *    - else uniformly absent/absent_justified → "Faltou" (+ detail).
@@ -309,7 +324,7 @@ class AssessmentSummaryQuery
         }
 
         if ($itemStates->contains(ResultState::Pending)) {
-            return ['key' => 'pending', 'label' => (string) __('Por corrigir'), 'detail' => null];
+            return ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
         }
 
         if ($itemStates->contains(ResultState::Assessed)) {

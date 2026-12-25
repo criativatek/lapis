@@ -22,4 +22,6 @@ export type Coverage = {
     no_elements: boolean;
     /** Domains that carried no value and were left out, their weight renormalized over the rest. */
     excluded_domain_ids: number[];
+    /** With `no_elements`: why, when it is known — still to assess, or not applicable to this student (13.6). */
+    unassessed?: 'pending' | 'not_applicable';
 };

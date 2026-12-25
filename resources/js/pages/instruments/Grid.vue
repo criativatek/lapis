@@ -34,6 +34,7 @@ import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDi
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
 import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
+import { notApplicableDetail, notApplicableLabel, notApplicableTitle } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
@@ -1004,6 +1005,36 @@ function isNotCovered(student: Student): boolean {
     return props.points?.[String(student.enrollment_id)]?.applies === false;
 }
 
+/**
+ * Porque é que o elemento não é deste aluno (NotApplicableReason, dito pelo servidor). Sem o motivo no
+ * payload, deduz-se do que a página já sabe: a não frequência, a entrada posterior e, por exclusão, a saída.
+ */
+function notApplicableReasonOf(student: Student): string | null {
+    const figure = props.points?.[String(student.enrollment_id)];
+
+    if (figure?.applies !== false) {
+        return null;
+    }
+
+    return figure.not_applicable_reason ?? (figure.not_attending ? 'not_attending' : student.joined_after_instrument ? 'late_entry' : 'left');
+}
+
+/**
+ * Q1 (decisão pendente): um valor classificado numa linha a que o elemento não se aplica fica guardado
+ * mas o motor não o conta. Até à decisão, a célula diz-o — o número não muda.
+ */
+function isNotCountedCell(student: Student, item: Item): boolean {
+    const current = cells[cellKey(student.enrollment_id, item.id)];
+
+    return isNotCovered(student) && current?.state === 'assessed' && current.points !== null;
+}
+
+function notCountedTitle(student: Student): string {
+    const detail = notApplicableDetail(notApplicableReasonOf(student));
+
+    return `Este valor não conta: o elemento não se aplica a este aluno nesta data${detail ? ` (${detail})` : ''}.`;
+}
+
 function totalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
@@ -1127,7 +1158,7 @@ function subtotalFor(student: Student, section: Section): number | null {
 /** Porque é que a linha não tem total. */
 function noTotalTitle(student: Student): string {
     if (isNotCovered(student)) {
-        return 'Não abrangido por este elemento.';
+        return notApplicableTitle(notApplicableReasonOf(student));
     }
 
     return hasBonusMarks(student)
@@ -1138,7 +1169,7 @@ function noTotalTitle(student: Student): string {
 /** Porque é que um grupo não tem subtotal. */
 function noSubtotalTitle(student: Student): string {
     if (isNotCovered(student)) {
-        return 'Não abrangido por este elemento.';
+        return notApplicableTitle(notApplicableReasonOf(student));
     }
 
     return isFullAbsence(student) ? 'Ausência: sem subtotal neste grupo.' : 'Sem classificações neste grupo — não é zero.';
@@ -1215,7 +1246,7 @@ function percentNote(student: Student): string | null {
     const figure = props.points?.[String(student.enrollment_id)];
 
     if (figure?.applies === false) {
-        return 'não abrangido';
+        return 'não aplicável';
     }
 
     // Ausência integral, sem total, ou com o total já à espera da gravação (bónus): a célula já diz o estado.
@@ -1240,10 +1271,10 @@ const subtotalMeans = computed(
         ),
 );
 
-// O 0 % de uma ausência integral não entra na média das cores (até decisão do responsável).
-const totalMean = computed(() =>
-    meanOf(props.students.map((student) => (isFullAbsence(student) ? null : totalPercentExact(student)))),
-);
+// D-6 (DEC-RESP-20261225-L): o 0 % de quem faltou a tudo conta na média da turma — também nesta média,
+// que só serve de referência às cores do total (não é mostrada nem segue para lado nenhum). Com as faltas
+// excluídas não há percentagem, e o aluno fica de fora, como no motor.
+const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));
 
 /** Média exata da turma (só alunos com valor oficial) por «global» e por cada domínio. */
 const officialMeans = computed(() => {
@@ -1614,9 +1645,24 @@ function isUnresolved(student: Student): boolean {
     return props.items.some((item) => {
         const state = cell(student.enrollment_id, item.id).state;
 
-        // Numa ausência integral um bónus em branco não fica por decidir (B2).
-        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && isFullAbsence(student));
+        // Numa ausência integral (B2), ou sem nenhuma questão normal que possa ter pontos (DEC-G.4), um
+        // bónus em branco não fica por decidir.
+        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && (isFullAbsence(student) || bonusDoesNotApply(student)));
     });
+}
+
+/**
+ * DEC-G.4: nenhuma questão normal deste aluno pode ter pontos (todas dispensadas, não aplicáveis, anuladas
+ * ou faltas): o bónus não se aplica e o motor não o conta (`no_normal_points`). Dito sobre as células
+ * guardadas e por guardar, como o resto da linha — o par de InstrumentCompleteness::bonusDoesNotApply.
+ */
+function bonusDoesNotApply(student: Student): boolean {
+    const normals = props.items.filter((item) => !item.is_bonus);
+
+    return (
+        normals.length > 0 &&
+        normals.every((item) => !['assessed', 'pending', 'under_review'].includes(cell(student.enrollment_id, item.id).state))
+    );
 }
 
 function isPendingCell(student: Student, item: Item): boolean {
@@ -1867,7 +1913,7 @@ function applyRowState(student: Student, state: string): void {
         const current = cell(student.enrollment_id, item.id);
         const before = snapshotOf(current);
 
-        // «Sem estado» clears what was never a classification and leaves alone
+        // «Por avaliar» clears what was never a classification and leaves alone
         // what was. A question the teacher marked 14 stays marked 14 — clearing
         // a row is undoing an absence, not undoing the correction (§7).
         if (state === 'pending' && current.state === 'assessed') {
@@ -2916,11 +2962,13 @@ function revertCancellation(): void {
                                     :comment="student.comment ?? null"
                                     :editable="can_edit === true && !isCancelled"
                                 />
+                                <!-- «Não aplicável» com o motivo (13.6): o mesmo texto que a célula e o total dizem. -->
                                 <span
-                                    v-if="student.joined_after_instrument"
+                                    v-if="isNotCovered(student)"
                                     class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] text-amber-900"
-                                    title="Entrou depois desta avaliação — não é penalizado por ela."
-                                >entrou depois</span>
+                                    :title="`${notApplicableTitle(notApplicableReasonOf(student))} Não é penalizado por ele.`"
+                                    data-testid="not-applicable-badge"
+                                >{{ notApplicableLabel(notApplicableReasonOf(student)) }}</span>
                                 <!-- Findable at a glance in a class of thirty.
                                      «Por avaliar» is a decision still owed, and
                                      is never read as an absence. -->
@@ -2943,10 +2991,16 @@ function revertCancellation(): void {
                                     :title="lockTitle(student)"
                                     :aria-expanded="openLockReasons[student.enrollment_id] === true"
                                     :aria-controls="`lock-reason-${student.enrollment_id}`"
-                                    :aria-label="`Já não frequenta: ${student.name}. Ver o motivo do bloqueio.`"
+                                    :aria-label="`Saiu da turma: ${student.name}. Ver o motivo do bloqueio.`"
                                     data-testid="no-longer-attending"
                                     @click="openLockReasons[student.enrollment_id] = !openLockReasons[student.enrollment_id]"
-                                >Já não frequenta<ChevronDown class="size-3 transition-transform" :class="openLockReasons[student.enrollment_id] ? 'rotate-180' : ''" aria-hidden="true" /></button>
+                                >Saiu da turma<ChevronDown class="size-3 transition-transform" :class="openLockReasons[student.enrollment_id] ? 'rotate-180' : ''" aria-hidden="true" /></button>
+                                <!-- A9: na impressão o botão some (é interativo); o selo fica, para a folha dizer o mesmo. -->
+                                <span
+                                    v-if="isRowLocked(student)"
+                                    class="hidden rounded border border-border px-1.5 py-0.5 text-[10px] print:inline"
+                                    data-testid="no-longer-attending-print"
+                                >Saiu da turma</span>
 
                                 <!-- Saiu, mas este elemento foi aplicado antes da saída: a linha
                                      edita-se, e o selo diz porque difere das outras. -->
@@ -2973,7 +3027,7 @@ function revertCancellation(): void {
                                     <option v-if="rowStateOf(student) === 'assessed'" value="assessed" disabled>
                                         Classificado
                                     </option>
-                                    <option value="pending">Sem estado</option>
+                                    <option value="pending">Por avaliar</option>
                                     <option
                                         v-for="state in rowStates.filter((s) => s.value !== 'pending')"
                                         :key="state.value"
@@ -3039,7 +3093,7 @@ function revertCancellation(): void {
                                     :data-min="minimumFor(item)"
                                     :data-max="item.points_possible"
                                     :aria-invalid="isInvalidCell(student, item) ? 'true' : undefined"
-                                    :aria-describedby="isNoBonusCell(student, item) ? `no-bonus-${student.enrollment_id}-${item.id}` : undefined"
+                                    :aria-describedby="isNoBonusCell(student, item) ? `no-bonus-${student.enrollment_id}-${item.id}` : isNotCountedCell(student, item) ? `not-counted-${student.enrollment_id}-${item.id}` : undefined"
                                     :value="displayedText(student, item)"
                                     :readonly="isReadOnly || isRowLocked(student)"
                                     :disabled="isRowLocked(student) || (!isReadOnly && cell(student.enrollment_id, item.id).state !== 'assessed' && cell(student.enrollment_id, item.id).state !== 'pending')"
@@ -3074,6 +3128,13 @@ function revertCancellation(): void {
                                     title="0 pontos, sem bónus atribuído na conclusão da correção."
                                     data-testid="no-bonus-marker"
                                 ><span aria-hidden="true">sem bónus</span><span class="sr-only">0 pontos, sem bónus atribuído na conclusão da correção.</span></span>
+                                <span
+                                    v-if="isNotCountedCell(student, item)"
+                                    :id="`not-counted-${student.enrollment_id}-${item.id}`"
+                                    class="text-[10px] whitespace-nowrap text-muted-foreground"
+                                    :title="notCountedTitle(student)"
+                                    data-testid="not-counted-marker"
+                                ><span aria-hidden="true">não conta</span><span class="sr-only">{{ notCountedTitle(student) }}</span></span>
                                 <div
                                     :class="[
                                         'relative inline-flex h-7 items-center rounded-md border bg-transparent text-xs focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2',
@@ -3093,7 +3154,7 @@ function revertCancellation(): void {
                                         :disabled="isReadOnly || isRowLocked(student)"
                                         class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
                                         :aria-label="`Estado de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                        :title="isNotCovered(student) ? 'Não abrangido por este elemento.' : states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
+                                        :title="isNotCovered(student) ? notApplicableTitle(notApplicableReasonOf(student)) : states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
                                         @change="onStateChange(student, item, ($event.target as HTMLSelectElement).value)"
                                     >
                                         <option v-for="state in states" :key="state.value" :value="state.value">

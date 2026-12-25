@@ -598,11 +598,11 @@ describe('instruments/GridDocument.vue', () => {
 
     it('says plainly when nobody is covered, and shows the excluded count note', () => {
         const wrapper = mountPage({
-            document: makeDocument({ is_empty: true, blocks: [], excluded_note: '1 aluno não abrangido por este elemento de avaliação não consta.' }),
+            document: makeDocument({ is_empty: true, blocks: [], excluded_note: '1 aluno não consta: este elemento de avaliação não lhe é aplicável — entrou depois.' }),
         });
 
         expect(wrapper.text()).toContain('Não há alunos abrangidos por este elemento de avaliação.');
-        expect(wrapper.text()).toContain('1 aluno não abrangido');
+        expect(wrapper.text()).toContain('1 aluno não consta');
         expect(wrapper.findAll('[data-block]')).toHaveLength(0);
     });
 });
