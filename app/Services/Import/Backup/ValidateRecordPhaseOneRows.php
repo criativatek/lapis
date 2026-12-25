@@ -42,7 +42,7 @@ final class ValidateRecordPhaseOneRows
             'lesson_ulid' => is_string($lessonUlid) && Str::isUlid($lessonUlid) ? $lessonUlid : null,
             'materials' => $kind->carriesMaterials() ? $this->materials($row['materials'] ?? null) : [],
             // Só um esquema conhecido, e só numa ocorrência disciplinar; qualquer outro valor (ou
-            // um backup ≤54) é a leitura histórica.
+            // um backup ≤56) é a leitura histórica.
             'severity_scheme' => $kind === EvidenceKind::Incident && ($row['severity_scheme'] ?? null) === DisciplinarySeverity::CURRENT_SCHEME
                 ? DisciplinarySeverity::CURRENT_SCHEME
                 : null,

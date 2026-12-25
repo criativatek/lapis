@@ -82,8 +82,8 @@ trait RestoresHigherEducationBackups
     }
 
     /**
-     * Um ficheiro como o de uma versão anterior o escreveria: sem o que o esquema 56 acrescentou
-     * (e, de 54 para baixo, sem o nível e a instituição dos anos nem o módulo).
+     * Um ficheiro como o de uma versão anterior o escreveria: sem o que o esquema 57 acrescentou;
+     * abaixo de 56, também sem o que o 56 acrescentou (e, de 54 para baixo, sem o nível e a instituição dos anos nem o módulo).
      *
      * @param  array<string, mixed>  $json
      * @return array<string, mixed>
@@ -91,6 +91,21 @@ trait RestoresHigherEducationBackups
     protected function downgradeBackup(array $json, int $version): array
     {
         $json['schema_version'] = $version;
+
+        // Sem o que o esquema 57 (Fase 1 dos registos) acrescentou.
+        foreach (['record_material_preferences', 'evidence_record_consequences'] as $collection) {
+            unset($json[$collection]);
+        }
+        $json['capabilities'] = array_values(array_diff($json['capabilities'], ['record_material_preferences', 'evidence_record_consequences']));
+
+        foreach ($json['evidence_records'] ?? [] as $index => $row) {
+            unset($json['evidence_records'][$index]['unavailability_reason'], $json['evidence_records'][$index]['quick_phrases'], $json['evidence_records'][$index]['lesson_ulid'], $json['evidence_records'][$index]['materials'], $json['evidence_records'][$index]['severity_scheme']);
+        }
+
+        if ($version >= 56) {
+            return $json;
+        }
+
         unset($json['higher_education_score_events']);
         $json['capabilities'] = array_values(array_diff($json['capabilities'], ['higher_education_score_events']));
 

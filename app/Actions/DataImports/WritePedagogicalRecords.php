@@ -294,7 +294,7 @@ class WritePedagogicalRecords
                 // v57 — null in a backup ≤56.
                 'unavailability_reason' => $row['unavailability_reason'] ?? null,
                 'quick_phrases' => $row['quick_phrases'] ?? null,
-                // v57 — null in a backup ≤54: the historical reading of G2.
+                // v57 — null in a backup ≤56: the historical reading of G2.
                 'severity_scheme' => $row['severity_scheme'] ?? null,
             ]);
             $record->save();

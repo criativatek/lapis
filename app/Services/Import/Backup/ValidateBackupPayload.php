@@ -372,7 +372,7 @@ class ValidateBackupPayload
         $canonical['pedagogical_resource_links'] = $resources['pedagogical_resource_links'];
 
         // Schema v57 (Fase 1 dos registos) — the exporter's own customisation of the materials
-        // catalogue. Absent in a backup ≤54: zero rows, never an error.
+        // catalogue. Absent in a backup ≤56: zero rows, never an error.
         $canonical['record_material_preferences'] = app(ValidateRecordPhaseOneRows::class)->preferences($decoded['record_material_preferences'] ?? []);
 
         // Schema v57 — «Advertência (G2) associada aos factos». Only the shape here; whether a link

@@ -128,8 +128,9 @@ final class LinkWarningToFacts
      */
     public static function schoolClasses(): Builder
     {
-        // #365: aplicar ->inSchool() (SchoolClass) quando a #365 estiver na main.
-        return SchoolClass::query();
+        // Só turmas da escola (condição 3 da validação): uma unidade curricular do Ensino Superior
+        // não tem advertências disciplinares.
+        return SchoolClass::query()->inSchool();
     }
 
     private function guardWarning(EvidenceRecord $warning): void

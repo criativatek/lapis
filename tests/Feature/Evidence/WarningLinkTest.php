@@ -35,6 +35,9 @@ class WarningLinkTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        // Passo B (a Fase 1 ligada): o que estes testes provam é o comportamento com a chave ligada;
+        // RecordPhaseOneGateTest prova o passo A.
+        config(['lapis.records_phase_one_enabled' => true]);
         $this->bootFollowupFixtures();
     }
 
@@ -459,7 +462,17 @@ class WarningLinkTest extends TestCase
     #[Test]
     public function a_higher_education_unit_never_reaches_the_warning_link(): void
     {
-        $this->markTestSkipped('Depende da #365: SchoolClass::scopeInSchool() ainda não existe nesta base. Quando a #365 estiver na main, aplicar ->inSchool() em LinkWarningToFacts::schoolClasses() e provar aqui que uma unidade curricular do superior dá 404 ao associar, ao listar e ao registar com «Aplicar advertência».');
+        $ana = $this->enroll('Ana Costa');
+        $fact = $this->record($ana, EvidenceKind::Lateness, '2026-10-12');
+        $warning = $this->warning($ana);
+        // A mesma turma passa a ser uma unidade curricular do Ensino Superior (só dados fictícios).
+        DB::table('academic_years')->where('id', $this->schoolClass->academic_year_id)->update(['education_level' => 'higher', 'institution_name' => 'Instituição Fictícia']);
+
+        $this->asTeacher()->getJson('/records/'.$warning->ulid.'/advertencia/factos')->assertNotFound();
+        $this->linkFacts($warning, [$fact])->assertNotFound();
+        $this->postRecord(['kind' => 'lateness', 'description' => '', 'enrollment_ids' => [$ana->id], 'apply_warning' => true])->assertNotFound();
+
+        $this->assertSame(0, $this->links());
     }
 
     // ---------------------------------------------- ciclo de vida (condição 1)

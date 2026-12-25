@@ -134,12 +134,12 @@ class HigherEducationBackup56Test extends TestCase
     }
 
     #[Test]
-    public function the_export_is_schema_56_with_stable_year_references_the_key_the_history_and_the_revision_in_clear(): void
+    public function the_export_is_schema_57_with_stable_year_references_the_key_the_history_and_the_revision_in_clear(): void
     {
         $this->scenario(true);
         $backup = $this->backupJson($this->backupUpload($this->heTeacher, $this->heOrganization));
 
-        $this->assertSame(56, $backup['schema_version']);
+        $this->assertSame(57, $backup['schema_version']);
         $this->assertContains('higher_education_score_events', $backup['capabilities']);
         $year = $backup['academic_years'][0];
         $this->assertSame('instituicao ficticia', $year['institution_key']);
@@ -192,6 +192,33 @@ class HigherEducationBackup56Test extends TestCase
         $this->assertSame($eventsBefore, $plan['counts']['higher_education_score_events']['existing']);
         $this->assertSame($before, $this->snapshot($destination));
         $this->assertSame($eventsBefore, DB::table('higher_education_score_events')->where('organization_id', $destination->id)->count());
+    }
+
+    /**
+     * Esquema 57 (Fase 1 dos registos): um ficheiro 56, como o que a produção do Ensino Superior
+     * escreve hoje, restaura no código 57 exatamente como restaurava no 56 — valores, resultados,
+     * histórico e decisões — e não ganha nada da Fase 1.
+     */
+    #[Test]
+    public function a_56_file_from_the_higher_education_restores_identically_in_schema_57_code(): void
+    {
+        $this->scenario(true);
+        $before = $this->snapshot($this->heOrganization);
+        $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
+        $this->assertSame(57, $this->backupJson($file)['schema_version']);
+
+        [$actor, $destination] = $this->cleanDestination('Docente Fictício 56 em 57');
+        $import = $this->uploadBackup($file, $actor, $destination, fn (array $json): array => $this->downgradeBackup($json, 56));
+        $this->assertSame(56, $import->source_schema_version);
+        $this->confirmImport($import, $actor, $destination);
+
+        $this->assertSame($before, $this->snapshot($destination));
+        $this->assertSame(
+            DB::table('higher_education_score_events')->where('organization_id', $this->heOrganization->id)->count(),
+            DB::table('higher_education_score_events')->where('organization_id', $destination->id)->count(),
+        );
+        $this->assertSame(0, DB::table('record_material_preferences')->where('organization_id', $destination->id)->count());
+        $this->assertSame(0, DB::table('evidence_record_consequences')->where('organization_id', $destination->id)->count());
     }
 
     #[Test]
