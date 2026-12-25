@@ -52,6 +52,7 @@ use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
+use App\Http\Controllers\Demo\DemoClassController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -540,6 +541,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // lessons entitlement has nothing to configure here.
     Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {
         Route::get('classes/schedule-setup', [ClassController::class, 'scheduleSetup'])->name('classes.schedule-setup');
+    });
+
+    // A TURMA DE DEMONSTRAÇÃO (dados fictícios). Só lê um ficheiro gerado pelo motor
+    // real (`lapis:demo:build`): nenhuma consulta a dados pedagógicos, nenhuma escrita.
+    // De propósito SEM `usage:*`: abrir a demonstração não recolhe dados de utilização.
+    // Fica do lado das turmas da escola: `module:classes` e `school-class`, como o grupo
+    // das turmas logo abaixo, para a demonstração nunca aparecer na área do superior.
+    Route::middleware(['module:classes', 'school-class'])->prefix('demonstracao')->name('demo.')->group(function () {
+        Route::get('/', [DemoClassController::class, 'index'])->name('index');
+        Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
+        Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {

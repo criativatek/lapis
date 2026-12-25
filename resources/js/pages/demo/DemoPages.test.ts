@@ -1,0 +1,174 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { DemoPageProps, DemoVariation } from '@/lib/demo';
+import snapshot from '../../../demo/portugues-7.v1.snapshot.json';
+import DomainResults from './DomainResults.vue';
+import EvaluationSheet from './EvaluationSheet.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        props: { href: { type: String, default: '' }, preserveScroll: { type: Boolean, default: false } },
+        setup: (props, { attrs, slots }) => () => h('a', { ...attrs, href: props.href }, slots.default?.()),
+    }),
+    router: { visit: vi.fn(), get: vi.fn(), post: vi.fn() },
+    usePage: () => ({ url: '/demonstracao/pauta', props: { modules: ['classes'] } }),
+}));
+
+type Snapshot = typeof snapshot;
+
+/** As props exatamente como o DemoClassController as monta a partir do snapshot. */
+function propsFor(variationKey: string | null): DemoPageProps {
+    const data = snapshot as unknown as Snapshot & { variations: DemoVariation[] };
+    const variation = data.variations.find((candidate) => candidate.key === variationKey) ?? null;
+
+    return {
+        notice: data.notice,
+        demoClass: data.class,
+        rules: data.rules,
+        scale: data.scale,
+        domains: data.domains,
+        students: data.students,
+        studentKeys: data.student_keys,
+        instruments: data.instruments,
+        sheet: data.sheet,
+        teacherDecisionExample: data.teacher_decision_example,
+        variations: data.variations.map(({ key, title, summary }) => ({ key, title, summary })),
+        variation,
+    } as unknown as DemoPageProps;
+}
+
+function sheetPage(variationKey: string | null = null) {
+    return mount(EvaluationSheet, { props: propsFor(variationKey) });
+}
+
+function nameOf(key: string): string {
+    return snapshot.students.find((student) => student.key === key)!.name;
+}
+
+describe('demo/EvaluationSheet — a pauta fictícia, só de leitura', () => {
+    it('mostra a faixa permanente e a saída imediata', () => {
+        const page = sheetPage();
+        const banner = page.find('[data-testid="demo-banner"]');
+
+        expect(banner.text()).toContain('Turma de demonstração · dados fictícios');
+        expect(page.find('[data-testid="demo-exit"]').attributes('href')).toBe('/dashboard');
+        expect(page.find('[data-testid="demo-exit"]').text()).toContain('Sair da demonstração');
+    });
+
+    it('mostra os 24 alunos fictícios na grelha', () => {
+        const text = sheetPage().text();
+
+        for (const student of snapshot.students) {
+            expect(text).toContain(student.name);
+        }
+    });
+
+    it('diz que as variações são exemplos predefinidos, sem recálculo livre', () => {
+        const experience = sheetPage().find('[data-testid="demo-experience"]');
+
+        expect(experience.text()).toContain('Experimente concluir esta avaliação e descubra o que muda.');
+        expect(experience.text()).toContain('São exemplos predefinidos');
+        expect(experience.text()).toContain('Ainda não é possível alterar os valores livremente.');
+    });
+
+    it('nunca mostra um zero onde o motor não deu valor: «—»', () => {
+        const page = sheetPage();
+        const cells = page.findAll('table td').map((cell) => cell.text().trim());
+
+        expect(cells).toContain('—');
+        expect(cells.filter((text) => /^0([,.]0+)?\s*%?$/.test(text))).toEqual([]);
+    });
+
+    it('não oferece ações de escrita: nem botões de decidir, nem formulários', () => {
+        const page = sheetPage();
+
+        expect(page.findAll('form')).toHaveLength(0);
+        expect(page.text()).not.toContain('Atribuir');
+    });
+
+    it('com «Concluir a correção» mostra os valores anteriores e posteriores que o motor deu', () => {
+        const page = sheetPage('concluir-correcao');
+        const comparison = page.find('[data-testid="demo-comparison"]');
+        const rows = comparison.findAll('tbody tr').map((row) => row.text());
+
+        const bento = rows.find((row) => row.includes(nameOf('s2')))!;
+        expect(bento).toContain('nível 2');
+        expect(bento).toContain('nível 3');
+        expect(bento).toContain('Muda o nível proposto.');
+
+        expect(rows.find((row) => row.includes(nameOf('s4')))).toContain('o nível mantém-se');
+        expect(rows.find((row) => row.includes(nameOf('s11')))).toContain('Passa a ter aviso de cobertura.');
+        expect(page.find('[data-testid="demo-reset"]').attributes('href')).toBe('/demonstracao/pauta');
+        expect(page.find('[data-testid="demo-variation-concluir-correcao"]').attributes('aria-current')).toBe('true');
+    });
+
+    it('mostra a proposta calculada ao lado de uma decisão fictícia diferente, sem a gravar', () => {
+        const decision = sheetPage().find('[data-testid="demo-teacher-decision"]');
+
+        expect(decision.find('[data-testid="demo-decision-proposal"]').text()).toContain('3 — Suficiente');
+        expect(decision.find('[data-testid="demo-decision-decided"]').text()).toContain('4 — Bom');
+        expect(decision.text()).toContain('nenhuma decisão é gravada');
+    });
+
+    it('identifica o elemento diagnóstico e o que ficou em correção', () => {
+        const instruments = sheetPage().find('[data-testid="demo-instruments"]').text();
+
+        expect(instruments).toContain('Diagnóstico · não conta para a classificação');
+        expect(instruments).toContain('alunos com questões obrigatórias por corrigir');
+    });
+
+    it('acessibilidade: um h1, regiões com nome, navegação com página atual e tabelas com cabeçalhos', () => {
+        const page = sheetPage('concluir-correcao');
+
+        expect(page.findAll('h1')).toHaveLength(1);
+
+        for (const section of page.findAll('section[aria-labelledby]')) {
+            expect(page.find(`#${section.attributes('aria-labelledby')}`).exists()).toBe(true);
+        }
+
+        expect(page.find('nav[aria-label="Páginas da demonstração"] [aria-current="page"]').text()).toBe('Pauta');
+
+        for (const region of page.findAll('[role="region"]')) {
+            expect(region.attributes('aria-label')).toBeTruthy();
+            expect(region.attributes('tabindex')).toBe('0');
+        }
+
+        expect(page.find('[data-testid="demo-comparison"] caption').exists()).toBe(true);
+        expect(page.findAll('[data-testid="demo-comparison"] th[scope="col"]').length).toBeGreaterThan(0);
+
+        for (const link of page.findAll('a')) {
+            expect(link.text().trim().length).toBeGreaterThan(0);
+        }
+    });
+});
+
+describe('demo/DomainResults — os resultados por domínio', () => {
+    it('mostra os cinco domínios com as ponderações de exemplo', () => {
+        const page = mount(DomainResults, { props: propsFor(null) });
+
+        for (const domain of snapshot.domains) {
+            expect(page.find(`[data-testid="demo-domain-${domain.key}"]`).text()).toContain(domain.name);
+        }
+
+        expect(page.find('nav [aria-current="page"]').text()).toBe('Resultados por domínio');
+    });
+
+    it('com as outras ponderações põe ao lado o que o motor deu e mostra as ponderações novas', () => {
+        const page = mount(DomainResults, { props: propsFor('outras-ponderacoes') });
+        const writing = page.find('[data-testid="demo-domain-ESCRITA"]');
+
+        expect(writing.text()).toContain('Com o exemplo');
+        expect(writing.text()).toContain('30,0%');
+        expect(page.find('[data-testid="demo-reset"]').attributes('href')).toBe('/demonstracao/dominios');
+    });
+
+    it('mostra «—» e nunca 0 quando um domínio não tem valor', () => {
+        const page = mount(DomainResults, { props: propsFor(null) });
+        const cells = page.findAll('td').map((cell) => cell.text().trim());
+
+        expect(cells.filter((text) => /^0([,.]0+)?\s*%?/.test(text))).toEqual([]);
+    });
+});
