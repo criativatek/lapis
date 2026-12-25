@@ -7,7 +7,10 @@ use App\Models\EvidenceRecordConsequence;
 use App\Models\EvidenceRecordMaterial;
 use App\Models\RecordMaterialPreference;
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -22,7 +25,7 @@ class RecordPhaseOneMigrationTest extends TestCase
 {
     use BuildsFollowupFixtures, RefreshDatabase;
 
-    private const string FILE = '2027_03_11_000100_add_phase_one_fields_to_evidence_records.php';
+    private const string FILE = '2027_03_12_000100_add_phase_one_fields_to_evidence_records.php';
 
     protected function setUp(): void
     {
@@ -148,6 +151,80 @@ class RecordPhaseOneMigrationTest extends TestCase
         $this->inTenant($this->organization, fn () => RecordMaterialPreference::create(['user_id' => $this->teacher->id, 'material_key' => 'textbook', 'hidden' => true]));
 
         $this->assertDownRefuses();
+    }
+
+    /**
+     * Correção 4: o DDL do MySQL não é transacional. Uma execução interrompida a meio deixa parte
+     * feita — aqui, só a primeira coluna e uma tabela nova sem os seus índices. A execução
+     * seguinte faz o que falta, sem saltar nada nem falhar no que já existe.
+     */
+    #[Test]
+    public function up_resumes_after_a_run_interrupted_half_way(): void
+    {
+        $this->migration()->down();
+
+        Schema::table('evidence_records', function (Blueprint $table): void {
+            $table->string('unavailability_reason', 30)->nullable();
+        });
+        Schema::create('evidence_record_materials', function (Blueprint $table): void {
+            $table->id();
+        });
+
+        $this->migration()->up();
+
+        $this->assertTrue(Schema::hasColumns('evidence_records', ['unavailability_reason', 'quick_phrases', 'lesson_id', 'severity_scheme']));
+        $this->assertTrue(Schema::hasIndex('evidence_records', 'evidence_records_lesson_idx'));
+        $this->assertContains(['lesson_id'], array_column(Schema::getForeignKeys('evidence_records'), 'columns'));
+        $this->assertTrue(Schema::hasColumns('evidence_record_materials', ['organization_id', 'evidence_record_id', 'material_key', 'label']));
+        $this->assertTrue(Schema::hasIndex('evidence_record_materials', 'evidence_record_materials_unique'));
+        $this->assertTrue(Schema::hasTable('record_material_preferences'));
+        $this->assertTrue(Schema::hasTable('evidence_record_consequences'));
+
+        // E uma terceira execução, já completa, não muda nada.
+        $this->migration()->up();
+        $this->assertTrue(Schema::hasIndex('evidence_record_materials', 'evidence_record_materials_unique'));
+    }
+
+    #[Test]
+    public function up_never_recreates_a_half_built_table_that_already_has_rows(): void
+    {
+        $this->migration()->down();
+        Schema::create('evidence_record_materials', function (Blueprint $table): void {
+            $table->id();
+        });
+        DB::table('evidence_record_materials')->insert(['id' => 1]);
+
+        try {
+            $this->migration()->up();
+            $this->fail('Uma tabela incompleta com dados nunca se recria.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('incompleta e já tem dados', $exception->getMessage());
+        }
+
+        $this->assertSame(1, DB::table('evidence_record_materials')->count());
+    }
+
+    /** Correção 1: uma preferência apaga-se com a organização; nunca a prende. */
+    #[Test]
+    public function the_preferences_follow_their_organization(): void
+    {
+        $foreignKeys = collect(Schema::getForeignKeys('record_material_preferences'))->keyBy(fn (array $foreignKey): string => $foreignKey['columns'][0]);
+
+        $this->assertSame('cascade', strtolower((string) $foreignKeys['organization_id']['on_delete']));
+        $this->assertSame('cascade', strtolower((string) $foreignKeys['user_id']['on_delete']));
+    }
+
+    /** Correção 3: o rótulo de um material de uma situação é texto do professor: cifrado em repouso. */
+    #[Test]
+    public function the_label_of_a_recorded_material_is_encrypted_at_rest(): void
+    {
+        $record = $this->makeRecord(['kind' => 'missing_material']);
+        $this->inTenant($this->organization, fn () => EvidenceRecordMaterial::create(['evidence_record_id' => $record->id, 'material_key' => 'custom:01JTESTE', 'label' => 'Bata do laboratório']));
+
+        $raw = (string) DB::table('evidence_record_materials')->value('label');
+        $this->assertStringNotContainsString('Bata', $raw);
+        $this->assertSame('Bata do laboratório', Crypt::decryptString($raw));
+        $this->assertSame('Bata do laboratório', $this->inTenant($this->organization, fn () => EvidenceRecordMaterial::query()->sole()->label));
     }
 
     #[Test]

@@ -62,24 +62,41 @@ return new class extends Migration
 
     private const string CONSEQUENCES = 'evidence_record_consequences';
 
+    private const string LESSON_INDEX = 'evidence_records_lesson_idx';
+
     /** @var list<string> */
     private const array NEW_KINDS = ['behaviour_observation', 'engagement', 'equipment_unavailable'];
 
     public function up(): void
     {
-        if (! Schema::hasColumn(self::TABLE, 'unavailability_reason')) {
+        // RETOMÁVEL (plano do esquema 57, correção 4): o DDL do MySQL não é transacional, por isso
+        // uma execução que falhe a meio deixa parte feita. Cada coluna, índice, chave, tabela e
+        // CHECK tem a SUA guarda: uma nova execução faz só o que falta, nunca salta um passo.
+        $this->addColumnUnlessPresent('unavailability_reason', function (Blueprint $table): void {
+            $table->string('unavailability_reason', 30)->nullable()->after('disciplinary_severity');
+        });
+        $this->addColumnUnlessPresent('quick_phrases', function (Blueprint $table): void {
+            $table->json('quick_phrases')->nullable()->after('unavailability_reason');
+        });
+        $this->addColumnUnlessPresent('lesson_id', function (Blueprint $table): void {
+            $table->foreignId('lesson_id')->nullable()->after('class_id');
+        });
+
+        // O índice antes da chave: o MySQL usa-o para a chave em vez de criar outro.
+        if (! Schema::hasIndex(self::TABLE, self::LESSON_INDEX)) {
             Schema::table(self::TABLE, function (Blueprint $table): void {
-                $table->string('unavailability_reason', 30)->nullable()->after('disciplinary_severity');
-                $table->json('quick_phrases')->nullable()->after('unavailability_reason');
-                $table->foreignId('lesson_id')->nullable()->after('class_id');
-                // O índice antes da chave: o MySQL usa-o para a chave em vez de criar outro.
-                $table->index('lesson_id', 'evidence_records_lesson_idx');
-                // O nome por omissão (`evidence_records_lesson_id_foreign`): o SQLite só a larga pelas colunas.
+                $table->index('lesson_id', self::LESSON_INDEX);
+            });
+        }
+
+        // O nome por omissão (`evidence_records_lesson_id_foreign`): o SQLite só a larga pelas colunas.
+        if (! $this->hasLessonForeignKey()) {
+            Schema::table(self::TABLE, function (Blueprint $table): void {
                 $table->foreign('lesson_id')->references('id')->on('lessons')->nullOnDelete();
             });
         }
 
-        if (! Schema::hasTable('evidence_record_materials')) {
+        $this->createTableUnlessComplete('evidence_record_materials', ['evidence_record_materials_unique', 'evidence_record_materials_key_idx'], [['organization_id'], ['evidence_record_id']], function (): void {
             Schema::create('evidence_record_materials', function (Blueprint $table): void {
                 $table->id();
                 $table->foreignId('organization_id')->constrained()->restrictOnDelete();
@@ -87,18 +104,26 @@ return new class extends Migration
                 // Uma chave do catálogo (MaterialCatalogue) ou `custom:<ulid>` de um material acrescentado.
                 $table->string('material_key', 40);
                 // O rótulo no momento do registo: o histórico não muda quando o catálogo mudar.
-                $table->string('label', 80);
+                // CIFRADO em repouso (correção 3; como o texto ancorado num aluno desde a 0.309.0):
+                // num material `custom:` é texto escrito pelo professor. `text`, porque o valor
+                // cifrado não cabe em 80 carateres; o limite de 80 do rótulo vive no código
+                // (MaterialCatalogue::LABEL_MAX) e no restauro. Nada se procura pelo rótulo: os
+                // índices são pela chave.
+                $table->text('label');
                 $table->timestamps();
 
                 $table->unique(['evidence_record_id', 'material_key'], 'evidence_record_materials_unique');
                 $table->index(['organization_id', 'material_key'], 'evidence_record_materials_key_idx');
             });
-        }
+        });
 
-        if (! Schema::hasTable('record_material_preferences')) {
+        $this->createTableUnlessComplete('record_material_preferences', ['record_material_preferences_unique'], [['organization_id'], ['user_id']], function (): void {
             Schema::create('record_material_preferences', function (Blueprint $table): void {
                 $table->id();
-                $table->foreignId('organization_id')->constrained()->restrictOnDelete();
+                // cascadeOnDelete (correção 1): uma preferência não é um registo a reter. Com
+                // `restrict`, encerrar uma conta pessoal falhava só por o professor ter
+                // personalizado a lista de materiais (DeleteUserAccount apaga a organização).
+                $table->foreignId('organization_id')->constrained()->cascadeOnDelete();
                 $table->foreignId('user_id')->constrained('users')->cascadeOnDelete();
                 $table->string('material_key', 40);
                 // Só nos materiais acrescentados pelo professor; os do catálogo têm o rótulo no código.
@@ -110,16 +135,14 @@ return new class extends Migration
                 // Nunca através de organizações: a mesma pessoa pode ter outra lista noutra organização.
                 $table->unique(['organization_id', 'user_id', 'material_key'], 'record_material_preferences_unique');
             });
-        }
+        });
 
-        if (! Schema::hasColumn(self::TABLE, 'severity_scheme')) {
-            Schema::table(self::TABLE, function (Blueprint $table): void {
-                // Nulo = a leitura histórica (2026-08). Nunca inferido: só os registos novos o têm.
-                $table->string('severity_scheme', 10)->nullable()->after('disciplinary_severity');
-            });
-        }
+        $this->addColumnUnlessPresent('severity_scheme', function (Blueprint $table): void {
+            // Nulo = a leitura histórica (2026-08). Nunca inferido: só os registos novos o têm.
+            $table->string('severity_scheme', 10)->nullable()->after('disciplinary_severity');
+        });
 
-        if (! Schema::hasTable(self::CONSEQUENCES)) {
+        $this->createTableUnlessComplete(self::CONSEQUENCES, ['evidence_record_consequences_fact_unique', 'evidence_record_consequences_pair_unique', 'evidence_record_consequences_org_idx'], [['organization_id'], ['consequence_record_id'], ['fact_record_id'], ['created_by']], function (): void {
             Schema::create(self::CONSEQUENCES, function (Blueprint $table): void {
                 $table->id();
                 $table->foreignId('organization_id')->constrained()->restrictOnDelete();
@@ -136,13 +159,65 @@ return new class extends Migration
                 $table->unique(['consequence_record_id', 'fact_record_id'], 'evidence_record_consequences_pair_unique');
                 $table->index('organization_id', 'evidence_record_consequences_org_idx');
             });
-        }
+        });
 
+        // Trocar um CHECK pelo seu superconjunto é idempotente: largar (tolera a ausência) e criar.
         if ($this->checksApply()) {
             $this->replaceCheck(self::KIND_CHECK, self::KIND_NEW);
             $this->replaceCheck(self::HOMEWORK_CHECK, self::HOMEWORK_NEW);
             $this->replaceCheck(self::REASON_CHECK, self::REASON_EXPRESSION);
         }
+    }
+
+    /**
+     * @param  Closure(Blueprint): void  $definition
+     */
+    private function addColumnUnlessPresent(string $column, Closure $definition): void
+    {
+        if (! Schema::hasColumn(self::TABLE, $column)) {
+            Schema::table(self::TABLE, $definition);
+        }
+    }
+
+    /**
+     * Uma tabela nova que uma execução anterior deixou a meio (no MySQL, os índices e as chaves
+     * são instruções à parte do CREATE TABLE) é recriada — só se estiver VAZIA, o que numa
+     * tabela desta migração é sempre o caso antes de a aplicação a usar. Completa, fica.
+     *
+     * @param  list<string>  $indexes
+     * @param  list<list<string>>  $foreignKeys  as colunas de cada chave estrangeira
+     * @param  Closure(): void  $create
+     */
+    private function createTableUnlessComplete(string $name, array $indexes, array $foreignKeys, Closure $create): void
+    {
+        if (Schema::hasTable($name)) {
+            $present = array_map(fn (array $foreignKey): array => $foreignKey['columns'], Schema::getForeignKeys($name));
+            $complete = array_filter($indexes, fn (string $index): bool => ! Schema::hasIndex($name, $index)) === []
+                && array_filter($foreignKeys, fn (array $columns): bool => ! in_array($columns, $present, true)) === [];
+
+            if ($complete) {
+                return;
+            }
+
+            if (DB::table($name)->exists()) {
+                throw new RuntimeException("A tabela {$name} está incompleta e já tem dados: não se recria. Verifique-a antes de repetir a migração.");
+            }
+
+            Schema::drop($name);
+        }
+
+        $create();
+    }
+
+    private function hasLessonForeignKey(): bool
+    {
+        foreach (Schema::getForeignKeys(self::TABLE) as $foreignKey) {
+            if ($foreignKey['columns'] === ['lesson_id']) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function down(): void
@@ -165,15 +240,25 @@ return new class extends Migration
             });
         }
 
-        if (Schema::hasColumn(self::TABLE, 'unavailability_reason')) {
+        // A chave antes do índice e da coluna (MySQL 1553: o índice serve a chave). Cada peça com
+        // a sua guarda, como no up(): um up() interrompido também se reverte.
+        if ($this->hasLessonForeignKey()) {
             Schema::table(self::TABLE, function (Blueprint $table): void {
-                // A chave antes do índice e da coluna (MySQL 1553: o índice serve a chave).
                 $table->dropForeign(['lesson_id']);
             });
+        }
 
+        if (Schema::hasIndex(self::TABLE, self::LESSON_INDEX)) {
             Schema::table(self::TABLE, function (Blueprint $table): void {
-                $table->dropIndex('evidence_records_lesson_idx');
-                $table->dropColumn(['lesson_id', 'quick_phrases', 'unavailability_reason']);
+                $table->dropIndex(self::LESSON_INDEX);
+            });
+        }
+
+        $columns = array_values(array_filter(['lesson_id', 'quick_phrases', 'unavailability_reason'], fn (string $column): bool => Schema::hasColumn(self::TABLE, $column)));
+
+        if ($columns !== []) {
+            Schema::table(self::TABLE, function (Blueprint $table) use ($columns): void {
+                $table->dropColumn($columns);
             });
         }
     }
@@ -194,8 +279,13 @@ return new class extends Migration
             $reasons[] = 'TPC marcados como «Não aplicável»';
         }
 
-        if (Schema::hasColumn(self::TABLE, 'unavailability_reason')
-            && DB::table(self::TABLE)->where(fn ($query) => $query->whereNotNull('unavailability_reason')->orWhereNotNull('quick_phrases')->orWhereNotNull('lesson_id'))->exists()) {
+        $filled = array_values(array_filter(['unavailability_reason', 'quick_phrases', 'lesson_id'], fn (string $column): bool => Schema::hasColumn(self::TABLE, $column)));
+
+        if ($filled !== [] && DB::table(self::TABLE)->where(function ($query) use ($filled): void {
+            foreach ($filled as $column) {
+                $query->orWhereNotNull($column);
+            }
+        })->exists()) {
             $reasons[] = 'registos com motivo, frases rápidas ou aula associada';
         }
 
@@ -217,7 +307,7 @@ return new class extends Migration
 
         if ($reasons !== []) {
             throw new RuntimeException(
-                'Esta migração não é reversível com dados: há '.implode('; ', $reasons).'. O rollback é só de código.'
+                'Esta migração não é reversível com dados: há '.implode('; ', $reasons).'. Reverter só o código também não é seguro: o código anterior não lê estes valores. Ver o plano do esquema 57 (publicação em dois passos).'
             );
         }
     }

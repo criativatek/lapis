@@ -16,6 +16,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Um registo eliminado (soft delete) mantém os seus materiais, mas nunca se contam: tudo o que
  * conta materiais parte de registos vivos.
  *
+ * O `label` é CIFRADO em repouso (esquema 57, correção 3): num material `custom:` é texto escrito
+ * pelo professor, ancorado num registo de um aluno (a regra da 0.309.0). Nunca se procura nem se
+ * ordena pelo rótulo — só pela chave. A cópia leva-o em claro, como as outras colunas cifradas.
+ *
  * @property int $id
  * @property int $organization_id
  * @property int $evidence_record_id
@@ -26,6 +30,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class EvidenceRecordMaterial extends Model
 {
     use BelongsToOrganization;
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'label' => 'encrypted',
+        ];
+    }
 
     /**
      * @return BelongsTo<EvidenceRecord, $this>
