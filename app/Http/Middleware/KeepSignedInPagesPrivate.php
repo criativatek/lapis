@@ -5,9 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * On a shared school computer, «Atrás» after «Terminar sessão» must not bring the teacher's
@@ -16,9 +14,11 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * - Inertia's own history (`history.state`): the page is kept encrypted, and the key is thrown
  *   away when the session ends (LogoutResponse, and the login page). Without the key, Inertia
  *   asks the server again, which sends the visitor to the login.
- * - The back/forward cache and the HTTP cache: `no-store` keeps the page out of both.
+ * - The back/forward cache and the HTTP cache: `no-store` keeps the page out of both. Images
+ *   and documents shown inline (a student's photo) are kept out too.
  *
- * Files the teacher downloads (PDF, XLSX, DOCX) keep the headers their controller chose.
+ * Only files the teacher downloads (`Content-Disposition: attachment` — PDF, XLSX, DOCX) keep
+ * the headers their controller chose.
  */
 class KeepSignedInPagesPrivate
 {
@@ -40,7 +40,7 @@ class KeepSignedInPagesPrivate
 
         $response = $next($request);
 
-        if ($signedIn && ! $this->isFile($response)) {
+        if ($signedIn && ! $this->isDownload($response)) {
             $response->headers->set('Cache-Control', 'no-store, private');
         }
 
@@ -50,16 +50,23 @@ class KeepSignedInPagesPrivate
     /**
      * The browser only encrypts in a secure context (HTTPS or the machine itself); elsewhere
      * Inertia would refuse to write the page into the history at all and the app would stall.
+     * Behind a proxy that does not say the request came over HTTPS, the application's own
+     * https address still counts — but only when the request is for that very host.
      */
     private function browserCanEncrypt(Request $request): bool
     {
-        return $request->secure() || in_array($request->getHost(), self::LOOPBACK_HOSTS, true);
+        if ($request->secure() || in_array($request->getHost(), self::LOOPBACK_HOSTS, true)) {
+            return true;
+        }
+
+        $appUrl = parse_url((string) config('app.url'));
+
+        return ($appUrl['scheme'] ?? null) === 'https'
+            && strcasecmp($appUrl['host'] ?? '', $request->getHost()) === 0;
     }
 
-    private function isFile(Response $response): bool
+    private function isDownload(Response $response): bool
     {
-        return $response instanceof BinaryFileResponse
-            || $response instanceof StreamedResponse
-            || $response->headers->has('Content-Disposition');
+        return str_starts_with(strtolower((string) $response->headers->get('Content-Disposition')), 'attachment');
     }
 }

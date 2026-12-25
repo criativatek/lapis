@@ -5,6 +5,7 @@ namespace Tests\Feature\Privacy;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -27,6 +28,7 @@ class SignedInPagesArePrivateTest extends TestCase
                 'pauta.csv',
                 ['Cache-Control' => 'private, max-age=0, must-revalidate'],
             ));
+            Route::get('/_test/photo', fn () => Storage::disk('local')->response('photo.jpg'));
             Route::get('/_test/attachment', fn () => response('%PDF', 200, [
                 'Content-Type' => 'application/pdf',
                 'Content-Disposition' => 'attachment; filename="ficha.pdf"',
@@ -55,9 +57,10 @@ class SignedInPagesArePrivateTest extends TestCase
     public function a_signed_in_page_is_kept_encrypted_in_the_browser_history(): void
     {
         $page = $this->actingAs(User::factory()->create())
-            ->get(route('dashboard'))
+            ->get('http://localhost/dashboard')
             ->viewData('page');
 
+        // Loopback over plain HTTP: the browser treats the machine itself as a secure context.
         $this->assertTrue($page['encryptHistory'] ?? false);
     }
 
@@ -76,10 +79,48 @@ class SignedInPagesArePrivateTest extends TestCase
     {
         // The browser refuses to encrypt outside a secure context, and Inertia would then
         // stop writing the history at all: the app would stall on every visit.
+        config(['app.url' => 'http://lapis.test']);
         $response = $this->actingAs(User::factory()->create())->get('http://lapis.test/dashboard');
 
         $this->assertArrayNotHasKey('encryptHistory', $response->viewData('page'));
         $response->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    #[Test]
+    public function behind_a_proxy_that_hides_https_the_applications_own_https_address_counts(): void
+    {
+        config(['app.url' => 'https://lapispro.example']);
+
+        // The proxy did not say HTTPS, but the browser is on the application's https address.
+        $page = $this->actingAs(User::factory()->create())
+            ->get('http://lapispro.example/dashboard')
+            ->viewData('page');
+
+        $this->assertTrue($page['encryptHistory'] ?? false);
+    }
+
+    #[Test]
+    public function the_applications_https_address_does_not_count_for_another_host(): void
+    {
+        config(['app.url' => 'https://lapispro.example']);
+
+        // Another host over plain HTTP is not that address: no encryption.
+        $page = $this->actingAs(User::factory()->create())
+            ->get('http://outra-escola.example/dashboard')
+            ->viewData('page');
+
+        $this->assertArrayNotHasKey('encryptHistory', $page);
+    }
+
+    #[Test]
+    public function an_image_shown_inline_such_as_a_students_photo_is_kept_out_of_the_caches(): void
+    {
+        Storage::fake('local')->put('photo.jpg', 'fake-bytes');
+
+        $this->actingAs(User::factory()->create())
+            ->get('/_test/photo')
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     #[Test]
