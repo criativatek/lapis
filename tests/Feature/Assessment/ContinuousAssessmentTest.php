@@ -27,7 +27,7 @@ use Tests\TestCase;
  *   Carolina, 2.º semestre   87.500000 %
  *
  *   avaliação contínua       89.401042 %   (a média dos dois)
- *   acumulado do motor       89.726562 %   (os elementos do ano reprocessados)
+ *   acumulado do motor       89.726563 %   (os elementos do ano reprocessados)
  *
  * Os dois números são verdadeiros e respondem a perguntas diferentes. O que
  * este ficheiro garante é que o primeiro é o primeiro — e que nenhuma alteração
@@ -118,10 +118,10 @@ class ContinuousAssessmentTest extends TestCase
         );
         $this->assertSame(2, $carolina['counted_units']);
 
-        // E NUNCA o acumulado do motor, que é 89.726562 sobre os mesmos alunos.
+        // E NUNCA o acumulado do motor, que é 89.726563 sobre os mesmos alunos (D-3).
         // Se um dia estes dois números coincidirem, alguém trocou uma leitura
         // pela outra — e é isso que esta linha impede.
-        $this->assertNotSame('89.726562', substr((string) $carolina['normalized_value'], 0, 9));
+        $this->assertNotSame('89.726563', substr((string) $carolina['normalized_value'], 0, 9));
     }
 
     #[Test]

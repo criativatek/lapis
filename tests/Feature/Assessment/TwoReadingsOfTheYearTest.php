@@ -120,8 +120,9 @@ class TwoReadingsOfTheYearTest extends TestCase
         $accumulated = $this->accumulatedOf('Carolina Nunes');
         $continuous = $this->student($this->synopsis(), 'Carolina Nunes')['continuous'];
 
-        // O DESEMPENHO ACUMULADO, do motor, exatamente como estava.
-        $this->assertSame('89.726562', $accumulated);
+        // O DESEMPENHO ACUMULADO, do motor, exatamente como estava — salvo a sexta
+        // casa, que a D-3 arredonda (o motor que truncava dava 89.726562).
+        $this->assertSame('89.726563', $accumulated);
 
         // A AVALIAÇÃO CONTÍNUA, a média dos dois semestres formais.
         $this->assertSame('89.4010415000', $continuous['normalized_value']);
