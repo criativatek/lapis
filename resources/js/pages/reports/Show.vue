@@ -846,7 +846,7 @@ function print(): void {
                     <p v-else class="text-xs text-muted-foreground">
                         <span class="font-medium text-foreground">Logótipo da instituição.</span>
                         Ainda não foi carregado nenhum logótipo, por isso o cabeçalho leva apenas o nome e os
-                        contactos da escola. Pode carregá-lo em Definições → Identidade da escola.
+                        contactos da escola. Pode carregá-lo em Configurações → Identidade da escola.
                     </p>
                 </div>
             </section>

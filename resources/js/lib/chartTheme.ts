@@ -308,9 +308,9 @@ export function formatPoints(value: string | number | null): string {
         .replace('-', '−');
 }
 
-/** A share of a group — distinct from a result that happens to be a percentage. */
+/** A share of a group — distinct from a result that happens to be a percentage. «16,7%», with the pt-PT comma. */
 export function formatShare(value: string | number | null): string {
-    return value === null || value === '' ? '—' : `${Number(value).toFixed(1)}%`;
+    return value === null || value === '' ? '—' : `${Number(value).toFixed(1).replace('.', ',')}%`;
 }
 
 /** «6 alunos» / «1 aluno» — said properly, both ways. */

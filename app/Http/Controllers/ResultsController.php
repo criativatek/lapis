@@ -23,6 +23,7 @@ use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CoverageExplanation;
 use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\FormalProposalBasis;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\ProposalFreshness;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Classes\ClassPickerList;
@@ -392,11 +393,14 @@ class ResultsController extends Controller
                     $basis[$row['enrollment']->getKey()]->proposedValue,
                 ),
                 'has_value' => $row['outcome']->hasValue(),
+                // Faltou a tudo (D-6): o estado de participação, ao lado do número, que não muda.
+                ...FullAbsence::key($row['full_absence']['overall'] ?? null),
                 'coverage_warning' => $row['outcome']->coverageWarning,
                 'coverage' => $coverageNotes[$row['enrollment']->getKey()]['overall'] ?? CoverageExplanation::none(),
                 'domains' => array_map(fn ($domain) => [
                     'domain_id' => $domain->domainId,
                     'value' => $domain->normalizedValue,
+                    ...FullAbsence::key($row['full_absence']['domains'][(int) $domain->domainId] ?? null),
                     'warning' => $domain->coverageWarning,
                     'coverage' => $coverageNotes[$row['enrollment']->getKey()]['domains'][$domain->domainId] ?? CoverageExplanation::none(),
                     // Trend, never performance: whether this domain moved since

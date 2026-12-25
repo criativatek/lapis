@@ -68,7 +68,7 @@ const ICON_CLASSES: Record<SurfaceTone, string> = {
             <button
                 v-if="help"
                 type="button"
-                class="ml-auto shrink-0 rounded-md p-0.5 text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="ml-auto inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 :title="help"
                 :aria-label="`O que é: ${label}. ${help}`"
             >
