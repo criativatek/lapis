@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -18,14 +18,18 @@ const BODY_MAX_LENGTH = 2000;
  * servidor incrementa) é devolvida ao dono através de `saved`: sem ela, a
  * gravação seguinte seguia com a antiga e era recusada como conflito.
  */
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     url: string;
     studentName: string;
     body: string | null;
     lockVersion: number;
     /** Elemento a que devolver o foco ao fechar (a célula da grelha, quando aberto por Alt+A). */
     returnFocusTo?: HTMLElement | null;
-}>();
+    /** O texto gravado já é conhecido? Falso enquanto a grelha o lê a pedido; o editor fica desativado. */
+    ready?: boolean;
+    /** A leitura do texto gravado falhou: não se deixa gravar por cima sem a versão certa. */
+    loadFailed?: boolean;
+}>(), { ready: true, loadFailed: false });
 
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{
@@ -52,7 +56,10 @@ function persist(text: string): void {
     storedDraft.write(text, props.body, props.lockVersion);
 }
 
-watch(open, (value) => {
+const textareaRef = ref<{ $el?: HTMLElement } | null>(null);
+
+// O rascunho só se compara com o texto gravado depois de este chegar.
+watch(() => open.value && props.ready, (value, previous) => {
     if (value) {
         error.value = null;
 
@@ -76,8 +83,12 @@ watch(open, (value) => {
         }
 
         emit('draft-change', recovered.value || staleDraft.value !== null);
+
+        if (previous === false) {
+            void nextTick(() => textareaRef.value?.$el?.focus());
+        }
     }
-});
+}, { immediate: true });
 
 function onDraftInput(value: string | number): void {
     const text = String(value);
@@ -133,7 +144,7 @@ function onTextareaKeydown(event: KeyboardEvent): void {
 }
 
 function save(value: string): void {
-    if (busy.value) {
+    if (busy.value || !props.ready) {
         return;
     }
 
@@ -192,12 +203,20 @@ function save(value: string): void {
                     Esta observação pode ser consultada pelos utilizadores autorizados a visualizar a grelha da turma. Não acompanha a grelha quando a copia para outra turma.
                 </DialogDescription>
             </DialogHeader>
+            <p v-if="!ready && !loadFailed" class="text-sm text-muted-foreground" role="status" data-testid="student-comment-loading">
+                A carregar a observação…
+            </p>
+            <p v-else-if="loadFailed" class="text-sm text-destructive" role="alert" data-testid="student-comment-load-error">
+                Não foi possível ler a observação. Tente de novo.
+            </p>
             <Textarea
+                ref="textareaRef"
                 :model-value="draft"
+                :disabled="!ready"
                 rows="5"
                 :maxlength="BODY_MAX_LENGTH"
                 :readonly="busy"
-                :aria-busy="busy ? 'true' : undefined"
+                :aria-busy="busy || (!ready && !loadFailed) ? 'true' : undefined"
                 :aria-label="`Observações sobre ${studentName}`"
                 data-testid="student-comment-input"
                 @update:model-value="onDraftInput"
@@ -236,13 +255,13 @@ function save(value: string): void {
                     v-if="body"
                     type="button"
                     variant="outline"
-                    :disabled="busy"
+                    :disabled="busy || !ready"
                     data-testid="student-comment-delete"
                     @click="save('')"
                 >
                     Apagar observação
                 </Button>
-                <Button type="button" :disabled="busy" data-testid="student-comment-save" @click="save(draft)">Guardar</Button>
+                <Button type="button" :disabled="busy || !ready" data-testid="student-comment-save" @click="save(draft)">Guardar</Button>
             </DialogFooter>
             <p class="text-xs text-muted-foreground">Ctrl+Enter guarda · Esc fecha sem perder o texto</p>
         </DialogContent>

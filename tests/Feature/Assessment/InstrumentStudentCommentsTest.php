@@ -268,8 +268,109 @@ class InstrumentStudentCommentsTest extends TestCase
             $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")
                 ->assertInertia(fn (AssertableInertia $page) => $page
                     ->where('students.0.enrollment_ulid', $one->ulid)
-                    ->where('students.0.comment', ['body' => 'Apanhado a copiar na Q2', 'lock_version' => 1])
+                    ->where('students.0.comment', ['exists' => true, 'lock_version' => 1])
                     ->where('students.1.comment', null));
+        });
+    }
+
+    #[Test]
+    public function the_grid_payload_never_carries_the_comment_text(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Apanhado a copiar na Q2')->assertRedirect();
+
+            $response = $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}")->assertOk();
+
+            $this->assertStringNotContainsString('copiar', $response->getContent());
+            $response->assertInertia(fn (AssertableInertia $page) => $page->missing('students.0.comment.body'));
+        });
+    }
+
+    #[Test]
+    public function the_teacher_reads_the_text_and_version_on_demand(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one, $two]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Apanhado a copiar na Q2')->assertRedirect();
+
+            $response = $this->actingAs($this->user)->getJson($this->url($instrument, $one))->assertOk();
+            $response->assertExactJson(['body' => 'Apanhado a copiar na Q2', 'lock_version' => 1]);
+            $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+            $this->assertStringContainsString('private', (string) $response->headers->get('Cache-Control'));
+
+            $this->actingAs($this->user)->getJson($this->url($instrument, $two))
+                ->assertOk()->assertExactJson(['body' => null, 'lock_version' => 0]);
+            $this->assertSame(0, AuditEvent::where('event', 'like', '%comment%viewed%')->count());
+        });
+    }
+
+    #[Test]
+    public function reading_a_cancelled_instruments_comment_still_works(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Antes de anular')->assertRedirect();
+            $instrument->forceFill(['status' => 'cancelled'])->save();
+
+            $this->actingAs($this->user)->getJson($this->url($instrument, $one))
+                ->assertOk()->assertJsonPath('body', 'Antes de anular');
+        });
+    }
+
+    #[Test]
+    public function reading_an_enrollment_of_another_class_is_a_404(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument] = $this->scenario();
+            ['enrollments' => [$foreign]] = $this->scenario('prepared', '7.º B');
+
+            $this->actingAs($this->user)->getJson($this->url($instrument, $foreign))->assertNotFound();
+        });
+    }
+
+    #[Test]
+    public function a_user_without_access_to_the_class_cannot_read_the_comment(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Privado')->assertRedirect();
+
+            $stranger = User::factory()->create();
+            $this->organization->members()->attach($stranger, ['joined_at' => now()]);
+
+            $this->actingAs($stranger)->getJson($this->url($instrument, $one))->assertForbidden();
+        });
+    }
+
+    #[Test]
+    public function an_observer_of_the_class_reads_the_comment_like_the_grid_page_allows(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'class' => $class, 'enrollments' => [$one]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Visível ao observador')->assertRedirect();
+
+            $observer = User::factory()->create();
+            $this->organization->members()->attach($observer, ['joined_at' => now()]);
+            $class->teachers()->syncWithoutDetaching([$observer->getKey() => ['role' => 'observer']]);
+
+            $this->actingAs($observer)->get("/instruments/{$instrument->ulid}")->assertOk();
+            $this->actingAs($observer)->getJson($this->url($instrument, $one))
+                ->assertOk()->assertJsonPath('body', 'Visível ao observador');
+        });
+    }
+
+    #[Test]
+    public function another_organizations_comment_is_a_404(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument, 'enrollments' => [$one]] = $this->scenario();
+            $this->saveComment($instrument, $one, 'Da organização A')->assertRedirect();
+            $urlOfA = $this->url($instrument, $one);
+
+            $outsider = User::factory()->create();
+
+            $this->actingAs($outsider)->getJson($urlOfA)->assertNotFound();
         });
     }
 

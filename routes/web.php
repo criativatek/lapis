@@ -1183,6 +1183,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // O comentário de uma questão, lido ao abrir na grelha (a grelha só leva has_criterion_note).
         Route::get('instruments/{instrument}/items/{item}/note', [InstrumentController::class, 'showItemNote'])->name('instruments.items.note.show');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
+        Route::get('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'show'])->name('instruments.students.comment.show');
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');
         // A exceção à aplicação de uma adaptação, para UM aluno; sem `outcome` retira-se.
         Route::put('instruments/{instrument}/students/{enrollment}/adaptation-exception', [AdaptationExceptionController::class, 'update'])->name('instruments.students.adaptation-exception');

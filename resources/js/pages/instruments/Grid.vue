@@ -74,7 +74,7 @@ type Student = {
     enrollment_id: number;
     enrollment_ulid?: string;
     /** Comentário privado do professor sobre este aluno neste elemento. */
-    comment?: { body: string; lock_version: number } | null;
+    comment?: { exists: true; lock_version: number } | null;
     name: string;
     photo_url: string | null;
     class_number: number | null;

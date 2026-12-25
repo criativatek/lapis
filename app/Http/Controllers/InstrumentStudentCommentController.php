@@ -9,6 +9,7 @@ use App\Models\InstrumentStudentComment;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -30,6 +31,32 @@ class InstrumentStudentCommentController extends Controller
     private const CONFLICT = 'O comentário foi alterado noutra janela. Recarregue a página para ver a versão mais recente.';
 
     public function __construct(protected AuditLog $audit) {}
+
+    /**
+     * Lê o texto de UM comentário, a pedido (tooltip ou editor da grelha): a
+     * grelha só carrega a existência e a versão, nunca o texto. Mesma
+     * autorização da página da grelha (`view` da turma). Instrumento anulado
+     * lê-se na mesma. Não se audita a leitura: a auditoria não regista leituras
+     * de comentários noutro sítio e o texto nunca entra nela.
+     */
+    public function show(Instrument $instrument, Enrollment $enrollment): JsonResponse
+    {
+        Gate::authorize('view', $instrument->schoolClass);
+
+        abort_unless($enrollment->class_id === $instrument->class_id, 404);
+
+        $comment = InstrumentStudentComment::query()
+            ->where('instrument_id', $instrument->getKey())
+            ->where('enrollment_id', $enrollment->getKey())
+            ->first();
+
+        return response()
+            ->json([
+                'body' => $comment?->body,
+                'lock_version' => $comment === null ? 0 : $comment->lock_version,
+            ])
+            ->header('Cache-Control', 'no-store, private');
+    }
 
     public function update(Request $request, Instrument $instrument, Enrollment $enrollment): RedirectResponse
     {
