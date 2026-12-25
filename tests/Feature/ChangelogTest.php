@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\ChangelogController;
 use App\Models\User;
+use App\Support\Changelog\ChangelogParser;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -43,6 +45,7 @@ class ChangelogTest extends TestCase
                     foreach ($entry['sections'] as $section) {
                         // `### Interno` é para a equipa, não para o professor.
                         $this->assertNotSame('Interno', $section['category'], "v{$entry['version']}");
+                        $this->assertStringStartsNotWith('Documentação', $section['category'], "v{$entry['version']}");
                         $this->assertNotEmpty($section['items']);
 
                         foreach ($section['items'] as $item) {
@@ -51,12 +54,14 @@ class ChangelogTest extends TestCase
                     }
                 }
 
-                $latest = array_values(array_filter($entries, fn (array $entry): bool => $entry['version'] === '0.334.8'))[0] ?? null;
-                $this->assertIsArray($latest);
-                $this->assertContains(
-                    '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o '
-                        .'mesmo indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).',
-                    $latest['sections'][0]['items'],
+                // Só as versões mais recentes: o histórico inteiro eram ~1 MB por página.
+                $this->assertLessThanOrEqual(ChangelogController::RECENT_RELEASES, count($entries));
+                $this->assertSame(
+                    array_slice(array_map(
+                        fn ($entry) => $entry->version,
+                        (new ChangelogParser)->parse(base_path('CHANGELOG.md')),
+                    ), 0, ChangelogController::RECENT_RELEASES),
+                    array_column($entries, 'version'),
                 );
             });
     }

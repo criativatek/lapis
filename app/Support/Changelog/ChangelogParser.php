@@ -19,6 +19,9 @@ namespace App\Support\Changelog;
  * - bullets that open by labelling themselves internal (`Interno: …`,
  *   `**Testes:** …`) inside an otherwise teacher-facing section;
  * - a section left with no bullet, and a release left with no section.
+ *
+ * `parse()` can stop after the most recent releases (the file is newest
+ * first): the page shows only those, not the whole history.
  */
 class ChangelogParser
 {
@@ -37,6 +40,7 @@ class ChangelogParser
         'dívida técnica',
         'infraestrutura',
         'guardas',
+        'documentação',
         'migrations',
         'migrações',
         'migração',
@@ -49,9 +53,12 @@ class ChangelogParser
     protected const INTERNAL_ITEM_LABELS = ['interno', 'testes', 'tests'];
 
     /**
+     * At most `$limit` releases with something to show, counted from the top
+     * (null: all of them).
+     *
      * @return list<ChangelogEntry>
      */
-    public function parse(string $path): array
+    public function parse(string $path, ?int $limit = null): array
     {
         if (! is_file($path)) {
             return [];
@@ -71,6 +78,10 @@ class ChangelogParser
         $count = count($headings[0]);
 
         for ($index = 0; $index < $count; $index++) {
+            if ($limit !== null && count($entries) >= $limit) {
+                break;
+            }
+
             $start = $headings[0][$index][1] + strlen($headings[0][$index][0]);
             $end = $index + 1 < $count ? $headings[0][$index + 1][1] : strlen($content);
 
