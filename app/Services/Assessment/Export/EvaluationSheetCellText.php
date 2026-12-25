@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\DecisionScaleReader;
+use App\Services\Assessment\FullAbsence;
 use App\Support\Assessment\PercentageDisplay;
 use Illuminate\Support\Carbon;
 
@@ -23,6 +24,37 @@ use Illuminate\Support\Carbon;
  */
 final class EvaluationSheetCellText
 {
+    /**
+     * O ESTADO DE PARTICIPAÇÃO da linha, para a coluna própria: «Faltou» quando faltou a tudo,
+     * «Faltou: Leitura» quando foi a todos os elementos só de alguns domínios, vazio no resto.
+     * Lê só o que a pauta (ou a fotografia) traz; uma fotografia antiga não tem a chave.
+     *
+     * @param  array<string, mixed>  $student
+     * @param  list<array<string, mixed>>  $domains
+     */
+    public static function participation(array $student, array $domains): string
+    {
+        if (($student['overall']['full_absence'] ?? null) !== null) {
+            return FullAbsence::LABEL;
+        }
+
+        $absent = [];
+
+        foreach ($student['domains'] ?? [] as $studentDomain) {
+            if (($studentDomain['full_absence'] ?? null) === null) {
+                continue;
+            }
+
+            foreach ($domains as $domain) {
+                if ((int) $domain['domain_id'] === (int) $studentDomain['domain_id']) {
+                    $absent[] = (string) $domain['name'];
+                }
+            }
+        }
+
+        return $absent === [] ? '' : FullAbsence::LABEL.': '.implode('; ', $absent);
+    }
+
     /**
      * A percentagem do motor com uma casa decimal TRUNCADA (49,46 nunca se lê 49,5 ao lado
      * de uma menção cujo limiar é 49,5), VAZIA quando não há valor.

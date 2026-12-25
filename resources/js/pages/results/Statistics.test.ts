@@ -1,7 +1,8 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { pct } from '@/lib/results';
 import Statistics from './Statistics.vue';
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -393,5 +394,92 @@ describe('Estatística impressa: Base nunca imprime a leitura automática de mov
         // Os números e os gráficos de sempre continuam a imprimir-se.
         expect(text).toContain('Taxa de sucesso');
         expect(text).toContain('Mapa da turma');
+    });
+});
+
+describe('Estatística: «Faltou» no mapa, no eixo e no aluno, pela leitura em ecrã (B2)', () => {
+    /** Ana faltou a tudo só no 2.º Semestre (0% da regra); Rui faltou o ano inteiro. */
+    function withAbsences() {
+        const base = statistics(true);
+        const ana = student(1, 'Ana Costa', BAND_3);
+        const rui = student(2, 'Rui Dias', BAND_4);
+
+        return {
+            ...base,
+            students: [
+                {
+                    ...ana,
+                    weighted_average: '0.0', accumulated_average: '40.0', primary_average: '40.0', supplementary_average: '0.0',
+                    full_absence: 'absent',
+                    domains: [{ ...ana.domains[0], weighted_average: '0.0', accumulated_average: '40.0', full_absence: 'absent' }],
+                },
+                {
+                    ...rui,
+                    weighted_average: '0.0', accumulated_average: '0.0', primary_average: '0.0', supplementary_average: '0.0',
+                    full_absence: 'absent', accumulated_full_absence: 'absent', primary_full_absence: 'absent',
+                    domains: [{ ...rui.domains[0], weighted_average: '0.0', accumulated_average: '0.0', full_absence: 'absent', accumulated_full_absence: 'absent' }],
+                },
+            ],
+        };
+    }
+
+    const zero = pct('0.0');
+    const forty = pct('40.0');
+
+    function mapCell(page: VueWrapper, name: string): string {
+        const row = page.get('table[data-heatmap]').findAll('tbody tr').find((candidate) => candidate.text().includes(name));
+
+        return row!.findAll('td')[0].text();
+    }
+
+    function spectrumDisplay(page: VueWrapper, name: string): string {
+        const row = page.findAll('table.sr-only tbody tr').find((candidate) => candidate.find('th').text() === name);
+
+        return row!.findAll('td')[0].text();
+    }
+
+    async function periodOnly(page: VueWrapper): Promise<void> {
+        await page.findAll('button').find((button) => button.text() === 'Só no 2.º Semestre')!.trigger('click');
+    }
+
+    it('o mapa da turma diz «Faltou» na leitura acumulada só de quem faltou nela', () => {
+        const page = mountPage({ statistics: withAbsences() });
+
+        expect(mapCell(page, 'Rui Dias')).toContain(`Faltou · ${zero}`);
+        expect(mapCell(page, 'Ana Costa')).toContain(forty);
+        expect(mapCell(page, 'Ana Costa')).not.toContain('Faltou');
+    });
+
+    it('o mapa da turma diz «Faltou» na leitura do período de quem faltou nesse período', async () => {
+        const page = mountPage({ statistics: withAbsences() });
+        await periodOnly(page);
+
+        expect(mapCell(page, 'Ana Costa')).toContain(`Faltou · ${zero}`);
+        expect(mapCell(page, 'Rui Dias')).toContain(`Faltou · ${zero}`);
+    });
+
+    it('o eixo da turma deixa o 0% no seu lugar, mas escreve «Faltou» na leitura em ecrã', async () => {
+        const page = mountPage({ statistics: withAbsences() });
+
+        expect(spectrumDisplay(page, 'Rui Dias')).toBe(`Faltou · ${zero}`);
+        expect(spectrumDisplay(page, 'Ana Costa')).toBe(forty);
+
+        await periodOnly(page);
+
+        expect(spectrumDisplay(page, 'Ana Costa')).toBe(`Faltou · ${zero}`);
+    });
+
+    it('a tabela por domínio do aluno diz «Faltou» em cada leitura em que faltou', async () => {
+        const page = mountPage({ statistics: withAbsences() });
+        const name = page.get('table[data-heatmap]').findAll('tbody th button').find((button) => button.text().includes('Ana Costa'));
+        await name!.trigger('click');
+
+        await vi.dynamicImportSettled();
+        await flushPromises();
+        const table = page.findAll('table').find((candidate) => candidate.find('caption').exists() && candidate.get('caption').text().startsWith('Média de Ana Costa em cada domínio'));
+        const cells = table!.get('tbody tr').findAll('td').map((cell) => cell.text());
+
+        expect(cells[0]).toBe(`Faltou · ${zero}`);
+        expect(cells[1]).toBe(forty);
     });
 });

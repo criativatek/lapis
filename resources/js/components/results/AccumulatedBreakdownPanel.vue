@@ -3,6 +3,8 @@ import { CircleAlert, Loader2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { awardedAppliedText, BONUS_STATE_TEXT } from '@/lib/bonusDisplay';
 import { prefersReducedMotion } from '@/lib/chartTheme';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { ACCUMULATED, ACCUMULATED_LONG } from '@/lib/readings';
 import { truncatePercent } from '@/lib/results';
 
@@ -108,6 +110,7 @@ export type Breakdown = {
         proposed_value: string | null;
         level: Level;
         coverage_warning: boolean;
+        full_absence?: FullAbsenceState;
     };
     elements: Element[];
     /** Só quando a regra do bónus mudou alguma coisa (AccumulatedBreakdown). */
@@ -305,7 +308,7 @@ const contrastSentence = computed(() =>
                              desfaz a confusão que ele provoca (§7). -->
                         <div class="rounded-lg border border-border bg-muted/20 px-4 py-3">
                             <p class="text-3xl font-semibold tabular-nums">
-                                {{ normalizedPercent(breakdown.total.normalized_value) }}
+                                {{ withFullAbsence(breakdown.total.full_absence, normalizedPercent(breakdown.total.normalized_value)) }}
                                 <span
                                     v-if="breakdown.total.level"
                                     class="ml-2 align-middle text-sm font-normal text-muted-foreground"
@@ -356,7 +359,7 @@ const contrastSentence = computed(() =>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">
                                             {{ points(breakdown.total.points_earned) }} / {{ points(breakdown.total.points_possible) }}
                                         </td>
-                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ normalizedPercent(breakdown.total.normalized_value) }}</td>
+                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ withFullAbsence(breakdown.total.full_absence, normalizedPercent(breakdown.total.normalized_value)) }}</td>
                                         <td class="py-1.5 text-right tabular-nums">100,0 %</td>
                                     </tr>
                                 </tfoot>
@@ -399,7 +402,7 @@ const contrastSentence = computed(() =>
                                         <td class="py-1.5 pr-3">Total</td>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(breakdown.weight_total_applied) }}</td>
                                         <td class="py-1.5 pr-3"></td>
-                                        <td class="py-1.5 text-right tabular-nums">{{ normalizedPercent(breakdown.total.normalized_value) }}</td>
+                                        <td class="py-1.5 text-right tabular-nums">{{ withFullAbsence(breakdown.total.full_absence, normalizedPercent(breakdown.total.normalized_value)) }}</td>
                                     </tr>
                                 </tfoot>
                             </table>

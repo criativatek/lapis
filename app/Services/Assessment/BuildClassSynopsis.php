@@ -445,6 +445,8 @@ class BuildClassSynopsis
                         'trend' => $domainTrend,
                         'has_coverage_warning' => (bool) ($row['has_coverage_warning'] ?? false),
                         'self_assessment' => $row['self_assessment'] ?? null,
+                        // Só o que a pauta (ou a fotografia) já dizia: uma fotografia antiga não o tem.
+                        ...FullAbsence::key($row['full_absence'] ?? null),
                     ];
 
                     if (($current['sequence'] ?? null) !== null) {
@@ -460,6 +462,7 @@ class BuildClassSynopsis
                         'scale_value' => $student['overall']['scale_value'] ?? null,
                         'has_coverage_warning' => (bool) ($student['overall']['has_coverage_warning'] ?? false),
                         'current' => $overall,
+                        ...FullAbsence::key($student['overall']['full_absence'] ?? null),
                     ],
                     'domains' => $domainCells,
                     // A autoavaliação viaja como informação de apoio e nunca

@@ -34,6 +34,8 @@ import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDi
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
 import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
+import type { FullAbsenceState } from '@/lib/participation';
+import { withFullAbsence } from '@/lib/participation';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
@@ -189,7 +191,7 @@ const props = withDefaults(defineProps<{
         label: string;
         threshold: string | null;
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
-        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
+        students: Record<string, { status: string; status_label: string; full_absence?: FullAbsenceState; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
 }>(), { can_edit: undefined, contentSuggestions: () => [] });
 
@@ -897,17 +899,23 @@ function findEnabledCellVertically(row: number, column: number, rowStep: number)
     }
 }
 
+/** Uma célula vazia que não se pede a ninguém: linha não abrangida, ou o bónus de quem faltou a tudo. */
+function owesNoMark(student: Student | undefined, item: Item | undefined): boolean {
+    return student !== undefined && (isNotCovered(student) || (item?.is_bonus === true && isFullAbsence(student)));
+}
+
 /**
  * A célula seguinte/anterior da mesma pergunta que ainda está por corrigir: editável e vazia. Uma
  * célula com nota (mesmo zero) ou com estado já foi decidida e salta-se.
  */
 function findCellToCorrect(row: number, column: number, rowStep: number): HTMLInputElement | null {
     for (let candidate = findEnabledCellVertically(row, column, rowStep); candidate !== null; ) {
-        if (candidate.value.trim() === '') {
+        const [candidateRow, candidateColumn] = (candidate.getAttribute('data-cell') ?? '').split('-');
+
+        if (candidate.value.trim() === '' && !owesNoMark(props.students[Number(candidateRow)], props.items[Number(candidateColumn)])) {
             return candidate;
         }
 
-        const [candidateRow] = (candidate.getAttribute('data-cell') ?? '').split('-');
         candidate = findEnabledCellVertically(Number(candidateRow), column, rowStep);
     }
 
@@ -1431,8 +1439,34 @@ function pendingCountFor(student: Student): number {
 function partialTotalText(student: Student): string {
     const points = totalFor(student) ?? 0;
     const pending = pendingCountFor(student);
+    const obtained = `${formatPoints(points)} ${points === 1 ? 'ponto obtido' : 'pontos obtidos'}`;
 
-    return `${formatPoints(points)} ${points === 1 ? 'ponto obtido' : 'pontos obtidos'} · ${pending} ${pending === 1 ? 'questão por corrigir' : 'questões por corrigir'}`;
+    if (onlyBonusMissing(student)) {
+        return `${obtained} · falta só o bónus`;
+    }
+
+    return `${obtained} · ${pending} ${pending === 1 ? 'questão por corrigir' : 'questões por corrigir'}`;
+}
+
+/** Todas as questões obrigatórias decididas e algum bónus por preencher: não é uma correção em atraso. */
+function onlyBonusMissing(student: Student): boolean {
+    let bonusPending = false;
+
+    for (const item of props.items) {
+        const state = cell(student.enrollment_id, item.id).state;
+
+        if (resolvingStates.value.has(state)) {
+            continue;
+        }
+
+        if (!item.is_bonus || state !== 'pending') {
+            return false;
+        }
+
+        bonusPending = true;
+    }
+
+    return bonusPending;
 }
 
 /** True while some cells are marked and others are still pending. */
@@ -2408,7 +2442,7 @@ function backToCorrection(): void {
         }
 
         for (const [columnIndex, item] of props.items.entries()) {
-            if (!item.is_bonus || (pendingCodes.size > 0 && !pendingCodes.has(item.code)) || !isPendingCell(student, item)) {
+            if (!item.is_bonus || (pendingCodes.size > 0 && !pendingCodes.has(item.code)) || !isPendingCell(student, item) || owesNoMark(student, item)) {
                 continue;
             }
 
@@ -2893,8 +2927,8 @@ function revertCancellation(): void {
                                 <span
                                     v-else-if="!isReadOnly && !isRowLocked(student) && isUnresolved(student)"
                                     class="rounded border border-amber-300 px-1.5 py-0.5 text-[10px] text-amber-800"
-                                    title="Ainda sem classificação nem estado — não é zero nem falta."
-                                >Por avaliar</span>
+                                    :title="onlyBonusMissing(student) ? 'As questões obrigatórias estão decididas; só falta o bónus.' : 'Ainda sem classificação nem estado — não é zero nem falta.'"
+                                >{{ onlyBonusMissing(student) ? 'Falta o bónus' : 'Por avaliar' }}</span>
 
                                 <!--
                                   Beside the name rather than in a column of its
@@ -3080,7 +3114,7 @@ function revertCancellation(): void {
                                         :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
                                         :title="MENTION_TITLE"
                                         data-testid="total-mention"
-                                    > · {{ formatPercent(absencePercent(student)!) }}<template v-if="mentionFor(absencePercent(student))"> · {{ mentionFor(absencePercent(student)) }}</template></span></span>
+                                    > · {{ formatPercent(absencePercent(student)!) }}<template v-if="mentionFor(absencePercent(student))"> · {{ mentionFor(absencePercent(student)) }}</template>{{ toneMark(totalTone(student)) }}</span></span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
                                 <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
                                     {{ bonusLine(student) }}
@@ -3102,7 +3136,7 @@ function revertCancellation(): void {
                                 <span class="sr-only">O total com a regra do bónus atualiza-se quando a alteração ficar guardada.</span>
                             </template>
                             <template v-else>
-                                <span v-if="isPartial(student)" class="text-xs font-normal" title="Ainda há questões por corrigir: não é o total final." data-testid="total-partial">{{ partialTotalText(student) }}</span>
+                                <span v-if="isPartial(student)" class="text-xs font-normal" :title="onlyBonusMissing(student) ? 'Só falta o bónus: o total ainda pode subir.' : 'Ainda há questões por corrigir: não é o total final.'" data-testid="total-partial">{{ partialTotalText(student) }}</span>
                                 <template v-else>{{ formatPoints(totalFor(student)!) }}<span v-if="totalMax" class="font-normal text-muted-foreground">/{{ formatPoints(totalMax) }}</span></template>
                                 <span
                                     v-if="totalPercentExact(student) !== null"
@@ -3171,7 +3205,7 @@ function revertCancellation(): void {
                                     </span>
                                     <template v-if="officialFor(student)">
                                         <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
-                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}{{ toneMark(officialTone(officialFor(student)!.global, 'global')) }}</span>
+                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ withFullAbsence(officialFor(student)!.full_absence, officialCellDisplay(officialFor(student)!.global)) }}{{ toneMark(officialTone(officialFor(student)!.global, 'global')) }}</span>
                                             <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
                                         </template>
                                         <span v-else>{{ officialFor(student)!.status_label }}</span>
@@ -3261,8 +3295,9 @@ function revertCancellation(): void {
                     </li>
                 </ul>
                 <p class="text-xs text-muted-foreground">
-                    Só as células de bónus vazias recebem 0, marcadas como «sem bónus atribuído». As restantes
-                    pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
+                    Só recebem 0, marcadas como «sem bónus atribuído», as células de bónus vazias dos alunos a quem o
+                    bónus se aplica: as de quem faltou a tudo ou não está abrangido por este elemento ficam vazias.
+                    As restantes pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
                 </p>
                 <DialogFooter>
                     <Button type="button" variant="outline" @click="backToCorrection">

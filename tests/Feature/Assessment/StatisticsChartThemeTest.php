@@ -997,8 +997,9 @@ class StatisticsChartThemeTest extends TestCase
     {
         $page = $this->page();
 
-        // The value is written in every cell; the tone only reinforces it.
-        $this->assertStringContainsString('{{ pct(heatValue(student, domain.id)) }}', $page);
+        // The value is written in every cell; the tone only reinforces it. «Faltou» is
+        // written beside it, never instead of it (B2).
+        $this->assertStringContainsString('{{ withFullAbsence(heatAbsence(student, domain.id), pct(heatValue(student, domain.id))) }}', $page);
         $this->assertStringContainsString(':title="heatCell(student, domain.id)?.mention?.label', $page);
     }
 }

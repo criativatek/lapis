@@ -37,7 +37,7 @@ class ClassResultsCalculator
     ) {}
 
     /**
-     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome}>
+     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome, full_absence: array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}}>
      */
     public function forPeriod(SchoolClass $class, AcademicPeriod $period, ?AssessmentCutoff $cutoff = null): array
     {
@@ -50,7 +50,7 @@ class ClassResultsCalculator
      * elements of every contributing period up to and including this one — never
      * an average of period averages, which would over-weight the earliest marks.
      *
-     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome}>
+     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome, full_absence: array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}}>
      */
     public function forAccumulated(SchoolClass $class, AcademicPeriod $period, ?AssessmentCutoff $cutoff = null): array
     {
@@ -59,7 +59,7 @@ class ClassResultsCalculator
 
     /**
      * @param  AssessmentProfileVersion|null  $versionOverride  compute under this version instead of the class's current one — used to preview a profile migration's impact (A4) without touching the class
-     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome}>
+     * @return list<array{enrollment: Enrollment, outcome: CalculationOutcome, full_absence: array{overall: string|null, domains: array<int, string>, elements: array<int, array<int, string>>}}>
      */
     public function forScope(
         SchoolClass $class,
@@ -104,6 +104,7 @@ class ClassResultsCalculator
             $results[] = [
                 'enrollment' => $enrollment,
                 'outcome' => $this->engine->calculate($scoreInputs, $domainWeights, $rule, $scaleBands),
+                'full_absence' => FullAbsence::fromInputs($scoreInputs, array_map(intval(...), array_keys($domainWeights))),
             ];
         }
 

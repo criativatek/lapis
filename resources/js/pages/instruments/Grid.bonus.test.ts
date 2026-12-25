@@ -109,7 +109,7 @@ describe('instruments/Grid — bónus pelo motor (v1.2)', () => {
     it('sem bónus, o total é a soma das células como sempre e não há linha do bónus', () => {
         const wrapper = build([score(1, 1, 73)], null);
 
-        expect(totalText(wrapper)).toContain('73 pontos obtidos · 2 questões por corrigir');
+        expect(totalText(wrapper)).toContain('73 pontos obtidos · falta só o bónus');
         expect(wrapper.find('[data-testid="bonus-summary"]').exists()).toBe(false);
     });
 
@@ -128,7 +128,7 @@ describe('instruments/Grid — bónus pelo motor (v1.2)', () => {
     it('o primeiro bónus escrito, ainda sem nada do servidor, também espera pela gravação', async () => {
         const wrapper = build([score(1, 1, 98)], null);
 
-        expect(totalText(wrapper)).toContain('98 pontos obtidos · 2 questões por corrigir');
+        expect(totalText(wrapper)).toContain('98 pontos obtidos · falta só o bónus');
 
         const input = wrapper.get('input[data-cell="0-1"]');
         await input.setValue('5');
@@ -158,7 +158,7 @@ describe('instruments/Grid — bónus pelo motor (v1.2)', () => {
         await input.trigger('change');
 
         expect(wrapper.find('[data-testid="total-awaiting-save"]').exists()).toBe(false);
-        expect(totalText(wrapper)).toContain('74 pontos obtidos · 2 questões por corrigir');
+        expect(totalText(wrapper)).toContain('74 pontos obtidos · falta só o bónus');
     });
 
     it('um subtotal de grupo com bónus fica só descritivo, e diz porquê', () => {

@@ -9,6 +9,7 @@ use App\Models\InstrumentItem;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
 use App\Models\StudentItemScore;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 
 /**
  * Item analysis of one instrument — what each QUESTION, each GROUP, each DOMAIN and
@@ -118,9 +119,20 @@ final class InstrumentItemAnalysis
     {
         $covered = count($roster);
 
+        // Quem faltou a tudo (a regra única, sobre as questões sem bónus).
+        $fullyAbsent = [];
+
+        foreach ($roster as $enrollment) {
+            $id = (int) $enrollment->getKey();
+
+            if (InstrumentResultsContext::isFullAbsence($items, $scores[$id] ?? [])) {
+                $fullyAbsent[$id] = true;
+            }
+        }
+
         $questions = [];
         foreach ($items as $item) {
-            $questions[] = $this->question($item, $roster, $scores);
+            $questions[] = $this->question($item, $roster, $scores, $fullyAbsent);
         }
 
         $groupLabels = $this->groupLabels($instrument);
@@ -186,9 +198,10 @@ final class InstrumentItemAnalysis
      *
      * @param  list<Enrollment>  $roster
      * @param  array<int, array<int, StudentItemScore>>  $scores
+     * @param  array<int, true>  $fullyAbsent
      * @return array<string, mixed>
      */
-    protected function question(InstrumentItem $item, array $roster, array $scores): array
+    protected function question(InstrumentItem $item, array $roster, array $scores, array $fullyAbsent = []): array
     {
         $possible = $item->points_possible === null ? '0' : Bc::of((string) $item->points_possible);
         $withoutQuota = Bc::isZero($possible);
@@ -205,6 +218,11 @@ final class InstrumentItemAnalysis
         foreach ($roster as $enrollment) {
             $score = $scores[(int) $enrollment->getKey()][(int) $item->getKey()] ?? null;
             $state = $score !== null ? $score->result_state : ResultState::Pending;
+
+            // O bónus em branco de quem faltou a tudo não está por avaliar: conta-se como falta.
+            if ($item->is_bonus && $state === ResultState::Pending && isset($fullyAbsent[(int) $enrollment->getKey()])) {
+                $state = ResultState::Absent;
+            }
 
             if ($state === ResultState::Assessed && $score !== null && $score->points_earned !== null) {
                 $earned = Bc::of((string) $score->points_earned);

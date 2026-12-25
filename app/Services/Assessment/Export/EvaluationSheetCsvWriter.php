@@ -152,6 +152,10 @@ class EvaluationSheetCsvWriter
         // texto: onde é que o valor assenta em elementos parciais ou ausentes.
         $header[] = 'Avisos de cobertura';
 
+        if ($document->hasFullAbsence()) {
+            $header[] = 'Participação';
+        }
+
         return $header;
     }
 
@@ -230,6 +234,10 @@ class EvaluationSheetCsvWriter
         }
 
         $row[] = $warnings === [] ? '' : implode('; ', $warnings);
+
+        if ($document->hasFullAbsence()) {
+            $row[] = EvaluationSheetCellText::participation($student, $document->domains);
+        }
 
         return $row;
     }

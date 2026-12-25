@@ -18,6 +18,7 @@ use App\Services\Assessment\AssessmentSummaryQuery;
 use App\Services\Assessment\BonusSummary;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 
@@ -55,8 +56,11 @@ class InstrumentResultsContext implements ResultsContext
     /** @var list<array{id: int, name: string, weight_percent: string|null}>|null */
     private ?array $touchedDomains = null;
 
-    /** @var array<int, ObservationStatus>|null enrollment id => a falta, para quem faltou a tudo */
+    /** @var array<int, string>|null enrollment id => FullAbsence, para quem faltou a tudo */
     private ?array $fullAbsences = null;
+
+    /** @var array<int, true>|null enrollment id => nenhuma questão normal por classificar nem classificada */
+    private ?array $blankBonusOnly = null;
 
     public function __construct(private readonly Instrument $instrument)
     {
@@ -382,11 +386,10 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
-     * Ausência integral (B2): o bónus não se aplica, por isso uma célula de bónus em branco não está
-     * por avaliar — sai das exclusões ANTES de se derivar o estado e a marca de parcial. Cada domínio
-     * continua a dizer o que as suas outras questões dizem (dispensa, anulação, falta, revisão).
-     * Numa ausência integral nenhuma questão normal está por avaliar, por isso um «pending» só pode
-     * ser de um bónus.
+     * Quando nenhuma questão normal está classificada, por avaliar ou em revisão (falta integral,
+     * dispensa, anulação, «não aplicável»), uma célula de bónus em branco não está por avaliar — sai
+     * das exclusões ANTES de se derivar o estado e a marca de parcial. Cada domínio continua a dizer o
+     * que as suas outras questões dizem. Nesse caso um «pending» só pode ser de um bónus.
      *
      * @param  list<array{item: string, reason: string}>  $excluded
      * @return list<array{item: string, reason: string}>
@@ -395,7 +398,13 @@ class InstrumentResultsContext implements ResultsContext
     {
         $blank = fn (array $item): bool => $item['reason'] === ResultState::Pending->value;
 
-        if (array_filter($excluded, $blank) === [] || ! isset($this->fullAbsences()[(int) $enrollmentId])) {
+        if (array_filter($excluded, $blank) === []) {
+            return $excluded;
+        }
+
+        $this->loadParticipation();
+
+        if (! isset($this->blankBonusOnly[(int) $enrollmentId])) {
             return $excluded;
         }
 
@@ -408,14 +417,29 @@ class InstrumentResultsContext implements ResultsContext
      */
     private function statusFor(string $enrollmentId, array $allExcluded, array $excluded): ObservationStatus
     {
-        // Um domínio que só tinha o bónus em branco: não há outra questão a dizer nada, diz-se a falta.
+        // Um domínio que só tinha o bónus em branco: não há outra questão a dizer nada, diz-se o que
+        // o elemento inteiro diz (a falta; sem falta integral, «não aplicável»).
         if ($excluded === [] && $allExcluded !== []) {
-            return $this->fullAbsences()[(int) $enrollmentId];
+            // NUNCA fullAbsenceFor(): chama dimensions(), e é dentro dele que estamos (recursão sem fim
+            // num domínio só de bónus).
+            $this->loadParticipation();
+            $absence = $this->fullAbsences[(int) $enrollmentId] ?? null;
+
+            return $absence === null ? ObservationStatus::NotApplicable : ObservationStatus::from($absence);
         }
 
         [$status] = $this->deriveStatus($excluded);
 
         return $status;
+    }
+
+    /** O estado de participação deste aluno neste elemento (FullAbsence), ou null. */
+    public function fullAbsenceFor(int $enrollmentId): ?string
+    {
+        $this->dimensions();
+        $this->loadParticipation();
+
+        return $this->fullAbsences[$enrollmentId] ?? null;
     }
 
     /**
@@ -440,22 +464,23 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
-     * Só há o que procurar quando o elemento tem questões de bónus (sem elas, uma ausência
-     * integral já não tem nada «por avaliar»); só então se leem as células.
-     *
-     * @return array<int, ObservationStatus>
+     * As células só se leem quando há o que procurar: o elemento tem questões de bónus, ou o motor
+     * viu alguma falta. Sem isso ninguém faltou a tudo e não há consulta nenhuma.
      */
-    private function fullAbsences(): array
+    private function loadParticipation(): void
     {
         if ($this->fullAbsences !== null) {
-            return $this->fullAbsences;
+            return;
         }
 
+        // Só se chega aqui com as leituras do motor já em `outcomesCache` (ver dimensions()).
         $this->fullAbsences = [];
-        [$bonusItems, $normalItems] = $this->instrument->items->partition(fn ($item): bool => (bool) $item->is_bonus);
+        $this->blankBonusOnly = [];
 
-        if ($bonusItems->isEmpty()) {
-            return $this->fullAbsences;
+        $hasBonus = $this->instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus);
+
+        if (! $hasBonus && ! $this->engineSawAbsence()) {
+            return;
         }
 
         $byEnrollment = StudentItemScore::query()
@@ -464,19 +489,50 @@ class InstrumentResultsContext implements ResultsContext
             ->groupBy('enrollment_id');
 
         foreach ($byEnrollment as $enrollmentId => $scores) {
-            $states = $scores->keyBy('instrument_item_id')->all();
+            $byItem = $scores->keyBy('instrument_item_id')->all();
+            $normalStates = [];
 
-            if (! self::isFullAbsence($this->instrument->items, $states)) {
-                continue;
+            foreach ($this->instrument->items as $item) {
+                if (! $item->is_bonus) {
+                    $normalStates[] = ($byItem[(int) $item->getKey()] ?? null)->result_state ?? ResultState::Pending;
+                }
             }
 
-            $unjustified = collect($states)->contains(fn (StudentItemScore $score): bool => $score->result_state === ResultState::Absent
-                && $normalItems->contains('id', $score->instrument_item_id));
+            $absence = FullAbsence::of($normalStates);
 
-            $this->fullAbsences[(int) $enrollmentId] = $unjustified ? ObservationStatus::Absent : ObservationStatus::AbsentJustified;
+            if ($absence !== null) {
+                $this->fullAbsences[(int) $enrollmentId] = $absence;
+            }
+
+            $open = [ResultState::Assessed, ResultState::Pending, ResultState::UnderReview];
+
+            if ($normalStates !== [] && array_filter($normalStates, fn (ResultState $state): bool => in_array($state, $open, true)) === []) {
+                $this->blankBonusOnly[(int) $enrollmentId] = true;
+            }
+        }
+    }
+
+    private function engineSawAbsence(): bool
+    {
+        $absences = [ResultState::Absent->value, ResultState::AbsentJustified->value];
+
+        foreach ($this->outcomesCache as $outcome) {
+            foreach ($outcome->explanation['domains'] ?? [] as $domain) {
+                foreach ($domain['included'] ?? [] as $entry) {
+                    if (in_array($entry['state'], $absences, true)) {
+                        return true;
+                    }
+                }
+
+                foreach ($domain['excluded'] ?? [] as $entry) {
+                    if (in_array($entry['reason'], $absences, true)) {
+                        return true;
+                    }
+                }
+            }
         }
 
-        return $this->fullAbsences;
+        return false;
     }
 
     /**

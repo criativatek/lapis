@@ -91,13 +91,26 @@ class WriteInstrumentResults
 
             $this->headings($sheet, $items, $domains, $firstDomainColumn, $globalColumn, $label);
 
+            // Coluna própria, e só quando alguém faltou a tudo: os números continuam numéricos.
+            $participationColumn = null;
+
+            if (array_filter(array_column($official['students'], 'full_absence')) !== []) {
+                $participationColumn = $globalColumn + 2;
+                $this->text($sheet, $participationColumn, self::HEADER_ROW, 'Participação');
+            }
+
             $row = self::FIRST_STUDENT_ROW;
             foreach ($enrollments as $enrollment) {
                 $this->studentRow($sheet, $row, $instrument, $enrollment, $items, $scores, $official, $domains, $firstDomainColumn, $globalColumn);
+
+                if ($participationColumn !== null && ($official['students'][$enrollment->id]['full_absence'] ?? null) !== null) {
+                    $this->text($sheet, $participationColumn, $row, FullAbsence::LABEL);
+                }
+
                 $row++;
             }
 
-            $this->presentation($sheet, $items->count(), count($domains), $globalColumn, $row - 1);
+            $this->presentation($sheet, $items->count(), count($domains), $globalColumn, $row - 1, $participationColumn);
 
             (new XlsxWriter($spreadsheet))->save($absolutePath);
 
@@ -263,9 +276,9 @@ class WriteInstrumentResults
         );
     }
 
-    protected function presentation(Worksheet $sheet, int $itemCount, int $domainCount, int $globalColumn, int $lastRow): void
+    protected function presentation(Worksheet $sheet, int $itemCount, int $domainCount, int $globalColumn, int $lastRow, ?int $participationColumn = null): void
     {
-        $lastColumn = $globalColumn + 1;
+        $lastColumn = $participationColumn ?? $globalColumn + 1;
         $sheet->getColumnDimensionByColumn(1)->setWidth(6);
         $sheet->getColumnDimensionByColumn(2)->setWidth(32);
 

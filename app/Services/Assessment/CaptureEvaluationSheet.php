@@ -488,7 +488,9 @@ class CaptureEvaluationSheet
             // havido avaliação nenhuma e ter havido avaliação incompleta: uma
             // fotografia que dissesse a segunda coisa sobre a primeira estaria
             // a afirmar, para sempre, que houve uma avaliação que não houve.
-            if (($coverage['no_elements'] ?? false) === true) {
+            if (($overall['full_absence'] ?? null) !== null && $overall['normalized_value'] === null) {
+                $warnings[] = "{$name}: faltou — a pauta não mostra qualquer resultado.";
+            } elseif (($coverage['no_elements'] ?? false) === true) {
                 $warnings[] = "{$name}: sem elementos avaliados — a pauta não mostra qualquer resultado.";
             } elseif (($overall['has_coverage_warning'] ?? false) === true) {
                 $state = CoverageWording::state(true, $overall['normalized_value'] !== null);
