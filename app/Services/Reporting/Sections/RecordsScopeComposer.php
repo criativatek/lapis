@@ -6,6 +6,7 @@ use App\Domain\Reporting\ContentSource;
 use App\Domain\Reporting\SectionKey;
 use App\Models\EvidenceKind;
 use App\Services\Reporting\ComposedSection;
+use App\Services\Reporting\Narrative\OutsidePeriods;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
 
@@ -50,6 +51,7 @@ class RecordsScopeComposer implements SectionComposer
                     $this->identificationSentence($filters),
                     $this->modeSentence($filters),
                 ]),
+                OutsidePeriods::sentence($filters['outside_periods'] ?? null),
             ]),
             [ContentSource::Records],
             ['filters' => $filters],

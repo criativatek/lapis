@@ -5,6 +5,9 @@
  * guarda de alterações por guardar. Mais o fecho rápido e o lote, que vêm de
  * antes e não podem regredir.
  */
+/// <reference types="node" />
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { DOMWrapper, enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
@@ -611,7 +614,7 @@ describe('editar o sumário no cartão — grava só o sumário', () => {
         await wrapper.get('[data-testid="summary-save"]').trigger('click');
 
         expect(inertia.router.patch).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('usa «Limpar sumário» na página da aula');
+        expect(wrapper.text()).toContain('use «Limpar sumário» na página da aula');
     });
 
     it('uma falha de rede deixa o texto no editor, por gravar', async () => {
@@ -1514,7 +1517,7 @@ describe('pesquisa nos sumários — em todo o ano letivo, no servidor', () => {
         await input.setValue('f');
         vi.advanceTimersByTime(1000);
         await nextTick();
-        expect(wrapper.text()).toContain('Escreve pelo menos dois caracteres para pesquisar.');
+        expect(wrapper.text()).toContain('Escreva pelo menos dois caracteres para pesquisar.');
         expect(inertia.router.replace).not.toHaveBeenCalled();
 
         await input.setValue('fra');
@@ -2420,5 +2423,16 @@ describe('cartão — aula que não se realizou', () => {
         expect(wrapper.find('[data-testid="project-nh"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="edit-open"]').exists()).toBe(true);
         expect(wrapper.text()).toContain('Abrir aula');
+    });
+});
+
+describe('tratamento do professor (DT-16/D7) — 3.ª pessoa, sem «tu» nem «você»', () => {
+    it('o texto da página não usa formas de «tu» nem «você»', () => {
+        const source = readFileSync(resolve(process.cwd(), 'resources/js/pages/lessons/Index.vue'), 'utf-8');
+        const forms = /(?<![\p{L}-])(tu|teu|tua|teus|tuas|contigo|você|tens|podes|queres|ficas|escreveste|escreve|usa(?= «| isto)|tenta|revê|seleciona|configura)(?![\p{L}-])/giu;
+        // Só o texto entre aspas ou entre etiquetas: os comentários ao código ficam de fora.
+        const text = source.replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|^\s*\/\/.*$/gm, '');
+
+        expect(text.match(forms) ?? []).toEqual([]);
     });
 });

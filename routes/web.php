@@ -113,8 +113,10 @@ use App\Http\Controllers\PreviousClassStudentController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
+use App\Http\Controllers\QuickRecordController;
 use App\Http\Controllers\RecordConsultationController;
 use App\Http\Controllers\Records\IncidentDescriptionRewriteController;
+use App\Http\Controllers\Records\RecordCommunicationController;
 use App\Http\Controllers\Reports\ClassMeasuresMapController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Reports\ReportExportController;
@@ -1595,6 +1597,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Records — the teacher's logbook (§14). Qualitative evidence, never a grade.
     Route::middleware(['module:records', 'usage:records', 'school-class'])->group(function () {
         Route::get('records', [RecordConsultationController::class, 'index'])->name('records.index');
+        // «Registar» — o atalho do manifesto (telemóvel). Leva à turma quando é
+        // inequívoca, senão pergunta; nunca leva dados pessoais no endereço.
+        Route::get('registar', [QuickRecordController::class, 'show'])->name('records.quick');
         Route::post('records/acompanhamento/confirmacoes', [RecordConsultationController::class, 'confirm'])->name('records.followup.confirm');
         Route::delete('records/acompanhamento/confirmacoes/{confirmation}', [RecordConsultationController::class, 'undo'])->name('records.followup.undo');
         Route::get('classes/{class}/records', [EvidenceController::class, 'show'])->name('records.show');
@@ -1602,8 +1607,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('classes/{class}/records/homework-batch', [EvidenceController::class, 'updateHomeworkBatch'])->name('records.homework-batch.update');
         Route::delete('classes/{class}/records/homework-batch', [EvidenceController::class, 'destroyHomeworkBatch'])->name('records.homework-batch.destroy');
         Route::post('classes/{class}/records', [EvidenceController::class, 'store'])->name('records.store');
+        Route::post('classes/{class}/records/desfazer', [EvidenceController::class, 'undo'])->name('records.undo');
         Route::put('records/{record}', [EvidenceController::class, 'update'])->name('records.update');
         Route::delete('records/{record}', [EvidenceController::class, 'destroy'])->name('records.destroy');
+        // «Preparar comunicação»: um rascunho para copiar, nunca guardado nem enviado.
+        Route::get('records/{record}/comunicacao', [RecordCommunicationController::class, 'show'])->name('records.communication');
 
         // «Aperfeiçoar redação» on the disciplinary occurrence description
         // (SUP-U8FMAE). Same capability as Relatórios (`ai_reports`) — the

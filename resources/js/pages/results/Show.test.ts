@@ -237,3 +237,12 @@ describe('results/Show — a última unidade do ano diz-se', () => {
         expect(mountFinal(true, false).find('[data-test="stale-proposal"]').exists()).toBe(false);
     });
 });
+
+describe('results/Show — vazio com o passo seguinte', () => {
+    it('sem alunos, encaminha para a turma', async () => {
+        const wrapper = mountWith({ code: '3', label: 'Bom', display: '3', sequence: 2, is_negative: false, previous_criteria: false, earlier: false });
+        await wrapper.setProps({ rows: [] });
+
+        expect(wrapper.get('[data-test="class-reading-empty"] a').attributes('href')).toBe('/classes/cls-1');
+    });
+});

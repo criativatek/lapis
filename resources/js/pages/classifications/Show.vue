@@ -5,8 +5,8 @@ import { computed, ref } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import RectificationHistory from '@/components/classifications/RectificationHistory.vue';
 import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
-import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
@@ -432,7 +432,13 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                 :closes-the-year="isFinalUnit === true"
             />
 
-            <EmptyState v-if="rows.length === 0" title="Sem alunos neste período." />
+            <ClassReadingEmptyState
+                v-if="rows.length === 0"
+                :class-ulid="schoolClass.ulid"
+                :has-periods="periods.length > 0"
+                attending-only
+                secondary
+            />
 
             <div v-else class="overflow-x-auto rounded-lg border border-border">
                 <table class="w-full text-sm">

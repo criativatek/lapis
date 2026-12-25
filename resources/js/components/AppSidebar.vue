@@ -13,6 +13,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { isSetupSection } from '@/lib/navZones';
 import { dashboard } from '@/routes';
 
 // The menu is built and entitlement-filtered on the server (NavigationBuilder)
@@ -25,6 +26,17 @@ const nav = computed(() => page.props.nav);
 const higherEducation = computed(
     () => page.props.higherEducation?.active === true,
 );
+// D3: só o desenho. A ordem, os nomes e os destinos são os que o servidor manda.
+const firstSetupIndex = computed(() =>
+    nav.value.sections.findIndex(isSetupSection),
+);
+function dividerFor(index: number): 'soft' | 'strong' | undefined {
+    if (index === 0) {
+        return undefined;
+    }
+
+    return index === firstSetupIndex.value ? 'strong' : 'soft';
+}
 const footerSection = computed(() => ({
     label: null,
     items: nav.value.footer,
@@ -89,6 +101,8 @@ const badges = computed<Record<string, number>>(() => ({
                 :key="index"
                 :section="section"
                 :badges="badges"
+                :setup="isSetupSection(section)"
+                :divider="dividerFor(index)"
             />
         </SidebarContent>
 

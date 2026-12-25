@@ -23,23 +23,19 @@ final class RecordFollowupOutcome
      * alert, never a replacement for it. An alert on a case the teacher had
      * already declared registered in Inovar is not repeated here.
      *
+     * Q11 — NADA QUE IDENTIFIQUE UM ALUNO. Um aviso temporário aparece por cima de tudo, também
+     * num ecrã projetado ou partilhado: não leva nome, número, categoria nem contagem do aluno
+     * («Fulano acumulou 3 atrasos» era lido pela turma). Diz só que há informação para consultar;
+     * o alerta continua, com todo o detalhe, em Registos (`consultHref`).
+     *
      * @return list<string>
      */
     public function toastSentences(): array
     {
         $sentences = [];
 
-        foreach ($this->alerted as $case) {
-            if ($case->activeConfirmation !== null) {
-                continue;
-            }
-
-            $sentences[] = __(':student acumulou :count :noun no :period. O alerta ficou em Registos, por tratar.', [
-                'student' => optional($case->enrollment->student->identity)->display_name ?? __('(sem identidade)'),
-                'count' => $case->alerted_count,
-                'noun' => $case->category->occurrenceNoun((int) $case->alerted_count),
-                'period' => $case->academicPeriod->label,
-            ]);
+        if ($this->openAlerts() !== []) {
+            $sentences[] = __('Existe informação para consultar em Registos.');
         }
 
         if ($this->outsidePeriods) {
@@ -47,6 +43,42 @@ final class RecordFollowupOutcome
         }
 
         return $sentences;
+    }
+
+    /**
+     * Onde o professor consulta o que o aviso deixou de dizer: a pesquisa de Registos da turma,
+     * já na categoria quando todos os alertas novos são da mesma. Só identificadores (ULID da
+     * turma e o valor da categoria), nunca o aluno.
+     */
+    public function consultHref(): ?string
+    {
+        $open = $this->openAlerts();
+
+        if ($open === []) {
+            return null;
+        }
+
+        $first = $open[0];
+        $categories = array_values(array_unique(array_map(fn (RecordFollowupCase $case): string => $case->category->value, $open)));
+
+        $query = ['class' => $first->schoolClass->ulid];
+
+        if (count($categories) === 1) {
+            $query['view'] = $categories[0];
+        }
+
+        return '/records?'.http_build_query($query);
+    }
+
+    /**
+     * @return list<RecordFollowupCase>
+     */
+    private function openAlerts(): array
+    {
+        return array_values(array_filter(
+            $this->alerted,
+            fn (RecordFollowupCase $case): bool => $case->activeConfirmation === null,
+        ));
     }
 
     public function hasAlerts(): bool

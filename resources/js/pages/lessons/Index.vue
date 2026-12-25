@@ -1001,7 +1001,7 @@ async function saveSummary(): Promise<boolean> {
 
     if (content === '') {
         current.error =
-            'Escreve o sumário antes de guardar. Para apagar o texto de um sumário, usa «Limpar sumário» na página da aula.';
+            'Escreva o sumário antes de guardar. Para apagar o texto de um sumário, use «Limpar sumário» na página da aula.';
         focusEditor();
 
         return false;
@@ -1091,7 +1091,7 @@ function confirmNumber(): Promise<boolean> {
 
     if (content === '') {
         current.error =
-            'Escreve o sumário antes de guardar. Para apagar o texto de um sumário, usa «Limpar sumário» na página da aula.';
+            'Escreva o sumário antes de guardar. Para apagar o texto de um sumário, use «Limpar sumário» na página da aula.';
 
         return Promise.resolve(false);
     }
@@ -1209,13 +1209,13 @@ function persistSummary(
                 },
                 onHttpException: () => {
                     current.error =
-                        'Não foi possível guardar: o servidor não respondeu como devia. O teu texto continua aqui — tenta outra vez.';
+                        'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
 
                     return false;
                 },
                 onNetworkError: () => {
                     current.error =
-                        'Não foi possível guardar: a ligação falhou. O teu texto continua aqui, por gravar — tenta outra vez.';
+                        'Não foi possível guardar: a ligação falhou. O seu texto continua aqui, por gravar — tente outra vez.';
 
                     return false;
                 },
@@ -1266,7 +1266,7 @@ function combineTexts(): void {
         editor.value.baseVersion = editor.value.conflict.version;
         editor.value.conflict = null;
         editor.value.notice =
-            'Os dois textos foram combinados no editor. Revê e guarda; a versão volta a ser verificada.';
+            'Os dois textos foram combinados no editor. Reveja e guarde; a versão volta a ser verificada.';
         focusEditor();
     }
 }
@@ -1276,7 +1276,7 @@ function keepMine(): void {
         editor.value.baseVersion = editor.value.conflict.version;
         editor.value.conflict = null;
         editor.value.notice =
-            'Ficas com o teu texto. Ao guardar, ele substitui o que está gravado; a versão volta a ser verificada.';
+            'Fica com o seu texto. Ao guardar, ele substitui o que está gravado; a versão volta a ser verificada.';
         focusEditor();
     }
 }
@@ -1291,9 +1291,9 @@ const confirmation = ref<{
 
 function useStored(): void {
     confirmation.value = {
-        title: 'Descartar o teu texto?',
+        title: 'Descartar o seu texto?',
         description:
-            'O que escreveste neste sumário perde-se e fica o texto que está gravado.',
+            'O que escreveu neste sumário perde-se e fica o texto que está gravado.',
         confirm: 'Descartar o meu texto',
         onConfirm: () => {
             const ulid = editor.value?.ulid;
@@ -1323,7 +1323,7 @@ function cancelEdit(): void {
     confirmation.value = {
         title: 'Descartar as alterações?',
         description:
-            'O que escreveste neste sumário perde-se. O sumário volta ao que estava.',
+            'O que escreveu neste sumário perde-se. O sumário volta ao que estava.',
         confirm: 'Descartar alterações',
         onConfirm: () => {
             editor.value = null;
@@ -1672,7 +1672,7 @@ function clearAllFilters(): void {
 // a vista e os filtros do calendário nunca foram tocados.
 
 const SEARCH_DELAY = 350;
-const SHORT_TERM_HINT = 'Escreve pelo menos dois caracteres para pesquisar.';
+const SHORT_TERM_HINT = 'Escreva pelo menos dois caracteres para pesquisar.';
 
 const summarySearch = useSummarySearch(
     () => searchState.value,
@@ -2483,7 +2483,7 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
         <div v-if="!searchState" class="mt-2">
             <EmptyState
                 v-if="!academicYear"
-                title="Seleciona um ano letivo"
+                title="Selecione um ano letivo"
                 description="A semana usa o ano letivo selecionado no topo da aplicação."
                 :icon="CalendarDays"
             />
@@ -2493,7 +2493,7 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
                 <EmptyState
                     v-if="classes.length === 0 && !classViewData"
                     title="Ainda sem turmas neste ano letivo"
-                    description="A vista por turma mostra a sequência das aulas de cada uma das tuas turmas."
+                    description="A vista por turma mostra a sequência das aulas de cada uma das suas turmas."
                     :icon="BookOpen"
                 />
                 <p
@@ -2577,8 +2577,8 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
                 title="Sem aulas nesta semana"
                 :description="
                     configuredClassesCount > 0
-                        ? 'O horário recorrente das tuas turmas não tem aulas nesta semana. Abrir outra semana mostra as aulas dessa semana automaticamente.'
-                        : 'Configura primeiro o horário na página de cada turma.'
+                        ? 'O horário recorrente das suas turmas não tem aulas nesta semana. Abrir outra semana mostra as aulas dessa semana automaticamente.'
+                        : 'Configure primeiro o horário na página de cada turma.'
                 "
                 :icon="BookOpen"
             />
