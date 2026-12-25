@@ -14,6 +14,6 @@ final class StudentListImportStale extends RuntimeException
     /** @param  array<string, mixed>  $preview */
     public function __construct(public readonly array $preview)
     {
-        parent::__construct(__('A situação da unidade curricular mudou desde que viu a pré-visualização. Reveja a lista atualizada e confirme outra vez; nada foi inscrito.'));
+        parent::__construct(__('A informação de alguns estudantes foi alterada desde a pré-visualização. Reveja a lista atualizada antes de confirmar a importação.'));
     }
 }

@@ -53,7 +53,9 @@ const props = withDefaults(
         groups?: Group[];
         sequenceGroups?: SequenceGroup[];
         classGroups?: ClassGroup[];
-        /** Ano encerrado ou arquivado: a razão por que não recebe turmas novas (o servidor recusa-as). */
+        /** Ano encerrado ou arquivado: a razão por que cada bloco não recebe nada novo (o servidor recusa-o). */
+        profilesBlocked?: string | null;
+        sequencesBlocked?: string | null;
         classesBlocked?: string | null;
     }>(),
     {
@@ -61,6 +63,8 @@ const props = withDefaults(
         groups: () => [],
         sequenceGroups: () => [],
         classGroups: () => [],
+        profilesBlocked: null,
+        sequencesBlocked: null,
         classesBlocked: null,
     },
 );
@@ -169,7 +173,15 @@ function submit(): void {
                 <h2 class="text-lg font-semibold">Perfis de avaliação</h2>
 
                 <p
-                    v-if="!hasProfiles"
+                    v-if="profilesBlocked"
+                    class="text-sm text-muted-foreground"
+                    data-test="profiles-blocked"
+                >
+                    {{ profilesBlocked }}
+                </p>
+
+                <p
+                    v-else-if="!hasProfiles"
                     class="text-sm text-muted-foreground"
                     data-test="nothing-to-reuse"
                 >
@@ -239,7 +251,15 @@ function submit(): void {
                 <h2 class="text-lg font-semibold">Sequências de aulas</h2>
 
                 <p
-                    v-if="!hasSequences"
+                    v-if="sequencesBlocked"
+                    class="text-sm text-muted-foreground"
+                    data-test="sequences-blocked"
+                >
+                    {{ sequencesBlocked }}
+                </p>
+
+                <p
+                    v-else-if="!hasSequences"
                     class="text-sm text-muted-foreground"
                     data-test="no-sequences"
                 >

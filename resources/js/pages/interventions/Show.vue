@@ -1956,9 +1956,12 @@ function clearFilters(): void {
 
             <!-- Uma medida do acompanhamento nunca alimenta relatórios (o servidor grava-a sempre fora deles). -->
             <label v-if="!anchor" class="flex min-h-11 items-center gap-2 text-sm">
-                <input v-model="form.available_for_reports" type="checkbox" class="rounded border-border" />
+                <input v-model="form.available_for_reports" type="checkbox" class="rounded border-border" aria-describedby="available-for-reports-help" />
                 Disponível para relatórios
             </label>
+            <p v-if="!anchor" id="available-for-reports-help" class="-mt-1 text-xs text-muted-foreground">
+                Desligada, a medida não sai nos relatórios nem na ficha impressa do aluno. Continua visível para si no ecrã e nos documentos de trabalho da avaliação.
+            </p>
 
                 </div>
             </div>

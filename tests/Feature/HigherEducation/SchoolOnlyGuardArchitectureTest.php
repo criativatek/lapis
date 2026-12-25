@@ -47,6 +47,9 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
         'Actions/Organizations/RemoveOrganizationMember.php' => [
             "SchoolClass::query()->whereHas('teachers', fn (\$query) => \$query->whereKey(\$target->getKey()))->get()->each(fn (SchoolClass \$class) => \$class->teachers()->detach(\$target))" => 'idem: remover um membro afeta as turmas de todos os regimes.',
         ],
+        'Services/HigherEducation/StudentList/StudentListImport.php' => [
+            '$classIds = $this->institutionUnits($class)->writtenBy($teacher)' => 'só as UC do superior em que o docente escreve: `institutionUnits()` só traz anos `forHigherEducation()` da mesma instituição.',
+        ],
         'Services/Lessons/ShiftLessonPlanning.php' => [
             '$class = SchoolClass::query()->findOrFail($closed->class_id)' => 'a turma deriva de uma aula já fechada (registo existente, não de um id do pedido).',
         ],
@@ -65,7 +68,7 @@ class SchoolOnlyGuardArchitectureTest extends TestCase
             "\$taught = \$classIds === [] ? [] : SchoolClass::query()->taughtBy(\$viewer)->whereIn('id', \$classIds)" => 'os ids vêm de inscrições já separadas por regime (as UC vão para `hidden` por desenho, A3); só marca quais as turmas lecionadas.',
         ],
         'Services/HigherEducation/StudentList/StudentListImport.php' => [
-            "\$classIds = SchoolClass::query()->taughtBy(\$teacher)->whereIn('academic_year_id', \$yearIds)" => 'procura de propósito as UC do docente: os anos vêm de `forHigherEducation()` da mesma instituição (#385, E3).',
+            '$observed = $this->studentsOf($this->institutionUnits($class)->taughtBy($teacher)' => 'procura de propósito as UC do superior que o docente observa: `institutionUnits()` só traz anos `forHigherEducation()` da mesma instituição; serve para nunca associar nem nomear essas fichas.',
         ],
     ];
 

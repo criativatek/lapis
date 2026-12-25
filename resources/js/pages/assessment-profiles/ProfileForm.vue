@@ -66,8 +66,10 @@ const props = withDefaults(
         /** O ano letivo e a disciplina com que um perfil NOVO abre (contexto, ou a única opção); ignorados quando há `initial`. */
         defaultAcademicYearId?: number | null;
         defaultSubjectId?: number | null;
+        /** De onde veio a disciplina pré-preenchida; some quando o professor a muda. */
+        subjectHint?: string | null;
     }>(),
-    { canManage: true, defaultScaleId: null, defaultAcademicYearId: null, defaultSubjectId: null },
+    { canManage: true, defaultScaleId: null, defaultAcademicYearId: null, defaultSubjectId: null, subjectHint: null },
 );
 
 const form = useForm<ProfileData>(
@@ -512,6 +514,13 @@ function submit(): void {
                         {{ subject.label }}
                     </option>
                 </select>
+                <p
+                    v-if="subjectHint && form.subject_id === defaultSubjectId"
+                    data-test="subject-hint"
+                    class="text-sm text-muted-foreground"
+                >
+                    {{ subjectHint }}
+                </p>
                 <InputError :message="form.errors.subject_id" />
             </div>
             <div class="grid gap-2">
