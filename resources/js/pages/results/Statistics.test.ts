@@ -483,3 +483,40 @@ describe('Estatística: «Faltou» no mapa, no eixo e no aluno, pela leitura em 
         expect(cells[1]).toBe(forty);
     });
 });
+
+// D-6 (DEC-RESP-20261225-L): o N de quem faltou, à parte do resultado, com as contas do servidor.
+describe('Estatística: quantos faltaram', () => {
+    const withSummary = (extra: Record<string, number>) => {
+        const stats = statistics(true);
+
+        return { statistics: { ...stats, summary: { ...stats.summary, ...extra } } };
+    };
+
+    it('diz quantos faltaram e contam com 0 %, sem mudar nenhum número', () => {
+        const page = mountPage(withSummary({ absent_counted_count: 2 }));
+
+        expect(page.get('[data-testid="absence-counted"]').text()).toContain('Faltaram (contam com 0 % na média)');
+        expect(page.get('[data-testid="absence-counted"]').text()).toContain('2');
+        expect(page.text()).toContain('Toda a turma tem elementos avaliados');
+    });
+
+    it('não conta como «ainda sem elemento avaliado» quem faltou sem as faltas contarem', () => {
+        const page = mountPage(withSummary({ students_with_result: 1, students_without_result: 1, absent_without_result_count: 1 }));
+
+        expect(page.get('[data-testid="absence-without-result"]').text()).toContain('Faltaram, sem resultado');
+        expect(page.text()).toContain('1 sem resultado por terem faltado');
+        expect(page.text()).not.toContain('ainda sem qualquer elemento avaliado');
+    });
+
+    it('separa quem faltou de quem ainda não foi avaliado', () => {
+        const page = mountPage(withSummary({ students_total: 3, students_with_result: 1, students_without_result: 2, absent_without_result_count: 1 }));
+
+        expect(page.text()).toContain('1 ainda sem qualquer elemento avaliado');
+    });
+
+    it('sem faltas, nenhuma linha nova', () => {
+        const page = mountPage();
+
+        expect(page.find('[data-testid^="absence-"]').exists()).toBe(false);
+    });
+});

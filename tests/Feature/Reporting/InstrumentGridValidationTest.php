@@ -597,7 +597,7 @@ class InstrumentGridValidationTest extends TestCase
 
         $pdf = $this->pdfText($instrument);
         $this->assertStringContainsString('Não há alunos abrangidos por este elemento de avaliação.', $pdf);
-        $this->assertStringContainsString('3 alunos não abrangidos', $pdf);
+        $this->assertStringContainsString('3 alunos não constam: este elemento de avaliação não lhes é aplicável — entrou depois.', $pdf);
         $this->assertStringNotContainsString('Aluno 1', $pdf);
     }
 

@@ -58,9 +58,19 @@ const OCCURRENCES: Record<string, { effect: string }> = {
 
 // Partial coverage is a statement about a value that exists. Without a value
 // there is nothing for the coverage to be partial OF.
-const heading = computed<string>(() =>
-    props.hasValue ? 'Cobertura parcial' : 'Sem elementos avaliados',
-);
+// Without a value, the heading says WHY when the server knows it (13.6): «não aplicável» and «por
+// avaliar» are different facts and must not share the same words.
+const heading = computed<string>(() => {
+    if (props.hasValue) {
+        return 'Cobertura parcial';
+    }
+
+    if (props.coverage.unassessed === 'not_applicable') {
+        return 'Não aplicável';
+    }
+
+    return props.coverage.unassessed === 'pending' ? 'Por avaliar' : 'Sem elementos avaliados';
+});
 
 type Entry = { heading: string | null; detail: string };
 
@@ -89,9 +99,13 @@ const entries = computed<Entry[]>(() => {
         lines.push({
             heading: null,
             detail:
-                props.scope === 'overall'
-                    ? 'Ainda não existem elementos avaliados neste período.'
-                    : 'Ainda não existem elementos avaliados neste domínio.',
+                props.coverage.unassessed === 'not_applicable'
+                    ? props.scope === 'overall'
+                        ? 'Os elementos deste período não se aplicam a este aluno: não é um resultado em falta.'
+                        : 'Os elementos deste domínio não se aplicam a este aluno: não é um resultado em falta.'
+                    : props.scope === 'overall'
+                      ? 'Ainda não existem elementos avaliados neste período.'
+                      : 'Ainda não existem elementos avaliados neste domínio.',
         });
     }
 

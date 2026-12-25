@@ -31,7 +31,7 @@ class CoverageExplanation
 {
     /**
      * @param  list<array{enrollment: Enrollment, outcome: CalculationOutcome}>  $results
-     * @return array<int, array{overall: array{absences: list<array{instrument: string, applied_on: string, reason: string, item_count: int}>, no_elements: bool, excluded_domain_ids: list<int>}, domains: array<int, array{absences: list<array{instrument: string, applied_on: string, reason: string, item_count: int}>, no_elements: bool, excluded_domain_ids: list<int>}>}>
+     * @return array<int, array{overall: array{absences: list<array{instrument: string, applied_on: string, reason: string, item_count: int}>, no_elements: bool, excluded_domain_ids: list<int>, unassessed?: 'pending'|'not_applicable'}, domains: array<int, array{absences: list<array{instrument: string, applied_on: string, reason: string, item_count: int}>, no_elements: bool, excluded_domain_ids: list<int>, unassessed?: 'pending'|'not_applicable'}>}>
      */
     public function forResults(array $results): array
     {
@@ -47,25 +47,27 @@ class CoverageExplanation
             foreach ($outcome->domains as $domain) {
                 $exclusions = $this->raisingExclusionsFor($outcome, $domain->domainId);
 
+                $noElements = $domain->coverageWarning && $domain->contributingCount === 0;
                 $domainNotes[$domain->domainId] = [
                     'absences' => $this->groupByInstrument($exclusions, $instruments),
                     // A domain flagged with nothing contributing is the other cause:
                     // no evidence yet, rather than evidence lost to an absence.
-                    'no_elements' => $domain->coverageWarning && $domain->contributingCount === 0,
+                    'no_elements' => $noElements,
                     'excluded_domain_ids' => [],
-                ];
+                ] + ($noElements ? $this->unassessed($outcome, $domain->domainId) : []);
 
                 foreach ($exclusions as $exclusion) {
                     $everyExclusion[] = $exclusion;
                 }
             }
 
+            $overallEmpty = $outcome->coverageWarning && $outcome->contributingCount === 0;
             $notes[(int) $row['enrollment']->getKey()] = [
                 'overall' => [
                     'absences' => $this->groupByInstrument($everyExclusion, $instruments),
-                    'no_elements' => $outcome->coverageWarning && $outcome->contributingCount === 0,
+                    'no_elements' => $overallEmpty,
                     'excluded_domain_ids' => $this->excludedDomainIds($outcome),
-                ],
+                ] + ($overallEmpty ? $this->unassessed($outcome, null) : []),
                 'domains' => $domainNotes,
             ];
         }
@@ -209,6 +211,42 @@ class CoverageExplanation
         }
 
         return array_values($grouped);
+    }
+
+    /**
+     * A8 (13.6): PORQUE é que não há elementos avaliados, quando se sabe — para o ⚠ não dizer o mesmo
+     * de «não aplicável» e de «por avaliar». Lido das exclusões que o motor já registou, sem refazer
+     * nenhuma regra: `pending` quando alguma questão está por avaliar ou em revisão; `not_applicable`
+     * quando todas as exclusões são «não aplicável» (pelas datas ou marcado pelo professor). Fora
+     * disso (dispensas, anulações, misturas), nada — e a chave não existe.
+     *
+     * @return array{unassessed?: 'pending'|'not_applicable'}
+     */
+    protected function unassessed(CalculationOutcome $outcome, ?int $domainId): array
+    {
+        $reasons = [];
+
+        foreach ($outcome->explanation['domains'] ?? [] as $explanation) {
+            if ($domainId !== null && ($explanation['domain_id'] ?? null) !== $domainId) {
+                continue;
+            }
+
+            foreach ($explanation['excluded'] ?? [] as $exclusion) {
+                $reasons[(string) ($exclusion['reason'] ?? '')] = true;
+            }
+        }
+
+        if ($reasons === []) {
+            return [];
+        }
+
+        if (isset($reasons['pending']) || isset($reasons['under_review'])) {
+            return ['unassessed' => 'pending'];
+        }
+
+        return array_diff(array_keys($reasons), ['not_applicable_to_enrollment', 'not_applicable']) === []
+            ? ['unassessed' => 'not_applicable']
+            : [];
     }
 
     /**

@@ -165,7 +165,7 @@ class AssessmentShowTest extends TestCase
             $score($corrected, $itemOne, 'assessed', 8);
             $score($corrected, $itemTwo, 'assessed', 9);
 
-            // One item graded, the other left untouched — Por corrigir.
+            // One item graded, the other left untouched — Por avaliar.
             $score($partial, $itemOne, 'assessed', 7);
 
             // One item still under review — Em revisão, even though the other is assessed.
@@ -193,7 +193,7 @@ class AssessmentShowTest extends TestCase
                     ->where('students.0.state_key', 'assessed')
                     ->where('students.0.state_label', 'Corrigida')
                     ->where('students.1.state_key', 'pending')
-                    ->where('students.1.state_label', 'Por corrigir')
+                    ->where('students.1.state_label', 'Por avaliar')
                     ->where('students.2.state_key', 'under_review')
                     ->where('students.2.state_label', 'Em revisão')
                     ->where('students.3.state_key', 'absent')
@@ -279,7 +279,7 @@ class AssessmentShowTest extends TestCase
                     ->where('summary.completed', 0)
                     ->where('summary.pending', 1)
                     ->where('students.0.state_key', 'pending')
-                    ->where('students.0.state_label', 'Por corrigir'));
+                    ->where('students.0.state_label', 'Por avaliar'));
         });
     }
 

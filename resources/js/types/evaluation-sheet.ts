@@ -96,7 +96,12 @@ export type EvaluationSheetStudentDomain = {
 };
 
 /** Um motivo cru pelo qual itens de um instrumento ficaram fora do cálculo do domínio. */
-export type EvaluationSheetDomainElementReason = { reason: string; item_count: number };
+export type EvaluationSheetDomainElementReason = {
+    reason: string;
+    item_count: number;
+    /** Com `not_applicable_to_enrollment`: porque não se aplicava (NotApplicableReason). Pautas guardadas antes não o têm. */
+    not_applicable_reason?: string;
+};
 
 /**
  * Um instrumento considerado no cálculo de um domínio, com a sua classificação.
@@ -188,6 +193,8 @@ export type EvaluationSheetStudent = {
     overall: EvaluationSheetOverall;
     domains: EvaluationSheetStudentDomain[];
     classification: EvaluationSheetClassification;
+    /** M1: não há com que propor (nem média, nem avaliação contínua). Só quando é verdade; ausente nas pautas guardadas. */
+    no_proposal_basis?: true;
     coverage: Coverage;
     /**
      * O juízo GLOBAL do aluno sobre si próprio — a resposta à pergunta global e
@@ -260,6 +267,8 @@ export type EvaluationSheetReadinessPending = {
     state: EvaluationSheetReadinessState;
     label: string;
     action: EvaluationSheetReadinessAction;
+    /** «view»: a ligação diz «Ver» (não há nada a resolver: faltou, ou não se aplica); por omissão, «Resolver». */
+    verb?: 'view';
 };
 
 export type EvaluationSheetReadinessStudent = {
@@ -321,7 +330,7 @@ export type EvaluationSheetPeriod = {
 };
 
 /**
- * What the «Guardar esta pauta» form opens with. Both fields are editable —
+ * What the «Consolidar este momento» (antes «Guardar esta pauta») form opens with. Both fields are editable —
  * the title is only a suggestion built from the period's own configuration,
  * and `starts_on`/`ends_on` are the boundaries the server will enforce anyway,
  * shown so the teacher is not refused after the fact.
@@ -450,6 +459,8 @@ export type InovarExportCell = {
     partial: boolean;
     /** Se aquela menção é a decisão do professor sobre o domínio (§31). */
     decided: boolean;
+    /** D-6: faltou a tudo neste domínio (só quando é verdade). Não muda o que se escreve. */
+    full_absence?: FullAbsenceState;
 };
 
 /**

@@ -7,8 +7,10 @@ import StudentAvatar from '@/components/StudentAvatar.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { percentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
+import { exactPercentFor, qualitativeLabelFor } from '@/lib/instrumentQualitativeRating';
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
+import { notApplicableLabel } from '@/lib/notApplicable';
+import { truncatePercent } from '@/lib/results';
 import { formatDate } from '@/lib/usageFormat';
 
 type InstrumentHeader = {
@@ -38,9 +40,20 @@ type StudentRow = {
     action_label: string;
     /** Os pontos que contam e o denominador efetivo, segundo o servidor; null sem registos. */
     points?: PointsFigure | null;
+    /** Saiu da turma (linha fechada) com classificações lançadas: continuam a contar, e diz-se o que falta. */
+    locked_note?: string;
 };
 
-type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
+/** `not_applicable_reason`: porque não se aplica (NotApplicableReason) — entrou depois, já tinha saído, não frequentava. */
+type NonApplicableRow = {
+    enrollment_id: number;
+    name: string;
+    photo_url: string | null;
+    class_number: number | null;
+    not_applicable_reason?: string | null;
+    /** Saiu da turma e a linha não aceita classificações neste elemento (o mesmo selo da grelha). */
+    locked_label?: string | null;
+};
 
 type ScaleBand = { label: string; band_min: string; band_max: string };
 
@@ -66,14 +79,17 @@ function resultLabelFor(student: StudentRow): string {
         return '—';
     }
 
-    const percent = percentFor(student.points);
+    // A1/N4: a percentagem CORTADA a partir do valor exato — a regra da grelha, da Pauta e de Resultados —, e
+    // a menção lida desse mesmo valor exato, como a grelha a lê (mentionFor), nunca do número já cortado.
+    const exact = exactPercentFor(student.points);
 
-    if (percent === null) {
+    if (exact === null) {
         return absent ? 'Faltou' : '—';
     }
 
-    const qualitative = qualitativeLabelFor(percent, props.scaleBands);
-    const result = qualitative ? `${percent}% · ${qualitative}` : `${percent}%`;
+    const percent = `${truncatePercent(exact).replace('.', ',')}%`;
+    const qualitative = qualitativeLabelFor(exact, props.scaleBands);
+    const result = qualitative ? `${percent} · ${qualitative}` : percent;
 
     return absent ? `Faltou · ${result}` : result;
 }
@@ -156,7 +172,7 @@ const stateBadgeClass: Record<string, string> = {
                 <p class="text-xl font-semibold tabular-nums">{{ summary.completed }}</p>
             </div>
             <div class="rounded-lg border border-border p-3">
-                <p class="text-xs text-muted-foreground">Por corrigir</p>
+                <p class="text-xs text-muted-foreground">Por avaliar</p>
                 <p class="text-xl font-semibold tabular-nums">{{ summary.pending }}</p>
             </div>
             <div class="rounded-lg border border-border p-3">
@@ -213,6 +229,8 @@ const stateBadgeClass: Record<string, string> = {
                             <Badge :class="stateBadgeClass[student.state_key] ?? 'bg-muted text-muted-foreground'">
                                 {{ student.state_label }}<span v-if="student.state_detail"> ({{ student.state_detail }})</span>
                             </Badge>
+                            <!-- M2: saiu sem data de saída mas tem classificações — continuam a contar, e diz-se o que falta. -->
+                            <p v-if="student.locked_note" class="mt-1 max-w-xs text-xs text-muted-foreground" data-testid="locked-note">{{ student.locked_note }}</p>
                         </td>
                         <td
                             class="px-4 py-3 text-muted-foreground tabular-nums"
@@ -229,13 +247,13 @@ const stateBadgeClass: Record<string, string> = {
         </TableShell>
 
         <div v-if="nonApplicableStudents.length" class="space-y-2">
-            <p class="text-xs text-muted-foreground">Não abrangidos por esta avaliação — não entram no progresso nem contam como falta</p>
+            <p class="text-xs text-muted-foreground">Fora desta correção — não entram no progresso nem contam como falta</p>
             <ul class="divide-y divide-dashed divide-border rounded-lg border border-dashed border-border text-sm text-muted-foreground">
                 <li v-for="student in nonApplicableStudents" :key="student.enrollment_id" class="flex items-center gap-2 px-4 py-2">
                     <span>{{ student.class_number ?? '—' }}</span>
                     <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable size="xs" />
                     <span>{{ student.name }}</span>
-                    <span class="ml-auto text-xs">Não abrangido</span>
+                    <span class="ml-auto text-xs" data-testid="not-applicable-reason">{{ student.locked_label ?? notApplicableLabel(student.not_applicable_reason) }}</span>
                 </li>
             </ul>
         </div>

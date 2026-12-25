@@ -117,7 +117,7 @@ class BuildStudentStrengths
             return null;
         }
 
-        $value = Phrase::percentage($highest['value'] ?? null);
+        $value = Phrase::resultPercentage($highest['value'] ?? null);
 
         if ($value === null) {
             return null;

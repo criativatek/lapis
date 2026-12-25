@@ -77,8 +77,14 @@ class CoverageTerminologyTest extends TestCase
         // result for the coverage to be partial of.
         $this->assertStringContainsString('Sem elementos avaliados', $component);
         $this->assertStringContainsString('Ainda não existem elementos avaliados neste domínio.', $component);
+        // 13.6 (A8): sem valor, o título diz o motivo quando o servidor o sabe («Não aplicável», «Por
+        // avaliar»); sem motivo conhecido, continua «Sem elementos avaliados». Com valor, sempre parcial.
         $this->assertMatchesRegularExpression(
-            "/hasValue\s*\?\s*'Cobertura parcial'\s*:\s*'Sem elementos avaliados'/u",
+            "/if \(props\.hasValue\)\s*\{\s*return 'Cobertura parcial';/u",
+            $component,
+        );
+        $this->assertMatchesRegularExpression(
+            "/unassessed === 'pending' \? 'Por avaliar' : 'Sem elementos avaliados'/u",
             $component,
         );
     }

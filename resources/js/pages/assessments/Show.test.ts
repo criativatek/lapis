@@ -26,7 +26,7 @@ type StudentRow = {
     points?: { counted: number | null; possible: number; absent?: boolean } | null;
 };
 
-type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
+type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null; not_applicable_reason?: string | null };
 
 function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApplicableStudents: NonApplicableRow[] = [], canEdit?: boolean) {
     const wrapper = mount(Show, {
@@ -77,7 +77,7 @@ describe('assessments/Show — ações do cabeçalho', () => {
                 photo_url: null,
                 class_number: 1,
                 state_key: 'pending',
-                state_label: 'Por corrigir',
+                state_label: 'Por avaliar',
                 state_detail: null,
                 action_label: 'Corrigir',
             },
@@ -142,11 +142,18 @@ describe('assessments/Show — percentage by points', () => {
     const cell = (points: { counted: number | null; possible: number } | null) => mountPage('in_correction', [assessed(points)]).findAll('tbody td')[2];
 
     it.each([
-        ['absence counted as zero with a bonus', { counted: 13, possible: 20 }, '65%'],
-        ['absence counted as zero without a bonus', { counted: 8, possible: 20 }, '40%'],
-        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80% 8 de 10 pts avaliados (cotação 20)'],
+        ['absence counted as zero with a bonus', { counted: 13, possible: 20 }, '65,0%'],
+        ['absence counted as zero without a bonus', { counted: 8, possible: 20 }, '40,0%'],
+        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80,0% 8 de 10 pts avaliados (cotação 20)'],
     ])('divides the server figures: %s', (_, points, expected) => {
         expect(cell(points).text()).toBe(expected);
+    });
+
+    // A1/N4: cortada, como a grelha e a Pauta (14,47/20 = 72,35 % lê-se 72,3 %, nunca 72,4 %), e a menção
+    // sai do valor exato, como na grelha.
+    it('cuts the percentage like the grid and reads the mention from the exact value', () => {
+        expect(cell({ counted: 14.47, possible: 20 }).text()).toBe('72,3%');
+        expect(cell({ counted: 9.99, possible: 20 }).text()).toBe('49,9%');
     });
 
     it('shows «—» with the reason when there is no denominator', () => {
@@ -172,7 +179,7 @@ describe('assessments/Show — full absence', () => {
     const cell = (points: Parameters<typeof row>[0], stateKey?: string) => mountPage('in_correction', [row(points, stateKey)]).findAll('tbody td')[2];
 
     it('says «Faltou · 0%» when absences count as zero', () => {
-        expect(cell({ counted: 0, possible: 20, absent: true }).text()).toBe('Faltou · 0%');
+        expect(cell({ counted: 0, possible: 20, absent: true }).text()).toBe('Faltou · 0,0%');
     });
 
     it('says «Faltou», without a percentage, when they do not count', () => {
@@ -189,10 +196,16 @@ describe('assessments/Show — full absence', () => {
 });
 
 describe('assessments/Show — students the element does not cover', () => {
-    it('says «Não abrangido», never the cell state «Não aplicável»', () => {
-        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2 }]);
+    // 13.6 (DEC-RESP-20261225-L): «Não aplicável» com o motivo — o que o distingue do estado que o
+    // professor marca numa célula é o motivo, não outra palavra.
+    it.each([
+        ['late_entry', 'Não aplicável — entrou depois'],
+        ['left', 'Não aplicável — já tinha saído'],
+        ['not_attending', 'Não aplicável — não frequentava a disciplina'],
+    ])('says «Não aplicável» with the reason (%s)', (reason, label) => {
+        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2, not_applicable_reason: reason }]);
 
-        expect(wrapper.text()).toContain('Não abrangido');
-        expect(wrapper.text()).not.toContain('Não aplicável');
+        expect(wrapper.get('[data-testid="not-applicable-reason"]').text()).toBe(label);
+        expect(wrapper.text()).not.toContain('Não abrangido');
     });
 });

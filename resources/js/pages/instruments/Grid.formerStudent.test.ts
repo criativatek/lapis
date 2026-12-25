@@ -66,7 +66,10 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
         const inputs = wrapper.findAll<HTMLInputElement>('input[data-cell]');
 
         expect(wrapper.findAll('[data-testid="no-longer-attending"]')).toHaveLength(1);
-        expect(wrapper.get('[data-testid="no-longer-attending"]').text()).toBe('Já não frequenta');
+        // A9: «Saiu da turma» (não se confunde com «não frequentava a disciplina»), e o selo também na impressão.
+        expect(wrapper.get('[data-testid="no-longer-attending"]').text()).toBe('Saiu da turma');
+        expect(wrapper.get('[data-testid="no-longer-attending-print"]').text()).toBe('Saiu da turma');
+        expect(wrapper.get('[data-testid="no-longer-attending-print"]').classes()).toContain('print:inline');
         expect(wrapper.get('[data-testid="no-longer-attending"]').attributes('title')).toContain('Sem data de saída registada');
 
         const [active, former] = inputs;

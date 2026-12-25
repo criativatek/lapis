@@ -3,6 +3,7 @@
 namespace App\Services\Reporting\Narrative;
 
 use App\Domain\Assessment\Bc;
+use App\Support\Assessment\PercentageDisplay;
 
 /**
  * The deterministic sentence layer (§42).
@@ -203,6 +204,18 @@ class Phrase
         }
 
         return str_replace('.', ',', $text);
+    }
+
+    /**
+     * «66,4%» for a RESULT, CUT and never rounded — the rule of PercentageDisplay, the same the cards and
+     * tables beside a sentence use. Phrase::percentage rounds (half up), and the same average read 70,7%
+     * in a sentence beside 70,6% in the table (validação B, N5). Trailing zeros are dropped as in number().
+     */
+    public static function resultPercentage(int|float|string|null $value): ?string
+    {
+        $cut = PercentageDisplay::truncate($value);
+
+        return $cut === null ? null : self::number($cut).'%';
     }
 
     /** «66,4%», or null when there is no figure. */

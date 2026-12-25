@@ -79,7 +79,7 @@ class CaptureEvaluationSheet
     /**
      * ONE PLACE TAKES THE PHOTOGRAPH, whatever the occasion.
      *
-     * Pressing «Guardar esta pauta» and exporting a grid to INOVAR are the same
+     * Pressing «Consolidar este momento» (antes «Guardar esta pauta») and exporting a grid to INOVAR are the same
      * act seen twice: both freeze what was on screen at a moment, and both have
      * to go on saying it afterwards. So the export does not build a second
      * payload — it calls this, and adds three things:

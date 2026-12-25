@@ -6,6 +6,7 @@ use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationEngine;
 use App\Domain\Assessment\CalculationOutcome;
 use App\Domain\Assessment\DomainOutcome;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Models\AcademicPeriod;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
@@ -455,7 +456,7 @@ class AccumulatedBreakdown
                 $excluded[] = $this->elementRow($instrument, $unitLabels) + [
                     'item_code' => (string) $item['item'],
                     'reason' => (string) $item['reason'],
-                    'reason_label' => $this->exclusionLabel((string) $item['reason']),
+                    'reason_label' => $this->exclusionLabel((string) $item['reason'], $enrollment, $instrument),
                     'raises_coverage_warning' => (bool) $item['raises_coverage_warning'],
                 ];
             }
@@ -600,12 +601,18 @@ class AccumulatedBreakdown
     /**
      * Porque é que um elemento não entrou. Os motivos são estados canónicos,
      * mais o único que não é um estado: o elemento não se aplicava a esta
-     * matrícula (§11.4).
+     * matrícula (§11.4) — dito com o motivo (13.6): entrou depois, já tinha
+     * saído, não frequentava a disciplina. Nunca «fora do período de
+     * matrícula» a quem estava matriculado e só não frequentava.
      */
-    protected function exclusionLabel(string $reason): string
+    protected function exclusionLabel(string $reason, Enrollment $enrollment, Instrument $instrument): string
     {
         if ($reason === 'not_applicable_to_enrollment') {
-            return 'Fora do período de matrícula do aluno';
+            return NotApplicableReason::ofExcludedByDates($enrollment->enrolled_on, $enrollment->left_on, $instrument->applied_on)->label();
+        }
+
+        if ($reason === ResultState::NotApplicable->value) {
+            return NotApplicableReason::Teacher->label();
         }
 
         return $this->stateLabel($reason);

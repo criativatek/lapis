@@ -341,6 +341,8 @@ class InovarExportPreviewBuilder
                     // No mention is no mark. The cell is left exactly as the
                     // grid had it — never an F, never a zero (§10).
                     'writable' => $code !== null,
+                    // D-6: «Faltou» ao lado da menção (ou da célula por preencher). Não muda o que se escreve.
+                    'full_absence' => isset($cell['full_absence']) ? (string) $cell['full_absence'] : null,
                 ];
             }
         }

@@ -50,7 +50,11 @@ interface InovarExportSource
      *     decided_by_teacher?: bool,
      *     decision_kind?: string|null,
      *     units?: list<int>,
+     *     full_absence?: string,
      * }>>
+     *
+     * `full_absence` (D-6): só quando o aluno faltou a tudo no domínio na leitura que a fonte dá. Não
+     * muda o que se escreve — muda só o que a pré-visualização diz ao lado da menção (ou da célula vazia).
      */
     public function cells(): array;
 

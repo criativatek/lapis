@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Advanced;
 
 use App\Services\Assessment\BuildResultsProgression;
+use App\Services\Assessment\FullAbsence;
 use App\Support\Entitlements\Entitlements;
 
 /**
@@ -301,6 +302,9 @@ class BuildAssessmentComparison
             $byDomain[$domain['ulid']] = [
                 'from' => $domainBefore['value'] ?? null,
                 'to' => $domainAfter['value'] ?? null,
+                // D-6: «Faltou» ao lado do valor do domínio, só quando é verdade.
+                ...FullAbsence::key($domainBefore['full_absence'] ?? null, 'from_full_absence'),
+                ...FullAbsence::key($domainAfter['full_absence'] ?? null, 'to_full_absence'),
                 'movement' => $this->movementOf($domainBefore['value'] ?? null, $domainAfter['value'] ?? null, $movement),
                 ...($withDomainLevels ? [
                     'from_band' => $domainBefore['band'] ?? null,

@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import { formatPoints, pct } from '@/lib/chartTheme';
 import { decidedValueText } from '@/lib/decidedValue';
+import { notApplicableLabel } from '@/lib/notApplicable';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
 import { printText } from '@/lib/selfAssessmentReading';
@@ -66,6 +67,8 @@ type Moment = {
     reading: 'accumulated' | 'period';
     coverage: Coverage;
     before_enrolment: boolean;
+    /** Com `before_enrolment`: ainda não tinha entrado (`late_entry`) ou já tinha saído (`left`). */
+    not_enrolled_reason?: 'late_entry' | 'left';
 };
 
 type DomainRow = {
@@ -115,6 +118,10 @@ type FactualNote = { key: string; sentence: string };
 
 type RecentInstrument = {
     full_absence?: FullAbsenceState;
+    /** Sem resultado porque não se aplicava (NotApplicableReason). */
+    not_applicable_reason?: string;
+    /** Sem resultado porque está por avaliar. */
+    pending?: boolean;
     ulid: string;
     title: string;
     type: string | null;
@@ -419,7 +426,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                             <td>{{ moment.label }}</td>
                             <td>{{ moment.kind === 'interim' ? 'Avaliação intercalar' : 'Fim do período' }}</td>
                             <td>{{ withFullAbsence(moment.full_absence, moment.value === null ? '—' : pct(moment.value)) }}</td>
-                            <td>{{ moment.before_enrolment ? 'Anterior à matrícula' : COVERAGE_LABEL[moment.coverage] }}</td>
+                            <td>{{ moment.before_enrolment ? (moment.not_enrolled_reason === 'left' ? 'Posterior à saída da turma' : 'Anterior à matrícula') : COVERAGE_LABEL[moment.coverage] }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -462,7 +469,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                                     {{ withFullAbsence(instrument.full_absence, pct(instrument.result)) }}
                                     <span v-if="instrument.scale_label" class="doc-sub"> · {{ instrument.scale_label }}</span>
                                 </template>
-                                <template v-else>{{ instrument.full_absence ? 'Faltou' : 'Sem resultado individual' }}</template>
+                                <template v-else>{{ instrument.full_absence ? 'Faltou' : instrument.not_applicable_reason ? notApplicableLabel(instrument.not_applicable_reason) : instrument.pending ? 'Por avaliar' : 'Sem resultado individual' }}</template>
                             </td>
                             <td>
                                 <template v-if="instrument.evolution">

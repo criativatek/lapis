@@ -65,6 +65,8 @@ type Row = {
     photo_url: string | null;
     class_number: number | null;
     weighted_average: string | null;
+    /** M1: há com que propor — a média deste período ou a avaliação contínua de onde a proposta nasce. */
+    has_proposal_basis?: boolean;
     /** Faltou a tudo (D-6), no âmbito lido: só existe quando é verdade. */
     full_absence?: FullAbsenceState;
     self_assessment: SelfAssessment;
@@ -480,7 +482,20 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                         class="rounded-full px-2 py-0.5 text-xs"
                                         :class="statusToneClasses(row.classification.status)"
                                     >{{ row.classification.status_label }}</span>
-                                    <span v-else class="text-xs text-muted-foreground">Sem proposta</span>
+                                    <!-- N3: sem linha de classificação, a proposta está por gerar — não «não há proposta». M1: sem
+                                         média não há nada para propor, e diz-se isso, não «por gerar». -->
+                                    <span
+                                        v-else-if="row.has_proposal_basis === false || (row.has_proposal_basis === undefined && row.weighted_average === null)"
+                                        class="text-xs text-muted-foreground"
+                                        data-testid="no-result-to-propose"
+                                        title="Ainda não há média: o Lapispro não tem resultado a partir do qual propor uma classificação."
+                                    >Sem resultado para propor</span>
+                                    <span
+                                        v-else
+                                        class="text-xs text-muted-foreground"
+                                        data-testid="proposal-to-generate"
+                                        title="Use «Gerar / atualizar propostas» para o Lapispro propor uma classificação a partir da média."
+                                    >Proposta por gerar</span>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums">
                                     <span :class="{ 'text-muted-foreground': row.weighted_average === null }">{{ withFullAbsence(row.full_absence, pct(row.weighted_average)) }}</span>

@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Audit\AuditLog;
 use App\Services\Export\DecidedLevelValues;
@@ -493,6 +494,8 @@ class EvaluationSheetInovarExportController extends Controller
                 'writable' => $value['writable'],
                 'partial' => $value['coverage_warning'],
                 'decided' => $value['decided_by_teacher'],
+                // D-6: «Faltou» ao lado da menção ou da célula por preencher (só quando é verdade).
+                ...FullAbsence::key($value['full_absence'] ?? null),
             ];
         }
 

@@ -173,6 +173,16 @@ type Statistics = {
         class_average: string | null; accumulated_average: string | null;
         primary_average: string | null; supplementary_average: string | null;
         partial_coverage_count: number;
+        /**
+         * Quantos faltaram a tudo, POR LEITURA (BuildClassStatistics::absenceCounts). Só vêm quando há
+         * alguém; as médias e a distribuição não mudam com eles.
+         */
+        absent_counted_count?: number;
+        absent_without_result_count?: number;
+        absent_period_only_counted_count?: number;
+        absent_period_only_without_count?: number;
+        /** Quantos dos `students_without_result` já estão numa das linhas de falta acima. */
+        absent_period_without_result_count?: number;
         most_common_band: (NonNullable<Band> & { count: number }) | null;
         success: SuccessFigures;
     };
@@ -479,6 +489,41 @@ const StatChart = defineAsyncComponent(() => import('@/components/charts/StatCha
 const CARD = `${card('plain')} p-5`;
 
 const stats = computed(() => props.statistics);
+
+/**
+ * D-6 (DEC-RESP-20261225-L): «Faltou» com o número de alunos nessa situação. Uma linha por leitura, só
+ * quando há alguém; os números vêm prontos do servidor e nenhuma média muda por eles.
+ */
+const absenceLines = computed(() => {
+    const summary = stats.value.summary;
+    const lines = [
+        { key: 'counted', label: 'Faltaram (contam com 0 % na média)', count: summary.absent_counted_count ?? 0 },
+        { key: 'without-result', label: 'Faltaram, sem resultado', count: summary.absent_without_result_count ?? 0 },
+        { key: 'period-counted', label: 'Faltaram neste período (contam com 0 % no período)', count: summary.absent_period_only_counted_count ?? 0 },
+        { key: 'period-without-result', label: 'Faltaram neste período, sem resultado do período', count: summary.absent_period_only_without_count ?? 0 },
+    ];
+
+    return lines.filter((line) => line.count > 0);
+});
+
+/**
+ * Quem não tem resultado e NÃO faltou: só esses estão «ainda sem qualquer elemento avaliado». Os que
+ * faltaram já estão nas linhas de cima — a mesma conta que o relatório da turma faz.
+ */
+const withoutResultContext = computed(() => {
+    const summary = stats.value.summary;
+
+    if (summary.students_without_result <= 0) {
+        return 'Toda a turma tem elementos avaliados';
+    }
+
+    const absentWithout = summary.absent_period_without_result_count ?? summary.absent_without_result_count ?? 0;
+    const remainder = summary.students_without_result - absentWithout;
+
+    return remainder > 0
+        ? `${remainder} ainda sem qualquer elemento avaliado`
+        : `${summary.students_without_result} sem resultado por terem faltado`;
+});
 const bands = computed(() => props.statistics.scale?.bands ?? []);
 
 /** The colour of each domain, by its OWN id — the same ink everywhere (§8). */
@@ -1890,10 +1935,20 @@ const studentRows = computed(() => {
                     label="Alunos com resultado"
                     :value="`${stats.summary.students_with_result}`"
                     :unit="`/ ${stats.summary.students_total}`"
-                    :context="stats.summary.students_without_result > 0
-                        ? `${stats.summary.students_without_result} ainda sem qualquer elemento avaliado`
-                        : 'Toda a turma tem elementos avaliados'"
+                    :context="withoutResultContext"
                 >
+                    <!-- D-6: quantos faltaram, dito à parte do resultado — com a regra das faltas a
+                         contar como zero entram na média com 0 %; sem ela ficam sem resultado. As mesmas
+                         contas e as mesmas palavras do relatório da turma (Absence::studentsAbsent*). -->
+                    <p
+                        v-for="line in absenceLines"
+                        :key="line.key"
+                        class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"
+                        :data-testid="`absence-${line.key}`"
+                    >
+                        <span class="text-muted-foreground">{{ line.label }}</span>
+                        <span class="ml-auto font-semibold tabular-nums">{{ line.count }}</span>
+                    </p>
                     <p
                         v-if="stats.summary.partial_coverage_count > 0"
                         class="mt-3 flex items-baseline gap-2 border-t border-border/50 pt-2.5 text-xs"

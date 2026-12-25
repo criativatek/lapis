@@ -201,12 +201,15 @@ class BuildStudentYear
         }
 
         $result = array_map(fn (array $point): ?string => $student['cells'][$point['key']]['result']['value'] ?? null, $group);
+        // D-6: em que momentos o aluno faltou a tudo, ao lado de cada valor. Só existe quando há algum.
+        $absences = array_map(fn (array $point): ?string => $student['cells'][$point['key']]['result']['full_absence'] ?? null, $group);
         $left = count($mine) - count($group);
 
         return [
             'enough' => count($group) >= BuildAssessmentTimeline::MINIMUM_FOR_COMPARISON,
             'points' => $points,
             'result' => $result,
+            ...(array_filter($absences) === [] ? [] : ['result_full_absence' => $absences]),
             'domains' => $domains,
             'left_out' => $left,
             'note' => $left > 0

@@ -163,7 +163,7 @@ describe('instruments/Grid — menções indicativas e cores', () => {
         const cells = wrapper.findAll('tbody tr')[0].findAll('[data-testid="subtotal-cell"]').map((td) => flat(td.text()));
 
         expect(cells[0]).toContain('12/16 · 75,0 % · Bom');
-        expect(cells[1]).toContain('16/18 · 88,9 % · Bom');
+        expect(cells[1]).toContain('16/18 · 88,8 % · Bom');
         expect(cells[2]).toContain('12,5/20 · 62,5 % · Suficiente');
         expect(cells[3]).toContain('22/22 · 100,0 % · Muito Bom');
     });

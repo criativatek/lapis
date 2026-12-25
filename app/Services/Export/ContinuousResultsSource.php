@@ -12,6 +12,7 @@ use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\ContinuousAssessment;
 use App\Services\Assessment\CoverageExplanation;
 use App\Services\Assessment\DomainAppreciationDecisions;
+use App\Services\Assessment\FullAbsence;
 use Illuminate\Support\Collection;
 
 /**
@@ -137,6 +138,8 @@ class ContinuousResultsSource implements InovarExportSource
         $formalByPeriodByDomain = [];
         $partial = [];
         $notes = [];
+        /** @var array<int, array<int, array<int, string>>> $absentByUnit D-6: unidade => aluno => domínio => estado */
+        $absentByUnit = [];
 
         foreach ($included as $unit) {
             $unitId = (int) $unit->getKey();
@@ -146,6 +149,10 @@ class ContinuousResultsSource implements InovarExportSource
 
             foreach ($lines as $line) {
                 $enrollmentId = (int) $line['enrollment']->getKey();
+
+                foreach ($line['full_absence']['domains'] as $absentDomainId => $absentState) {
+                    $absentByUnit[$unitId][$enrollmentId][(int) $absentDomainId] = $absentState;
+                }
 
                 foreach ($line['outcome']->domains as $domain) {
                     $formalByPeriodByDomain[$unitId][$domain->domainId][$enrollmentId] = $domain->normalizedValue;
@@ -216,6 +223,9 @@ class ContinuousResultsSource implements InovarExportSource
                 $units = [];
                 $warning = false;
                 $elements = [];
+                // D-6: faltou a tudo no domínio em todas as unidades com resultado ou falta (e em pelo menos uma).
+                $fullAbsence = null;
+                $presentElsewhere = false;
 
                 foreach ($included as $unit) {
                     $unitId = (int) $unit->getKey();
@@ -227,6 +237,13 @@ class ContinuousResultsSource implements InovarExportSource
                     }
 
                     $counted = $this->hasResult($formalByPeriodByDomain, $unitId, (int) $domainId, (int) $enrollmentId);
+                    $unitAbsence = $absentByUnit[$unitId][(int) $enrollmentId][(int) $domainId] ?? null;
+
+                    if ($unitAbsence !== null) {
+                        $fullAbsence = $fullAbsence === FullAbsence::ABSENT ? $fullAbsence : $unitAbsence;
+                    } elseif ($counted) {
+                        $presentElsewhere = true;
+                    }
 
                     if ($counted) {
                         $units[] = $unitId;
@@ -257,7 +274,27 @@ class ContinuousResultsSource implements InovarExportSource
                     'decided_by_teacher' => false,
                     'decision_kind' => null,
                     'units' => $units,
-                ];
+                ] + FullAbsence::key($presentElsewhere ? null : $fullAbsence);
+            }
+        }
+
+        // D-6: quem faltou a tudo e, sem as faltas a contar, não tem leitura nenhuma no domínio — a célula
+        // fica por preencher como sempre (sem banda nem código), mas diz porquê.
+        foreach ($absentByUnit as $byEnrollment) {
+            foreach ($byEnrollment as $enrollmentId => $byDomain) {
+                foreach ($byDomain as $domainId => $state) {
+                    if (! isset($cells[$enrollmentId][$domainId])) {
+                        $cells[$enrollmentId][$domainId] = [
+                            'band_label' => null,
+                            'inovar_code' => null,
+                            'coverage_warning' => false,
+                            'coverage_elements' => [],
+                            'decided_by_teacher' => false,
+                            'decision_kind' => null,
+                            'units' => [],
+                        ] + FullAbsence::key($state);
+                    }
+                }
             }
         }
 
@@ -279,9 +316,9 @@ class ContinuousResultsSource implements InovarExportSource
      * banda calculada. A percentagem, a cobertura e a explicação continuam a ser
      * as da leitura. A decisão final do ano, quando existe, vence a de período.
      *
-     * @param  array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>}>>  $cells
+     * @param  array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>, full_absence?: string}>>  $cells
      * @param  array<int, array<int, DomainAppreciationDecision>>  $decided
-     * @return array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>}>>
+     * @return array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>, full_absence?: string}>>
      */
     protected function withDecisions(array $cells, array $decided): array
     {

@@ -214,6 +214,15 @@ describe('instruments/Grid — anular e refazer', () => {
         expect(redoButton(wrapper).attributes('aria-keyshortcuts')).toContain('Control+Y');
     });
 
+    // N6 (revisão crítica): «Desfazer», nunca «Anular» — a mesma barra tem «Anular elemento de avaliação».
+    it('chama «Desfazer» ao botão de desfazer, para não se confundir com anular o elemento', () => {
+        const wrapper = mountGrid();
+
+        expect(undoButton(wrapper).text()).toBe('Desfazer');
+        expect(undoButton(wrapper).attributes('title')).toBe('Nada para desfazer (Ctrl+Z)');
+        expect(wrapper.find('[aria-label="Desfazer e refazer classificações"]').exists()).toBe(true);
+    });
+
     it('anula e refaz uma classificação pelo botão, deixando a célula por guardar', async () => {
         const wrapper = mountGrid();
 

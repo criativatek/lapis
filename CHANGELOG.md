@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.14] — 2026-12-25
+
+> **Lote: estados com identidade estável em todas as superfícies (13.6) e coerência (#493, #498).** Revisão
+> independente favorável (três rondas). Sem migrações. Nenhuma média, proposta ou valor exportado muda. Integrado
+> na main; não publicado.
+
+### Alterado
+- **«Não aplicável» diz sempre porquê**: entrou depois, já tinha saído, não frequentava a disciplina, ou marcado pelo
+  professor. Aplica-se à grelha, aos Resultados, a «Avaliações», à pauta, ao acumulado, ao Quadro Síntese, ao
+  acompanhamento e ao Excel de resultados. Deixa de partilhar o «—» com «Por avaliar», que passa a ter um só nome
+  onde é o mesmo estado (#493).
+- **«Faltou» completo (D-6)**:
+  - aparece na narrativa do percurso, em «Ao longo do ano» e na pré-visualização do INOVAR;
+  - em «Preparar fecho», em vez de «Sem elementos avaliados»;
+  - a Estatística diz quantos faltaram (#493, #498).
+- **Percentagens iguais em todo o lado.** A grelha, os Resultados, «Avaliações» e o PDF do elemento cortam da mesma
+  forma (72,35 lê-se 72,3). O Excel mantém o valor exato, com uma nota de que arredonda o que mostra. Um valor
+  exatamente no limiar de uma menção já não fica sem menção (#498).
+- **Pauta.**
+  - «Guardar esta pauta» passa a «Consolidar este momento…». A confirmação lista os momentos e diz a consequência.
+  - Sem base, aparece «Sem resultado para propor»; o toast diz «Decisão do professor guardada.» (#498).
+- **«Desfazer»** e **«Anular elemento de avaliação»** deixam de partilhar o verbo (#498).
+- **Aluno transferido** sem data de saída e com classificações: mantém o seu estado, com a nota de que falta a
+  data de saída. Os três ecrãs contam-no da mesma forma (#498).
+- **A base de cada percentagem** fica à vista ao lado dela (por exemplo «… % sobre 50 pts avaliados») (#498).
+
+### Corrigido
+- Uma retificação de um momento antigo volta a detetar «nada mudou» (#493).
+- Na reimportação deixa de aparecer «Inscrito → Matriculado» quando o estado não muda (#498).
+
 ## [0.334.13] — 2026-12-25
 
 > **Lote: Esquema 57 com a chave desligada (#494, D-9).** Revisão independente favorável (três rondas). **1

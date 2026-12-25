@@ -6,6 +6,7 @@
  * ficheiro só lhes dá nome. As palavras são as da própria página («Subida», «Descida», «Estável»).
  */
 import type { Basis, Figure, Level, LevelChange, StudentMovement } from '@/lib/assessmentComparison';
+import type { FullAbsenceState } from '@/lib/participation';
 import type { StudentTrends } from '@/lib/trajectories';
 
 export type YearPoint = {
@@ -23,6 +24,9 @@ export type YearDomain = {
     weight_percent: string | null;
     from: string | null;
     to: string | null;
+    /** D-6: faltou a tudo neste domínio nesse momento (só quando é verdade). */
+    from_full_absence?: FullAbsenceState;
+    to_full_absence?: FullAbsenceState;
     movement: StudentMovement;
     from_band: Level | null;
     to_band: Level | null;
@@ -34,6 +38,8 @@ export type YearSeries = {
     enough: boolean;
     points: Array<{ key: string; kind: 'period' | 'kept_moment'; label: string; basis_kind: 'live' | 'frozen' }>;
     result: Array<string | null>;
+    /** D-6: «Faltou» por momento, ao lado de `result`; só existe quando há algum. */
+    result_full_absence?: Array<FullAbsenceState | null>;
     domains: Array<{ ulid: string; name: string; values: Array<string | null> }>;
     left_out: number;
     note: string | null;

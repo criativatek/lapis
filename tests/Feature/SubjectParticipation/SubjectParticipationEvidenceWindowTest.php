@@ -187,7 +187,7 @@ class SubjectParticipationEvidenceWindowTest extends SubjectParticipationTestCas
             // frase tem de dizer isso e não «fora do período de matrícula»,
             // que seria falso de um aluno matriculado.
             $this->assertSame(
-                'Não aplicável — não frequentava a disciplina nesta data',
+                'Não aplicável — não frequentava a disciplina',
                 $targetRows[$laterId]['state_label'],
             );
 

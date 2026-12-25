@@ -3,6 +3,7 @@
 namespace App\Services\Import\Correction;
 
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\NotApplicableReason;
 use App\Domain\Import\Correction\CanonicalCorrectionGrid;
 use App\Domain\Import\Correction\CanonicalItem;
 use App\Domain\Import\Correction\GroupResultItem;
@@ -20,6 +21,7 @@ use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Services\Assessment\ClassCohort;
+use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use Carbon\CarbonInterface;
@@ -1000,7 +1002,11 @@ class BuildImportPreview
         // for enrolment ids already chosen by MatchSourceStudents, not a
         // cohort — the filtering to attending-only already happened there.
         $enrollments = $class->enrollments()->get()->keyBy('id');
+        // A13: a mesma regra do motor — também a não frequência da disciplina, não só as datas.
+        $windows = ClassCohort::windowsFor($enrollments->keys()->map(fn ($id): int => (int) $id));
         $affected = 0;
+        /** @var array<string, true> $reasons */
+        $reasons = [];
 
         foreach ($grid->students as $student) {
             $enrollmentId = $mapping->enrollmentFor($student->sourceKey);
@@ -1017,8 +1023,16 @@ class BuildImportPreview
                 continue;
             }
 
-            if (! InstrumentCompleteness::isWithinEnrolment($enrollment, $appliedOn)) {
+            $reason = NotApplicableReason::forDates(
+                $enrollment->enrolled_on,
+                $enrollment->left_on,
+                ClassResultsCalculator::plainNonAttendanceWindows($windows, (int) $enrollment->getKey()),
+                $appliedOn,
+            );
+
+            if ($reason !== null) {
                 $affected++;
+                $reasons[$reason->value] = true;
             }
         }
 
@@ -1026,9 +1040,18 @@ class BuildImportPreview
             return [];
         }
 
+        $why = [
+            NotApplicableReason::LateEntry->value => 'entrada posterior',
+            NotApplicableReason::Left->value => 'saída anterior',
+            NotApplicableReason::NotAttending->value => 'não frequência da disciplina',
+        ];
+        $listed = array_values(array_intersect_key($why, $reasons));
+        $last = array_pop($listed);
+        $causes = $listed === [] ? $last : implode(', ', $listed).' ou '.$last;
+
         return [ImportIssue::make(
             IssueCode::NotApplicableStudent,
-            'O ficheiro traz resultados para alunos a quem este elemento de avaliação não é aplicável na data indicada (entrada posterior ou saída anterior). Confirme a data ou a correspondência.',
+            'O ficheiro traz resultados para alunos a quem este elemento de avaliação não é aplicável na data indicada ('.$causes.'). Confirme a data ou a correspondência.',
             ['students' => $affected],
         )->toArray()];
     }

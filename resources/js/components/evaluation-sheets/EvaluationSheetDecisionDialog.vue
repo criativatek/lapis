@@ -127,6 +127,22 @@ const proposal = computed(() => {
     );
 });
 
+/** Ainda não há linha de classificação: a proposta não foi gerada (não é «sem resultado»). */
+const proposalNotGenerated = computed(() => props.student !== null && !props.student.classification);
+
+/**
+ * M1 (revisão da #498): sem média não há nada para propor — dito assim, e não «ainda não gerada», que mandaria
+ * o professor gerar uma proposta que não pode existir. Só quando não há proposta nenhuma à vista.
+ */
+const withoutResult = computed(
+    () =>
+        props.student !== null &&
+        proposal.value === '—' &&
+        // O servidor diz se há com que propor (a média OU a avaliação contínua de onde a proposta nasce); sem
+        // essa resposta (uma pauta guardada), só a falta de média.
+        (props.student.no_proposal_basis ?? (props.student.overall?.normalized_value ?? null) === null) === true,
+);
+
 /**
  * O NÚMERO DE QUE A PROPOSTA NASCE, quando não é o desta unidade.
  *
@@ -257,7 +273,13 @@ function onOpenChange(open: boolean): void {
             <div class="grid gap-2 sm:grid-cols-2">
                 <div class="rounded-md border border-border bg-muted/20 px-3 py-2">
                     <p class="text-xs text-muted-foreground">{{ isFinalUnit || proposalFromContinuous ? `${CALCULATED_PROPOSAL} do Lapispro` : 'Proposta do Lapispro' }}</p>
-                    <p class="text-sm font-medium">{{ proposal }}</p>
+                    <p class="text-sm font-medium" data-testid="decision-proposal">{{ withoutResult ? 'Sem resultado para propor' : proposalNotGenerated ? 'Ainda não gerada' : proposal }}</p>
+                    <!-- N3 (revisão crítica): sem proposta gerada, diz-se porquê e onde se gera, em vez de um
+                         «—» ao lado da apreciação que a pauta mostra (essa é a leitura da média, não a proposta). -->
+                    <p v-if="proposalNotGenerated && !withoutResult" class="mt-0.5 text-xs text-muted-foreground" data-testid="decision-proposal-missing">
+                        A apreciação da pauta é a leitura da média; a proposta gera-se em Classificações, com «Gerar /
+                        atualizar propostas».
+                    </p>
                     <!-- DE QUE NÚMERO ELA NASCE, quando não é o desta unidade.
                          No fecho do ano a proposta é a avaliação contínua final,
                          e é ela que tem de estar escrita — uma recomendação que

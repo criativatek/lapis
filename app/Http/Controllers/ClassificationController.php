@@ -132,10 +132,14 @@ class ClassificationController extends Controller
         // O QUE A PROPOSTA DE HOJE DARIA, para dizer se a guardada ainda
         // corresponde — pela mesma fonte e a mesma regra da Pauta.
         $currentProposals = [];
+        // M1 (revisão da #498): se há base para propor — a mesma leitura que «Gerar / atualizar propostas»
+        // usa (a avaliação contínua, quando a proposta nasce dela), e não só a média deste período.
+        $proposalBasis = [];
 
-        if ($selected !== null && $live->isNotEmpty()) {
+        if ($selected !== null) {
             foreach ($this->basis->forScope($class, $selected, $scope) as $row) {
                 $currentProposals[$row['enrollment']->getKey()] = $row['outcome']->proposedValue;
+                $proposalBasis[$row['enrollment']->getKey()] = $row['outcome']->hasValue();
             }
         }
 
@@ -172,7 +176,7 @@ class ClassificationController extends Controller
                 'label' => $academicPeriod->label,
                 'selected' => $selected !== null && $academicPeriod->id === $selected->id,
             ]),
-            'rows' => $enrollments->map(function ($enrollment) use ($live, $scale, $roundingMode, $roundingScale, $alongside, $scope, $rectification, $currentProposals) {
+            'rows' => $enrollments->map(function ($enrollment) use ($live, $scale, $roundingMode, $roundingScale, $alongside, $scope, $rectification, $currentProposals, $proposalBasis) {
                 /** @var Classification|null $classification */
                 $classification = $live->get($enrollment->id);
                 $beside = $alongside[$enrollment->id] ?? null;
@@ -192,6 +196,9 @@ class ClassificationController extends Controller
                         ? ($beside['accumulated_full_absence'] ?? null)
                         : ($beside['full_absence'] ?? null)),
                     'self_assessment' => $beside['self_assessment'] ?? null,
+                    // Há com que propor? Sem isto, «Sem resultado para propor» enganava na unidade em que a
+                    // proposta nasce da avaliação contínua (sem média no período, mas com proposta possível).
+                    'has_proposal_basis' => $proposalBasis[$enrollment->id] ?? false,
                     'classification' => $classification === null ? null : [
                         'ulid' => $classification->ulid,
                         'status' => $classification->status->value,
@@ -399,9 +406,11 @@ class ClassificationController extends Controller
 
         $usage->action(UsageEventType::ClassificationDecided, 'classification:'.$enrollment->getKey().':'.$selected->getKey());
 
+        // N3 (revisão crítica): o toast diz o ato que o professor fez — «Guardar decisão» guarda a decisão do
+        // professor —, nas palavras da Pauta, e não «confirmada», um terceiro nome para o mesmo passo.
         Inertia::flash('toast', ['type' => 'success', 'message' => $changing
-            ? __('Classificação alterada.')
-            : __('Classificação confirmada.')]);
+            ? __('Decisão do professor alterada.')
+            : __('Decisão do professor guardada.')]);
 
         return back();
     }

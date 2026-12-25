@@ -29,7 +29,9 @@ enum InstrumentStatus: string
     {
         return match ($this) {
             self::Draft => __('Em preparação'),
-            self::Prepared => __('Preparado'),
+            // O mesmo nome que «Avaliações», a lista e o resumo do elemento lhe dão (A 5.4): a grelha está
+            // pronta e a correção ainda não começou. «Em preparação» (Draft) é outro estado.
+            self::Prepared => __('Por iniciar'),
             self::InCorrection => __('Em correção'),
             self::Completed => __('Concluído'),
             self::Published => __('Publicado'),

@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
+use App\Models\ScoreRefusal;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
@@ -142,13 +143,50 @@ class AssessmentSummaryQuery
                     'name' => $name,
                     'photo_url' => $photoUrl,
                     'class_number' => $enrollment->class_number,
+                    // Porque não se aplica (13.6): entrou depois, já tinha saído, não frequentava.
+                    'not_applicable_reason' => $points[$enrollment->id]['not_applicable_reason'] ?? null,
                 ];
 
                 continue;
             }
 
-            if ($itemIds->isEmpty()) {
-                $state = ['key' => 'pending', 'label' => (string) __('Por corrigir'), 'detail' => null];
+            // Validação A, 3.6: quem saiu da turma e não pode ser classificado neste elemento (sem data de saída,
+            // E09) já fica fora da grelha e da contagem da conclusão (InstrumentCompleteness::owesDecision).
+            // Aqui também — listado à parte, com o motivo — para os três ecrãs contarem o mesmo. Não muda
+            // quem pode ser classificado nem o que o motor conta.
+            $refusal = $enrollment->scoreRefusalFor($instrument->applied_on);
+            // M2 (revisão da #498): quem já tem classificações lançadas continua a contar — mostra-se o
+            // resultado, com a nota de que falta a data de saída; só quem não tem nenhuma fica à parte.
+            $lockedStates = $refusal === null ? collect() : $itemIds
+                ->map(fn (int $itemId) => $scoresByCell->get($enrollment->id.':'.$itemId)->result_state ?? ResultState::Pending)
+                ->reject(fn (ResultState $state): bool => $state === ResultState::Pending)
+                ->values();
+
+            if ($refusal !== null && $lockedStates->isEmpty()) {
+                $nonApplicableStudents[] = [
+                    'enrollment_id' => $enrollment->id,
+                    'name' => $name,
+                    'photo_url' => $photoUrl,
+                    'class_number' => $enrollment->class_number,
+                    'not_applicable_reason' => null,
+                    'locked_label' => $refusal->shortLabel(),
+                ];
+
+                continue;
+            }
+
+            if ($refusal !== null) {
+                // A linha está fechada (E09): o que ficou em branco não se pode avaliar e não fica «por
+                // avaliar»; o estado é o das classificações que existem — mas uma questão NORMAL em branco
+                // não deixa dizer «Corrigida» (segunda ronda da revisão da #498).
+                $normalBlank = $instrument->items
+                    ->reject(fn ($item): bool => (bool) $item->is_bonus)
+                    ->contains(fn ($item): bool => ($scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending) === ResultState::Pending);
+                $state = $normalBlank
+                    ? ['key' => 'incomplete', 'label' => (string) __('Incompleta'), 'detail' => (string) __('questões em branco numa linha fechada')]
+                    : self::studentStateFor($lockedStates);
+            } elseif ($itemIds->isEmpty()) {
+                $state = ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
             } else {
                 $itemStates = $itemIds->map(function (int $itemId) use ($scoresByCell, $enrollment) {
                     $score = $scoresByCell->get($enrollment->id.':'.$itemId);
@@ -168,7 +206,7 @@ class AssessmentSummaryQuery
 
             // Só há bónus lançado e nada a contar: o bónus não faz uma correção; o estado é o das
             // questões normais.
-            if ($state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
+            if ($refusal === null && $state['key'] === 'assessed' && ($figure['counted'] ?? null) === null) {
                 $normalStates = $instrument->items->reject(fn ($item): bool => (bool) $item->is_bonus)
                     ->map(fn ($item) => $scoresByCell->get($enrollment->id.':'.$item->id)->result_state ?? ResultState::Pending)
                     ->values();
@@ -178,7 +216,11 @@ class AssessmentSummaryQuery
                 }
             }
 
-            $counts[self::summaryBucketFor($state['key'])]++;
+            // Segunda ronda da revisão da #498: o resumo conta o mesmo que a conclusão da correção e a lista dos
+            // elementos (InstrumentCompleteness::owesDecision) — a linha fechada mostra-se, mas não entra nas contas.
+            if ($refusal === null) {
+                $counts[self::summaryBucketFor($state['key'])]++;
+            }
 
             $applicableStudents[] = [
                 'enrollment_id' => $enrollment->id,
@@ -192,7 +234,11 @@ class AssessmentSummaryQuery
                 'points' => $figure !== null
                     ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
                     : null,
-            ];
+            ] + ($refusal === null ? [] : [
+                'locked_note' => $refusal === ScoreRefusal::NoExitDate
+                    ? (string) __('Saiu da turma sem data de saída registada: as classificações lançadas continuam a contar. Falta indicar a data de saída.')
+                    : $refusal->shortLabel().'. '.(string) __('As classificações lançadas continuam a contar.'),
+            ]);
         }
 
         $scaleBands = $instrument->schoolClass->profileVersion?->scale
@@ -230,7 +276,7 @@ class AssessmentSummaryQuery
                     : false),
             ],
             'summary' => [
-                'applicable' => count($applicableStudents),
+                'applicable' => count(array_filter($applicableStudents, fn (array $row): bool => ! isset($row['locked_note']))),
                 'completed' => $counts['completed'],
                 'pending' => $counts['pending'],
                 'absent' => $counts['absent'],
@@ -283,7 +329,7 @@ class AssessmentSummaryQuery
      *
      * Priority, matching what the teacher needs to act on first:
      *  B. any item under_review  → "Em revisão", not completed.
-     *  C. any item pending       → "Por corrigir", not completed.
+     *  C. any item pending       → "Por avaliar", not completed (the same word as the grid).
      *  D/E/F. every item has some resolved state:
      *    - any item assessed     → "Corrigida" (a real mark exists).
      *    - else uniformly absent/absent_justified → "Faltou" (+ detail).
@@ -309,7 +355,7 @@ class AssessmentSummaryQuery
         }
 
         if ($itemStates->contains(ResultState::Pending)) {
-            return ['key' => 'pending', 'label' => (string) __('Por corrigir'), 'detail' => null];
+            return ['key' => 'pending', 'label' => (string) __('Por avaliar'), 'detail' => null];
         }
 
         if ($itemStates->contains(ResultState::Assessed)) {

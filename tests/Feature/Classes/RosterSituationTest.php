@@ -419,6 +419,7 @@ class RosterSituationTest extends TestCase
         $this->assertTrue($rows[0]['state_changes']);
         $this->assertSame('Inscrito', $rows[0]['current_state']);
         $this->assertSame('Mudou de turma', $rows[0]['situation_label']);
+        $this->assertSame('Mudou de turma', $rows[0]['target_state']);
     }
 
     #[Test]
@@ -432,6 +433,22 @@ class RosterSituationTest extends TestCase
 
         $this->assertFalse($rows[0]['state_changes'], 'repetir o mesmo estado não é uma mudança');
         $this->assertSame('Mudou de turma', $rows[0]['current_state']);
+    }
+
+    /** A 3.8: «Matriculado» (palavra da pauta) e «Inscrito» (palavra do registo) são o mesmo estado. */
+    #[Test]
+    public function reimporting_an_enrolled_student_is_not_announced_as_inscrito_to_matriculado(): void
+    {
+        $class = $this->createClass();
+
+        $this->import($class, ['Carla Fica' => 'X']);
+
+        $rows = $this->preview($class, ['Carla Fica' => 'X']);
+
+        $this->assertFalse($rows[0]['state_changes'], '«Inscrito → Matriculado» não é uma mudança');
+        $this->assertSame('Inscrito', $rows[0]['current_state']);
+        $this->assertSame('Inscrito', $rows[0]['target_state']);
+        $this->assertSame('Matriculado', $rows[0]['situation_label']);
     }
 
     #[Test]

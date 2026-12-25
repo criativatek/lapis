@@ -50,7 +50,7 @@ export type DomainResult = {
  * them (App\\Services\\Assessment\\InstrumentPointsSummary): the profile's absence rule and the
  * bonus rule are already applied there and are NOT redone here.
  */
-export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean; not_attending?: boolean };
+export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean; not_attending?: boolean; not_applicable_reason?: string };
 
 /**
  * The note for a percentage whose effective denominator differs from the marks shown beside it
@@ -188,7 +188,11 @@ export function scaleBandFor<T extends ScaleBand>(percent: number | null, scaleB
         return null;
     }
 
-    return scaleBands.find((band) => percent >= Number(band.band_min) && percent <= Number(band.band_max)) ?? null;
+    // À sexta casa, como o motor (bcmath, seis casas): 17,9/20 dá 89,49999999999999 em vírgula flutuante, que
+    // caía no intervalo entre «89,499999» e «89,5» e ficava sem menção. O valor exato do motor é 89,5.
+    const engineValue = Number(percent.toFixed(6));
+
+    return scaleBands.find((band) => engineValue >= Number(band.band_min) && engineValue <= Number(band.band_max)) ?? null;
 }
 
 /**

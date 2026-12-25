@@ -314,3 +314,28 @@ describe('YearReading', () => {
         expect(text).toContain('nenhuma é um diagnóstico');
     });
 });
+
+// D-6 (validação B, N2): «Ao longo do ano» diz «Faltou» onde o aluno faltou a tudo; os números ficam.
+describe('YearReading — «Faltou»', () => {
+    it('diz «Faltou · 0,0%» no resultado, na tabela por domínio e na tabela por momento, e explica a mudança de nível', () => {
+        const base = reading();
+        const wrapper = mountSection(reading({
+            result: { ...base.result!, from: { value: '0.0', band: INSUF, coverage_warning: false, full_absence: 'absent' } },
+            domains: [{ ...base.domains[0], from: '0.0', from_full_absence: 'absent' }, base.domains[1]],
+            series: { ...base.series, result: ['0.0', '66.5'], result_full_absence: ['absent', null] },
+        }));
+
+        const result = wrapper.get('[data-test="year-result"]').text();
+        expect(result).toContain('Faltou · 0,0%');
+        expect(result).toContain('66,5%');
+        expect(wrapper.get('[data-test="year-result-absence"]').text()).toContain('Faltou a todos os elementos');
+        expect(wrapper.get('[data-test="year-domains"]').text()).toContain('Faltou · 0,0%');
+    });
+
+    it('quem não faltou fica como estava', () => {
+        const wrapper = mountSection(reading());
+
+        expect(wrapper.text()).not.toContain('Faltou');
+        expect(wrapper.find('[data-test="year-result-absence"]').exists()).toBe(false);
+    });
+});

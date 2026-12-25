@@ -27,7 +27,6 @@ class ElementEligibilityArchitectureTest extends TestCase
         'Services/Assessment/InstrumentItemAnalysis.php' => 2,
         // Regras DIFERENTES da regra completa: unificá-las mudaria o que se vê.
         'Http/Controllers/InstrumentController.php' => 1,
-        'Services/Assessment/WriteInstrumentResults.php' => 1,
         'Services/Interventions/SinceMeasureStarted.php' => 1,
         // Outra pergunta: se o professor pode classificar um antigo aluno.
         'Models/Enrollment.php' => 1,
@@ -41,7 +40,9 @@ class ElementEligibilityArchitectureTest extends TestCase
         foreach (File::allFiles(app_path()) as $file) {
             $path = str_replace('\\', '/', $file->getRelativePathname());
 
-            if ($path === 'Domain/Assessment/ElementEligibility.php') {
+            // A regra, e o leitor do seu motivo (NotApplicableReason::forDates é null exatamente quando
+            // appliesTo é true — NotApplicableReasonTest prova-o dia a dia).
+            if (in_array($path, ['Domain/Assessment/ElementEligibility.php', 'Domain/Assessment/NotApplicableReason.php'], true)) {
                 continue;
             }
 
