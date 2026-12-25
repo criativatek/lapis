@@ -76,6 +76,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
 
     /*
+     * «Níveis de ensino»: a segunda porta discreta para o Ensino Superior (a primeira é o menu da
+     * conta). Só informa e leva a cada área; não ativa nem altera nada. Sem a capacidade
+     * `higher_education` a página não existe para a conta (o mesmo portão de `/superior`).
+     */
+    Route::inertia('settings/education-levels', 'settings/EducationLevels')
+        ->middleware('module:higher_education')
+        ->name('settings.education-levels');
+
+    /*
      * The school as it appears on a document.
      *
      * Gated by `module:reports`, because that is what it is FOR: the identity
