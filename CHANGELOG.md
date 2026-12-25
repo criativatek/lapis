@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.5] — 2026-12-25
+
+> **Registos rápidos: integridade, descrições facultativas, comunicação e atalho (#407, #414, #415, #416, #417).**
+> **Uma migração aditiva** (`2027_03_11_000800_add_submission_key_to_evidence_records`: identidade de cada registo
+> numa submissão, colunas nulas para os registos existentes). Integrado na main; não publicado — a execução da
+> migração em produção exige autorização expressa.
+
+### Corrigido
+- **Sem duplicados ao voltar a gravar** (#414): cada registo de uma submissão fica identificado; um reenvio reconhece
+  o que já foi gravado e grava só o que falta, com pergunta ao professor quando algo mudou («Corrigir o que ficou
+  guardado» ou «Guardar como novo registo»); um registo eliminado nunca é recriado sem escolha expressa.
+- **Avisos sem nomes de alunos**, datas futuras recusadas e «Desfazer» no aviso (#414).
+- **Relatórios de período pelos registos do período**, pelas datas, incluindo os fora de qualquer período (#407).
+- **«Excluir dos relatórios» passa a excluir de facto** a atividade dos relatórios de registos, de turma e de aluno,
+  e a lista diz «Excluída dos relatórios» (#415).
+
+### Adicionado
+- Descrições facultativas nos tipos rápidos e «Registar» a partir da aula (#415).
+- «Preparar comunicação» (minuta para o encarregado de educação ou o diretor de turma, sem envio, sem IA, com autoria
+  correta) e «Desfazer» na lista (#416).
+- Atalho «Registar» (`/registar`) para o telemóvel, só para turmas da escola (#417).
+
 ## [0.334.4] — 2026-12-25
 
 > **Lote das três frentes estratégicas: leveza, primeiro contacto e anos letivos (#449, #450, #451, #453, #454, #455,
