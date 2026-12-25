@@ -30,8 +30,10 @@ import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composab
 import type { UndoChange } from '@/composables/useUndoHistory';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
+import { awardedAppliedText, BONUS_STATE_TEXT, formatBonus } from '@/lib/bonusDisplay';
 import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
-import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrumentQualitativeRating';
+import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
 import type { ResultTone } from '@/lib/resultTone';
@@ -114,7 +116,21 @@ type StateOption = { value: string; label: string; carries_value: boolean; resol
 
 // `can_edit` sem valor por omissão: uma prop booleana ausente seria `false` e deixaria a grelha só de
 // leitura; ausente quer dizer «o servidor não disse», e aí nada se esconde (a recusa é do servidor).
+/** O bónus de um aluno no elemento (motor v1.2), tal como o servidor o resume (App\\Services\\Assessment\\BonusSummary). */
+type GridBonus = {
+    awarded: string;
+    applied: string;
+    adjustment: string;
+    deductions: string;
+    items: Array<{ item: string; awarded: string }>;
+    states: string[];
+    floored_at_zero: boolean;
+    without_domain: string[];
+};
+
 const props = withDefaults(defineProps<{
+    /** Por inscrição: os pontos que contam e o denominador efetivo, no total e por grupo (posição). */
+    points?: Record<string, PointsFigure & { groups: Record<string, PointsFigure> }>;
     instrument: {
         ulid: string;
         title: string;
@@ -173,7 +189,7 @@ const props = withDefaults(defineProps<{
         label: string;
         threshold: string | null;
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
-        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
+        students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
 }>(), { can_edit: undefined, contentSuggestions: () => [] });
 
@@ -932,7 +948,8 @@ function findEnabledCell(row: number, column: number, columnStep: number): HTMLI
  * backwards: an absent student, or one who joined after the test, would appear
  * to have scored nothing. No marks means no total — shown as "—".
  */
-function totalFor(student: Student): number | null {
+/** A soma simples das células lançadas (sem a regra do bónus); null sem nenhuma. */
+function rawTotalFor(student: Student): number | null {
     let sum = 0;
     let assessed = 0;
 
@@ -946,6 +963,61 @@ function totalFor(student: Student): number | null {
     }
 
     return assessed === 0 ? null : sum;
+}
+
+/**
+ * Só há bónus lançado e o servidor não tem denominador (nenhuma questão normal classificada nem falta a
+ * contar como zero): o bónus sozinho não faz um total.
+ */
+function onlyBonusWithoutDenominator(student: Student): boolean {
+    const normalAssessed = props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return !item.is_bonus && current?.state === 'assessed' && current.points !== null;
+    });
+
+    return !normalAssessed && (props.points?.[String(student.enrollment_id)]?.possible ?? 0) <= 0;
+}
+
+/**
+ * Ausência integral, dita pelo servidor: o total diz-o (com o 0 % quando as faltas contam como
+ * zero) e um bónus lançado não faz dela uma prova realizada. Com células por guardar não se afirma.
+ */
+function isFullAbsence(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.absent === true && !studentIsDirty(student);
+}
+
+function absencePercent(student: Student): number | null {
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
+}
+
+/** O elemento não é deste aluno (datas ou não frequência, dito pelo servidor): sem total nem subtotais. */
+function isNotCovered(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.applies === false;
+}
+
+function totalFor(student: Student): number | null {
+    let sum = 0;
+    let assessed = 0;
+
+    for (const item of props.items) {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        if (current?.state === 'assessed' && current.points !== null) {
+            sum += current.points;
+            assessed += 1;
+        }
+    }
+
+    if (assessed === 0 || isNotCovered(student) || onlyBonusWithoutDenominator(student)) {
+        return null;
+    }
+
+    // Motor v1.2: os pontos que contam são os lançados mais o ajuste que o SERVIDOR deu à regra do
+    // bónus (margem por domínio, piso do desconto). A regra não se refaz aqui (desenho técnico, A15).
+    const bonus = bonusFor(student);
+
+    return bonus === null ? sum : sum + Number(bonus.adjustment);
 }
 
 /**
@@ -1022,6 +1094,11 @@ const columns = computed<Column[]>(() => {
     return result;
 });
 
+/** Sobre que denominador foi a percentagem do grupo, quando não é a cotação do grupo. */
+function subtotalNote(student: Student, section: Section): string | null {
+    return denominatorNote(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)], section.max);
+}
+
 /** O subtotal de um grupo: a soma das classificações já registadas nas suas perguntas; null se nenhuma. */
 function subtotalFor(student: Student, section: Section): number | null {
     let sum = 0;
@@ -1036,7 +1113,27 @@ function subtotalFor(student: Student, section: Section): number | null {
         }
     }
 
-    return assessed === 0 ? null : sum;
+    return assessed === 0 || isNotCovered(student) ? null : sum;
+}
+
+/** Porque é que a linha não tem total. */
+function noTotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return hasBonusMarks(student)
+        ? 'Só há bónus lançado, sem questões normais classificadas: não há total.'
+        : 'Sem classificações registadas — não é zero.';
+}
+
+/** Porque é que um grupo não tem subtotal. */
+function noSubtotalTitle(student: Student): string {
+    if (isNotCovered(student)) {
+        return 'Não abrangido por este elemento.';
+    }
+
+    return isFullAbsence(student) ? 'Ausência: sem subtotal neste grupo.' : 'Sem classificações neste grupo — não é zero.';
 }
 
 // ------------------------------------------------- menções indicativas e cores
@@ -1077,39 +1174,52 @@ function subtotalPercentExact(student: Student, section: Section): number | null
         return current !== undefined && current.state !== 'pending';
     });
 
-    return subtotal === null || section.max <= 0 || !complete ? null : (subtotal / section.max) * 100;
-}
-
-/**
- * A percentagem do total sobre as perguntas já classificadas (vazio não é zero; bónus soma ao numerador mas
- * não ao denominador) — a mesma regra de percentFor() em instrumentQualitativeRating.ts, mas sem arredondar,
- * porque é com o valor exato que se decide a menção e a cor. null quando nada está classificado — e null
- * enquanto a correção do aluno estiver parcial (ver subtotalPercentExact: uma soma a meio não tem menção).
- */
-function totalPercentExact(student: Student): number | null {
-    if (isPartial(student)) {
+    // Com bónus ou desconto lançado na secção, o subtotal é só descritivo (a soma das células): o limite
+    // do bónus é por domínio, não por grupo, e uma menção sobre 110 % do grupo não teria fundamento.
+    if (subtotal === null || !complete || isFullAbsence(student) || sectionHasBonusMarks(student, section) || studentIsDirty(student)) {
         return null;
     }
 
-    let earned = 0;
-    let possible = 0;
-    let assessed = 0;
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]?.groups[String(section.index)]);
+}
 
-    for (const item of props.items) {
-        const current = cells[cellKey(student.enrollment_id, item.id)];
-
-        if (current?.state === 'assessed' && current.points !== null) {
-            earned += current.points;
-
-            if (!item.is_bonus) {
-                possible += item.points_possible ?? 0;
-            }
-
-            assessed += 1;
-        }
+/**
+ * A percentagem do total por pontos: os pontos que contam sobre o denominador efetivo, ambos dados pelo
+ * SERVIDOR (InstrumentPointsSummary — regra de faltas do perfil e regra do bónus já aplicadas), sem
+ * arredondar, porque é com o valor exato que se decide a menção e a cor. null quando a correção do aluno
+ * está parcial (ver subtotalPercentExact) e enquanto houver células por guardar: os valores do servidor
+ * ainda são os da última gravação.
+ */
+function totalPercentExact(student: Student): number | null {
+    // Numa ausência integral não há questões normais por avaliar: um bónus em branco não a torna parcial.
+    if ((isPartial(student) && !isFullAbsence(student)) || studentIsDirty(student)) {
+        return null;
     }
 
-    return assessed === 0 || possible === 0 ? null : (earned / possible) * 100;
+    return exactPercentFor(props.points?.[String(student.enrollment_id)]);
+}
+
+/**
+ * A nota junto ao total: porque é que não há percentagem, ou sobre que denominador ela foi calculada
+ * quando não é a cotação mostrada; null quando não há nada a explicar.
+ */
+function percentNote(student: Student): string | null {
+    const figure = props.points?.[String(student.enrollment_id)];
+
+    if (figure?.applies === false) {
+        return 'não abrangido';
+    }
+
+    // Ausência integral, sem total, ou com o total já à espera da gravação (bónus): a célula já diz o estado.
+    if (isFullAbsence(student) || totalFor(student) === null || totalAwaitsSave(student) || isPartial(student)) {
+        return null;
+    }
+
+    if (totalPercentExact(student) !== null) {
+        return denominatorNote(figure, totalMax.value);
+    }
+
+    return studentIsDirty(student) ? '— por guardar' : '— sem cotação avaliável';
 }
 
 const subtotalMeans = computed(
@@ -1122,7 +1232,10 @@ const subtotalMeans = computed(
         ),
 );
 
-const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));
+// O 0 % de uma ausência integral não entra na média das cores (até decisão do responsável).
+const totalMean = computed(() =>
+    meanOf(props.students.map((student) => (isFullAbsence(student) ? null : totalPercentExact(student)))),
+);
 
 /** Média exata da turma (só alunos com valor oficial) por «global» e por cada domínio. */
 const officialMeans = computed(() => {
@@ -1177,6 +1290,84 @@ function toneMark(tone: ResultTone | null): string {
 /** O resultado oficial (ou provisório) deste aluno, tal como o motor o calculou — nunca recalculado no cliente. */
 function officialFor(student: Student) {
     return props.official.students[String(student.enrollment_id)] ?? null;
+}
+
+// ------------------------------------------------- bónus (motor v1.2), lido do servidor
+
+/** O bónus do aluno como o motor o explicou (BonusSummary); null sem bónus nem desconto. */
+function bonusFor(student: Student): GridBonus | null {
+    return officialFor(student)?.bonus ?? null;
+}
+
+/** Há pontos de bónus ou de desconto lançados nas células deste aluno. */
+function hasBonusMarks(student: Student): boolean {
+    return props.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/**
+ * Com bónus em jogo e células por guardar, o ajuste do servidor ainda é o da última gravação: o total
+ * e a percentagem esperam pela gravação (segundos, com a automática) em vez de mostrar uma conta que
+ * não é a do motor — por exemplo 103 % onde o resultado vai ser 100 %.
+ */
+function totalAwaitsSave(student: Student): boolean {
+    return (hasBonusMarks(student) || bonusFor(student) !== null) && studentIsDirty(student);
+}
+
+/** A linha contextual do total: «Bónus atribuído: 4 · Aplicado: 2 (Q7: +2 · Q9: +2)», mais as razões. */
+function bonusLine(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || totalAwaitsSave(student)) {
+        return null;
+    }
+
+    const parts: string[] = [];
+    const awardedApplied = awardedAppliedText(bonus.awarded, bonus.applied);
+
+    if (awardedApplied !== null) {
+        const items = bonusItemsText(student);
+        parts.push(items === null ? awardedApplied : `${awardedApplied} (${items})`);
+    }
+
+    for (const state of bonus.states) {
+        if (BONUS_STATE_TEXT[state]) {
+            parts.push(BONUS_STATE_TEXT[state]);
+        }
+    }
+
+    if (bonus.floored_at_zero) {
+        parts.push('o desconto não leva o resultado abaixo de 0');
+    }
+
+    if (bonus.without_domain.length > 0) {
+        parts.push(`sem domínio no perfil, sem efeito: ${bonus.without_domain.join(', ')}`);
+    }
+
+    return parts.length === 0 ? null : parts.join(' · ');
+}
+
+/** Há bónus ou desconto lançado nesta secção: o subtotal fica só descritivo. */
+function sectionHasBonusMarks(student: Student, section: Section): boolean {
+    return section.items.some((item) => {
+        const current = cells[cellKey(student.enrollment_id, item.id)];
+
+        return item.is_bonus && current?.state === 'assessed' && current.points !== null && current.points !== 0;
+    });
+}
+
+/** «Q7: +2 · Q9: +2» — o que cada questão de bónus atribuiu, sem ordem inventada nem repartição do aplicado. */
+function bonusItemsText(student: Student): string | null {
+    const bonus = bonusFor(student);
+
+    if (bonus === null || bonus.items.length === 0) {
+        return null;
+    }
+
+    return bonus.items.map((entry) => `${entry.item}: +${formatBonus(entry.awarded)}`).join(' · ');
 }
 
 /** Os pesos que a «Global ponderada» usou (os do perfil, para os domínios deste elemento). */
@@ -1382,15 +1573,32 @@ const resolvingStates = computed(
  */
 function isUnresolved(student: Student): boolean {
     // A row the teacher may not mark owes nothing: it cannot block the conclusion (E09).
-    if (student.joined_after_instrument || isRowLocked(student)) {
+    if (student.joined_after_instrument || isNotCovered(student) || isRowLocked(student)) {
         return false;
     }
 
-    return props.items.some((item) => !resolvingStates.value.has(cell(student.enrollment_id, item.id).state));
+    return props.items.some((item) => {
+        const state = cell(student.enrollment_id, item.id).state;
+
+        // Numa ausência integral um bónus em branco não fica por decidir (B2).
+        return !resolvingStates.value.has(state) && !(item.is_bonus && state === 'pending' && isFullAbsence(student));
+    });
 }
 
 function isPendingCell(student: Student, item: Item): boolean {
-    return cell(student.enrollment_id, item.id).state === 'pending';
+    // Numa linha não abrangida não se pede avaliação.
+    return !isNotCovered(student) && cell(student.enrollment_id, item.id).state === 'pending';
+}
+
+/** A palavra do seletor de estado; numa linha não abrangida, uma célula por marcar não diz «Por avaliar». */
+function cellStateLabel(student: Student, item: Item): string | undefined {
+    const state = cell(student.enrollment_id, item.id).state;
+
+    if (isNotCovered(student) && state === 'pending') {
+        return '—';
+    }
+
+    return shortLabels[state] ?? props.states.find((option) => option.value === state)?.label;
 }
 
 /** «Guardar»: tudo o que está por guardar, como sempre. */
@@ -2001,11 +2209,45 @@ const workflowBusy = ref(false);
  */
 const allStudentsLocked = computed(
     () =>
-        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data) está bloqueado…
-        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument) &&
-        // …e todos os outros ou estão bloqueados ou entraram depois.
-        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument),
+        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data e frequentava) está
+        // bloqueado…
+        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument && !isNotAttending(student)) &&
+        // …e todos os outros ou estão bloqueados, ou entraram depois, ou não frequentavam nessa data.
+        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument || isNotAttending(student)),
 );
+
+/** Inscrito na data, mas sem frequentar a disciplina (dito pelo servidor). */
+function isNotAttending(student: Student): boolean {
+    return props.points?.[String(student.enrollment_id)]?.not_attending === true;
+}
+
+/** Porque é que o elemento não se aplica a ninguém: a inscrição posterior e a não frequência não são a mesma coisa. */
+function nobodyCoveredReason(): string {
+    const dated = `Esta avaliação está datada de ${appliedOnLabel.value}`;
+    const notAttending = props.students.filter((student) => isNotAttending(student)).length;
+    const fix = 'Corrija a data da avaliação em «Editar elemento de avaliação».';
+
+    if (notAttending === 0) {
+        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma página não pode escrever a
+        // mesma data de duas formas diferentes.
+        return `${dated} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. ${fix}`;
+    }
+
+    if (notAttending === props.students.length) {
+        return `${dated} e nenhum aluno da turma frequentava a disciplina nessa data, por isso não se aplica a ninguém. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+    }
+
+    // Mais do que uma causa: dizem-se as que há. Quem não entrou depois nem está sem frequentar, já tinha saído.
+    const uncovered = props.students.filter((student) => isNotCovered(student) && !isNotAttending(student));
+    const causes = [
+        'não frequentavam a disciplina',
+        ...(uncovered.some((student) => student.joined_after_instrument) ? ['ainda não estavam inscritos'] : []),
+        ...(uncovered.some((student) => !student.joined_after_instrument) ? ['já tinham saído da turma'] : []),
+    ];
+    const listed = `${causes.slice(0, -1).join(', ')}${causes.length > 1 ? ' ou ' : ''}${causes[causes.length - 1]}`;
+
+    return `${dated} e não se aplica a ninguém: nessa data, os alunos da turma ${listed}. Se a data estiver errada, corrija-a em «Editar elemento de avaliação».`;
+}
 
 const completeBlockedReason = computed<string | null>(() => {
     if (props.instrument.is_completed || isCancelled.value) {
@@ -2035,9 +2277,7 @@ const completeBlockedReason = computed<string | null>(() => {
             return 'Todos os alunos deste elemento de avaliação já saíram da turma, por isso as pontuações estão bloqueadas e não há nada a concluir.';
         }
 
-        // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma
-        // página não pode escrever a mesma data de duas formas diferentes.
-        return `Esta avaliação está datada de ${appliedOnLabel.value} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. Corrija a data da avaliação em «Editar elemento de avaliação».`;
+        return nobodyCoveredReason();
     }
 
     const count = props.instrument.pending_count;
@@ -2720,8 +2960,8 @@ function revertCancellation(): void {
 
                         <template v-for="{ key, item, columnIndex, section } in columns" :key="key">
                         <td v-if="section" class="bg-muted/30 px-2 py-0.5 text-right font-semibold tabular-nums" data-testid="subtotal-cell">
-                            <template v-if="subtotalFor(student, section) === null">
-                                <span class="text-muted-foreground" title="Sem classificações neste grupo — não é zero.">—</span>
+                            <template v-if="subtotalFor(student, section) === null || isFullAbsence(student)">
+                                <span class="text-muted-foreground" :title="noSubtotalTitle(student)">—</span>
                             </template>
                             <template v-else>
                                 <span class="whitespace-nowrap">
@@ -2734,6 +2974,16 @@ function revertCancellation(): void {
                                         data-testid="subtotal-mention"
                                     > · {{ formatPercent(subtotalPercentExact(student, section)!) }}<template v-if="mentionFor(subtotalPercentExact(student, section))"> · {{ mentionFor(subtotalPercentExact(student, section)) }}</template>{{ toneMark(subtotalTone(student, section)) }}</span>
                                     <span v-if="subtotalTone(student, section)" class="sr-only">{{ resultToneTitle[subtotalTone(student, section)!] }}</span>
+                                    <span
+                                        v-if="sectionHasBonusMarks(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-bonus-note"
+                                    >com bónus: só a soma (o bónus conta por domínio)</span>
+                                    <span
+                                        v-if="subtotalPercentExact(student, section) !== null && subtotalNote(student, section)"
+                                        class="block text-[11px] font-normal text-muted-foreground"
+                                        data-testid="subtotal-percent-note"
+                                    >{{ subtotalNote(student, section) }}</span>
                                 </span>
                             </template>
                         </td>
@@ -2802,14 +3052,14 @@ function revertCancellation(): void {
                                     ]"
                                 >
                                     <span class="pointer-events-none flex-1 truncate pl-2 pr-5" aria-hidden="true">
-                                        {{ shortLabels[cell(student.enrollment_id, item.id).state] ?? states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label }}
+                                        {{ cellStateLabel(student, item) }}
                                     </span>
                                     <select
                                         :value="cell(student.enrollment_id, item.id).state"
                                         :disabled="isReadOnly || isRowLocked(student)"
                                         class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
                                         :aria-label="`Estado de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                        :title="states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
+                                        :title="isNotCovered(student) ? 'Não abrangido por este elemento.' : states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"
                                         @change="onStateChange(student, item, ($event.target as HTMLSelectElement).value)"
                                     >
                                         <option v-for="state in states" :key="state.value" :value="state.value">
@@ -2823,8 +3073,33 @@ function revertCancellation(): void {
                         </template>
 
                         <td class="px-3 py-0.5 text-right font-semibold tabular-nums" data-testid="total-cell">
-                            <template v-if="totalFor(student) === null">
-                                <span class="text-muted-foreground" title="Sem classificações registadas — não é zero.">—</span>
+                            <template v-if="isFullAbsence(student)">
+                                <span class="whitespace-nowrap" data-testid="total-absent">Faltou<span
+                                        v-if="absencePercent(student) !== null"
+                                        class="text-xs font-normal"
+                                        :class="toneClass(totalTone(student)) || 'text-muted-foreground'"
+                                        :title="MENTION_TITLE"
+                                        data-testid="total-mention"
+                                    > · {{ formatPercent(absencePercent(student)!) }}<template v-if="mentionFor(absencePercent(student))"> · {{ mentionFor(absencePercent(student)) }}</template></span></span>
+                                <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
+                            </template>
+                            <template v-else-if="totalFor(student) === null">
+                                <span
+                                    class="text-muted-foreground"
+                                    :title="noTotalTitle(student)"
+                                >—</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
+                            </template>
+                            <template v-else-if="totalAwaitsSave(student)">
+                                <span class="font-normal text-muted-foreground" data-testid="total-awaiting-save">
+                                    {{ formatPoints(rawTotalFor(student)!) }} lançados · por guardar
+                                </span>
+                                <span class="sr-only">O total com a regra do bónus atualiza-se quando a alteração ficar guardada.</span>
                             </template>
                             <template v-else>
                                 <span v-if="isPartial(student)" class="text-xs font-normal" title="Ainda há questões por corrigir: não é o total final." data-testid="total-partial">{{ partialTotalText(student) }}</span>
@@ -2837,7 +3112,16 @@ function revertCancellation(): void {
                                     data-testid="total-mention"
                                 > · {{ formatPercent(totalPercentExact(student)!) }}<template v-if="mentionFor(totalPercentExact(student))"> · {{ mentionFor(totalPercentExact(student)) }}</template>{{ toneMark(totalTone(student)) }}</span>
                                 <span v-if="totalTone(student)" class="sr-only">{{ resultToneTitle[totalTone(student)!] }}</span>
+                                <div v-if="bonusLine(student)" class="text-[11px] font-normal whitespace-nowrap text-muted-foreground" data-testid="bonus-summary">
+                                    {{ bonusLine(student) }}
+                                </div>
                             </template>
+                            <span
+                                v-if="percentNote(student)"
+                                class="text-xs font-normal text-muted-foreground"
+                                title="A percentagem é calculada pelo servidor a partir do que está guardado."
+                                data-testid="total-percent-note"
+                            > · {{ percentNote(student) }}</span>
                         </td>
 <!-- Largura mínima e linhas sem quebra: com cinco domínios, uma coluna estreita partia cada linha
                              («Educação Literária 15,83/20 79,2 % Bom») em duas ou três e cada aluno passava a ocupar 300 px. -->

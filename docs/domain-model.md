@@ -409,6 +409,15 @@ avaliação». São a mesma coisa.
   no domínio. As células ficam como o professor as lançou. A explicação leva,
   por domínio, `bonus` (atribuído, aplicado, estado, descontos, piso e
   `adjustment`) e, no topo, `bonus_without_domain`, só onde existem.
+  As superfícies não refazem a regra: a grelha de correção, «Avaliações» e o
+  PDF da grelha leem o `BonusSummary` do servidor (atribuído, aplicado,
+  contributos por questão, `adjustment`, estados). O total da grelha são os
+  pontos lançados mais o `adjustment`, com até 2 casas no «Bónus atribuído ·
+  Aplicado». Com células por guardar, o total espera pela gravação. Os
+  subtotais de grupo com bónus são só descritivos (sem menção). No PDF, a
+  pontuação bruta continua a ser a soma das células, com uma nota quando o
+  resultado aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
+  de cada elemento.
 - **`item_domain_allocations`** (§4.3): que percentagem de cada questão conta
   para cada domínio.
 - **`student_item_scores`** (§4.4): a pontuação de uma inscrição numa questão,

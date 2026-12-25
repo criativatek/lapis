@@ -23,6 +23,7 @@ type StudentRow = {
     state_label: string;
     state_detail: string | null;
     action_label: string;
+    points?: { counted: number | null; possible: number; absent?: boolean } | null;
 };
 
 type NonApplicableRow = { enrollment_id: number; name: string; photo_url: string | null; class_number: number | null };
@@ -31,6 +32,7 @@ function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApp
     const wrapper = mount(Show, {
         props: {
             instrument: {
+                total_points: 20,
                 ulid: '01INSTRUMENT',
                 title: 'Teste 1',
                 class_label: '7.º A',
@@ -45,8 +47,6 @@ function mountPage(status = 'in_correction', students: StudentRow[] = [], nonApp
             summary: { applicable: students.length, completed: 0, pending: students.length, absent: 0, under_review: 0 },
             students,
             nonApplicableStudents,
-            items: [],
-            scores: [],
             scaleBands: [],
         },
     });
@@ -111,7 +111,7 @@ describe('assessments/Show — o vazio explica a causa', () => {
         const wrapper = mountPage('in_correction', [], [lateStudent]);
 
         const empty = wrapper.get('[data-test="students-empty"]');
-        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava abrangido na data da avaliação.');
         expect(empty.text()).toContain('Pode corrigir a data em «Editar elemento de avaliação».');
         expect(wrapper.get('[data-test="empty-edit-element"]').attributes('href')).toBe('/instruments/01INSTRUMENT/edit');
         expect(empty.text()).not.toContain('Abrir grelha de correção');
@@ -121,8 +121,76 @@ describe('assessments/Show — o vazio explica a causa', () => {
         const wrapper = mountPage('in_correction', [], [lateStudent], false);
 
         const empty = wrapper.get('[data-test="students-empty"]');
-        expect(empty.text()).toContain('Nenhum aluno da turma estava inscrito na data da avaliação.');
+        expect(empty.text()).toContain('Nenhum aluno da turma estava abrangido na data da avaliação.');
         expect(empty.text()).not.toContain('Pode corrigir');
         expect(wrapper.find('[data-test="empty-edit-element"]').exists()).toBe(false);
+    });
+});
+
+describe('assessments/Show — percentage by points', () => {
+    const assessed = (points: { counted: number | null; possible: number } | null) => ({
+        enrollment_id: 1,
+        name: 'Aluno Um',
+        photo_url: null,
+        class_number: 1,
+        state_key: 'assessed',
+        state_label: 'Corrigida',
+        state_detail: null,
+        action_label: 'Ver/Editar',
+        points,
+    });
+    const cell = (points: { counted: number | null; possible: number } | null) => mountPage('in_correction', [assessed(points)]).findAll('tbody td')[2];
+
+    it.each([
+        ['absence counted as zero with a bonus', { counted: 13, possible: 20 }, '65%'],
+        ['absence counted as zero without a bonus', { counted: 8, possible: 20 }, '40%'],
+        ['absence left out of the denominator', { counted: 8, possible: 10 }, '80% 8 de 10 pts avaliados (cotação 20)'],
+    ])('divides the server figures: %s', (_, points, expected) => {
+        expect(cell(points).text()).toBe(expected);
+    });
+
+    it('shows «—» with the reason when there is no denominator', () => {
+        const result = cell({ counted: 5, possible: 0 });
+
+        expect(result.text()).toBe('—');
+        expect(result.attributes('title')).toBe('Sem cotação avaliável — não há percentagem.');
+    });
+});
+
+describe('assessments/Show — full absence', () => {
+    const row = (points: { counted: number | null; possible: number; absent: boolean }, stateKey = 'absent') => ({
+        enrollment_id: 1,
+        name: 'Aluno Um',
+        photo_url: null,
+        class_number: 1,
+        state_key: stateKey,
+        state_label: 'Faltou',
+        state_detail: null,
+        action_label: 'Editar',
+        points,
+    });
+    const cell = (points: Parameters<typeof row>[0], stateKey?: string) => mountPage('in_correction', [row(points, stateKey)]).findAll('tbody td')[2];
+
+    it('says «Faltou · 0%» when absences count as zero', () => {
+        expect(cell({ counted: 0, possible: 20, absent: true }).text()).toBe('Faltou · 0%');
+    });
+
+    it('says «Faltou», without a percentage, when they do not count', () => {
+        expect(cell({ counted: null, possible: 0, absent: true }).text()).toBe('Faltou');
+    });
+
+    it('says over how many points the percentage was computed', () => {
+        const wrapper = mountPage('in_correction', [row({ counted: 8, possible: 10, absent: false }, 'assessed')]);
+
+        expect(wrapper.get('[data-testid="result-note"]').text()).toBe('8 de 10 pts avaliados (cotação 20)');
+    });
+});
+
+describe('assessments/Show — students the element does not cover', () => {
+    it('says «Não abrangido», never the cell state «Não aplicável»', () => {
+        const wrapper = mountPage('in_correction', [], [{ enrollment_id: 2, name: 'Aluno Dois', photo_url: null, class_number: 2 }]);
+
+        expect(wrapper.text()).toContain('Não abrangido');
+        expect(wrapper.text()).not.toContain('Não aplicável');
     });
 });

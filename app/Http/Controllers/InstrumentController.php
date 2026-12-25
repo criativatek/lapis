@@ -19,11 +19,13 @@ use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
+use App\Services\Assessment\Analysis\InstrumentResultsContext;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
+use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\RecordScores;
 use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
@@ -58,6 +60,7 @@ class InstrumentController extends Controller
         protected HelpCenter $helpCenter,
         protected AuditLog $audit,
         protected BuildResultsAnalysis $resultsAnalysis,
+        protected InstrumentPointsSummary $pointsSummary,
         protected InstrumentEligibility $eligibility,
         protected RemovedDomainContext $removedDomains,
         protected ElementAdaptations $elementAdaptations,
@@ -608,8 +611,8 @@ class InstrumentController extends Controller
 
         // Only the cells that exist — an absent row means "por avaliar" and the
         // grid renders it empty rather than the backend inventing blanks.
-        $scores = StudentItemScore::where('instrument_id', $instrument->id)
-            ->get()
+        $scoreRecords = StudentItemScore::where('instrument_id', $instrument->id)->get();
+        $scores = $scoreRecords
             ->map(fn (StudentItemScore $score) => [
                 'enrollment_id' => $score->enrollment_id,
                 'instrument_item_id' => $score->instrument_item_id,
@@ -648,7 +651,18 @@ class InstrumentController extends Controller
         // working values while correcting; "official" only labels whether the
         // correction is concluded.
         $isConcluded = $instrument->status->isConcluded();
-        $officialCells = $this->resultsAnalysis->officialCells($instrument);
+        $resultsContext = new InstrumentResultsContext($instrument);
+        $officialCells = $this->resultsAnalysis->officialCellsFor($resultsContext);
+        // Os pontos que contam e o denominador efetivo de cada aluno: a percentagem por pontos da
+        // grelha só divide um pelo outro. Os grupos vão pela POSIÇÃO, como nas questões.
+        $points = array_map(function (array $summary) use ($groupIndexById): array {
+            $byIndex = [];
+            foreach ($summary['groups'] as $groupId => $figure) {
+                $byIndex[$groupIndexById[$groupId] ?? 0] = $figure;
+            }
+
+            return ['groups' => $byIndex] + $summary;
+        }, $this->pointsSummary->forInstrument($instrument, $enrollments, $scoreRecords, $resultsContext));
         // Só apresentação: os pesos que o perfil da turma dá a cada domínio (os do cálculo), para o ícone
         // informativo da «Global ponderada». Lidos da versão do perfil, nunca escritos aqui.
         $domainWeights = $instrument->schoolClass->profileVersion?->domains()->pluck('weight_percent', 'domain_id') ?? collect();
@@ -780,6 +794,7 @@ class InstrumentController extends Controller
             ),
             'scaleBands' => $scaleBands,
             'official' => $official,
+            'points' => (object) $points,
         ]);
     }
 

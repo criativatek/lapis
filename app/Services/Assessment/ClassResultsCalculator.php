@@ -476,7 +476,7 @@ class ClassResultsCalculator
      * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows
      * @return list<array{from: string, until: ?string}>
      */
-    protected static function plainNonAttendanceWindows(Collection $windows, int $enrollmentId): array
+    public static function plainNonAttendanceWindows(Collection $windows, int $enrollmentId): array
     {
         $plain = [];
 
