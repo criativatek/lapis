@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.15] — 2026-12-25
+
+> **Lote: Sala de Aula, seguimento (#506, DEC-N).** Revisão independente em três rondas. Sem migrações. A Sala
+> continua **desligada**. Integrado na main; não publicado.
+
+### Alterado
+- **Sala de Aula: nada se sobrescreve em silêncio entre aparelhos.**
+  - Quando a leitura ou a mensagem final mudaram noutro aparelho, aparece a linha neutra «Há uma diferença por
+    resolver» e o professor escolhe a versão a manter.
+  - Até essa escolha, nada se grava.
+  - O texto só se mostra depois do gesto «Resolver a diferença», nunca sozinho num ecrã que pode estar projetado.
+- **«Continuar»**, na saída segura, chega à página anterior num só passo, mesmo depois de recarregar.
+- **Telemóvel e tablet:** a barra de controlos já não tapa o rodapé, o menu abre por cima dela e os campos das
+  preferências têm 44 px.
+- **Apagar uma frase ou atividade** é um só toque, com «Anular» durante 8 s.
+- **Textos e avisos.**
+  - «Começar com» substitui «A minha atividade inicial», com a ligação para as Preferências.
+  - Aparece um «Guardado» discreto, nunca no palco.
+  - Diz-se «neste aparelho».
+
+### Corrigido
+- Apagar um item alterado noutro aparelho já não mostra o aviso errado «A sessão mudou…».
+
 ## [0.334.14] — 2026-12-25
 
 > **Lote: estados com identidade estável em todas as superfícies (13.6) e coerência (#493, #498).** Revisão
