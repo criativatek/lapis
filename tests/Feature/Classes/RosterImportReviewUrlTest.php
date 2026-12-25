@@ -168,6 +168,31 @@ class RosterImportReviewUrlTest extends TestCase
     }
 
     #[Test]
+    public function the_review_belongs_to_whoever_uploaded_it(): void
+    {
+        $class = $this->createClass();
+        $location = (string) $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $this->roster()])
+            ->headers->get('Location');
+        $token = $this->tokenFrom($location);
+        $storage = app(RosterImportTempStorage::class);
+
+        $this->assertSame($this->user->id, $storage->readPreview($token)['user_id'] ?? null);
+
+        // Outra pessoa com acesso à turma (um co-docente) e o endereço não vê os candidatos.
+        $preview = $storage->readPreview($token) ?? [];
+        $preview['user_id'] = $this->user->id + 1000;
+        $storage->storePreview($token, $preview);
+
+        $this->actingAs($this->user)->get($location)->assertNotFound();
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports/{$token}/photos", [
+            'photos' => UploadedFile::fake()->createWithContent('photos.docx', file_get_contents(DocxFixtureBuilder::build([
+                ['name' => 'Maria Teste', 'imageBytes' => DocxFixtureBuilder::tinyJpeg()],
+            ]))),
+            'rows' => $preview['rows'] ?? [],
+        ])->assertNotFound();
+    }
+
+    #[Test]
     public function another_organization_cannot_open_the_review(): void
     {
         $class = $this->createClass();

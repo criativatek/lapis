@@ -23,6 +23,7 @@ import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
+import { forgetRosterImportDrafts } from '@/lib/rosterImportDraft';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
 import { index as helpIndex } from '@/routes/help';
@@ -83,6 +84,8 @@ const handleLogout = () => {
     // E a atividade em curso da Sala de Aula deste separador (opção C: só a
     // referência sem texto, mas não fica para quem vier a seguir).
     forgetClassroomBrowserData();
+    // E as correções de uma revisão de importação de alunos por confirmar (N7).
+    forgetRosterImportDrafts();
     // E os rascunhos dos comentários sobre alunos, em claro neste separador.
     forgetCommentDrafts();
 };

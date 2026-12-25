@@ -183,7 +183,7 @@ class RosterImportController extends Controller
         );
 
         // A revisão vive num endereço GET (show): recarregar a página já não dá 405 (N7).
-        $this->tempStorage->storePreview($token, ['rows' => $rows, 'photos' => [], 'flow' => 'roster']);
+        $this->tempStorage->storePreview($token, ['rows' => $rows, 'photos' => [], 'flow' => 'roster', 'user_id' => $this->user($request)->id]);
 
         return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);
     }
@@ -201,7 +201,7 @@ class RosterImportController extends Controller
      * que já não existe (confirmada, abandonada, apagada pelo prune) volta à turma com um
      * aviso, nunca a um erro.
      */
-    public function show(SchoolClass $class, string $token): \Inertia\Response|RedirectResponse
+    public function show(Request $request, SchoolClass $class, string $token): \Inertia\Response|RedirectResponse
     {
         Gate::authorize('manageRoster', $class);
 
@@ -210,6 +210,10 @@ class RosterImportController extends Controller
         abort_if($this->tempStorage->exists($token) && ! $this->tempStorage->belongsToClass($token, $class->id), 404);
 
         $preview = $this->tempStorage->exists($token) ? $this->tempStorage->readPreview($token) : null;
+
+        // A revisão é de quem carregou o ficheiro: os candidatos («este aluno já existe?»)
+        // dizem respeito às turmas dele, não às de um colega que tenha o endereço.
+        abort_if($preview !== null && ($preview['user_id'] ?? null) !== $this->user($request)->id, 404);
 
         if ($preview === null) {
             Inertia::flash('toast', [
@@ -256,6 +260,10 @@ class RosterImportController extends Controller
         // single byte is written into it.
         abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
 
+        // Juntar fotografias a uma revisão é continuar a de quem a começou (o mesmo dono do show()).
+        $existing = $this->tempStorage->readPreview($token);
+        abort_if($existing !== null && ($existing['user_id'] ?? null) !== $this->user($request)->id, 404);
+
         $validated = $request->validate([
             'photos' => ['required', 'file', 'mimes:doc,docx'],
             ...$this->rowRules(),
@@ -292,6 +300,7 @@ class RosterImportController extends Controller
             'rows' => $rows,
             'photos' => $this->photoPool($photoMatches),
             'flow' => $request->string('flow')->value() === 'photos' ? 'photos' : 'roster',
+            'user_id' => $this->user($request)->id,
         ]);
 
         return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);

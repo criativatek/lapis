@@ -37,6 +37,7 @@ import { denominatorNote, exactPercentFor, scaleBandFor } from '@/lib/instrument
 import type { PointsFigure } from '@/lib/instrumentQualitativeRating';
 import type { FullAbsenceState } from '@/lib/participation';
 import { withFullAbsence } from '@/lib/participation';
+import { onPopstateFirst } from '@/lib/popstateGate';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { REOPEN_CORRECTION_DESCRIPTION } from '@/lib/reopenCorrection';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
@@ -482,6 +483,8 @@ onMounted(() => {
     window.addEventListener('offline', handleOffline);
     window.addEventListener('beforeunload', flushBeforeUnload);
     stopLeaveGuard = router.on('before', flushBeforeLeaving);
+    stopHistoryGate = onPopstateFirst(flushBeforeHistoryStep);
+    browserNavigation()?.addEventListener('currententrychange', rememberHistoryIndex);
     focusFirstScoreCell();
 
     if ('BroadcastChannel' in window) {
@@ -519,6 +522,9 @@ onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', flushBeforeUnload);
     stopLeaveGuard?.();
     stopLeaveGuard = null;
+    stopHistoryGate?.();
+    stopHistoryGate = null;
+    browserNavigation()?.removeEventListener('currententrychange', rememberHistoryIndex);
 
     if (editingChannel !== null) {
         editingChannel.postMessage({ type: 'closing', tabId } satisfies EditingChannelMessage);
@@ -547,6 +553,7 @@ function markKeyDirty(key: string): void {
     // pausa de um erro anterior, porque a grelha já não é a mesma.
     autosavePaused.value = false;
     leaveFlushFailed.value = false;
+    staleOnLastSave = false;
     scheduleAutosave();
 }
 
@@ -1662,6 +1669,12 @@ function save(): void {
         return;
     }
 
+    if (contentSaving()) {
+        setTimeout(save, CONTENT_RETRY_MS);
+
+        return;
+    }
+
     submitCells([...dirty], false);
 }
 
@@ -1675,7 +1688,9 @@ function keyIsOverMax(key: string): boolean {
 
 /** As células que a gravação automática pode levar agora. */
 function autosaveKeys(): string[] {
-    return [...dirty].filter((key) => key !== editing.value?.key && !keyIsOverMax(key));
+    // Uma célula com texto inválido fica de fora: o valor em `cells` é o último válido, e
+    // não é o que está escrito na caixa.
+    return [...dirty].filter((key) => key !== editing.value?.key && !keyIsOverMax(key) && !(key in invalidRaw));
 }
 
 function scheduleAutosave(): void {
@@ -1690,6 +1705,14 @@ function runAutosave(): void {
     autosaveTimer = null;
 
     if (isReadOnly.value || !isOnline.value || autosavePaused.value) {
+        return;
+    }
+
+    // Um pedido do Inertia que não é assíncrono interrompe o que estiver a meio: com o
+    // «Conteúdo» a gravar, as notas esperam por ele em vez de o cancelar.
+    if (contentSaving()) {
+        autosaveTimer = setTimeout(runAutosave, CONTENT_RETRY_MS);
+
         return;
     }
 
@@ -1740,6 +1763,8 @@ function submitCells(keys: string[], auto: boolean): void {
     saving.value = true;
     autosaveInFlight.value = auto;
     saveError.value = null;
+    staleOnLastSave = false;
+    let cancelled = false;
     // A gravação da própria grelha nunca é interrogada pela guarda de saída.
     ownSubmit = true;
 
@@ -1786,6 +1811,10 @@ function submitCells(keys: string[], auto: boolean): void {
                     dirty.delete(key);
                 }
 
+                // Uma célula alterada noutro sítio entretanto: o valor do servidor ganhou. À saída,
+                // isso pergunta-se ao professor em vez de o deixar sair sem o ver (flushNow).
+                staleOnLastSave = result.stale.length > 0;
+
                 gridDraft.reconcileSaved([
                     ...confirmed,
                     ...result.stale.map((stale) => cellKey(stale.enrollment_id, stale.instrument_item_id)),
@@ -1798,6 +1827,9 @@ function submitCells(keys: string[], auto: boolean): void {
                 saveError.value = Object.values(errors).join(' ') || 'o servidor recusou a gravação.';
                 autosavePaused.value = auto;
             },
+            onCancel: () => {
+                cancelled = true;
+            },
             onFinish: () => {
                 saving.value = false;
                 autosaveInFlight.value = false;
@@ -1807,7 +1839,9 @@ function submitCells(keys: string[], auto: boolean): void {
                     waiter();
                 }
 
-                if (autosaveQueued) {
+                // Interrompida por outro pedido (o «Conteúdo», um comentário): o que ficou por
+                // guardar volta a ter a gravação automática marcada.
+                if (autosaveQueued || (cancelled && !saving.value && dirty.size > 0)) {
                     autosaveQueued = false;
                     scheduleAutosave();
                 }
@@ -1860,6 +1894,31 @@ type LeavingVisit = {
 
 let leaveTarget: LeavingVisit | null = null;
 let leaveInProgress = false;
+/** A última gravação encontrou células alteradas noutro sítio (stale). */
+let staleOnLastSave = false;
+const CONTENT_RETRY_MS = 150;
+
+function contentSaving(): boolean {
+    return Object.values(contentBusy).some(Boolean);
+}
+
+/**
+ * A guarda da aplicação só pergunta quando a grelha lhe diz «por guardar» — e a grelha
+ * só o diz no instante em que é ela a pedir a pergunta. Assim a guarda nunca intercepta,
+ * por conta própria, os pedidos da página (o «Conteúdo», um comentário, «Concluir»): quem
+ * decide quando sair custa notas é a grelha, e a guarda empresta o diálogo de sempre.
+ */
+let askingToLeave = false;
+
+function askBeforeLeaving(action: () => void): void {
+    askingToLeave = true;
+
+    try {
+        unsavedGrid.request(action);
+    } finally {
+        askingToLeave = false;
+    }
+}
 
 function hasUnsavedWork(): boolean {
     return !isReadOnly.value && (dirty.size > 0 || saving.value || Object.keys(invalidRaw).length > 0);
@@ -1894,6 +1953,13 @@ function flushNow(): Promise<boolean> {
 
     return new Promise<boolean>((resolve) => {
         const attempt = (): void => {
+            // Texto inválido numa caixa é trabalho por guardar, mesmo sem nada em `dirty`.
+            if (Object.keys(invalidRaw).length > 0) {
+                resolve(false);
+
+                return;
+            }
+
             if (saving.value) {
                 saveWaiters.push(attempt);
 
@@ -1901,18 +1967,24 @@ function flushNow(): Promise<boolean> {
             }
 
             if (dirty.size === 0) {
-                resolve(true);
+                resolve(!staleOnLastSave);
 
                 return;
             }
 
-            if (!isOnline.value || Object.keys(invalidRaw).length > 0) {
+            if (!isOnline.value) {
                 resolve(false);
 
                 return;
             }
 
-            saveWaiters.push(() => resolve(dirty.size === 0 && saveError.value === null));
+            if (contentSaving()) {
+                setTimeout(attempt, CONTENT_RETRY_MS);
+
+                return;
+            }
+
+            saveWaiters.push(() => resolve(dirty.size === 0 && saveError.value === null && !staleOnLastSave));
             submitCells([...dirty], true);
 
             if (!saving.value) {
@@ -1962,13 +2034,15 @@ function flushBeforeLeaving(event: CustomEvent): void {
     }
 
     settleEditing();
+    event.preventDefault();
 
-    // Não pode ir sem perguntar: a guarda da aplicação já perguntou (ou vai perguntar).
+    // Não pode ir sem perguntar (sem ligação, nota acima da cotação, texto inválido, erro anterior).
     if (!canFlushOnLeave()) {
+        askBeforeLeaving(() => resumeVisit(visit));
+
         return;
     }
 
-    event.preventDefault();
     leaveTarget = visit;
 
     if (leaveInProgress) {
@@ -1996,8 +2070,120 @@ function flushBeforeLeaving(event: CustomEvent): void {
 
         // Não ficou no servidor: a guarda de sempre pergunta («Ficar», «Guardar e continuar», «Sair sem guardar»).
         leaveFlushFailed.value = true;
-        unsavedGrid.request(() => resumeVisit(target));
+        askBeforeLeaving(() => resumeVisit(target));
     });
+}
+
+/**
+ * O «VOLTAR» E O «AVANÇAR» DO BROWSER (revisão de #500). O Inertia repõe a página do
+ * histórico no `popstate`, sem o evento `before`: a grelha ouve-o primeiro (lib/popstateGate),
+ * trava o passo e repõe o endereço, grava, e só então repete o passo. Se não puder gravar, ou
+ * a gravação falhar, pergunta a guarda de sempre; «Sair sem guardar» repete o passo.
+ */
+let historyOwnPops = 0;
+let historyAllowNext = false;
+let historyInProgress = false;
+/** A gravação só parte depois de o endereço estar reposto (ver flushBeforeHistoryStep). */
+let afterHistoryRestore: (() => void) | null = null;
+let historyRestoreFallback: ReturnType<typeof setTimeout> | null = null;
+let previousHistoryIndex: number | null = null;
+let stopHistoryGate: (() => void) | null = null;
+
+type NavigationLike = EventTarget & { currentEntry?: { index?: number } | null };
+
+function browserNavigation(): NavigationLike | null {
+    return (window as unknown as { navigation?: NavigationLike }).navigation ?? null;
+}
+
+function rememberHistoryIndex(event: Event): void {
+    const from = (event as Event & { from?: { index?: number } }).from;
+
+    previousHistoryIndex = typeof from?.index === 'number' ? from.index : null;
+}
+
+/** Quantas entradas o browser andou: negativo = «voltar». Sem a Navigation API (WebKit), presume-se «voltar». */
+function historyDelta(): number {
+    const index = browserNavigation()?.currentEntry?.index;
+
+    if (typeof index !== 'number' || previousHistoryIndex === null || index === previousHistoryIndex) {
+        return -1;
+    }
+
+    return index - previousHistoryIndex;
+}
+
+function flushBeforeHistoryStep(): boolean {
+    if (historyOwnPops > 0) {
+        // A reposição do endereço pedida aqui: o Inertia nunca soube que se saiu.
+        historyOwnPops--;
+        runAfterHistoryRestore();
+
+        return true;
+    }
+
+    if (historyAllowNext) {
+        historyAllowNext = false;
+
+        return false;
+    }
+
+    if (leaving || !hasUnsavedWork()) {
+        return false;
+    }
+
+    const delta = historyDelta();
+
+    historyOwnPops++;
+    window.history.go(-delta);
+
+    if (historyInProgress) {
+        return true;
+    }
+
+    historyInProgress = true;
+    settleEditing();
+
+    const replay = (): void => {
+        historyAllowNext = true;
+        window.history.go(delta);
+    };
+
+    // A gravação NÃO parte já: o pedido do Inertia escreve no histórico (replaceState) e, a
+    // meio da reposição do endereço, o Chromium abandona a reposição. Espera-se pelo
+    // `popstate` da reposição (com uma rede, se ele nunca chegar).
+    afterHistoryRestore = () => {
+        void (canFlushOnLeave() ? flushNow() : Promise.resolve(false)).then((saved) => {
+            historyInProgress = false;
+
+            if (saved) {
+                replay();
+
+                return;
+            }
+
+            leaveFlushFailed.value = true;
+            askBeforeLeaving(replay);
+        });
+    };
+    historyRestoreFallback = setTimeout(runAfterHistoryRestore, 1000);
+
+    return true;
+}
+
+function runAfterHistoryRestore(): void {
+    if (historyRestoreFallback !== null) {
+        clearTimeout(historyRestoreFallback);
+        historyRestoreFallback = null;
+    }
+
+    const next = afterHistoryRestore;
+
+    afterHistoryRestore = null;
+
+    if (next !== null) {
+        // Fora do `popstate`: o browser acaba a reposição antes de o pedido começar.
+        setTimeout(next, 0);
+    }
 }
 
 function flushBeforeUnload(event: BeforeUnloadEvent): void {
@@ -2038,8 +2224,8 @@ function flushOnGridFocusOut(event: FocusEvent): void {
 
 const unsavedGrid = useUnsavedSource({
     label: 'Grelha de correção',
-    isDirty: () => hasUnsavedWork() && !canFlushOnLeave(),
-    isSubmitting: () => ownSubmit,
+    isDirty: () => askingToLeave,
+    isSubmitting: () => false,
     save: () => flushNow(),
     // «Sair sem guardar»: nada se apaga — o rascunho local continua neste browser.
     discard: () => {
@@ -2047,13 +2233,15 @@ const unsavedGrid = useUnsavedSource({
             clearTimeout(autosaveTimer);
             autosaveTimer = null;
         }
+
+        staleOnLastSave = false;
     },
 });
 
 /**
  * «Onde ponho a nota?» (N9). A primeira caixa editável da grelha é a do «Conteúdo», e a
- * primeira nota escrita ia parar lá. Ao abrir, o foco vai para a primeira célula de nota que
- * se pode escrever — com rato ou trackpad; num ecrã tátil abrir o teclado sozinho seria pior.
+ * primeira nota escrita ia parar lá. Ao abrir, o foco vai para a primeira célula de nota vazia
+ * que se pode escrever (ou a primeira, com o conteúdo selecionado) — com rato ou trackpad; num ecrã tátil abrir o teclado sozinho seria pior.
  * Nunca rouba o foco a algo que o professor já tenha escolhido.
  */
 function focusFirstScoreCell(): void {
@@ -2065,9 +2253,17 @@ function focusFirstScoreCell(): void {
         return;
     }
 
-    scrollTable.value
-        ?.querySelector<HTMLInputElement>('input[data-cell]:not([disabled]):not([readonly])')
-        ?.focus({ preventScroll: true });
+    // A primeira célula VAZIA: numa já preenchida, o cursor no fim juntava o que se escreve ao
+    // que lá estava («34» + «1» = «341»). E o conteúdo vai selecionado: escrever substitui.
+    const editable = [...(scrollTable.value?.querySelectorAll<HTMLInputElement>('input[data-cell]:not([disabled]):not([readonly])') ?? [])];
+    const target = editable.find((input) => input.value.trim() === '') ?? editable[0];
+
+    if (target === undefined) {
+        return;
+    }
+
+    target.focus({ preventScroll: true });
+    target.select();
 }
 
 const nonAssessedStates = computed(() => props.states.filter((state) => !state.carries_value));

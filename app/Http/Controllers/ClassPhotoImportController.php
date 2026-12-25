@@ -104,6 +104,7 @@ class ClassPhotoImportController extends Controller
             'rows' => $rows,
             'photos' => $this->photoPool($photoMatches),
             'flow' => 'photos',
+            'user_id' => $request->user()?->getKey(),
         ]);
 
         return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);

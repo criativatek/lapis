@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { describeOrigins } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
+import { rosterImportDraftKey } from '@/lib/rosterImportDraft';
 import { formatDate } from '@/lib/usageFormat';
 
 /** One of the students already on the roll that a row could be about. */
@@ -142,7 +143,7 @@ const form = useForm<{ rows: FormRow[] }>({
  * pré-visualização (a assinatura das linhas do servidor): depois de juntar fotografias, as
  * linhas que o servidor devolve já trazem as correções, e um rascunho anterior não as apaga.
  */
-const draftKey = `lapis:roster-import:${props.token}`;
+const draftKey = rosterImportDraftKey(props.token);
 
 function signatureOf(value: unknown): string {
     const text = JSON.stringify(value);

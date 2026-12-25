@@ -27,6 +27,7 @@ type PostCall = { url: string; data: { cells: Record<string, unknown>[]; autosav
 const inertia = vi.hoisted(() => ({
     fake: null as unknown,
     posts: [] as PostCall[],
+    puts: [] as Array<{ url: string; data: unknown; options: PostOptions }>,
     page: {
         props: {
             auth: {
@@ -55,7 +56,11 @@ vi.mock('@inertiajs/vue3', async () => {
                     inertia.posts.push({ url, data, options });
                 }
             },
-            put: vi.fn(),
+            put: (url: string, data: unknown, options: PostOptions) => {
+                if (fake.fireBefore('put', url, { data })) {
+                    inertia.puts.push({ url, data, options });
+                }
+            },
         },
         useForm: () => ({ reason: '', errors: {}, processing: false, reset: vi.fn(), clearErrors: vi.fn(), post: vi.fn() }),
         usePage: () => inertia.page,
@@ -196,6 +201,7 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         resetUnsavedFormsForTests();
         fake().reset();
         inertia.posts.length = 0;
+        inertia.puts.length = 0;
         localStorage.clear();
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         wrapper = mount(Shell, { attachTo: document.body });
@@ -204,6 +210,7 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
     afterEach(() => {
         wrapper.unmount();
         document.body.innerHTML = '';
+        vi.restoreAllMocks();
         vi.useRealTimers();
     });
 
@@ -332,6 +339,177 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         expect(dialogText()).toBe('');
     });
 
+    function button(testid: string): HTMLButtonElement | null {
+        return document.body.querySelector(`[data-testid="${testid}"]`);
+    }
+
+    /** O «voltar» do browser: o Inertia nunca o vê pelo `before`, só pelo `popstate`. */
+    function pressBack(): { go: ReturnType<typeof vi.spyOn>; inertiaSaw: () => boolean } {
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+        let saw = false;
+        const inertiaListener = (): void => {
+            saw = true;
+        };
+
+        window.addEventListener('popstate', inertiaListener);
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        window.removeEventListener('popstate', inertiaListener);
+
+        return { go, inertiaSaw: () => saw };
+    }
+
+    /** O `popstate` da reposição do endereço que a grelha pediu (o browser responde ao `go`). */
+    async function restoreArrives(): Promise<void> {
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        await vi.advanceTimersByTimeAsync(0);
+    }
+
+    it('«voltar» meio segundo depois de escrever: trava o passo, grava, e só então volta', async () => {
+        await typePoints('13', false);
+        await vi.advanceTimersByTimeAsync(500);
+
+        const back = pressBack();
+
+        expect(back.inertiaSaw()).toBe(false);
+        // Repõe o endereço da grelha (um passo para a frente) e só grava depois de reposto.
+        expect(back.go).toHaveBeenCalledWith(1);
+        expect(inertia.posts).toHaveLength(0);
+
+        await restoreArrives();
+        expect(inertia.posts).toHaveLength(1);
+        expect(inertia.posts[0].data.cells[0]).toMatchObject({ points_earned: 13 });
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        // Gravado: repete o «voltar».
+        expect(back.go).toHaveBeenLastCalledWith(-1);
+        expect(dialogText()).toBe('');
+    });
+
+    it('«voltar» com a gravação recusada: pergunta, e «Sair sem guardar» repete o passo', async () => {
+        await typePoints('13');
+
+        const back = pressBack();
+
+        await restoreArrives();
+        rejected(inertia.posts[0], { cells: 'A correção está fechada.' });
+        await settle();
+
+        expect(back.go).toHaveBeenCalledTimes(1);
+        expect(dialogText()).toContain('Grelha de correção');
+
+        button('unsaved-leave')!.click();
+        await settle();
+
+        expect(back.go).toHaveBeenLastCalledWith(-1);
+    });
+
+    it('se a reposição do endereço nunca responder, grava na mesma ao fim de um segundo', async () => {
+        await typePoints('13');
+        pressBack();
+
+        await vi.advanceTimersByTimeAsync(999);
+        expect(inertia.posts).toHaveLength(0);
+
+        await vi.advanceTimersByTimeAsync(50);
+        expect(inertia.posts).toHaveLength(1);
+    });
+
+    it('«voltar» sem nada por guardar não é travado', async () => {
+        const back = pressBack();
+
+        expect(back.inertiaSaw()).toBe(true);
+        expect(back.go).not.toHaveBeenCalled();
+    });
+
+    it('texto inválido numa caixa: pergunta, e «Guardar e continuar» não sai sem guardar', async () => {
+        await typePoints('1a');
+
+        expect(leaveTo()).toBe(false);
+        await settle();
+        expect(dialogText()).toContain('Grelha de correção');
+
+        button('unsaved-save')!.click();
+        await settle();
+
+        expect(inertia.posts).toHaveLength(0);
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('uma célula válida que passa a inválida não leva o último valor válido na automática', async () => {
+        const input = wrapper.get('input[data-cell="0-0"]');
+
+        await input.setValue('13');
+        await input.setValue('13x');
+        await input.trigger('blur');
+        wrapper.get('[data-testid="grid-scroll"]').element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(inertia.posts).toHaveLength(0);
+    });
+
+    it('com o «Conteúdo» a gravar, as notas esperam por ele em vez de o interromper', async () => {
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        expect(inertia.puts).toHaveLength(1);
+
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.posts).toHaveLength(0);
+
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(inertia.posts).toHaveLength(1);
+    });
+
+    it('uma gravação interrompida por outro pedido volta a ficar marcada', async () => {
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.posts).toHaveLength(1);
+
+        (inertia.posts[0].options as PostOptions & { onCancel: () => void }).onCancel();
+        inertia.posts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(3000);
+
+        expect(inertia.posts).toHaveLength(2);
+    });
+
+    it('uma célula alterada noutro sítio durante a gravação de saída: pergunta em vez de sair', async () => {
+        await typePoints('13');
+
+        expect(leaveTo()).toBe(false);
+        inertia.posts[0].options.onSuccess({
+            flash: {
+                scoreSaveResult: {
+                    written: 0,
+                    versions: [],
+                    stale: [{ enrollment_id: 11, instrument_item_id: 31, result_state: 'assessed', points_earned: 9, state_reason: null, lock_version: 9 }],
+                },
+            },
+        });
+        inertia.posts[0].options.onFinish();
+        await settle();
+
+        expect(fake().visits).toHaveLength(0);
+        expect(dialogText()).toContain('Tem alterações por guardar');
+    });
+
+    it('a guarda nunca intercepta, por conta da grelha, o pedido do «Conteúdo»', async () => {
+        await typePoints('25');
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        await settle();
+
+        expect(inertia.puts).toHaveLength(1);
+        expect(dialogText()).toBe('');
+    });
+
     it('o foco a sair da tabela grava já, sem esperar os três segundos', async () => {
         await typePoints('13');
         wrapper.get('[data-testid="grid-scroll"]').element.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
@@ -368,6 +546,42 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
 
         expect(document.activeElement?.getAttribute('data-cell')).toBe('0-0');
         expect(wrapper.find('[data-testid="content-input"]').exists()).toBe(true);
+    });
+
+    function twoQuestions(firstPoints: number | null, secondPoints: number | null) {
+        const base = props();
+        const second = { ...base.items[0], id: 32, code: 'Q2', label: 'Questão 2' };
+        const score = (itemId: number, points: number | null) => ({
+            enrollment_id: 11,
+            instrument_item_id: itemId,
+            result_state: points === null ? 'pending' : 'assessed',
+            points_earned: points,
+            state_reason: null,
+            lock_version: 1,
+        });
+
+        return { ...base, items: [base.items[0], second], scores: [score(31, firstPoints), score(32, secondPoints)] };
+    }
+
+    it('com a primeira célula já preenchida, o foco vai para a primeira VAZIA', async () => {
+        pointer(true);
+        wrapper = mount(Grid, { props: twoQuestions(14, null), attachTo: document.body });
+        await nextTick();
+
+        expect(document.activeElement?.getAttribute('data-cell')).toBe('0-1');
+    });
+
+    it('com tudo preenchido, o conteúdo vai selecionado: escrever substitui, não junta («34» + «1» ≠ «341»)', async () => {
+        pointer(true);
+        wrapper = mount(Grid, { props: twoQuestions(14, 12), attachTo: document.body });
+        await nextTick();
+
+        const active = document.activeElement as HTMLInputElement;
+
+        expect(active.getAttribute('data-cell')).toBe('0-0');
+        expect(active.selectionStart).toBe(0);
+        expect(active.selectionEnd).toBe(active.value.length);
+        expect(active.value.length).toBeGreaterThan(0);
     });
 
     it('num ecrã tátil não abre o teclado sozinho', async () => {
