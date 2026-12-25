@@ -25,6 +25,38 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.8] — 2026-12-25
+
+> **Lote: «Faltou» à parte do resultado, critérios na análise, elegibilidade e leveza (#477, #478, #480, #481, #482,
+> #483).** Medidas aprovadas com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado na main;
+> não publicado.
+
+### Adicionado
+- **Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo indicador da
+  grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).
+
+### Alterado
+- **«Faltou» dito à parte do resultado** (B2, DEC-RESP-20261224-G): nos Resultados do elemento, na pauta, no
+  acumulado, no Quadro Síntese, na Estatística e na evolução do aluno, «Faltou · 0%» ou «Faltou» conforme a regra; nos
+  PDF, CSV e XLSX o número não muda e há uma coluna «Participação» só quando alguém faltou; os relatórios distinguem
+  a falta da resposta em branco. Os momentos novos guardam o estado; os anteriores não o ganham nem mudam (#478).
+- **Leveza:** mínimo de 12 px no calendário (mês e ano), na etiqueta da chave de acesso e na ficha de acompanhamento
+  do aluno; no mês, a hora passa para antes da espécie e entra na dica (#482). Perfil de avaliação com formulário
+  progressivo (escala, anos de escolaridade e nota de alteração recolhidos e ditos no resumo; um erro reabre o grupo
+  mesmo depois de fechado à mão) e alvos de toque de 44 px no telemóvel (#483).
+- **3.ª pessoa** no Horário, nas atividades, nas exceções do calendário, no pedido de colaboração e nas frases da
+  página da aula (DT-16, continuação da #460; ainda há mensagens por rever no Horário e no calendário) (#481).
+
+### Corrigido
+- O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar» (#478).
+- No relatório individual, o aviso de cobertura parcial deixa de sair quando o período não tem resultado (#478).
+
+### Interno
+- Elegibilidade por data: mais duas cópias passam à regra partilhada (`ElementEligibility`), com prova de
+  equivalência e teste de arquitetura (#480).
+- Teste da análise do instrumento com marcador sem acentos; `docs/status.md` e `product-direction.md` §7 deixam de
+  dizer que «preparar o ano seguinte» é só proposta (existe desde a 0.268.0 e a 0.272.0).
+
 ## [0.334.7] — 2026-12-25
 
 > **Lote: leveza (2.ª leva), Ensino Superior, período pela data e correções (#460, #462, #463, #464, #465, #466, #467,
