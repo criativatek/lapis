@@ -15,6 +15,18 @@ Lê-os — aqui fica só o essencial para uma sessão.
 
 **Codex:** este ficheiro não importa outros. **Abre e lê `docs/PRINCIPIOS-DO-LAPISPRO.md` no início de cada tarefa**, antes de planear ou alterar código. Procedimento de usabilidade (parecer `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR`): `docs/usabilidade.md`. O resto deste ficheiro são instruções operacionais.
 
+## Referências operacionais (cópia do `CLAUDE.md`)
+
+**Design — [DESIGN.md](DESIGN.md) manda na APP autenticada; [.impeccable.md](.impeccable.md) no site público. Ler antes de tocar em UI**
+
+- **Sem rostos identificáveis** nas fotos; nunca crianças. Capturas reais do produto antes de mocks.
+
+| Document | What it is |
+|---|---|
+| `docs/product-direction.md` | Approved strategic direction (personal + institutional models, authorship, profiles, navigation, setup). Read the matching section before specifying anything in those areas. |
+| `docs/product-direction.md` §0 | **Product phase (pre-commercial launch).** Usage, adoption and retention figures are not commercial KPIs and do not set strategic priorities; read before using usage data to justify cutting or pausing a feature. |
+| `docs/educacao-especial-referencial-funcional.md` | **Permanent strategic reference for Educação Especial e Inclusão (EE01–EE24).** Read before any work or architectural decision touching special education, inclusion, measures/adaptations, specialised support, collaboration between professionals or pedagogical continuity. A reference, not a rigid spec; never edit the original text. |
+
 ## Stack
 
 Laravel 13.20 · PHP 8.4 · MySQL 9.7 em CI/produção, 8.4 no serviço local `base` (porta **3306**) · Vue 3 + TypeScript ·

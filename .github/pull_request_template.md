@@ -4,7 +4,7 @@
 
 ## Usabilidade — critério de aceitação ([`docs/PRINCIPIOS-DO-LAPISPRO.md`](../docs/PRINCIPIOS-DO-LAPISPRO.md) §5; [`docs/usabilidade.md`](../docs/usabilidade.md))
 
-**Nível:** N0 (sem efeito na experiência) · N1 (muda um ecrã existente) · N2 (funcionalidade ou percurso novo)
+**Nível:** N0 (sem efeito na experiência) · N1 (muda um ecrã existente) · N2 (funcionalidade ou percurso novo, ou muda o que acontece depois de uma ação)
 
 <!-- N1: as 4 perguntas, com prova (capturas antes e depois a 1366 e 390 px). N2: as 12 e um percurso no browser com conta nova. Apaga o que não se aplica. -->
 
@@ -14,6 +14,8 @@
 4. **Peso:** quem não precisa vê isto? Que passo se retirou ou se pode retirar?
 
 **Verificado por:** agente · professores reais
+
+**Parecer de usabilidade (revisor):** ACEITAR · ACEITAR COM NOTAS · CORRIGIR · REPENSAR
 
 ## Testes
 

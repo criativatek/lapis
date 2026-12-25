@@ -33,23 +33,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Interno
 - **`docs/PRINCIPIOS-DO-LAPISPRO.md`** (novo) é a referência normativa comum a todas as ferramentas (Claude,
-  Codex), sessões e agentes. São 15 domínios, e cada princípio está marcado como aprovado, com a fonte, ou como
-  proposta por validar.
+  Codex), sessões e agentes. Abre com o princípio orientador e a ambição, tem 15 domínios, os 12 princípios de
+  conceção com o texto aprovado e as 12 perguntas de verificação. Cada princípio está marcado como aprovado, com a
+  fonte, ou como proposta por validar. As regras técnicas já escritas (§13.3, §30, §31) não se repetem: remete
+  para o `CLAUDE.md`, e há uma regra de precedência entre documentos.
 - **`CLAUDE.md` e `AGENTS.md`** passam a ter, em destaque, a declaração obrigatória que remete para o documento
   comum.
   - O `CLAUDE.md` importa-o com `@`, para que cada sessão do Claude Code o carregue.
   - O `AGENTS.md` manda o Codex abri-lo no início de cada tarefa.
   - A Definição de Concluído passa a incluir o parecer de usabilidade e a preservação do trabalho.
-- **`docs/usabilidade.md`** (novo) tem o procedimento: perguntas, níveis (proposta), pareceres, percursos, perfis,
-  guardas, registo da complexidade necessária e padrões de referência.
+- **`docs/usabilidade.md`** (novo) tem o procedimento: níveis e perguntas essenciais (proposta), pareceres,
+  percursos, perfis, guardas, registo da complexidade necessária e padrões de referência.
 - **Harmonização:**
-  - os agentes `reviewer`, `implementer` e `architect`;
+  - os agentes `reviewer`, `implementer`, `architect` e `explorer`;
+  - o `AGENTS.md` ganha as referências de design, de Educação Especial e da fase do produto;
+  - o exemplo de `DESIGN.md` passa para a 3.ª pessoa;
   - `docs/workflow.md`;
   - `docs/product-direction.md` §6.1;
   - o modelo de PR (`.github/pull_request_template.md`).
-- **`PrinciplesArchitectureTest`** (novo): falha se faltar o documento comum, se a declaração obrigatória ou a
-  importação desaparecerem, se um agente deixar de remeter para o documento, ou se uma referência a um ficheiro
-  ficar inválida.
+- **`PrinciplesArchitectureTest`** (novo): falha se faltar o documento comum, uma das 15 secções, um dos 12
+  princípios, o princípio orientador ou a ambição; se a declaração obrigatória ou a importação desaparecerem; se um
+  agente deixar de remeter para o documento; ou se uma referência a um ficheiro ficar inválida.
 
 ## [0.334.15] — 2026-12-25
 

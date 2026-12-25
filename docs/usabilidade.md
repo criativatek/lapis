@@ -2,7 +2,7 @@
 
 Procedimento do critério de aceitação de usabilidade definido em [`PRINCIPIOS-DO-LAPISPRO.md`](PRINCIPIOS-DO-LAPISPRO.md) §4 e §5, que é a referência normativa. Este documento diz como aplicá-lo, na medida certa e sem burocracia.
 
-> **Estado:** os pareceres (`ACEITAR` … `REPENSAR`) e as 12 perguntas foram aprovados pelo responsável. Os **níveis N0–N2** e as **4 perguntas essenciais** são uma **proposta da coordenação, em aplicação provisória** até validação.
+> **Estado:** **[A]** aprovados pelo responsável: os pareceres (`ACEITAR` … `REPENSAR`), as 12 perguntas, os percursos e os três perfis. **[P]** proposta da coordenação, em aplicação provisória até validação: os **níveis N0–N2** e as **4 perguntas essenciais**.
 
 ## 1. Níveis: a avaliação é proporcional à alteração
 
@@ -14,6 +14,8 @@ Procedimento do critério de aceitação de usabilidade definido em [`PRINCIPIOS
 
 O autor indica o nível na PR. O revisor pode subi-lo, nunca descê-lo.
 
+**Modelo de PR:** `gh pr create --body` (ou `--body-file`) ignora o modelo `.github/pull_request_template.md`. Quem abre a PR assim tem de incluir no texto os campos do modelo: nível, respostas com prova, «Verificado por» e o parecer de usabilidade do revisor.
+
 ## 2. As 4 perguntas essenciais (N1)
 
 1. **Começo e fim:** o professor sabe onde começar e o que aconteceu depois da ação?
@@ -23,49 +25,33 @@ O autor indica o nível na PR. O revisor pode subi-lo, nunca descê-lo.
 
 ## 3. As 12 perguntas (N2)
 
-1. Um professor que nunca usou a plataforma percebe intuitivamente o que deve fazer?
-2. Consegue identificar onde iniciar a operação?
-3. Compreende a terminologia?
-4. Conclui a tarefa sem manual nem ajuda?
-5. Há passos, cliques, confirmações ou configurações dispensáveis?
-6. A plataforma pode assumir alguma decisão segura e reversível? Só configuração, predefinições e preenchimento; nunca uma decisão pedagógica sobre um aluno.
-7. É evidente o que acontece depois de cada ação?
-8. É fácil corrigir um engano?
-9. As mensagens de erro explicam o problema e como resolvê-lo?
-10. Acrescenta complexidade visual ou cognitiva a quem não precisa?
-11. Mantém-se simples em computador, tablet e telemóvel?
-12. Dificulta algum percurso que era simples?
+As doze perguntas, e o que avaliar antes e durante a implementação, estão em [`PRINCIPIOS-DO-LAPISPRO.md`](PRINCIPIOS-DO-LAPISPRO.md) §5 e não se repetem aqui.
 
-**Antes de implementar (N2):**
-- qual é o problema real e com que frequência acontece;
-- quem beneficia;
-- se já existe um mecanismo que o resolva;
-- que impacto tem no conjunto;
-- qual é a alternativa mais simples que resolve tudo.
+## 4. Percursos reais no browser **[A]**
 
-## 4. Percursos no browser
+Os testes automáticos são indispensáveis, mas a avaliação da facilidade de utilização exige também a observação de percursos reais. Sempre que relevante, fazem-se ensaios no navegador, com dados fictícios, considerando:
+- uma conta nova, sem dados;
+- uma conta parcialmente configurada;
+- uma conta com utilização regular;
+- uma conta com elevado volume de informação;
+- situações de erro e recuperação;
+- interrupções durante uma operação;
+- utilização em computador, tablet e telemóvel;
+- alternância entre dispositivos.
 
-Nas alterações N2, e no fim de cada lote de integração, percorrer a interface com dados fictícios, conforme o que a alteração toca:
-- conta nova, sem dados;
-- conta parcialmente configurada;
-- conta com uso regular;
-- conta com muito volume;
-- erro e recuperação: sem rede, sessão expirada, gravação recusada;
-- interrupção a meio: recarregar, «Atrás», fechar o separador;
-- computador, tablet e telemóvel;
-- alternância entre aparelhos.
+«Importa distinguir claramente a verificação técnica realizada por agentes da validação efetiva por utilizadores humanos.» Quem conhece a arquitetura avalia mal a intuitividade. Cada parecer diz se a verificação foi feita por um agente ou validada por professores reais; os ensaios com professores reais têm importância crescente.
 
-**Três perfis de utilizador.** Servem-se os três sem obrigar o primeiro à complexidade do terceiro:
+**Três perfis de utilização [A]:**
 
-| Perfil | Precisa de |
+| Perfil | Necessidade principal |
 |---|---|
-| Pouca experiência digital | Autonomia e orientação imediata |
-| Utilizador regular | Rapidez e eficiência |
-| Avançado | Flexibilidade e profundidade |
+| Professor com pouca experiência digital | Autonomia e orientação imediata |
+| Professor utilizador regular | Rapidez e eficiência |
+| Professor avançado | Flexibilidade e profundidade funcional |
 
-A resposta é a **descoberta progressiva em cada ecrã**: o essencial à vista e o resto a um gesto. Não se usa um interruptor global «modo simples / avançado», que duplica os percursos a testar e confunde.
+«Devemos conseguir servir os três sem obrigar o primeiro a enfrentar a complexidade de que apenas o terceiro necessita.»
 
-**Agentes não são professores.** Quem conhece a arquitetura avalia mal a intuitividade. Cada parecer diz se a verificação foi feita por um agente ou validada por professores reais. Os ensaios com professores têm importância crescente e dependem de decisão do responsável.
+**[P]** A resposta é a **descoberta progressiva em cada ecrã**: o essencial à vista e o resto a um gesto. Não se usa um interruptor global «modo simples / avançado», que duplica os percursos a testar e confunde.
 
 ## 5. O parecer de usabilidade
 
@@ -116,5 +102,4 @@ Casos já resolvidos que servem de modelo:
 - **Apagar com «Anular»:** um toque, e «Anular» à mão durante uns segundos, no mesmo sítio e acessível pelo teclado. Substitui a confirmação em dois passos.
 - **Alterar um elemento já corrigido:** antes de guardar, mostra-se aluno a aluno o que muda. O que se aplica é exatamente o que se mostrou. O que está consolidado nunca muda em silêncio.
 - **Estados com identidade:** «Faltou», «Não aplicável — <motivo>», «Por avaliar» e o zero têm o mesmo nome e significado em todos os ecrãs, PDF e Excel. A percentagem é cortada da mesma forma em todo o lado. O Excel guarda o valor exato.
-- **Preservação do trabalho na grelha:** sair, usar «Atrás» ou recarregar grava primeiro. Se não puder gravar, pergunta. O cursor abre numa célula vazia.
 - **Formulário progressivo:** o que já vem preenchido fica recolhido e é dito num resumo. Um erro reabre o grupo.

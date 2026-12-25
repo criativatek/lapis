@@ -21,8 +21,9 @@ publicar uma turma publicava as classificações de outra turma do mesmo ano.)
 experiência (nível N1 ou N2), dá **sempre** um parecer de usabilidade à parte do
 técnico: `ACEITAR` · `ACEITAR COM NOTAS` · `CORRIGIR` · `REPENSAR`. Uma
 implementação tecnicamente correta pode merecer `CORRIGIR` ou `REPENSAR`.
-- Nas N1, responde às 4 perguntas essenciais; nas N2, às 12 e com percurso no
-  browser.
+- Nas N1, responde às 4 perguntas essenciais; nas N2, às 12. Nas N2, a prova no
+  browser é produzida pelo AUTOR; tu verifica-la e, quando possível, reprodu-la
+  com Playwright via Bash.
 - Fundamenta com prova: captura, percurso, contagem de passos. Um «sim» sem
   prova conta como não verificado.
 - Propõe pelo menos uma simplificação, ou justifica que não há nenhuma.
