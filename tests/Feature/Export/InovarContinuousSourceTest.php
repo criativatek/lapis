@@ -457,6 +457,8 @@ class InovarContinuousSourceTest extends TestCase
                         scaleLevelId: null,
                         explanation: ['basis' => 'own'],
                     ),
+                    // A forma de ClassResultsCalculator::forPeriod(): ninguém faltou a tudo neste duplo.
+                    'full_absence' => ['overall' => null, 'domains' => [], 'elements' => []],
                 ]];
             }
         };
