@@ -1034,7 +1034,7 @@ function destroyEvent(event: CalendarEvent): void {
                         -->
                         <p
                             v-if="day.exception && namesExceptionOn(day)"
-                            class="mt-1 flex items-start gap-1 px-1 text-[0.7rem] leading-tight"
+                            class="mt-1 flex items-start gap-1 px-1 text-xs leading-tight"
                             :class="EXCEPTION_ACCENT"
                             :data-exception-start="day.exception.ulid"
                             :title="`${day.exception.type_label} · ${day.exception.title} · ${exceptionRange(day.exception)}`"
@@ -1045,7 +1045,7 @@ function destroyEvent(event: CalendarEvent): void {
                             />
                             <span class="min-w-0 flex-1">
                                 <span
-                                    class="block truncate text-[0.6rem] font-semibold tracking-wide"
+                                    class="block truncate text-xs font-semibold tracking-wide"
                                     >{{ day.exception.type_short_label }}</span
                                 >
                                 <span class="block truncate">{{
@@ -1084,7 +1084,7 @@ function destroyEvent(event: CalendarEvent): void {
                                 <Link
                                     v-if="item.kind === 'assessment'"
                                     :href="item.assessment.href"
-                                    class="flex items-start gap-1 rounded-md border border-foreground/25 bg-background/80 px-1.5 py-1 text-[0.7rem] leading-tight font-medium transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="flex items-start gap-1 rounded-md border border-foreground/25 bg-background/80 px-1.5 py-1 text-xs leading-tight font-medium transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
                                     :title="`${item.assessment.title} · ${item.assessment.class_label} · ${item.assessment.type}`"
                                 >
                                     <ClipboardCheck
@@ -1119,7 +1119,7 @@ function destroyEvent(event: CalendarEvent): void {
                                     v-else-if="item.kind === 'collaboration'"
                                     :href="item.collaboration.href"
                                     :data-collaboration-ulid="item.collaboration.ulid"
-                                    class="flex items-start gap-1 rounded-md border border-dashed border-foreground/30 bg-background/60 px-1.5 py-1 text-[0.7rem] leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="flex items-start gap-1 rounded-md border border-dashed border-foreground/30 bg-background/60 px-1.5 py-1 text-xs leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
                                     :title="item.collaboration.label"
                                 >
                                     <Handshake
@@ -1147,7 +1147,7 @@ function destroyEvent(event: CalendarEvent): void {
                                     type="button"
                                     :data-event-ulid="item.event.ulid"
                                     :data-event-type="item.event.type"
-                                    class="flex w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-[0.7rem] leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
+                                    class="flex w-full items-start gap-1 rounded-md border px-1.5 py-1 text-left text-xs leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
                                     :class="eventEntryClasses(item.event.type)"
                                     :title="`${item.event.type_label} · ${item.event.title}`"
                                     @click="openEvent(item.event)"
@@ -1169,7 +1169,7 @@ function destroyEvent(event: CalendarEvent): void {
                                             cabe.
                                         -->
                                         <span
-                                            class="block truncate text-[0.6rem] font-semibold tracking-wide"
+                                            class="block truncate text-xs font-semibold tracking-wide"
                                             :class="eventBadgeClasses(item.event.type)"
                                             >{{ item.event.type_short_label
                                             }}{{
@@ -1190,7 +1190,7 @@ function destroyEvent(event: CalendarEvent): void {
                             v-if="hiddenCount(day) > 0"
                             type="button"
                             data-overflow
-                            class="mt-1 flex min-h-11 w-full items-center justify-center rounded-md px-1 text-[0.7rem] font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            class="mt-1 flex min-h-11 w-full items-center justify-center rounded-md px-1 text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             @click="toggle(day.date)"
                         >
                             {{
