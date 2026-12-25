@@ -722,3 +722,83 @@ describe('classroom/Index — saída segura com um diálogo aberto e nomes fora 
         second.unmount();
     });
 });
+
+describe('classroom/Index — D-7: nomes escritos pelo professor fora do ecrã de escolha', () => {
+    const flush = async () => {
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+    };
+    const account = {
+        preferences: { inicial: 'leitura' },
+        revision: 1,
+        items: [
+            {
+                ulid: '01ACT',
+                kind: 'activity' as const,
+                title: 'Apoio ao aluno Martim',
+                body: null,
+                duration_minutes: 10,
+                ambient: null,
+                position: 0,
+                revision: 1,
+            },
+            {
+                ulid: '01READ',
+                kind: 'reading' as const,
+                title: 'Leitura do Martim',
+                body: 'Clube do Martim',
+                duration_minutes: 15,
+                ambient: 'biblioteca',
+                position: 0,
+                revision: 1,
+            },
+        ],
+    };
+
+    it('nem o nome da leitura nem o título discreto aparecem no ecrã de escolha', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-read', account },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-initial"]').text(),
+        ).toContain('Leitura individual');
+        expect(wrapper.text()).not.toContain('Martim');
+        wrapper.unmount();
+    });
+
+    it('recarregar a meio de uma atividade guardada: a faixa «Retomar» não diz o nome com a lista fechada', async () => {
+        const first = mount(Index, {
+            props: { context, storage_scope: 'scope-mine', account },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await first
+            .find('[data-test="classroom-my-activities-toggle"]')
+            .trigger('click');
+        const use = first
+            .findAll('[data-test="classroom-my-activities"] button')
+            .find((button) => button.text() === 'Usar');
+
+        await use!.trigger('click');
+        await flush();
+        first.unmount();
+        document.body.innerHTML = '';
+
+        const second = mount(Index, {
+            props: { context, storage_scope: 'scope-mine', account },
+            attachTo: document.body,
+        });
+
+        await flush();
+        const strip = second.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Uma atividade minha');
+        expect(second.text()).not.toContain('Martim');
+        second.unmount();
+    });
+});

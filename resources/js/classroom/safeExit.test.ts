@@ -85,6 +85,7 @@ describe('saída segura da Sala de Aula (D-7)', () => {
         proceedExit(router);
         expect(router.visit).toHaveBeenCalledWith(
             'http://localhost/lessons/01X',
+            expect.anything(),
         );
         expect(isExitPending()).toBe(false);
         // Depois de confirmar, a visita já não volta a parar.
@@ -162,6 +163,68 @@ describe('saída segura — separador sem página anterior', () => {
 
         expect(router.visit).toHaveBeenCalledWith('/dashboard');
         length.mockRestore();
+        stop();
+    });
+});
+
+describe('saída segura — o recuo parou na própria Sala (depois de recarregar)', () => {
+    it('as guardas voltam a valer: «Sair» e o Retroceder passam outra vez pelo ecrã neutro', () => {
+        resetSafeExitForTests();
+        installPopstateGate();
+
+        const go = vi
+            .spyOn(window.history, 'go')
+            .mockImplementation(() => undefined);
+        const length = vi
+            .spyOn(window.history, 'length', 'get')
+            .mockReturnValue(5);
+        const router = fakeRouter();
+        const stop = installSafeExit(router);
+
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        proceedExit(router);
+        expect(go).toHaveBeenCalledWith(-2);
+
+        // O recuo chegou a outra entrada da Sala (mesmo caminho): não se saiu.
+        window.history.replaceState({ page: {} }, '', '/sala-de-aula');
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+
+        expect(window.history.state).toMatchObject({
+            classroomExitGuard: true,
+        });
+        expect(router.before('/dashboard').defaultPrevented).toBe(true);
+        expect(isExitPending()).toBe(true);
+
+        stayInClassroom();
+        window.dispatchEvent(
+            new PopStateEvent('popstate', { state: { page: {} } }),
+        );
+        expect(useExitPending().value).toEqual({ kind: 'back' });
+
+        go.mockRestore();
+        length.mockRestore();
+        stop();
+    });
+
+    it('uma visita confirmada que não sai da Sala (falhou) volta a armar as guardas', () => {
+        resetSafeExitForTests();
+
+        const router = fakeRouter();
+        const stop = installSafeExit(router);
+
+        router.before('/lessons/01X');
+        proceedExit(router);
+
+        const options = router.visit.mock.calls[0][1] as {
+            onFinish: () => void;
+        };
+
+        options.onFinish();
+        expect(router.before('/lessons/01X').defaultPrevented).toBe(true);
         stop();
     });
 });

@@ -25,11 +25,13 @@ type InertiaRouter = {
         event: 'before',
         callback: (event: CustomEvent) => boolean | void,
     ) => () => void;
-    visit: (href: string) => void;
+    visit: (href: string, options?: { onFinish?: () => void }) => void;
 };
 
 const pending = ref<ExitTarget | null>(null);
 let leaving = false;
+/** O caminho da Sala (`/sala-de-aula`): sair é ir para outro. */
+let classroomPath: string | null = null;
 
 const GUARD_KEY = 'classroomExitGuard';
 
@@ -58,8 +60,27 @@ function pushGuard(): void {
     );
 }
 
+/** Ainda na Sala (o recuo parou numa entrada dela): as guardas voltam a valer. */
+function rearmIfStillHere(): void {
+    if (!leaving || window.location.pathname !== classroomPath) {
+        return;
+    }
+
+    leaving = false;
+
+    const state = window.history.state as Record<string, unknown> | null;
+
+    if (!state?.[GUARD_KEY]) {
+        pushGuard();
+    }
+}
+
 function onPopstate(): boolean {
     if (leaving) {
+        // «Continuar» recuou, mas parou noutra entrada da própria Sala (depois de
+        // recarregar): não se saiu, por isso a saída segura volta a valer.
+        rearmIfStillHere();
+
         return false;
     }
 
@@ -79,6 +100,8 @@ export function installSafeExit(router: InertiaRouter): () => void {
     pending.value = null;
 
     const here = window.location.pathname;
+
+    classroomPath = here;
     const state = window.history.state as Record<string, unknown> | null;
 
     if (!state?.[GUARD_KEY]) {
@@ -127,7 +150,8 @@ export function proceedExit(router: InertiaRouter): void {
     pending.value = null;
 
     if (target.kind === 'visit') {
-        router.visit(target.href);
+        // Se a visita não sair da Sala (falhou, foi cancelada), as guardas voltam.
+        router.visit(target.href, { onFinish: () => rearmIfStillHere() });
 
         return;
     }

@@ -206,6 +206,36 @@ onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', warnIfUnsaved);
 });
 
+/**
+ * O que a faixa «Retomar» diz: o tipo de atividade, nunca um nome escrito pelo
+ * professor (D-7) — a não ser o de uma atividade guardada com a lista aberta.
+ */
+const ORIGIN_LABELS: Record<string, string> = {
+    reading: 'Leitura',
+    autonomous: 'Trabalho autónomo',
+    quick: 'Temporizador',
+    clock: 'Relógio',
+    neutral: 'Ecrã neutro',
+    summary: 'Sumário',
+    homework: 'Trabalho de casa',
+    message: 'Mensagem',
+    once: 'Atividade',
+};
+
+const restorableLabel = computed(() => {
+    const cfg = restorable.value?.cfg;
+
+    if (!cfg) {
+        return '';
+    }
+
+    if (cfg.origin === 'mine') {
+        return activitiesOpen.value ? cfg.name : 'Uma atividade minha';
+    }
+
+    return ORIGIN_LABELS[cfg.origin ?? 'message'] ?? 'Atividade';
+});
+
 function discardRestorable(): void {
     restorable.value = null;
     restorableWithoutText.value = false;
@@ -600,13 +630,13 @@ function previewAmbient(ambient: string): void {
         >
             <p v-if="restorableWithoutText" class="text-sm">
                 A página foi recarregada a meio de
-                <strong>«{{ restorable.cfg.name }}»</strong>. Por privacidade, o
+                <strong>«{{ restorableLabel }}»</strong>. Por privacidade, o
                 texto não ficou guardado.
             </p>
             <p v-else class="text-sm">
                 A página foi recarregada a meio de
-                <strong>«{{ restorable.cfg.name }}»</strong>. Nada volta ao ecrã
-                sem o seu gesto; a contagem continuou.
+                <strong>«{{ restorableLabel }}»</strong>. Nada volta ao ecrã sem
+                o seu gesto; a contagem continuou.
             </p>
             <div class="flex flex-wrap gap-2">
                 <Button
@@ -655,18 +685,15 @@ function previewAmbient(ambient: string): void {
                 </p>
 
                 <template v-if="state.prefs.inicial === 'leitura'">
+                    <!-- D-7: o nome e o título discreto que o professor deu à
+                         leitura não aparecem no ecrã de escolha (pode estar
+                         projetado); estão nas Preferências. -->
                     <h2
                         id="classroom-initial"
                         class="font-serif text-2xl font-normal"
                     >
-                        {{ state.leitura.nome }}
+                        Leitura individual
                     </h2>
-                    <p
-                        v-if="state.leitura.eyebrow"
-                        class="text-sm text-muted-foreground"
-                    >
-                        {{ state.leitura.eyebrow }}
-                    </p>
                     <div class="flex flex-wrap gap-2">
                         <Button
                             size="lg"

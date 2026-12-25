@@ -52,12 +52,21 @@ class ClassroomItemController extends Controller
                     ->where('client_key', $clientKey)
                     ->first();
 
-                // Aplica o conteúdo desta tentativa: entre o pedido perdido e a repetição o
-                // professor pode ter continuado a escrever, e o texto mais recente é este.
                 if ($repeated instanceof ClassroomItem && $repeated->kind === $kind) {
-                    $repeated->forceFill($this->attributes($data) + ['revision' => $repeated->revision + 1])->save();
+                    // Ninguém lhe mexeu desde a criação (revisão 1): aplica o conteúdo desta
+                    // tentativa — entre o pedido perdido e a repetição o professor pode ter
+                    // continuado a escrever. A revisão fica: é ainda a mesma criação.
+                    if ($repeated->revision === 1) {
+                        $repeated->forceFill($this->attributes($data))->save();
 
-                    return response()->json(['item' => $repeated->toClassroomArray()]);
+                        return response()->json(['item' => $repeated->toClassroomArray()]);
+                    }
+
+                    // Já foi alterado noutro sítio: não se sobrescreve; 409 com o atual.
+                    return response()->json([
+                        'message' => __('Este item foi alterado noutra janela ou dispositivo. Foi reposta a versão mais recente.'),
+                        'item' => $repeated->toClassroomArray(),
+                    ], 409);
                 }
             }
 

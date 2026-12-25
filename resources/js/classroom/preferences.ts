@@ -565,7 +565,12 @@ type TrackedItem = {
 
 /** O conteúdo de um item tal como o servidor o guarda ('' passa a null). */
 function comparable(item: ClassroomItemPayload | ClassroomAccountItem): string {
-    const empty = (value: string | null) => (value === '' ? null : value);
+    // Como o servidor guarda: sem espaços nas pontas (TrimStrings) e '' como null.
+    const empty = (value: string | null) => {
+        const trimmed = typeof value === 'string' ? value.trim() : value;
+
+        return trimmed === '' ? null : trimmed;
+    };
 
     return JSON.stringify([
         item.kind,
@@ -843,6 +848,7 @@ export function createClassroomStore(
                     : {};
 
                 settingsRevision = Number(data.revision) || 0;
+                unackedSettings.clear();
                 state.prefs = parsePreferences({
                     ...state.prefs,
                     ...remote,

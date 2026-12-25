@@ -157,3 +157,34 @@ describe('ClassroomLayout — saída segura (D-7)', () => {
         resetSafeExitForTests();
     });
 });
+
+describe('ClassroomLayout — «Ficar» devolve o foco', () => {
+    it('o foco volta ao elemento onde estava antes do ecrã neutro', async () => {
+        const { requestExit, stayInClassroom, resetSafeExitForTests } =
+            await import('@/classroom/safeExit');
+        const { nextTick } = await import('vue');
+        const wrapper = mount(ClassroomLayout, {
+            slots: {
+                default: '<button data-test="before">Voltar à aula</button>',
+            },
+            attachTo: document.body,
+        });
+        const before = document.querySelector(
+            '[data-test="before"]',
+        ) as HTMLButtonElement;
+
+        before.focus();
+        requestExit({ kind: 'visit', href: '/lessons/01X' });
+        await nextTick();
+        await nextTick();
+        expect(document.activeElement?.id).toBe('classroom-exit-title');
+
+        stayInClassroom();
+        await nextTick();
+        await nextTick();
+        expect(document.activeElement).toBe(before);
+
+        wrapper.unmount();
+        resetSafeExitForTests();
+    });
+});

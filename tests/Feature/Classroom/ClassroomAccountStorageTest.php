@@ -663,7 +663,13 @@ class ClassroomAccountStorageTest extends TestCase
 
         $this->assertSame($first, $again->json('item.ulid'));
         $this->assertSame('Pares, editada', $again->json('item.title'));
-        $this->assertSame(2, $again->json('item.revision'));
+        $this->assertSame(1, $again->json('item.revision'));
+
+        // Alterado noutro dispositivo (revisão 2): uma repetição atrasada não o sobrescreve.
+        $this->asTeacher()->putJson("/sala-de-aula/itens/{$first}", ['kind' => 'activity', 'title' => 'Do outro dispositivo', 'revision' => 1])->assertOk();
+        $late = $this->postItem($payload)->assertStatus(409);
+        $this->assertSame('Do outro dispositivo', $late->json('item.title'));
+        $this->assertSame('Do outro dispositivo', ClassroomItem::query()->where('ulid', $first)->value('title'));
         $this->assertSame(1, ClassroomItem::query()->where('user_id', $this->teacher->getKey())->count());
 
         // A mesma chave noutra pessoa é outra criação.

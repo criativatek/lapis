@@ -242,6 +242,13 @@ const showAllAmbients = computed(
 );
 const myActivities = computed(() => props.store.state.minhas.slice(0, 6));
 const mineOpen = ref(false);
+
+// D-7: fechar ou trocar de menu (por qualquer caminho) volta a fechar a lista.
+watch(menu, (current) => {
+    if (current !== 'other') {
+        mineOpen.value = false;
+    }
+});
 const canFullscreen = computed(
     () =>
         typeof document !== 'undefined' &&
@@ -693,6 +700,8 @@ function toggleMenu(which: 'more' | 'other'): void {
 function closeMenus(): void {
     menu.value = 'none';
     showMoreAmbients.value = false;
+    // D-7: a lista das atividades guardadas volta a fechar com o menu.
+    mineOpen.value = false;
 }
 
 function openHelp(): void {

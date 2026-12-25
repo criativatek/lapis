@@ -101,11 +101,19 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
 
                 delete latest.client_key;
                 const current = items.get(repeated)!;
-                const item = {
-                    ...current,
-                    ...latest,
-                    revision: current.revision + 1,
-                };
+
+                if (current.revision !== 1) {
+                    return {
+                        ok: false,
+                        status: 409,
+                        data: {
+                            message: 'Alterado noutro sítio.',
+                            item: current,
+                        },
+                    };
+                }
+
+                const item = { ...current, ...latest };
 
                 items.set(repeated, item);
 
@@ -171,6 +179,9 @@ function fakeServer(initial: Partial<ClassroomAccount> = {}) {
             const item = {
                 ...current,
                 ...rest,
+                // Como o TrimStrings do servidor.
+                title: rest.title?.trim() || null,
+                body: rest.body?.trim() || null,
                 revision: current.revision + 1,
             };
 
@@ -885,6 +896,65 @@ describe('opção C — respostas perdidas, apagar e limites (revisão de e46ac3
         expect(server.settings.preferences).toMatchObject({
             ambiente: 'marcador',
         });
+    });
+
+    it('o 409 da própria gravação reconhece-se mesmo com espaços nas pontas (o servidor apara-os)', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        store.saveActivity({
+            id: 'A1',
+            nome: 'V1',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        const id = store.state.minhas[0].id;
+
+        server.loseNextUpdate();
+        store.saveActivity({
+            id,
+            nome: 'V2  ',
+            dur: 5,
+            instr: ' passo 1 ',
+            amb: 'pref',
+        });
+        await store.settled();
+        store.saveActivity({ id, nome: 'V3', dur: 5, instr: '', amb: 'pref' });
+        await store.retrySync();
+        await store.settled();
+
+        expect(store.state.minhas[0].nome).toBe('V3');
+        expect(server.items.get(id)!.title).toBe('V3');
+    });
+
+    it('uma repetição atrasada de uma criação já alterada noutro sítio não a sobrescreve', async () => {
+        const server = fakeServer();
+        const store = createClassroomStore('scope-a', {
+            transport: server.transport,
+        });
+
+        server.loseNextResponse();
+        store.saveActivity({
+            id: 'A1',
+            nome: 'Daqui',
+            dur: 5,
+            instr: '',
+            amb: 'pref',
+        });
+        await store.settled();
+        // Outro dispositivo alterou-a entretanto (revisão 2).
+        const [ulid, item] = [...server.items.entries()][0];
+        server.items.set(ulid, { ...item, title: 'Do outro', revision: 2 });
+
+        await store.retrySync();
+        await store.settled();
+
+        expect(server.items.get(ulid)!.title).toBe('Do outro');
+        expect(store.state.minhas[0].nome).toBe('Do outro');
     });
 
     it('«Eliminar» depois de uma criação sem resposta apaga também no servidor', async () => {

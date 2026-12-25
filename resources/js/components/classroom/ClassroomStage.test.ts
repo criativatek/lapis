@@ -789,6 +789,13 @@ describe('ClassroomStage — D-7: nomes guardados fora do ecrã projetado', () =
         expect(wrapper.find('[data-test="stage-other-mine"]').text()).toContain(
             'Apoio ao aluno Martim',
         );
+
+        // Fechar o menu volta a fechar a lista.
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+        await wrapper.find('[data-test="stage-other"]').trigger('click');
+        expect(wrapper.find('[data-test="stage-other-mine"]').exists()).toBe(
+            false,
+        );
         wrapper.unmount();
     });
 

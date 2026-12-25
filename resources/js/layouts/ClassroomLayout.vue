@@ -52,12 +52,30 @@ function releaseInert(): void {
     inerted = [];
 }
 
+// Onde estava o foco antes do ecrã neutro: «Ficar» devolve-o lá.
+let returnFocus: HTMLElement | null = null;
+
 watch(exitPending, (target) => {
     releaseInert();
 
     if (!target) {
+        const previous = returnFocus;
+
+        returnFocus = null;
+        void nextTick(() => {
+            if (previous?.isConnected) {
+                previous.focus({ preventScroll: true });
+            }
+        });
+
         return;
     }
+
+    returnFocus =
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement !== document.body
+            ? document.activeElement
+            : null;
 
     void nextTick(() => {
         for (const element of Array.from(document.body.children)) {
