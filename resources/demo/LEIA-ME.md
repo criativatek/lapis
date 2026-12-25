@@ -74,21 +74,23 @@ desaparecerem, ajustam-se **os dados fictícios**, nunca o motor.
 
 Valores do `normalized_value` (resultado global, em %) tal como o snapshot os traz.
 
+Valores com seis casas, arredondados à 6.ª casa (meio para cima) como o motor os dá desde a D-3; nenhum nível nem proposta mudou com essa correção.
+
 | # | Situação | Aluno | Antes (exemplo original) | Depois | Variação |
 |---|---|---|---|---|---|
-| 1 | A percentagem muda e o nível não | N.º 4, Dinis Tinteiro (fictício) | 75,043554 % · nível 4 | 75,307059 % · nível 4 | Concluir a correção |
-| 2 | Passagem do nível 2 para o 3 | N.º 2, Bento Marcador (fictício) | 46,558730 % · nível 2 | 50,228032 % · nível 3 | Concluir a correção |
-| 3 | A proposta de classificação muda | N.º 9, Iolanda Lápis (fictício) | 71,098310 % · nível 4 | 67,429008 % · nível 3 | Concluir a correção |
-| 4 | Outras ponderações: uns mudam de nível, outros não | N.º 3, Celeste Caderno (fictício): 5 → 4; N.º 18, Sancho Marcador (fictício): 3 → 4; os outros 22 mudam só a percentagem (por exemplo, N.º 1: 84,066753 % → 83,519203 %, nível 4) | N.º 3: 89,661761 % · 5; N.º 18: 69,308026 % · 3 | N.º 3: 88,631573 % · 4; N.º 18: 69,908975 % · 4 | Outras ponderações |
-| 5 | A cobertura muda por uma falta | N.º 11, Leonor Caderno (fictício) | 74,039072 % · nível 4 · sem aviso | 74,039072 % · nível 4 · **com aviso de cobertura** | Concluir a correção |
-| 6 | O efeito de um bónus (abaixo do máximo) | N.º 19, Telma Caderno (fictício) | 77,822648 % · nível 4 | 78,277194 % · nível 4 | Concluir a correção |
-| 7 | Proposta calculada ≠ decisão do professor | N.º 18, Sancho Marcador (fictício) | Proposta: 69,308026 % · nível 3 (Suficiente) | Decisão fictícia: 4 (Bom), só apresentada, nunca gravada | Exemplo original |
+| 1 | A percentagem muda e o nível não | N.º 4, Dinis Tinteiro (fictício) | 75,043555 % · nível 4 | 75,307060 % · nível 4 | Concluir a correção |
+| 2 | Passagem do nível 2 para o 3 | N.º 2, Bento Marcador (fictício) | 46,558731 % · nível 2 | 50,228033 % · nível 3 | Concluir a correção |
+| 3 | A proposta de classificação muda | N.º 9, Iolanda Lápis (fictício) | 71,098311 % · nível 4 | 67,429009 % · nível 3 | Concluir a correção |
+| 4 | Outras ponderações: uns mudam de nível, outros não | N.º 3, Celeste Caderno (fictício): 5 → 4; N.º 18, Sancho Marcador (fictício): 3 → 4; os outros 22 mudam só a percentagem (por exemplo, N.º 1: 84,066754 % → 83,519204 %, nível 4) | N.º 3: 89,661762 % · 5; N.º 18: 69,308027 % · 3 | N.º 3: 88,631574 % · 4; N.º 18: 69,908976 % · 4 | Outras ponderações |
+| 5 | A cobertura muda por uma falta | N.º 11, Leonor Caderno (fictício) | 74,039073 % · nível 4 · sem aviso | 74,039073 % · nível 4 · **com aviso de cobertura** | Concluir a correção |
+| 6 | O efeito de um bónus (abaixo do máximo) | N.º 19, Telma Caderno (fictício) | 77,822649 % · nível 4 | 78,277194 % · nível 4 | Concluir a correção |
+| 7 | Proposta calculada ≠ decisão do professor | N.º 18, Sancho Marcador (fictício) | Proposta: 69,308027 % · nível 3 (Suficiente) | Decisão fictícia: 4 (Bom), só apresentada, nunca gravada | Exemplo original |
 
 Os casos difíceis do exemplo original: n.º 24 (ingresso tardio) com 74,869047 %
 · nível 4, sem zeros nos elementos anteriores à matrícula; n.º 7 (falta ao teste
 do período) com 79,613043 % · nível 4 e aviso de cobertura; n.º 12 («não
-aplicável» na apresentação oral) com 70,756147 % · nível 4, a Oralidade
-calculada só com a observação; n.º 15 com 15,050888 % · nível 1.
+aplicável» na apresentação oral) com 70,756148 % · nível 4, a Oralidade
+calculada só com a observação; n.º 15 com 15,050889 % · nível 1.
 
 Distribuição dos níveis propostos no exemplo original: 1 — 1 aluno · 2 — 2 ·
 3 — 8 · 4 — 12 · 5 — 1.

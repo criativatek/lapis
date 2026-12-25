@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
+import { deferWhileProjecting } from '@/lib/projection';
 import type { FlashToast, FlashToastAction } from '@/types/ui';
 
 function follow(action: FlashToastAction): void {
@@ -21,34 +22,41 @@ export function initializeFlashToast(): void {
             return;
         }
 
-        if (!data.action && !data.secondaryAction && !data.persistent) {
-            toast[data.type](data.message, undefined);
+        const show = () => {
+            if (!data.action && !data.secondaryAction && !data.persistent) {
+                toast[data.type](data.message, undefined);
 
-            return;
+                return;
+            }
+
+            const options: Parameters<typeof toast.success>[1] = {};
+
+            if (data.action) {
+                const action = data.action;
+                options.action = { label: action.label, onClick: () => follow(action) };
+            }
+
+            if (data.secondaryAction) {
+                const secondary = data.secondaryAction;
+                options.cancel = { label: secondary.label, onClick: () => follow(secondary) };
+            }
+
+            // Com um «Desfazer», o aviso fica o tempo suficiente para se usar.
+            if (data.action?.method === 'post') {
+                options.duration = 8000;
+            }
+
+            if (data.persistent) {
+                options.duration = Infinity;
+                options.closeButton = true;
+            }
+
+            toast[data.type](data.message, options);
+        };
+
+        // Com o ecrã a ser projetado, o aviso é só do professor: espera até ele sair.
+        if (!deferWhileProjecting(show)) {
+            show();
         }
-
-        const options: Parameters<typeof toast.success>[1] = {};
-
-        if (data.action) {
-            const action = data.action;
-            options.action = { label: action.label, onClick: () => follow(action) };
-        }
-
-        if (data.secondaryAction) {
-            const secondary = data.secondaryAction;
-            options.cancel = { label: secondary.label, onClick: () => follow(secondary) };
-        }
-
-        // Com um «Desfazer», o aviso fica o tempo suficiente para se usar.
-        if (data.action?.method === 'post') {
-            options.duration = 8000;
-        }
-
-        if (data.persistent) {
-            options.duration = Infinity;
-            options.closeButton = true;
-        }
-
-        toast[data.type](data.message, options);
     });
 }

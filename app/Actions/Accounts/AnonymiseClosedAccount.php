@@ -121,6 +121,8 @@ class AnonymiseClosedAccount
             'supports_closed' => 0,
             'support_texts' => 0,
             'lesson_reminders' => 0,
+            'classroom_settings' => 0,
+            'classroom_items' => 0,
             'accompaniments_ended' => 0,
             'accompaniment_texts' => 0,
             'diary_tag_texts' => 0,
@@ -223,6 +225,16 @@ class AnonymiseClosedAccount
             // organizações (uma conta anonimizada não fica com texto que mais
             // ninguém pode ver).
             $removed['lesson_reminders'] = DB::table('lesson_reminders')
+                ->where('user_id', $user->getKey())
+                ->delete();
+
+            // A Sala de Aula (opção C): as preferências e os itens — frases próprias, atividades,
+            // leitura e mensagem de fecho — são textos e configuração do próprio, guardados na
+            // conta e não numa organização. Saem com a identidade; nunca entraram nas cópias.
+            $removed['classroom_settings'] = DB::table('classroom_settings')
+                ->where('user_id', $user->getKey())
+                ->delete();
+            $removed['classroom_items'] = DB::table('classroom_items')
                 ->where('user_id', $user->getKey())
                 ->delete();
 

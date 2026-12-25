@@ -227,6 +227,7 @@ respeito a pessoa identificável.
 | `users` — password, `remember_token`, 2FA | **Invalidado**: password passa a um valor que não é hash válido, 2FA e token limpos |
 | `users.deactivated_at`, `anonymized_at` | **Carimbados**: `EnsureUserIsActive` recusa a sessão; `anonymized_at` é o que torna o comando idempotente |
 | `passkeys`, `sessions` (do utilizador) | **Eliminados** |
+| `classroom_settings`, `classroom_items` (do utilizador) | **Eliminados** — as preferências e os textos próprios da Sala de Aula (frases, atividades, leitura, mensagem de fecho) são da pessoa, não de uma organização. Ver [sala-de-aula.md](sala-de-aula.md) |
 | `usage_events`, `usage_daily_rollups`, `usage_user_states` (do utilizador) | **Já eliminados no pedido de encerramento** (métricas de utilização, 0.163.0); a anonimização volta a chamar `ForgetUsageData` por segurança, e não encontra nada. Ver [usage-insights.md](usage-insights.md) |
 | `student_identities` da organização pessoal | **Eliminados** — é isto que remove toda a PII de aluno |
 | `organization_identities` da organização pessoal | **Eliminados** |

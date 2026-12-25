@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Domain\Assessment\Bc;
+use App\Domain\Assessment\CalculationEngine;
 use App\Domain\Assessment\CalculationOutcome;
 use App\Domain\Assessment\DomainOutcome;
 use App\Domain\Assessment\NotApplicableReason;
@@ -182,8 +183,10 @@ class EvaluationSheetElements
                 'applied_on' => $appliedOn->format('Y-m-d'),
                 'applied_on_label' => $appliedOn->format('d/m/Y'),
                 'counted' => $counted,
+                // A percentagem do elemento está na unidade canónica do motor e arredonda
+                // pela mesma regra (D-3): um domínio de um só elemento lê o mesmo número.
                 'normalized_value' => $counted && ! Bc::isZero($group['possible'])
-                    ? Bc::truncate(Bc::mul(Bc::div($group['earned'], $group['possible']), '100'), 6)
+                    ? CalculationEngine::canonical(Bc::mul(Bc::div($group['earned'], $group['possible']), '100'))
                     : null,
                 'points_earned' => $counted ? Bc::truncate($group['earned'], 4) : null,
                 'points_possible' => $counted ? Bc::truncate($group['possible'], 4) : null,

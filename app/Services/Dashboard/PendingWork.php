@@ -373,6 +373,9 @@ final class PendingWork
                 'ulid' => $intervention->ulid,
                 'title' => $intervention->displayTitle(),
                 'target_label' => $this->targetLabel($intervention),
+                // D-7: só `student` traz um nome — o Painel oculta-o até «Mostrar nomes»;
+                // «Turma inteira» e «N alunos» ficam sempre à vista.
+                'target_type' => $intervention->target_type->value,
                 'review_on' => $intervention->review_on?->toDateString(),
                 'support_measure_level' => $intervention->support_measure_level,
                 'class' => $context->classSummary($class),

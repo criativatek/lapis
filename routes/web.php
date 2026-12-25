@@ -42,6 +42,9 @@ use App\Http\Controllers\ClassPhotoImportController;
 use App\Http\Controllers\ClassProfileMigrationController;
 use App\Http\Controllers\ClassProfileRequirementController;
 use App\Http\Controllers\ClassReassignmentController;
+use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\ClassroomItemController;
+use App\Http\Controllers\ClassroomSettingsController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
 use App\Http\Controllers\ClassSubstitutionController;
@@ -301,6 +304,20 @@ Route::middleware('throttle:60,1')->get('invitations/{token}', [InvitationAccept
 // organization must be resolved before the request reaches a controller.
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
+    // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,
+    // antes dos bindings e da validação). As preferências e os itens são da PESSOA, não da
+    // organização (opção C): pedidos JSON com fetch, no grupo `web` (CSRF).
+    Route::middleware('classroom')->group(function () {
+        Route::get('sala-de-aula', [ClassroomController::class, 'index'])->name('classroom.index');
+        Route::middleware('classroom-scope')->group(function () {
+            Route::put('sala-de-aula/preferencias', [ClassroomSettingsController::class, 'update'])->name('classroom.settings.update');
+            Route::post('sala-de-aula/itens', [ClassroomItemController::class, 'store'])->name('classroom.items.store');
+            Route::put('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'update'])->name('classroom.items.update');
+            Route::delete('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'destroy'])->name('classroom.items.destroy');
+        });
+    });
 
     // The "Primeiros passos" card's own state (A1a, Onboarding & Help) — see
     // OnboardingController. POST to hide it, DELETE to bring it back, same

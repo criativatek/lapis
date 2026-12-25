@@ -25,6 +25,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.12] — 2026-12-25
+
+> **Lote: cotação depois de concluir (13.2), nomes ocultos (D-7) e Sala de Aula desligada (#476, #486, #495).**
+> Revisão independente favorável. **1 migração nova** (Sala de Aula: `classroom_settings` e `classroom_items`).
+> Publicá-la em produção exige autorização expressa do responsável. Integrado na main; não publicado.
+
+### Alterado
+- **Corrigir um elemento já concluído (13.2).**
+  - Para mudar a cotação, os domínios, o bónus, «Conta para a classificação», a finalidade, o período ou a data,
+    é preciso «Reabrir correção».
+  - Antes de guardar, o professor vê, aluno a aluno, o resultado antes e depois em cada leitura, com o detalhe por
+    domínio, e confirma.
+  - O que se aplica é exatamente o que foi mostrado; se os dados mudarem entretanto, o impacto mostra-se de novo.
+  - «Associar domínios» segue o mesmo fluxo.
+  - As classificações confirmadas e os momentos consolidados não mudam; a auditoria regista os valores de antes e
+    de depois.
+  - Um elemento publicado ou arquivado continua fechado (#476).
+- **Nomes ocultos por omissão (D-7)** em «Registos mais recentes» e nas medidas do Painel, com «Mostrar nomes».
+  «Turma inteira» e «N alunos» continuam visíveis (#486).
+
+### Adicionado
+- **Sala de Aula**, integrada mas **desligada** (`CLASSROOM_ENABLED`). Só se projeta o que o professor escolhe
+  em «Mostrar no ecrã» (D-7). Os textos livres ficam na conta, só visíveis ao próprio (D-8, opção C). Antes de
+  voltar às páginas do professor há um ecrã neutro (saída segura) (#495).
+
+### Corrigido
+- Reabrir uma correção já não dá erro quando há um aluno que saiu da turma sem data de saída (#476).
+
+## [0.334.11] — 2026-12-25
+
+> **Lote: arredondamento a seis casas (D-3) e privacidade do «Atrás» (#496, #499).** Revisão independente
+> favorável. Sem migrações. Nenhuma classificação confirmada nem momento consolidado muda. Integrado na main; não
+> publicado.
+
+### Corrigido
+- **Motor 1.2: arredondamento a seis casas (D-3).** O valor de cada domínio, a média ponderada e a média da
+  avaliação contínua passam a ser arredondados (para cima no meio) em vez de truncados. Um 69,5 exato deixa de dar
+  69. Na avaliação contínua com pesos desiguais, também deixa de ficar sem nível nenhum.
+  - Só mudam as propostas abertas que caem exatamente num limite, e sempre para cima.
+  - Nada é recalculado nas classificações confirmadas nem nos momentos consolidados (#496).
+- **Privacidade num computador partilhado.** Depois de terminar a sessão, «Atrás» já não volta a mostrar páginas
+  com nomes de alunos ou do professor. O histórico do browser fica cifrado nas páginas com sessão e a chave é
+  descartada ao sair. As páginas com sessão e as fotografias deixam de ficar na cache do browser (#499).
+
+### Interno
+- `docs/domain-model.md` §9.2 e a ADR-0004 descrevem o arredondamento canónico e onde se aplica (#496).
+
 ## [0.334.10] — 2026-12-25
 
 > **Lote: turma de demonstração (desligada), 3.ª pessoa e validação no browser (#488, #489, #491).** Medidas
