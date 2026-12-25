@@ -25,6 +25,7 @@ use App\Models\StudentItemScore;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\Progress\BuildStudentFactualAlerts;
 use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
@@ -769,6 +770,21 @@ class StudentProgressPanelTest extends TestCase
         return collect($this->asTenant(fn (): array => app(BuildStudentStrengths::class)
             ->for($this->schoolClass(), $enrollment, $progress, $period)))
             ->firstWhere('key', 'progress_records');
+    }
+
+    #[Test]
+    public function factual_alerts_count_the_last_day_of_the_period_in_full(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $period = $this->period(2);
+        $this->record($enrollment, EvidenceKind::Difficulty, $period->ends_on->format('Y-m-d').' 14:30:00');
+        $this->record($enrollment, EvidenceKind::Difficulty, $period->ends_on->addDay()->toDateString());
+
+        $progress = $this->progress($enrollment);
+        $alerts = $this->asTenant(fn (): array => app(BuildStudentFactualAlerts::class)
+            ->for($this->schoolClass(), $enrollment, $progress, $period));
+
+        $this->assertSame(1, collect($alerts)->firstWhere('key', 'difficulty_records')['count'] ?? 0);
     }
 
     // --------------------------------------------- §10: potencialidades prudentes
