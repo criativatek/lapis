@@ -56,7 +56,7 @@
 - **Claro (papel):** fundo `#FAF8F2` (papel, nunca branco puro) · cartão
   `#FFFFFF` · tinta/texto e ACÇÃO `hsl(221 78% 50%)` (azul de agir — o `--primary` claro desde 0.125.0; era navy #1B2A46) ·
   secundário `#5C6577` · fios `#E8E4DA` · hover-linha `#F5F1E8` ·
-  lápis-proposta `#767E90` · **âmbar** `#F4BB57` + lavagem `#FBEED3` ·
+  lápis-proposta `#646C7E` · **âmbar** `#F4BB57` + lavagem `#FBEED3` ·
   esmeralda guardado/dados `#0E7A5F` + `#E3F1EA` · erro de sistema `#B0392F`.
 - **Escuro («ardósia», mesmo matiz 219 — já instalado na 0.119.0):** fundo
   `#0F1626`-família · superfícies `#16202F`/`#1D2A3F` · fios `#29364D` ·

@@ -30,7 +30,7 @@ type ImportableInstrument = {
     applied_on: string;
     total_points: number | null;
     allow_bonus: boolean;
-    items: ItemRow[];
+    items: (Omit<ItemRow, 'ulid'> & { ulid: string; has_criterion_note: boolean })[];
 };
 
 type ClassOption = { ulid: string; label: string };
