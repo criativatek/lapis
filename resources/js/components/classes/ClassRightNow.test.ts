@@ -41,6 +41,7 @@ describe('ClassRightNow — «Agora nesta turma»', () => {
                             key: 'l1',
                             start_time: '08:30',
                             end_time: '09:20',
+                            group_label: null,
                             number: '11',
                             outcome_label: null,
                             state: 'done',
@@ -81,5 +82,32 @@ describe('ClassRightNow — «Agora nesta turma»', () => {
             .filter((link) => link.classes().includes('bg-primary'));
         expect(primary).toHaveLength(1);
         expect(primary[0].attributes('href')).toBe('/assessments/i1');
+    });
+
+    it('distingue os turnos à mesma hora e dá a ação principal só a um', () => {
+        const turn = (group: string) => ({
+            key: `k-${group}`,
+            start_time: '08:30',
+            end_time: '09:20',
+            group_label: group,
+            number: null,
+            outcome_label: null,
+            state: 'unopened' as const,
+            opened: false,
+            href: '/lessons',
+        });
+        const wrapper = mount(ClassRightNow, {
+            props: {
+                rightNow: { ...empty, lessons: [turn('T1'), turn('T2')] },
+            },
+        });
+
+        expect(wrapper.text()).toContain('Aula de hoje às 08:30 · T1');
+        expect(wrapper.text()).toContain('Aula de hoje às 08:30 · T2');
+        expect(
+            wrapper
+                .findAll('a')
+                .filter((link) => link.classes().includes('bg-primary')),
+        ).toHaveLength(1);
     });
 });

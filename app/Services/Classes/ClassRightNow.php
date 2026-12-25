@@ -2,6 +2,7 @@
 
 namespace App\Services\Classes;
 
+use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Dashboard\DashboardContextFactory;
@@ -30,13 +31,15 @@ final class ClassRightNow
 
     /**
      * NULL quando não há o que dizer a quem olha: turma arquivada, turma que
-     * não leciona, ou em que só observa.
+     * não leciona ou em que só observa, e turma de um ano letivo diferente do
+     * escolhido na barra superior — as Aulas abrem no ano escolhido, e as
+     * ligações levariam a uma semana vazia.
      *
      * @return array<string, mixed>|null
      */
-    public function for(SchoolClass $class, User $teacher, ?CarbonImmutable $now = null): ?array
+    public function for(SchoolClass $class, User $teacher, ?AcademicYear $selectedYear, ?CarbonImmutable $now = null): ?array
     {
-        if ($class->isArchived()) {
+        if ($class->isArchived() || $selectedYear?->getKey() !== $class->academic_year_id) {
             return null;
         }
 
@@ -47,6 +50,7 @@ final class ClassRightNow
         }
 
         $lessons = [];
+        $groupLabels = $class->classGroups()->pluck('label', 'id');
 
         foreach ($this->agenda->for($context)['items'] as $item) {
             if ($item['kind'] !== 'lesson') {
@@ -54,7 +58,9 @@ final class ClassRightNow
             }
 
             $lessons[] = [
-                'key' => $item['key'],
+                // T1 e T2 à mesma hora, ainda por abrir, chegam com a mesma chave da agenda.
+                'key' => $item['key'].'-'.count($lessons),
+                'group_label' => $item['class_group_id'] === null ? null : $groupLabels->get($item['class_group_id']),
                 'start_time' => $item['start_time'],
                 'end_time' => $item['end_time'],
                 'number' => $item['lesson']['number'] ?? null,

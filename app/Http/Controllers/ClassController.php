@@ -381,7 +381,12 @@ class ClassController extends Controller
                     && $class->status === ClassStatus::Preparation
                     && $classHistory->blockingInPreparation($class) === [],
             ],
-            'rightNow' => app(ClassRightNow::class)->for($class, $this->user()),
+            // Só no ano letivo escolhido na barra superior: é nele que as Aulas abrem.
+            'rightNow' => app(ClassRightNow::class)->for(
+                $class,
+                $this->user(),
+                app(ResolveSelectedAcademicYear::class)->forRequest(AcademicYear::query()->forSchool()->get(), request()),
+            ),
             'shortcuts' => $this->shortcuts($class),
             'othersWork' => $this->othersWorkEntry($class),
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),

@@ -3,6 +3,7 @@ export type RightNowLesson = {
     key: string;
     start_time: string;
     end_time: string | null;
+    group_label: string | null;
     number: string | null;
     outcome_label: string | null;
     state: 'done' | 'pending' | 'current' | 'upcoming' | 'unopened';
@@ -65,7 +66,7 @@ const rows = computed<Row[]>(() => {
 
     const list: Row[] = lessons.map((lesson) => ({
         key: lesson.key,
-        title: `Aula de hoje às ${lesson.start_time}${lesson.number ? ` · lição n.º ${lesson.number}` : ''}`,
+        title: `Aula de hoje às ${lesson.start_time}${lesson.group_label ? ` · ${lesson.group_label}` : ''}${lesson.number ? ` · lição n.º ${lesson.number}` : ''}`,
         detail:
             lesson.outcome_label && lesson.state === 'done'
                 ? lesson.outcome_label
