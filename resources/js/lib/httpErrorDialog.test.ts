@@ -1,9 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { toast } from 'vue-sonner';
 import { initializeHttpErrorDialog } from './httpErrorDialog';
+import { projectionForTests, resetProjectionForTests, useProjectionNotice } from './projection';
 
 type Listener = (event: CustomEvent) => void;
 
 const listeners = vi.hoisted(() => ({ httpException: undefined as Listener | undefined }));
+
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
@@ -72,5 +76,28 @@ describe('httpErrorDialog', () => {
         }
 
         expect(dialog()).toBeNull();
+    });
+
+    it('com a Sala de Aula a projetar, não abre o diálogo: fica uma linha neutra, e o diálogo aparece ao sair', () => {
+        vi.useFakeTimers();
+        projectionForTests.enter();
+        const event = fail(403, errorPage(403));
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(dialog()).toBeNull();
+        const { notice } = useProjectionNotice();
+        expect(notice.value).toContain('Não foi possível falar com a aplicação');
+        expect(notice.value).not.toContain('plano');
+
+        projectionForTests.leave();
+        vi.runAllTimers();
+        // Sair não abre o diálogo à turma: só o gesto «Ver» o mostra.
+        expect(dialog()).toBeNull();
+        const options = vi.mocked(toast.info).mock.calls[0][1] as { action: { onClick: () => void } };
+        options.action.onClick();
+        expect(dialog()).not.toBeNull();
+        expect(dialog()!.textContent).toContain('Acesso não permitido');
+        resetProjectionForTests();
+        vi.useRealTimers();
     });
 });

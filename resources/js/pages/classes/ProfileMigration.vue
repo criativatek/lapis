@@ -117,7 +117,7 @@ function submit(): void {
                 <span class="font-medium">Escala:</span>{{ ' ' }}
                 <span
                     v-if="preview.comparison.scale_changes"
-                    class="ml-1 inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 font-semibold text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                    class="ml-1 inline-flex items-center gap-1 rounded bg-sky-100 px-2 py-0.5 font-semibold text-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                 >
                     <TriangleAlert class="size-3" aria-hidden="true" />
                     {{ preview.from?.scale?.name ?? '—' }} → {{ preview.to.scale?.name ?? '—' }}
@@ -143,7 +143,7 @@ function submit(): void {
                             <td class="py-1 pr-3">{{ domain.name }}</td>
                             <td class="px-3 py-1 text-right tabular-nums text-muted-foreground">{{ weight(domain.from_weight) }}</td>
                             <td class="px-3 py-1 text-right tabular-nums">{{ weight(domain.to_weight) }}</td>
-                            <td class="py-1 pl-3 text-xs" :class="domain.status === 'unchanged' ? 'text-muted-foreground' : 'font-semibold text-amber-700 dark:text-amber-400'" :data-status="domain.status">
+                            <td class="py-1 pl-3 text-xs" :class="domain.status === 'unchanged' ? 'text-muted-foreground' : 'font-semibold text-sky-800 dark:text-sky-300'" :data-status="domain.status">
                                 {{ statusLabels[domain.status] }}
                             </td>
                         </tr>
@@ -153,7 +153,7 @@ function submit(): void {
 
             <p>
                 <span class="font-medium">Regras de cálculo:</span>{{ ' ' }}
-                <span class="ml-1" :class="preview.comparison.rules_same ? 'text-muted-foreground' : 'font-semibold text-amber-700 dark:text-amber-400'">
+                <span class="ml-1" :class="preview.comparison.rules_same ? 'text-muted-foreground' : 'font-semibold text-sky-800 dark:text-sky-300'">
                     {{ preview.comparison.rules_same ? 'iguais' : 'alteradas' }}
                 </span>
             </p>
@@ -196,7 +196,7 @@ function submit(): void {
             <p v-else>A autoavaliação já usa os critérios desta versão.</p>
         </section>
 
-        <p class="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        <p class="flex items-start gap-2 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
             <TriangleAlert class="mt-0.5 size-4 shrink-0" />
             A migração muda a versão de perfil da turma e recalcula as propostas em aberto. As classificações já
             confirmadas ou publicadas mantêm-se como estão, na versão que as produziu — o histórico não é recalculado.

@@ -104,7 +104,7 @@ const handoverLine = computed(() =>
 /** Os professores da turma, com o papel: «Ana Teste (Titular) · Rui Teste (Substituto(a))». */
 const teamLine = computed(() =>
     (substitution.value?.team ?? [])
-        .map((teacher) => `${teacher.self ? 'Você' : (teacher.name ?? 'Um professor')} (${teacher.role})`)
+        .map((teacher) => `${teacher.name ?? 'Um professor'} (${teacher.role})`)
         .join(' · '),
 );
 
@@ -137,7 +137,7 @@ function restore(): void {
         class="flex flex-col gap-2 border-b px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between print:hidden"
         :class="
             observer || archived
-                ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200'
+                ? 'border-sky-300 bg-sky-50 text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200'
                 : 'border-border bg-muted/40 text-muted-foreground'
         "
     >

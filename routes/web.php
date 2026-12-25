@@ -42,6 +42,9 @@ use App\Http\Controllers\ClassPhotoImportController;
 use App\Http\Controllers\ClassProfileMigrationController;
 use App\Http\Controllers\ClassProfileRequirementController;
 use App\Http\Controllers\ClassReassignmentController;
+use App\Http\Controllers\ClassroomController;
+use App\Http\Controllers\ClassroomItemController;
+use App\Http\Controllers\ClassroomSettingsController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
 use App\Http\Controllers\ClassSubstitutionController;
@@ -52,6 +55,9 @@ use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
+use App\Http\Controllers\Demo\DemoClassController;
+use App\Http\Controllers\Demo\DemoProfileController;
+use App\Http\Controllers\Demo\DemoRecalculationController;
 use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
@@ -299,6 +305,20 @@ Route::middleware('throttle:60,1')->get('invitations/{token}', [InvitationAccept
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
+    // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
+    // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,
+    // antes dos bindings e da validação). As preferências e os itens são da PESSOA, não da
+    // organização (opção C): pedidos JSON com fetch, no grupo `web` (CSRF).
+    Route::middleware('classroom')->group(function () {
+        Route::get('sala-de-aula', [ClassroomController::class, 'index'])->name('classroom.index');
+        Route::middleware('classroom-scope')->group(function () {
+            Route::put('sala-de-aula/preferencias', [ClassroomSettingsController::class, 'update'])->name('classroom.settings.update');
+            Route::post('sala-de-aula/itens', [ClassroomItemController::class, 'store'])->name('classroom.items.store');
+            Route::put('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'update'])->name('classroom.items.update');
+            Route::delete('sala-de-aula/itens/{classroomItem}', [ClassroomItemController::class, 'destroy'])->name('classroom.items.destroy');
+        });
+    });
+
     // The "Primeiros passos" card's own state (A1a, Onboarding & Help) — see
     // OnboardingController. POST to hide it, DELETE to bring it back, same
     // request/cancel shape as settings/account-closure.
@@ -540,6 +560,31 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // lessons entitlement has nothing to configure here.
     Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {
         Route::get('classes/schedule-setup', [ClassController::class, 'scheduleSetup'])->name('classes.schedule-setup');
+    });
+
+    // A TURMA DE DEMONSTRAÇÃO (dados fictícios). Só lê um ficheiro gerado pelo motor
+    // real (`lapis:demo:build`): nenhuma consulta a dados pedagógicos, nenhuma escrita.
+    // De propósito SEM `usage:*`: abrir a demonstração não recolhe dados de utilização.
+    // Fica do lado das turmas da escola: `module:classes` e `school-class`, como o grupo
+    // das turmas logo abaixo, para a demonstração nunca aparecer na área do superior.
+    // `demo-class` primeiro: com `lapis.demo_class_enabled` desligada (o defeito), 404.
+    Route::middleware(['demo-class', 'module:classes', 'school-class'])->prefix('demonstracao')->name('demo.')->group(function () {
+        Route::get('/', [DemoClassController::class, 'index'])->name('index');
+        Route::get('pauta', [DemoClassController::class, 'sheet'])->name('sheet');
+        Route::get('dominios', [DemoClassController::class, 'domains'])->name('domains');
+        Route::get('avaliacao', [DemoClassController::class, 'assessment'])->name('assessment');
+        Route::get('evolucao', [DemoClassController::class, 'progress'])->name('progress');
+        Route::get('reuniao', [DemoClassController::class, 'meeting'])->name('meeting');
+        // «Usar este perfil como ponto de partida» (D13): a ÚNICA escrita da demonstração,
+        // só com confirmação explícita. Cria um perfil real em rascunho, por isso exige o
+        // mesmo módulo que a criação de perfis; a Policy está no Form Request.
+        Route::post('perfil', [DemoProfileController::class, 'store'])
+            ->middleware('module:assessment_profiles')->name('profile.store');
+        // O recálculo livre (D-C3): em memória, sobre o cenário fictício, sem guardar nada.
+        // Limite próprio, por utilizador (`demo-recalculation`, AppServiceProvider).
+        Route::post('recalcular', DemoRecalculationController::class)
+            ->middleware('throttle:demo-recalculation')
+            ->name('recalculate');
     });
 
     Route::middleware(['module:classes', 'usage:classes', 'school-class'])->group(function () {
@@ -1616,6 +1661,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/records/desfazer', [EvidenceController::class, 'undo'])->name('records.undo');
         Route::put('records/{record}', [EvidenceController::class, 'update'])->name('records.update');
         Route::delete('records/{record}', [EvidenceController::class, 'destroy'])->name('records.destroy');
+        // A advertência (G2) e os factos que a motivaram: decisão do professor, nunca automática.
+        Route::get('records/{record}/advertencia/factos', [EvidenceController::class, 'warningFacts'])->name('records.warning.facts');
+        Route::post('records/{record}/advertencia/factos', [EvidenceController::class, 'linkWarningFacts'])->name('records.warning.link');
+        Route::delete('records/{record}/advertencia/factos/{fact}', [EvidenceController::class, 'unlinkWarningFact'])->name('records.warning.unlink');
         // «Preparar comunicação»: um rascunho para copiar, nunca guardado nem enviado.
         Route::get('records/{record}/comunicacao', [RecordCommunicationController::class, 'show'])->name('records.communication');
 

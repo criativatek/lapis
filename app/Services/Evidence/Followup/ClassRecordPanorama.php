@@ -256,6 +256,11 @@ final class ClassRecordPanorama
             $breakdown[$id] ??= ['done' => 0, 'partially_done' => 0, 'not_done' => 0, 'verified' => 0];
             $status = HomeworkStatus::tryFrom((string) $row->homework_status);
 
+            // «Não aplicável» (Fase 1) não é uma verificação: não entra em nenhuma contagem.
+            if ($status === HomeworkStatus::NotApplicable) {
+                continue;
+            }
+
             if ($status !== null) {
                 $breakdown[$id][$status->value] += (int) $row->total;
             }

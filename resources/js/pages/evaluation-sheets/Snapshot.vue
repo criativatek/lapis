@@ -104,7 +104,7 @@ function formatDateTime(value: string): string {
         <!-- Identificado como histórico, sem ambiguidade possível: quem abre
              esta página tem de perceber ao primeiro olhar que não está a ver a
              pauta atual. -->
-        <div class="rounded-lg border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900">
+        <div class="rounded-lg border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
             <p class="font-medium">Pauta guardada — vista histórica, só de leitura.</p>
             <p class="mt-1">
                 Mostra a pauta tal como estava a <strong>{{ formatDate(entry.effective_at) }}</strong
@@ -137,7 +137,7 @@ function formatDateTime(value: string): string {
         <template v-else-if="snapshot">
             <div
                 v-if="snapshot.warnings.length"
-                class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+                class="rounded-lg border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
             >
                 <p class="font-medium">
                     Avisos registados no momento em que esta pauta foi guardada

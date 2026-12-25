@@ -25,6 +25,129 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.13] — 2026-12-25
+
+> **Lote: Esquema 57 com a chave desligada (#494, D-9).** Revisão independente favorável (três rondas). **1
+> migração nova** (`2027_03_12_000200_add_phase_one_fields_to_evidence_records`), só na main: publicá-la exige
+> autorização expressa do responsável. Com a chave desligada, o professor não vê nada de novo. Não publicado.
+
+### Adicionado
+- **Fase 1 dos registos e advertências G2**, atrás de `LAPIS_RECORDS_PHASE_ONE_ENABLED` (desligada por omissão).
+  Inclui:
+  - tipos novos de registo e «Não aplicável» nos TPC;
+  - materiais em falta;
+  - frases rápidas;
+  - aula de origem;
+  - advertências associadas a factos, com auditoria e datas coerentes.
+
+  O G2 histórico nunca se associa (#494).
+- **Cópias de segurança no esquema 57.** Uma cópia ≤56 restaura como antes, e uma cópia 57 é recusada por código
+  anterior. O rótulo dos materiais fica cifrado em repouso. A migração retoma-se peça a peça (#494).
+
+### Corrigido
+- «Minha atividade» mostra um rótulo próprio para as advertências aplicadas, associadas e retiradas.
+
+## [0.334.12] — 2026-12-25
+
+> **Lote: cotação depois de concluir (13.2), nomes ocultos (D-7) e Sala de Aula desligada (#476, #486, #495).**
+> Revisão independente favorável. **1 migração nova** (Sala de Aula: `classroom_settings` e `classroom_items`).
+> Publicá-la em produção exige autorização expressa do responsável. Integrado na main; não publicado.
+
+### Alterado
+- **Corrigir um elemento já concluído (13.2).**
+  - Para mudar a cotação, os domínios, o bónus, «Conta para a classificação», a finalidade, o período ou a data,
+    é preciso «Reabrir correção».
+  - Antes de guardar, o professor vê, aluno a aluno, o resultado antes e depois em cada leitura, com o detalhe por
+    domínio, e confirma.
+  - O que se aplica é exatamente o que foi mostrado; se os dados mudarem entretanto, o impacto mostra-se de novo.
+  - «Associar domínios» segue o mesmo fluxo.
+  - As classificações confirmadas e os momentos consolidados não mudam; a auditoria regista os valores de antes e
+    de depois.
+  - Um elemento publicado ou arquivado continua fechado (#476).
+- **Nomes ocultos por omissão (D-7)** em «Registos mais recentes» e nas medidas do Painel, com «Mostrar nomes».
+  «Turma inteira» e «N alunos» continuam visíveis (#486).
+
+### Adicionado
+- **Sala de Aula**, integrada mas **desligada** (`CLASSROOM_ENABLED`). Só se projeta o que o professor escolhe
+  em «Mostrar no ecrã» (D-7). Os textos livres ficam na conta, só visíveis ao próprio (D-8, opção C). Antes de
+  voltar às páginas do professor há um ecrã neutro (saída segura) (#495).
+
+### Corrigido
+- Reabrir uma correção já não dá erro quando há um aluno que saiu da turma sem data de saída (#476).
+
+## [0.334.11] — 2026-12-25
+
+> **Lote: arredondamento a seis casas (D-3) e privacidade do «Atrás» (#496, #499).** Revisão independente
+> favorável. Sem migrações. Nenhuma classificação confirmada nem momento consolidado muda. Integrado na main; não
+> publicado.
+
+### Corrigido
+- **Motor 1.2: arredondamento a seis casas (D-3).** O valor de cada domínio, a média ponderada e a média da
+  avaliação contínua passam a ser arredondados (para cima no meio) em vez de truncados. Um 69,5 exato deixa de dar
+  69. Na avaliação contínua com pesos desiguais, também deixa de ficar sem nível nenhum.
+  - Só mudam as propostas abertas que caem exatamente num limite, e sempre para cima.
+  - Nada é recalculado nas classificações confirmadas nem nos momentos consolidados (#496).
+- **Privacidade num computador partilhado.** Depois de terminar a sessão, «Atrás» já não volta a mostrar páginas
+  com nomes de alunos ou do professor. O histórico do browser fica cifrado nas páginas com sessão e a chave é
+  descartada ao sair. As páginas com sessão e as fotografias deixam de ficar na cache do browser (#499).
+
+### Interno
+- `docs/domain-model.md` §9.2 e a ADR-0004 descrevem o arredondamento canónico e onde se aplica (#496).
+
+## [0.334.10] — 2026-12-25
+
+> **Lote: turma de demonstração (desligada), 3.ª pessoa e validação no browser (#488, #489, #491).** Medidas
+> aprovadas (D-2, 13.4, DT-16, D1) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado
+> na main; não publicado.
+
+### Adicionado
+- **Turma de demonstração**, integrada mas **desligada** (`LAPIS_DEMO_CLASS_ENABLED=false` por omissão). Desligada,
+  todas as rotas respondem 404 e o Painel não mostra nada. Tem cenário fictício, pauta, três experiências, percursos
+  de entrada, recálculo livre sem escrita e «Usar este perfil como ponto de partida», que cria um perfil real em
+  rascunho só com confirmação. Os dados fictícios nunca entram na base de dados (#488).
+
+### Alterado
+- **3.ª pessoa em toda a aplicação (DT-16)**: cerca de 180 textos, incluindo as mensagens do servidor e os artigos
+  de ajuda. Um teste percorre a aplicação inteira para que «tu» e «você» não voltem (#489).
+- **«Você» como autor** passa a mostrar o nome do próprio (#489).
+- **Alvos de toque de 44 px** no perfil de avaliação, no telemóvel (#489).
+- **Importação de alunos**:
+  - nomes de campos legíveis nos erros;
+  - «sem foto» com ícone;
+  - «Incluir» com nome acessível;
+  - a coluna «Avisos» deixa de ficar cortada.
+- **Datas DD/MM/AAAA** nos anos letivos, nas entradas e nas avaliações; «N.º» nos cabeçalhos e no PDF das grelhas (#491).
+
+### Interno
+- Teste da caderneta independente da `APP_KEY` (#489).
+
+## [0.334.9] — 2026-12-25
+
+> **Lote: cor, Ensino Superior, «Novidades» e validação no browser (#485, #487, #490, #492).** Medidas aprovadas
+> (D-4, D-6, 13.3) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado na main;
+> não publicado.
+
+### Alterado
+- **Nível negativo em tom neutro (D-4).** Pauta, Quadro Síntese, distribuição qualitativa, anel das classificações e
+  trajetória. Os avisos da turma e dos resultados passam de âmbar a azul-céu. Os que pedem uma ação mantêm um ícone
+  de alerta, e nada depende só da cor (#485).
+- **Ensino Superior.**
+  - A pauta impressa sai em A4 paisagem, com a coluna «Resultado». Cada folha leva a unidade curricular, a data de
+    impressão, a página e o aviso «Não substitui a pauta oficial».
+  - O primeiro clique em «⋯» e «Histórico» já não se perde.
+  - Textos da lista de estudantes mais claros e «Máximo da carteira» no Excel.
+  - A exportação dos dados pessoais mostra a data legível e mantém-se no Ensino Superior (#487).
+- **«Novidades»** mostra as 30 versões mais recentes, com as frases inteiras e sem secções técnicas (#490).
+- **«Faltou»** aparece na grelha de resultados e nas classificações da turma (D-6). Nos registos, um toque no texto
+  de ajuda já não troca para «Turma inteira». A Estatística usa vírgula decimal. A edição de um elemento concluído
+  deixa de mostrar os textos de criação. Usa-se «Configurações» e «grelha do INOVAR» (#492).
+
+### Corrigido
+- «Minha atividade» mostra «Registo desfeito» em vez de «Ação registada» (#490).
+
+### Interno
+- Testes que falhavam ao acaso com nomes sorteados passam a usar nomes fixos (#490).
+
 ## [0.334.8] — 2026-12-25
 
 > **Lote: «Faltou» à parte do resultado, critérios na análise, elegibilidade e leveza (#477, #478, #480, #481, #482,
@@ -170,7 +293,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Só infraestrutura de CI: a bateria completa passa a correr em quatro máquinas em paralelo (#452).** Sem
 > alterações à aplicação nem migrações.
 
-### Alterado
+### Infraestrutura (CI)
 - O PHPUnit completo em MySQL passa a dividir-se em quatro fatias determinísticas, equilibradas por tempos medidos,
   cada uma com o seu MySQL; o job `ci` passa a agregar as fatias e só fica verde quando todas passam.
 - Prova de cobertura em cada execução: a lista completa do `phpunit.xml` é comparada com os testes executados, e a
@@ -242,7 +365,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Só infraestrutura de CI: o grupo «serial» da bateria rápida volta a correr (#444).** Sem alterações à aplicação
 > nem migrações.
 
-### Corrigido
+### Infraestrutura (CI)
 - No job `ci-rapida` (rascunhos), os testes do grupo `serial` passam a correr diretamente com o PHPUnit. Sem
   `--parallel`, o `artisan test` passava dois `--configuration` e o PHPUnit recusava-os («cannot be used more than
   once», exit 1), o que fazia falhar o passo mesmo com os testes verdes. Quando a seleção não tem testes desse grupo,
@@ -310,7 +433,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **A documentação pública deixa de descrever a infraestrutura de produção (#430).** Só documentação, comentários e
 > testes: nenhum comportamento da aplicação muda.
 
-### Alterado
+### Interno
 - `docs/deployment.md`, `docs/backoffice.md` e `docs/legal.md` substituem endereços de rede, portas, utilizadores de
   serviço, caminhos no servidor e contas de correio por marcadores. As versões completas ficam num runbook
   operacional privado, fora do repositório.
@@ -321,7 +444,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **CI progressiva — Fase 0 da otimização da CI.** Só `.github/`, documentação, versão e changelog: nenhum
 > comportamento da aplicação muda, e a bateria obrigatória antes de integrar é a mesma, sem um teste a menos.
 
-### Alterado
+### Infraestrutura (CI)
 - **Rascunhos:** num PR em rascunho, o job obrigatório `ci` falha de propósito («bateria completa por correr»), e os
   testes das áreas alteradas, mais o isolamento entre organizações, correm num job auxiliar `ci-rapida` que não é
   obrigatório. Marcar o PR «Ready for review» dispara a bateria completa.
@@ -9751,6 +9874,8 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
   de novo — só nasce a inscrição. A turma de origem fica exatamente como estava.
   Homónimos aparecem separados, cada um com a sua turma, n.º e processo.
   Adicionar e importar alunos novos continua disponível logo abaixo.
+- A inscrição de apoio entra com a data de hoje (limitada ao ano letivo), para
+  que instrumentos e aulas anteriores não passem a contar ao aluno (§11.4).
 
 ### Segurança e privacidade
 
@@ -9766,8 +9891,6 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
 
 - Migration aditiva `classes.is_support_class` (boolean, default false, sem
   backfill, reversível).
-- A inscrição de apoio entra com a data de hoje (limitada ao ano letivo), para
-  que instrumentos e aulas anteriores não passem a contar ao aluno (§11.4).
 - Remover da turma de apoio usa as regras de sempre (`EnrollmentHistory`): nada
   do aluno nem das outras inscrições é apagado.
 - **Cópia de segurança, `schema_version` 8.** `classes[].is_support_class`
@@ -11185,16 +11308,19 @@ que só se descobre no dia em que corre mal.
   responder, por redirect — um bookmark não deixa de valer só porque o ecrã
   mudou de sítio.
 
+### Corrigido
+
+- Corrigido pelo caminho: a extensão do ficheiro exportado era lida do caminho
+  do upload, que é sempre `template.xls`, e por isso uma grelha `.xlsx` saía
+  com nome `.xls` — o que o INOVAR recusa importar. Passa a ser perguntada ao
+  próprio ficheiro.
+
 ### Interno
 
 - O exportador do INOVAR é reutilizado tal como estava: o leitor da grelha, o
   preenchimento, os códigos e a pré-validação são os mesmos que o fluxo antigo
   usa, e esse fluxo continua a funcionar. A grelha que o professor carrega
   nunca é alterada — fórmulas, estilos e células mescladas voltam intactas.
-- Corrigido pelo caminho: a extensão do ficheiro exportado era lida do caminho
-  do upload, que é sempre `template.xls`, e por isso uma grelha `.xlsx` saía
-  com nome `.xls` — o que o INOVAR recusa importar. Passa a ser perguntada ao
-  próprio ficheiro.
 - `docs/domain-model.md` descrevia um filtro dos registos do professor nos
   relatórios que nunca existiu em código. As colunas mantêm-se e os dados
   também; o que se corrigiu foi o documento.

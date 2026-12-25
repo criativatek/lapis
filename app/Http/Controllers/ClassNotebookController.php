@@ -138,7 +138,7 @@ class ClassNotebookController extends Controller
 
             if ($entry->lock_version !== $version) {
                 throw ValidationException::withMessages([
-                    'lock_version' => 'Este registo foi alterado noutro separador ou dispositivo. O teu texto continua aqui: copia-o antes de recarregar a página.',
+                    'lock_version' => 'Este registo foi alterado noutro separador ou dispositivo. O texto escrito continua aqui: convém copiá-lo antes de recarregar a página.',
                 ]);
             }
 

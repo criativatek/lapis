@@ -336,14 +336,14 @@ class AccumulatedBreakdown
                 'points_earned' => $domainOutcome->pointsEarned,
                 'points_possible' => $domainOutcome->pointsPossible,
                 'dropped' => $isDropped || $domainOutcome->normalizedValue === null,
+                // Derivada de valores canónicos, arredonda como eles (D-3).
                 'contribution' => $domainOutcome->normalizedValue === null || Bc::isZero(Bc::of($weightTotal))
                     ? null
-                    : Bc::truncate(
+                    : CalculationEngine::canonical(
                         Bc::div(
                             Bc::mul(Bc::of($domainOutcome->normalizedValue), Bc::of($domainOutcome->weightPercent)),
                             Bc::of($weightTotal),
                         ),
-                        6,
                     ),
             ];
         }

@@ -662,6 +662,28 @@ return [
     'lesson_not_held_enabled' => (bool) env('LAPIS_LESSON_NOT_HELD_ENABLED', false),
 
     /*
+    |--------------------------------------------------------------------------
+    | Registos — Fase 1 (esquema 57): oferecer os valores novos
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (plano do esquema 57, §4.2 e §5: publicação em dois
+    | passos). A migração e o código que LÊ e APRESENTA os valores novos — os três
+    | tipos (observação comportamental, empenho, equipamento indisponível), o TPC
+    | «não aplicável», as frases rápidas, os materiais, o motivo, a aula de origem,
+    | a advertência (G2) associada aos factos e o seu rótulo novo — entram com a
+    | chave desligada (passo A). Desligada, nada disto se oferece nem se aceita numa
+    | escrita (também no servidor; a aula de origem ignora-se), por
+    | isso nenhum registo novo fica com um valor que o código anterior não sabe
+    | ler, e reverter o código para antes da Fase 1 continua seguro. O que já foi
+    | gravado lê-se sempre e mantém-se ao corrigir outra coisa; retirar um facto de
+    | uma advertência continua possível. Ligá-la é o passo B: decisão do
+    | responsável. O restauro de cópias não depende desta chave.
+    |
+    */
+
+    'records_phase_one_enabled' => (bool) env('LAPIS_RECORDS_PHASE_ONE_ENABLED', false),
+
+    /*
     | «Greve do professor»: declaração VOLUNTÁRIA e INDIVIDUAL da adesão do próprio
     | numa aula não realizada por greve (`outcome_teacher_situation = adhered`).
     | Desligado por defeito até a Política de Privacidade e o Acordo o descreverem
@@ -692,6 +714,23 @@ return [
 
     'personal_collaboration_enabled' => (bool) env('LAPIS_PERSONAL_COLLABORATION_ENABLED', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Turma de demonstração (`/demonstracao`)
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (resources/demo/LEIA-ME.md, ADR 0020). Desligada, as
+    | rotas `/demonstracao/*` respondem 404 (o recálculo livre e «Usar este perfil
+    | como ponto de partida» incluídos), o Painel não mostra os percursos de
+    | entrada nem a ligação à demonstração e a chave `demoClassEnabled` não existe nas
+    | props partilhadas: o produto fica como se a demonstração não existisse.
+    | O gerador (`lapis:demo:build`) não depende dela. Liga-se no ambiente, e só
+    | depois da validação funcional.
+    |
+    */
+
+    'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
+
     'personal_collaboration' => [
         // Validade de um convite sem resposta.
         'invitation_days' => 14,
@@ -721,6 +760,27 @@ return [
             // Informação profissional, opcional.
             'professional_info_max' => 80,
         ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Sala de Aula (Fase 1, experimental)
+    |--------------------------------------------------------------------------
+    |
+    | O ecrã projetado da aula: temporizador, leitura individual, ambientes,
+    | frases, sinal sonoro e cortina. DESLIGADA por omissão: com a flag
+    | desligada a rota responde 404 e nenhuma entrada a mostra. É o contrato
+    | para a experimentação numa aula real antes de qualquer exposição pública
+    | — liga-se só por CLASSROOM_ENABLED=true num ambiente escolhido.
+    |
+    | Não toca em planos, módulos nem limites, e não guarda nada no servidor:
+    | as preferências ficam no navegador do professor. Nunca mostra dados de
+    | alunos, não usa IA e não faz pedidos a serviços externos.
+    |
+    */
+
+    'classroom' => [
+        'enabled' => (bool) env('CLASSROOM_ENABLED', false),
     ],
 
 ];

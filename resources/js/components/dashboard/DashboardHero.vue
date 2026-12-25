@@ -2,9 +2,10 @@
 import { Link, router } from '@inertiajs/vue3';
 import { CalendarDays, ClipboardCheck, ListChecks, NotebookPen, PenLine } from '@lucide/vue';
 import type { Component } from 'vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import HeroStat from '@/components/dashboard/HeroStat.vue';
 import PendingList from '@/components/dashboard/PendingList.vue';
+import NamesVisibilityToggle from '@/components/NamesVisibilityToggle.vue';
 import { Button } from '@/components/ui/button';
 import type { DashboardData, HeroCard, QueueItem } from '@/lib/dashboard';
 import { eyebrowFor, greetingFor, heroCards, heroExtraLines, heroGridClass, heroMinHeightClass } from '@/lib/dashboard';
@@ -22,6 +23,16 @@ const props = defineProps<{
     /** Área EE/Inclusão ativa, sem turmas nem acompanhamentos: a segunda porta da frase. */
     newAccompaniment?: { label: string; href: string } | null;
 }>();
+
+/**
+ * D-7: «Mostrar nomes» das pendências. O estado é do Painel (é ele que monta a
+ * fila) e não é guardado — ao contrário do aberto/fechado da lista, que fica no
+ * `sessionStorage`, os nomes voltam sempre ocultos.
+ */
+const namesRevealed = defineModel<boolean>('namesRevealed', { default: false });
+
+/** Só a medida de UM aluno traz um nome; sem nenhuma, não há o que mostrar (nem botão). */
+const queueHasNames = computed(() => props.queue.some((item) => item.names_student === true));
 
 const STORAGE_KEY = 'lapis.dashboard.pendencias';
 const PANEL_ID = 'dashboard-pendencias';
@@ -66,6 +77,23 @@ watch(open, (value) => {
 
 // Sem pendências não há painel (nem beco): nada de aberto, nada de botão.
 const showPanel = computed(() => open.value && props.queue.length > 0);
+
+// D-7: fechar a lista, ou deixar o separador (projeção trocada, outra janela), volta a
+// ocultar os nomes — revelá-los é sempre um gesto de agora, nunca uma herança.
+watch(showPanel, (visible) => {
+    if (!visible) {
+        namesRevealed.value = false;
+    }
+});
+
+function hideNamesWhenTabHidden(): void {
+    if (document.visibilityState === 'hidden') {
+        namesRevealed.value = false;
+    }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', hideNamesWhenTabHidden));
+onUnmounted(() => document.removeEventListener('visibilitychange', hideNamesWhenTabHidden));
 
 // Só para leitores de ecrã: o contador muda depois de uma revalidação.
 const announcement = computed(() => `${props.queue.length} ${props.queue.length === 1 ? 'pendência' : 'pendências'}`);
@@ -170,6 +198,9 @@ defineExpose({ showPending });
             <p v-if="cards" class="sr-only" aria-live="polite" data-testid="pending-live">{{ announcement }}</p>
 
             <section v-if="cards && showPanel" :id="PANEL_ID" role="region" aria-label="Pendências" tabindex="-1" class="rounded-2xl border border-border bg-card px-3 py-1 sm:px-4" data-testid="pending-panel">
+                <div v-if="queueHasNames" class="flex justify-end pt-2 pb-1">
+                    <NamesVisibilityToggle v-model="namesRevealed" />
+                </div>
                 <PendingList :items="queue" />
             </section>
         </div>

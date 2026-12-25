@@ -49,7 +49,7 @@ function goal(overrides: Partial<StudentGoal> = {}): StudentGoal {
         status_label: 'Em curso',
         status_changed_on: null,
         shared: false,
-        author: 'Você',
+        author: 'Docente Fictício',
         indicator: { type: 'narrative', label: 'Narrativa', unit: null, target: null, target_label: null },
         observations_count: 1,
         description: 'Ler um texto curto em voz alta.',
@@ -72,7 +72,7 @@ function goal(overrides: Partial<StudentGoal> = {}): StudentGoal {
                 performance: null,
                 performance_label: null,
                 note: null,
-                author: 'Você',
+                author: 'Docente Fictício',
                 is_own: true,
                 can_remove: true,
                 session_on: null,
@@ -180,20 +180,20 @@ describe('StudentProfileCard', () => {
 
     it('shows who, when and how for each support', () => {
         const text = mountCard({
-            supports: [{ weekday_label: 'terça-feira', start_time: '10:00', end_time: '10:45', modality_label: 'Apoio individual', professional: 'Você' }],
+            supports: [{ weekday_label: 'terça-feira', start_time: '10:00', end_time: '10:45', modality_label: 'Apoio individual', professional: 'Docente Fictício' }],
         })
             .find('[data-testid="profile-supports"]')
             .text();
 
         expect(text).toContain('terça-feira, 10:00–10:45');
         expect(text).toContain('Apoio individual');
-        expect(text).toContain('Você');
+        expect(text).toContain('Docente Fictício');
     });
 
     it('counts the diary in plain numbers and quotes the two latest observations', () => {
         const block = mountCard({
             interventions: [
-                { occurs_on: '2026-10-13', observation: 'Leu sem ajuda.', professional: 'Você' },
+                { occurs_on: '2026-10-13', observation: 'Leu sem ajuda.', professional: 'Docente Fictício' },
                 { occurs_on: '2026-10-07', observation: null, professional: 'Colega' },
                 { occurs_on: '2026-10-06', observation: 'Precisou de pausas.', professional: 'Colega' },
                 { occurs_on: '2026-10-01', observation: 'Não deve aparecer.', professional: 'Colega' },
@@ -234,7 +234,7 @@ describe('StudentProfileCard', () => {
                 interests: 'Gosta de música.',
                 strengths: null,
                 activities: [],
-                changes: { interests: { by: 'Você', on: '2026-10-14' }, strengths: null, activities: null },
+                changes: { interests: { by: 'Docente Fictício', on: '2026-10-14' }, strengths: null, activities: null },
                 lock_version: 1,
                 edit_href: '/acompanhamento/alunos/stu-1/perfil',
             },

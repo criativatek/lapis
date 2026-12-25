@@ -215,7 +215,7 @@ useUnsavedForm(form, {
                 data-testid="institutional-preference"
             >
                 <p>
-                    Você e {{ colleague.name }} são membros de
+                    {{ colleague.name }} também é membro de
                     {{
                         colleague.shared_institutions
                             .map((organization) => `«${organization.name}»`)

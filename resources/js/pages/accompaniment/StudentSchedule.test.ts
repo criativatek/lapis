@@ -271,7 +271,7 @@ describe('accompaniment/StudentSchedule', () => {
     it('edits only the own support; a lesson is read, and can start a support during it', async () => {
         formSubmits.length = 0;
         const schedule = week();
-        schedule.days[2].items = [item({ key: '2026-10-14#0', type: 'support', starts_at: '11:00', ends_at: '11:45', label: 'Apoio em grupo', detail: 'Você · Apoio Tutorial', is_own: true, activity_ulid: 'act-1' })];
+        schedule.days[2].items = [item({ key: '2026-10-14#0', type: 'support', starts_at: '11:00', ends_at: '11:45', label: 'Apoio em grupo', detail: 'Docente Fictício · Apoio Tutorial', is_own: true, activity_ulid: 'act-1' })];
         const wrapper = mount(StudentSchedule, { props: props({ schedule, support: support(), today: '2026-10-15' }), attachTo: document.body });
 
         await wrapper.findAll('[data-testid="grid-day"]')[1].get('[data-kind="support"]').trigger('click');

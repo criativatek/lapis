@@ -116,7 +116,7 @@ function favouriteLabel(resource: PedagogicalResourceRow): string {
             <div class="min-w-0 space-y-1">
                 <h2 class="text-base font-semibold">{{ view === 'shared' ? 'Partilhados na escola' : 'Os meus recursos e estratégias' }}</h2>
                 <p v-if="view === 'mine'" class="text-sm text-muted-foreground">
-                    Só você os vê, a não ser que os partilhe com a escola. Um recurso serve qualquer aluno: não escreva dados de alunos.
+                    Só ficam visíveis para si, a não ser que os partilhe com a escola. Um recurso serve qualquer aluno: não escreva dados de alunos.
                     A aplicação não guarda ficheiros — registe a ligação e a fonte.
                 </p>
                 <p v-else class="text-sm text-muted-foreground">

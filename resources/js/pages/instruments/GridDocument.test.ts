@@ -310,7 +310,7 @@ describe('instruments/GridDocument.vue', () => {
 
         const grid = wrapper.find('[data-block] table');
         const headers = grid.findAll('thead tr:nth-of-type(1) th').map((th) => th.text());
-        expect(headers).toEqual(['Nº', 'Nome', 'Q1', 'Q2', 'Pontuação bruta', 'Resultado', 'Nível', 'Geometria']);
+        expect(headers).toEqual(['N.º', 'Nome', 'Q1', 'Q2', 'Pontuação bruta', 'Resultado', 'Nível', 'Geometria']);
         // The quota line carries the server's quotas, the total under the raw score.
         expect(grid.find('thead tr:nth-of-type(2)').text()).toContain('Cotação');
         expect(grid.find('thead tr:nth-of-type(2)').text()).toContain('20');

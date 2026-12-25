@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, UserPlus } from '@lucide/vue';
+import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, TriangleAlert, UserPlus } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
@@ -1157,9 +1157,9 @@ const shortcutGroups = computed(() =>
                     <p
                         v-if="otherSubjectChosen"
                         data-testid="other-subject-note"
-                        class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                        class="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-xs text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
                     >
-                        Este perfil é de outra disciplina, com outros domínios.
+                        <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />Este perfil é de outra disciplina, com outros domínios.
                         Os elementos de avaliação desta turma estão associados
                         aos domínios de {{ schoolClass.subject }} e deixam de
                         contar para as propostas até serem associados aos
@@ -1179,7 +1179,7 @@ const shortcutGroups = computed(() =>
         </div>
         <div
             v-else
-            class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+            class="space-y-2 rounded-md border border-sky-300 bg-sky-50 px-4 py-3 text-sm text-sky-900 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200"
         >
             <p>Esta turma ainda não tem perfil de avaliação associado.</p>
             <p
@@ -1196,7 +1196,7 @@ const shortcutGroups = computed(() =>
             >
                 <select
                     v-model.number="profileForm.assessment_profile_version_id"
-                    class="h-9 rounded-md border border-amber-300 bg-white px-3 text-sm text-foreground"
+                    class="h-9 rounded-md border border-sky-300 bg-white px-3 text-sm text-foreground dark:border-sky-900 dark:bg-background"
                 >
                     <option :value="null" disabled>Escolher perfil…</option>
                     <optgroup
@@ -1224,7 +1224,7 @@ const shortcutGroups = computed(() =>
                     data-testid="other-subject-note"
                     class="basis-full text-xs"
                 >
-                    Este perfil é de outra disciplina, com outros domínios. Os
+                    <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />Este perfil é de outra disciplina, com outros domínios. Os
                     elementos de avaliação desta turma estão associados aos
                     domínios de {{ schoolClass.subject }} e deixam de contar
                     para as propostas até serem associados aos domínios do novo
@@ -1394,7 +1394,7 @@ const shortcutGroups = computed(() =>
                     <InputError :message="form.errors.name ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                 </div>
                 <div class="grid gap-1.5">
-                    <Label for="class_number" class="text-xs">Nº</Label>
+                    <Label for="class_number" class="text-xs">N.º</Label>
                     <Input
                         id="class_number"
                         v-model.number="form.class_number"
@@ -1457,7 +1457,7 @@ const shortcutGroups = computed(() =>
                 <table class="w-full text-sm">
                     <thead class="text-left text-muted-foreground">
                         <tr>
-                            <th class="py-1.5 font-medium">Nº</th>
+                            <th class="py-1.5 font-medium">N.º</th>
                             <th class="py-1.5 font-medium">Aluno</th>
                             <th class="py-1.5 font-medium">N.º de processo</th>
                         </tr>
@@ -1517,7 +1517,7 @@ const shortcutGroups = computed(() =>
             <TableShell>
                 <template #head>
                     <tr>
-                        <th class="px-4 py-2.5 font-medium">Nº</th>
+                        <th class="px-4 py-2.5 font-medium">N.º</th>
                         <th class="px-4 py-2.5 font-medium">Nome</th>
                         <th class="px-4 py-2.5 font-medium">Pseudónimo</th>
                         <th class="px-4 py-2.5 font-medium">Entrada</th>
@@ -1604,8 +1604,8 @@ const shortcutGroups = computed(() =>
                         >
                             {{ student.pseudonym }}
                         </td>
-                        <td class="px-4 py-3 text-muted-foreground">
-                            {{ student.enrolled_on }}
+                        <td class="px-4 py-3 whitespace-nowrap text-muted-foreground">
+                            {{ formatDate(student.enrolled_on) }}
                         </td>
                         <td class="px-4 py-3 text-right">
                             <div class="flex justify-end gap-1">
@@ -1720,11 +1720,11 @@ const shortcutGroups = computed(() =>
             </CardHeader>
             <CardContent class="space-y-3">
                 <p class="text-sm text-muted-foreground">
-                    Regista e consulta observações, informações gerais e assuntos a acompanhar sobre a turma.
+                    Registo e consulta de observações, informações gerais e assuntos a acompanhar sobre a turma.
                 </p>
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <p class="text-sm font-medium">
-                        <template v-if="(notebook?.count ?? 0) === 0">Ainda não tens registos neste caderno.</template>
+                        <template v-if="(notebook?.count ?? 0) === 0">Ainda não há registos neste caderno.</template>
                         <template v-else-if="notebook?.count === 1">1 registo</template>
                         <template v-else>{{ notebook?.count }} registos</template>
                     </p>
@@ -1797,7 +1797,7 @@ const shortcutGroups = computed(() =>
                     <DialogHeader>
                         <DialogTitle>Editar dados do aluno</DialogTitle>
                         <DialogDescription>
-                            Corrige o nome, o número ou a data de entrada. O
+                            O nome, o número e a data de entrada podem ser corrigidos. O
                             pseudónimo
                             <span class="font-mono">{{
                                 editingStudent?.pseudonym
@@ -1850,7 +1850,7 @@ const shortcutGroups = computed(() =>
                                 v-if="!editingStudent?.has_identity"
                                 class="text-xs text-muted-foreground"
                             >
-                                Guarda primeiro o nome do aluno para poderes
+                                É preciso guardar primeiro o nome do aluno para
                                 associar uma fotografia.
                             </p>
                             <p v-else class="text-xs text-muted-foreground">
@@ -1922,7 +1922,7 @@ const shortcutGroups = computed(() =>
                         <DialogTitle>Importar lista de turma</DialogTitle>
                         <DialogDescription
                             >Ficheiro Excel exportado do Inovar — modelo
-                            EB058e. Depois de reveres a lista, podes associar
+                            EB058e. Depois de revista a lista, é possível associar
                             fotos num passo separado.</DialogDescription
                         >
                     </DialogHeader>

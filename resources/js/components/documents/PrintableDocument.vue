@@ -51,6 +51,10 @@ const props = withDefaults(
         stamp?: string | null;
         /** «Página N / T» no canto inferior direito de cada folha. */
         pageNumbers?: boolean;
+        /** Identificação do documento no canto superior esquerdo de CADA folha (ex.: a unidade curricular). */
+        header?: string | null;
+        /** Uma nota no canto inferior esquerdo de CADA folha (ex.: «Não substitui a pauta oficial»). */
+        footer?: string | null;
         /** A escala de ajuste à página (`printFit.ts`): publicada como `--document-print-zoom`. */
         fit?: number | null;
     }>(),
@@ -60,6 +64,8 @@ const props = withDefaults(
         compact: false,
         stamp: null,
         pageNumbers: false,
+        header: null,
+        footer: null,
         fit: null,
     },
 );
@@ -77,10 +83,20 @@ function pageRule(): string {
     const margin = props.compact ? '10mm' : '18mm 16mm';
     const boxes: string[] = [];
 
+    if (props.header) {
+        boxes.push(
+            `@top-left { content: ${cssString(props.header)}; font: 8pt sans-serif; color: #000; text-align: left; vertical-align: middle; }`,
+        );
+    }
+
     if (props.stamp) {
         boxes.push(
             `@top-right { content: ${cssString(props.stamp)}; font: bold 9pt sans-serif; letter-spacing: 0.4pt; color: #000; text-align: right; vertical-align: middle; }`,
         );
+    }
+
+    if (props.footer) {
+        boxes.push(`@bottom-left { content: ${cssString(props.footer)}; font: 8pt sans-serif; color: #000; text-align: left; }`);
     }
 
     if (props.pageNumbers) {
@@ -102,7 +118,7 @@ onMounted(() => {
 });
 
 watch(
-    () => [props.orientation, props.paper, props.compact, props.stamp, props.pageNumbers],
+    () => [props.orientation, props.paper, props.compact, props.stamp, props.pageNumbers, props.header, props.footer],
     () => {
         if (pageStyle) {
             pageStyle.textContent = pageRule();

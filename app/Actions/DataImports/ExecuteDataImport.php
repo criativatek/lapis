@@ -217,6 +217,10 @@ class ExecuteDataImport
                 $structure['scalesByRef'], $structure['scaleLevelsByRef'], $structure['academicYearsByUlid'],
             );
 
+            // Schema v57 — «Advertência (G2) associada aos factos»: only between two records this
+            // restore just wrote as new and valid; any other link is dropped and counted.
+            $consequenceCounts = $this->recordsWriter->writeConsequences($canonical['evidence_record_consequences'] ?? [], $actor);
+
             // Schema v25 (E08) — the saved Pautas, then the moments that group them: AFTER the
             // interim assessments they may point at, root first within each chain. Insert-only: a
             // restore never consolidates, rectifies or recalculates, and writes no event per moment.
@@ -240,6 +244,10 @@ class ExecuteDataImport
                 $rows['lesson_plans'], $rows['lesson_attendances'], $organization, $classModels['byUlid'],
                 $enrollmentSummary['byUlid'],
             );
+
+            // Schema v57 — the restored records written from a lesson point at it again, now that
+            // the lessons exist. A lesson that did not travel leaves the record without one.
+            $this->recordsWriter->anchorLessons($this->lessonsWriter->lessonIdsByUlid);
 
             // Schema v21 — the history of the corrections of lesson outcomes: only adds
             // history, after the lessons it points at; never touches the lesson.
@@ -292,6 +300,12 @@ class ExecuteDataImport
                 $rows['diary_tags'] ?? [], $canonical['diary_tags'] ?? [], $canonical['diary_tag_preferences'] ?? [], $organization, $actor,
             );
             $this->timetableActivitySessionsWriter->diaryTagsByUlid = $this->diaryTagsWriter->idsByUlid;
+
+            // Schema v57 (Fase 1 dos registos) — the materials catalogue as the exporter arranged
+            // it, for the account that confirms. Only adds: a choice already made here stays.
+            app(WriteRecordMaterialPreferences::class)->write(
+                $canonical['record_material_preferences'] ?? [], $organization, $actor,
+            );
 
             // Schema v19 — the per-session records, AFTER the activities: each
             // points at its activity through the map that writer just built.
@@ -402,6 +416,8 @@ class ExecuteDataImport
                 'assessment_moments_created' => $assessmentMomentsCreated,
                 'evidence_records_created' => $recordCounts['evidence_records'],
                 'evidence_records_recovered' => $recoveredCounts['evidence_records'],
+                'evidence_record_consequences_created' => $consequenceCounts['created'],
+                'evidence_record_consequences_dropped' => $consequenceCounts['dropped'],
                 'interventions_recovered' => $recoveredCounts['interventions'],
                 'instruments_recovered' => $recoveredCounts['instruments'],
                 'assessment_profiles_recovered' => $recoveredCounts['assessment_profiles'],

@@ -231,6 +231,12 @@ final class MeasureDisclosure
         EvidenceKind::Note->value => 'Observação',
         EvidenceKind::Lateness->value => 'Atraso',
         EvidenceKind::MissingMaterial->value => 'Falta de material',
+        // Fase 1 dos registos — retidos até haver um fundamento aprovado para os enviar: a
+        // observação comportamental é conduta (como as duas acima), o empenho é uma apreciação
+        // sobre o aluno, e o equipamento indisponível não é um indicador pedagógico.
+        EvidenceKind::BehaviourObservation->value => null,
+        EvidenceKind::Engagement->value => null,
+        EvidenceKind::EquipmentUnavailable->value => null,
     ];
 
     /**

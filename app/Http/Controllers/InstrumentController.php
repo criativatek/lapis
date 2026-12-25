@@ -26,6 +26,7 @@ use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\InstrumentPointsSummary;
+use App\Services\Assessment\InstrumentStructureLock;
 use App\Services\Assessment\RecordScores;
 use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
@@ -34,6 +35,7 @@ use App\Services\Import\Correction\WriteLapisGrid;
 use App\Services\Interventions\ElementAdaptations;
 use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Help\HelpArticle;
@@ -261,6 +263,10 @@ class InstrumentController extends Controller
         return Inertia::render('instruments/Edit', [
             ...$this->assessmentAdaptationsProp($instrument, $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument)),
             'can_delete' => ! $this->hasRecordedResults($instrument),
+            // R7: porque é que a cotação não pode mudar agora (null = pode).
+            // Só avisa, logo à entrada; quem recusa é o InstrumentBuilder.
+            'structure_lock' => app(InstrumentStructureLock::class)->reason($instrument),
+            'can_reopen' => app(InstrumentStructureLock::class)->canBeReopened($instrument) && Gate::allows('assess', $instrument->schoolClass),
             'instrument' => [
                 'ulid' => $instrument->ulid,
                 'title' => $instrument->title,
@@ -313,10 +319,20 @@ class InstrumentController extends Controller
                 // The Form Request rejects foreign group identities. This
                 // remains a defence-in-depth filter for non-HTTP callers.
                 $this->groupsOfThisInstrument($instrument, $request->validated('groups') ?? []),
+                // R7: a change that moves results is only applied once the
+                // teacher confirmed exactly the impact they were shown.
+                requireImpactConfirmation: true,
+                impactFingerprint: $request->validated('impact_fingerprint'),
             );
+        } catch (InstrumentImpactConfirmationRequired $exception) {
+            // Nothing was written: the screen shows who and what changes, and
+            // saving again with this fingerprint applies exactly that.
+            return $this->impactConfirmationRequired($exception)->withInput();
         } catch (InstrumentValidationException $exception) {
             return back()->withErrors(['items' => $exception->getMessage()])->withInput();
         }
+
+        $change = $this->builder->lastChange;
 
         $instrument->refresh();
 
@@ -326,12 +342,27 @@ class InstrumentController extends Controller
             $usage->action(UsageEventType::InstrumentUpdated, $instrument);
         }
 
+        // T4: o que entra no cálculo, antes e depois, e quantos alunos viram um
+        // resultado mudar — só quando algo disso mudou. Sem nomes nem notas.
         $this->audit->record(
             'instrument.updated',
             $instrument,
             $this->user(),
-            "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            Str::limit($change !== null && $change['affected_enrollment_count'] > 0
+                ? "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}. Cotação ou configuração corrigida: resultados de {$change['affected_enrollment_count']} aluno(s) alterados, com confirmação."
+                : "Elemento de avaliação «{$instrument->title}» alterado — {$instrument->schoolClass->label}.", 250),
+            [
+                'class_id' => $instrument->class_id,
+                'instrument_id' => $instrument->id,
+                ...($change === null ? [] : [
+                    'structure_changed' => true,
+                    'structure_before' => $change['structure_before'],
+                    'structure_after' => $change['structure_after'],
+                    'affected_enrollment_count' => $change['affected_enrollment_count'],
+                    'changed_result_count' => $change['changed_result_count'],
+                    'impact_fingerprint' => $change['impact_fingerprint'],
+                ]),
+            ],
         );
 
         // Only a draft is still being prepared, so only a draft goes back to the
@@ -543,15 +574,22 @@ class InstrumentController extends Controller
             return back()->withErrors(['status' => $exception->getMessage()]);
         }
 
+        $kept = $workflow->bonusCellsKeptForFormerStudents;
+
         $this->audit->record(
             'instrument.correction_reopened',
             $instrument,
             $this->user(),
-            "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}.",
-            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id],
+            Str::limit($kept > 0
+                ? "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}. {$kept} célula(s) «sem bónus atribuído» de aluno(s) que saíram da turma ficaram como estavam."
+                : "Correção de «{$instrument->title}» reaberta — {$instrument->schoolClass->label}.", 250),
+            ['class_id' => $instrument->class_id, 'instrument_id' => $instrument->id, 'bonus_cells_kept_for_former_students' => $kept],
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Correção reaberta.']);
+        // T5: dito, nunca em silêncio — a célula de quem saiu não se reescreve.
+        Inertia::flash('toast', ['type' => 'success', 'message' => $kept > 0
+            ? "Correção reaberta. {$kept} célula(s) de bónus de aluno(s) que já saíram da turma ficaram como «sem bónus atribuído»: o registo de quem saiu não se altera."
+            : 'Correção reaberta.']);
 
         return back();
     }
@@ -1033,6 +1071,8 @@ class InstrumentController extends Controller
             'assignments' => ['required', 'array', 'min:1'],
             'assignments.*.group' => ['required', 'string', 'max:40'],
             'assignments.*.domain_id' => ['required', 'integer'],
+            // R7: o impacto que o professor viu e confirmou.
+            'impact_fingerprint' => ['nullable', 'string', 'size:64'],
         ]);
 
         $map = [];
@@ -1041,14 +1081,35 @@ class InstrumentController extends Controller
             $map[(string) $assignment['group']] = (int) $assignment['domain_id'];
         }
 
-        $created = $assigner->assign($instrument, $map);
+        try {
+            $created = $assigner->assign($instrument, $map, requireImpactConfirmation: true, impactFingerprint: $data['impact_fingerprint'] ?? null);
+        } catch (InstrumentImpactConfirmationRequired $exception) {
+            return $this->impactConfirmationRequired($exception);
+        }
 
+        $change = $assigner->lastChange;
+
+        // T4: como na edição — a estrutura antes e depois e quantos alunos
+        // viram um resultado mudar. Sem nomes nem notas.
         $this->audit->record(
             'instrument.domains_assigned',
             $instrument,
             $this->user(),
-            "{$created} pergunta(s) associada(s) a domínios em ".count($map).' grupo(s).',
-            ['questions' => $created, 'groups' => count($map)],
+            Str::limit($change !== null && $change['affected_enrollment_count'] > 0
+                ? "{$created} pergunta(s) associada(s) a domínios em ".count($map)." grupo(s). Resultados de {$change['affected_enrollment_count']} aluno(s) alterados, com confirmação."
+                : "{$created} pergunta(s) associada(s) a domínios em ".count($map).' grupo(s).', 250),
+            [
+                'questions' => $created,
+                'groups' => count($map),
+                ...($change === null ? [] : [
+                    'structure_changed' => true,
+                    'structure_before' => $change['structure_before'],
+                    'structure_after' => $change['structure_after'],
+                    'affected_enrollment_count' => $change['affected_enrollment_count'],
+                    'changed_result_count' => $change['changed_result_count'],
+                    'impact_fingerprint' => $change['impact_fingerprint'],
+                ]),
+            ],
         );
 
         Inertia::flash('toast', [
@@ -1151,7 +1212,7 @@ class InstrumentController extends Controller
     protected function attributesForSubmission(InstrumentRequest $request, ?Instrument $instrument = null): array
     {
         $intent = $request->validated('submission_intent');
-        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent']);
+        $attributes = $request->safe()->except(['items', 'groups', 'quick', 'submission_intent', 'impact_fingerprint']);
         $attributes['status'] = match (true) {
             $intent === 'prepare' && ($instrument === null || $instrument->status === InstrumentStatus::Draft) => InstrumentStatus::Prepared,
             $intent === 'save' && $instrument === null => InstrumentStatus::Draft,
@@ -1349,6 +1410,22 @@ class InstrumentController extends Controller
      * "Reverter anulação" (Task 4) brings it back. Shared by edit(), update(),
      * and saveScores().
      */
+    /**
+     * R7: nada foi escrito. O ecrã mostra quem e o que muda (e, se os dados
+     * mudaram desde o impacto mostrado, di-lo); voltar a enviar com esta
+     * impressão digital aplica exatamente isso.
+     */
+    protected function impactConfirmationRequired(InstrumentImpactConfirmationRequired $exception): RedirectResponse
+    {
+        Inertia::flash('structureImpact', [
+            ...$exception->impact,
+            'changed_since_shown' => $exception->changedSinceShown,
+            'notice' => $exception->getMessage(),
+        ]);
+
+        return back()->withErrors(['impact' => $exception->getMessage()]);
+    }
+
     protected function ensureNotCancelled(Instrument $instrument): void
     {
         abort_if(

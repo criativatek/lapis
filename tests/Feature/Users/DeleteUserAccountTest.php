@@ -4,8 +4,10 @@ namespace Tests\Feature\Users;
 
 use App\Actions\Users\DeleteUserAccount;
 use App\Models\Organization;
+use App\Models\RecordMaterialPreference;
 use App\Models\User;
 use App\Support\Accounts\AccountClosureException;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -25,6 +27,26 @@ class DeleteUserAccountTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $user->id]);
         $this->assertDatabaseMissing('organizations', ['id' => $personal->id]);
         $this->assertDatabaseMissing('organization_memberships', ['organization_id' => $personal->id]);
+    }
+
+    /**
+     * Esquema 57, correção 1: uma preferência de materiais não é um registo a reter. Um professor
+     * que só personalizou a lista de materiais encerra a conta como qualquer outro — com
+     * `restrictOnDelete` na organização, a recusa da base de dados virava «a conta tem registos».
+     */
+    #[Test]
+    public function an_account_whose_only_data_is_a_materials_preference_can_be_closed(): void
+    {
+        $user = User::factory()->create();
+        $personal = $user->personalOrganization();
+        app(CurrentOrganization::class)->runFor($personal, fn () => RecordMaterialPreference::create(['user_id' => $user->id, 'material_key' => 'textbook', 'hidden' => true]));
+        $this->assertDatabaseHas('record_material_preferences', ['organization_id' => $personal->id]);
+
+        app(DeleteUserAccount::class)->delete($user);
+
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+        $this->assertDatabaseMissing('organizations', ['id' => $personal->id]);
+        $this->assertDatabaseMissing('record_material_preferences', ['organization_id' => $personal->id]);
     }
 
     #[Test]

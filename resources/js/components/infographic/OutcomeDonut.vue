@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, Circle, TriangleAlert } from '@lucide/vue';
+import { Check, Circle, Minus } from '@lucide/vue';
 import { computed } from 'vue';
 import { prefersReducedMotion } from '@/lib/chartTheme';
 
@@ -65,7 +65,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
                         :r="RADIUS"
                         fill="none"
                         stroke-width="16"
-                        class="stroke-rose-400/80 dark:stroke-rose-500/70"
+                        class="stroke-slate-300 dark:stroke-slate-600"
                         transform="rotate(-90 64 64)"
                     />
                     <circle
@@ -99,7 +99,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
             </div>
 
             <div class="flex items-baseline gap-2">
-                <TriangleAlert aria-hidden="true" class="size-3.5 shrink-0 translate-y-0.5 text-rose-600 dark:text-rose-400" />
+                <Minus aria-hidden="true" class="size-3.5 shrink-0 translate-y-0.5 text-muted-foreground" data-test="outcome-negative-icon" />
                 <dt class="text-muted-foreground">Classificação negativa</dt>
                 <dd class="ml-auto font-semibold tabular-nums">{{ failed }}</dd>
                 <dd class="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{{ failureShare }}</dd>

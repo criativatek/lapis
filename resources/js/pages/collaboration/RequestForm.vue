@@ -176,7 +176,7 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
             <div v-if="instrument" class="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-testid="request-instrument">
                 <p><span class="text-muted-foreground">Elemento de avaliação:</span> {{ instrument.title }} · {{ shortDate(instrument.applied_on) }}</p>
                 <p class="text-xs text-muted-foreground">
-                    As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional. Só você vê esta ligação ao elemento; quem recebe lê apenas o que escrever.
+                    As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional. Esta ligação ao elemento só fica visível para si; quem recebe lê apenas o que for escrito no pedido.
                 </p>
             </div>
 
@@ -226,7 +226,7 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                         data-testid="institutional-preference"
                     >
                         <p>
-                            Você e {{ chosenColleague.name }} são membros de {{ chosenColleague.shared_institutions.map((organization) => `«${organization.name}»`).join(', ') }}. Se o pedido é sobre o trabalho dessa escola, prefira o pedido da
+                            {{ chosenColleague.name }} também é membro de {{ chosenColleague.shared_institutions.map((organization) => `«${organization.name}»`).join(', ') }}. Se o pedido é sobre o trabalho dessa escola, prefira o pedido da
                             instituição.
                         </p>
                         <div class="flex flex-wrap gap-2">

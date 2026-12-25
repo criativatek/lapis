@@ -145,6 +145,7 @@ function mountPage(
                 // Aula da turma inteira: o rótulo é o da turma, sem sufixo.
                 context_label: '7.º A',
                 class_group_label: null,
+                classroom_url: null,
                 summary: null,
                 ...overrides,
             },

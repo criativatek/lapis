@@ -120,11 +120,12 @@ class TwoReadingsOfTheYearTest extends TestCase
         $accumulated = $this->accumulatedOf('Carolina Nunes');
         $continuous = $this->student($this->synopsis(), 'Carolina Nunes')['continuous'];
 
-        // O DESEMPENHO ACUMULADO, do motor, exatamente como estava.
-        $this->assertSame('89.726562', $accumulated);
+        // O DESEMPENHO ACUMULADO, do motor, exatamente como estava — salvo a sexta
+        // casa, que a D-3 arredonda (o motor que truncava dava 89.726562).
+        $this->assertSame('89.726563', $accumulated);
 
         // A AVALIAÇÃO CONTÍNUA, a média dos dois semestres formais.
-        $this->assertSame('89.4010415000', $continuous['normalized_value']);
+        $this->assertSame('89.401042', $continuous['normalized_value']);
 
         // E NÃO SÃO O MESMO NÚMERO. Esta é a linha que impede que uma das
         // leituras seja silenciosamente substituída pela outra.
@@ -184,7 +185,7 @@ class TwoReadingsOfTheYearTest extends TestCase
         // duas caem na mesma banda, e por isso o que se afirma aqui é a FONTE,
         // não o resultado: o valor de que a proposta é lida.
         $this->assertNotNull($continuous['level']);
-        $this->assertSame('89.4010415000', $continuous['normalized_value']);
+        $this->assertSame('89.401042', $continuous['normalized_value']);
 
         $band = $this->asTenant(function () use ($continuous): ?int {
             $class = SchoolClass::where('label', '7.º A')->firstOrFail();

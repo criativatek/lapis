@@ -45,7 +45,7 @@ final class AccompanimentSyntheses
                 'scope_label' => $report->scope_label,
                 'starts_on' => $report->starts_on?->toDateString(),
                 'ends_on' => $report->ends_on?->toDateString(),
-                'author' => (int) $report->created_by === (int) $viewer->getKey() ? (string) __('Você') : ($report->author->name ?? ''),
+                'author' => (int) $report->created_by === (int) $viewer->getKey() ? (string) $viewer->name : ($report->author->name ?? ''),
                 'is_own' => (int) $report->created_by === (int) $viewer->getKey(),
                 'finalized_at' => $report->finalized_at?->toIso8601String(),
                 'href' => route('accompaniment.syntheses.show', $report->ulid),

@@ -314,7 +314,8 @@ class RecordsReportSource implements ReportSource
      */
     protected function homework(Collection $records): ?array
     {
-        $homework = $records->filter(fn (EvidenceRecord $record) => $record->homework_status !== null);
+        // «Não aplicável» não é uma verificação: fica fora do denominador (Fase 1).
+        $homework = $records->filter(fn (EvidenceRecord $record) => $record->homework_status !== null && $record->homework_status->isCheck());
 
         if ($homework->isEmpty()) {
             return null;

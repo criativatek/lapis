@@ -482,14 +482,14 @@ const finalLabel = computed(() => `Final do ${props.comparison.period.label}`);
                                  student without a second table (§9). -->
                             <td class="px-3 py-1.5 text-center tabular-nums">
                                 {{ pct(student.primary.interim_value) }}
-                                <CircleAlert v-if="student.interim_coverage_warning && student.primary.interim_value !== null" class="ml-0.5 inline size-3 text-amber-500" />
+                                <CircleAlert v-if="student.interim_coverage_warning && student.primary.interim_value !== null" class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400" />
                                 <span v-if="student.supplementary" class="block text-xs text-muted-foreground">
                                     {{ pct(student.supplementary.interim_value) }}
                                 </span>
                             </td>
                             <td class="px-3 py-1.5 text-center tabular-nums">
                                 {{ pct(student.primary.final_value) }}
-                                <CircleAlert v-if="student.final_coverage_warning && student.primary.final_value !== null" class="ml-0.5 inline size-3 text-amber-500" />
+                                <CircleAlert v-if="student.final_coverage_warning && student.primary.final_value !== null" class="ml-0.5 inline size-3 text-sky-700 dark:text-sky-400" />
                                 <span v-if="student.supplementary" class="block text-xs text-muted-foreground">
                                     {{ pct(student.supplementary.final_value) }}
                                 </span>

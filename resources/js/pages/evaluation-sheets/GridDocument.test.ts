@@ -174,7 +174,7 @@ describe('evaluation-sheets/GridDocument.vue', () => {
 
         const grid = wrapper.find('[data-block] table');
         const headers = grid.findAll('thead tr:nth-of-type(2) th').map((th) => th.text());
-        expect(headers).toEqual(['Nº', 'Nome', 'Resultado', 'Apreciação', 'Resultado', 'Proposta do Lapispro', 'Nível atribuído', 'Estado', 'Avisos de cobertura']);
+        expect(headers).toEqual(['N.º', 'Nome', 'Resultado', 'Apreciação', 'Resultado', 'Proposta do Lapispro', 'Nível atribuído', 'Estado', 'Avisos de cobertura']);
         expect(grid.findAll('thead tr:nth-of-type(1) th').map((th) => th.text())).toEqual(['', 'Oralidade', 'Global', 'Classificação', '']);
     });
 

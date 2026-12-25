@@ -335,12 +335,16 @@ describe('agrupamento visual (D3)', () => {
     function render(props: { setup?: boolean; divider?: 'soft' | 'strong' }) {
         return mount({
             render: () =>
-                h(SidebarProvider, () => h(NavProfessor, { section, ...props })),
+                h(SidebarProvider, () =>
+                    h(NavProfessor, { section, ...props }),
+                ),
         });
     }
 
     it('o grupo de configuração usa um cabeçalho discreto e o fio forte', () => {
-        const group = render({ setup: true, divider: 'strong' }).get('[data-zone="setup"]');
+        const group = render({ setup: true, divider: 'strong' }).get(
+            '[data-zone="setup"]',
+        );
 
         expect(group.classes()).toContain('border-t-2');
         expect(group.html()).toContain('text-sidebar-foreground/70');
@@ -351,5 +355,64 @@ describe('agrupamento visual (D3)', () => {
 
         expect(group.html()).toContain('text-(--brand-amber)/80');
         expect(group.html()).not.toContain('uppercase');
+    });
+});
+
+describe('NavProfessor — turma de demonstração', () => {
+    const tracking: SharedNavSection = {
+        label: 'Acompanhamento',
+        items: [
+            item({
+                key: 'student-progress',
+                label: 'Aluno',
+                href: '/student-progress',
+                match: ['/evolucao'],
+            }),
+            item({
+                key: 'class-overview',
+                label: 'Turma',
+                href: '/acompanhamento/turma',
+                match: ['/pauta', '/dominios'],
+            }),
+        ],
+    };
+
+    function trackingMenu(url: string) {
+        currentUrl.value = url;
+
+        return mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: true }, () =>
+                    h(NavProfessor, { section: tracking }),
+                ),
+        });
+    }
+
+    it('fora da demonstração, o fragmento de «match» acende a entrada real', () => {
+        expect(
+            trackingMenu('/classes/01ABC/evolucao')
+                .find('a[href="/student-progress"]')
+                .attributes('data-active'),
+        ).toBe('true');
+    });
+
+    it('nas páginas /demonstracao nenhuma entrada real fica ativa, mesmo com o fragmento no caminho', () => {
+        for (const url of [
+            '/demonstracao',
+            '/demonstracao/pauta',
+            '/demonstracao/dominios',
+            '/demonstracao/evolucao?aluno=s9',
+            '/demonstracao/reuniao',
+        ]) {
+            const wrapper = trackingMenu(url);
+
+            expect(
+                wrapper
+                    .findAll('a')
+                    .filter(
+                        (link) => link.attributes('data-active') === 'true',
+                    ),
+            ).toHaveLength(0);
+        }
     });
 });
