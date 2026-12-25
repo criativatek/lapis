@@ -76,9 +76,11 @@ class ClassSynopsisXlsxWriter
     /**
      * A COR DE UMA APRECIAÇÃO, PELA POSIÇÃO DO NÍVEL NA ESCALA (§24, §57).
      *
-     * As mesmas quatro tintas que o ecrã usa, e pela mesma regra: um nível
-     * negativo é vermelho, e os positivos repartem-se por âmbar, azul e verde
-     * conforme a sua posição relativa entre os positivos DA SUA PRÓPRIA ESCALA.
+     * As mesmas tintas que o ecrã usa, e pela mesma regra: um nível negativo
+     * NUNCA é vermelho (D6, DT-14: o vermelho não classifica um aluno) — fica sem
+     * preenchimento, o neutro de uma folha, porque o cinzento já diz «fotografia
+     * intercalar» —, e os positivos repartem-se por âmbar, azul e verde conforme
+     * a sua posição relativa entre os positivos DA SUA PRÓPRIA ESCALA.
      * O «5» é verde por ser o mais alto, não por ser cinco — uma escala
      * «NS/S/SB» pinta-se exatamente igual.
      *
@@ -91,7 +93,6 @@ class ClassSynopsisXlsxWriter
         'green' => 'D1FAE5',
         'blue' => 'DBEAFE',
         'amber' => 'FEF3C7',
-        'red' => 'FEE2E2',
     ];
 
     /**
@@ -743,7 +744,7 @@ class ClassSynopsisXlsxWriter
             ['Tendência', 'Movimento da apreciação vigente face ao momento estrutural anterior. Vazia quando não há termo de comparação.'],
             ['Célula vazia', 'Ausência de dado, nunca um zero. Um elemento por realizar não é uma classificação de zero.'],
             ['Cor de domínio', 'Identidade do domínio, nunca desempenho.'],
-            ['Cor da apreciação', 'A posição do nível na escala: o mais alto verde, o mais baixo vermelho. Nunca o número que o nível tem — uma escala sem números pinta-se igual. A cor nunca é a única informação: o nível está sempre escrito ao lado.'],
+            ['Cor da apreciação', 'A posição do nível na escala: o nível positivo mais alto a verde e os outros positivos a azul ou âmbar; um nível negativo não tem cor. Nunca o número que o nível tem — uma escala sem números pinta-se igual. A cor nunca é a única informação: o nível está sempre escrito ao lado.'],
         ]);
 
         $sheet->getColumnDimension('A')->setWidth(34);
@@ -861,7 +862,7 @@ class ClassSynopsisXlsxWriter
      * A tinta de um nível, ou nada quando ele não se consegue colocar na escala.
      *
      * A MESMA REPARTIÇÃO QUE `qualitativeToneFor` faz no browser: negativo →
-     * vermelho; entre os positivos, a posição relativa reparte por âmbar (mais
+     * neutro (aqui, sem preenchimento); entre os positivos, a posição relativa reparte por âmbar (mais
      * baixo), azul (meio) e verde (mais alto). Duas implementações da mesma
      * regra é o preço de o ficheiro não ser desenhado no browser — e é por isso
      * que a regra está escrita nos dois sítios em vez de inferida em nenhum.
@@ -889,7 +890,7 @@ class ClassSynopsisXlsxWriter
         }
 
         if ($band['is_negative'] === true) {
-            return self::TONES['red'];
+            return null;
         }
 
         $positives = array_values(array_filter($bands, fn (array $row): bool => $row['is_negative'] !== true));

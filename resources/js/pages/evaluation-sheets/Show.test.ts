@@ -214,6 +214,16 @@ function decidableProps() {
     return props;
 }
 
+describe('evaluation-sheets/Show — a legenda das cores (D6)', () => {
+    it('diz o que o ecrã mostra: o negativo é neutro, nunca vermelho', () => {
+        const wrapper = mount(Show, { props: baseProps() });
+        const legend = wrapper.get('p.pauta-screen-only').text().replace(/\s+/g, ' ');
+
+        expect(legend).toContain('um nível negativo fica em cinzento neutro');
+        expect(legend).not.toContain('vermelho');
+    });
+});
+
 describe('evaluation-sheets/Show — a única vista', () => {
     it('renders every domain name from the payload', () => {
         const wrapper = mount(Show, { props: baseProps() });
