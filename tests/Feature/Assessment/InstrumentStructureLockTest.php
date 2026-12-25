@@ -367,8 +367,12 @@ class InstrumentStructureLockTest extends TestCase
         $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")
             ->assertInertia(fn ($page) => $page->where('domainAssignment.locked_reason', fn ($reason) => str_contains((string) $reason, 'Reabrir correção')));
 
+        // Reaberta, associa-se — depois de ver o impacto (as notas passam a contar).
         $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/reopen");
-        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", $assignment)->assertSessionHasNoErrors();
+        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", $assignment)->assertSessionHasErrors('impact');
+        $this->assertSame($before, $this->structure($instrument));
+        $impact = session(SessionKey::FLASH_DATA)['structureImpact'];
+        $this->actingAs($this->teacher)->post("/instruments/{$instrument->ulid}/domains", [...$assignment, 'impact_fingerprint' => $impact['fingerprint']])->assertSessionHasNoErrors();
         $this->assertNotSame($before, $this->structure($instrument));
     }
 

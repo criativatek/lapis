@@ -126,14 +126,20 @@ class InstrumentBuilder
     ): Instrument {
         $this->guard($attributes, $items, $groups);
 
-        $attributes = $this->applyDiagnosticDefault($attributes, $instrument);
         $this->lastChange = null;
 
         return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $requireImpactConfirmation, $impactFingerprint): Instrument {
             // R7: o estado relê-se com o elemento bloqueado, que é o que
             // «Concluir» e o lançamento de notas também bloqueiam — outro
-            // separador pode ter concluído ou lançado entretanto.
+            // separador pode ter concluído, lançado ou anulado entretanto. Tudo
+            // o que se segue lê e escreve a instância bloqueada (P6).
             $current = Instrument::query()->whereKey($instrument->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($current->status === InstrumentStatus::Cancelled) {
+                throw InstrumentValidationException::cancelled();
+            }
+
+            $attributes = $this->applyDiagnosticDefault($attributes, $current);
             $lockReason = $this->structureLock->reason($current);
             $changesStructure = $this->changesStructure($current, $attributes, $items);
 
@@ -149,14 +155,6 @@ class InstrumentBuilder
                 fn (InstrumentItem $item) => in_array($item->ulid, $submittedUlids, true),
             );
 
-            // Um rascunho não entra no cálculo: não há antes nem depois a guardar.
-            $structureBefore = $changesStructure && $current->status !== InstrumentStatus::Draft
-                ? $this->impact->structure($current)
-                : null;
-            $measureImpact = $structureBefore !== null && $this->impact->hasResults($current);
-            $readingsBefore = $measureImpact ? $this->impact->readings($current) : [];
-            $momentsBefore = $measureImpact ? $this->structureLock->consolidatedMomentsCovering($current) : collect();
-
             // Sem mudança no que entra no cálculo (fechado ou não): as colunas e
             // as alocações que contam nem sequer se reescrevem. O formulário
             // converte percentagens em pontos e de volta, e um arredondamento
@@ -167,99 +165,81 @@ class InstrumentBuilder
                 unset($attributes['total_points'], $attributes['allow_bonus']);
             }
 
-            $instrument->update($attributes);
+            $write = function () use ($current, $attributes, $items, $groups, $toRemove, $existingItems, $keepWeights): void {
+                $current->update($attributes);
 
-            // Items leave before groups are reconciled, so a group emptied in
-            // this same edit can be removed rather than reported as occupied.
-            foreach ($toRemove as $item) {
-                $item->delete();
-            }
-
-            $groupsByIndex = $this->syncGroups($instrument, $groups);
-
-            // Two kept/edited items can swap codes in the same update (A -> B,
-            // B -> A). MySQL has no deferred unique constraints, so writing
-            // either one's real final code straight away can collide with the
-            // other's still-current code. Every kept/edited item is first
-            // parked under a code derived from its own (always-unique) id
-            // before any of them receives its real final code — that way no
-            // intermediate state can ever collide with the unique constraint
-            // on (instrument_id, code).
-            foreach ($items as $itemData) {
-                if (! isset($itemData['ulid'])) {
-                    continue;
+                // Items leave before groups are reconciled, so a group emptied in
+                // this same edit can be removed rather than reported as occupied.
+                foreach ($toRemove as $item) {
+                    $item->delete();
                 }
 
-                $existing = $existingItems->get($itemData['ulid']);
+                $groupsByIndex = $this->syncGroups($current, $groups);
 
-                if ($existing !== null) {
-                    $existing->update(['code' => '__tmp_'.$existing->id]);
-                }
-            }
-
-            foreach ($items as $index => $itemData) {
-                $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
-
-                if ($existing !== null) {
-                    $itemAttributes = $this->itemAttributes($itemData);
-
-                    if ($keepWeights) {
-                        unset($itemAttributes['points_possible'], $itemAttributes['is_bonus'], $itemAttributes['scoring_mode']);
+                // Two kept/edited items can swap codes in the same update (A -> B,
+                // B -> A). MySQL has no deferred unique constraints, so writing
+                // either one's real final code straight away can collide with the
+                // other's still-current code. Every kept/edited item is first
+                // parked under a code derived from its own (always-unique) id
+                // before any of them receives its real final code — that way no
+                // intermediate state can ever collide with the unique constraint
+                // on (instrument_id, code).
+                foreach ($items as $itemData) {
+                    if (! isset($itemData['ulid'])) {
+                        continue;
                     }
 
-                    $existing->update([
-                        ...$itemAttributes,
-                        'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
-                        'sequence' => $index + 1,
-                    ]);
+                    $existing = $existingItems->get($itemData['ulid']);
 
-                    if (! $keepWeights) {
-                        $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
-                        $this->syncAllocations($existing, $itemData['domains'] ?? []);
+                    if ($existing !== null) {
+                        $existing->update(['code' => '__tmp_'.$existing->id]);
                     }
-                } else {
-                    $created = $instrument->items()->create([
-                        ...$this->itemAttributes($itemData),
-                        'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
-                        'sequence' => $index + 1,
-                    ]);
-                    $this->syncAllocations($created, $itemData['domains'] ?? []);
                 }
+
+                foreach ($items as $index => $itemData) {
+                    $existing = isset($itemData['ulid']) ? $existingItems->get($itemData['ulid']) : null;
+
+                    if ($existing !== null) {
+                        $itemAttributes = $this->itemAttributes($itemData);
+
+                        if ($keepWeights) {
+                            unset($itemAttributes['points_possible'], $itemAttributes['is_bonus'], $itemAttributes['scoring_mode']);
+                        }
+
+                        $existing->update([
+                            ...$itemAttributes,
+                            'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
+                            'sequence' => $index + 1,
+                        ]);
+
+                        if (! $keepWeights) {
+                            $existing->domainAllocations()->each(fn ($allocation) => $allocation->delete());
+                            $this->syncAllocations($existing, $itemData['domains'] ?? []);
+                        }
+                    } else {
+                        $created = $current->items()->create([
+                            ...$this->itemAttributes($itemData),
+                            'instrument_group_id' => $this->groupIdFor($itemData, $groupsByIndex),
+                            'sequence' => $index + 1,
+                        ]);
+                        $this->syncAllocations($created, $itemData['domains'] ?? []);
+                    }
+                }
+            };
+
+            // Um rascunho não entra no cálculo: não há antes nem depois a
+            // medir. De resto, uma mudança no que conta mede-se (e, pedida a
+            // confirmação, só fica se for a do impacto mostrado).
+            if ($changesStructure && $current->status !== InstrumentStatus::Draft) {
+                $this->lastChange = $this->impact->measured($current, $write, $requireImpactConfirmation, $impactFingerprint);
+            } else {
+                $write();
             }
 
+            // Quem chamou guarda a sua referência: fica em dia com o que se escreveu.
             $instrument->refresh();
 
-            if ($structureBefore !== null) {
-                $structureAfter = $this->impact->structure($instrument);
-                $impact = null;
-
-                if ($measureImpact) {
-                    $impact = $this->impact->compare(
-                        $instrument,
-                        $readingsBefore,
-                        $this->impact->readings($instrument),
-                        $structureAfter,
-                        $momentsBefore->merge($this->structureLock->consolidatedMomentsCovering($instrument))->unique('id')->values(),
-                    );
-
-                    if ($requireImpactConfirmation && $impact['changed_result_count'] > 0
-                        && ! hash_equals($impact['fingerprint'], (string) $impactFingerprint)) {
-                        // Desfaz tudo o que se escreveu acima: nada muda sem que
-                        // o professor tenha visto e confirmado ESTE impacto.
-                        throw new InstrumentImpactConfirmationRequired($impact, changedSinceShown: $impactFingerprint !== null && $impactFingerprint !== '');
-                    }
-                }
-
-                $this->lastChange = [
-                    'structure_before' => $structureBefore,
-                    'structure_after' => $structureAfter,
-                    'affected_enrollment_count' => $impact['affected_enrollment_count'] ?? 0,
-                    'changed_result_count' => $impact['changed_result_count'] ?? 0,
-                    'impact_fingerprint' => $impact['fingerprint'] ?? null,
-                ];
-            }
-
-            return $instrument;
+            return $current->refresh();
         });
     }
 

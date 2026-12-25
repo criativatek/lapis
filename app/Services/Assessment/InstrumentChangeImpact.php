@@ -9,12 +9,14 @@ use App\Models\AssessmentMoment;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
+use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
 use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
+use App\Support\Assessment\InstrumentImpactConfirmationRequired;
 use Illuminate\Support\Collection;
 
 /**
@@ -87,10 +89,61 @@ class InstrumentChangeImpact
     }
 
     /**
-     * As leituras de todos os alunos da turma, como o motor as dá AGORA
-     * (dentro da transação de quem chama, com o que lá estiver escrito).
+     * Mede o impacto de uma escrita no elemento JÁ BLOQUEADO pelo chamador, na
+     * transação do chamador: lê o antes, escreve (`$write`), lê o depois. Com
+     * `$requireConfirmation`, uma escrita que muda algum resultado só fica se
+     * `$fingerprint` for a do impacto mostrado — senão lança
+     * InstrumentImpactConfirmationRequired e a transação desfaz tudo. É o
+     * caminho único da edição (InstrumentBuilder) e de «Associar domínios»
+     * (AssignGroupDomains).
      *
-     * @return array<string, array<int, array{value: string|null, text: string, percent: string}>>
+     * @param  callable(): void  $write
+     * @return array{structure_before: array<string, mixed>, structure_after: array<string, mixed>, affected_enrollment_count: int, changed_result_count: int, impact_fingerprint: string|null}
+     *
+     * @throws InstrumentImpactConfirmationRequired
+     */
+    public function measured(Instrument $locked, callable $write, bool $requireConfirmation, ?string $fingerprint): array
+    {
+        $structureBefore = $this->structure($locked);
+        $measure = $this->hasResults($locked);
+        $readingsBefore = $measure ? $this->readings($locked) : [];
+        $momentsBefore = $measure ? $this->structureLock->consolidatedMomentsCovering($locked) : collect();
+
+        $write();
+
+        $after = Instrument::query()->whereKey($locked->getKey())->firstOrFail();
+        $structureAfter = $this->structure($after);
+        $impact = null;
+
+        if ($measure) {
+            $impact = $this->compare(
+                $after,
+                $readingsBefore,
+                $this->readings($after),
+                $structureAfter,
+                $momentsBefore->merge($this->structureLock->consolidatedMomentsCovering($after))->unique('id')->values(),
+            );
+
+            if ($requireConfirmation && $impact['changed_result_count'] > 0 && ! hash_equals($impact['fingerprint'], (string) $fingerprint)) {
+                throw new InstrumentImpactConfirmationRequired($impact, changedSinceShown: $fingerprint !== null && $fingerprint !== '');
+            }
+        }
+
+        return [
+            'structure_before' => $structureBefore,
+            'structure_after' => $structureAfter,
+            'affected_enrollment_count' => $impact['affected_enrollment_count'] ?? 0,
+            'changed_result_count' => $impact['changed_result_count'] ?? 0,
+            'impact_fingerprint' => $impact['fingerprint'] ?? null,
+        ];
+    }
+
+    /**
+     * As leituras de todos os alunos da turma, como o motor as dá AGORA
+     * (dentro da transação de quem chama, com o que lá estiver escrito): o
+     * resultado global e o de cada domínio.
+     *
+     * @return array<string, array<int, array{value: string|null, text: string, percent: string, domains: array<int, array{value: string|null, percent: string}>}>>
      */
     public function readings(Instrument $instrument): array
     {
@@ -106,8 +159,8 @@ class InstrumentChangeImpact
         $readings = [];
 
         foreach ($this->calculator->forInstrumentCohort($class, $fresh, ClassCohort::enrollmentsFor($class)) as $enrollmentId => $outcome) {
-            $percent = self::percentText($outcome);
-            $readings[self::READING_ELEMENT][(int) $enrollmentId] = ['value' => $outcome->normalizedValue, 'text' => $percent, 'percent' => $percent];
+            $percent = self::percentText($outcome->normalizedValue);
+            $readings[self::READING_ELEMENT][(int) $enrollmentId] = ['value' => $outcome->normalizedValue, 'text' => $percent, 'percent' => $percent, 'domains' => self::domainReadings($outcome)];
         }
 
         foreach ($this->periods($class) as $period) {
@@ -116,7 +169,8 @@ class InstrumentChangeImpact
                     $readings[$scope->value.':'.$period->id][(int) $row['enrollment']->getKey()] = [
                         'value' => $row['outcome']->normalizedValue,
                         'text' => $this->texts->readingText($row['outcome'], $version, $scale),
-                        'percent' => self::percentText($row['outcome']),
+                        'percent' => self::percentText($row['outcome']->normalizedValue),
+                        'domains' => self::domainReadings($row['outcome']),
                     ];
                 }
             }
@@ -126,11 +180,15 @@ class InstrumentChangeImpact
     }
 
     /**
-     * O antes e o depois, só onde algo muda, e a impressão digital que o
-     * professor tem de devolver para confirmar este impacto e nenhum outro.
+     * O antes e o depois, só onde algo muda — o resultado global e o de cada
+     * domínio (trocar os domínios de duas questões de peso igual não muda o
+     * global e muda os domínios) — e a impressão digital que o professor tem de
+     * devolver para confirmar este impacto e nenhum outro. A impressão digital
+     * cobre também as decisões confirmadas e os momentos consolidados: uma
+     * confirmação ou consolidação feita entretanto obriga a mostrar de novo.
      *
-     * @param  array<string, array<int, array{value: string|null, text: string, percent: string}>>  $before
-     * @param  array<string, array<int, array{value: string|null, text: string, percent: string}>>  $after
+     * @param  array<string, array<int, array{value: string|null, text: string, percent: string, domains: array<int, array{value: string|null, percent: string}>}>>  $before
+     * @param  array<string, array<int, array{value: string|null, text: string, percent: string, domains: array<int, array{value: string|null, percent: string}>}>>  $after
      * @param  array<string, mixed>  $structureAfter
      * @param  Collection<int, AssessmentMoment>  $moments
      * @return array{rows: list<array<string, mixed>>, affected_enrollment_count: int, changed_result_count: int, moments: list<string>, fingerprint: string}
@@ -141,6 +199,8 @@ class InstrumentChangeImpact
         $periods = $this->periods($class)->keyBy('id');
         $frozen = $this->frozenDecisions($class);
         $enrollments = ClassCohort::enrollmentsFor($class);
+        $domainNames = $this->domainNames($before, $after);
+        $empty = ['value' => null, 'text' => '—', 'percent' => '—', 'domains' => []];
 
         $keys = array_values(array_unique([...array_keys($before), ...array_keys($after)]));
         usort($keys, fn (string $a, string $b): int => $this->readingOrder($a, $periods) <=> $this->readingOrder($b, $periods));
@@ -153,8 +213,8 @@ class InstrumentChangeImpact
             $cells = [];
 
             foreach ($keys as $key) {
-                $was = $before[$key][$enrollmentId] ?? ['value' => null, 'text' => '—', 'percent' => '—'];
-                $now = $after[$key][$enrollmentId] ?? ['value' => null, 'text' => '—', 'percent' => '—'];
+                $was = $before[$key][$enrollmentId] ?? $empty;
+                $now = $after[$key][$enrollmentId] ?? $empty;
                 [$beforeText, $afterText] = [$was['text'], $now['text']];
 
                 // A proposta lê-se igual (o mesmo nível) mas a percentagem por
@@ -168,25 +228,45 @@ class InstrumentChangeImpact
                 // nenhum: não se pede confirmação por ela. Entra, ainda assim, na
                 // impressão digital.
                 if (! self::sameValue($was['value'], $now['value'])) {
-                    $signature[] = [$enrollmentId, $key, $was['value'], $now['value']];
-                }
-
-                if ($beforeText === $afterText) {
-                    continue;
+                    $signature[] = [$enrollmentId, $key, null, $was['value'], $now['value']];
                 }
 
                 [$scope, $periodId] = $key === self::READING_ELEMENT ? [null, null] : explode(':', $key, 2);
                 $period = $periodId === null ? null : $periods->get((int) $periodId);
+                // A decisão confirmada ou publicada deste período fica como
+                // está: muda a leitura, não a decisão.
+                $decisionKept = $period !== null && isset($frozen[$enrollmentId.':'.$period->id.':'.$scope]);
+                $reading = $this->readingLabel($key, $period);
 
-                $cells[] = [
-                    'reading' => $this->readingLabel($key, $period),
-                    'before' => $beforeText,
-                    'after' => $afterText,
-                    // A decisão confirmada ou publicada deste período fica como
-                    // está: muda a leitura, não a decisão.
-                    'decision_kept' => $period !== null && isset($frozen[$enrollmentId.':'.$period->id.':'.$scope]),
-                ];
-                $changedResults++;
+                if ($beforeText !== $afterText) {
+                    $cells[] = ['reading' => $reading, 'domain' => null, 'before' => $beforeText, 'after' => $afterText, 'decision_kept' => $decisionKept];
+                    $changedResults++;
+                }
+
+                $domainIds = array_values(array_unique([...array_keys($was['domains']), ...array_keys($now['domains'])]));
+                sort($domainIds);
+
+                foreach ($domainIds as $domainId) {
+                    $domainWas = $was['domains'][$domainId] ?? ['value' => null, 'percent' => '—'];
+                    $domainNow = $now['domains'][$domainId] ?? ['value' => null, 'percent' => '—'];
+
+                    if (! self::sameValue($domainWas['value'], $domainNow['value'])) {
+                        $signature[] = [$enrollmentId, $key, $domainId, $domainWas['value'], $domainNow['value']];
+                    }
+
+                    if ($domainWas['percent'] === $domainNow['percent']) {
+                        continue;
+                    }
+
+                    $cells[] = [
+                        'reading' => $reading,
+                        'domain' => $domainNames[$domainId] ?? 'Domínio',
+                        'before' => $domainWas['percent'],
+                        'after' => $domainNow['percent'],
+                        'decision_kept' => $decisionKept,
+                    ];
+                    $changedResults++;
+                }
             }
 
             if ($cells === []) {
@@ -199,6 +279,11 @@ class InstrumentChangeImpact
                 'cells' => $cells,
             ];
         }
+
+        $frozenKeys = array_keys($frozen);
+        sort($frozenKeys);
+        $momentIds = array_values(array_map(intval(...), $moments->pluck('id')->all()));
+        sort($momentIds);
 
         return [
             'rows' => $rows,
@@ -217,8 +302,51 @@ class InstrumentChangeImpact
                     ),
                 ],
                 'changes' => $signature,
+                'decisions_kept' => $frozenKeys,
+                'moments' => $momentIds,
             ])),
         ];
+    }
+
+    /**
+     * @return array<int, array{value: string|null, percent: string}>
+     */
+    protected static function domainReadings(CalculationOutcome $outcome): array
+    {
+        $domains = [];
+
+        foreach ($outcome->domains as $domain) {
+            $domains[$domain->domainId] = ['value' => $domain->normalizedValue, 'percent' => self::percentText($domain->normalizedValue)];
+        }
+
+        return $domains;
+    }
+
+    /**
+     * @param  array<string, array<int, array{domains: array<int, mixed>}>>  $before
+     * @param  array<string, array<int, array{domains: array<int, mixed>}>>  $after
+     * @return array<int, string>
+     */
+    protected function domainNames(array $before, array $after): array
+    {
+        $ids = [];
+
+        foreach ([$before, $after] as $readings) {
+            foreach ($readings as $byEnrollment) {
+                foreach ($byEnrollment as $reading) {
+                    foreach (array_keys($reading['domains']) as $domainId) {
+                        $ids[$domainId] = true;
+                    }
+                }
+            }
+        }
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return Domain::query()->whereIn('id', array_keys($ids))->pluck('name', 'id')
+            ->mapWithKeys(fn ($name, $id): array => [(int) $id => (string) $name])->all();
     }
 
     /** @return Collection<int, AcademicPeriod> */
@@ -274,13 +402,13 @@ class InstrumentChangeImpact
             : "{$label} — período";
     }
 
-    protected static function percentText(CalculationOutcome $outcome): string
+    protected static function percentText(?string $normalizedValue): string
     {
-        if ($outcome->normalizedValue === null) {
+        if ($normalizedValue === null) {
             return '—';
         }
 
-        return str_replace('.', ',', ProfileVersionComparison::trimZeros(Bc::round(Bc::of($outcome->normalizedValue), 1, 'half_up'))).'%';
+        return str_replace('.', ',', ProfileVersionComparison::trimZeros(Bc::round(Bc::of($normalizedValue), 1, 'half_up'))).'%';
     }
 
     protected static function displayName(Enrollment $enrollment): string

@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
+import StructureImpactDialog from '@/components/instruments/StructureImpactDialog.vue';
+import type { StructureImpact } from '@/components/instruments/StructureImpactDialog.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -59,7 +61,14 @@ function openDialog(): void {
     open.value = true;
 }
 
-const form = useForm({ assignments: [] as { group: string; domain_id: number }[] });
+const form = useForm({ assignments: [] as { group: string; domain_id: number }[], impact_fingerprint: null as string | null });
+const page = usePage();
+
+// R7: numa grelha que já conta, dar um domínio às perguntas muda resultados.
+// O servidor devolve, sem guardar, quem e o que muda; confirmar reenvia a
+// mesma associação com a impressão digital desse impacto.
+const structureImpact = ref<StructureImpact | null>(null);
+const structureImpactOpen = ref(false);
 
 const complete = computed(() =>
     pendingGroups.value.every((group) => chosen.value[group.ulid] !== null && chosen.value[group.ulid] !== undefined),
@@ -69,17 +78,38 @@ function groupName(group: DomainAssignment['groups'][number], index: number): st
     return group.label?.trim() || `Grupo ${index + 1}`;
 }
 
+function post(): void {
+    form.post(props.postUrl, {
+        preserveScroll: true,
+        onSuccess: () => {
+            open.value = false;
+            structureImpact.value = null;
+            structureImpactOpen.value = false;
+        },
+        onError: () => {
+            const impact = (page.flash as { structureImpact?: StructureImpact } | undefined)?.structureImpact;
+
+            if (impact) {
+                open.value = false;
+                structureImpact.value = impact;
+                structureImpactOpen.value = true;
+            }
+        },
+    });
+}
+
 function submit(): void {
     form.assignments = pendingGroups.value.map((group) => ({
         group: group.ulid,
         domain_id: chosen.value[group.ulid] as number,
     }));
-    form.post(props.postUrl, {
-        preserveScroll: true,
-        onSuccess: () => {
-            open.value = false;
-        },
-    });
+    form.impact_fingerprint = null;
+    post();
+}
+
+function confirmImpact(fingerprint: string): void {
+    form.impact_fingerprint = fingerprint;
+    post();
 }
 </script>
 
@@ -175,5 +205,12 @@ function submit(): void {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <StructureImpactDialog
+            v-model:open="structureImpactOpen"
+            :impact="structureImpact"
+            :processing="form.processing"
+            @confirm="confirmImpact"
+        />
     </div>
 </template>

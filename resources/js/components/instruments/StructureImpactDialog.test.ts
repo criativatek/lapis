@@ -10,8 +10,9 @@ const impact: StructureImpact = {
             name: 'Aluno Exemplo',
             class_number: 3,
             cells: [
-                { reading: 'Neste elemento', before: '70%', after: '75%', decision_kept: false },
-                { reading: '1.º Semestre — período', before: '3 — Suficiente (68,2%)', after: '3 — Suficiente (69%)', decision_kept: true },
+                { reading: 'Neste elemento', domain: null, before: '70%', after: '75%', decision_kept: false },
+                { reading: '1.º Semestre — período', domain: null, before: '3 — Suficiente (68,2%)', after: '3 — Suficiente (69%)', decision_kept: true },
+                { reading: '1.º Semestre — período', domain: 'Leitura', before: '60%', after: '80%', decision_kept: true },
             ],
         },
     ],
@@ -38,6 +39,24 @@ describe('StructureImpactDialog (R7)', () => {
         expect(text).toContain('75%');
         expect(text).toContain('a decisão já confirmada mantém-se');
         expect(document.body.querySelector('[data-testid="structure-impact-moments"]')?.textContent).toContain('«Intercalar»');
+        wrapper.unmount();
+    });
+
+    it('mostra o que muda em cada domínio', async () => {
+        const wrapper = mount(StructureImpactDialog, { props: { open: true, impact }, attachTo: document.body });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="structure-impact-domain"]')?.textContent).toContain('Domínio: Leitura');
+        expect(document.body.querySelector('[data-testid="structure-impact-changed"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('diz quando os resultados mudaram desde o impacto mostrado', async () => {
+        const notice = 'Os resultados mudaram desde que o impacto foi mostrado. Reveja o novo impacto antes de guardar.';
+        const wrapper = mount(StructureImpactDialog, { props: { open: true, impact: { ...impact, changed_since_shown: true, notice } }, attachTo: document.body });
+        await nextTick();
+
+        expect(document.body.querySelector('[data-testid="structure-impact-changed"]')?.textContent).toContain('mudaram desde');
         wrapper.unmount();
     });
 

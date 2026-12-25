@@ -13,12 +13,16 @@ export type StructureImpact = {
     rows: {
         name: string;
         class_number: number | null;
-        cells: { reading: string; before: string; after: string; decision_kept: boolean }[];
+        /** `domain` null: o resultado global da leitura; senão, o desse domínio. */
+        cells: { reading: string; domain: string | null; before: string; after: string; decision_kept: boolean }[];
     }[];
     affected_enrollment_count: number;
     changed_result_count: number;
     moments: string[];
     fingerprint: string;
+    /** Os dados mudaram desde o impacto que o professor confirmou: este é um impacto novo. */
+    changed_since_shown?: boolean;
+    notice?: string;
 };
 
 const props = defineProps<{ impact: StructureImpact | null; processing?: boolean }>();
@@ -50,6 +54,15 @@ function confirm(): void {
                 </DialogDescription>
             </DialogHeader>
 
+            <p
+                v-if="impact.changed_since_shown && impact.notice"
+                role="alert"
+                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                data-testid="structure-impact-changed"
+            >
+                {{ impact.notice }}
+            </p>
+
             <div class="overflow-x-auto">
                 <table class="w-full text-sm" data-testid="structure-impact-table">
                     <thead>
@@ -63,10 +76,13 @@ function confirm(): void {
                     </thead>
                     <tbody>
                         <template v-for="row in impact.rows" :key="`${row.class_number}-${row.name}`">
-                            <tr v-for="(cell, index) in row.cells" :key="cell.reading" class="border-b last:border-0 align-top">
+                            <tr v-for="(cell, index) in row.cells" :key="`${cell.reading}-${cell.domain ?? ''}`" class="border-b last:border-0 align-top">
                                 <td class="py-1 pr-2 tabular-nums">{{ index === 0 ? (row.class_number ?? '') : '' }}</td>
                                 <td class="py-1 pr-2">{{ index === 0 ? row.name : '' }}</td>
-                                <td class="py-1 pr-2">{{ cell.reading }}</td>
+                                <td class="py-1 pr-2">
+                                    {{ cell.reading }}
+                                    <span v-if="cell.domain" class="block text-xs text-muted-foreground" data-testid="structure-impact-domain">Domínio: {{ cell.domain }}</span>
+                                </td>
                                 <td class="py-1 pr-2 tabular-nums">{{ cell.before }}</td>
                                 <td class="py-1 tabular-nums">
                                     {{ cell.after }}
