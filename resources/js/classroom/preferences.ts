@@ -636,7 +636,15 @@ export function createClassroomStore(
     const state = reactive<ClassroomState>(stateFromAccount(account));
     // O estado das gravações, para a página mostrar uma linha neutra (sem
     // conteúdo) enquanto há alguma por fazer ou depois de uma falhar.
-    const sync = reactive({ pending: 0, problem: null as string | null });
+    const sync = reactive({
+        pending: 0,
+        problem: null as string | null,
+        /** O instante da última gravação com êxito (para o «Guardado»). */
+        savedAt: 0,
+    });
+    const markSaved = () => {
+        sync.savedAt = Date.now();
+    };
     const queue = createSyncQueue((message) => {
         sync.problem = message;
         options.notify?.(message);
@@ -835,6 +843,7 @@ export function createClassroomStore(
             if (result.ok) {
                 settingsRevision = result.data.revision;
                 unackedSettings.clear();
+                markSaved();
 
                 return 'done';
             }
@@ -1135,6 +1144,7 @@ export function createClassroomStore(
 
             if (result.ok) {
                 adoptServerItem(id, result.data.item);
+                markSaved();
 
                 return 'done';
             }
@@ -1231,6 +1241,7 @@ export function createClassroomStore(
 
             if (result.ok || result.status === 404) {
                 tracked.delete(resolve(key));
+                markSaved();
 
                 return 'done';
             }

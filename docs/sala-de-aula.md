@@ -29,7 +29,11 @@ Sair da Sala para as páginas do professor com o projetor ainda ligado seria pro
 - com o ecrã neutro à vista, tudo o resto da página fica `inert` (rato e teclado só chegam à pergunta e aos dois botões);
 - «Continuar» vai num só passo para a última página **fora da Sala**, também depois de recarregar uma ou mais vezes (com a Navigation API, o histórico vê-se e a travessia vai direta). Sem nada antes no separador, segue para o Painel. Sem Navigation API (navegadores antigos), recuam-se as duas entradas da Sala; se o recuo parar noutra entrada da Sala, a saída segura volta a armar-se.
 
-O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente. O **modo de projeção** liga-se com o palco: enquanto o palco está à vista, os avisos da aplicação esperam pela saída; no ecrã de escolha e nas preferências aparecem normalmente. Com uma gravação por fazer há mais de um segundo, ou depois de uma falhar, o ecrã de escolha mostra uma linha neutra («Há uma alteração por guardar.» / «Uma alteração à Sala de Aula não ficou guardada.»).
+O servidor não envia dados de alunos para a Sala de Aula (nomes, números, contagens, assiduidade). O layout não mostra o nome nem o email do docente. O **modo de projeção** liga-se com o palco: enquanto o palco está à vista, os avisos da aplicação esperam pela saída; no ecrã de escolha e nas preferências aparecem normalmente. Com uma gravação por fazer há mais de um segundo, ou depois de uma falhar, o ecrã de escolha mostra uma linha neutra («Há uma alteração por guardar.» / «Uma alteração à Sala de Aula não ficou guardada.»). Depois de uma gravação com êxito aparece, durante uns segundos, um «Guardado» discreto no ecrã de escolha e nas Preferências — nunca no palco.
+
+**«Começar com»** (antes «A minha atividade inicial»): a atividade em destaque no ecrã de escolha. Com o Temporizador, não há um segundo cartão: o bloco «Temporizador» aparece uma só vez, em destaque.
+
+**Ecrã inteiro:** se o navegador não o permitir (por exemplo, o Safari no iPhone), a preferência fica desativada com uma explicação curta; a Sala funciona na mesma. Por confirmar num aparelho real no ensaio.
 
 ## Onde fica cada coisa (persistência híbrida)
 

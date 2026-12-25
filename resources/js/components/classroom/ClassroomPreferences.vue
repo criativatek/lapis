@@ -37,6 +37,11 @@ const props = defineProps<{ store: ClassroomStore }>();
 const emit = defineEmits<{ preview: [ambient: string] }>();
 
 const prefs = computed(() => props.store.state.prefs);
+// O ecrã inteiro só existe se o navegador o permitir (o Safari no iPhone não).
+const fullscreenAvailable =
+    typeof document === 'undefined' ||
+    (document.fullscreenEnabled !== false &&
+        typeof document.documentElement.requestFullscreen === 'function');
 const thumbnailId = `thumb-${useId() ?? 'prefs'}`;
 const reading = computed(() => props.store.state.leitura);
 const library = computed(() => props.store.state.frases);
@@ -191,7 +196,7 @@ function removePhrase(id: string): void {
         <!-- Atividade inicial -->
         <section class="space-y-3" aria-labelledby="pref-initial">
             <h3 id="pref-initial" class="text-base font-semibold">
-                A minha atividade inicial
+                Começar com
             </h3>
             <div
                 class="flex flex-wrap gap-x-5 gap-y-2"
@@ -223,7 +228,7 @@ function removePhrase(id: string): void {
                     "
                 />
                 <Label for="pref-initial-featured"
-                    >Mostrar a minha atividade inicial em destaque</Label
+                    >Mostrar em destaque no ecrã de escolha</Label
                 >
             </div>
             <div class="grid gap-3 sm:grid-cols-2">
@@ -467,13 +472,24 @@ function removePhrase(id: string): void {
                 <div class="flex min-h-11 items-center gap-2">
                     <Checkbox
                         id="pref-fullscreen"
-                        :model-value="prefs.ecraInteiro"
+                        :model-value="fullscreenAvailable && prefs.ecraInteiro"
+                        :disabled="!fullscreenAvailable"
+                        aria-describedby="pref-fullscreen-unavailable"
                         @update:model-value="
                             (value) => setPref('ecraInteiro', value === true)
                         "
                     />
                     <Label for="pref-fullscreen">Abrir em ecrã inteiro</Label>
                 </div>
+                <p
+                    v-if="!fullscreenAvailable"
+                    id="pref-fullscreen-unavailable"
+                    class="text-xs text-muted-foreground"
+                    data-test="pref-fullscreen-unavailable"
+                >
+                    Este navegador não permite o ecrã inteiro (por exemplo, o
+                    Safari no iPhone). A Sala de Aula funciona na mesma.
+                </p>
                 <div class="space-y-1.5">
                     <Label for="pref-idle"
                         >Esconder os controlos ao fim de</Label

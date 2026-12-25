@@ -176,6 +176,30 @@ function resolveConflict(choice: 'mine' | 'theirs'): void {
     }
 }
 
+// «Guardado»: uma confirmação curta, só fora do palco (que pode estar projetado).
+const savedVisible = ref(false);
+let savedTimer: ReturnType<typeof setTimeout> | null = null;
+
+watch(
+    () => store.sync.savedAt,
+    () => {
+        if (savedTimer) {
+            clearTimeout(savedTimer);
+        }
+
+        savedVisible.value = true;
+        savedTimer = setTimeout(() => (savedVisible.value = false), 2500);
+    },
+);
+
+const showSaved = computed(
+    () =>
+        savedVisible.value &&
+        !state.run &&
+        store.sync.pending === 0 &&
+        !store.sync.problem,
+);
+
 const syncLine = computed(() =>
     slowPending.value && store.sync.pending > 0
         ? 'Há uma alteração por guardar.'
@@ -383,8 +407,16 @@ function exitStage(): void {
 // ── Atividade inicial ───────────────────────────────────
 const readingOtherOpen = ref(false);
 const firstActivity = computed(() => state.minhas[0] ?? null);
+// «Começar com»: com o Temporizador, não há um segundo cartão — o bloco
+// «Temporizador» fica uma só vez, em destaque.
+const timerFirst = computed(
+    () => state.prefs.inicialDestaque && state.prefs.inicial === 'temporizador',
+);
 const showInitial = computed(
-    () => state.prefs.inicialDestaque && state.prefs.inicial !== 'nenhuma',
+    () =>
+        state.prefs.inicialDestaque &&
+        state.prefs.inicial !== 'nenhuma' &&
+        state.prefs.inicial !== 'temporizador',
 );
 const readingDetails = computed(() => {
     const sound =
@@ -648,6 +680,14 @@ function previewAmbient(ambient: string): void {
         </header>
 
         <p
+            v-if="showSaved && !syncLine"
+            class="text-sm text-muted-foreground"
+            role="status"
+            data-test="classroom-saved"
+        >
+            Guardado
+        </p>
+        <p
             v-if="syncLine"
             class="rounded-md border px-3 py-2 text-sm"
             role="status"
@@ -704,7 +744,7 @@ function previewAmbient(ambient: string): void {
         </section>
 
         <div class="grid gap-4 md:grid-cols-2">
-            <!-- A minha atividade inicial -->
+            <!-- Começar com -->
             <section
                 v-if="showInitial"
                 class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
@@ -714,7 +754,7 @@ function previewAmbient(ambient: string): void {
                 <p
                     class="text-xs font-semibold tracking-wider text-primary uppercase"
                 >
-                    A minha atividade inicial
+                    Começar com
                 </p>
 
                 <template v-if="state.prefs.inicial === 'leitura'">
@@ -794,38 +834,6 @@ function previewAmbient(ambient: string): void {
                     </Button>
                 </template>
 
-                <template v-else-if="state.prefs.inicial === 'temporizador'">
-                    <h2
-                        id="classroom-initial"
-                        class="font-serif text-2xl font-normal"
-                    >
-                        Temporizador
-                    </h2>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            size="lg"
-                            class="min-h-11"
-                            @click="startQuick(10)"
-                        >
-                            Iniciar · 10 min
-                        </Button>
-                        <Button
-                            variant="outline"
-                            class="min-h-11"
-                            @click="startQuick(5)"
-                        >
-                            5 min
-                        </Button>
-                        <Button
-                            variant="outline"
-                            class="min-h-11"
-                            @click="startQuick(15)"
-                        >
-                            15 min
-                        </Button>
-                    </div>
-                </template>
-
                 <template v-else-if="firstActivity">
                     <!-- D-7: o nome só aparece com a lista das atividades aberta. -->
                     <h2
@@ -865,12 +873,27 @@ function previewAmbient(ambient: string): void {
                 </template>
             </section>
 
-            <!-- Temporizador -->
+            <!-- Temporizador (em destaque quando é o «Começar com») -->
             <section
                 class="space-y-3 rounded-2xl border bg-card p-5 card-soft"
+                :class="timerFirst ? 'border-primary/40 md:col-span-2' : ''"
                 aria-labelledby="classroom-timer"
+                data-test="classroom-timer"
             >
-                <h2 id="classroom-timer" class="text-lg font-semibold">
+                <p
+                    v-if="timerFirst"
+                    class="text-xs font-semibold tracking-wider text-primary uppercase"
+                >
+                    Começar com
+                </p>
+                <h2
+                    id="classroom-timer"
+                    :class="
+                        timerFirst
+                            ? 'font-serif text-2xl font-normal'
+                            : 'text-lg font-semibold'
+                    "
+                >
                     Temporizador
                 </h2>
                 <p class="text-sm text-muted-foreground">
@@ -1275,6 +1298,14 @@ function previewAmbient(ambient: string): void {
             </DialogHeader>
             <ClassroomPreferences :store="store" @preview="previewAmbient" />
             <DialogFooter class="gap-2">
+                <p
+                    v-if="showSaved"
+                    class="text-sm text-muted-foreground"
+                    role="status"
+                    data-test="classroom-preferences-saved"
+                >
+                    Guardado
+                </p>
                 <p
                     v-if="deviceForgotten"
                     class="text-sm text-muted-foreground"

@@ -880,3 +880,131 @@ describe('classroom/Index — a leitura alterada noutro dispositivo', () => {
         wrapper.unmount();
     });
 });
+
+describe('classroom/Index — «Começar com» e «Guardado» (DEC-N)', () => {
+    const flush = async () => {
+        for (let index = 0; index < 6; index++) {
+            await nextTick();
+            await Promise.resolve();
+        }
+    };
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('com o Temporizador como «Começar com», o temporizador aparece uma só vez, em destaque', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                context,
+                storage_scope: 'scope-timer',
+                account: {
+                    preferences: { inicial: 'temporizador' },
+                    revision: 1,
+                    items: [],
+                },
+            },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(wrapper.find('[data-test="classroom-initial"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.findAll('#classroom-timer')).toHaveLength(1);
+        expect(wrapper.find('[data-test="classroom-timer"]').text()).toContain(
+            'Começar com',
+        );
+        expect(wrapper.text()).not.toContain('A minha atividade inicial');
+        wrapper.unmount();
+    });
+
+    it('com a leitura, o cartão diz «Começar com» e o temporizador fica como bloco normal', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-reading-first' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        expect(
+            wrapper.find('[data-test="classroom-initial"]').text(),
+        ).toContain('Começar com');
+        expect(
+            wrapper.find('[data-test="classroom-timer"]').text(),
+        ).not.toContain('Começar com');
+        wrapper.unmount();
+    });
+
+    it('depois de uma preferência se gravar, aparece «Guardado» (fora do palco), e some sozinho', async () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (_url: string, init: { body?: string }) => ({
+                ok: true,
+                status: 200,
+                redirected: false,
+                json: async () => ({
+                    preferences: JSON.parse(init.body ?? '{}').preferences,
+                    revision: 1,
+                }),
+            })),
+        );
+
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-saved' },
+            attachTo: document.body,
+        });
+
+        await flush();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+        await flush();
+
+        const nenhuma = [
+            ...document.querySelectorAll('input[name="classroom-initial"]'),
+        ].find(
+            (input) => (input as HTMLInputElement).value === 'nenhuma',
+        ) as HTMLInputElement;
+
+        nenhuma.click();
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        await flush();
+
+        expect(
+            document.querySelector('[data-test="classroom-preferences-saved"]')
+                ?.textContent,
+        ).toContain('Guardado');
+        wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — ecrã inteiro indisponível (ex.: Safari no iPhone)', () => {
+    it('sem a API de ecrã inteiro, a preferência fica desativada, com uma explicação curta', async () => {
+        const wrapper = mount(Index, {
+            props: { context, storage_scope: 'scope-fs' },
+            attachTo: document.body,
+        });
+
+        await nextTick();
+        await wrapper
+            .find('[data-test="classroom-open-preferences"]')
+            .trigger('click');
+
+        for (let index = 0; index < 4; index++) {
+            await nextTick();
+        }
+
+        // O jsdom não tem `requestFullscreen`, como o Safari no iPhone.
+        expect(
+            document.querySelector('[data-test="pref-fullscreen-unavailable"]')
+                ?.textContent,
+        ).toContain('Este navegador não permite o ecrã inteiro');
+        expect(
+            document
+                .querySelector('#pref-fullscreen')
+                ?.hasAttribute('disabled') ||
+                document
+                    .querySelector('#pref-fullscreen')
+                    ?.getAttribute('data-disabled') !== null,
+        ).toBe(true);
+        wrapper.unmount();
+    });
+});
