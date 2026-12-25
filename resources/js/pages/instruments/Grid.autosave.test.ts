@@ -186,7 +186,7 @@ describe('instruments/Grid — gravação automática', () => {
         const wrapper = mountGrid();
 
         await typePoints(wrapper, '13');
-        expect(status(wrapper)).toBe('Guarda sozinho daqui a instantes.');
+        expect(status(wrapper)).toBe('Alterações por guardar.');
 
         await vi.advanceTimersByTimeAsync(2999);
         expect(inertia.post).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('instruments/Grid — gravação automática', () => {
         await nextTick();
 
         expect(wrapper.text()).not.toContain('por guardar');
-        expect(status(wrapper)).toMatch(/^Guardado automaticamente às \d{1,2}:\d{2}\.$/);
+        expect(status(wrapper)).toMatch(/^Guardado às \d{1,2}:\d{2}$/);
         // Já não há nada por guardar: o temporizador que sobrou não pede nada.
         await vi.advanceTimersByTimeAsync(3000);
         expect(inertia.post).toHaveBeenCalledTimes(1);
@@ -216,11 +216,11 @@ describe('instruments/Grid — gravação automática', () => {
         const wrapper = mountGrid();
 
         await typePoints(wrapper, '13');
-        await wrapper.findAll('button').find((button) => button.text().includes('Guardar') && !button.text().includes('automaticamente'))!.trigger('click');
+        await wrapper.findAll('button').find((button) => button.text() === 'Guardar')!.trigger('click');
 
         expect(inertia.post).toHaveBeenCalledTimes(1);
         expect(postCalls()[0].data.autosave).toBe(false);
-        expect(status(wrapper)).toBe('Guarda sozinho daqui a instantes.');
+        expect(status(wrapper)).toBe('Alterações por guardar.');
 
         resolveSaved(postCalls()[0], 8);
         await vi.advanceTimersByTimeAsync(3000);
@@ -247,7 +247,8 @@ describe('instruments/Grid — gravação automática', () => {
         await vi.advanceTimersByTimeAsync(3000);
 
         expect(inertia.post).not.toHaveBeenCalled();
-        expect(wrapper.text()).toContain('1 alteração por guardar');
+        expect(status(wrapper)).toBe('Alterações por guardar.');
+        expect(wrapper.get('[data-testid="autosave-detail"]').text()).toBe('1 alteração');
         expect(wrapper.text()).toContain('Há notas acima da cotação máxima');
     });
 
@@ -258,8 +259,10 @@ describe('instruments/Grid — gravação automática', () => {
         await typePoints(wrapper, '13');
         await vi.advanceTimersByTimeAsync(3000);
         expect(inertia.post).not.toHaveBeenCalled();
-        expect(wrapper.find('[data-testid="autosave-status"]').exists()).toBe(false);
-        expect(wrapper.text()).toContain('Sem ligação');
+        expect(status(wrapper)).toBe('Sem ligação.');
+        expect(wrapper.get('[data-testid="autosave-detail"]').text()).toBe('1 alteração');
+        expect(wrapper.get('[data-testid="autosave-status"]').attributes('role')).toBe('status');
+        expect(wrapper.get('[data-testid="autosave-status"]').attributes('aria-live')).toBe('polite');
 
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
@@ -297,7 +300,8 @@ describe('instruments/Grid — gravação automática', () => {
         first.options.onFinish();
         await nextTick();
 
-        expect(status(wrapper)).toBe('Não foi possível guardar: A correção está concluída.');
+        expect(status(wrapper)).toBe('Não foi possível guardar.');
+        expect(wrapper.get('[data-testid="autosave-detail"]').text()).toBe('A correção está concluída.');
         await vi.advanceTimersByTimeAsync(10000);
         expect(inertia.post).toHaveBeenCalledTimes(1);
 

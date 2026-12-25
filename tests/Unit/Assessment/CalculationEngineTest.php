@@ -260,17 +260,19 @@ class CalculationEngineTest extends TestCase
     #[Test]
     public function a_bonus_item_lifts_the_numerator_without_the_denominator(): void
     {
-        // 10/10 plus a 2-point bonus fully earned → 12/10 → 120%.
+        // 8/10 plus a 2-point bonus fully earned → 10/10 → 100%: the numerator rises, the
+        // denominator stays at 10. (v1.2: the bonus only fills the margin — BonusRuleTest.)
         $outcome = $this->engine->calculate(
             [
-                $this->score('10', ResultState::Assessed, '10', [['domain_id' => 1, 'allocation_percent' => '100']], item: 'Q1'),
+                $this->score('10', ResultState::Assessed, '8', [['domain_id' => 1, 'allocation_percent' => '100']], item: 'Q1'),
                 $this->score('2', ResultState::Assessed, '2', [['domain_id' => 1, 'allocation_percent' => '100']], isBonus: true, item: 'B1'),
             ],
             [1 => '100'],
             $this->rule(),
         );
 
-        $this->assertSame('120.000000', $outcome->normalizedValue);
+        $this->assertSame('100.000000', $outcome->normalizedValue);
+        $this->assertSame('10.0000', $outcome->domains[0]->pointsPossible);
     }
 
     #[Test]

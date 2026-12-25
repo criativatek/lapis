@@ -15,7 +15,7 @@ use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
-use App\Rules\BelongsToCurrentOrganization;
+use App\Rules\BelongsToCurrentOrganizationSchoolClass;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\ArchiveAssessmentProfile;
 use App\Services\Assessment\ProfileBuilder;
@@ -111,7 +111,7 @@ class AssessmentProfileController extends Controller
         $ulid = $request->query('class');
 
         $validator = Validator::make(['class' => $ulid], [
-            'class' => ['bail', 'required', 'string', new BelongsToCurrentOrganization(SchoolClass::class, 'ulid')],
+            'class' => ['bail', 'required', 'string', new BelongsToCurrentOrganizationSchoolClass('ulid')],
         ]);
 
         if ($validator->fails()) {

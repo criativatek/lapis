@@ -1,14 +1,16 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, Pencil, RefreshCw, Sparkles, Trash2, X } from '@lucide/vue';
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import RecordCommunicationDialog from '@/components/records/RecordCommunicationDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { todayInTimeZone } from '@/lib/appDate';
+import { newSubmissionKey } from '@/lib/submissionKey';
 import HomeworkGrid from './HomeworkGrid.vue';
 
 type IncidentRewriteSuggestion = {
@@ -22,6 +24,8 @@ type IncidentRewriteSuggestion = {
 
 type EvidenceRecordRow = {
     ulid: string;
+    /** Criado por quem vê, há menos de 15 minutos: pode desfazer-se sem confirmação. */
+    can_undo?: boolean;
     kind: string;
     kind_label: string;
     enrollment_id: number | null;
@@ -39,7 +43,8 @@ type EvidenceRecordRow = {
     occurred_at: string;
 };
 
-type Kind = { value: string; label: string; group: string; group_label: string };
+/** `description_optional`: o tipo já diz o que aconteceu (Q2) — escrever é só para acrescentar. */
+type Kind = { value: string; label: string; group: string; group_label: string; description_optional?: boolean };
 
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
@@ -57,6 +62,8 @@ const props = defineProps<{
     editingRecordMissing?: boolean;
     /** Where «Voltar à consulta» goes — filters, page and open case intact. */
     backUrl?: string | null;
+    /** Q6: a aula de onde o professor veio (só a data e um rótulo). */
+    lessonContext?: { ulid: string; date: string; label: string } | null;
     /** O que o servidor diz que `backUrl` é: «Voltar à consulta» ou «Voltar ao aluno». */
     backLabel?: string | null;
     consultation: { year: string; class: string };
@@ -142,6 +149,8 @@ const kindGroups = computed(() => {
 // is still yesterday between 00:00 and 01:00.
 const today = todayInTimeZone(props.appTimezone ?? 'Europe/Lisbon');
 
+type ConflictChoice = 'update' | 'new' | 'missing';
+
 type FormData = {
     kind: string;
     disciplinary_severity: string | null;
@@ -154,6 +163,10 @@ type FormData = {
     enrollment_id: number | null;
     enrollment_ids: number[];
     domain_id: number | null;
+    submission_key: string;
+    conflict_resolution: ConflictChoice | null;
+    submission_expected: string | null;
+    recreate_removed: boolean;
 };
 
 const form = useForm<FormData>({
@@ -164,10 +177,15 @@ const form = useForm<FormData>({
     activity_evaluation: null,
     activity_include_in_report: null,
     description: '',
-    occurred_at: today,
+    // Q6: vindo de uma aula já dada, a data é a da aula; nunca uma data futura.
+    occurred_at: props.lessonContext && props.lessonContext.date <= today ? props.lessonContext.date : today,
     enrollment_id: null,
     enrollment_ids: [],
     domain_id: null,
+    submission_key: newSubmissionKey(),
+    conflict_resolution: null,
+    submission_expected: null,
+    recreate_removed: false,
 });
 
 // Creating (never editing — one existing record always targets at most one
@@ -201,10 +219,12 @@ function clearSelectedEnrollments(): void {
 // Blocks the confusing case of "Alunos" mode with nothing checked silently
 // being saved as a whole-class record (the backend treats an empty list
 // exactly as "turma inteira" — correct for the toggle default, wrong here).
+/** Q2: o servidor diz, por tipo, quando a descrição é facultativa — a regra vive num só sítio. */
+const descriptionOptional = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.description_optional === true);
+
 const canSubmitCreate = computed(() => createTargetMode.value === 'whole_class' || form.enrollment_ids.length > 0);
 
-// "Incluir no relatório" defaults to Sim the moment the teacher picks
-// Atividade — a suggestion, not a silent assumption; still fully editable.
+// Q9: ao escolher Atividade, fica incluída nos relatórios; o professor só age para a excluir.
 watch(
     () => form.kind,
     (kind) => {
@@ -236,6 +256,7 @@ function throughGrid(event: Event, apply: (value: string) => void, current: () =
 }
 
 function edit(record: EvidenceRecordRow): void {
+    savedIndividualUlid.value = null;
     editingUlid.value = record.ulid;
     incidentRewriteSuggestion.value = null;
     incidentRewriteErrorMessage.value = null;
@@ -255,6 +276,8 @@ function edit(record: EvidenceRecordRow): void {
 function cancelEdit(): void {
     editingUlid.value = null;
     form.reset();
+    // Explícito, sem depender do que o reset() repõe: uma composição nova é outra submissão.
+    form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
     incidentRewriteSuggestion.value = null;
@@ -282,7 +305,9 @@ const createFormHasContent = computed(() => form.description.trim() !== '' || fo
 
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
+    savedIndividualUlid.value = null;
     form.reset();
+    form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
     incidentRewriteSuggestion.value = null;
@@ -296,6 +321,7 @@ function submit(): void {
             onSuccess: () => {
                 editingUlid.value = null;
                 form.reset();
+                form.submission_key = newSubmissionKey();
                 incidentRewriteSuggestion.value = null;
                 incidentRewriteErrorMessage.value = null;
             },
@@ -312,6 +338,12 @@ function submit(): void {
 
     form.post(`/classes/${props.schoolClass.ulid}/records`, {
         preserveScroll: true,
+        // A escolha vale para este envio só.
+        onFinish: () => {
+            form.conflict_resolution = null;
+            form.submission_expected = null;
+            form.recreate_removed = false;
+        },
         onSuccess: () => {
             form.reset(
                 'description',
@@ -323,11 +355,43 @@ function submit(): void {
                 'participation_level',
                 'activity_evaluation',
             );
+            // Guardou: a próxima composição é outra submissão.
+            form.submission_key = newSubmissionKey();
             createTargetMode.value = 'whole_class';
             incidentRewriteSuggestion.value = null;
             incidentRewriteErrorMessage.value = null;
         },
     });
+}
+
+/**
+ * Uma tentativa anterior gravou e a resposta perdeu-se: o professor diz o que fazer. A chave
+ * NÃO muda — é o servidor que resolve, aluno a aluno, e nunca volta a criar um registo igual
+ * que já exista. Vai com a versão do que foi mostrado.
+ */
+const submissionErrors = computed(() => form.errors as Partial<Record<string, string>>);
+const conflictOptions = computed(() => (submissionErrors.value.submission_conflict_options ?? '').split('|'));
+
+const conflictEffects = computed(() => (submissionErrors.value.submission_conflict_effects ?? '').split('\n').filter(Boolean));
+
+// Recriar um registo que o professor eliminou é uma decisão do responsável ainda por tomar:
+// o servidor já a aceita; o botão fica desligado até lá.
+const OFFER_RECREATE_REMOVED: boolean = false;
+
+function resolveConflict(choice: ConflictChoice, recreate = false): void {
+    if (!canSubmitCreate.value) {
+        return;
+    }
+
+    form.conflict_resolution = choice;
+    form.submission_expected = submissionErrors.value.submission_version ?? null;
+    form.recreate_removed = recreate;
+    submit();
+}
+
+/** Desfazer um registo acabado de criar, dentro do prazo, mesmo depois de o aviso desaparecer. */
+function undo(record: EvidenceRecordRow): void {
+    router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, { preserveScroll: true });
 }
 
 function remove(record: EvidenceRecordRow): void {
@@ -364,6 +428,42 @@ function when(iso: string): string {
 }
 
 const hasRecords = computed(() => props.records.length > 0);
+
+// ------------------------------------------------------- preparar comunicação
+//
+// Um rascunho para copiar (RecordCommunicationDialog) — nunca guardado nem
+// enviado. Abre-se a partir de cada registo de um aluno e, logo depois de
+// guardar UM registo de UM aluno, pela linha discreta debaixo do formulário.
+
+const communication = ref<{ ulid: string; student: string | null; trigger: HTMLElement | null } | null>(null);
+
+/** O registo individual acabado de guardar — some com uma nova composição ou navegação. */
+const savedIndividualUlid = ref<string | null>(null);
+
+function openCommunication(ulid: string, student: string | null, event: Event): void {
+    communication.value = { ulid, student, trigger: event.currentTarget instanceof HTMLElement ? event.currentTarget : null };
+}
+
+function dismissSavedNotice(): void {
+    savedIndividualUlid.value = null;
+}
+
+const stopListeningStart = router.on('start', () => {
+    savedIndividualUlid.value = null;
+});
+
+const stopListeningFlash = router.on('flash', (event) => {
+    const created = (event as CustomEvent).detail?.flash?.record_created as { ulid?: string; individual?: boolean } | undefined;
+
+    if (created?.individual === true && typeof created.ulid === 'string') {
+        savedIndividualUlid.value = created.ulid;
+    }
+});
+
+onUnmounted(() => {
+    stopListeningStart();
+    stopListeningFlash();
+});
 
 // ------------------------------------------------------- aperfeiçoar redação
 //
@@ -483,7 +583,8 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
+            <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. {{ lessonContext.date <= today ? 'A data do registo é a da aula.' : 'A aula ainda não aconteceu: o registo fica com a data de hoje.' }}</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
             confirmar — que era exactamente o que falhava (SUP-B7K823). -->
@@ -507,9 +608,11 @@ watch(
                     <input
                         :value="form.occurred_at"
                         type="date"
+                        :max="today"
                         class="w-full rounded-md border border-border bg-background px-2 py-1.5"
                         @change="throughGrid($event, (value) => (form.occurred_at = value), () => form.occurred_at)"
                     />
+                    <span v-if="form.errors.occurred_at" class="mt-1 block text-xs text-red-600">{{ form.errors.occurred_at }}</span>
                 </label>
                 <label v-if="!isHomeworkGrid" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Aluno</span>
@@ -618,18 +721,26 @@ watch(
                     <p class="mt-1 text-xs text-muted-foreground">Faça uma apreciação global do interesse e da participação dos alunos.</p>
                     <p v-if="form.errors.activity_evaluation" class="mt-1 text-xs text-red-600">{{ form.errors.activity_evaluation }}</p>
                 </label>
-                <label class="block text-sm">
-                    <span class="mb-1 block text-xs text-muted-foreground">Incluir no relatório</span>
-                    <select v-model="form.activity_include_in_report" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
-                        <option :value="true">Sim</option>
-                        <option :value="false">Não</option>
-                    </select>
-                    <p class="mt-1 text-xs text-muted-foreground">Permite recuperar esta atividade na preparação do relatório.</p>
-                </label>
+                <div class="text-sm">
+                    <!-- Q9: incluída por omissão; o professor só age para a excluir. -->
+                    <label class="flex min-h-11 items-center gap-2">
+                        <input
+                            type="checkbox"
+                            class="size-4"
+                            :checked="form.activity_include_in_report === false"
+                            data-test="activity-exclude-from-reports"
+                            @change="form.activity_include_in_report = ($event.target as HTMLInputElement).checked ? false : true"
+                        />
+                        <span>Excluir dos relatórios</span>
+                    </label>
+                    <p class="mt-1 text-xs text-muted-foreground">Desmarcada, a atividade é considerada nos relatórios em que for pertinente.</p>
+                </div>
             </div>
 
             <label v-if="!isHomeworkGrid" class="block text-sm">
-                <span class="mb-1 block text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionLabel }}</span>
+                <span class="mb-1 block text-xs text-muted-foreground"
+                    >{{ metaFor(form.kind).descriptionLabel }}<template v-if="descriptionOptional"> — facultativa</template></span
+                >
                 <textarea
                     v-model="form.description"
                     rows="2"
@@ -637,9 +748,64 @@ watch(
                     class="w-full rounded-md border border-border bg-background px-3 py-2"
                     :placeholder="metaFor(form.kind).descriptionPlaceholder"
                 ></textarea>
-                <p class="mt-1 text-xs text-muted-foreground">{{ metaFor(form.kind).descriptionHint }}</p>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    {{ descriptionOptional ? 'O tipo de registo já indica a situação. Escreva só se quiser acrescentar alguma coisa.' : metaFor(form.kind).descriptionHint }}
+                </p>
             </label>
             <p v-if="!isHomeworkGrid && form.errors.description" class="text-xs text-red-600">{{ form.errors.description }}</p>
+            <div v-if="!editingUlid && submissionErrors.submission_conflict" class="space-y-2 rounded-md border border-amber-600/40 p-3" role="alert" data-test="submission-conflict">
+                <p class="text-sm">{{ submissionErrors.submission_conflict }}</p>
+                <ul class="list-disc space-y-1 pl-4 text-sm">
+                    <li v-for="effect in conflictEffects" :key="effect">{{ effect }}</li>
+                </ul>
+                <p class="text-xs text-muted-foreground">
+                    <!-- Separador novo: sair da página deitava fora o que está composto. -->
+                    Pode confirmar o que ficou guardado em
+                    <a :href="consultationHref" target="_blank" rel="noopener" class="underline" data-test="conflict-consult">Registos (abre noutro separador)</a>.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-if="conflictOptions.includes('update')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-update"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('update')"
+                    >
+                        {{ (submissionErrors.submission_conflict_uncorrectable ?? '0') === '0' ? 'Corrigir o que ficou guardado' : 'Corrigir os restantes' }}
+                    </button>
+                    <button
+                        v-if="conflictOptions.includes('new')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-new"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('new')"
+                    >
+                        Guardar como novo registo
+                    </button>
+                    <button
+                        v-if="conflictOptions.includes('missing')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-missing"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('missing')"
+                    >
+                        {{ submissionErrors.submission_conflict_missing === '0' ? 'Manter como está' : 'Gravar só o que falta' }}
+                    </button>
+                    <button
+                        v-if="OFFER_RECREATE_REMOVED && conflictOptions.includes('recreate')"
+                        type="button"
+                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
+                        data-test="conflict-recreate"
+                        :disabled="form.processing || !canSubmitCreate"
+                        @click="resolveConflict('missing', true)"
+                    >
+                        Recriar também o que foi eliminado
+                    </button>
+                </div>
+            </div>
 
             <!-- «Aperfeiçoar redação» — só na ocorrência disciplinar, e só quando o
             servidor diz que a IA está disponível (CLAUDE.md §8.2: o endpoint volta
@@ -765,6 +931,16 @@ watch(
                     {{ editingUlid ? 'Guardar alterações' : 'Guardar registo' }}
                 </button>
             </div>
+            <p v-if="savedIndividualUlid && !editingUlid" class="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground" data-test="saved-communication">
+                Registo guardado.
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center font-medium text-primary hover:underline"
+                    @click="openCommunication(savedIndividualUlid, null, $event)"
+                >
+                    Preparar comunicação
+                </button>
+            </p>
         </form>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -787,8 +963,26 @@ watch(
                         <span class="ml-auto text-xs text-muted-foreground tabular-nums">{{ when(record.occurred_at) }}</span>
                     </div>
                     <p class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
+                    <button
+                        v-if="record.enrollment_id !== null"
+                        type="button"
+                        class="inline-flex min-h-11 items-center text-xs font-medium text-primary hover:underline"
+                        :aria-label="`Preparar comunicação sobre o registo de ${record.student ?? 'aluno'}`"
+                        @click="openCommunication(record.ulid, record.student, $event)"
+                    >
+                        Preparar comunicação
+                    </button>
                 </div>
                 <div v-if="canWriteRecords" class="flex shrink-0 items-center gap-1">
+                    <button
+                        v-if="record.can_undo"
+                        type="button"
+                        class="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-muted/40"
+                        data-test="record-undo"
+                        @click="undo(record)"
+                    >
+                        Desfazer
+                    </button>
                     <button
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"
@@ -808,5 +1002,14 @@ watch(
                 </div>
             </li>
         </ul>
+
+        <RecordCommunicationDialog
+            v-if="communication"
+            :key="communication.ulid"
+            :record-ulid="communication.ulid"
+            :student-name="communication.student"
+            :return-focus="communication.trigger"
+            @close="communication = null"
+        />
     </div>
 </template>

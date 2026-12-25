@@ -428,7 +428,7 @@ class InstrumentBuilder
         // travels (the form owns it), the note does not — editing the element
         // without the key must never erase a comment.
         if (array_key_exists('criterion_note', $item)) {
-            $note = is_string($item['criterion_note']) ? trim($item['criterion_note']) : null;
+            $note = is_string($item['criterion_note']) ? InstrumentItem::normalizeNote($item['criterion_note']) : null;
             $attributes['criterion_note'] = $note === '' ? null : $note;
         }
 

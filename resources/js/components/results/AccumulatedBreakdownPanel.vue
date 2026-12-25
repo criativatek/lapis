@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CircleAlert, Loader2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import { awardedAppliedText, BONUS_STATE_TEXT } from '@/lib/bonusDisplay';
 import { prefersReducedMotion } from '@/lib/chartTheme';
 import { ACCUMULATED, ACCUMULATED_LONG } from '@/lib/readings';
 import { truncatePercent } from '@/lib/results';
@@ -58,6 +59,21 @@ type Element = {
     contribution: string | null;
 };
 
+/** Motor v1.2: o que a regra do bónus tirou (ou o piso repôs) num elemento, para a conta fechar. */
+type BonusAdjustment = {
+    instrument_id: number;
+    instrument_title: string;
+    applied_on: string;
+    period_label: string;
+    awarded: string;
+    applied: string;
+    status: string;
+    deductions: string;
+    floored_at_zero: boolean;
+    contribution: string | null;
+    weighted_points_adjustment: string;
+};
+
 type Excluded = {
     item_code: string;
     instrument_title: string;
@@ -94,6 +110,8 @@ export type Breakdown = {
         coverage_warning: boolean;
     };
     elements: Element[];
+    /** Só quando a regra do bónus mudou alguma coisa (AccumulatedBreakdown). */
+    bonus_adjustments?: BonusAdjustment[];
     excluded: Excluded[];
     domains: DomainShare[];
     weight_total_applied: string | null;
@@ -155,6 +173,26 @@ function points(value: string | null | undefined): string {
     }
 
     return Number(value).toFixed(2).replace('.', ',');
+}
+
+/** «Bónus atribuído: 4 · Aplicado: 2», ou o porquê de não se ter aplicado (textos comuns: bonusDisplay). */
+function adjustmentText(adjustment: BonusAdjustment): string {
+    const parts: string[] = [];
+    const awardedApplied = awardedAppliedText(adjustment.awarded, adjustment.applied);
+
+    if (awardedApplied !== null) {
+        parts.push(awardedApplied);
+    }
+
+    if (BONUS_STATE_TEXT[adjustment.status]) {
+        parts.push(BONUS_STATE_TEXT[adjustment.status]);
+    }
+
+    if (adjustment.floored_at_zero) {
+        parts.push('o desconto não leva o domínio abaixo de 0');
+    }
+
+    return parts.join(' · ');
 }
 
 /** Uma percentagem para ler, não para reconstruir — o valor exato vive em «Detalhes do cálculo». */
@@ -437,11 +475,29 @@ const contrastSentence = computed(() =>
                                             <td class="py-1 pr-2 text-right tabular-nums">{{ percent(element.allocation_percent, 0) }}</td>
                                             <td class="py-1 text-right tabular-nums">{{ percent(element.contribution, 2) }}</td>
                                         </tr>
+                                        <tr
+                                            v-for="adjustment in breakdown.bonus_adjustments ?? []"
+                                            :key="`bonus-${adjustment.instrument_id}`"
+                                            class="text-muted-foreground"
+                                            data-testid="bonus-adjustment-row"
+                                        >
+                                            <td class="py-1 pr-2 whitespace-nowrap">Ajuste do bónus</td>
+                                            <td class="py-1 pr-2">{{ adjustment.instrument_title }}</td>
+                                            <td class="py-1 pr-2 whitespace-nowrap tabular-nums">{{ adjustment.applied_on }}</td>
+                                            <td class="py-1 pr-2 whitespace-nowrap">{{ adjustment.period_label }}</td>
+                                            <td class="py-1 pr-2 text-right whitespace-nowrap tabular-nums" colspan="2">{{ adjustmentText(adjustment) }}</td>
+                                            <td class="py-1 text-right tabular-nums">{{ percent(adjustment.contribution, 2) }}</td>
+                                        </tr>
                                     </tbody>
                                 </table>
                                 <p class="mt-1.5 text-[11px] text-muted-foreground">
                                     A contribuição de cada elemento é o que ele pôs no resultado, em pontos
                                     percentuais. Somadas, reproduzem o desempenho acumulado.
+                                    <template v-if="(breakdown.bonus_adjustments ?? []).length > 0">
+                                        O bónus só conta até à cotação das questões normais de cada domínio, em cada
+                                        elemento, e um desconto não leva um domínio abaixo de 0: o ajuste do bónus é o
+                                        que essa regra tira ou repõe, para a soma fechar.
+                                    </template>
                                 </p>
                             </div>
                         </section>
