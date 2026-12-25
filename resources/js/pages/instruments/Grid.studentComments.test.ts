@@ -23,9 +23,17 @@ vi.stubGlobal(
     },
 );
 
+const COMMENT_URL = '/instruments/i/students/enr-1/comment';
+const fetchMock = vi.fn();
+
+/** O servidor responde com o texto gravado do aluno 1; o aluno 2 não tem comentário. */
+function replyWithComment(body: string | null = 'Apanhado a copiar na Q2', lockVersion = 2) {
+    fetchMock.mockResolvedValue({ ok: true, json: () => Promise.resolve({ body, lock_version: lockVersion }) });
+}
+
 const items = [{ id: 100, group_index: 0, code: 'Q1', label: null, criterion_note: null, points_possible: 5, is_bonus: false, domains: [] }];
 
-const student = (id: number, comment: { body: string; lock_version: number } | null) => ({
+const student = (id: number, comment: { exists: true; lock_version: number } | null) => ({
     enrollment_id: id, enrollment_ulid: `enr-${id}`, comment, name: `Aluno ${id}`, photo_url: null, class_number: id,
     enrolled_on: '2026-01-01', is_late_entry: false, joined_after_instrument: false,
 });
@@ -42,7 +50,7 @@ function build(instrument: Record<string, unknown> = {}, overrides: Record<strin
             },
             can_edit: true,
             items,
-            students: [student(1, { body: 'Apanhado a copiar na Q2', lock_version: 2 }), student(2, null)],
+            students: [student(1, { exists: true, lock_version: 2 }), student(2, null)],
             scores: [],
             states: [
                 { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
@@ -60,6 +68,9 @@ const triggers = (wrapper: ReturnType<typeof build>) => wrapper.findAll('[data-t
 describe('instruments/Grid — comentário por aluno', () => {
     beforeEach(() => {
         inertia.put.mockReset();
+        fetchMock.mockReset();
+        replyWithComment();
+        vi.stubGlobal('fetch', fetchMock);
     });
 
     afterEach(() => {
@@ -71,12 +82,15 @@ describe('instruments/Grid — comentário por aluno', () => {
         const [withComment, without] = triggers(wrapper);
 
         expect(triggers(wrapper)).toHaveLength(2);
-        expect(withComment.attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(withComment.attributes('aria-label')).toBe('Aluno 1 — com observação');
         expect(withComment.classes()).toContain('text-primary');
         expect(withComment.classes()).not.toContain('opacity-0');
 
-        expect(without.attributes('aria-label')).toBe('Aluno 2 — adicionar comentário');
+        expect(without.attributes('aria-label')).toBe('Aluno 2 — adicionar observação');
         expect(without.classes()).toContain('opacity-0');
+        expect(without.classes()).toContain('pointer-events-none');
+        expect(without.classes()).toContain('group-hover/row:pointer-events-auto');
+        expect(withComment.classes()).not.toContain('pointer-events-none');
         expect(without.classes()).toContain('group-hover/row:opacity-100');
         expect(without.classes()).toContain('group-focus-within/row:opacity-100');
         expect(wrapper.findAll('tbody tr').every((row) => row.classes().includes('group/row'))).toBe(true);
@@ -86,16 +100,151 @@ describe('instruments/Grid — comentário por aluno', () => {
         const wrapper = build({}, { can_edit: false });
 
         expect(triggers(wrapper)).toHaveLength(1);
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
     });
 
-    it('mostra o texto quando o ícone recebe o foco do teclado', async () => {
+    it('a grelha não traz o texto: só o pede quando o tooltip vai abrir', async () => {
+        const wrapper = build({}, { can_edit: false });
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(document.body.textContent).not.toContain('Apanhado a copiar na Q2');
+
+        await triggers(wrapper)[0].trigger('focus');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][0]).toBe(COMMENT_URL);
+        expect(fetchMock.mock.calls[0][1]).toMatchObject({
+            credentials: 'same-origin',
+            headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        expect(document.body.textContent).toContain('Apanhado a copiar na Q2');
+    });
+
+    it('enquanto o tooltip lê, mostra «A carregar…»', async () => {
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build({}, { can_edit: false });
+
+        await triggers(wrapper)[0].trigger('focus');
+        await flushPromises();
+        expect(document.body.textContent).toContain('A carregar…');
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Texto lido', lock_version: 2 }) });
+        await flushPromises();
+        expect(document.body.textContent).toContain('Texto lido');
+    });
+
+    it('uma leitura que falha mostra a mensagem no tooltip', async () => {
+        fetchMock.mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve({}) });
         const wrapper = build({}, { can_edit: false });
 
         await triggers(wrapper)[0].trigger('focus');
         await flushPromises();
 
-        expect(document.body.textContent).toContain('Apanhado a copiar na Q2');
+        expect(document.body.textContent).toContain('Não foi possível ler a observação. Tente de novo.');
+    });
+
+    it('o editor abre com o texto lido e grava com a versão lida', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        const input = document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+        expect(input.value).toBe('Apanhado a copiar na Q2');
+        expect(input.disabled).toBe(false);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put.mock.calls[0][1]).toEqual({ body: 'Apanhado a copiar na Q2', lock_version: 2 });
+    });
+
+    it('o editor fica desativado e ocupado enquanto lê, e não grava', async () => {
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        const input = () => document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+        expect(input().disabled).toBe(true);
+        expect(input().getAttribute('aria-busy')).toBe('true');
+        expect(document.body.querySelector('[data-testid="student-comment-loading"]')).not.toBeNull();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put).not.toHaveBeenCalled();
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Chegou', lock_version: 2 }) });
+        await flushPromises();
+        expect(input().disabled).toBe(false);
+        expect(input().value).toBe('Chegou');
+    });
+
+    it('um erro de leitura mostra a mensagem e não deixa gravar por cima', async () => {
+        fetchMock.mockRejectedValue(new Error('rede'));
+        const wrapper = build();
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+
+        expect(document.body.querySelector('[data-testid="student-comment-load-error"]')!.textContent).toContain(
+            'Não foi possível ler a observação. Tente de novo.',
+        );
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(true);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+        expect(inertia.put).not.toHaveBeenCalled();
+    });
+
+    it('sem comentário não há pedido: o editor abre logo vazio', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.disabled).toBe(false);
+    });
+
+    it('um rascunho de outro texto só é recuperado depois de o texto gravado chegar', async () => {
+        window.sessionStorage.setItem(
+            'lapis:comment-draft:/instruments/i/students/enr-1/comment',
+            JSON.stringify({ owner: '17:organization-a', text: 'Rascunho meu', savedAt: new Date().toISOString(), baseLockVersion: 2 }),
+        );
+        let resolveReply: (value: unknown) => void = () => undefined;
+        fetchMock.mockReturnValue(new Promise((resolve) => (resolveReply = resolve)));
+        const wrapper = build();
+        await flushPromises();
+
+        // Com o rascunho local, o texto gravado é lido já ao montar, para o comparar.
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
+
+        resolveReply({ ok: true, json: () => Promise.resolve({ body: 'Apanhado a copiar na Q2', lock_version: 2 }) });
+        await flushPromises();
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação e rascunho por guardar');
+
+        await triggers(wrapper)[0].trigger('click');
+        await flushPromises();
+        expect(document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!.value).toBe('Rascunho meu');
+        expect(document.body.textContent).toContain('Rascunho por guardar recuperado.');
+        window.sessionStorage.clear();
+    });
+
+    it('um rascunho igual ao texto gravado não conta como por guardar', async () => {
+        window.sessionStorage.setItem(
+            'lapis:comment-draft:/instruments/i/students/enr-1/comment',
+            JSON.stringify({ owner: '17:organization-a', text: 'Apanhado a copiar na Q2', savedAt: new Date().toISOString() }),
+        );
+        const wrapper = build();
+        await flushPromises();
+
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
+        window.sessionStorage.clear();
     });
 
     it('um elemento anulado não deixa editar nem oferece o ícone a quem ainda não tem comentário', async () => {
@@ -126,7 +275,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         expect(inertia.put.mock.calls[0][2]).toMatchObject({ preserveScroll: true, preserveState: true, only: [] });
     });
 
-    it('«Apagar comentário» envia o texto vazio com a versão do comentário e o ícone volta ao estado sem comentário', async () => {
+    it('«Apagar observação» envia o texto vazio com a versão do comentário e o ícone volta ao estado sem comentário', async () => {
         const wrapper = build();
         inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess?: () => void; onFinish?: () => void }) => {
             options.onSuccess?.();
@@ -139,7 +288,7 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(inertia.put.mock.calls[0][1]).toEqual({ body: '', lock_version: 2 });
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — adicionar comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — adicionar observação');
     });
 
     it('um erro do servidor aparece no editor e o comentário não muda', async () => {
@@ -155,6 +304,379 @@ describe('instruments/Grid — comentário por aluno', () => {
         await flushPromises();
 
         expect(document.body.textContent).toContain('O comentário foi alterado noutra janela.');
-        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com comentário');
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação');
+    });
+});
+
+describe('instruments/Grid — comentário: descoberta, teclado e rascunho', () => {
+    const inputOf = () => document.body.querySelector<HTMLTextAreaElement>('[data-testid="student-comment-input"]')!;
+    const typeInto = async (value: string) => {
+        inputOf().value = value;
+        inputOf().dispatchEvent(new Event('input'));
+        await flushPromises();
+    };
+    const draftKey = 'lapis:comment-draft:/instruments/i/students/enr-2/comment';
+
+    beforeEach(() => {
+        inertia.put.mockReset();
+        fetchMock.mockReset();
+        replyWithComment();
+        vi.stubGlobal('fetch', fetchMock);
+        window.sessionStorage.clear();
+    });
+
+    afterEach(() => {
+        document.body.innerHTML = '';
+    });
+
+    it('o atalho Alt+A é anunciado nas células editáveis e não no ícone, que tem alvo de toque alargado', () => {
+        const wrapper = build();
+        const [, without] = triggers(wrapper);
+
+        expect(without.attributes('aria-keyshortcuts')).toBeUndefined();
+        expect(without.attributes('title')).toBeUndefined();
+        expect(without.classes()).toContain('pointer-coarse:after:-inset-y-[15px]');
+        expect(document.body.querySelector('[data-cell="1-0"]')!.getAttribute('aria-keyshortcuts')).toBe('Alt+A');
+        wrapper.unmount();
+    });
+
+    it('sem edição as células não anunciam o atalho', () => {
+        const wrapper = build({}, { can_edit: false });
+
+        expect(document.body.querySelector('[data-cell="1-0"]')!.getAttribute('aria-keyshortcuts')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('Ctrl+Alt+A (AltGr) e Alt+Shift+A não abrem o editor', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        cell.focus();
+
+        for (const modifiers of [{ ctrlKey: true, altKey: true }, { altKey: true, shiftKey: true }]) {
+            const event = new KeyboardEvent('keydown', { key: 'a', code: 'KeyA', bubbles: true, cancelable: true, ...modifiers });
+
+            cell.dispatchEvent(event);
+            await flushPromises();
+            expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        }
+
+        wrapper.unmount();
+    });
+
+    it('com a grelha não editável, Alt+A não abre nem previne o evento', async () => {
+        const wrapper = build({}, { can_edit: false });
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
+        const event = new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true });
+
+        cell.focus();
+        cell.dispatchEvent(event);
+        await flushPromises();
+
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('Alt+A abre o editor e previne o evento', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+        const event = new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true });
+
+        cell.focus();
+        cell.dispatchEvent(event);
+        await flushPromises();
+
+        expect(event.defaultPrevented).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('Alt+A numa célula abre o editor e, ao fechar com Esc, o foco volta à célula', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        cell.focus();
+        cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inputOf()).not.toBeNull();
+        expect(document.body.textContent).toContain('Observações sobre Aluno 2');
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+
+        expect(inputOf()).toBeNull();
+        expect(document.activeElement).toBe(cell);
+        // Escrever substitui: o conteúdo da célula fica selecionado, como ao entrar nela.
+        expect(cell.selectionStart).toBe(0);
+        expect(cell.selectionEnd).toBe(cell.value.length);
+        wrapper.unmount();
+    });
+
+    it('Alt+A não abre o editor sobre uma célula com texto inválido: o foco fica na célula', async () => {
+        const wrapper = build();
+        const cell = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        cell.focus();
+        cell.value = 'abc';
+        cell.dispatchEvent(new Event('input', { bubbles: true }));
+        await flushPromises();
+        cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'å', code: 'KeyA', altKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inputOf()).toBeNull();
+        expect(document.activeElement).toBe(cell);
+        wrapper.unmount();
+    });
+
+    it('Alt+A não interfere com as outras teclas: Enter continua a descer de linha', async () => {
+        build();
+        const first = document.body.querySelector<HTMLInputElement>('[data-cell="0-0"]')!;
+        const second = document.body.querySelector<HTMLInputElement>('[data-cell="1-0"]')!;
+
+        first.focus();
+        first.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(document.activeElement).toBe(second);
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('Esc mantém o rascunho; ao reabrir é recuperado e o ícone fica cinzento-lápis', async () => {
+        const wrapper = build();
+        const [, without] = triggers(wrapper);
+
+        await without.trigger('click');
+        await flushPromises();
+        await typeInto('Chegou atrasado');
+
+        expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).text).toBe('Chegou atrasado');
+        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent?.trim()).toMatch(/^15 \/ 10\s000$/);
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+
+        expect(window.sessionStorage.getItem(draftKey)).not.toBeNull();
+        expect(triggers(wrapper)[1].classes()).toContain('text-[#646C7E]');
+        expect(triggers(wrapper)[1].attributes('aria-label')).toBe('Aluno 2 — rascunho de observação por guardar');
+        // Outro ícone, não só outra cor.
+        expect(triggers(wrapper)[1].find('svg').classes().join(' ')).toContain('message-square-dashed');
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(inputOf().value).toBe('Chegou atrasado');
+        expect(document.body.textContent).toContain('Rascunho por guardar recuperado.');
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-discard-draft"]')!.click();
+        await flushPromises();
+
+        expect(inputOf().value).toBe('');
+        expect(window.sessionStorage.getItem(draftKey)).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('aceita 10 000 caracteres: maxlength 10000, contador «n / 10 000» e rascunho recuperado igual', async () => {
+        const wrapper = build();
+        const long = ('Prosa «longa» – ação\u00a0à vista\t😀\n').repeat(500).slice(0, 10000);
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto(long);
+
+        expect(inputOf().getAttribute('maxlength')).toBe('10000');
+        expect(document.body.querySelector('[data-testid="student-comment-counter"]')!.textContent?.trim()).toMatch(/^10\s000 \/ 10\s000$/);
+        expect(JSON.parse(window.sessionStorage.getItem(draftKey)!).text).toBe(long);
+
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await flushPromises();
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+
+        expect(inputOf().value).toBe(long);
+        wrapper.unmount();
+    });
+
+    it('guardar com sucesso limpa o rascunho', async () => {
+        inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess: () => void; onFinish: () => void }) => {
+            options.onSuccess();
+            options.onFinish();
+        });
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto('Nota nova');
+        expect(window.sessionStorage.getItem(draftKey)).not.toBeNull();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+        await flushPromises();
+
+        expect(window.sessionStorage.getItem(draftKey)).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('Ctrl+Enter guarda', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        await typeInto('Rápido');
+        inputOf().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true }));
+        await flushPromises();
+
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+        expect(inertia.put.mock.calls[0][1]).toMatchObject({ body: 'Rápido' });
+        expect(document.body.textContent).toContain('Ctrl+Enter guarda · Esc fecha sem perder o texto');
+        wrapper.unmount();
+    });
+
+    it('o contador muda para aviso acima de 90 %', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('click');
+        await flushPromises();
+        const counter = () => document.body.querySelector('[data-testid="student-comment-counter"]')!;
+
+        await typeInto('a'.repeat(9000));
+        expect(counter().className).not.toContain('amber');
+        await typeInto('a'.repeat(9001));
+        expect(counter().className).toContain('amber');
+        wrapper.unmount();
+    });
+
+    it('o nome do aluno trunca em ecrãs pequenos e leva o nome completo no title', () => {
+        build();
+        const name = document.body.querySelector<HTMLElement>('span[title="Aluno 1"]')!;
+
+        expect(name.className).toContain('max-w-[7rem]');
+        expect(name.className).toContain('truncate');
+        expect(name.className).toContain('sm:max-w-none');
+    });
+
+    it('com comentário e rascunho, o rótulo diz os dois', async () => {
+        window.sessionStorage.setItem(
+            'lapis:comment-draft:/instruments/i/students/enr-1/comment',
+            JSON.stringify({ owner: '17:organization-a', text: 'Outra coisa', savedAt: new Date().toISOString(), baseLockVersion: 2 }),
+        );
+        const wrapper = build();
+        await flushPromises();
+
+        expect(triggers(wrapper)[0].attributes('aria-label')).toBe('Aluno 1 — com observação e rascunho por guardar');
+        wrapper.unmount();
+    });
+
+    it('sem comentário o tooltip do ícone ensina o atalho', async () => {
+        const wrapper = build();
+
+        await triggers(wrapper)[1].trigger('focus');
+        await flushPromises();
+
+        expect(document.body.textContent).toContain('Adicionar observação (Alt+A numa célula da linha)');
+        wrapper.unmount();
+    });
+
+    describe('rascunho e versão do comentário', () => {
+        const key = 'lapis:comment-draft:/instruments/i/students/enr-1/comment';
+        const draftOn = (baseLockVersion: number) =>
+            window.sessionStorage.setItem(key, JSON.stringify({ owner: '17:organization-a', text: 'O meu rascunho', savedAt: new Date().toISOString(), baseLockVersion }));
+
+        it('rascunho sobre a versão atual é recuperado', async () => {
+            draftOn(2);
+            const wrapper = build();
+
+            await triggers(wrapper)[0].trigger('click');
+            await flushPromises();
+
+            expect(inputOf().value).toBe('O meu rascunho');
+            expect(document.body.querySelector('[data-testid="student-comment-recovered"]')!.getAttribute('role')).toBe('status');
+            expect(document.body.querySelector('[data-testid="student-comment-stale"]')).toBeNull();
+            wrapper.unmount();
+        });
+
+        it('rascunho sobre uma versão mais antiga NÃO é aplicado: mostra o gravado e um aviso', async () => {
+            draftOn(1);
+            const wrapper = build();
+
+            await triggers(wrapper)[0].trigger('click');
+            await flushPromises();
+
+            expect(inputOf().value).toBe('Apanhado a copiar na Q2');
+            const notice = document.body.querySelector('[data-testid="student-comment-stale"]')!;
+            expect(notice.getAttribute('role')).toBe('status');
+            expect(notice.textContent).toContain('A observação foi alterada depois deste rascunho.');
+            expect(document.body.querySelector('[data-testid="student-comment-use-draft"]')!.textContent).toContain('Usar o rascunho');
+
+            // Guardar sem escolher envia o texto gravado, não o rascunho.
+            document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+            await flushPromises();
+            expect(inertia.put.mock.calls[0][1]).toEqual({ body: 'Apanhado a copiar na Q2', lock_version: 2 });
+            wrapper.unmount();
+        });
+
+        it('«Usar o rascunho» aplica-o, baseado na versão atual', async () => {
+            draftOn(1);
+            const wrapper = build();
+
+            await triggers(wrapper)[0].trigger('click');
+            await flushPromises();
+            document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-use-draft"]')!.click();
+            await flushPromises();
+
+            expect(inputOf().value).toBe('O meu rascunho');
+            expect(document.body.querySelector('[data-testid="student-comment-stale"]')).toBeNull();
+            expect(JSON.parse(window.sessionStorage.getItem(key)!).baseLockVersion).toBe(2);
+            wrapper.unmount();
+        });
+
+        it('«Descartar rascunho» no aviso apaga-o e mantém o texto gravado', async () => {
+            draftOn(1);
+            const wrapper = build();
+
+            await triggers(wrapper)[0].trigger('click');
+            await flushPromises();
+            document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-discard-draft"]')!.click();
+            await flushPromises();
+
+            expect(inputOf().value).toBe('Apanhado a copiar na Q2');
+            expect(window.sessionStorage.getItem(key)).toBeNull();
+            wrapper.unmount();
+        });
+    });
+
+    describe('durante a gravação', () => {
+        it('o texto fica só de leitura, o diálogo não fecha com Esc e o rascunho escrito entretanto sobrevive', async () => {
+            let finish: (() => void) | null = null;
+            inertia.put.mockImplementation((_url: string, _data: unknown, options: { onSuccess: () => void; onFinish: () => void }) => {
+                finish = () => {
+                    options.onSuccess();
+                    options.onFinish();
+                };
+            });
+            const wrapper = build();
+
+            await triggers(wrapper)[1].trigger('click');
+            await flushPromises();
+            await typeInto('Enviado');
+            document.body.querySelector<HTMLButtonElement>('[data-testid="student-comment-save"]')!.click();
+            await flushPromises();
+
+            expect(inputOf().readOnly).toBe(true);
+            expect(inputOf().getAttribute('aria-busy')).toBe('true');
+
+            document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+            await flushPromises();
+            expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+
+            // Se, apesar do readonly, o texto mudou antes da resposta, o rascunho novo não se perde.
+            inputOf().readOnly = false;
+            await typeInto('Enviado e mais');
+            finish!();
+            await flushPromises();
+
+            expect(JSON.parse(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/enr-2/comment')!).text).toBe('Enviado e mais');
+            wrapper.unmount();
+        });
     });
 });

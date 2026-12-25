@@ -85,7 +85,7 @@ const students = (count: number): string => (count === 1 ? '1 aluno' : `${count}
 
             <div class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
                 <span class="text-[1.75rem] font-semibold leading-none tabular-nums tracking-tight">{{ classified }}</span>
-                <span class="mt-1 text-xs uppercase tracking-wider text-muted-foreground">classificados</span>
+                <span class="mt-1 text-xs text-muted-foreground">classificados</span>
             </div>
         </div>
 

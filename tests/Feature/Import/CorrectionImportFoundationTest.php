@@ -285,9 +285,10 @@ class CorrectionImportFoundationTest extends TestCase
 
             $this->assertSame(CorrectionImportStatus::Cancelled, $fresh->status);
             $this->assertNull($fresh->stored_path);
-            // What the file said is kept; the file is not. That is what makes
-            // deleting it safe rather than lossy.
+            // The description of the test is kept; the file, and what it said
+            // about the students, is not (S6).
             $this->assertNotNull($fresh->canonical_snapshot);
+            $this->assertTrue($fresh->canonical_snapshot['discarded']);
         });
     }
 

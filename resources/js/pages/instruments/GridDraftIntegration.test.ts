@@ -231,7 +231,8 @@ describe('Grid local protection integration', () => {
         await button(wrapper, 'Recuperar alterações')!.trigger('click');
 
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('14');
-        expect(wrapper.text()).toContain('1 alteração por guardar');
+        expect(wrapper.text()).toContain('Alterações por guardar.');
+        expect(wrapper.text()).toContain('1 alteração');
     });
 
     it('ignores a compatible draft without changing the server-backed cell', async () => {
@@ -242,7 +243,7 @@ describe('Grid local protection integration', () => {
         await button(wrapper, 'Ignorar rascunho')!.trigger('click');
 
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('');
-        expect(wrapper.text()).toContain('Sem alterações por guardar');
+        expect(wrapper.text()).not.toContain('Alterações por guardar');
         expect(localStorage.getItem(draftKey())).toBeNull();
     });
 
@@ -271,7 +272,8 @@ describe('Grid local protection integration', () => {
         await button(wrapper, 'Recuperar alterações')!.trigger('click');
 
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('18');
-        expect(wrapper.text()).toContain('1 alteração por guardar');
+        expect(wrapper.text()).toContain('Alterações por guardar.');
+        expect(wrapper.text()).toContain('1 alteração');
         expect(wrapper.text()).not.toContain('de uma versão anterior do elemento de avaliação');
     });
 

@@ -253,9 +253,9 @@ class AccumulatedBreakdown
             ];
         }
 
-        [$elements, $excluded] = $this->elementsOf($class, $period, $enrollment, $domainId, $units, $totalPossible);
+        [$elements, $excluded, $bonusAdjustments] = $this->elementsOf($class, $period, $enrollment, $domainId, $units, $totalPossible);
 
-        return [
+        $breakdown = [
             'domain' => [
                 'domain_id' => $domainId,
                 'name' => (string) $domain->name,
@@ -276,6 +276,13 @@ class AccumulatedBreakdown
             'domains' => [],
             'weight_total_applied' => null,
         ];
+
+        // Só onde a regra do bónus mudou alguma coisa: sem bónus, o payload fica o de antes.
+        if ($bonusAdjustments !== []) {
+            $breakdown['bonus_adjustments'] = $bonusAdjustments;
+        }
+
+        return $breakdown;
     }
 
     /**
@@ -355,7 +362,7 @@ class AccumulatedBreakdown
      * não conhece porque não conhece datas.
      *
      * @param  Collection<int, AcademicPeriod>  $units
-     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>}
+     * @return array{0: list<array<string, mixed>>, 1: list<array<string, mixed>>, 2: list<array<string, mixed>>}
      */
     protected function elementsOf(
         SchoolClass $class,
@@ -368,7 +375,7 @@ class AccumulatedBreakdown
         $instruments = $this->calculator->instrumentsInScope($class, $period, ClassificationScope::Accumulated);
 
         if ($instruments->isEmpty()) {
-            return [[], []];
+            return [[], [], []];
         }
 
         $unitLabels = [];
@@ -380,6 +387,7 @@ class AccumulatedBreakdown
 
         $elements = [];
         $excluded = [];
+        $bonusAdjustments = [];
 
         foreach ($instruments as $instrument) {
             $explanation = $this->domainExplanationOf($outcomes[(int) $instrument->getKey()] ?? null, $domainId);
@@ -408,6 +416,27 @@ class AccumulatedBreakdown
                 ];
             }
 
+            // Motor v1.2: o que a regra do bónus tirou à soma simples dos itens deste elemento
+            // (bónus além da margem, desconto abaixo de zero). As contribuições dos itens mais
+            // estes ajustes reproduzem o acumulado; os pontos lançados ficam como estão.
+            foreach ($explanation['bonus'] as $entry) {
+                $adjustment = Bc::of((string) ($entry['adjustment'] ?? '0'));
+
+                if (Bc::isZero($adjustment)) {
+                    continue;
+                }
+
+                $bonusAdjustments[] = $this->elementRow($instrument, $unitLabels) + [
+                    'awarded' => (string) $entry['awarded'],
+                    'applied' => (string) $entry['applied'],
+                    'status' => (string) $entry['status'],
+                    'deductions' => (string) $entry['deductions'],
+                    'floored_at_zero' => (bool) $entry['floored_at_zero'],
+                    'contribution' => $this->share($adjustment, $totalPossible),
+                    'weighted_points_adjustment' => Bc::truncate($adjustment, 4),
+                ];
+            }
+
             foreach ($explanation['excluded'] as $item) {
                 $excluded[] = $this->elementRow($instrument, $unitLabels) + [
                     'item_code' => (string) $item['item'],
@@ -418,7 +447,7 @@ class AccumulatedBreakdown
             }
         }
 
-        return [$elements, $excluded];
+        return [$elements, $excluded, $bonusAdjustments];
     }
 
     /**
@@ -498,7 +527,7 @@ class AccumulatedBreakdown
     }
 
     /**
-     * @return array{included: list<array<string, mixed>>, excluded: list<array<string, mixed>>}|null
+     * @return array{included: list<array<string, mixed>>, excluded: list<array<string, mixed>>, bonus: list<array<string, mixed>>}|null
      */
     protected function domainExplanationOf(?CalculationOutcome $outcome, int $domainId): ?array
     {
@@ -508,7 +537,7 @@ class AccumulatedBreakdown
 
         foreach ($outcome->explanation['domains'] ?? [] as $domain) {
             if ((int) $domain['domain_id'] === $domainId) {
-                return ['included' => $domain['included'], 'excluded' => $domain['excluded']];
+                return ['included' => $domain['included'], 'excluded' => $domain['excluded'], 'bonus' => $domain['bonus'] ?? []];
             }
         }
 
