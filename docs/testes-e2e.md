@@ -12,6 +12,9 @@ npx playwright install chromium webkit   # só na primeira vez
 npm run test:e2e                         # tudo
 npm run test:e2e -- grid-exit            # um ficheiro
 npm run test:e2e -- --project=webkit     # só o WebKit
+npm run test:e2e:visual                  # só as imagens de referência
+npm run test:e2e:a11y                    # só a acessibilidade
+npm run test:e2e:update-snapshots        # regravar as imagens de referência
 npm run test:e2e:ui                      # modo interativo
 npm run types:check:e2e                  # tipos dos testes
 npm run lint:check                       # inclui tests/e2e
@@ -44,7 +47,8 @@ testes não dependem uns dos outros.
 ## Dados
 
 Só dados sintéticos: o cenário do `DemoDataSeeder` (turma «7.º A», seis alunos
-inventados) e duas contas fictícias, cuja palavra-passe está em
+inventados), duas contas fictícias com essa turma e uma conta acabada de criar,
+sem nada. A palavra-passe está em
 `tests/e2e/support/settings.json`. O `E2ESeeder` recusa correr fora dos ambientes
 `e2e` e `testing`. Nunca usar dados nem credenciais reais.
 
@@ -59,12 +63,54 @@ omissão. Os testes não ligam nenhuma.
 | `signed-out-back.spec.ts` | Depois de terminar sessão, «Atrás» não mostra páginas do professor. |
 | `roster-import-privacy.spec.ts` | Um colega com acesso à turma recebe 404 na revisão de uma importação alheia (ver, fotografia, confirmar, desistir). |
 | `disabled-features.spec.ts` | Sala de Aula, registos da Fase 1 e turma de demonstração não existem por omissão. |
+| `creation.spec.ts` | Primeiro contacto (caminho para começar, todas as entradas do menu abrem, sem erros na consola); ano letivo → disciplina → turma → elemento de avaliação, conferidos na base e na organização certa; grelha numa turma com perfil; registo pelo formulário público até à confirmação do e-mail. |
+| `visual.spec.ts` | Regressão visual das páginas principais, em claro e escuro. |
+| `a11y.spec.ts` | axe-core nas mesmas páginas: falha só com violações novas. |
 
 ## Porque o WebKit só corre em parte
 
 Só os testes com a etiqueta `@webkit`: os que dependem do histórico do browser e
 da saída da página, que é onde os motores diferem. Correr tudo duas vezes quase
 duplicava o tempo sem cobrir mais nada.
+
+## Regressão visual
+
+Oito páginas (login, Painel, turmas, turma, grelha, pauta, nova turma, novo
+elemento), em claro e escuro, a 1366×900: 16 imagens, cerca de 2,6 MB no
+repositório (`tests/e2e/visual.spec.ts-snapshots/`).
+
+Para serem repetíveis:
+
+- o seeder corre numa data fixa (`frozenNow`, em `support/settings.json`) e os
+  testes pedem as páginas nessa data, com o cabeçalho `X-E2E-Now`, que só o
+  servidor dos testes entende (`support/frozen-clock.php`); o browser usa a mesma;
+- a faixa dos textos legais é fechada, as animações desligadas, e tapam-se a
+  versão da aplicação e os pseudónimos dos alunos (sorteados a cada seed);
+- tolera-se uma diferença de 100 píxeis.
+
+Quando uma alteração de aspeto é intencional, regravar com
+`npm run test:e2e:update-snapshots`, **ver as imagens** e juntá-las à PR.
+
+**As imagens dependem do sistema operativo** (o nome termina em `-win32` ou
+`-linux`). Só existem as de Windows. Na CI em Linux são precisas referências
+próprias, geradas num job manual dedicado, no mesmo ambiente onde se comparam
+(por exemplo no contentor oficial `mcr.microsoft.com/playwright:v1.66.1`, ainda
+não experimentado: falta-lhe o PHP).
+
+## Acessibilidade
+
+axe-core com as regras `wcag2a`, `wcag2aa`, `wcag21aa` e `wcag22aa`.
+`tests/e2e/a11y-baseline.json` guarda as violações que já existiam (regra,
+impacto e seletor). Um teste falha só com violações novas; as que desaparecem
+são avisadas na saída. Regravar a linha de base, depois de confirmar o que mudou:
+
+```bash
+E2E_A11Y_UPDATE=1 npm run test:e2e:a11y          # PowerShell: $env:E2E_A11Y_UPDATE=1
+```
+
+O seletor inclui classes CSS: uma mudança de classes num elemento que já falhava
+aparece como violação nova. O axe deteta só parte dos problemas de
+acessibilidade; não substitui a verificação com teclado e leitor de ecrã.
 
 ## Acrescentar um teste
 
@@ -84,12 +130,114 @@ duplicava o tempo sem cobrir mais nada.
 
 ## Limitações
 
-- Ainda **não corre na CI**.
+- Ainda **não corre na CI** (ver a proposta abaixo).
+- Só foi experimentado em Windows.
 - SQLite e não MySQL: restrições e concorrência específicas do MySQL ficam para o
   PHPUnit na CI.
 - Um só trabalhador: o servidor embutido atende um pedido de cada vez.
 - O WebKit do Playwright não é o Safari; não há aparelhos táteis nem SSR.
-- O cenário usa o ano letivo 2026/2027 e o relógio é o real.
-- Ainda não há regressão visual nem verificações de acessibilidade (o
-  `@axe-core/playwright` já está instalado para isso). `test:e2e:update-snapshots`
-  fica preparado para quando houver imagens de referência.
+- O cenário usa o ano letivo 2026/2027; fora das imagens e da acessibilidade, o
+  relógio do servidor é o real.
+
+## Proposta de integração na CI
+
+**Proposta, por aprovar. Nada em `.github/` foi criado ou alterado.**
+
+### Tempos medidos
+
+Num portátil de desenvolvimento com Windows, um trabalhador, já com o frontend
+construído:
+
+| Parte | Testes | Tempo |
+|---|---|---|
+| Funcional, Chromium | 22 | 208 a 217 s |
+| Funcional, WebKit | 5 | 47 a 59 s |
+| Regressão visual | 16 | 190 a 197 s |
+| Acessibilidade | 16 | 185 a 215 s |
+| Suite completa, com preparação | 60 | 11,3 a 11,9 min |
+
+### Minutos e custos
+
+Os tempos num runner Linux **não foram medidos**. Estimativa, a confirmar na fase
+manual: 4 a 6 min de preparação (PHP, Node, dependências, browsers, build) mais
+8 a 12 min de testes, cerca de **15 min por execução**.
+
+Minutos por mês = PR por semana × execuções por PR × 15 × 4,3. Com 3 execuções
+por PR:
+
+| PR por semana | Minutos por mês (estimativa) |
+|---|---|
+| 5 | cerca de 970 |
+| 10 | cerca de 1 900 |
+| 20 | cerca de 3 900 |
+
+Uma execução noturna acrescenta cerca de 450 min por mês.
+
+A [documentação do GitHub](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+diz que os runners padrão são gratuitos em repositórios públicos, como este é:
+custo de minutos zero. Se passar a privado, estes minutos passam a contar para a
+quota do plano.
+
+### Armazenamento
+
+- **Referências no Git:** cerca de 2,6 MB por sistema operativo. Cada imagem
+  regravada fica no histórico; com referências Linux, o total duplica.
+- **Artefactos:** relatório e rastos só quando falha, com retenção de 7 dias; a
+  ordem de grandeza esperada é de poucas dezenas de MB por falha (não medido). A
+  quota de artefactos depende do plano (500 MB no plano gratuito) e a página
+  citada não diz que os repositórios públicos estejam isentos.
+- **Cache:** browsers, Composer e npm, dentro dos 10 GB por repositório.
+
+### Passos, um de cada vez
+
+1. **Manual** (`workflow_dispatch`): medir tempos, gerar as referências Linux e
+   confirmar a estabilidade.
+2. **Noturna** sobre a `main`, durante cerca de duas semanas.
+3. **Em PR, não obrigatória**, para PR prontas (não em rascunho), com filtro de
+   caminhos (`resources/`, `app/`, `routes/`, `database/`, `tests/e2e/`).
+4. **Obrigatória**, quando houver um histórico sem falhas falsas. Sugestão: o
+   funcional primeiro; o visual só depois, porque é o mais sensível ao ambiente.
+
+### Exemplo (não experimentado)
+
+```yaml
+name: e2e
+on:
+  workflow_dispatch:
+    inputs:
+      update_snapshots:
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4 # fixar por SHA, como nos outros workflows
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', coverage: none }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22', cache: npm }
+      - run: composer install --no-interaction --prefer-dist
+      - run: npm ci
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test ${{ inputs.update_snapshots && '--project=visual --update-snapshots' || '' }}
+      - if: failure() || inputs.update_snapshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          retention-days: 7
+          path: |
+            playwright-report/
+            test-results/
+            tests/e2e/visual.spec.ts-snapshots/
+```
+
+Na primeira execução não há referências Linux: corre-se com `update_snapshots`,
+descarregam-se as imagens do artefacto, **veem-se** e juntam-se numa PR.

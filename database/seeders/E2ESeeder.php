@@ -11,8 +11,8 @@ use RuntimeException;
 
 /**
  * Os dados dos testes no browser (docs/testes-e2e.md): o cenário fictício do
- * DemoDataSeeder, com uma palavra-passe conhecida, e um segundo professor
- * fictício com acesso à mesma turma.
+ * DemoDataSeeder, com uma palavra-passe conhecida, um segundo professor
+ * fictício com acesso à mesma turma e uma conta acabada de criar, sem nada.
  *
  * Só corre no ambiente `e2e` (ou nos testes PHP): define palavras-passe que
  * estão escritas no repositório.
@@ -25,7 +25,7 @@ class E2ESeeder extends Seeder
             throw new RuntimeException('O E2ESeeder só corre no ambiente de testes (e2e).');
         }
 
-        /** @var array{password: string, teacher: string, colleague: string} $settings */
+        /** @var array{password: string, teacher: string, colleague: string, newcomer: string} $settings */
         $settings = json_decode((string) file_get_contents(base_path('tests/e2e/support/settings.json')), true, flags: JSON_THROW_ON_ERROR);
 
         config(['lapis.demo_teacher_email' => $settings['teacher']]);
@@ -40,6 +40,13 @@ class E2ESeeder extends Seeder
             'email' => $settings['colleague'],
             'password' => $password,
         ]);
+
+        // Como fica quem se acaba de registar: e-mail confirmado, avisos em dia, nada feito.
+        User::factory()->create([
+            'name' => 'Professora Nova',
+            'email' => $settings['newcomer'],
+            'password' => $password,
+        ])->forceFill(['privacy_notice_dismissed_at' => now()])->save();
 
         $organization = $teacher->personalOrganization();
         $organization->members()->attach($colleague, ['joined_at' => now()]);

@@ -68,6 +68,8 @@ const settingsForLaravel = {
     DB_DATABASE: database.replaceAll('\\', '/'),
     DB_URL: '',
     SESSION_DRIVER: 'file',
+    // Os testes que fixam a data do servidor precisam de cookies sem prazo.
+    SESSION_EXPIRE_ON_CLOSE: 'true',
     CACHE_STORE: 'array',
     QUEUE_CONNECTION: 'sync',
     MAIL_MAILER: 'array',
@@ -150,8 +152,23 @@ writeFileSync(database, '');
 
 console.log('[e2e] a preparar a base de dados sintética…');
 artisan('migrate:fresh', '--force');
-artisan('db:seed', '--force');
-artisan('db:seed', '--class=E2ESeeder', '--force');
+// Os dados nascem na data fixa usada pelas imagens de referência.
+const clock = join(root, 'tests/e2e/support/frozen-clock.php');
+const seed = (...args) =>
+    run(
+        php,
+        [
+            '-d',
+            `auto_prepend_file=${clock}`,
+            'artisan',
+            'db:seed',
+            '--force',
+            ...args,
+        ],
+        { env: { ...env, E2E_SEED_NOW: settings.frozenNow } },
+    );
+seed();
+seed('--class=E2ESeeder');
 run(php, ['tests/e2e/support/make-fixtures.php', work]);
 copyFileSync(database, pristine);
 
@@ -161,6 +178,8 @@ const log = openSync(join(root, 'storage', 'logs', 'e2e-server.log'), 'w');
 const server = spawn(
     php,
     [
+        '-d',
+        `auto_prepend_file=${clock}`,
         '-S',
         `127.0.0.1:${port}`,
         join(

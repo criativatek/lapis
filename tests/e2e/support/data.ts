@@ -13,6 +13,7 @@ const fromRoot = (path: string): string =>
 
 const databasePath = fromRoot('database/e2e.sqlite');
 
+export const frozenNow = settings.frozenNow;
 export const teacherState = fromRoot('tests/e2e/.auth/professor.json');
 export const rosterFile = fromRoot('tests/e2e/.auth/lista.xlsx');
 export const photosFile = fromRoot('tests/e2e/.auth/fotos.docx');

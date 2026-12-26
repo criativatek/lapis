@@ -13,7 +13,11 @@ export default defineConfig({
     // Sem repetições: um teste instável tem de se ver.
     retries: 0,
     timeout: 60_000,
-    expect: { timeout: 15_000 },
+    expect: {
+        timeout: 15_000,
+        // Tolerância mínima ao anti-aliasing; uma mudança visível passa largamente disto.
+        toHaveScreenshot: { maxDiffPixels: 100 },
+    },
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {
         baseURL,
@@ -29,9 +33,31 @@ export default defineConfig({
         {
             name: 'chromium',
             dependencies: ['setup'],
+            testIgnore: /(visual|a11y)\.spec\.ts/,
             use: {
                 ...devices['Desktop Chrome'],
                 viewport,
+                storageState: teacherState,
+            },
+        },
+        {
+            // Imagens de referência: ver docs/testes-e2e.md.
+            name: 'visual',
+            dependencies: ['setup'],
+            testMatch: /visual\.spec\.ts/,
+            use: {
+                ...devices['Desktop Chrome'],
+                viewport: { width: 1366, height: 900 },
+                storageState: teacherState,
+            },
+        },
+        {
+            name: 'a11y',
+            dependencies: ['setup'],
+            testMatch: /a11y\.spec\.ts/,
+            use: {
+                ...devices['Desktop Chrome'],
+                viewport: { width: 1366, height: 900 },
                 storageState: teacherState,
             },
         },
