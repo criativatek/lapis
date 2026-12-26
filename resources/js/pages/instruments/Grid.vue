@@ -2252,6 +2252,7 @@ const heldBack = ref<string | null>(null);
 
 function holdForConflict(exit: Exit): void {
     completeDialogOpen.value = false;
+    cancelDialogOpen.value = false;
     workflowBusy.value = false;
     savingBeforeSend.value = false;
     heldBack.value = exit.words.title;

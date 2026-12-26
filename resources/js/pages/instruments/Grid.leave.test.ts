@@ -784,6 +784,28 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     });
 
+    it('um conflito durante a espera de «Anular elemento» fecha o diálogo de anular: fica só o do conflito', async () => {
+        remount({ can_cancel: true });
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        await openFromPage('Anular elemento de avaliação');
+        document.body
+            .querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!
+            .form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await settle();
+        await typePoints('13');
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+        resolveStale(inertia.posts[0]);
+        await settle();
+
+        expect(blockedText()).toContain('O elemento não foi anulado');
+        expect(inertia.formPosts).toHaveLength(0);
+        expect(document.body.querySelector('#cancel-reason')).toBeNull();
+    });
+
     /**
      * Um histórico a sério, com endereços: o `go` muda o endereço e responde com um `popstate`;
      * fora dos limites não faz nada. O que o Inertia chega a ver fica em `seen`.
