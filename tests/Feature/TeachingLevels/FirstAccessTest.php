@@ -4,6 +4,7 @@ namespace Tests\Feature\TeachingLevels;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Organizations\CreatePersonalOrganization;
+use App\Actions\Organizations\LeaveOrganization;
 use App\Models\OrganizationType;
 use App\Models\TeachingLevels;
 use App\Models\User;
@@ -104,6 +105,22 @@ class FirstAccessTest extends TestCase
         $user = $this->register();
         $institution->members()->attach($user->id, ['joined_at' => now()]);
 
+        $this->actingAs($user)->get('/dashboard')->assertOk();
+    }
+
+    public function test_leaving_an_institution_clears_the_pending_question(): void
+    {
+        $this->selfService(true);
+        $owner = User::factory()->create();
+        $institution = app(CreatePersonalOrganization::class)->create(User::factory()->create());
+        $institution->forceFill(['type' => OrganizationType::Institutional, 'owner_id' => $owner->id])->save();
+        $institution->members()->attach($owner->id, ['joined_at' => now()]);
+        $user = $this->register();
+        $institution->members()->attach($user->id, ['joined_at' => now()]);
+
+        app(LeaveOrganization::class)->leave($institution, $user);
+
+        $this->assertFalse($user->refresh()->teaching_levels_prompt);
         $this->actingAs($user)->get('/dashboard')->assertOk();
     }
 }

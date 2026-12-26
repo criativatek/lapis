@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Organizations\MembershipException;
+use App\Support\HigherEducation\FirstAccess;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 
@@ -58,6 +59,9 @@ class RemoveOrganizationMember
                 $this->closeSupports->forMember($target, (int) $lockedOrganization->getKey());
 
                 $lockedOrganization->members()->detach($target);
+
+                // Quem deixa a instituição não passa a ver a pergunta do primeiro acesso.
+                FirstAccess::answered($target);
 
                 $this->audit->record(
                     'organization.member_removed',
