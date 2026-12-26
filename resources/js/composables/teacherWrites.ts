@@ -28,6 +28,24 @@ let active: Job | null = null;
 let dispatching = false;
 let drained: Promise<void> | null = null;
 let resolveDrained: (() => void) | null = null;
+let stalled = false;
+let stallTimer: ReturnType<typeof setTimeout> | null = null;
+let stallListener: (() => void) | null = null;
+
+/** Ao fim deste tempo sem resposta, quem espera para sair é avisado e deixa de ficar retido. */
+export const STALLED_AFTER_MS = 30_000;
+
+/** Os `post` que levam mesmo a outro lado. */
+const EXIT_WRITES = ['/logout', '/organizations/switch', '/academic-years/contexto/escola'];
+
+/** Uma ação da própria página (não navega nem sai): não leva o que está escrito. */
+export function staysOnPage(visit?: { method: string; url: URL }): boolean {
+    return visit !== undefined && visit.method !== 'get' && !EXIT_WRITES.includes(visit.url.pathname);
+}
+
+export function onStalledWrite(listener: () => void): void {
+    stallListener = listener;
+}
 
 export function isDispatching(): boolean {
     return dispatching;
@@ -35,7 +53,16 @@ export function isDispatching(): boolean {
 
 /** A promessa que resolve quando não sobrar nenhuma escrita; `null` com a fila parada. */
 export function pendingWrites(): Promise<void> | null {
-    return drained;
+    return stalled ? null : drained;
+}
+
+function stopWaitingClock(): void {
+    if (stallTimer !== null) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+    }
+
+    stalled = false;
 }
 
 function next(): void {
@@ -62,12 +89,27 @@ function release(job: Job): void {
         return;
     }
 
+    stopWaitingClock();
+
     active = null;
     next();
 }
 
 function run(job: Job): void {
     active = job;
+
+    // Depois de um pedido que ficou pendurado, quem sair volta a esperar pelos seguintes.
+    if (resolveDrained === null) {
+        drained = new Promise<void>((done) => (resolveDrained = done));
+    }
+
+    stallTimer = setTimeout(() => {
+        // O pedido não se cancela (pode estar a gravar); só deixa de reter quem quer sair.
+        stalled = true;
+        resolveDrained?.();
+        resolveDrained = null;
+        stallListener?.();
+    }, STALLED_AFTER_MS);
     let accepted = false;
     let announced: Event | null = null;
 
@@ -132,6 +174,7 @@ export function queueWrite(send: (track: Track) => void): Promise<boolean> {
 /** Só para os testes: a fila é do módulo e tem de recomeçar vazia. */
 export function resetTeacherWritesForTests(): void {
     waiting.length = 0;
+    stopWaitingClock();
     active = null;
     dispatching = false;
     resolveDrained?.();
@@ -143,26 +186,66 @@ type OrderedRouter = {
     visit: (href: never, options?: never) => unknown;
 };
 
+type OrderedOptions = {
+    method?: string;
+    async?: boolean;
+    onStart?: (visit: unknown) => unknown;
+    onFinish?: (...args: unknown[]) => unknown;
+};
+
+function pathOf(href: unknown): string {
+    const url = typeof href === 'object' && href !== null && 'url' in href ? (href as { url: unknown }).url : href;
+
+    return new URL(String(url), window.location.origin).pathname;
+}
+
 /**
  * NENHUMA ESCRITA FORA DA FILA CORTA UMA DA FILA.
  *
- * `router.post/put/patch/delete` passam todos por `router.visit`. Com uma escrita da fila a
- * caminho, a seguinte (um botão de outro componente) espera que ela acabe — e parte com as
- * suas opções, `onSuccess` e `onFinish` incluídos. Instala-se uma vez, no arranque (`app.ts`).
+ * `router.post/put/patch/delete` passam todos por `router.visit`. Com uma escrita a caminho, a
+ * seguinte (um botão de outro componente) entra na MESMA fila — uma de cada vez, com as suas
+ * opções — e `onStart` avisa já quem a pediu, para o botão não aceitar um segundo toque.
+ * Uma saída (terminar sessão, mudar de organização) só espera, e volta a ser interrogada pela
+ * guarda. Instala-se uma vez, no arranque (`app.ts`).
  */
 export function installWriteOrdering(router: object): void {
     const target = router as OrderedRouter;
     const visit = target.visit.bind(target) as (href: unknown, options?: unknown) => unknown;
 
-    target.visit = ((href: unknown, options?: { method?: string; async?: boolean }) => {
+    target.visit = ((href: unknown, options?: OrderedOptions) => {
         const writes = (options?.method ?? 'get') !== 'get' && options?.async !== true;
-        const flight = dispatching || !writes ? null : drained;
 
-        if (flight === null) {
+        if (dispatching || !writes || drained === null) {
             return visit(href, options);
         }
 
-        void flight.then(() => target.visit(href as never, options as never));
+        if (EXIT_WRITES.includes(pathOf(href))) {
+            void drained.then(() => target.visit(href as never, options as never));
+
+            return undefined;
+        }
+
+        let finished = false;
+        options?.onStart?.(options);
+
+        void queueWrite((track) =>
+            visit(
+                href,
+                track({
+                    ...options,
+                    onFinish: (...args: unknown[]) => {
+                        finished = true;
+
+                        return options?.onFinish?.(...args);
+                    },
+                }),
+            ),
+        ).then(() => {
+            // Travada antes de partir: quem a pediu não fica à espera para sempre.
+            if (!finished) {
+                options?.onFinish?.();
+            }
+        });
 
         return undefined;
     }) as OrderedRouter['visit'];

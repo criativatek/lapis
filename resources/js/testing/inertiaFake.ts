@@ -127,35 +127,17 @@ export function createInertiaFake() {
                 }
             };
         },
-        visit: (url: string, options: Record<string, unknown> = {}) =>
-            visit(
-                String(options.method ?? 'get'),
-                url,
-                options.data ?? {},
-                options,
-            ),
-        get: (
-            url: string,
-            data: unknown = {},
-            options: Record<string, unknown> = {},
-        ) => visit('get', url, data, options),
-        post: (
-            url: string,
-            data: unknown = {},
-            options: Record<string, unknown> = {},
-        ) => visit('post', url, data, options),
-        put: (
-            url: string,
-            data: unknown = {},
-            options: Record<string, unknown> = {},
-        ) => visit('put', url, data, options),
-        patch: (
-            url: string,
-            data: unknown = {},
-            options: Record<string, unknown> = {},
-        ) => visit('patch', url, data, options),
-        delete: (url: string, options: Record<string, unknown> = {}) =>
-            visit('delete', url, options.data ?? {}, options),
+        visit: (url: string, options: Record<string, unknown> = {}) => {
+            const { method = 'get', data = {}, ...rest } = options;
+
+            return visit(String(method), url, data, rest);
+        },
+        get: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => visit('get', url, data, options),
+        // Como no Inertia: as escritas passam todas por `router.visit`, que se pode envolver.
+        post: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => router.visit(url, { ...options, method: 'post', data }),
+        put: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => router.visit(url, { ...options, method: 'put', data }),
+        patch: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => router.visit(url, { ...options, method: 'patch', data }),
+        delete: (url: string, options: Record<string, unknown> = {}) => router.visit(url, { ...options, method: 'delete' }),
         reload: () => true,
     };
 

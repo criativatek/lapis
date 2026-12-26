@@ -1,6 +1,7 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { onPopstateFirst } from '@/lib/popstateGate';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 
 /**
  * A GUARDA DE ALTERAÇÕES POR GUARDAR, escrita uma vez (0.158.0) — usada pela
@@ -61,6 +62,8 @@ export function useUnsavedChangesGuard(options: {
     let allowNextPop = false;
     let restoredHref: string | null = null;
     let previousIndex: number | null = null;
+
+    useUnsavedCheck(() => options.isDirty());
 
     function run(action: (() => void) | null): void {
         if (action === null) {

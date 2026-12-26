@@ -5,7 +5,8 @@ import { defineComponent, h, ref } from 'vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
-import { installWriteOrdering, queueWrite, resetTeacherWritesForTests } from './teacherWrites';
+import { hasLaterEdits } from './keepLaterEdits';
+import { installWriteOrdering, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
 import { useTeacherWork } from './useTeacherWork';
 import { resetUnsavedFormsForTests, useUnsavedForm } from './useUnsavedForms';
 
@@ -228,21 +229,85 @@ describe('useTeacherWork', () => {
 });
 
 describe('a ordem das escritas', () => {
-    it('uma escrita de fora da fila espera pela que vai a caminho e parte com as suas opções', async () => {
-        mountWith(TextPage);
-        const sent: unknown[] = [];
-        const router = { visit: (href: string, options?: object) => void sent.push([href, options]) };
+    type Options = { method: string; onStart?: (visit: unknown) => void; onFinish?: () => void; onSuccess?: () => void };
+
+    /** O `router` real: tudo passa por `visit`, que anuncia o `before` e fica à espera do servidor. */
+    function orderedRouter() {
+        const sent: Array<[string, Options]> = [];
+        const router = {
+            visit: (href: string, options: Options) => {
+                if (fake().fireBefore(options.method, href, options)) {
+                    sent.push([href, options]);
+                }
+            },
+        };
         installWriteOrdering(router);
-        void queueWrite((track) => fake().router.put('/a', {}, track({})));
-        const options = { method: 'post', onFinish: () => {} };
+        const answer = (index: number) => {
+            sent[index][1].onSuccess?.();
+            sent[index][1].onFinish?.();
+        };
 
-        router.visit('/b', options);
-        router.visit('/c', { method: 'get' });
-        expect(sent).toEqual([['/c', { method: 'get' }]]);
+        return { router, sent, answer };
+    }
 
-        respond(0);
+    it('duas ações feitas durante uma gravação partem uma de cada vez, e avisam logo que esperam', async () => {
+        const { router, sent, answer } = orderedRouter();
+        const started = vi.fn();
+        const finished = vi.fn();
+        void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
+
+        router.visit('/aluno-1', { method: 'patch', onStart: started, onFinish: finished });
+        router.visit('/aluno-2', { method: 'patch' });
+        expect(sent.map(([href]) => href)).toEqual(['/sumario']);
+        expect(started).toHaveBeenCalledOnce();
+
+        answer(0);
+        expect(sent.map(([href]) => href)).toEqual(['/sumario', '/aluno-1']);
+
+        answer(1);
+        expect(finished).toHaveBeenCalledOnce();
+        expect(sent.map(([href]) => href)).toEqual(['/sumario', '/aluno-1', '/aluno-2']);
+    });
+
+    it('uma navegação não espera na fila', () => {
+        const { router, sent } = orderedRouter();
+        void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
+
+        router.visit('/outra', { method: 'get' });
+
+        expect(sent.map(([href]) => href)).toEqual(['/sumario', '/outra']);
+    });
+
+    it('terminar sessão durante uma gravação espera e só depois parte, fora da fila', async () => {
+        const { router, sent, answer } = orderedRouter();
+        void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
+
+        router.visit('/logout', { method: 'post' });
+        expect(sent).toHaveLength(1);
+
+        answer(0);
         await flushPromises();
-        expect(sent.at(-1)).toEqual(['/b', options]);
+        expect(sent.map(([href]) => href)).toEqual(['/sumario', '/logout']);
+    });
+
+    it('uma escrita pendurada deixa de reter quem quer sair, sem soltar a seguinte', async () => {
+        vi.useFakeTimers();
+        const { router, sent, answer } = orderedRouter();
+        let released = false;
+        void queueWrite((track) => router.visit('/pendurada', track({ method: 'put' })));
+        void queueWrite((track) => router.visit('/seguinte', track({ method: 'put' })));
+        void pendingWrites()!.then(() => (released = true));
+
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+
+        expect(released).toBe(true);
+        expect(pendingWrites()).toBeNull();
+        expect(sent.map(([href]) => href)).toEqual(['/pendurada']);
+
+        answer(0);
+        expect(sent.map(([href]) => href)).toEqual(['/pendurada', '/seguinte']);
+        expect(pendingWrites()).not.toBeNull();
+        vi.useRealTimers();
     });
 });
 
@@ -296,7 +361,7 @@ describe('useUnsavedForm', () => {
         await page.form.succeed();
 
         expect(page.form.note).toBe('texto e mais');
-        expect(page.form.isDirty).toBe(true);
+        expect(hasLaterEdits(page.form)).toBe(true);
         fake().router.visit('/outra');
         await flushPromises();
         expect(dialog()).not.toBeNull();
