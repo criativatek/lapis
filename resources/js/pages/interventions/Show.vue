@@ -2110,7 +2110,7 @@ function clearFilters(): void {
             </details>
 
             <div class="flex items-center justify-end gap-2">
-                <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" @click="cancelEdit">Cancelar</button>
+                <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="form.processing" @click="cancelEdit">Cancelar</button>
                 <button type="submit" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing || !canSubmit">
                     {{ editingUlid ? 'Guardar alterações' : 'Adicionar intervenção' }}
                 </button>
@@ -2334,7 +2334,7 @@ function clearFilters(): void {
                         </div>
                     </div>
                     <div v-if="mayWrite(intervention)" class="flex shrink-0 items-center gap-1">
-                        <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
+                        <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" :disabled="form.processing" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
                         <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
@@ -2357,7 +2357,7 @@ function clearFilters(): void {
                     <button v-else type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
-                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" :disabled="reviewForm.processing" @click="openReviewFor(intervention)">+ Acompanhamento</button>
                     <!-- Pedidos de colaboração (E14): uma medida pode originar uma necessidade de
                          articulação. Só no modo «acompanhamento», numa medida viva. -->
                     <Link

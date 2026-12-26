@@ -91,7 +91,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
-import { isDispatching, pendingWrites, queueWrite, staysOnPage } from '@/composables/teacherWrites';
+import { isDispatching, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import { useSummarySearch } from '@/composables/useSummarySearch';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { compareActivitySessions } from '@/lib/activitySessions';
@@ -1347,11 +1347,11 @@ function closeConfirmation(): void {
 }
 
 const guard = useUnsavedChangesGuard({
-    // As ações que ficam nesta página (marcar lecionada) não levam o rascunho do cartão.
-    isDirty: (visit) => !staysOnPage(visit) && isDirty(),
+    // As ações sobre aulas (marcar lecionada) ficam nesta página e não levam o rascunho do cartão.
+    isDirty: (visit) => !(visit !== undefined && visit.method !== 'get' && visit.url.pathname.startsWith('/lessons/')) && isDirty(),
     // O «voltar» do browser também pergunta; sair a meio de uma gravação espera por ela.
     history: true,
-    isSubmitting: () => isDispatching() || (pendingWrites() === null && editor.value?.saving === true),
+    isSubmitting: () => isDispatching() || (!isQueueBusy() && editor.value?.saving === true),
     inFlight: pendingWrites,
     save: saveSummary,
     discard: () => {

@@ -33,7 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
-import { isDispatching, pendingWrites, queueWrite, staysOnPage } from '@/composables/teacherWrites';
+import { isDispatching, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import type { WorkStatus } from '@/composables/useTeacherWork';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { markLessonsStale, recordConfirmedSummary } from '@/lib/confirmedSummaries';
@@ -714,13 +714,13 @@ function markTaught(): void {
 // «Guardar e continuar», which only continues once the save is accepted);
 // closing the tab or reloading gets the browser's own native protection.
 const guard = useUnsavedChangesGuard({
-    // Marcar presenças e outras ações que ficam nesta página não levam o sumário: não perguntam
-    // nem o descartam.
-    isDirty: (visit) => !staysOnPage(visit) && hasUnsavedChanges.value,
+    // As ações desta aula (presenças, lembrete) ficam na página e não levam o sumário; o resto
+    // pergunta, incluindo uma escrita que leve a outro lado.
+    isDirty: (visit) => !(visit !== undefined && visit.method !== 'get' && visit.url.pathname.startsWith(`/lessons/${props.lesson.ulid}/`)) && hasUnsavedChanges.value,
     // O «voltar» do browser também pergunta.
     history: true,
     // Sair a meio de uma gravação espera por ela; só a própria escrita a ser lançada passa.
-    isSubmitting: () => isDispatching() || (pendingWrites() === null && submittingFromThisPage.value),
+    isSubmitting: () => isDispatching() || (!isQueueBusy() && submittingFromThisPage.value),
     inFlight: pendingWrites,
     save: submitSummary,
     discard: () => {
