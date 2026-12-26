@@ -62,7 +62,7 @@ Os testes automáticos são indispensáveis, mas a avaliação da facilidade de 
 | `CORRIGIR` | Há obstáculos relevantes à utilização |
 | `REPENSAR` | A solução traz complexidade estrutural injustificada |
 
-O revisor propõe pelo menos uma simplificação, ou justifica por escrito que não há nenhuma. Uma PR N1 ou N2 sem parecer de usabilidade não se integra.
+**[P]** O revisor propõe pelo menos uma simplificação, ou justifica por escrito que não há nenhuma. Uma PR N1 ou N2 sem parecer de usabilidade não se integra.
 
 ## 6. Guardas automáticas
 

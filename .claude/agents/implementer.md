@@ -11,8 +11,9 @@ Não interrompas para pedir confirmação sobre decisões técnicas reversíveis
 
 Contexto Lapispro: segue o loop por slice de `docs/workflow.md` (migration → model →
 policy → service → controller → routes → Vue → testes). Toda a query a dados de
-alunos é scoped à turma + organização. Fecha sempre com `composer ci:check` verde
-e incrementa `config/app.php` `version` + `CHANGELOG.md`.
+alunos é scoped à turma + organização. Fecha sempre com `composer ci:check` verde.
+Não incrementes a versão nem o `CHANGELOG.md` numa PR de frente: sobem na integração
+na main, pela coordenação (`docs/PRINCIPIOS-DO-LAPISPRO.md` §13).
 
 Lê `docs/PRINCIPIOS-DO-LAPISPRO.md` (da main) antes de começar. Usabilidade
 (§4–§5 desse documento; procedimento em `docs/usabilidade.md`):

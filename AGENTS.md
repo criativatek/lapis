@@ -57,7 +57,8 @@ Inertia · Vite · Tailwind 4 · Fortify · PHPUnit 12 · Pint · Larastan (nív
 ## Loop por slice (workflow)
 
 `migration → model → policy → service → controller → routes → Vue → testes →
-composer ci:check → verificação no browser → versão+changelog → commit`.
+composer ci:check → verificação no browser → commit`. A versão e o `CHANGELOG.md`
+sobem na integração na main, pela coordenação; as PR de frente abrem sem versão.
 Detalhe completo e armadilhas em **`docs/workflow.md`**. Estado do projeto e o
 que falta em **`docs/status.md`**.
 
@@ -68,7 +69,8 @@ servidor · estados de erro e loading · **parecer de usabilidade, proporcional 
 alteração (`docs/PRINCIPIOS-DO-LAPISPRO.md` §5; `docs/usabilidade.md`)** · sem perda silenciosa de trabalho
 (recarregar, «Atrás», outro aparelho, fechar o separador) · testes verdes · Pint e Larastan limpos ·
 docs atualizados · sem dados reais nem segredos · migrações reversíveis · impacto
-plano/módulo verificado · impacto proteção-de-dados verificado.
+plano/módulo verificado · impacto proteção-de-dados verificado · passos de validação
+manual escritos · funciona em Herd/DBngin.
 
 **Verifica sempre com `composer ci:check` antes de fechar.**
 

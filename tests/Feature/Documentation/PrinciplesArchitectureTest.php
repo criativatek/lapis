@@ -22,7 +22,7 @@ class PrinciplesArchitectureTest extends TestCase
         'constitui a referência normativa comum e obrigatória do projeto',
         'Todas as sessões, agentes e subagentes devem consultá-lo e respeitá-lo antes de iniciar qualquer intervenção',
         'A simplicidade de utilização constitui um critério formal de aceitação de cada funcionalidade',
-        'Qualquer incompatibilidade entre instruções do projeto deve ser identificada e comunicada',
+        'Qualquer incompatibilidade entre instruções do projeto deve ser identificada e comunicada antes de uma intervenção que dependa da sua resolução',
     ];
 
     private const array SECTIONS = [

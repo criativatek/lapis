@@ -27,7 +27,7 @@ Os procedimentos detalhados vivem nos documentos referidos. Aqui ficam os princ�
 
 ## 1. Identidade, missão e visão
 
-- **[A]** O Lapispro é uma aplicação para professores do ensino básico, secundário, profissional e superior, que apoia a avaliação, o acompanhamento e a relação pedagógica. (`.impeccable.md`; `CLAUDE.md`)
+- **[A]** O Lapispro é uma aplicação para professores do ensino básico, secundário, profissional e superior, que apoia a avaliação, o acompanhamento e a relação pedagógica. (`.impeccable.md`; o resumo em inglês no topo do `CLAUDE.md` ainda diz só «basic/secondary» e cede a este)
 - **[A]** A missão e a ambição estão no topo deste documento: simples no primeiro contacto e completo ao fim de anos.
 - **[A]** A marca é **Sério · Próximo · Claro**. Nada inventado: sem estatísticas, logótipos, testemunhos ou funcionalidades que não existem. (`.impeccable.md`)
 
@@ -131,7 +131,7 @@ O princípio orientador está no topo deste documento (ver também `docs/product
 
 - **[A]** A aplicação trata dados de alunos, na maioria menores. Proteção de dados, isolamento por organização e rastreabilidade são requisitos estruturais. (`CLAUDE.md`)
 - **[A]** Tenancy, envio de dados a serviços externos (§31) e identificadores nos URL (§11.2): ver `docs/adr/0002-container-resolved-tenancy.md` e o `CLAUDE.md`, com espelho no `AGENTS.md`.
-- **[A]** Na Sala de Aula, nos registos mais recentes e no Painel, só se projeta o que o professor escolhe e os nomes ficam ocultos por omissão. (responsável, 25/12/2026)
+- **[A]** Na Sala de Aula, só se projeta o que o professor seleciona em «Mostrar no ecrã»; em «Registos mais recentes» e no Painel, os nomes ficam ocultos por omissão. (D-7, responsável, 25/12/2026)
 - **[A]** O repositório é **público**: nada de documentos internos sensíveis nem de dados reais. (responsável)
 
 ## 9. Acessibilidade e inclusão
@@ -184,11 +184,12 @@ O princípio orientador está no topo deste documento (ver também `docs/product
 ## 15. Governação e alteração dos princípios
 
 - **[A]** **Este documento é a fonte única dos princípios transversais.** Cada princípio tem uma só fonte normativa, e as instruções de cada ferramenta respeitam-no e remetem para ele. (responsável, 25/12/2026)
-- **[A]** **Precedência:**
-  - a especificação de requisitos («Requirements authority» no `CLAUDE.md`) prevalece nos requisitos;
-  - os ADR e `docs/domain-model.md` prevalecem nas decisões que registam;
+- **[P]** **Precedência** (proposta da coordenação, por aprovar):
+  - uma decisão expressa do responsável prevalece sobre qualquer texto anterior que contrarie, até ser incorporada no documento próprio;
+  - a especificação de requisitos («Requirements authority» no `CLAUDE.md`) prevalece nos requisitos; os ADR e `docs/domain-model.md` prevalecem nas decisões que registam, e um ADR posterior à especificação prevalece sobre ela no que decide;
+  - `DESIGN.md` e `.impeccable.md` prevalecem no design; `docs/product-direction.md` na direção do produto;
   - este documento prevalece nos princípios transversais;
-  - os ficheiros de cada ferramenta (`CLAUDE.md`, `AGENTS.md`) contêm as regras operacionais;
+  - os ficheiros de cada ferramenta (`CLAUDE.md`, `AGENTS.md`) contêm as regras operacionais, que não contrariam este documento;
   - qualquer divergência é comunicada antes de agir.
 - **[A]** «A aplicação destes princípios não pode depender da memória de uma sessão, da iniciativa individual de um agente ou da intervenção reiterada do responsável.» (responsável, 25/12/2026)
 - **[A]** As alterações ficam no controlo de versões. **As alterações substantivas aos princípios estratégicos dependem de autorização expressa do responsável.** (responsável, 25/12/2026)

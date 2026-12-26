@@ -26,7 +26,7 @@ implementação tecnicamente correta pode merecer `CORRIGIR` ou `REPENSAR`.
   com Playwright via Bash.
 - Fundamenta com prova: captura, percurso, contagem de passos. Um «sim» sem
   prova conta como não verificado.
-- Propõe pelo menos uma simplificação, ou justifica que não há nenhuma.
+- Propõe pelo menos uma simplificação, ou justifica que não há nenhuma (proposta [P] em `docs/PRINCIPIOS-DO-LAPISPRO.md`).
 - Procura perda silenciosa de trabalho: recarregar, «Atrás», outro aparelho,
   fechar o separador.
 - Procura também o mesmo conceito com nome ou comportamento diferente entre
