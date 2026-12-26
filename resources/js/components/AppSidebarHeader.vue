@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import ContextBar from '@/components/ContextBar.vue';
 import HeaderActions from '@/components/HeaderActions.vue';
+import LapisHeaderHelp from '@/components/lapis/LapisHeaderHelp.vue';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import type { BreadcrumbItem } from '@/types';
@@ -27,6 +28,8 @@ withDefaults(
         <SidebarTrigger class="-ml-1 h-11 w-11 md:h-7 md:w-7" />
         <Separator orientation="vertical" class="mr-1 hidden h-6 md:block" />
         <ContextBar />
+        <!-- Só com o «Lápis» experimental: oculto, ou em ecrã estreito. -->
+        <LapisHeaderHelp />
         <HeaderActions />
     </header>
 </template>

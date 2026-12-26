@@ -783,4 +783,18 @@ return [
         'enabled' => (bool) env('CLASSROOM_ENABLED', false),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Personagem «Lápis» (EXPERIMENTAL)
+    |--------------------------------------------------------------------------
+    |
+    | Acesso à ajuda no canto, com a personagem. DESLIGADO por omissão: sem a
+    | chave, a aplicação fica exatamente como está. Ver docs/lapis-personagem.md.
+    |
+    */
+
+    'character' => [
+        'enabled' => (bool) env('LAPIS_CHARACTER_ENABLED', false),
+    ],
+
 ];

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import IssueReporter from '@/components/IssueReporter.vue';
+import LapisHelp from '@/components/lapis/LapisHelp.vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItem } from '@/types';
@@ -16,7 +16,8 @@ const { breadcrumbs = [] } = defineProps<{
     <AppLayout :breadcrumbs="breadcrumbs">
         <slot />
     </AppLayout>
-    <IssueReporter />
+    <!-- «Reportar problema» (IssueReporter) e, com a chave experimental, o «Lápis». -->
+    <LapisHelp />
     <!-- «Tens alterações por guardar»: uma guarda para os formulários que se registam
          (useUnsavedForms). Sem nenhum registado, não ouve nem mostra nada. -->
     <UnsavedFormsGuard />

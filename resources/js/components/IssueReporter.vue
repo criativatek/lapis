@@ -21,6 +21,11 @@ import { currentMaskedRoute } from '@/lib/routeMask';
 import { capture } from '@/lib/screenshot';
 import type { Screenshot } from '@/lib/screenshot';
 
+// Com o «Lápis» (experimental) o botão flutuante sai de cena e o painel de ajuda chama
+// `openReporter()`. Por omissão o botão existe, como sempre.
+withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
+defineExpose({ openReporter: () => openReporter() });
+
 /**
  * Reportar um problema sem sair de onde se está.
  *
@@ -301,6 +306,7 @@ function submit(): void {
 <template>
     <div v-if="authenticated">
         <Button
+            v-if="launcher"
             type="button"
             variant="secondary"
             size="sm"

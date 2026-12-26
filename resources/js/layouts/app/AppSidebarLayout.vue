@@ -8,6 +8,7 @@ import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
 import ClassAccessNotice from '@/components/ClassAccessNotice.vue';
 import MobileNav from '@/components/MobileNav.vue';
 import { Toaster } from '@/components/ui/sonner';
+import { useLapisHelp } from '@/composables/useLapisHelp';
 import { useWorkContextSync } from '@/composables/useWorkContextSync';
 import type { BreadcrumbItem } from '@/types';
 
@@ -21,6 +22,9 @@ withDefaults(defineProps<Props>(), {
 
 // O contexto (escola/superior) deste separador: regista-o e corrige uma página comum.
 useWorkContextSync();
+
+// Com o «Lápis» (experimental) o que flutua é mais alto do que o botão de reportar.
+const { lapis } = useLapisHelp();
 </script>
 
 <template>
@@ -40,7 +44,7 @@ useWorkContextSync();
                  (IssueReporter, montado em AppLayout: 44px + 16px de margem),
                  com folga. De `md` para cima só o botão: 36px + 16px (`h-14`),
                  o que liberta a ligação «Novidades» do rodapé. -->
-            <div data-issue-reporter-clearance class="h-[calc(8.5rem+env(safe-area-inset-bottom))] shrink-0 md:h-14 print:hidden" aria-hidden="true" />
+            <div data-issue-reporter-clearance class="h-[calc(8.5rem+env(safe-area-inset-bottom))] shrink-0 print:hidden" :class="lapis ? 'md:h-24' : 'md:h-14'" aria-hidden="true" />
         </AppContent>
         <!-- Dentro do AppShell, porque «Menu» abre a sidebar pelo contexto do
              SidebarProvider; fixa ao fundo, por isso o sítio no DOM não conta. -->
