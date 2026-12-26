@@ -138,3 +138,32 @@ export function resetTeacherWritesForTests(): void {
     drained = null;
     resolveDrained = null;
 }
+
+type OrderedRouter = {
+    visit: (href: never, options?: never) => unknown;
+};
+
+/**
+ * NENHUMA ESCRITA FORA DA FILA CORTA UMA DA FILA.
+ *
+ * `router.post/put/patch/delete` passam todos por `router.visit`. Com uma escrita da fila a
+ * caminho, a seguinte (um botão de outro componente) espera que ela acabe — e parte com as
+ * suas opções, `onSuccess` e `onFinish` incluídos. Instala-se uma vez, no arranque (`app.ts`).
+ */
+export function installWriteOrdering(router: object): void {
+    const target = router as OrderedRouter;
+    const visit = target.visit.bind(target) as (href: unknown, options?: unknown) => unknown;
+
+    target.visit = ((href: unknown, options?: { method?: string; async?: boolean }) => {
+        const writes = (options?.method ?? 'get') !== 'get' && options?.async !== true;
+        const flight = dispatching || !writes ? null : drained;
+
+        if (flight === null) {
+            return visit(href, options);
+        }
+
+        void flight.then(() => target.visit(href as never, options as never));
+
+        return undefined;
+    }) as OrderedRouter['visit'];
+}

@@ -5,7 +5,7 @@ import { defineComponent, h, ref } from 'vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
-import { queueWrite, resetTeacherWritesForTests } from './teacherWrites';
+import { installWriteOrdering, queueWrite, resetTeacherWritesForTests } from './teacherWrites';
 import { useTeacherWork } from './useTeacherWork';
 import { resetUnsavedFormsForTests, useUnsavedForm } from './useUnsavedForms';
 
@@ -227,6 +227,25 @@ describe('useTeacherWork', () => {
     });
 });
 
+describe('a ordem das escritas', () => {
+    it('uma escrita de fora da fila espera pela que vai a caminho e parte com as suas opções', async () => {
+        mountWith(TextPage);
+        const sent: unknown[] = [];
+        const router = { visit: (href: string, options?: object) => void sent.push([href, options]) };
+        installWriteOrdering(router);
+        void queueWrite((track) => fake().router.put('/a', {}, track({})));
+        const options = { method: 'post', onFinish: () => {} };
+
+        router.visit('/b', options);
+        router.visit('/c', { method: 'get' });
+        expect(sent).toEqual([['/c', { method: 'get' }]]);
+
+        respond(0);
+        await flushPromises();
+        expect(sent.at(-1)).toEqual(['/b', options]);
+    });
+});
+
 describe('useUnsavedForm', () => {
     it('sair durante o envio espera pelo fim do pedido', async () => {
         const page = mountWith(FormPage);
@@ -254,6 +273,19 @@ describe('useUnsavedForm', () => {
         expect(page.form.requests).toHaveLength(1);
         await page.form.succeed();
         expect(page.form.requests).toHaveLength(1);
+    });
+
+    it('um envio que esperou pela vez leva o que estava no clique, não o que veio depois', async () => {
+        const page = mountWith(FormPage);
+        void queueWrite((track) => fake().router.put('/texto', {}, track({})));
+        page.form.note = 'registo A';
+        page.submit();
+        page.form.note = 'registo B';
+
+        respond(0);
+
+        expect(page.form.requests[0].data).toEqual({ note: 'registo A' });
+        expect(page.form.note).toBe('registo B');
     });
 
     it('o que se escreve durante o envio continua por guardar', async () => {

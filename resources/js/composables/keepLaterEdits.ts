@@ -17,7 +17,7 @@ type Options = { onSuccess?: (...args: unknown[]) => unknown };
 const wrapped = new WeakSet<object>();
 
 /** Cópia de dados de formulário; o que não for lista nem objeto simples (um ficheiro) fica tal e qual. */
-function copy<T>(value: T): T {
+export function copy<T>(value: T): T {
     if (Array.isArray(value)) {
         return value.map((item) => copy(item)) as T;
     }

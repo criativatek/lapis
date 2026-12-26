@@ -1,4 +1,5 @@
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
+import { installWriteOrdering } from '@/composables/teacherWrites';
 import { initializeTheme } from '@/composables/useAppearance';
 import { formatTitle, resolveLayout } from '@/inertia';
 import { startDiagnostics } from '@/lib/diagnostics';
@@ -11,6 +12,8 @@ import { installWorkContextHeader } from '@/lib/workContext';
 // ANTES do Inertia: quem trava o «voltar» do browser (a guarda de alterações por guardar) tem
 // de ouvir o `popstate` primeiro, e no `window` a ordem é a do registo.
 installPopstateGate();
+// Nenhuma ação corta uma gravação a meio.
+installWriteOrdering(router);
 
 createInertiaApp({
     // Shared with ssr.ts — see resources/js/inertia.ts for the reasoning.

@@ -6,7 +6,7 @@ import {
     shallowReactive,
     watch,
 } from 'vue';
-import { keepLaterEdits } from '@/composables/keepLaterEdits';
+import { copy, keepLaterEdits } from '@/composables/keepLaterEdits';
 import {
     isDispatching,
     pendingWrites,
@@ -47,7 +47,16 @@ export type UnsavedSource = {
     label?: string | ((exitPath: string | null) => string);
     /** A gravação em curso, até ao fim do pedido: quem quer sair espera por ela. */
     inFlight?: () => Promise<unknown> | null;
+    /**
+     * As outras ações da página (gravar outra coisa, eliminar uma linha) não saem dela nem
+     * levam este trabalho: só as navegações e as saídas (terminar sessão, mudar de
+     * organização) perguntam.
+     */
+    pageWritesPass?: boolean;
 };
+
+/** Os `post` que levam mesmo a outro lado. */
+const EXIT_WRITES = ['/logout', '/organizations/switch', '/academic-years/contexto/escola'];
 
 const sources = shallowReactive(new Set<UnsavedSource>());
 
@@ -93,6 +102,7 @@ export function useUnsavedSource(source: UnsavedSource): {
 
 /** O que a guarda precisa de um `useForm` do Inertia — e só isso, para servir também os formulários dos testes. */
 type InertiaFormLike = {
+    data?: () => Record<string, unknown>;
     isDirty?: boolean;
     processing?: boolean;
     wasSuccessful?: boolean;
@@ -101,6 +111,10 @@ type InertiaFormLike = {
     reset?: () => unknown;
     clearErrors?: () => unknown;
 };
+
+function snapshot(data: Record<string, unknown> | undefined): Record<string, unknown> | null {
+    return data === undefined ? null : copy(data);
+}
 
 /**
  * Regista um `useForm` do Inertia.
@@ -126,6 +140,7 @@ export function useUnsavedForm(
         submit?: () => void;
         isDirty?: () => boolean;
         discard?: () => void;
+        pageWritesPass?: boolean;
     } = {},
 ): { request: (action: () => void) => void } {
     const target = form as InertiaFormLike;
@@ -175,10 +190,33 @@ export function useUnsavedForm(
             }
 
             queued = true;
+            // Se tiver de esperar pela vez, leva o que estava escrito no clique — nunca o que o
+            // formulário tiver depois (outro registo aberto, «Cancelar»).
+            const clicked = pendingWrites() === null ? null : snapshot(target.data?.());
+
+            if (clicked !== null) {
+                target.processing = true;
+            }
 
             void queueWrite((track) => {
                 queued = false;
-                dispatch(track((args[position] ?? {}) as object));
+                const sendOptions = track((args[position] ?? {}) as object);
+
+                if (clicked === null) {
+                    dispatch(sendOptions);
+
+                    return;
+                }
+
+                const current = snapshot(target.data?.());
+                target.processing = false;
+                Object.assign(target, clicked);
+
+                try {
+                    dispatch(sendOptions);
+                } finally {
+                    Object.assign(target, current);
+                }
             });
         }) as InertiaFormLike['submit'];
     }
@@ -207,6 +245,7 @@ export function useUnsavedForm(
 
     const source = useUnsavedSource({
         label: options.label,
+        pageWritesPass: options.pageWritesPass,
         inFlight: flight,
         isDirty: options.isDirty ?? (() => target.isDirty === true),
         isSubmitting: () => submitting,
@@ -303,7 +342,11 @@ export function useUnsavedFormsHost() {
 
     const guard = useUnsavedChangesGuard({
         history: true,
-        isDirty: () => dirty().length > 0,
+        isDirty: (visit) => {
+            const staysOnPage = visit !== undefined && visit.method !== 'get' && !EXIT_WRITES.includes(visit.url.pathname);
+
+            return dirty().some((source) => !staysOnPage || source.pageWritesPass !== true);
+        },
         isSubmitting: () =>
             isDispatching() ||
             [...sources].some((source) => source.isSubmitting()),

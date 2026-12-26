@@ -36,6 +36,7 @@ export function useTeacherWork(options: {
     const { request } = useUnsavedSource({
         label: options.label,
         isDirty: options.isDirty,
+        pageWritesPass: true,
         // As escritas passam pela fila, que se dá a conhecer à guarda enquanto lança o pedido.
         isSubmitting: () => false,
         discard: options.discard,

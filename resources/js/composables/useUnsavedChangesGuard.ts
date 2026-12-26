@@ -34,7 +34,8 @@ import { onPopstateFirst } from '@/lib/popstateGate';
  * quando a primeira a deixar seguir.
  */
 export function useUnsavedChangesGuard(options: {
-    isDirty: () => boolean;
+    /** Sem argumento: há trabalho por guardar? Com a visita: perde-se ao fazê-la? */
+    isDirty: (visit?: { method: string; url: URL }) => boolean;
     isSubmitting: () => boolean;
     save: () => Promise<boolean>;
     discard: () => void;
@@ -77,7 +78,22 @@ export function useUnsavedChangesGuard(options: {
 
     /** Corre a ação já, ou suspende-a até à decisão quando há alterações por guardar. */
     function request(action: () => void): void {
-        if (!options.isDirty() || options.isSubmitting()) {
+        if (options.isSubmitting()) {
+            run(action);
+
+            return;
+        }
+
+        // Uma gravação a caminho: espera-se por ela e só depois se pergunta, se ainda for caso.
+        const flight = options.inFlight?.() ?? null;
+
+        if (flight !== null) {
+            holdUntil(flight, action);
+
+            return;
+        }
+
+        if (!options.isDirty()) {
             run(action);
 
             return;
@@ -249,7 +265,7 @@ export function useUnsavedChangesGuard(options: {
 
             const flight = options.inFlight?.() ?? null;
 
-            if (flight === null && !options.isDirty()) {
+            if (flight === null && !options.isDirty(event.detail.visit)) {
                 return;
             }
 
