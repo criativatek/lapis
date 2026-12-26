@@ -26,6 +26,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { computeStructuralFingerprint, useGridDraft } from '@/composables/useGridDraft';
+import type { CellSnapshot, DraftCell } from '@/composables/useGridDraft';
 import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composables/useUndoHistory';
 import type { UndoChange } from '@/composables/useUndoHistory';
 import { useUnsavedSource } from '@/composables/useUnsavedForms';
@@ -242,9 +243,18 @@ const invalidRaw = reactive<Record<string, string>>({});
 // inválido (escrever «3,5» e depois «,1» e carregar Esc não pode deixar 3,5).
 const editingOrigin = ref<{ key: string; state: string; points: number | null } | null>(null);
 
-// As classificações tal como vieram do servidor, para uma célula reposta ao que estava deixar de
-// contar como alteração por guardar.
-const savedByKey = new Map(props.scores.map((score) => [cellKey(score.enrollment_id, score.instrument_item_id), score]));
+// O que se sabe estar gravado no servidor, célula a célula (o que veio ao abrir, atualizado a cada
+// gravação): para uma célula reposta deixar de contar como alteração por guardar, e para o rascunho
+// local saber sobre que valor foi escrito.
+const serverByKey = reactive(new Map<string, CellSnapshot>(props.scores.map((score) => [
+    cellKey(score.enrollment_id, score.instrument_item_id),
+    { state: score.result_state, points: score.points_earned, reason: score.state_reason },
+])));
+
+const serverValue = (key: string): CellSnapshot => serverByKey.get(key) ?? { state: 'pending', points: null, reason: null };
+
+const sameValue = (first: CellSnapshot, second: CellSnapshot): boolean =>
+    first.state === second.state && first.points === second.points && first.reason === second.reason;
 
 for (const score of props.scores) {
     cells[cellKey(score.enrollment_id, score.instrument_item_id)] = {
@@ -287,20 +297,33 @@ const draftStructureChanged = ref(false);
 const isOnline = ref(navigator.onLine);
 const otherEditingTabs = reactive(new Set<string>());
 
-function dirtyDraftCells(): Record<string, { state: string; points: number | null; reason: string | null }> {
+function dirtyDraftCells(): Record<string, DraftCell> {
     return Object.fromEntries(
         [...dirty]
             .filter((key) => cells[key] !== undefined)
             .map((key) => {
                 const current = cells[key];
 
-                return [key, { state: current.state, points: current.points, reason: current.reason }];
+                return [key, { state: current.state, points: current.points, reason: current.reason, base: serverValue(key) }];
             }),
     );
 }
 
 function writeCurrentDraft(): void {
-    gridDraft.writeDraft(dirtyDraftCells());
+    // O que ainda espera por uma decisão do professor não sai do rascunho só porque se escreveu
+    // noutra célula.
+    const draftCells = { ...recoverableDraft.value?.cells, ...dirtyDraftCells() };
+
+    if (Object.keys(draftCells).length === 0) {
+        gridDraft.clearDraft();
+
+        return;
+    }
+
+    gridDraft.writeDraft(
+        draftCells,
+        draftStructureChanged.value ? recoverableDraft.value?.structuralFingerprint : undefined,
+    );
 }
 
 function draftKeyBelongsToCurrentGrid(key: string): boolean {
@@ -310,28 +333,111 @@ function draftKeyBelongsToCurrentGrid(key: string): boolean {
         && props.items.some((item) => item.id === itemId);
 }
 
-function recoverDraft(): void {
+/**
+ * Cada célula do rascunho face ao que está agora na grelha:
+ *  - `same`: já é o que se vê; não há nada a recuperar;
+ *  - `safe`: o servidor continua como estava quando se escreveu (ou nunca teve registo): recupera-se;
+ *  - `differs`: o gravado (ou o que se escreveu entretanto) é outro, ou o rascunho é do formato
+ *    anterior e não diz sobre que valor foi escrito: só o professor decide.
+ */
+function compareDraftCell(key: string, draftCell: DraftCell): 'same' | 'safe' | 'differs' {
+    const typed = dirty.has(key) ? cells[key] : undefined;
+    const server = serverValue(key);
+
+    if (sameValue(draftCell, typed ?? server)) {
+        return 'same';
+    }
+
+    const serverUnchanged = draftCell.base ? sameValue(draftCell.base, server) : !serverByKey.has(key);
+
+    return !typed && serverUnchanged ? 'safe' : 'differs';
+}
+
+const draftComparison = computed(() =>
+    Object.entries(recoverableDraft.value?.cells ?? {})
+        .filter(([key]) => draftKeyBelongsToCurrentGrid(key))
+        .map(([key, draftCell]) => ({ key, draftCell, result: compareDraftCell(key, draftCell) })),
+);
+
+const safeDraftCount = computed(() => draftComparison.value.filter((entry) => entry.result === 'safe').length);
+
+const differingDraftCells = computed(() =>
+    draftComparison.value
+        .filter((entry) => entry.result === 'differs')
+        .map(({ key, draftCell }) => {
+            const [enrollmentId, itemId] = key.split(':').map(Number);
+            const student = props.students.find((entry) => entry.enrollment_id === enrollmentId);
+            const item = props.items.find((entry) => entry.id === itemId);
+            const typed = dirty.has(key) ? cells[key] : undefined;
+            const shown = typed ?? serverValue(key);
+
+            return {
+                key,
+                name: `${student?.name ?? 'Aluno'} (${item?.code ?? ''})`,
+                draft: describeValue(draftCell.state, draftCell.points),
+                shown: `${typed ? 'no ecrã' : 'gravado'}: ${describeValue(shown.state, shown.points)}`,
+            };
+        }),
+);
+
+const showDraftDifferences = ref(false);
+
+function applyDraftCell(key: string, draftCell: DraftCell): void {
+    const [enrollmentId, itemId] = key.split(':').map(Number);
+    const current = cell(enrollmentId, itemId);
+
+    cells[key] = { state: draftCell.state, points: draftCell.points, reason: draftCell.reason, lock_version: current.lock_version };
+    delete invalidRaw[key];
+    dirty.add(key);
+}
+
+/** Tira do rascunho por decidir as células resolvidas; sem nada por decidir, o aviso fecha. */
+function forgetDraftCells(keys: string[]): void {
     const draft = recoverableDraft.value;
 
     if (draft === null) {
         return;
     }
 
-    for (const [key, draftCell] of Object.entries(draft.cells)) {
-        const [enrollmentId, itemId] = key.split(':').map(Number);
-
-        if (!draftKeyBelongsToCurrentGrid(key)) {
-            continue;
-        }
-
-        const current = cell(enrollmentId, itemId);
-
-        cells[key] = { ...draftCell, lock_version: current.lock_version };
-        dirty.add(key);
+    for (const key of keys) {
+        delete draft.cells[key];
     }
 
-    recoverableDraft.value = null;
-    draftStructureChanged.value = false;
+    if (!Object.keys(draft.cells).some(draftKeyBelongsToCurrentGrid)) {
+        recoverableDraft.value = null;
+        draftStructureChanged.value = false;
+    }
+}
+
+/** Aplica só o que é seguro; o que difere fica à espera de escolha. */
+function recoverDraft(): void {
+    const resolved = draftComparison.value.filter((entry) => entry.result !== 'differs');
+
+    for (const entry of resolved) {
+        if (entry.result === 'safe') {
+            applyDraftCell(entry.key, entry.draftCell);
+        }
+    }
+
+    const gone = Object.keys(recoverableDraft.value?.cells ?? {}).filter((key) => !draftKeyBelongsToCurrentGrid(key));
+
+    forgetDraftCells([...resolved.map((entry) => entry.key), ...gone]);
+    showDraftDifferences.value = differingDraftCells.value.length > 0;
+    writeCurrentDraft();
+}
+
+function useDraftValue(key: string): void {
+    const draftCell = recoverableDraft.value?.cells[key];
+
+    if (draftCell) {
+        applyDraftCell(key, draftCell);
+        forgetDraftCells([key]);
+        writeCurrentDraft();
+    }
+}
+
+function keepCurrentValue(key: string): void {
+    forgetDraftCells([key]);
     writeCurrentDraft();
 }
 
@@ -340,6 +446,11 @@ function discardDraft(): void {
     recoverableDraft.value = null;
     incompatibleDraftExists.value = false;
     draftStructureChanged.value = false;
+
+    // O que se escreveu depois de abrir continua protegido.
+    if (dirty.size > 0) {
+        writeCurrentDraft();
+    }
 }
 
 const ignoredDraftCount = computed(
@@ -478,6 +589,19 @@ onMounted(() => {
             draftStructureChanged.value = true;
         } else {
             incompatibleDraftExists.value = true;
+        }
+    }
+
+    // O que o rascunho tem igual ao gravado já lá está: não se pede ao professor que o recupere.
+    if (recoverableDraft.value !== null) {
+        const saved = draftComparison.value.filter((entry) => entry.result === 'same').map((entry) => entry.key);
+
+        if (saved.length > 0) {
+            forgetDraftCells(saved);
+
+            if (recoverableDraft.value === null) {
+                gridDraft.clearDraft();
+            }
         }
     }
 
@@ -663,10 +787,8 @@ function restoreEditingOrigin(student: Student, item: Item): void {
         current.state = origin.state as typeof current.state;
         current.points = origin.points;
 
-        const saved = savedByKey.get(key);
-        const sameAsSaved = saved === undefined
-            ? current.state === 'pending' && current.points === null
-            : saved.result_state === current.state && (saved.points_earned ?? null) === current.points;
+        const saved = serverValue(key);
+        const sameAsSaved = saved.state === current.state && (saved.points ?? null) === current.points;
 
         if (sameAsSaved) {
             dirty.delete(key);
@@ -1853,6 +1975,12 @@ function submitCells(keys: string[], auto: boolean): void {
     // isso frequente, e antes perdia-se em silêncio.
     const sent = new Map(keys.map((key) => [key, { state: cells[key].state, points: cells[key].points, reason: cells[key].reason }]));
 
+    // O que o servidor fica a ter se aceitar — o que se envia, não o que a célula julga ser.
+    const written = new Map<string, CellSnapshot>(payload.map((entry) => [
+        cellKey(entry.enrollment_id, entry.instrument_item_id),
+        { state: entry.result_state, points: entry.points_earned, reason: entry.state_reason },
+    ]));
+
     saving.value = true;
     autosaveInFlight.value = auto;
     saveError.value = null;
@@ -1884,6 +2012,12 @@ function submitCells(keys: string[], auto: boolean): void {
 
                     current.lock_version = version.lock_version;
 
+                    const stored = written.get(key);
+
+                    if (stored !== undefined) {
+                        serverByKey.set(key, stored);
+                    }
+
                     if (snapshot !== undefined && snapshot.state === current.state && snapshot.points === current.points && snapshot.reason === current.reason) {
                         dirty.delete(key);
                         confirmed.push(key);
@@ -1901,6 +2035,7 @@ function submitCells(keys: string[], auto: boolean): void {
                         reason: stale.state_reason,
                         lock_version: stale.lock_version,
                     };
+                    serverByKey.set(key, { state: stale.result_state, points: stale.points_earned, reason: stale.state_reason });
                     dirty.delete(key);
                 }
 
@@ -1912,10 +2047,18 @@ function submitCells(keys: string[], auto: boolean): void {
                     text: describeConflict(stale, sent.get(cellKey(stale.enrollment_id, stale.instrument_item_id))),
                 })));
 
-                gridDraft.reconcileSaved([
+                const settled = [
                     ...confirmed,
                     ...result.stale.map((stale) => cellKey(stale.enrollment_id, stale.instrument_item_id)),
-                ]);
+                ];
+
+                gridDraft.reconcileSaved(settled);
+                forgetDraftCells(settled);
+
+                // O que ficou por guardar passa a assentar no valor acabado de gravar.
+                if (dirty.size > 0) {
+                    writeCurrentDraft();
+                }
             },
             onError: (errors) => {
                 // O servidor recusou (correção fechada, nota acima da cotação, …):
@@ -3533,7 +3676,7 @@ function revertCancellation(): void {
                 :class="draftStructureChanged ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-sky-300 bg-sky-50 text-sky-950'"
                 role="status"
             >
-                <p v-if="draftStructureChanged">
+                <p v-if="draftStructureChanged" class="min-w-0">
                     <strong>Encontrámos alterações não guardadas desta grelha, de uma versão anterior do elemento de avaliação.</strong>
                     {{ recoverableDraftCount }}
                     {{ recoverableDraftCount === 1 ? 'célula' : 'células' }}, de {{ recoverableDraftDate }}.
@@ -3549,9 +3692,25 @@ function revertCancellation(): void {
                     {{ recoverableDraftCount }}
                     {{ recoverableDraftCount === 1 ? 'célula' : 'células' }}, de {{ recoverableDraftDate }}.
                 </p>
-                <div class="flex gap-2">
-                    <Button type="button" size="sm" @click="recoverDraft">Recuperar alterações</Button>
+                <div class="flex flex-wrap gap-2">
+                    <Button v-if="safeDraftCount > 0" type="button" size="sm" @click="recoverDraft">Recuperar alterações</Button>
                     <Button type="button" variant="outline" size="sm" @click="discardDraft">Ignorar rascunho</Button>
+                </div>
+                <div v-if="differingDraftCells.length > 0" class="basis-full" data-testid="draft-differences">
+                    <p>
+                        <strong>Rascunho com {{ differingDraftCells.length }} {{ differingDraftCells.length === 1 ? 'valor diferente' : 'valores diferentes' }} do que está {{ differingDraftCells.every((entry) => entry.shown.startsWith('gravado')) ? 'gravado' : 'na grelha' }}.</strong>
+                        {{ differingDraftCells.length === 1 ? 'Não é substituído' : 'Não são substituídos' }} sem escolha.
+                        <Button type="button" variant="link" size="sm" :aria-expanded="showDraftDifferences" @click="showDraftDifferences = !showDraftDifferences">
+                            {{ showDraftDifferences ? 'Ocultar' : 'Ver' }}
+                        </Button>
+                    </p>
+                    <ul v-if="showDraftDifferences" class="mt-1 max-h-64 space-y-2 overflow-y-auto">
+                        <li v-for="difference in differingDraftCells" :key="difference.key" class="flex flex-wrap items-center gap-2">
+                            <span>{{ difference.name }}: rascunho {{ difference.draft }}; {{ difference.shown }}.</span>
+                            <Button type="button" variant="outline" size="sm" @click="useDraftValue(difference.key)">Usar o do rascunho</Button>
+                            <Button type="button" variant="outline" size="sm" @click="keepCurrentValue(difference.key)">Manter o atual</Button>
+                        </li>
+                    </ul>
                 </div>
             </div>
 
