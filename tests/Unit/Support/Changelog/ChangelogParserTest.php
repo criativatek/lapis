@@ -93,7 +93,7 @@ class ChangelogParserTest extends TestCase
         $entries = (new ChangelogParser)->parse($path);
 
         $this->assertSame([
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
                 .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
         ], $entries[0]->sections[0]['items']);
         $this->assertSame([
@@ -291,8 +291,9 @@ class ChangelogParserTest extends TestCase
         - O motor expõe só uma contagem nova, `accumulated_students_with_result`. Não muda fórmulas.
         - **A análise de uma cópia** (`data_imports.canonical_snapshot`) fica cifrada.
         - Os relatórios (`year_final`) leem o ano; o atalho «Registar» (`/registar`) mantém-se.
+        - A pauta (ainda falta o 2.º período, ver #481) e as listas (DR-5) do lote (B2).
         - As aulas antigas (`lesson_number` continua 19) leem-se como antes.
-        - Domínio (D1), valor (13.5), lista (DR-5), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.
+        - Domínio (D1), valor (13.5), lista (B2 e B3), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.
         MD);
 
         $entries = (new ChangelogParser)->parse($path);
@@ -306,8 +307,9 @@ class ChangelogParserTest extends TestCase
             'O motor expõe só uma contagem nova. Não muda fórmulas.',
             '**A análise de uma cópia** fica cifrada.',
             'Os relatórios leem o ano; o atalho «Registar» (`/registar`) mantém-se.',
+            'A pauta (ainda falta o 2.º período) e as listas do lote.',
             'As aulas antigas (`lesson_number` continua 19) leem-se como antes.',
-            'Domínio (D1), valor (13.5), lista (DR-5), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.',
+            'Domínio (D1), valor (13.5), lista (B2 e B3), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.',
         ], $entries[0]->sections[0]['items']);
     }
 
@@ -323,15 +325,17 @@ class ChangelogParserTest extends TestCase
           - atrás de uma chave que se
             chama `LAPIS_IMPORT_ENABLED`;
           - vale a partir de `LAPIS_LEGAL_EFFECTIVE_DATE`;
+          - usa a chave `LAPIS_AI_KEY`;
           - mostra o resumo.
-        - O ficheiro traz o nome LAPIS_GRID.
+        - O ficheiro traz o nome LAPIS_GRID e as colunas LAPIS_ITEM_.
+        - Falta definir LAPIS_AI_KEY no servidor.
         MD);
 
         $entries = (new ChangelogParser)->parse($path);
 
         $this->assertSame([
             '**Importação**: lê a folha `LAPIS_GRID` do Excel; mostra o resumo.',
-            'O ficheiro traz o nome LAPIS_GRID.',
+            'O ficheiro traz o nome LAPIS_GRID e as colunas LAPIS_ITEM_.',
         ], $entries[0]->sections[0]['items']);
     }
 
@@ -406,7 +410,7 @@ class ChangelogParserTest extends TestCase
 
         $this->assertArrayHasKey('0.334.8', $byVersion);
         $this->assertContains(
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
                 .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
             $byVersion['0.334.8']->sections[0]['items'],
         );

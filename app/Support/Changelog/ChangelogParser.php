@@ -60,16 +60,19 @@ class ChangelogParser
 
     /**
      * A bullet carrying one of these talks to whoever runs the server, not to
-     * the teacher. Only the shapes of a switch: `LAPIS_GRID`, a name the
-     * teacher sees inside the spreadsheet, is not one.
+     * the teacher: any `LAPIS_*` variable or switch and configuration keys.
+     * `LAPIS_GRID…` and `LAPIS_ITEM_…` are names inside the teacher's spreadsheet.
      */
-    protected const TECHNICAL_MARKERS = '/\bLAPIS_[A-Z0-9_]*_(?:ENABLED|DATE|FROM)\b|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b/u';
+    protected const TECHNICAL_MARKERS = '/\bLAPIS_(?!(?:GRID|ITEM)(?![A-Z0-9]))[A-Z0-9_]+|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b/u';
 
     /**
      * A pull request or a decision number. `D1` and `13.5` are not here: they
      * can be a domain code or a real number. `#1` neither: it takes two digits.
      */
-    protected const REFERENCE = '(?<![\w-])(?:#\d{2,}|DT?-\d+|DEC-RESP-[\w-]*\w)(?![\w-])';
+    protected const REFERENCE = '(?<![\w-])(?:#\d{2,}|D[RT]?-\d+|DEC-RESP-[\w-]*\w)(?![\w-])';
+
+    /** The words that only introduce a reference: «ver #481», «seguimento da #404». */
+    protected const REFERENCE_LEAD = '(?:(?:ver|vide|(?:seguimento|continuação|decisão) (?:d[ao]|n[ao])) )?';
 
     /**
      * A backticked `snake_case` or `dotted.name`: a column, a key, a file in the
@@ -257,9 +260,9 @@ class ChangelogParser
     /**
      * Cuts the internal fragments out of a bullet: identifiers that stand apart
      * (alone in brackets, or closing a clause after a comma — in the middle of a
-     * sentence they stay, or the sentence would break), the clauses of a
-     * parenthesis (split at `;`) that carry a reference, and a trailing
-     * «; seguimento da #404» outside one.
+     * sentence they stay, or the sentence would break), the references inside a
+     * parenthesis (the rest of it stays), and a trailing «; seguimento da #404»
+     * outside one.
      */
     protected function withoutReferences(string $item): string
     {
@@ -267,27 +270,57 @@ class ChangelogParser
         $item = (string) preg_replace('/, '.self::IDENTIFIER.'(?=[.;:)]|$)/u', '', $item);
 
         $item = (string) preg_replace_callback(
-            '/ ?\(([^()]*)\)/u',
+            '/ ?\\(([^()]*)\\)/u',
             function (array $match): string {
-                $clauses = explode(';', $match[1]);
-                $kept = array_filter(
-                    $clauses,
-                    fn (string $clause): bool => preg_match('/'.self::REFERENCE.'/u', $clause) !== 1,
-                );
+                $content = $this->parenthesisWithoutReferences($match[1]);
 
-                if (count($kept) === count($clauses)) {
+                if ($content === $match[1]) {
                     return $match[0];
                 }
 
-                return $kept === [] ? '' : ' ('.trim(implode(';', $kept)).')';
+                return $content === '' ? '' : ' ('.$content.')';
             },
             $item,
         );
 
         return (string) preg_replace(
-            '/[;,]? (?:(?:seguimento|continuação) d[ao] )?'.self::REFERENCE.'(?=[.;,]|$)/u',
+            '/[;,]? '.self::REFERENCE_LEAD.self::REFERENCE.'(?=[.;,]|$)/u',
             '',
             $item,
         );
+    }
+
+    /**
+     * What a parenthesis says once its references are out. A part that was only
+     * a reference («ver #481», «DEC-RESP-…-C e -D») goes whole, and so does a
+     * lone batch code such as `B2`. Untouched text comes back as it was.
+     */
+    protected function parenthesisWithoutReferences(string $content): string
+    {
+        $onlyReference = '/^\s*'.self::REFERENCE_LEAD.self::REFERENCE.'(?:(?: e | ?\/ ?)(?:'.self::REFERENCE.'|-[A-Z]))*\s*$/u';
+
+        $clauses = [];
+
+        foreach (explode(';', $content) as $clause) {
+            $parts = [];
+
+            foreach (explode(',', $clause) as $part) {
+                if (preg_match($onlyReference, $part) !== 1) {
+                    $parts[] = (string) preg_replace('/ ?'.self::REFERENCE_LEAD.self::REFERENCE.'/u', '', $part);
+                }
+            }
+
+            if ($parts !== []) {
+                $clauses[] = implode(',', $parts);
+            }
+        }
+
+        $kept = implode(';', $clauses);
+
+        if (preg_match('/^\s*B\d+\s*$/u', $kept) === 1) {
+            return '';
+        }
+
+        return $kept === $content ? $content : trim($kept, ' ,');
     }
 }

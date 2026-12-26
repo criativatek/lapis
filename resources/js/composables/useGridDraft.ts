@@ -356,6 +356,11 @@ export function useGridDraft(
         }
     }
 
+    /** O professor voltou a mexer na célula: a próxima escrita data-a de agora. */
+    function renewCell(key: string): void {
+        delete knownCells[key];
+    }
+
     function clearDraft(): void {
         if (writeTimer !== null) {
             clearTimeout(writeTimer);
@@ -374,6 +379,7 @@ export function useGridDraft(
         isCompatible,
         reconcileSaved,
         clearDraft,
+        renewCell,
         /** Valores deste utilizador apagados por terem expirado. */
         expiredCount: () => expiredCount,
     };
