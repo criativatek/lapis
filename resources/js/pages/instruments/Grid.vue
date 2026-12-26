@@ -3815,7 +3815,7 @@ function revertCancellation(): void {
                                      is never read as an absence. -->
                                 <span
                                     v-else-if="!isReadOnly && !isRowLocked(student) && isUnresolved(student)"
-                                    class="rounded border border-amber-300 px-1.5 py-0.5 text-[10px] text-amber-800"
+                                    class="rounded border border-amber-300 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-700 dark:text-amber-300"
                                     :title="onlyBonusMissing(student) ? 'As questões obrigatórias estão decididas; só falta o bónus.' : 'Ainda sem classificação nem estado — não é zero nem falta.'"
                                 >{{ onlyBonusMissing(student) ? 'Falta o bónus' : 'Por avaliar' }}</span>
 
@@ -3982,7 +3982,7 @@ function revertCancellation(): void {
                                         // Wider and dashed only while undecided: the word has to
                                         // fit, and a cell nobody has ruled on should not look settled.
                                         isPendingCell(student, item) && !isReadOnly
-                                            ? 'w-24 border-dashed border-amber-400 text-amber-800'
+                                            ? 'w-24 border-dashed border-amber-400 text-amber-800 dark:text-amber-300'
                                             : 'w-14 border-input text-muted-foreground',
                                         isReadOnly ? 'cursor-default border-transparent' : 'cursor-pointer',
                                     ]"

@@ -2144,3 +2144,14 @@ describe('consolidar — todos os momentos e a confirmação certa', () => {
         wrapper.unmount();
     });
 });
+
+describe('evaluation-sheets/Show — contraste dos cabeçalhos de domínio', () => {
+    it('usa a cor do domínio com opacidade menor no tema escuro (axe color-contrast)', () => {
+        const header = mount(Show, { props: baseProps() })
+            .findAll('th')
+            .find((candidate) => candidate.text() === 'Oralidade' && candidate.attributes('colspan') !== undefined)!;
+
+        expect(header.attributes('style')).toContain('--domain-color: #DCEAFB');
+        expect(header.classes()).toEqual(expect.arrayContaining(['bg-(--domain-color)/40', 'dark:bg-(--domain-color)/25']));
+    });
+});
