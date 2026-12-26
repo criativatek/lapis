@@ -294,6 +294,7 @@ type AvailableDraft = NonNullable<ReturnType<typeof gridDraft.readDraft>>;
 const recoverableDraft = ref<AvailableDraft | null>(null);
 const incompatibleDraftExists = ref(false);
 const draftStructureChanged = ref(false);
+const expiredDraftCount = ref(0);
 const isOnline = ref(navigator.onLine);
 const otherEditingTabs = reactive(new Set<string>());
 
@@ -336,7 +337,7 @@ function draftKeyBelongsToCurrentGrid(key: string): boolean {
 /**
  * Cada célula do rascunho face ao que está agora na grelha:
  *  - `same`: já é o que se vê; não há nada a recuperar;
- *  - `safe`: o servidor continua como estava quando se escreveu (ou nunca teve registo): recupera-se;
+ *  - `safe`: o servidor continua como estava quando se escreveu: recupera-se;
  *  - `differs`: o gravado (ou o que se escreveu entretanto) é outro, ou o rascunho é do formato
  *    anterior e não diz sobre que valor foi escrito: só o professor decide.
  */
@@ -348,7 +349,8 @@ function compareDraftCell(key: string, draftCell: DraftCell): 'same' | 'safe' | 
         return 'same';
     }
 
-    const serverUnchanged = draftCell.base ? sameValue(draftCell.base, server) : !serverByKey.has(key);
+    // Sem base não se distingue uma célula que nunca teve nota de uma nota entretanto apagada.
+    const serverUnchanged = draftCell.base !== undefined && sameValue(draftCell.base, server);
 
     return !typed && serverUnchanged ? 'safe' : 'differs';
 }
@@ -371,16 +373,29 @@ const differingDraftCells = computed(() =>
             const typed = dirty.has(key) ? cells[key] : undefined;
             const shown = typed ?? serverValue(key);
 
+            // Se os valores se leem iguais, a diferença está no motivo: tem de se ver.
+            const describe = (value: CellSnapshot): string => {
+                const text = describeValue(value.state, value.points);
+
+                if (describeValue(draftCell.state, draftCell.points) !== describeValue(shown.state, shown.points)) {
+                    return text;
+                }
+
+                return `${text} (${value.reason ? `motivo: ${value.reason}` : 'sem motivo'})`;
+            };
+
             return {
                 key,
                 name: `${student?.name ?? 'Aluno'} (${item?.code ?? ''})`,
-                draft: describeValue(draftCell.state, draftCell.points),
-                shown: `${typed ? 'no ecrã' : 'gravado'}: ${describeValue(shown.state, shown.points)}`,
+                draft: describe(draftCell),
+                shown: `${typed ? 'no ecrã' : 'gravado'}: ${describe(shown)}`,
             };
         }),
 );
 
-const showDraftDifferences = ref(false);
+// Poucas diferenças veem-se logo; muitas ficam recolhidas até o professor as pedir.
+const draftDifferencesToggle = ref<boolean | null>(null);
+const showDraftDifferences = computed(() => draftDifferencesToggle.value ?? differingDraftCells.value.length <= 5);
 
 function applyDraftCell(key: string, draftCell: DraftCell): void {
     const [enrollmentId, itemId] = key.split(':').map(Number);
@@ -422,7 +437,7 @@ function recoverDraft(): void {
     const gone = Object.keys(recoverableDraft.value?.cells ?? {}).filter((key) => !draftKeyBelongsToCurrentGrid(key));
 
     forgetDraftCells([...resolved.map((entry) => entry.key), ...gone]);
-    showDraftDifferences.value = differingDraftCells.value.length > 0;
+    draftDifferencesToggle.value = true;
     writeCurrentDraft();
 }
 
@@ -438,6 +453,11 @@ function useDraftValue(key: string): void {
 
 function keepCurrentValue(key: string): void {
     forgetDraftCells([key]);
+    writeCurrentDraft();
+}
+
+function keepAllCurrentValues(): void {
+    forgetDraftCells(differingDraftCells.value.map((difference) => difference.key));
     writeCurrentDraft();
 }
 
@@ -458,15 +478,24 @@ const ignoredDraftCount = computed(
 );
 
 const recoverableDraftCount = computed(() => Object.keys(recoverableDraft.value?.cells ?? {}).length);
+// Cada célula tem a sua data: mostra-se a de quando foi escrita, não a da última gravação do rascunho.
 const recoverableDraftDate = computed(() => {
-    if (recoverableDraft.value === null) {
+    const times = Object.values(recoverableDraft.value?.cells ?? {})
+        .map((entry) => Date.parse(entry.savedAt ?? recoverableDraft.value!.savedAt))
+        .filter((time) => !Number.isNaN(time));
+
+    if (times.length === 0) {
         return '';
     }
 
-    return new Intl.DateTimeFormat('pt-PT', {
+    const format = new Intl.DateTimeFormat('pt-PT', {
         dateStyle: 'short',
         timeStyle: 'short',
-    }).format(new Date(recoverableDraft.value.savedAt));
+    });
+    const oldest = format.format(new Date(Math.min(...times)));
+    const newest = format.format(new Date(Math.max(...times)));
+
+    return oldest === newest ? newest : `${oldest} a ${newest}`;
 });
 
 type EditingChannelMessage = { type: 'editing' | 'closing'; tabId: string };
@@ -580,6 +609,8 @@ onMounted(() => {
     }
 
     const draft = gridDraft.readDraft();
+
+    expiredDraftCount.value = gridDraft.expiredCount();
 
     if (draft !== null && Object.keys(draft.cells).length > 0) {
         if (gridDraft.isCompatible()) {
@@ -3712,15 +3743,20 @@ function revertCancellation(): void {
                     {{ recoverableDraftCount === 1 ? 'célula' : 'células' }}, de {{ recoverableDraftDate }}.
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <Button v-if="safeDraftCount > 0" type="button" size="sm" @click="recoverDraft">Recuperar alterações</Button>
+                    <Button v-if="safeDraftCount > 0" type="button" size="sm" @click="recoverDraft">
+                        Recuperar {{ safeDraftCount }} {{ safeDraftCount === 1 ? 'alteração' : 'alterações' }}
+                    </Button>
                     <Button type="button" variant="outline" size="sm" @click="discardDraft">Ignorar rascunho</Button>
                 </div>
                 <div v-if="differingDraftCells.length > 0" class="basis-full" data-testid="draft-differences">
                     <p>
                         <strong>Rascunho com {{ differingDraftCells.length }} {{ differingDraftCells.length === 1 ? 'valor diferente' : 'valores diferentes' }} do que está {{ differingDraftCells.every((entry) => entry.shown.startsWith('gravado')) ? 'gravado' : 'na grelha' }}.</strong>
                         {{ differingDraftCells.length === 1 ? 'Não é substituído' : 'Não são substituídos' }} sem escolha.
-                        <Button type="button" variant="link" size="sm" :aria-expanded="showDraftDifferences" @click="showDraftDifferences = !showDraftDifferences">
+                        <Button type="button" variant="link" size="sm" :aria-expanded="showDraftDifferences" @click="draftDifferencesToggle = !showDraftDifferences">
                             {{ showDraftDifferences ? 'Ocultar' : 'Ver' }}
+                        </Button>
+                        <Button v-if="differingDraftCells.length > 1" type="button" variant="outline" size="sm" @click="keepAllCurrentValues">
+                            Manter todos os atuais
                         </Button>
                     </p>
                     <ul v-if="showDraftDifferences" class="mt-1 max-h-64 space-y-2 overflow-y-auto">
@@ -3731,6 +3767,19 @@ function revertCancellation(): void {
                         </li>
                     </ul>
                 </div>
+            </div>
+
+            <div
+                v-if="expiredDraftCount > 0"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-md border border-slate-300 bg-slate-50 px-4 py-2 text-sm text-slate-700"
+                role="status"
+                data-testid="draft-expired"
+            >
+                <p>
+                    {{ expiredDraftCount === 1 ? 'Foi apagada 1 alteração não guardada' : `Foram apagadas ${expiredDraftCount} alterações não guardadas` }}
+                    há mais de 30 dias neste browser. O que está gravado não mudou.
+                </p>
+                <Button type="button" variant="ghost" size="sm" @click="expiredDraftCount = 0">Fechar</Button>
             </div>
 
             <div

@@ -190,6 +190,7 @@ describe('Grid local protection integration', () => {
         // Um dia depois do `savedAt` dos rascunhos guardados pelos testes: dentro da validade.
         vi.setSystemTime(new Date('2026-08-25T10:30:00.000Z'));
         localStorage.clear();
+        inertia.post.mockClear();
         inertia.page.props.auth.user.id = 17;
         inertia.page.props.auth.organization.ulid = 'organization-a';
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -232,7 +233,7 @@ describe('Grid local protection integration', () => {
         expect(wrapper.text()).toContain('Encontrámos alterações não guardadas desta grelha');
         expect(wrapper.text()).toContain('1 célula');
 
-        await button(wrapper, 'Recuperar alterações')!.trigger('click');
+        await button(wrapper, 'Recuperar 1 alteração')!.trigger('click');
 
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('14');
         expect(wrapper.text()).toContain('Alterações por guardar.');
@@ -273,7 +274,7 @@ describe('Grid local protection integration', () => {
         expect(wrapper.find('[role="status"].bg-amber-50').exists()).toBe(true);
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('');
 
-        await button(wrapper, 'Recuperar alterações')!.trigger('click');
+        await button(wrapper, 'Recuperar 1 alteração')!.trigger('click');
 
         expect((wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value).toBe('18');
         expect(wrapper.text()).toContain('Alterações por guardar.');
@@ -306,6 +307,19 @@ describe('Grid local protection integration', () => {
             return wrapper;
         }
 
+        function mountStudents(ids: number[], points: number): VueWrapper {
+            const initial = props();
+            const [student] = initial.students;
+            const [score] = initial.scores;
+            initial.students = ids.map((id, index) => ({ ...student, enrollment_id: id, name: `Aluno ${index + 1}`, class_number: index + 1 }));
+            initial.scores = ids.map((id) => ({ ...score, enrollment_id: id, result_state: 'assessed', points_earned: points as never }));
+            const wrapper = mount(Grid, { props: initial });
+            wrappers.push(wrapper);
+
+            return wrapper;
+        }
+
+        const mountTwoStudents = (points: number) => mountStudents([11, 12], points);
         const typed = (wrapper: VueWrapper) => (wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value;
         const storedCell = () => JSON.parse(localStorage.getItem(draftKey())!).cells['11:31'];
 
@@ -324,7 +338,7 @@ describe('Grid local protection integration', () => {
             await nextTick();
 
             expect(wrapper.find('[data-testid="draft-differences"]').exists()).toBe(false);
-            await button(wrapper, 'Recuperar alterações')!.trigger('click');
+            await button(wrapper, 'Recuperar 1 alteração')!.trigger('click');
 
             expect(typed(wrapper)).toBe('14');
             expect(wrapper.text()).toContain('1 alteração');
@@ -343,10 +357,9 @@ describe('Grid local protection integration', () => {
             expect(wrapper.text()).toContain('1 valor diferente do que está gravado');
             expect(wrapper.text()).not.toContain('Alterações por guardar');
 
-            await button(wrapper, 'Ver')!.trigger('click');
             expect(wrapper.text()).toContain('rascunho 14; gravado: 16.');
 
-            // Escrever noutro sítio ou recarregar não apaga o que falta decidir.
+            // Só por abrir a grelha, o que falta decidir continua guardado.
             expect(storedCell().points).toBe(14);
         });
 
@@ -354,7 +367,6 @@ describe('Grid local protection integration', () => {
             storeDraft({ base: value(10) });
             const wrapper = mountWithServer(16);
             await nextTick();
-            await button(wrapper, 'Ver')!.trigger('click');
             await button(wrapper, 'Usar o do rascunho')!.trigger('click');
             vi.advanceTimersByTime(400);
 
@@ -368,7 +380,6 @@ describe('Grid local protection integration', () => {
             storeDraft({ base: value(10) });
             const wrapper = mountWithServer(16);
             await nextTick();
-            await button(wrapper, 'Ver')!.trigger('click');
             await button(wrapper, 'Manter o atual')!.trigger('click');
 
             expect(typed(wrapper)).toBe('16');
@@ -387,12 +398,138 @@ describe('Grid local protection integration', () => {
 
         it('removes an expired draft instead of offering it', async () => {
             storeDraft({ base: value(10) });
-            vi.setSystemTime(new Date('2026-09-08T10:30:00.001Z'));
+            vi.setSystemTime(new Date('2026-09-23T10:30:00.001Z'));
             const wrapper = mountWithServer(10);
             await nextTick();
 
             expect(wrapper.text()).not.toContain('Encontrámos alterações');
             expect(typed(wrapper)).toBe('10');
+            expect(localStorage.getItem(draftKey())).toBeNull();
+            expect(wrapper.get('[data-testid="draft-expired"]').text()).toContain('Foi apagada 1 alteração');
+        });
+
+        it('keeps the date of a pending value when something else is written', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountTwoStudents(16);
+            await nextTick();
+            vi.setSystemTime(new Date('2026-09-10T10:30:00.000Z'));
+
+            await wrapper.get('input[data-cell="1-0"]').setValue('12');
+            vi.advanceTimersByTime(400);
+
+            const cells = JSON.parse(localStorage.getItem(draftKey())!).cells;
+            expect(cells['11:31'].savedAt).toBe('2026-08-24T10:30:00.000Z');
+            expect(cells['12:31'].savedAt).toContain('2026-09-10');
+            expect(wrapper.text()).toContain('24/08');
+            expect(wrapper.text()).not.toContain('10/09');
+        });
+
+        it('keeps a pending decision in the draft when another cell is written', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountTwoStudents(16);
+            await nextTick();
+
+            await wrapper.get('input[data-cell="1-0"]').setValue('12');
+            vi.advanceTimersByTime(400);
+
+            const cells = JSON.parse(localStorage.getItem(draftKey())!).cells;
+            expect(cells['11:31']).toMatchObject({ points: 14, base: value(10) });
+            expect(cells['12:31']).toMatchObject({ points: 12 });
+        });
+
+        /** Responde ao pedido de gravação que está a caminho. */
+        async function answerSave(result: { versions?: object[]; stale?: object[] }): Promise<void> {
+            const options = inertia.post.mock.calls.at(-1)![2];
+            options.onSuccess({ flash: { scoreSaveResult: { versions: [], stale: [], ...result } } });
+            options.onFinish();
+            vi.advanceTimersByTime(400);
+            await nextTick();
+        }
+
+        /** Escrever e sair da célula, para a gravação automática a poder levar. */
+        async function savePoints(wrapper: VueWrapper, points: string): Promise<void> {
+            await editPoints(wrapper, points);
+            await wrapper.get('input[data-cell="0-0"]').trigger('blur');
+        }
+
+        const version = { enrollment_id: 11, instrument_item_id: 31, lock_version: 8 };
+
+        it('rebases on the value just saved what was typed while it was being saved', async () => {
+            const wrapper = mountWithServer(10);
+            await savePoints(wrapper, '13');
+            vi.advanceTimersByTime(3000);
+            expect(inertia.post).toHaveBeenCalledTimes(1);
+
+            await editPoints(wrapper, '15');
+            vi.advanceTimersByTime(400);
+            expect(storedCell().base).toEqual(value(10));
+
+            await answerSave({ versions: [version] });
+
+            expect(storedCell()).toMatchObject({ points: 15, base: value(13) });
+        });
+
+        it('drops the pending decision of a cell the teacher wrote and saved', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(16);
+            await nextTick();
+            await savePoints(wrapper, '18');
+            vi.advanceTimersByTime(3000);
+
+            await answerSave({ versions: [version] });
+
+            expect(wrapper.find('[data-testid="draft-differences"]').exists()).toBe(false);
+            expect(wrapper.text()).not.toContain('Encontrámos alterações');
+            expect(localStorage.getItem(draftKey())).toBeNull();
+        });
+
+        it('writes over the server value learnt from a conflict', async () => {
+            const wrapper = mountWithServer(10);
+            await savePoints(wrapper, '13');
+            vi.advanceTimersByTime(3000);
+
+            await answerSave({ stale: [{ ...version, result_state: 'assessed', points_earned: 19, state_reason: null }] });
+            await editPoints(wrapper, '15');
+            vi.advanceTimersByTime(400);
+
+            expect(storedCell()).toMatchObject({ points: 15, base: value(19) });
+        });
+
+        it('does not bring back a mark that may have been deleted elsewhere', async () => {
+            storeDraft({ base: null });
+            const wrapper = trackedMount();
+            await nextTick();
+
+            expect(button(wrapper, 'Recuperar')).toBeUndefined();
+            expect(typed(wrapper)).toBe('');
+            expect(wrapper.text()).toContain('rascunho 14; gravado: «Por avaliar».');
+        });
+
+        it('shows the reason when it is the only difference', async () => {
+            storeDraft({ cells: { '11:31': { state: 'absent', points: null, reason: 'atestado' } } });
+            const initial = props();
+            initial.scores[0] = { ...initial.scores[0], result_state: 'absent' };
+            const wrapper = mount(Grid, { props: initial });
+            wrappers.push(wrapper);
+            await nextTick();
+
+            expect(wrapper.text()).toContain('rascunho «Faltou» (motivo: atestado); gravado: «Faltou» (sem motivo).');
+        });
+
+        it.each([
+            [2, true],
+            [6, false],
+        ])('with %i differences, lists them by default: %s', async (count, open) => {
+            const ids = Array.from({ length: count }, (_, index) => 11 + index);
+            storeDraft({ cells: Object.fromEntries(ids.map((id) => [`${id}:31`, { state: 'assessed', points: 14, reason: null }])) });
+            const wrapper = mountStudents(ids, 16);
+            await nextTick();
+
+            expect(wrapper.find('[data-testid="draft-differences"] ul').exists()).toBe(open);
+
+            await button(wrapper, 'Manter todos os atuais')!.trigger('click');
+
+            expect(wrapper.text()).not.toContain('Encontrámos alterações');
             expect(localStorage.getItem(draftKey())).toBeNull();
         });
 
