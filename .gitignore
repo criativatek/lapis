@@ -115,3 +115,13 @@ service-account*.json
 *.odt
 *.csv
 !/tests/Fixtures/**
+
+# Testes no browser (docs/testes-e2e.md): resultados, sessões e base descartável.
+/test-results/
+/playwright-report/
+/blob-report/
+/tests/e2e/.auth/
+/database/e2e.sqlite
+/database/e2e.pristine.sqlite
+/database/e2e*.sqlite-journal
+/.env.e2e

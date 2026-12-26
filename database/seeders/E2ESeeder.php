@@ -1,0 +1,51 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Models\SchoolClass;
+use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
+
+/**
+ * Os dados dos testes no browser (docs/testes-e2e.md): o cenário fictício do
+ * DemoDataSeeder, com uma palavra-passe conhecida, e um segundo professor
+ * fictício com acesso à mesma turma.
+ *
+ * Só corre no ambiente `e2e` (ou nos testes PHP): define palavras-passe que
+ * estão escritas no repositório.
+ */
+class E2ESeeder extends Seeder
+{
+    public function run(): void
+    {
+        if (! app()->environment('e2e', 'testing')) {
+            throw new RuntimeException('O E2ESeeder só corre no ambiente de testes (e2e).');
+        }
+
+        /** @var array{password: string, teacher: string, colleague: string} $settings */
+        $settings = json_decode((string) file_get_contents(base_path('tests/e2e/support/settings.json')), true, flags: JSON_THROW_ON_ERROR);
+
+        config(['lapis.demo_teacher_email' => $settings['teacher']]);
+        $this->call(DemoDataSeeder::class);
+
+        $password = Hash::make($settings['password']);
+        $teacher = User::where('email', $settings['teacher'])->firstOrFail();
+        $teacher->forceFill(['password' => $password, 'email_verified_at' => now()])->save();
+
+        $colleague = User::factory()->create([
+            'name' => 'Professor Rui Colega',
+            'email' => $settings['colleague'],
+            'password' => $password,
+        ]);
+
+        $organization = $teacher->personalOrganization();
+        $organization->members()->attach($colleague, ['joined_at' => now()]);
+
+        app(CurrentOrganization::class)->runFor($organization, function () use ($colleague): void {
+            SchoolClass::query()->firstOrFail()->teachers()->attach($colleague, ['role' => 'co_teacher']);
+        });
+    }
+}
