@@ -318,16 +318,22 @@ function changeExamStatus(
                 const next = action === 'repor' ? 'annul-exam' : 'restore-exam';
                 focusSoon(`[data-test="${next}-${attempt.ulid}"]`);
             },
+            // Recusado: a página trouxe a tentativa como está agora, por isso o diálogo, aberto
+            // sobre a anterior, fecha e a razão fica junto da lista.
             onError: () => {
-                if (annullingExam.value === null) {
-                    void nextTick(() => examStatusRegion.value?.focus());
-                }
+                annullingExam.value = null;
+                focusSoon('[data-test="exam-status-error"]');
             },
         }),
     );
 }
 
-const examStatusRegion = ref<HTMLElement | null>(null);
+// Um diálogo novo não herda a recusa do anterior.
+watch(annullingExam, (opened) => {
+    if (opened !== null) {
+        examStatusForm.clearErrors();
+    }
+});
 
 const examStatusError = computed(
     () => Object.values(examStatusForm.errors as Record<string, string>)[0],
@@ -3551,7 +3557,7 @@ function printPage(): void {
                                 Cada tentativa fica registada; corrige-se ou
                                 anula-se, não se apaga.
                             </p>
-                            <div ref="examStatusRegion" tabindex="-1">
+                            <div tabindex="-1" data-test="exam-status-error">
                                 <InputError :message="examStatusError" />
                             </div>
                         </div>

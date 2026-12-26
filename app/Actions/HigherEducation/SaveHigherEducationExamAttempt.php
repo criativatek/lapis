@@ -29,10 +29,7 @@ class SaveHigherEducationExamAttempt
     {
         return DB::transaction(function () use ($class, $enrollment, $data, $recorder): HigherEducationExamAttempt {
             $regime = $this->lockRegime($class);
-            // Volta a verificar já dentro do bloqueio: a inscrição pode ter sido anulada entretanto.
-            if (Enrollment::query()->whereKey($enrollment->getKey())->lockForUpdate()->firstOrFail()->isAnnulled()) {
-                throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de registar um exame.')]);
-            }
+            $this->refuseAnnulledEnrollment((int) $enrollment->getKey());
             $attributes = $this->attributes($regime, $data);
 
             $attempt = HigherEducationExamAttempt::create([
@@ -65,6 +62,7 @@ class SaveHigherEducationExamAttempt
         DB::transaction(function () use ($class, $attempt, $data, $recorder): void {
             $regime = $this->lockRegime($class);
             $attempt->refresh();
+            $this->refuseAnnulledEnrollment($attempt->enrollment_id);
             if ($attempt->status === HigherEducationExamAttempt::STATUS_ANNULLED) {
                 throw ValidationException::withMessages(['conflicts.exam' => __('Esta tentativa foi anulada. Reponha-a antes de a corrigir.')]);
             }
@@ -126,6 +124,7 @@ class SaveHigherEducationExamAttempt
         DB::transaction(function () use ($class, $attempt, $revision, $recorder, $action, $status): void {
             $regime = $this->lockRegime($class);
             $attempt->refresh();
+            $this->refuseAnnulledEnrollment($attempt->enrollment_id);
             $annulled = $attempt->status === HigherEducationExamAttempt::STATUS_ANNULLED;
             if ($annulled === ($action === 'exam_annulled')) {
                 return;
@@ -149,6 +148,14 @@ class SaveHigherEducationExamAttempt
                 'reason' => $attempt->season,
             ]);
         });
+    }
+
+    /** Já dentro do bloqueio: a inscrição pode ter sido anulada depois de o pedido ter sido aceite. */
+    private function refuseAnnulledEnrollment(int $enrollmentId): void
+    {
+        if (Enrollment::query()->whereKey($enrollmentId)->lockForUpdate()->firstOrFail()->isAnnulled()) {
+            throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de mexer nos exames.')]);
+        }
     }
 
     private function lockRegime(SchoolClass $class): HigherEducationRegime

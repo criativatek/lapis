@@ -544,3 +544,58 @@ describe('repor pela caixa das anuladas com o painel da lista ainda sem pré-vis
         window.history.replaceState({}, '', '/');
     });
 });
+
+describe('anular uma tentativa que mudou noutra janela', () => {
+    it('fecha o diálogo na recusa e abre o seguinte sem o erro antigo', async () => {
+        window.history.replaceState({}, '', '/?separador=classificacoes');
+        const attempt = {
+            ulid: 'a1',
+            season: 'normal' as const,
+            taken_on: null,
+            score: '15.00',
+            status: 'recorded' as const,
+        };
+        const passthrough = defineComponent({
+            setup:
+                (_, { slots }) =>
+                () =>
+                    h('div', slots.default?.()),
+        });
+        const wrapper = mount(Unit, {
+            props: { ...base, exams: { e1: [attempt] } } as Props,
+            global: {
+                stubs: {
+                    Dialog: passthrough,
+                    DialogContent: passthrough,
+                    DialogDescription: passthrough,
+                    DialogFooter: passthrough,
+                    DialogHeader: passthrough,
+                    DialogTitle: passthrough,
+                },
+            },
+        });
+
+        await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
+        await wrapper.get('[data-test="confirm-annul-exam"]').trigger('click');
+        const form = [...forms]
+            .reverse()
+            .find((candidate) =>
+                candidate.post.mock.calls.some((args: unknown[]) =>
+                    String(args[0]).endsWith('a1/anular'),
+                ),
+            )!;
+        const options = form.post.mock.calls.at(-1)![1] as {
+            onError: () => void;
+        };
+        options.onError();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-test="confirm-annul-exam"]').exists()).toBe(
+            false,
+        );
+        form.clearErrors.mockClear();
+        await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
+        expect(form.clearErrors).toHaveBeenCalled();
+        window.history.replaceState({}, '', '/');
+    });
+});

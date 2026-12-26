@@ -33,6 +33,7 @@ use App\Services\HigherEducation\StudentList\EnrollmentAction;
 use App\Services\HigherEducation\StudentList\RowCategory;
 use App\Services\HigherEducation\StudentList\StudentListImport;
 use App\Services\HigherEducation\StudentList\StudentListNormalizer;
+use App\Services\HigherEducation\UnitIdentity;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
 use App\Support\Navigation\HigherEducationContext;
@@ -40,7 +41,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -420,21 +420,10 @@ class HigherEducationController extends Controller
      */
     private function refuseRepeatedUnit(AcademicYear $year, StoreUnitRequest $request): void
     {
-        // Códigos e nomes comparam-se sem distinguir maiúsculas nem acentos: a collation da base de
-        // dados (utf8mb4_unicode_ci) também não distingue, e «uf01» ou «ÚF01» reaproveitariam a
-        // disciplina «UF01» até à restrição (erro 500).
-        $folded = fn (?string $value): string => Str::lower(Str::ascii(trim((string) $value)));
-        $code = filled($request->validated('code')) ? $folded($request->validated('code')) : null;
-        $name = $folded($request->validated('name'));
+        $code = $request->validated('code');
 
-        $repeated = SchoolClass::query()
-            ->where('academic_year_id', $year->id)
-            ->where('label', $request->validated('label'))
-            ->with('subject')
-            ->get()
-            ->contains(fn (SchoolClass $unit): bool => filled($code)
-                ? $folded($unit->subject?->code) === $code
-                : $folded($unit->subject?->name) === $name);
+        $repeated = SchoolClass::query()->where('academic_year_id', $year->id)->with('subject')->get()
+            ->contains(fn (SchoolClass $unit): bool => UnitIdentity::repeats($unit, $code, (string) $request->validated('name'), (string) $request->validated('label')));
 
         if ($repeated) {
             throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);

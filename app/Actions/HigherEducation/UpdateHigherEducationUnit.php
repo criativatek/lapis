@@ -8,7 +8,10 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\HigherEducation\UnitIdentity;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -29,23 +32,27 @@ class UpdateHigherEducationUnit
             $class = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->firstOrFail();
 
             $subject = Subject::query()->whereKey($class->subject_id)->lockForUpdate()->firstOrFail();
-            $code = $code === null || trim($code) === '' ? (string) $subject->code : trim($code);
+            $code = $code === null || Str::trim($code) === '' ? (string) $subject->code : Str::trim($code);
             $previous = ['name' => $subject->name, 'code' => $subject->code, 'label' => $class->label];
-            $new = ['name' => trim($name), 'code' => $code, 'label' => trim($label)];
+            $new = ['name' => Str::trim($name), 'code' => $code, 'label' => Str::trim($label)];
             if ($previous === $new) {
                 return;
             }
-            // O pedido chega aparado (TrimStrings): compara-se aparado, também o que está guardado.
-            $trimmed = fn (array $data): array => array_map(fn (mixed $value): string => trim((string) $value), $data);
+            // O pedido chega aparado (TrimStrings, `Str::trim`): o guardado apara-se pela mesma regra.
+            $trimmed = fn (array $data): array => array_map(fn (mixed $value): string => Str::trim((string) $value), $data);
             if ($trimmed($previous) !== $trimmed($seen)) {
                 throw ValidationException::withMessages(['name' => __('A unidade curricular foi alterada noutra janela. Feche e volte a abrir a correção.')]);
             }
 
             $subjectChanges = $previous['name'] !== $new['name'] || $previous['code'] !== $new['code'];
             if ($subjectChanges) {
+                // Renomear a disciplina é geri-la: a edição / turma continua livre para quem escreve na unidade.
+                if (Gate::forUser($teacher)->denies('update', $subject)) {
+                    throw ValidationException::withMessages(['name' => __('Só o responsável da organização pode mudar o nome ou o código: pode mudar a edição / turma.')]);
+                }
                 $this->refuseSharedSubject($subject, $teacher);
                 $taken = Subject::query()->whereKeyNot($subject->getKey())->get(['name', 'code'])
-                    ->first(fn (Subject $other): bool => mb_strtolower((string) $other->code) === mb_strtolower($new['code']));
+                    ->first(fn (Subject $other): bool => UnitIdentity::fold($other->code) === UnitIdentity::fold($new['code']));
                 if ($taken !== null) {
                     throw ValidationException::withMessages(['code' => __('O código :code já é usado por «:name».', ['code' => $new['code'], 'name' => $taken->name])]);
                 }
@@ -53,8 +60,9 @@ class UpdateHigherEducationUnit
 
             $repeated = SchoolClass::query()->whereKeyNot($class->getKey())
                 ->where('academic_year_id', $class->academic_year_id)->with('subject')->get()
-                ->contains(fn (SchoolClass $other): bool => mb_strtolower(trim((string) $other->label)) === mb_strtolower($new['label'])
-                    && ($other->subject_id === $subject->getKey() || mb_strtolower(trim((string) $other->subject?->name)) === mb_strtolower($new['name'])));
+                ->contains(fn (SchoolClass $other): bool => $other->subject_id === $subject->getKey()
+                    ? UnitIdentity::fold($other->label) === UnitIdentity::fold($new['label'])
+                    : UnitIdentity::repeats($other, $new['code'], $new['name'], $new['label']));
             if ($repeated) {
                 throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);
             }

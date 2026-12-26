@@ -54,7 +54,8 @@ class BuildHigherEducationPlan
         $components = $this->components($canonical['higher_education_components'] ?? [], $destination, $regimesByUlid);
         $componentsByUlid = collect($components)->keyBy('ulid');
 
-        $attempts = $this->attempts($canonical['higher_education_exam_attempts'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid);
+        $attempts = $this->attempts($canonical['higher_education_exam_attempts'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid,
+            $this->changedAttemptUlids($canonical));
         /** @var Collection<int|string, array<string, mixed>> $attemptsByUlid */
         $attemptsByUlid = collect($attempts)->filter(fn (array $row): bool => isset($row['ulid']))->keyBy('ulid');
 
@@ -343,9 +344,10 @@ class BuildHigherEducationPlan
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<int|string, array<string, mixed>>  $classesByUlid
      * @param  Collection<int|string, array<string, mixed>>  $enrollmentsByUlid
+     * @param  array<string, true>  $changedInFile
      * @return list<array<string, mixed>>
      */
-    private function attempts(array $rowsIn, Organization $destination, User $actor, Collection $classesByUlid, Collection $enrollmentsByUlid): array
+    private function attempts(array $rowsIn, Organization $destination, User $actor, Collection $classesByUlid, Collection $enrollmentsByUlid, array $changedInFile): array
     {
         if ($rowsIn === []) {
             return [];
@@ -359,20 +361,13 @@ class BuildHigherEducationPlan
         // and score is there and was not already matched. One for one: two identical attempts in the
         // file need two in the account.
         $enrollmentIds = $enrollmentsByUlid->pluck('existing_id')->filter();
-        /** @var array<string, list<HigherEducationExamAttempt>> $pool */
-        $pool = [];
+        $candidates = $enrollmentIds->isEmpty()
+            ? collect()
+            : HigherEducationExamAttempt::query()->where('organization_id', $destination->getKey())->whereIn('enrollment_id', $enrollmentIds)
+                ->whereNotIn('id', $lookups['existing']->pluck('id')->all())->orderBy('id')->get();
+        [$same, $diverged] = $this->pairAttempts($rowsIn, $candidates, $lookups['existing'], $enrollmentsByUlid, $changedInFile);
 
-        if ($enrollmentIds->isNotEmpty()) {
-            $matchedByUlid = $lookups['existing']->pluck('id')->all();
-
-            foreach (HigherEducationExamAttempt::query()->where('organization_id', $destination->getKey())->whereIn('enrollment_id', $enrollmentIds)->orderBy('id')->get() as $candidate) {
-                if (! in_array($candidate->getKey(), $matchedByUlid, true)) {
-                    $pool[$this->attemptKey($candidate->enrollment_id, $candidate->season, $candidate->taken_on?->toDateString(), $candidate->status, $candidate->score)][] = $candidate;
-                }
-            }
-        }
-
-        return array_values(collect($rowsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $lookups, $actor, &$pool): array {
+        return array_values(collect($rowsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $lookups, $actor, $same, $diverged): array {
             $class = $classesByUlid->get($row['class_ulid']);
             $enrollment = $enrollmentsByUlid->get($row['enrollment_ulid']);
 
@@ -395,14 +390,12 @@ class BuildHigherEducationPlan
                 return ['ulid' => $row['ulid'], 'classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $match->getKey()];
             }
 
-            $key = isset($enrollment['existing_id'])
-                ? $this->attemptKey((int) $enrollment['existing_id'], $row['season'], $row['taken_on'], $row['status'], $row['score'])
-                : null;
+            if (isset($same[$row['ulid']])) {
+                return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $same[$row['ulid']]];
+            }
 
-            if ($key !== null && ($pool[$key] ?? []) !== []) {
-                $same = array_shift($pool[$key]);
-
-                return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $same->getKey()];
+            if (isset($diverged[$row['ulid']])) {
+                return ['ulid' => $row['ulid'], 'classification' => 'conflict', 'reason' => $this->conflictReason(), 'existing_id' => $diverged[$row['ulid']]];
             }
 
             return [
@@ -521,9 +514,90 @@ class BuildHigherEducationPlan
         return implode('|', [$enrollmentId, $subject, $componentId ?? '', $attemptId ?? '', $action, ...$normalised, $operation ?? '', $moment, md5((string) $justification), md5((string) $reason)]);
     }
 
-    private function attemptKey(int $enrollmentId, string $season, ?string $takenOn, string $status, int|float|string|null $score): string
+    /**
+     * O mesmo ficheiro restaurado duas vezes: o primeiro restauro pode ter dado ulids novos às
+     * tentativas. Primeiro emparelham-se as iguais (inscrição, época, data, estado e nota), uma a
+     * uma. Depois, quem sobra reconhece-se pela inscrição, época e data quando a tentativa da conta
+     * ou a do ficheiro foi corrigida ou anulada: é a mesma, com outros dados, e nada se acrescenta
+     * (senão uma anulada voltava a contar).
+     *
+     * @param  array<int, array<string, mixed>>  $rowsIn
+     * @param  Collection<int, HigherEducationExamAttempt>  $candidates
+     * @param  Collection<array-key, mixed>  $matchedByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $enrollmentsByUlid
+     * @param  array<string, true>  $changedInFile
+     * @return array{0: array<string, int>, 1: array<string, int>} iguais e divergentes, por ulid do ficheiro
+     */
+    private function pairAttempts(array $rowsIn, Collection $candidates, Collection $matchedByUlid, Collection $enrollmentsByUlid, array $changedInFile): array
     {
-        return implode('|', [$enrollmentId, $season, $takenOn ?? '', $status, $score === null ? '' : bcadd(DecimalString::from($score), '0', 2)]);
+        $changedHere = $candidates->isEmpty() ? [] : HigherEducationScoreEvent::query()
+            ->whereIn('exam_attempt_id', $candidates->modelKeys())
+            ->whereIn('action', ['exam_corrected', 'exam_annulled', 'exam_restored'])
+            ->pluck('exam_attempt_id')->flip()->all();
+        $same = [];
+        $diverged = [];
+        $taken = [];
+
+        foreach ([true, false] as $exact) {
+            foreach ($rowsIn as $row) {
+                $enrollmentId = $enrollmentsByUlid->get($row['enrollment_ulid'])['existing_id'] ?? null;
+
+                if ($enrollmentId === null || $matchedByUlid->has($row['ulid']) || isset($same[$row['ulid']])) {
+                    continue;
+                }
+
+                $found = $candidates->first(function (HigherEducationExamAttempt $candidate) use ($row, $enrollmentId, $exact, $changedHere, $changedInFile, $taken): bool {
+                    if (isset($taken[$candidate->id]) || $candidate->enrollment_id !== (int) $enrollmentId
+                        || $candidate->season !== $row['season'] || $candidate->taken_on?->toDateString() !== $row['taken_on']) {
+                        return false;
+                    }
+
+                    return $exact
+                        ? $candidate->status === $row['status'] && $this->same($candidate->score, $row['score'])
+                        : $candidate->status === HigherEducationExamAttempt::STATUS_ANNULLED || isset($changedHere[$candidate->id])
+                            || isset($changedInFile[$row['ulid']]);
+                });
+
+                if ($found === null) {
+                    continue;
+                }
+
+                $taken[$found->id] = true;
+
+                if ($exact) {
+                    $same[$row['ulid']] = $found->id;
+                } else {
+                    $diverged[$row['ulid']] = $found->id;
+                }
+            }
+        }
+
+        return [$same, $diverged];
+    }
+
+    /**
+     * As tentativas do ficheiro que foram corrigidas ou anuladas na origem.
+     *
+     * @param  array<string, mixed>  $canonical
+     * @return array<string, true>
+     */
+    private function changedAttemptUlids(array $canonical): array
+    {
+        $changed = [];
+
+        foreach ($canonical['higher_education_exam_attempts'] ?? [] as $row) {
+            if ($row['status'] === HigherEducationExamAttempt::STATUS_ANNULLED) {
+                $changed[(string) $row['ulid']] = true;
+            }
+        }
+
+        foreach ($canonical['higher_education_score_events'] ?? [] as $event) {
+            if (in_array($event['action'], ['exam_corrected', 'exam_annulled', 'exam_restored'], true)) {
+                $changed[(string) $event['exam_attempt_ulid']] = true;
+            }
+        }
+
+        return $changed;
     }
 
     /** Equal decimals (two places), or both empty — empty is not zero. */
