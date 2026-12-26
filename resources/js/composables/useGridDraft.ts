@@ -10,6 +10,11 @@ export type DraftCell = CellSnapshot & {
      * do formato anterior — que, por isso, nunca se aplicam por cima de um valor gravado.
      */
     base?: CellSnapshot;
+    /**
+     * Quando este valor foi escrito. Fica com a célula enquanto o valor for o mesmo, para que
+     * gravar o rascunho outra vez não lhe renove a data nem a validade.
+     */
+    savedAt?: string;
 };
 
 export type GridDraftScope = {
@@ -38,24 +43,46 @@ const WRITE_DELAY_MS = 400;
 const KEY_PREFIX = 'lapis:grid-draft';
 
 /**
- * Validade de um rascunho local. Catorze dias cobrem uma interrupção de duas semanas (a maior
- * pausa habitual a meio de um período) sem deixar notas de alunos indefinidamente num browser que
- * pode ser partilhado; ao fim desse tempo, a grelha gravada já é a referência.
+ * Validade de cada valor de um rascunho local. Trinta dias cobrem as férias mais longas a meio do
+ * ano letivo sem deixar notas de alunos indefinidamente num browser que pode ser partilhado.
  */
-export const DRAFT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+export const DRAFT_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Sem data legível não se sabe a idade: conta como expirado. */
-function isExpired(savedAt: string): boolean {
-    const savedTime = Date.parse(savedAt);
+function isExpired(savedAt: unknown): boolean {
+    const savedTime = typeof savedAt === 'string' ? Date.parse(savedAt) : NaN;
 
     return Number.isNaN(savedTime) || Date.now() - savedTime > DRAFT_TTL_MS;
 }
 
 /**
- * Apaga os rascunhos expirados de todas as grelhas deste browser — incluindo os de grelhas que
- * nunca mais se abrem. Só toca em chaves próprias com uma data comprovadamente antiga.
+ * Tira de um rascunho os valores expirados (cada célula pela sua data; no formato anterior, pela
+ * do rascunho). Devolve quantos tirou.
  */
-function removeExpiredDrafts(): void {
+function pruneExpiredCells(draft: {
+    cells: Record<string, DraftCell>;
+    savedAt?: unknown;
+}): number {
+    let removed = 0;
+
+    for (const [key, cell] of Object.entries(draft.cells)) {
+        if (isExpired(cell?.savedAt ?? draft.savedAt)) {
+            delete draft.cells[key];
+            removed++;
+        }
+    }
+
+    return removed;
+}
+
+/**
+ * Apaga os valores expirados de todas as grelhas deste browser — incluindo os de grelhas que
+ * nunca mais se abrem. Só toca em chaves próprias com uma data legível. Devolve quantos valores
+ * apagou dos rascunhos deste utilizador (os de outras pessoas não lhe são anunciados).
+ */
+function removeExpiredDrafts(userId: number): number {
+    let ownRemoved = 0;
+
     try {
         const keys = Array.from({ length: localStorage.length }, (_, index) =>
             localStorage.key(index),
@@ -67,12 +94,27 @@ function removeExpiredDrafts(): void {
             }
 
             try {
-                const savedAt: unknown = JSON.parse(
-                    localStorage.getItem(key) ?? 'null',
-                )?.savedAt;
+                const draft = JSON.parse(localStorage.getItem(key) ?? 'null');
 
-                if (typeof savedAt === 'string' && isExpired(savedAt)) {
+                if (Number.isNaN(Date.parse(draft?.savedAt)) || !draft.cells) {
+                    continue;
+                }
+
+                const removed = pruneExpiredCells(draft);
+
+                if (removed === 0) {
+                    continue;
+                }
+
+                if (Object.keys(draft.cells).length === 0) {
                     localStorage.removeItem(key);
+                } else {
+                    localStorage.setItem(key, JSON.stringify(draft));
+                }
+
+                // lapis:grid-draft:{organização}:{utilizador}:{instrumento}
+                if (key.split(':')[3] === String(userId)) {
+                    ownRemoved += removed;
                 }
             } catch {
                 // Um rascunho ilegível é tratado quando a própria grelha o ler.
@@ -81,6 +123,8 @@ function removeExpiredDrafts(): void {
     } catch {
         // Browser storage is optional and may be unavailable or blocked.
     }
+
+    return ownRemoved;
 }
 
 export function computeStructuralFingerprint(items: StructuralItem[]): string {
@@ -118,7 +162,9 @@ export function useGridDraft(
     let pendingFingerprint = currentFingerprint;
     let writeTimer: ReturnType<typeof setTimeout> | null = null;
 
-    removeExpiredDrafts();
+    let expiredCount = removeExpiredDrafts(scope.userId);
+    // O último valor conhecido de cada célula, para lhe conservar a data.
+    let knownCells: Record<string, DraftCell> = {};
 
     function removeStoredDraft(): void {
         try {
@@ -178,6 +224,18 @@ export function useGridDraft(
         }
     }
 
+    /** A data de antes se o valor não mudou; senão, agora. */
+    function writtenAt(key: string, cell: DraftCell): string {
+        const known = knownCells[key];
+
+        return known?.savedAt &&
+            known.state === cell.state &&
+            known.points === cell.points &&
+            known.reason === cell.reason
+            ? known.savedAt
+            : new Date().toISOString();
+    }
+
     /**
      * `fingerprint`: a estrutura sobre a qual as células foram escritas, quando não é a atual (um
      * rascunho antigo ainda por decidir mantém o aviso de estrutura alterada).
@@ -194,6 +252,7 @@ export function useGridDraft(
                     state: cell.state,
                     points: cell.points,
                     reason: cell.reason,
+                    savedAt: cell.savedAt ?? writtenAt(key, cell),
                     ...(cell.base
                         ? {
                               base: {
@@ -206,6 +265,8 @@ export function useGridDraft(
                 },
             ]),
         );
+
+        knownCells = { ...pendingCells };
 
         if (writeTimer !== null) {
             clearTimeout(writeTimer);
@@ -236,11 +297,25 @@ export function useGridDraft(
 
             const parsedDraft: unknown = JSON.parse(storedDraft);
 
-            if (!isGridDraft(parsedDraft) || isExpired(parsedDraft.savedAt)) {
+            if (!isGridDraft(parsedDraft)) {
                 removeStoredDraft();
 
                 return null;
             }
+
+            expiredCount += pruneExpiredCells(parsedDraft);
+
+            if (Object.keys(parsedDraft.cells).length === 0) {
+                removeStoredDraft();
+
+                return null;
+            }
+
+            for (const cell of Object.values(parsedDraft.cells)) {
+                cell.savedAt ??= parsedDraft.savedAt;
+            }
+
+            knownCells = { ...parsedDraft.cells, ...pendingCells };
 
             return parsedDraft;
         } catch {
@@ -265,6 +340,7 @@ export function useGridDraft(
 
         for (const savedKey of savedKeys) {
             delete draft.cells[savedKey];
+            delete knownCells[savedKey];
         }
 
         if (Object.keys(draft.cells).length === 0) {
@@ -287,6 +363,7 @@ export function useGridDraft(
         }
 
         pendingCells = null;
+        knownCells = {};
         removeStoredDraft();
     }
 
@@ -297,5 +374,7 @@ export function useGridDraft(
         isCompatible,
         reconcileSaved,
         clearDraft,
+        /** Valores deste utilizador apagados por terem expirado. */
+        expiredCount: () => expiredCount,
     };
 }

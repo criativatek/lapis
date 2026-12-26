@@ -44,6 +44,19 @@ const assessedZeroCell: DraftCell = {
     reason: 'Sem respostas corretas',
 };
 
+/** A data de cada célula é posta pelo composable; aqui interessa o conteúdo. */
+function withoutDates(
+    cells: Record<string, DraftCell> = {},
+): Record<string, DraftCell> {
+    return Object.fromEntries(
+        Object.entries(cells).map(([key, { savedAt, ...cell }]) => {
+            expect(savedAt).toEqual(expect.any(String));
+
+            return [key, cell];
+        }),
+    );
+}
+
 describe('useGridDraft', () => {
     beforeEach(() => {
         localStorage.clear();
@@ -80,7 +93,7 @@ describe('useGridDraft', () => {
 
     const ownKey = 'lapis:grid-draft:01ORG:17:01INSTRUMENT';
 
-    it('keeps a draft up to fourteen days old', () => {
+    it('keeps a draft up to thirty days old', () => {
         store(ownKey, DRAFT_TTL_MS);
 
         expect(
@@ -111,6 +124,26 @@ describe('useGridDraft', () => {
         expect(localStorage.getItem(unrelated)).not.toBeNull();
     });
 
+    it('counts only the expired values of this user', () => {
+        store('lapis:grid-draft:02ORG:17:OTHER', DRAFT_TTL_MS + 1);
+        store('lapis:grid-draft:01ORG:99:OTHER', DRAFT_TTL_MS + 1);
+
+        expect(useGridDraft(scope, currentFingerprint).expiredCount()).toBe(1);
+    });
+
+    it('expires each value by its own date', () => {
+        const draft = useGridDraft(scope, currentFingerprint);
+        draft.writeDraft({ '11:1': pendingCell });
+        draft.flush();
+        vi.advanceTimersByTime(DRAFT_TTL_MS);
+        draft.writeDraft({ '11:1': pendingCell, '11:2': assessedZeroCell });
+        draft.flush();
+        vi.advanceTimersByTime(1);
+
+        expect(Object.keys(draft.readDraft()!.cells)).toEqual(['11:2']);
+        expect(draft.expiredCount()).toBe(1);
+    });
+
     it('keeps the fingerprint of an older structure when asked to', () => {
         const draft = useGridDraft(scope, currentFingerprint);
 
@@ -134,7 +167,9 @@ describe('useGridDraft', () => {
         writer.flush();
 
         expect(
-            useGridDraft(scope, currentFingerprint).readDraft()?.cells,
+            withoutDates(
+                useGridDraft(scope, currentFingerprint).readDraft()?.cells,
+            ),
         ).toEqual(cells);
     });
 
@@ -145,7 +180,9 @@ describe('useGridDraft', () => {
         draft.writeDraft(cells);
         draft.flush();
 
-        expect(draft.readDraft()?.cells).toEqual({ '11:1': pendingCell });
+        expect(withoutDates(draft.readDraft()?.cells)).toEqual({
+            '11:1': pendingCell,
+        });
     });
 
     it('does not read a draft from another organization', () => {
@@ -264,7 +301,9 @@ describe('useGridDraft', () => {
 
         draft.reconcileSaved(['11:1']);
 
-        expect(draft.readDraft()?.cells).toEqual({ '11:2': assessedZeroCell });
+        expect(withoutDates(draft.readDraft()?.cells)).toEqual({
+            '11:2': assessedZeroCell,
+        });
     });
 
     it('removes the whole draft when the last cell is reconciled', () => {
@@ -294,7 +333,7 @@ describe('useGridDraft', () => {
         draft.writeDraft({ '11:1': pendingCell });
         draft.flush();
 
-        expect(draft.readDraft()?.cells['11:1']).toEqual(pendingCell);
+        expect(draft.readDraft()?.cells['11:1']).toMatchObject(pendingCell);
         expect(draft.readDraft()?.cells['11:1'].points).toBeNull();
     });
 
@@ -303,7 +342,9 @@ describe('useGridDraft', () => {
         draft.writeDraft({ '11:2': assessedZeroCell });
         draft.flush();
 
-        expect(draft.readDraft()?.cells['11:2']).toEqual(assessedZeroCell);
+        expect(draft.readDraft()?.cells['11:2']).toMatchObject(
+            assessedZeroCell,
+        );
         expect(draft.readDraft()?.cells['11:2'].points).toBe(0);
     });
 
