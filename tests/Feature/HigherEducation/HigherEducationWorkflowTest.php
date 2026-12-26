@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\EducationLevel;
 use App\Models\HigherEducationRegime;
 use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -57,7 +58,23 @@ class HigherEducationWorkflowTest extends TestCase
         $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasNoErrors();
         $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasErrors('label');
 
+        // Sem código escrito, o mesmo nome e a mesma edição também são a mesma unidade.
+        $this->actAs($teacher, $organization)->post('/superior/unidades', [...$unit, 'code' => null, 'name' => '  unidade fictícia '])->assertSessionHasErrors('label');
+
         $this->assertSame(1, $this->inTenant($organization, fn () => SchoolClass::query()->count()));
+        $this->assertSame(1, $this->inTenant($organization, fn () => Subject::query()->count()));
+
+        // Outra organização com a mesma unidade não é uma repetição.
+        [$other, $otherOrganization] = $this->personalAccount('Docente Teste Outra Conta');
+        $this->grant($otherOrganization, $other);
+        $this->actAs($other, $otherOrganization)->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31'])->assertSessionHasNoErrors();
+        $otherYear = $this->inTenant($otherOrganization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
+
+        foreach ([['code' => 'UF01'], ['code' => null, 'label' => '2.º semestre']] as $change) {
+            $this->actAs($other, $otherOrganization)->post('/superior/unidades', [...$unit, ...$change, 'academic_year' => $otherYear->ulid])->assertSessionHasNoErrors();
+        }
+
+        $this->assertSame(2, $this->inTenant($otherOrganization, fn () => SchoolClass::query()->count()));
     }
 
     #[Test]

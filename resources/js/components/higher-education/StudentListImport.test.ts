@@ -88,6 +88,8 @@ describe('StudentListImport', () => {
     it.each([
         [500, 'Server Error', 'Não foi possível concluir o pedido.'],
         [419, 'CSRF token mismatch.', 'A sessão expirou.'],
+        [401, 'Unauthenticated.', 'A sessão terminou.'],
+        [403, 'This action is unauthorized.', 'Não tem permissão'],
     ])(
         'never shows the raw server message on a %s',
         async (status, message, expected) => {

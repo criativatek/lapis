@@ -375,6 +375,8 @@ function addCriterion(): void {
 }
 
 function saveRegime(): void {
+    const finished = regimeFlight.start();
+
     stayOnPage(() => {
         regimeForm
             .transform((data) => ({
@@ -397,7 +399,10 @@ function saveRegime(): void {
                     max_score: toWire(component.max_score),
                 })),
             }))
-            .put(`${base.value}/regime`, { preserveScroll: true });
+            .put(`${base.value}/regime`, {
+                preserveScroll: true,
+                onFinish: finished,
+            });
     });
 }
 
@@ -752,8 +757,15 @@ function improvementInConflict(enrollment: string): boolean {
     return improvementConflictKey(enrollment) in conflicts;
 }
 
-/* Leva o teclado ao primeiro problema, pela ordem da grelha. */
+/*
+ * Leva o teclado ao primeiro problema, pela ordem da grelha. A mensagem e a célula só existem no
+ * separador «Classificações»: quem guardou a partir de outro (a guarda de saída) é levado até lá.
+ */
 function focusFirstProblem(): void {
+    if (tab.value !== 'classificacoes') {
+        selectTab('classificacoes');
+    }
+
     for (const student of props.students) {
         for (const component of props.regime?.components ?? []) {
             if (
@@ -858,6 +870,36 @@ function historyLine(entry: HistoryEntry): string {
         : '';
 
     return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}`;
+}
+
+/*
+ * Uma gravação a caminho, do envio ao fim do pedido. Quem quer sair espera por ela: dizer «perde
+ * o que escreveu» seria falso, e outro pedido interrompia-a.
+ */
+function trackFlight() {
+    let flight: Promise<void> | null = null;
+
+    return {
+        current: (): Promise<void> | null => flight,
+        start(): () => void {
+            let resolve: () => void = () => {};
+            flight = new Promise<void>((done) => (resolve = done));
+
+            return () => {
+                flight = null;
+                resolve();
+            };
+        },
+    };
+}
+
+const gradesFlight = trackFlight();
+const regimeFlight = trackFlight();
+
+/* Terminar sessão travado: diz-se que a sessão não terminou. */
+function guardLabel(section: string): (exitPath: string | null) => string {
+    return (exitPath) =>
+        exitPath === '/logout' ? `${section} (a sessão não terminou)` : section;
 }
 
 /* `done` diz à guarda se ficou tudo gravado: só então deixa sair da página. */
@@ -984,6 +1026,17 @@ function saveGrades(done?: (saved: boolean) => void): void {
 
     const operation = newOperationId();
     let saved = false;
+    // O que seguiu, tal como seguiu: só o que não mudou entretanto passa a mostrar o servidor.
+    const sentCells = Object.fromEntries(
+        sentKeys.map((key) => [key, { ...cells[key] }]),
+    );
+    const sentDrafts = Object.fromEntries(
+        sentImprovements.map((enrollment) => [
+            enrollment,
+            { ...improvementDrafts[enrollment] },
+        ]),
+    );
+    const finished = gradesFlight.start();
 
     stayOnPage(() =>
         gradesForm
@@ -996,12 +1049,35 @@ function saveGrades(done?: (saved: boolean) => void): void {
 
                     for (const key of sentKeys) {
                         const [enrollment, component] = key.split('|');
-                        cells[key] = storedCell(enrollment, component);
+                        const stored = storedCell(enrollment, component);
+                        const sent = sentCells[key];
+                        const now = cells[key];
+
+                        if (
+                            now.score === sent.score &&
+                            now.status === sent.status &&
+                            now.portfolio === sent.portfolio
+                        ) {
+                            cells[key] = stored;
+                        } else {
+                            // Corrigida durante o pedido: fica por guardar, sobre a revisão nova.
+                            now.revision = stored.revision;
+                        }
                     }
 
                     for (const enrollment of sentImprovements) {
-                        improvementDrafts[enrollment] =
-                            storedImprovement(enrollment);
+                        const stored = storedImprovement(enrollment);
+                        const sent = sentDrafts[enrollment];
+                        const now = improvementDrafts[enrollment];
+
+                        if (
+                            now.value === sent.value &&
+                            now.justification === sent.justification
+                        ) {
+                            improvementDrafts[enrollment] = stored;
+                        } else {
+                            now.revision = stored.revision;
+                        }
                     }
 
                     const total = sentKeys.length + sentImprovements.length;
@@ -1036,7 +1112,10 @@ function saveGrades(done?: (saved: boolean) => void): void {
                     focusFirstProblem();
                 },
                 // Um conflito por decidir fica de fora do envio: ainda há trabalho por gravar.
-                onFinish: () => done?.(saved && pendingChanges.value === 0),
+                onFinish: () => {
+                    finished();
+                    done?.(saved && pendingChanges.value === 0);
+                },
             }),
     );
 }
@@ -1046,9 +1125,10 @@ function saveGrades(done?: (saved: boolean) => void): void {
  * ligações, «voltar» do browser). Fechar ou recarregar o separador é do `beforeunload`, acima.
  */
 useUnsavedSource({
-    label: 'Classificações',
+    label: guardLabel('Classificações'),
     isDirty: () => pendingChanges.value > 0,
     isSubmitting: () => stayingOnPage,
+    inFlight: gradesFlight.current,
     save: () => new Promise<boolean>((resolve) => saveGrades(resolve)),
     discard: () => {
         for (const key of Object.keys(conflicts)) {
@@ -1068,9 +1148,10 @@ useUnsavedSource({
 });
 
 useUnsavedSource({
-    label: 'Regime de avaliação',
+    label: guardLabel('Regime de avaliação'),
     isDirty: () => props.canEdit && regimeForm.isDirty === true,
     isSubmitting: () => stayingOnPage,
+    inFlight: regimeFlight.current,
     discard: () => regimeForm.reset(),
 });
 

@@ -1,9 +1,10 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, nextTick, shallowRef } from 'vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
+import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import type { Props } from './Unit.vue';
 import Unit from './Unit.vue';
@@ -196,6 +197,184 @@ describe('higher-education/Unit — sair com alterações por guardar', () => {
         const student = fake().forms.find((form) => 'name' in form)!;
         expect(student.requests).toHaveLength(1);
         expect(dialogText()).toBe('');
+    });
+});
+
+/** As props da página, que o teste muda como o servidor as mudaria depois de gravar. */
+const served = shallowRef<Props>(base);
+
+const Served = defineComponent({
+    setup: () => () => h('div', [h(Unit, served.value), h(UnsavedFormsGuard)]),
+});
+
+function gradesForm() {
+    return fake().forms.find((form) => 'scores' in form)!;
+}
+
+function stored(score: string, revision: number): Props {
+    return {
+        ...base,
+        scores: {
+            e1: { c1: { score, status: 'recorded', portfolio_points: null } },
+        },
+        revisions: {
+            regime: 1,
+            scores: { e1: { c1: revision } },
+            improvements: {},
+            exams: {},
+        },
+    };
+}
+
+function button(label: string): HTMLButtonElement {
+    return [...document.body.querySelectorAll('button')].find(
+        (item) => item.textContent?.trim() === label,
+    )!;
+}
+
+function grade(): string {
+    return (wrapper.get('#s-e1-c1').element as HTMLInputElement).value;
+}
+
+async function serverSaves(score: string, revision: number): Promise<void> {
+    served.value = stored(score, revision);
+    await settle();
+    await gradesForm().succeed();
+    await settle();
+}
+
+describe('higher-education/Unit — gravar, sair, «voltar» e terminar sessão', () => {
+    beforeEach(() => {
+        fake().reset();
+        resetUnsavedFormsForTests();
+        installPopstateGate();
+        served.value = base;
+        wrapper = mount(Served, { attachTo: document.body });
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        vi.restoreAllMocks();
+    });
+
+    it('uma nota corrigida durante o pedido não se perde, e segue depois sobre a revisão nova', async () => {
+        await typeGrade('14');
+        await wrapper.get('form').trigger('submit');
+        await wrapper.get('#s-e1-c1').setValue('15');
+
+        await serverSaves('14.00', 3);
+
+        expect(grade()).toBe('15');
+        await wrapper.get('form').trigger('submit');
+        expect(gradesForm().requests.at(-1)?.data).toMatchObject({
+            scores: [{ score: '15', revision: 3 }],
+        });
+    });
+
+    it('durante a gravação, a saída espera sem perguntar e segue quando acaba', async () => {
+        await typeGrade('14');
+        await wrapper.get('form').trigger('submit');
+
+        expect(fake().router.visit('/superior')).toBe(false);
+        await settle();
+        expect(dialogText()).toBe('');
+        expect(fake().visits).toHaveLength(0);
+
+        await serverSaves('14.00', 1);
+
+        expect(dialogText()).toBe('');
+        expect(fake().visits).toHaveLength(1);
+        expect(gradesForm().requests).toHaveLength(1);
+    });
+
+    it('se a gravação que se esperava falhar, pergunta', async () => {
+        await typeGrade('14');
+        await wrapper.get('form').trigger('submit');
+        fake().router.visit('/superior');
+
+        gradesForm().fail({ scores: 'recusado' });
+        await settle();
+
+        expect(dialogText()).toContain('perde o que escreveu');
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('«Guardar e continuar» grava e só depois sai', async () => {
+        await typeGrade('14');
+        fake().router.visit('/superior');
+        await settle();
+        button('Guardar e continuar').click();
+        await settle();
+        expect(fake().visits).toHaveLength(0);
+
+        await serverSaves('14.00', 1);
+
+        expect(fake().visits).toHaveLength(1);
+    });
+
+    it('«Guardar e continuar» que não pode gravar leva ao separador das classificações, com a mensagem', async () => {
+        await typeGrade('abc');
+        await wrapper.get('[data-test="tab-estudantes"]').trigger('click');
+        fake().router.visit('/superior');
+        await settle();
+        button('Guardar e continuar').click();
+        await settle();
+
+        expect(wrapper.get('[data-test="grades-problem"]').text()).toContain(
+            'Nada foi gravado',
+        );
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('«Sair sem guardar» sai e repõe o que o servidor tem', async () => {
+        await typeGrade('14');
+        fake().router.visit('/superior');
+        await settle();
+        button('Sair sem guardar').click();
+        await settle();
+
+        expect(fake().visits).toHaveLength(1);
+        expect(grade()).toBe('');
+    });
+
+    it('o «voltar» do browser pergunta, e «Sair sem guardar» repete o passo', async () => {
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+        await typeGrade('14');
+
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await settle();
+        expect(dialogText()).toContain('Classificações');
+        expect(go).toHaveBeenLastCalledWith(1);
+
+        button('Sair sem guardar').click();
+        await settle();
+        expect(go).toHaveBeenLastCalledWith(-1);
+    });
+
+    it('o «voltar» durante a gravação espera por ela e depois repete o passo', async () => {
+        const go = vi.spyOn(window.history, 'go').mockImplementation(() => {});
+        await typeGrade('14');
+        await wrapper.get('form').trigger('submit');
+
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        await settle();
+        expect(go.mock.calls).toEqual([[1]]);
+        expect(dialogText()).toBe('');
+
+        await serverSaves('14.00', 1);
+        expect(go).toHaveBeenLastCalledWith(-1);
+    });
+
+    it('ao terminar sessão com notas por guardar, diz que a sessão não terminou', async () => {
+        await typeGrade('14');
+
+        expect(fake().router.post('/logout')).toBe(false);
+        await settle();
+
+        expect(dialogText()).toContain('a sessão não terminou');
     });
 });
 

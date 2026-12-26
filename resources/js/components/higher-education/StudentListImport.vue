@@ -401,6 +401,14 @@ function failureMessage(
         return 'Não foi possível concluir o pedido. A sua lista continua aqui: tente outra vez.';
     }
 
+    if (status === 401) {
+        return 'A sessão terminou. Copie a lista, inicie sessão de novo e tente outra vez.';
+    }
+
+    if (status === 403) {
+        return 'Não tem permissão para juntar estudantes a esta unidade curricular.';
+    }
+
     if (status === 419) {
         return 'A sessão expirou. Copie a lista, recarregue a página e tente outra vez.';
     }

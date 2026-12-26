@@ -40,9 +40,19 @@ export function useUnsavedChangesGuard(options: {
     discard: () => void;
     /** Também o «voltar»/«avançar» do browser. Por omissão não: só quem o pede. */
     history?: boolean;
+    /**
+     * Uma gravação da página já a caminho: a promessa resolve quando o pedido acaba. Enquanto
+     * dura, a saída espera — sem dizer «perde o que escreveu» e sem interromper o pedido — e
+     * só depois se pergunta, se ainda houver o que perguntar.
+     */
+    inFlight?: () => Promise<unknown> | null;
 }) {
     const pending = ref<(() => void) | null>(null);
     const saving = ref(false);
+    /** Para onde vai a saída suspensa (`null` num «voltar»/«avançar»). */
+    const exitPath = ref<string | null>(null);
+    /** A saída à espera do fim de uma gravação: só conta a última pedida. */
+    let held: (() => void) | null = null;
     let bypass = false;
     // O «voltar» do browser: quantos `popstate` provocados pela própria guarda (a
     // reposição do endereço) faltam engolir, e se o próximo é a saída já decidida.
@@ -74,6 +84,24 @@ export function useUnsavedChangesGuard(options: {
         }
 
         pending.value = action;
+    }
+
+    function holdUntil(flight: Promise<unknown>, action: () => void): void {
+        const alreadyWaiting = held !== null;
+        held = action;
+
+        if (alreadyWaiting) {
+            return;
+        }
+
+        void flight.finally(() => {
+            const resume = held;
+            held = null;
+
+            if (resume !== null) {
+                request(resume);
+            }
+        });
     }
 
     function stay(): void {
@@ -159,7 +187,13 @@ export function useUnsavedChangesGuard(options: {
             return false;
         }
 
-        if (bypass || !options.isDirty() || options.isSubmitting()) {
+        if (bypass || options.isSubmitting()) {
+            return false;
+        }
+
+        const flight = options.inFlight?.() ?? null;
+
+        if (flight === null && !options.isDirty()) {
             return false;
         }
 
@@ -168,7 +202,8 @@ export function useUnsavedChangesGuard(options: {
         ownPops++;
         restoredHref = null;
         window.history.go(-delta);
-        pending.value = () => {
+
+        const replay = (): void => {
             // Depois de «Guardar e continuar» a gravação pode ter levado a outra página:
             // aí o passo no histórico já não é o que foi pedido, e fica-se onde se está.
             if (restoredHref !== null && window.location.href !== restoredHref) {
@@ -178,6 +213,19 @@ export function useUnsavedChangesGuard(options: {
             allowNextPop = true;
             window.history.go(delta);
         };
+
+        // «Guardar e continuar» a decorrer: a saída já pedida é a que segue.
+        if (saving.value) {
+            return true;
+        }
+
+        exitPath.value = null;
+
+        if (flight !== null) {
+            holdUntil(flight, replay);
+        } else {
+            pending.value = replay;
+        }
 
         return true;
     }
@@ -195,7 +243,13 @@ export function useUnsavedChangesGuard(options: {
         }
 
         stopListening = router.on('before', (event) => {
-            if (bypass || !options.isDirty() || options.isSubmitting()) {
+            if (bypass || options.isSubmitting()) {
+                return;
+            }
+
+            const flight = options.inFlight?.() ?? null;
+
+            if (flight === null && !options.isDirty()) {
                 return;
             }
 
@@ -222,7 +276,12 @@ export function useUnsavedChangesGuard(options: {
             }
 
             event.preventDefault();
-            pending.value = () =>
+
+            if (saving.value) {
+                return;
+            }
+
+            const resume = () =>
                 router.visit(visit.url.href, {
                     method: visit.method,
                     data: visit.data,
@@ -233,6 +292,14 @@ export function useUnsavedChangesGuard(options: {
                     except: visit.except,
                     headers: visit.headers,
                 });
+
+            exitPath.value = visit.url.pathname;
+
+            if (flight !== null) {
+                holdUntil(flight, resume);
+            } else {
+                pending.value = resume;
+            }
         });
     });
 
@@ -248,6 +315,7 @@ export function useUnsavedChangesGuard(options: {
     return {
         pending,
         saving,
+        exitPath,
         request,
         stay,
         leaveWithoutSaving,
