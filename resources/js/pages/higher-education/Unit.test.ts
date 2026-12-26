@@ -468,3 +468,39 @@ describe('repor com a lista colada aberta', () => {
         window.history.replaceState({}, '', '/');
     });
 });
+
+describe('repor pela caixa das anuladas com o painel da lista ainda sem pré-visualização', () => {
+    it('põe o foco no estudante reposto', async () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const wrapper = mount(Unit, {
+            attachTo: document.body,
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e1',
+                        name: 'Estudante Teste A',
+                        number: null,
+                    },
+                ],
+            } as Props,
+        });
+
+        await wrapper.get('[data-test="open-import"]').trigger('click');
+        await wrapper.get('[data-test="restore-e1"]').trigger('click');
+        const call = forms
+            .flatMap((form) => form.post.mock.calls)
+            .reverse()
+            .find((args: unknown[]) => String(args[0]).endsWith('e1/repor'));
+        (call?.[1] as { onSuccess: () => void }).onSuccess();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(document.activeElement?.getAttribute('data-test')).toBe(
+            'edit-student-e1',
+        );
+        wrapper.unmount();
+        vi.useRealTimers();
+        window.history.replaceState({}, '', '/');
+    });
+});

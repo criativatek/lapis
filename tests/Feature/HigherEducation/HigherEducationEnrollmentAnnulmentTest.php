@@ -10,6 +10,7 @@ use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationCorrection;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Services\StudentEnrollmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -120,6 +121,21 @@ class HigherEducationEnrollmentAnnulmentTest extends TestCase
 
         $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Maria Dona', 'number' => 'F01'])->assertSessionHasNoErrors();
 
+        $this->assertSame('warning', session('inertia.flash_data.toast.type'));
+        $this->assertStringContainsString('inscrição anulada', (string) session('inertia.flash_data.toast.message'));
+    }
+
+    #[Test]
+    public function associating_an_existing_record_with_the_number_of_an_annulled_one_also_warns(): void
+    {
+        $this->higherUnit(1);
+        $this->heAct()->post($this->url("{$this->heEnrollments[0]->ulid}/anular"))->assertSessionHasNoErrors();
+        $second = $this->secondUnit();
+        $this->inTenant($this->heOrganization, fn () => app(StudentEnrollmentService::class)->enrollNew($second, ['name' => 'Maria Dona', 'school_number' => 'F01']));
+
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Maria Dona', 'number' => 'F01', 'resolution' => 'same'])->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $this->inTenant($this->heOrganization, fn () => Student::query()->count()));
         $this->assertSame('warning', session('inertia.flash_data.toast.type'));
         $this->assertStringContainsString('inscrição anulada', (string) session('inertia.flash_data.toast.message'));
     }

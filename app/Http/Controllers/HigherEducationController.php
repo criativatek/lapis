@@ -171,16 +171,13 @@ class HigherEducationController extends Controller
 
             if ($row->action === EnrollmentAction::CreateStudent) {
                 $service->enrollNew($class, ['name' => $name, 'school_number' => $number === '' ? null : $number]);
-                // O mesmo aviso da lista colada: o número é o de uma inscrição anulada.
-                if ($row->annulledEnrollment !== null && $row->warnings !== []) {
-                    Inertia::flash('toast', ['type' => 'warning', 'message' => __('Estudante inscrito.').' '.implode(' ', $row->warnings)]);
-                }
+                $this->flashEnrolled($row, __('Estudante inscrito.'));
 
                 return;
             }
             if ($existing !== null) {
                 $service->enrollExisting($class, $existing);
-                Inertia::flash('toast', ['type' => 'success', 'message' => __('Inscrito com a ficha que já existia.')]);
+                $this->flashEnrolled($row, __('Inscrito com a ficha que já existia.'), 'success');
 
                 return;
             }
@@ -221,6 +218,16 @@ class HigherEducationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Inscrição reposta.')]);
 
         return back();
+    }
+
+    /** O mesmo aviso da lista colada: o número é o de uma inscrição anulada. Sem ele, só `$quiet` avisa. */
+    private function flashEnrolled(ClassifiedRow $row, string $message, ?string $quiet = null): void
+    {
+        if ($row->annulledEnrollment !== null && $row->warnings !== []) {
+            Inertia::flash('toast', ['type' => 'warning', 'message' => $message.' '.implode(' ', $row->warnings)]);
+        } elseif ($quiet !== null) {
+            Inertia::flash('toast', ['type' => $quiet, 'message' => $message]);
+        }
     }
 
     /**

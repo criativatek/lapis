@@ -328,10 +328,17 @@ function restoreEnrollment(enrollment: string): void {
                 }
 
                 // A lista colada fica como está (texto e decisões) e é lida outra vez.
-                if (importOpen.value) {
-                    void studentImport.value?.refresh();
+                const restored = `[data-test="edit-student-${enrollment}"]`;
+                const list = importOpen.value ? studentImport.value : null;
+
+                if (list === null) {
+                    focusSoon(restored);
                 } else {
-                    focusSoon(`[data-test="edit-student-${enrollment}"]`);
+                    void list.refresh().then((refreshed) => {
+                        if (!refreshed) {
+                            focusSoon(restored);
+                        }
+                    });
                 }
             },
             onError: () =>

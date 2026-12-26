@@ -612,13 +612,16 @@ async function changeAndPreview(
  * A página repôs uma inscrição: volta a pré-visualizar o mesmo texto, com as mesmas colunas e
  * decisões, para os restantes estudantes continuarem por inscrever.
  */
-async function refresh(): Promise<void> {
+/** Devolve falso quando não há pré-visualização a refazer: o foco fica então a cargo da página. */
+async function refresh(): Promise<boolean> {
     if (preview.value === null) {
-        return;
+        return false;
     }
 
     await loadPreview();
     statusRegion.value?.focus();
+
+    return true;
 }
 
 defineExpose({ refresh });
