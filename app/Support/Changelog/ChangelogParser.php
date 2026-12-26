@@ -18,13 +18,16 @@ namespace App\Support\Changelog;
  *   `### Infraestrutura (CI)`, `### Notas técnicas`, …);
  * - bullets that open by labelling themselves internal (`Interno: …`,
  *   `**Testes:** …`) inside an otherwise teacher-facing section;
- * - bullets that name a switch of the environment or a configuration key (a
- *   nested sub-bullet that does so is dropped on its own);
+ * - bullets that name an on/off switch (`*_ENABLED`, `*_enabled`, `config()`):
+ *   what sits behind one is not announced; and bullets whose sentence depends
+ *   on any other `LAPIS_*` variable (a nested sub-bullet that does either is
+ *   dropped on its own);
  * - a section left with no bullet, and a release left with no section.
  *
- * Internal references — pull requests, decision numbers and backticked
- * identifiers such as `table.column` — are cut out of what is shown, never the
- * bullet around them; the file keeps them.
+ * Internal references — pull requests and issues, decision numbers, backticked
+ * identifiers such as `table.column` — and parenthesised notes about production
+ * or a `LAPIS_*` variable are cut out of what is shown, never the bullet around
+ * them; the file keeps them.
  *
  * `parse()` can stop after the most recent releases (the file is newest
  * first): the page shows only those, not the whole history.
@@ -63,13 +66,27 @@ class ChangelogParser
      * the teacher: any `LAPIS_*` variable or switch and configuration keys.
      * `LAPIS_GRID…` and `LAPIS_ITEM_…` are names inside the teacher's spreadsheet.
      */
-    protected const TECHNICAL_MARKERS = '/\bLAPIS_(?!(?:GRID|ITEM)(?![A-Z0-9]))[A-Z0-9_]+|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b/u';
+    protected const TECHNICAL_MARKERS = '/\bLAPIS_(?!(?:GRID|ITEM)(?![A-Z0-9]))[A-Z0-9_]+|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b|`lapis\.[a-z_]+\.[a-z_.]+`/u';
 
     /**
      * A pull request or a decision number. `D1` and `13.5` are not here: they
      * can be a domain code or a real number. `#1` neither: it takes two digits.
      */
     protected const REFERENCE = '(?<![\w-])(?:#\d{2,}|D[RT]?-\d+|DEC-RESP-[\w-]*\w)(?![\w-])';
+
+    /**
+     * «PR #500», «issue #214» and lists of them («PRs #121–#139 e #143»): the
+     * word goes with the number. Here one digit is enough.
+     */
+    protected const NAMED_REFERENCE = '(?<![\w-])(?:PRs?|[Ii]ssues?) #\d+(?:(?:, | e | ?[–\/-] ?)#\d+)*(?![\w-])';
+
+    /**
+     * A parenthesis that is a note to whoever runs the server: the production
+     * environment (not «produção escrita/oral», which is pedagogy) or a
+     * `LAPIS_*` variable that is not an on/off switch. It goes whole.
+     */
+    protected const SERVER_NOTE = '/(?<!\p{L})(?:em|dados de|ambiente de|servidor de) produção(?! (?:escrita|oral|de ))'
+        .'|\bLAPIS_(?!(?:GRID|ITEM)(?![A-Z0-9]))[A-Z0-9_]+/iu';
 
     /** The words that only introduce a reference: «ver #481», «seguimento da #404». */
     protected const REFERENCE_LEAD = '(?:(?:ver|vide|(?:seguimento|continuação|decisão) (?:d[ao]|n[ao])) )?';
@@ -159,7 +176,7 @@ class ChangelogParser
             }
 
             $sections[] = [
-                'category' => $category,
+                'category' => $this->withoutReferences($this->withoutServerNotes($category, keepSwitches: false)),
                 'items' => $items,
             ];
         }
@@ -224,13 +241,29 @@ class ChangelogParser
     protected function joinSegments(array $segments): string
     {
         $shown = array_filter(
-            $segments,
+            array_map(fn (string $segment): string => $this->withoutServerNotes($segment), $segments),
             fn (string $segment, int $index): bool => $segment !== ''
                 && ($index === 0 || preg_match(self::TECHNICAL_MARKERS, $segment) !== 1),
             ARRAY_FILTER_USE_BOTH,
         );
 
         return implode(' ', $shown);
+    }
+
+    /**
+     * Drops the parentheses that are server notes, before the bullet is judged:
+     * what is left of it decides whether it is technical. A parenthesis naming
+     * an `*_ENABLED` switch stays in a bullet, so that the whole bullet is hidden;
+     * a heading hides nothing by itself and loses that one too.
+     */
+    protected function withoutServerNotes(string $text, bool $keepSwitches = true): string
+    {
+        return (string) preg_replace_callback(
+            '/ ?\\([^()]*\\)/u',
+            fn (array $match): string => preg_match(self::SERVER_NOTE, $match[0]) === 1
+                && ! ($keepSwitches && str_contains($match[0], '_ENABLED')) ? '' : $match[0],
+            $text,
+        );
     }
 
     protected function isInternalSection(string $category): bool
@@ -283,8 +316,18 @@ class ChangelogParser
             $item,
         );
 
+        // A named reference only leaves a sentence when something sets it apart
+        // («; issue #214», «, seguimento da PR #404»): «Substitui a PR #170»
+        // stays whole rather than becoming «Substitui a».
+        $item = (string) preg_replace(
+            '/(?:[;,] '.self::REFERENCE_LEAD.'| (?:ver|vide|(?:seguimento|continuação|decisão) (?:d[ao]|n[ao])) )'
+                .self::NAMED_REFERENCE.'(?=[.;,]|$)/u',
+            '',
+            $item,
+        );
+
         return (string) preg_replace(
-            '/[;,]? '.self::REFERENCE_LEAD.self::REFERENCE.'(?=[.;,]|$)/u',
+            '/(?<!PR|PRs|issue|issues| e)[;,]? '.self::REFERENCE_LEAD.self::REFERENCE.'(?=[.;,]|$)/u',
             '',
             $item,
         );
@@ -293,19 +336,28 @@ class ChangelogParser
     /**
      * What a parenthesis says once its references are out. A part that was only
      * a reference («ver #481», «DEC-RESP-…-C e -D») goes whole, and so does a
-     * lone batch code such as `B2`. Untouched text comes back as it was.
+     * lone batch code such as `B2`. Untouched text comes back as it was. A
+     * pull request or issue that is part of a sentence («da issue #199») takes
+     * the whole parenthesis with it.
      */
     protected function parenthesisWithoutReferences(string $content): string
     {
         $onlyReference = '/^\s*'.self::REFERENCE_LEAD.self::REFERENCE.'(?:(?: e | ?\/ ?)(?:'.self::REFERENCE.'|-[A-Z]))*\s*$/u';
 
+        $withoutLead = (string) preg_replace('/(?:ver|vide|(?:seguimento|continuação|decisão) (?:d[ao]|n[ao])) (?=PR|[Ii]ssue)/u', '', $content);
+
+        if (preg_match('/(?<!\p{L})(?:a|o|as|os|da|do|das|dos|na|no|nas|nos|à|ao|pela|pelo) '.self::NAMED_REFERENCE.'/iu', $withoutLead) === 1) {
+            return '';
+        }
+
+        $unnamed = (string) preg_replace('/ ?'.self::REFERENCE_LEAD.self::NAMED_REFERENCE.'/u', '', $content);
         $clauses = [];
 
-        foreach (explode(';', $content) as $clause) {
+        foreach (explode(';', $unnamed) as $clause) {
             $parts = [];
 
             foreach (explode(',', $clause) as $part) {
-                if (preg_match($onlyReference, $part) !== 1) {
+                if (trim($part) !== '' && preg_match($onlyReference, $part) !== 1) {
                     $parts[] = (string) preg_replace('/ ?'.self::REFERENCE_LEAD.self::REFERENCE.'/u', '', $part);
                 }
             }

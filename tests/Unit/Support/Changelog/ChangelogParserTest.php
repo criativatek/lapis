@@ -314,6 +314,66 @@ class ChangelogParserTest extends TestCase
     }
 
     #[Test]
+    public function the_words_pull_request_and_issue_leave_with_their_numbers(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Corrigido (#52, issue #13)
+        - **A grelha já não perde notas** (PR #500, prioridade máxima).
+        - O restauro repõe o aluno (issue #214).
+        - Uma só publicação (PRs #121–#139 e #143).
+        - Duas frentes (PR #1, #2), fechadas (issues #3 e #4, hoje).
+        - Utilizados (E10, issue #190).
+        - Consolidado (decisão do ponto 9 da issue #199 — última etapa).
+        - O histórico volta; issue #189.
+        - Cancelar descarta os dados, seguimento da PR #404.
+        - Substitui a PR #170.
+        - Fecham as issues #47 e #21, sem migrações.
+        MD);
+
+        $section = (new ChangelogParser)->parse($path)[0]->sections[0];
+
+        $this->assertSame('Corrigido', $section['category']);
+        $this->assertSame([
+            '**A grelha já não perde notas** (prioridade máxima).',
+            'O restauro repõe o aluno.',
+            'Uma só publicação.',
+            'Duas frentes, fechadas (hoje).',
+            'Utilizados (E10).',
+            'Consolidado.',
+            'O histórico volta.',
+            'Cancelar descarta os dados.',
+            'Substitui a PR #170.',
+            'Fecham as issues #47 e #21, sem migrações.',
+        ], $section['items']);
+    }
+
+    #[Test]
+    public function a_server_note_is_cut_without_hiding_what_the_teacher_reads(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Serviço letivo (atrás de `LAPIS_LESSON_NOT_HELD_ENABLED`, desligada)
+        - Aparecia no horário atual (os dados de produção do registo #23 ficam por confirmar). Causa no código.
+        - **Greve.** «Aderi à greve» só com a segunda chave (`LAPIS_STRIKE_ADHESION_RECORDING`, desligada). Nunca se infere.
+        - A classificação do domínio (produção escrita) e a de (em produção oral) ficam.
+        - Falta definir `LAPIS_AI_KEY` no servidor.
+        - `lapis.legal.effective_from` (`LAPIS_LEGAL_DATE`, vazia por omissão).
+        MD);
+
+        $section = (new ChangelogParser)->parse($path)[0]->sections[0];
+
+        $this->assertSame('Serviço letivo', $section['category']);
+        $this->assertSame([
+            'Aparecia no horário atual. Causa no código.',
+            '**Greve.** «Aderi à greve» só com a segunda chave. Nunca se infere.',
+            'A classificação do domínio (produção escrita) e a de (em produção oral) ficam.',
+        ], $section['items']);
+    }
+
+    #[Test]
     public function a_sub_bullet_about_the_server_is_dropped_without_the_bullet_around_it(): void
     {
         $path = $this->writeFixture(<<<'MD'
@@ -348,7 +408,7 @@ class ChangelogParserTest extends TestCase
             foreach ($entry->sections as $section) {
                 foreach ($section['items'] as $item) {
                     $this->assertDoesNotMatchRegularExpression(
-                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_\w+_ENABLED|_ENABLED|#\d{2,}|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
+                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_(?!GRID|ITEM)|_ENABLED|#\d{2,}|\((?:PRs?|issues?)\)|(?:em|dados de) produção\)|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
                         $item,
                         $entry->version,
                     );
