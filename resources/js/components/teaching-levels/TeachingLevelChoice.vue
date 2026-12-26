@@ -12,6 +12,7 @@ const props = defineProps<{
     /** A legenda já é o título da página: fica só para leitores de ecrã. */
     hideLegend?: boolean;
     error?: string;
+    disabled?: boolean;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: TeachingLevels] }>();
@@ -40,7 +41,8 @@ const options = [
 
 <template>
     <fieldset
-        class="space-y-2"
+        class="space-y-2 disabled:opacity-60"
+        :disabled="disabled"
         :aria-describedby="error ? 'teaching-levels-error' : undefined"
     >
         <legend :class="hideLegend ? 'sr-only' : 'mb-2 text-sm font-medium'">

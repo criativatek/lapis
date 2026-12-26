@@ -18,6 +18,8 @@ defineOptions({
     },
 });
 
+defineProps<{ readOnly?: boolean }>();
+
 const page = usePage();
 
 // A preferência só existe com a disponibilização ligada; sem ela, a página é a de sempre.
@@ -51,6 +53,7 @@ function goToSchool(): void {
         <TeachingLevelPreferenceForm
             v-if="teachingLevels"
             :preference="teachingLevels.preference"
+            :read-only="readOnly"
         />
 
         <ul v-if="page.props.higherEducation" class="space-y-3">

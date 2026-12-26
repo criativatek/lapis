@@ -660,6 +660,7 @@ class AnonymiseClosedAccount
             'two_factor_confirmed_at' => null,
             'deactivated_at' => now(),
             'anonymized_at' => now(),
+            'teaching_levels' => null,
         ])->save();
     }
 

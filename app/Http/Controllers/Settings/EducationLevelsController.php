@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Support\HigherEducation\SelfService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,13 +18,19 @@ use Inertia\Response;
  */
 class EducationLevelsController extends Controller
 {
-    public function edit(): Response
+    public function edit(Request $request): Response
     {
-        return Inertia::render('settings/EducationLevels');
+        // No acesso técnico a preferência é do próprio: a página é só de consulta. Sem a chave,
+        // a página é a de sempre, sem props novas.
+        return Inertia::render('settings/EducationLevels', SelfService::enabled() && $request->session()->has('impersonator_id')
+            ? ['readOnly' => true]
+            : []);
     }
 
     public function update(Request $request): RedirectResponse
     {
+        abort_if($request->session()->has('impersonator_id'), 403, __('No acesso técnico, os níveis de ensino são só de consulta.'));
+
         $validated = $request->validate([
             'teaching_levels' => ['required', Rule::enum(TeachingLevels::class)],
         ], [

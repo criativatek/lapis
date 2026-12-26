@@ -2,12 +2,16 @@
 
 namespace Tests\Feature\TeachingLevels;
 
+use App\Models\DataExport;
 use App\Models\TeachingLevels;
 use App\Models\User;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
+use ZipArchive;
 
 class TeachingLevelPreferenceTest extends TestCase
 {
@@ -66,5 +70,48 @@ class TeachingLevelPreferenceTest extends TestCase
         $this->actingAs($teacher)->put('/settings/education-levels', ['teaching_levels' => 'higher', 'user_id' => $other->id]);
 
         $this->assertNull($other->refresh()->teaching_levels);
+    }
+
+    public function test_the_preference_does_not_travel_with_the_authenticated_user(): void
+    {
+        config(['lapis.higher_education.self_service_enabled' => false]);
+        $teacher = $this->teacher();
+        $teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
+
+        $this->actingAs($teacher)->get('/settings/profile')
+            ->assertInertia(fn (AssertableInertia $page) => $page->missing('auth.user.teaching_levels'));
+    }
+
+    public function test_during_technical_access_the_page_is_read_only(): void
+    {
+        config(['lapis.higher_education.self_service_enabled' => true]);
+        $teacher = $this->teacher();
+        $session = ['impersonator_id' => $this->teacher()->id];
+
+        $this->actingAs($teacher)->withSession($session)->get('/settings/education-levels')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('readOnly', true));
+        $this->actingAs($teacher)->withSession($session)->put('/settings/education-levels', ['teaching_levels' => 'both'])
+            ->assertForbidden();
+        $this->assertNull($teacher->refresh()->teaching_levels);
+    }
+
+    public function test_the_personal_data_export_says_the_preference(): void
+    {
+        Storage::fake('local');
+        $teacher = $this->teacher();
+        $teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
+
+        $this->actingAs($teacher)->withSession(['organization_id' => $teacher->personalOrganization()->id])
+            ->post('/data-exports')->assertSessionHasNoErrors();
+
+        $export = DataExport::query()->withoutGlobalScope('organization')->sole();
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open(Storage::disk('local')->path((string) $export->disk_path)) === true);
+        $workbook = tempnam(sys_get_temp_dir(), 'levels');
+        file_put_contents($workbook, (string) $zip->getFromName('Exportacao-Lapispro.xlsx'));
+        $rows = IOFactory::createReader('Xlsx')->load($workbook)->getSheetByName('Resumo')?->toArray() ?? [];
+        @unlink($workbook);
+
+        $this->assertContains(['Níveis em que leciono', 'Ambos'], array_map(fn (array $row): array => array_slice($row, 0, 2), $rows));
     }
 }
