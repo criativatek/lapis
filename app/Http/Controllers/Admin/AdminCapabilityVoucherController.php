@@ -12,6 +12,7 @@ use App\Models\Module;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Entitlements\ExperimentalCapabilities;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -28,7 +29,8 @@ class AdminCapabilityVoucherController extends Controller
             'organizations' => Organization::query()->orderBy('name')->get(['id', 'ulid', 'name']),
             // As capacidades experimentais (o Acompanhamento) sugerem 90 dias, renováveis (decisão de 2026-12-09).
             'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS],
-            'vouchers' => CapabilityVoucher::query()->with('modules:key,name')->withCount('redemptions')->latest('id')->get()->map(fn (CapabilityVoucher $voucher): array => ['ulid' => $voucher->ulid, 'code' => $voucher->code, 'label' => $voucher->label, 'durationDays' => $voucher->duration_days, 'validFrom' => $voucher->valid_from?->toIso8601String(), 'validUntil' => $voucher->valid_until?->toIso8601String(), 'maxRedemptions' => $voucher->max_redemptions, 'redemptionsCount' => (int) $voucher->getAttribute('redemptions_count'), 'restrictedOrganizationId' => $voucher->restricted_organization_id, 'disabledAt' => $voucher->disabled_at?->toIso8601String(), 'modules' => $voucher->modules->map(fn (Module $module): array => ['key' => $module->key, 'name' => $module->name])]),
+            // O total é do código, de todas as organizações: leitura agregada do Backoffice. Só sai o número.
+            'vouchers' => CapabilityVoucher::query()->with('modules:key,name')->withCount(['redemptions' => fn (Builder $query) => $query->withoutGlobalScope('organization')])->latest('id')->get()->map(fn (CapabilityVoucher $voucher): array => ['ulid' => $voucher->ulid, 'code' => $voucher->code, 'label' => $voucher->label, 'durationDays' => $voucher->duration_days, 'validFrom' => $voucher->valid_from?->toIso8601String(), 'validUntil' => $voucher->valid_until?->toIso8601String(), 'maxRedemptions' => $voucher->max_redemptions, 'redemptionsCount' => (int) $voucher->getAttribute('redemptions_count'), 'restrictedOrganizationId' => $voucher->restricted_organization_id, 'disabledAt' => $voucher->disabled_at?->toIso8601String(), 'modules' => $voucher->modules->map(fn (Module $module): array => ['key' => $module->key, 'name' => $module->name])]),
         ]);
     }
 

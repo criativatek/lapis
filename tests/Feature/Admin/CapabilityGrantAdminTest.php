@@ -2,11 +2,14 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Actions\Entitlements\GenerateCapabilityVoucher;
+use App\Actions\Entitlements\RedeemCapabilityVoucher;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\CapabilityVoucher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -74,5 +77,25 @@ class CapabilityGrantAdminTest extends TestCase
         foreach (['capability.preset_created', 'capability.voucher_issued', 'capability.voucher_disabled'] as $event) {
             $this->assertDatabaseHas('audit_events', ['event' => $event, 'causer_id' => $admin->getKey()]);
         }
+    }
+
+    #[Test]
+    public function the_voucher_list_counts_redemptions_from_every_organization(): void
+    {
+        $admin = $this->admin();
+        $voucher = app(GenerateCapabilityVoucher::class)->handle(operator: $admin, label: 'Formação', durationDays: 7, moduleKeys: ['calendar_import']);
+
+        foreach (User::factory()->count(2)->create() as $redeemer) {
+            app(RedeemCapabilityVoucher::class)->handle($voucher->code, $redeemer->personalOrganization(), $redeemer);
+        }
+
+        $this->actingAs(User::factory()->create())->get('/admin/capabilities')->assertForbidden();
+
+        $this->actingAs($admin)->get('/admin/capabilities')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('admin/CapabilityVouchers')
+                ->where('vouchers.0.redemptionsCount', 2)
+                ->missing('vouchers.0.redemptions'));
     }
 }
