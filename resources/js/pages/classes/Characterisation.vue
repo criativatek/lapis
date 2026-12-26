@@ -20,6 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { isDispatching, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import AddMeasureDialog from '@/pages/classes/partials/AddMeasureDialog.vue';
 import CharacterisationImportDialog from '@/pages/classes/partials/CharacterisationImportDialog.vue';
@@ -138,19 +139,23 @@ const savedClassSummary = ref(classSummaryDraft.value);
 
 function saveClassSummary(): void {
     savingClassSummary.value = true;
+    // Só o que foi ENVIADO fica dado como gravado: o que se escrever entretanto continua por guardar.
+    const sent = classSummaryDraft.value;
 
-    router.put(
-        `/classes/${props.schoolClass.ulid}/characterisation`,
-        { summary: classSummaryDraft.value },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                savedClassSummary.value = classSummaryDraft.value;
-            },
-            onFinish: () => {
-                savingClassSummary.value = false;
-            },
-        },
+    void queueWrite((track) =>
+        router.put(
+            `/classes/${props.schoolClass.ulid}/characterisation`,
+            { summary: sent },
+            track({
+                preserveScroll: true,
+                onSuccess: () => {
+                    savedClassSummary.value = sent;
+                },
+                onFinish: () => {
+                    savingClassSummary.value = false;
+                },
+            }),
+        ),
     );
 }
 
@@ -208,25 +213,31 @@ function saveStudent(student: Student): void {
     savingStudent.value = student.enrollment_ulid;
     studentSaveErrors[student.enrollment_ulid] = [];
 
-    router.put(
-        `/classes/${props.schoolClass.ulid}/students/${student.enrollment_ulid}/characterisation`,
-        { ...drafts[student.enrollment_ulid] },
-        {
-            preserveScroll: true,
-            // Só em sucesso: o rascunho passa a «gravado» e o cartão
-            // recolhe-se. Em erro, o Collapsible fica aberto e o texto
-            // escrito fica exatamente como estava — não se mexe em `drafts`.
-            onSuccess: () => {
-                savedDrafts[student.enrollment_ulid] = { ...drafts[student.enrollment_ulid] };
-                openEnrollmentUlid.value = null;
-            },
-            onError: (errors) => {
-                studentSaveErrors[student.enrollment_ulid] = Object.values(errors);
-            },
-            onFinish: () => {
-                savingStudent.value = null;
-            },
-        },
+    const sent = { ...drafts[student.enrollment_ulid] };
+
+    void queueWrite((track) =>
+        router.put(
+            `/classes/${props.schoolClass.ulid}/students/${student.enrollment_ulid}/characterisation`,
+            sent,
+            track({
+                preserveScroll: true,
+                // Só em sucesso, e só o que foi enviado: o cartão só recolhe se nada se
+                // escreveu entretanto. Em erro, o texto fica como estava.
+                onSuccess: () => {
+                    savedDrafts[student.enrollment_ulid] = { ...sent };
+
+                    if (!hasUnsavedDraft(student.enrollment_ulid)) {
+                        openEnrollmentUlid.value = null;
+                    }
+                },
+                onError: (errors: Record<string, string>) => {
+                    studentSaveErrors[student.enrollment_ulid] = Object.values(errors);
+                },
+                onFinish: () => {
+                    savingStudent.value = null;
+                },
+            }),
+        ),
     );
 }
 
@@ -256,26 +267,23 @@ function closeAddMeasure(value: boolean): void {
 // pergunta antes de deixar.
 //
 // Um pedido de gravação disparado por esta página (`saveClassSummary`,
-// `saveStudent`) é a forma normal de guardar, não uma perda — por isso fica
-// isento do aviso enquanto está em curso.
+// `saveStudent`) é a forma normal de guardar, não uma perda.
 const UNSAVED_CHANGES_MESSAGE =
     'Há alterações por guardar nesta caracterização. Se sair agora, perde o que escreveu. Quer mesmo sair?';
 
-function hasUnsavedChanges(): boolean {
-    if (savingClassSummary.value || savingStudent.value !== null) {
-        return false;
-    }
+function hasUnsavedDraft(enrollmentUlid: string): boolean {
+    const draft = drafts[enrollmentUlid];
+    const saved = savedDrafts[enrollmentUlid];
 
+    return (Object.keys(draft) as (keyof DraftSections)[]).some((key) => draft[key] !== saved[key]);
+}
+
+function hasUnsavedChanges(): boolean {
     if (classSummaryDraft.value !== savedClassSummary.value) {
         return true;
     }
 
-    return props.students.some((student) => {
-        const draft = drafts[student.enrollment_ulid];
-        const saved = savedDrafts[student.enrollment_ulid];
-
-        return (Object.keys(draft) as (keyof DraftSections)[]).some((key) => draft[key] !== saved[key]);
-    });
+    return props.students.some((student) => hasUnsavedDraft(student.enrollment_ulid));
 }
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
@@ -287,7 +295,9 @@ function warnOnUnload(event: BeforeUnloadEvent): void {
 }
 
 function guardInAppNavigation(event: Event): void {
-    if (!hasUnsavedChanges()) {
+    // A própria gravação a sair não se interroga; com uma a caminho, a guarda comum espera
+    // por ela e esta pergunta vem depois, se ainda houver o que perguntar.
+    if (isDispatching() || pendingWrites() !== null || !hasUnsavedChanges()) {
         return;
     }
 
