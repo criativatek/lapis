@@ -38,7 +38,9 @@ export type FakeForm = {
     hasErrors: boolean;
     errors: Record<string, string>;
     data: () => Record<string, unknown>;
-    transform: (callback: (data: Record<string, unknown>) => Record<string, unknown>) => FakeForm;
+    transform: (
+        callback: (data: Record<string, unknown>) => Record<string, unknown>,
+    ) => FakeForm;
     reset: (...fields: string[]) => FakeForm;
     clearErrors: () => FakeForm;
     setError: (errors: Record<string, string>) => FakeForm;
@@ -61,7 +63,11 @@ export function createInertiaFake() {
     const forms: FakeForm[] = [];
 
     /** Dispara o `before` de uma visita; devolve `true` se ninguém a cancelou. */
-    function fireBefore(method: string, url: string, options: Record<string, unknown> = {}): boolean {
+    function fireBefore(
+        method: string,
+        url: string,
+        options: Record<string, unknown> = {},
+    ): boolean {
         const event = new CustomEvent('inertia:before', {
             cancelable: true,
             detail: {
@@ -89,7 +95,12 @@ export function createInertiaFake() {
         return !event.defaultPrevented;
     }
 
-    function visit(method: string, url: string, data: unknown, options: Record<string, unknown> = {}): boolean {
+    function visit(
+        method: string,
+        url: string,
+        data: unknown,
+        options: Record<string, unknown> = {},
+    ): boolean {
         if (!fireBefore(method, url, { ...options, data })) {
             return false;
         }
@@ -100,7 +111,10 @@ export function createInertiaFake() {
     }
 
     const router = {
-        on(event: string, handler: (event: CustomEvent) => boolean | void): () => void {
+        on(
+            event: string,
+            handler: (event: CustomEvent) => boolean | void,
+        ): () => void {
             if (event === 'before') {
                 beforeHandlers.push(handler);
             }
@@ -113,20 +127,48 @@ export function createInertiaFake() {
                 }
             };
         },
-        visit: (url: string, options: Record<string, unknown> = {}) => visit(String(options.method ?? 'get'), url, options.data ?? {}, options),
-        get: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => visit('get', url, data, options),
-        post: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => visit('post', url, data, options),
-        put: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => visit('put', url, data, options),
-        patch: (url: string, data: unknown = {}, options: Record<string, unknown> = {}) => visit('patch', url, data, options),
-        delete: (url: string, options: Record<string, unknown> = {}) => visit('delete', url, options.data ?? {}, options),
+        visit: (url: string, options: Record<string, unknown> = {}) =>
+            visit(
+                String(options.method ?? 'get'),
+                url,
+                options.data ?? {},
+                options,
+            ),
+        get: (
+            url: string,
+            data: unknown = {},
+            options: Record<string, unknown> = {},
+        ) => visit('get', url, data, options),
+        post: (
+            url: string,
+            data: unknown = {},
+            options: Record<string, unknown> = {},
+        ) => visit('post', url, data, options),
+        put: (
+            url: string,
+            data: unknown = {},
+            options: Record<string, unknown> = {},
+        ) => visit('put', url, data, options),
+        patch: (
+            url: string,
+            data: unknown = {},
+            options: Record<string, unknown> = {},
+        ) => visit('patch', url, data, options),
+        delete: (url: string, options: Record<string, unknown> = {}) =>
+            visit('delete', url, options.data ?? {}, options),
         reload: () => true,
     };
 
-    function useForm<T extends Record<string, unknown>>(initial: T): T & FakeForm {
+    function useForm<T extends Record<string, unknown>>(
+        initial: T,
+    ): T & FakeForm {
         let defaults = clone(initial);
-        let transformer = (data: Record<string, unknown>): Record<string, unknown> => data;
+        let transformer = (
+            data: Record<string, unknown>,
+        ): Record<string, unknown> => data;
         let pending: SubmitOptions | null = null;
         const keys = Object.keys(initial);
+        let defaultsCalled = false;
 
         const form: FakeForm = reactive({
             ...clone(initial),
@@ -141,8 +183,22 @@ export function createInertiaFake() {
             get isDirty(): boolean {
                 return JSON.stringify(form.data()) !== JSON.stringify(defaults);
             },
+            defaults(values: Record<string, unknown>) {
+                defaultsCalled = true;
+                defaults = clone({
+                    ...(defaults as Record<string, unknown>),
+                    ...values,
+                }) as T;
+
+                return form;
+            },
             data(): Record<string, unknown> {
-                return Object.fromEntries(keys.map((key) => [key, (form as Record<string, unknown>)[key]]));
+                return Object.fromEntries(
+                    keys.map((key) => [
+                        key,
+                        (form as Record<string, unknown>)[key],
+                    ]),
+                );
             },
             transform(callback: typeof transformer) {
                 transformer = callback;
@@ -181,18 +237,27 @@ export function createInertiaFake() {
                 pending = options;
                 form.requests.push({ method, url, data, options });
             },
-            post: (url: string, options: SubmitOptions = {}) => form.submit('post', url, options),
-            put: (url: string, options: SubmitOptions = {}) => form.submit('put', url, options),
-            patch: (url: string, options: SubmitOptions = {}) => form.submit('patch', url, options),
-            delete: (url: string, options: SubmitOptions = {}) => form.submit('delete', url, options),
+            post: (url: string, options: SubmitOptions = {}) =>
+                form.submit('post', url, options),
+            put: (url: string, options: SubmitOptions = {}) =>
+                form.submit('put', url, options),
+            patch: (url: string, options: SubmitOptions = {}) =>
+                form.submit('patch', url, options),
+            delete: (url: string, options: SubmitOptions = {}) =>
+                form.submit('delete', url, options),
             async succeed(): Promise<void> {
                 const options = pending ?? {};
 
                 pending = null;
                 form.clearErrors();
                 form.wasSuccessful = true;
+                defaultsCalled = false;
                 await (options.onSuccess as (() => unknown) | undefined)?.();
-                defaults = clone(form.data()) as T;
+
+                if (!defaultsCalled) {
+                    defaults = clone(form.data()) as T;
+                }
+
                 form.processing = false;
                 (options.onFinish as (() => unknown) | undefined)?.();
             },
@@ -201,7 +266,11 @@ export function createInertiaFake() {
 
                 pending = null;
                 form.clearErrors().setError(errors);
-                (options.onError as ((errors: Record<string, string>) => unknown) | undefined)?.(errors);
+                (
+                    options.onError as
+                        | ((errors: Record<string, string>) => unknown)
+                        | undefined
+                )?.(errors);
                 form.processing = false;
                 (options.onFinish as (() => unknown) | undefined)?.();
             },
@@ -218,7 +287,15 @@ export function createInertiaFake() {
         forms.length = 0;
     }
 
-    return { router, useForm, fireBefore, visits, forms, beforeHandlers, reset };
+    return {
+        router,
+        useForm,
+        fireBefore,
+        visits,
+        forms,
+        beforeHandlers,
+        reset,
+    };
 }
 
 export type InertiaFake = ReturnType<typeof createInertiaFake>;
