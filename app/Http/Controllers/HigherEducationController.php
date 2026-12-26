@@ -90,6 +90,12 @@ class HigherEducationController extends Controller
             ->firstOrFail();
         $subject = $this->findOrCreateSubject($request, $codes);
 
+        // A mesma UC, com a mesma edição, no mesmo ano: diz-se junto do campo, em vez de chegar à
+        // restrição da base de dados (que daria um erro 500).
+        if (SchoolClass::query()->where('academic_year_id', $year->id)->where('subject_id', $subject->id)->where('label', $request->validated('label'))->exists()) {
+            throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);
+        }
+
         $class = $classes->create([
             'academic_year_id' => $year->id,
             'subject_id' => $subject->id,

@@ -46,6 +46,21 @@ class HigherEducationWorkflowTest extends TestCase
     }
 
     #[Test]
+    public function creating_the_same_unit_twice_is_refused_next_to_the_field_and_creates_nothing(): void
+    {
+        [$teacher, $organization] = $this->personalAccount('Docente Teste Repetição');
+        $this->grant($organization, $teacher);
+        $this->actAs($teacher, $organization)->post('/superior/anos', ['label' => '2026/2027', 'starts_on' => '2026-09-01', 'ends_on' => '2027-07-31'])->assertSessionHasNoErrors();
+        $year = $this->inTenant($organization, fn () => AcademicYear::query()->where('education_level', EducationLevel::Higher)->sole());
+        $unit = ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => 'UF01', 'label' => '1.º semestre'];
+
+        $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasNoErrors();
+        $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasErrors('label');
+
+        $this->assertSame(1, $this->inTenant($organization, fn () => SchoolClass::query()->count()));
+    }
+
+    #[Test]
     public function school_classes_are_not_higher_education_and_non_teachers_cannot_read_units(): void
     {
         [$teacher, $organization] = $this->personalAccount('Docente Teste Segurança');
