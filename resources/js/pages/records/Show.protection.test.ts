@@ -129,4 +129,16 @@ describe('records/Show — proteção do registo', () => {
         await page.findAll('button').find((button) => button.text() === 'Cancelar')!.trigger('click');
         expect(text()).toBe('');
     });
+
+    it('limpar o registo nunca traz de volta o texto de uma gravação anterior', async () => {
+        const page = mountPage();
+        const form = fake().forms[0];
+        // É o que o `useForm` faz depois de gravar: o que lá estava passa a ser o «por omissão».
+        (form as unknown as { defaults: (values: Record<string, unknown>) => void }).defaults({ description: 'Texto do aluno A.' });
+        await page.get('textarea').setValue('Outro.');
+
+        await page.findAll('button').find((button) => button.text() === 'Limpar')!.trigger('click');
+
+        expect((page.get('textarea').element as HTMLTextAreaElement).value).toBe('');
+    });
 });
