@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.19] — 2026-12-26
+
+> **Seguimento dos rascunhos da grelha e das «Novidades».** Integrado na main. Sem migrações. Não publicado.
+
+### Corrigido
+- **Rascunhos da grelha de correção.** Uma nota em que o professor volta a mexer, ou que recupera, fica com a data de agora,
+  para não ser tomada por antiga. O bónus por atribuir passa a ler-se em palavras («sem bónus atribuído»).
+- **«Novidades».** As referências internas saem sem partir a frase em que estavam, e as notas destinadas à equipa técnica
+  deixam de aparecer.
+
+### Interno
+- Testes da grelha: nota apagada sem registo no servidor e «Ignorar rascunho» sem reescrever o que foi digitado.
+
 ## [0.334.18] — 2026-12-26
 
 > **Proteção das classificações e privacidade em computadores partilhados.** Integrado na main a partir das PR #513, #511,
