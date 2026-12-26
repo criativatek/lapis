@@ -211,9 +211,7 @@ class RosterImportController extends Controller
 
         $preview = $this->tempStorage->exists($token) ? $this->tempStorage->readPreview($token) : null;
 
-        // A revisão é de quem carregou o ficheiro: os candidatos («este aluno já existe?»)
-        // dizem respeito às turmas dele, não às de um colega que tenha o endereço.
-        abort_if($preview !== null && ($preview['user_id'] ?? null) !== $this->user($request)->id, 404);
+        $this->assertOwnsReview($request, $preview);
 
         if ($preview === null) {
             Inertia::flash('toast', [
@@ -260,9 +258,8 @@ class RosterImportController extends Controller
         // single byte is written into it.
         abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
 
-        // Juntar fotografias a uma revisão é continuar a de quem a começou (o mesmo dono do show()).
-        $existing = $this->tempStorage->readPreview($token);
-        abort_if($existing !== null && ($existing['user_id'] ?? null) !== $this->user($request)->id, 404);
+        // Juntar fotografias a uma revisão é continuar a de quem a começou.
+        $this->assertOwnsReview($request, $this->tempStorage->readPreview($token));
 
         $validated = $request->validate([
             'photos' => ['required', 'file', 'mimes:doc,docx'],
@@ -361,6 +358,7 @@ class RosterImportController extends Controller
         Gate::authorize('discardPending', $class);
 
         if ($this->tempStorage->belongsToClass($token, $class->id)) {
+            $this->assertOwnsReview($request, $this->tempStorage->readPreview($token));
             $this->tempStorage->delete($token);
         }
 
@@ -374,10 +372,11 @@ class RosterImportController extends Controller
             : to_route('classes.show', ['class' => $class->ulid, 'importar' => 1]);
     }
 
-    public function previewPhoto(SchoolClass $class, string $token, int $index): Response
+    public function previewPhoto(Request $request, SchoolClass $class, string $token, int $index): Response
     {
         Gate::authorize('manageRoster', $class);
         abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
+        $this->assertOwnsReview($request, $this->tempStorage->readPreview($token));
 
         $extension = $this->guessExtension($token, $index);
 
@@ -388,6 +387,19 @@ class RosterImportController extends Controller
         abort_if($bytes === null, 404);
 
         return response($bytes, 200, ['Content-Type' => "image/{$extension}"]);
+    }
+
+    /**
+     * A revisão é de quem carregou o ficheiro: os candidatos («este aluno já existe?») e as
+     * fotografias dizem respeito ao que essa pessoa trouxe, não a um colega com acesso à mesma
+     * turma que tenha o endereço. Vale para todos os endpoints que usam o token; sem
+     * pré-visualização guardada não há dono a comparar.
+     *
+     * @param  array<string, mixed>|null  $preview
+     */
+    protected function assertOwnsReview(Request $request, ?array $preview): void
+    {
+        abort_if($preview !== null && ($preview['user_id'] ?? null) !== $this->user($request)->id, 404);
     }
 
     protected function guessExtension(string $token, int $index): ?string
@@ -411,6 +423,7 @@ class RosterImportController extends Controller
         // photos and must guarantee their cleanup regardless of outcome, so
         // only IT sits inside try/finally.
         Gate::authorize('manageRoster', $class);
+        $this->assertOwnsReview($request, $this->tempStorage->readPreview($token));
 
         $data = $request->validate($this->rowRules());
 

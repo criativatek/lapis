@@ -28,6 +28,8 @@ const props = defineProps<{
     /** `PUT …/items/notes`, que grava o comentário. */
     url: string;
     editable: boolean;
+    /** Quando enviar o pedido: a grelha usa-o para não interromper a gravação das notas. */
+    schedule?: (write: (done: () => void) => void) => void;
 }>();
 
 const emit = defineEmits<{ saved: [value: string | null] }>();
@@ -75,7 +77,10 @@ function save(value: string): void {
     busy.value = true;
     error.value = null;
 
-    router.put(props.url, { notes: { [props.itemId]: trimmed } }, {
+    // Na grelha, o pedido espera pela gravação das notas em vez de a interromper.
+    const schedule = props.schedule ?? ((write: (done: () => void) => void) => write(() => {}));
+
+    schedule((done) => router.put(props.url, { notes: { [props.itemId]: trimmed } }, {
         preserveScroll: true,
         preserveState: true,
         only: [],
@@ -91,8 +96,9 @@ function save(value: string): void {
         },
         onFinish: () => {
             busy.value = false;
+            done();
         },
-    });
+    }));
 }
 </script>
 

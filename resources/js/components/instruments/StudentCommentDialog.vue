@@ -29,6 +29,8 @@ const props = withDefaults(defineProps<{
     ready?: boolean;
     /** A leitura do texto gravado falhou: não se deixa gravar por cima sem a versão certa. */
     loadFailed?: boolean;
+    /** Quando enviar o pedido: a grelha usa-o para não interromper a gravação das notas. */
+    schedule?: (write: (done: () => void) => void) => void;
 }>(), { ready: true, loadFailed: false });
 
 const open = defineModel<boolean>('open', { required: true });
@@ -159,7 +161,10 @@ function save(value: string): void {
     busy.value = true;
     error.value = null;
 
-    router.put(props.url, { body: trimmed, lock_version: props.lockVersion }, {
+    // Na grelha, o pedido espera pela gravação das notas em vez de a interromper.
+    const schedule = props.schedule ?? ((write: (done: () => void) => void) => write(() => {}));
+
+    schedule((done) => router.put(props.url, { body: trimmed, lock_version: props.lockVersion }, {
         preserveScroll: true,
         preserveState: true,
         only: [],
@@ -190,8 +195,9 @@ function save(value: string): void {
         },
         onFinish: () => {
             busy.value = false;
+            done();
         },
-    });
+    }));
 }
 </script>
 

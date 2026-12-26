@@ -192,6 +192,64 @@ class RosterImportReviewUrlTest extends TestCase
         ])->assertNotFound();
     }
 
+    /**
+     * Uma revisão com fotografia, carregada por outra pessoa que não a autenticada.
+     *
+     * @return array{SchoolClass, string, list<array<string, mixed>>}
+     */
+    protected function someoneElsesReview(): array
+    {
+        $class = $this->createClass();
+        $location = (string) $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $this->roster()])
+            ->headers->get('Location');
+        $token = $this->tokenFrom($location);
+        $storage = app(RosterImportTempStorage::class);
+
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports/{$token}/photos", [
+            'photos' => UploadedFile::fake()->createWithContent('photos.docx', file_get_contents(DocxFixtureBuilder::build([
+                ['name' => 'Maria Teste', 'imageBytes' => DocxFixtureBuilder::tinyJpeg()],
+            ]))),
+            'rows' => $storage->readPreview($token)['rows'] ?? [],
+        ])->assertRedirect($location);
+
+        $preview = $storage->readPreview($token) ?? [];
+        $preview['user_id'] = $this->user->id + 1000;
+        $storage->storePreview($token, $preview);
+
+        return [$class, $token, array_values($preview['rows'] ?? [])];
+    }
+
+    #[Test]
+    public function someone_else_cannot_see_the_photographs_of_a_review(): void
+    {
+        [$class, $token] = $this->someoneElsesReview();
+
+        $this->actingAs($this->user)->get("/classes/{$class->ulid}/roster-imports/{$token}/photos/0")->assertNotFound();
+    }
+
+    #[Test]
+    public function someone_else_cannot_confirm_a_review_nor_consume_its_folder(): void
+    {
+        [$class, $token, $rows] = $this->someoneElsesReview();
+
+        $this->actingAs($this->user)
+            ->post("/classes/{$class->ulid}/roster-imports/{$token}/confirm", ['rows' => $rows])
+            ->assertNotFound();
+
+        $this->assertTrue(app(RosterImportTempStorage::class)->exists($token));
+        $this->assertDatabaseCount('enrollments', 0);
+    }
+
+    #[Test]
+    public function someone_else_cannot_discard_a_review(): void
+    {
+        [$class, $token] = $this->someoneElsesReview();
+
+        $this->actingAs($this->user)->delete("/classes/{$class->ulid}/roster-imports/{$token}")->assertNotFound();
+
+        $this->assertTrue(app(RosterImportTempStorage::class)->exists($token));
+    }
+
     #[Test]
     public function another_organization_cannot_open_the_review(): void
     {

@@ -495,7 +495,122 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         await settle();
 
         expect(fake().visits).toHaveLength(0);
+        // Sem o diálogo genérico: o que se escreveu já foi substituído; diz-se o quê.
+        expect(dialogText()).toBe('');
+        expect(wrapper.get('[data-testid="stale-notice"]').text()).toContain('Aluno Teste (Q1): escreveu 13; está 9.');
+        // Visto o aviso, sair de novo já não é travado.
+        expect(leaveTo()).toBe(true);
+    });
+
+    it('um POST que sai (terminar a sessão) com uma nota acima da cotação pergunta', async () => {
+        await typePoints('25');
+
+        expect(fake().router.post('/logout')).toBe(false);
+        await settle();
+
+        expect(fake().visits).toHaveLength(0);
         expect(dialogText()).toContain('Tem alterações por guardar');
+
+        button('unsaved-leave')!.click();
+        await settle();
+
+        expect(fake().visits.map((visit) => [visit.method, visit.url])).toEqual([['post', expect.stringContaining('/logout')]]);
+    });
+
+    it('trocar de organização com texto inválido numa caixa pergunta', async () => {
+        await typePoints('1a');
+
+        expect(fake().router.post('/organizations/switch', { organization: 'x' })).toBe(false);
+        await settle();
+
+        expect(dialogText()).toContain('Grelha de correção');
+    });
+
+    it('um POST que sai com notas que se podem gravar grava primeiro e depois segue', async () => {
+        await typePoints('13');
+
+        expect(fake().router.post('/logout')).toBe(false);
+        expect(inertia.posts).toHaveLength(1);
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(fake().visits.map((visit) => visit.method)).toEqual(['post']);
+    });
+
+    it('texto inválido trava «Concluir correção», mesmo sem nada por guardar', async () => {
+        await typePoints('1a');
+
+        expect(fake().router.post('/instruments/instrument-a/complete')).toBe(false);
+        await settle();
+
+        expect(dialogText()).toContain('Grelha de correção');
+        expect(wrapper.findAll('button').find((candidate) => candidate.text().includes('Concluir correção'))!.attributes('disabled')).toBeDefined();
+    });
+
+    it('com as notas a gravar, o «Conteúdo» espera por elas em vez de as interromper', async () => {
+        await typePoints('7');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.posts).toHaveLength(1);
+
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        expect(inertia.puts).toHaveLength(0);
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(inertia.puts).toHaveLength(1);
+
+        // E uma nota nova espera pelo «Conteúdo», já com o lock_version atualizado.
+        await typePoints('3');
+        await vi.advanceTimersByTimeAsync(3000);
+        expect(inertia.posts).toHaveLength(1);
+
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(inertia.posts).toHaveLength(2);
+        expect(inertia.posts[1].data.cells[0]).toMatchObject({ points_earned: 3, lock_version: 8 });
+    });
+
+    it('sair com o «Conteúdo» à espera da sua vez leva-o antes de seguir', async () => {
+        await typePoints('7');
+        await vi.advanceTimersByTimeAsync(3000);
+
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+
+        expect(leaveTo()).toBe(false);
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        expect(inertia.puts).toHaveLength(1);
+        expect(fake().visits).toHaveLength(0);
+
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(fake().visits).toHaveLength(1);
+    });
+
+    it('sem a Navigation API, se o passo repetido acabar na grelha pede-a de novo ao servidor', async () => {
+        await typePoints('13');
+        pressBack();
+        await restoreArrives();
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+
+        // O `popstate` do passo repetido, ainda no endereço da grelha.
+        window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        await vi.advanceTimersByTimeAsync(100);
+
+        expect(fake().visits).toHaveLength(1);
+        expect(fake().visits[0].options).toMatchObject({ preserveState: false, replace: true });
     });
 
     it('a guarda nunca intercepta, por conta da grelha, o pedido do «Conteúdo»', async () => {
@@ -535,6 +650,12 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
         vi.unstubAllGlobals();
     });
 
+    /** O foco é posto depois de a página assentar (o Inertia repõe o deslocamento). */
+    async function focused(): Promise<void> {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+        await nextTick();
+    }
+
     function pointer(fine: boolean): void {
         vi.stubGlobal('matchMedia', (query: string) => ({ matches: fine && query === '(pointer: fine)', media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     }
@@ -542,7 +663,7 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
     it('com rato, o foco começa na primeira célula de nota, não no «Conteúdo»', async () => {
         pointer(true);
         wrapper = mount(Grid, { props: props(), attachTo: document.body });
-        await nextTick();
+        await focused();
 
         expect(document.activeElement?.getAttribute('data-cell')).toBe('0-0');
         expect(wrapper.find('[data-testid="content-input"]').exists()).toBe(true);
@@ -566,7 +687,7 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
     it('com a primeira célula já preenchida, o foco vai para a primeira VAZIA', async () => {
         pointer(true);
         wrapper = mount(Grid, { props: twoQuestions(14, null), attachTo: document.body });
-        await nextTick();
+        await focused();
 
         expect(document.activeElement?.getAttribute('data-cell')).toBe('0-1');
     });
@@ -574,7 +695,7 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
     it('com tudo preenchido, o conteúdo vai selecionado: escrever substitui, não junta («34» + «1» ≠ «341»)', async () => {
         pointer(true);
         wrapper = mount(Grid, { props: twoQuestions(14, 12), attachTo: document.body });
-        await nextTick();
+        await focused();
 
         const active = document.activeElement as HTMLInputElement;
 
@@ -587,8 +708,30 @@ describe('instruments/Grid — onde se escreve a primeira nota (N9)', () => {
     it('num ecrã tátil não abre o teclado sozinho', async () => {
         pointer(false);
         wrapper = mount(Grid, { props: props(), attachTo: document.body });
-        await nextTick();
+        await focused();
 
         expect(document.activeElement).toBe(document.body);
+    });
+
+    it('não foca uma coluna de bónus nem quem entrou depois do elemento', async () => {
+        pointer(true);
+        const base = props();
+        const bonus = { ...base.items[0], id: 32, code: 'B1', is_bonus: true };
+        const late = { ...base.students[0], enrollment_id: 12, name: 'Aluno Tardio', class_number: 0, joined_after_instrument: true };
+
+        wrapper = mount(Grid, { props: { ...base, items: [bonus, base.items[0]], students: [late, base.students[0]] }, attachTo: document.body });
+        await focused();
+
+        expect(document.activeElement?.getAttribute('data-cell')).toBe('1-1');
+    });
+
+    it('com a célula escolhida fora do ecrã não foca nenhuma: não se escreve às cegas', async () => {
+        pointer(true);
+        vi.spyOn(HTMLInputElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 1074, bottom: 1102, left: 300, right: 380, width: 80, height: 28 } as DOMRect);
+        wrapper = mount(Grid, { props: props(), attachTo: document.body });
+        await focused();
+
+        expect(document.activeElement).toBe(document.body);
+        vi.restoreAllMocks();
     });
 });
