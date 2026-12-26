@@ -37,6 +37,15 @@ export const FOUNDER_DEADLINE = '31 de dezembro de 2026';
 export const BASE_ACTIVE_CLASSES = 8;
 export const BASE_ACTIVE_STUDENTS = 300;
 
+/**
+ * A IA está suspensa em produção (decisão de 22/12) e a página não pode vender
+ * como disponível o que está desligado. Não muda o que cada plano inclui: os
+ * direitos continuam no `EntitlementsSeeder`. Na reativação, retira-se isto.
+ */
+export const AI_UNAVAILABLE_NOTE =
+    'As funcionalidades de IA estão temporariamente indisponíveis.';
+export const AI_UNAVAILABLE_TAG = '(temporariamente indisponível)';
+
 export type PlanCommercial = {
     /** The one line that has to land, even if nothing else is read. */
     headline: string;
@@ -111,7 +120,7 @@ export const PLAN_COPY: Record<string, PlanCommercial> = {
             'Apoio à definição do próximo passo pedagógico',
             'Evolução do aluno após o início de cada estratégia',
             'Síntese de acompanhamento do aluno, para imprimir',
-            'IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios',
+            `IA pedagógica: sugere estratégias e ajuda a aperfeiçoar relatórios ${AI_UNAVAILABLE_TAG}`,
             'Importações avançadas: o calendário publicado pela escola e as grelhas de correção',
             'Cópia de segurança completa, restauro e histórico de backups',
         ],
@@ -282,9 +291,12 @@ export const COMPARE_ROWS: readonly CompareRow[] = [
     // assessment» — nothing in the code lets a model touch a classification,
     // and naming a capability the product does not have would be inventing
     // one.
-    { label: 'IA pedagógica', modules: ['ai_assistance'] },
     {
-        label: 'IA aplicada a relatórios',
+        label: `IA pedagógica ${AI_UNAVAILABLE_TAG}`,
+        modules: ['ai_assistance'],
+    },
+    {
+        label: `IA aplicada a relatórios ${AI_UNAVAILABLE_TAG}`,
         modules: ['ai_assistance', 'report_pedagogical_analysis'],
     },
     // The half of §7 that IS paid. Exporting your own data has no row at all

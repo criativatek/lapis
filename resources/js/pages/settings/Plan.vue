@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -255,9 +256,12 @@ function formatDate(iso: string): string {
                     </template>
                 </p>
                 <p class="text-sm text-muted-foreground">
-                    Depois de preenchidos os dados de faturação, recebe o IBAN
-                    e uma referência. O plano é ativado depois de confirmarmos a
+                    Depois de preenchidos os dados de faturação, recebe o IBAN e
+                    uma referência. O plano é ativado depois de confirmarmos a
                     entrada do pagamento.
+                </p>
+                <p class="text-sm font-medium" data-test="ai-unavailable">
+                    {{ AI_UNAVAILABLE_NOTE }}
                 </p>
             </div>
 
@@ -298,8 +302,8 @@ function formatDate(iso: string): string {
             <div class="space-y-1">
                 <h3 class="text-sm font-medium">Tem um código?</h3>
                 <p class="text-sm text-muted-foreground">
-                    Introduza um código promocional ou de acesso fornecido
-                    pela equipa Lapispro.
+                    Introduza um código promocional ou de acesso fornecido pela
+                    equipa Lapispro.
                 </p>
             </div>
 

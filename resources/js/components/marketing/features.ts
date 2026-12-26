@@ -18,6 +18,7 @@ import {
     Wand2,
 } from '@lucide/vue';
 import type { Component } from 'vue';
+import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import { CAPTURES } from './captures';
 import type { Capture } from './captures';
 
@@ -202,7 +203,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'IA que lê, não que decide',
-                body: 'No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota.',
+                body: `No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota. ${AI_UNAVAILABLE_NOTE}`,
             },
         ],
         steps: [
@@ -312,7 +313,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'Redação apoiada por IA',
-                body: 'No plano Pro, a IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
+                body: `No plano Pro, a IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado. ${AI_UNAVAILABLE_NOTE}`,
             },
         ],
         steps: [

@@ -3,15 +3,16 @@ import { Link } from '@inertiajs/vue3';
 import { ArrowRight, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
-import { register } from '@/routes';
 import { LANDING_PRIMARY } from './chrome';
 import {
+    AI_UNAVAILABLE_NOTE,
     FOUNDER_DEADLINE,
     FOUNDER_PRICE_PER_YEAR,
     FOUNDER_SEATS,
     PRO_PRICE_PER_YEAR,
 } from './commercial';
 import RevealOnScroll from './RevealOnScroll.vue';
+import { register } from '@/routes';
 
 /**
  * Native <details>, not a scripted accordion: it opens without JavaScript, it
@@ -60,7 +61,7 @@ const questions = computed(() => [
     },
     {
         question: 'A IA decide as classificações?',
-        answer: 'Não. Nenhuma classificação é atribuída, alterada ou decidida por um modelo. O cálculo é determinístico e explicável, o Lapispro propõe a partir do perfil e do que está registado, e a confirmação é sempre do professor. Se decidir diferente da proposta, a diferença e a razão ficam registadas.',
+        answer: `Não. Nenhuma classificação é atribuída, alterada ou decidida por um modelo. O cálculo é determinístico e explicável, o Lapispro propõe a partir do perfil e do que está registado, e a confirmação é sempre do professor. Se decidir diferente da proposta, a diferença e a razão ficam registadas. ${AI_UNAVAILABLE_NOTE}`,
     },
     {
         question: 'Existe uma versão gratuita?',
