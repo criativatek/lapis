@@ -273,6 +273,7 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
             pause = false,
             lesson = null as typeof context | null,
             ended = false,
+            expired = false,
         } = {},
     ) {
         const first = mount(Index, {
@@ -317,6 +318,18 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
             expect(window.sessionStorage.getItem(key)).toContain(
                 '"state":"ended"',
             );
+        }
+
+        if (expired) {
+            // Continua guardado como «running», mas o fim já passou.
+            const key = 'lapispro.classroom.run.v2:scope-r';
+            const stored = window.sessionStorage.getItem(key) ?? '';
+            const past = stored.replace(
+                /"endAt":\d+/,
+                `"endAt":${Date.now() - 1000}`,
+            );
+            expect(past).not.toBe(stored);
+            window.sessionStorage.setItem(key, past);
         }
 
         const second = mount(Index, {
@@ -370,6 +383,15 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
 
     it('com o temporizador terminado, a faixa não diz que a contagem continuou', async () => {
         const wrapper = await reloadAfterStarting(false, { ended: true });
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
+        expect(strip).not.toContain('a contagem continuou');
+        wrapper.unmount();
+    });
+
+    it('com o temporizador expirado fora da Sala, a faixa não diz que a contagem continuou', async () => {
+        const wrapper = await reloadAfterStarting(false, { expired: true });
         const strip = wrapper.find('[data-test="classroom-restore"]').text();
 
         expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
