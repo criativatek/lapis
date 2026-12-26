@@ -34,7 +34,8 @@
         </script>
 
         {{-- EXPERIMENTAL (não integrar): liga uma das quatro propostas visuais com
-             ?design=a|b|c|d ; ?design=off volta ao actual. Fica guardado no
+             ?design=a|b|c|d1|d2 (d = d1; d2 = D com a barra azul-marinho);
+             ?design=off volta ao actual. Fica guardado no
              localStorage deste navegador. Inexistente em produção. --}}
         @if (! app()->isProduction() && ! $publicPage)
             <script>
@@ -47,7 +48,13 @@
 
                     var design = window.localStorage.getItem('lapis:design');
 
-                    if (['a', 'b', 'c', 'd'].indexOf(design) !== -1) {
+                    if (design === 'd1' || design === 'd2') {
+                        document.documentElement.dataset.design = 'd';
+
+                        if (design === 'd2') {
+                            document.documentElement.dataset.designBar = 'navy';
+                        }
+                    } else if (['a', 'b', 'c', 'd'].indexOf(design) !== -1) {
                         document.documentElement.dataset.design = design;
                     }
                 })();

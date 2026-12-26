@@ -366,6 +366,10 @@
     --chip: hsl(38 92% 95%);
     --chip-border: hsl(38 60% 74%);
     --chip-foreground: hsl(219 45% 19%);
+}
+/* D1 (barra clara). Em D2 (`data-design-bar='navy'`) a barra fica com os
+ * tokens azul-marinho do produto, sem qualquer redefinição. */
+:root[data-design='d']:not(.dark, [data-design-bar='navy']) {
     --sidebar-background: hsl(40 14% 96%);
     --sidebar-foreground: hsl(222 14% 32%);
     --sidebar-primary: hsl(222 48% 22%);
@@ -473,8 +477,75 @@
     border-color: var(--border);
 }
 :root[data-design='d'] h2.text-xl { font-size: 1.5rem; letter-spacing: -0.025em; }
-:root[data-design='d'] thead th { font-weight: 500; color: var(--muted-foreground); font-size: 0.75rem; }
-:root[data-design='d'] [class*='tracking-[.08em]'] { text-transform: none; letter-spacing: 0; font-size: 0.8125rem; }
+/* Sem forçar a cor: os cabeçalhos de domínio têm tinta própria e, no escuro,
+ * o cinza descia a 2,4:1 sobre ela. */
+:root[data-design='d'] thead th { font-weight: 500; font-size: 0.75rem; }
+:root[data-design='d'] [class*='tracking-[.08em]'] { text-transform: none; letter-spacing: 0; font-size: 0.875rem; }
 :root[data-design='d'] [data-slot='sidebar'] [class*='brand-amber'] { color: var(--sidebar-foreground); opacity: 0.8; }
-:root[data-design='d']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'],
-:root[data-design='d']:not(.dark) [data-slot='sidebar'] [class*='text-blue-300'] > svg { color: var(--sidebar-foreground); }
+:root[data-design='d']:not(.dark, [data-design-bar='navy']) [data-slot='sidebar'] [class*='text-blue-300'],
+:root[data-design='d']:not(.dark, [data-design-bar='navy']) [data-slot='sidebar'] [class*='text-blue-300'] > svg { color: var(--sidebar-foreground); }
+
+/* ═════════════ D1 e D2: problemas medidos no Painel (26/12) ═════════════ */
+
+/* Sobre a barra azul-marinho (D2, e D1 no escuro) o anel azul de foco não
+ * chega a 3:1: o foco usa o anel âmbar da própria barra, como no produto. */
+:root[data-design='d'][data-design-bar='navy'] [data-slot='sidebar'],
+:root[data-design='d'].dark [data-slot='sidebar'] { --ring: var(--sidebar-ring); }
+
+/*
+ * «Reportar problema» deixa de flutuar sobre o conteúdo: passa para um lugar
+ * reservado no topo, ao lado dos atalhos, e rola com a página. Só ícone (o nome
+ * acessível mantém-se). ANDAIME: a ordem de foco continua a do DOM (no fim);
+ * no produto o botão tem de ser um item de HeaderActions.
+ */
+:root[data-design='d'] [data-app-header] { padding-right: 3.75rem; }
+:root[data-design='d'] [data-issue-launcher] {
+    position: absolute;
+    top: 0.375rem;
+    right: 0.5rem;
+    bottom: auto;
+    width: 2.75rem;
+    padding-inline: 0;
+    box-shadow: none;
+    background-color: transparent;
+}
+:root[data-design='d'] [data-issue-launcher] > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+@media (min-width: 640px) {
+    :root[data-design='d'] [data-issue-launcher] { width: 2.25rem; height: 2.25rem; }
+}
+@media (min-width: 768px) {
+    :root[data-design='d'] [data-issue-launcher] { top: 1.125rem; right: 1.25rem; }
+    /* A folga no fim da página existia só para o botão flutuante. */
+    :root[data-design='d'] [data-issue-reporter-clearance] { height: 1rem; }
+}
+@media (max-width: 767px) {
+    /* Fica a folga para a navegação inferior. */
+    :root[data-design='d'] [data-issue-reporter-clearance] { height: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
+
+/* Uma serifa (a saudação) e uma escala: 12 · 14 · 16 · 24 · 32. */
+:root[data-design='d'] main .font-serif.italic {
+    font-family: var(--font-sans);
+    font-style: normal;
+}
+:root[data-design='d'] main .italic { font-style: normal; }
+:root[data-design='d'] main [class*='text-[12.5px]'] { font-size: 0.75rem; }
+:root[data-design='d'] main [class*='text-[13px]'],
+:root[data-design='d'] main [class*='text-[13.5px]'] { font-size: 0.875rem; }
+:root[data-design='d'] main [class*='text-[15px]'] { font-size: 1rem; }
+
+/* Dias vazios da semana: a altura vem do conteúdo (mantém alvo >= 44px). */
+:root[data-design='d'] [data-testid='week-agenda'] ol > li > a[class*='min-h-'] { min-height: 3.5rem; }
+
+/* D1 no claro: os rótulos «Configuração»/«Ajuda» ficavam a 3,7:1 e a marca
+ * âmbar do item ativo a 1,7:1 sobre a barra clara. */
+:root[data-design='d']:not(.dark, [data-design-bar='navy']) [data-slot='sidebar-group-label'] { color: var(--sidebar-foreground); opacity: 1; }
+:root[data-design='d']:not(.dark, [data-design-bar='navy']) [data-slot='sidebar'] [data-active='true']::before { background-color: hsl(32 90% 36%); }
