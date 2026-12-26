@@ -1,7 +1,10 @@
+import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 import { toast } from 'vue-sonner';
 import { initializeHttpErrorDialog } from './httpErrorDialog';
 import { projectionForTests, resetProjectionForTests, useProjectionNotice } from './projection';
+import { useUnsavedCheck } from './unsavedWork';
 
 type Listener = (event: CustomEvent) => void;
 
@@ -128,10 +131,15 @@ describe('httpErrorDialog — o que está escrito não se perde', () => {
     });
 
     it('sem ligação: avisa em português e a página fica', () => {
-        const fired = event('networkError', { error: new Error('offline') });
+        const fired = event('networkError', { error: Object.assign(new Error('offline'), { name: 'HttpNetworkError' }) });
 
         expect(fired.defaultPrevented).toBe(true);
         expect(dialog()!.textContent).toContain('Sem ligação');
+    });
+
+    it('um erro de JavaScript a tratar a resposta não é dado como falta de rede', () => {
+        expect(event('networkError', { error: new TypeError('x is undefined') }).defaultPrevented).toBe(false);
+        expect(dialog()).toBeNull();
     });
 
     it('um 502 do servidor da frente não mostra a página em inglês', () => {
@@ -139,15 +147,18 @@ describe('httpErrorDialog — o que está escrito não se perde', () => {
         expect(dialog()!.textContent).toContain('indisponível');
     });
 
-    it('versão nova com trabalho por guardar: não recarrega sozinha', () => {
-        const dirty = (unload: Event) => unload.preventDefault();
-        window.addEventListener('beforeunload', dirty);
+    it('versão nova com trabalho por guardar: não recarrega sozinha, e não acorda o fecho da página', () => {
+        const unload = vi.fn();
+        window.addEventListener('beforeunload', unload);
+        const page = mount(defineComponent({ setup: () => (useUnsavedCheck(() => true), () => h('p')) }));
 
         const fired = event('location', { versionChange: true });
 
         expect(fired.defaultPrevented).toBe(true);
         expect(buttons()).toEqual(['Fechar', 'Atualizar a página']);
-        window.removeEventListener('beforeunload', dirty);
+        expect(unload).not.toHaveBeenCalled();
+        window.removeEventListener('beforeunload', unload);
+        page.unmount();
     });
 
     it('versão nova sem nada por guardar, ou outra mudança de endereço, segue como sempre', () => {
