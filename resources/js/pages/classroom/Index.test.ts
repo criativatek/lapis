@@ -266,15 +266,31 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         }
     };
 
-    async function reloadAfterStarting(withCurtain: boolean) {
+    async function reloadAfterStarting(
+        withCurtain: boolean,
+        {
+            start = 'classroom-quick-5',
+            pause = false,
+            lesson = null as typeof context | null,
+        } = {},
+    ) {
         const first = mount(Index, {
-            props: { context: null, storage_scope: 'scope-r' },
+            props: { context: lesson, storage_scope: 'scope-r' },
             attachTo: document.body,
         });
 
         await flushAll();
-        await first.find('[data-test="classroom-quick-5"]').trigger('click');
+        await first.find(`[data-test="${start}"]`).trigger('click');
         await flushAll();
+
+        if (pause) {
+            (
+                document.querySelector(
+                    '[data-test="stage-toggle"]',
+                ) as HTMLButtonElement
+            ).click();
+            await flushAll();
+        }
 
         if (withCurtain) {
             document.dispatchEvent(
@@ -291,7 +307,7 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         document.body.innerHTML = '';
 
         const second = mount(Index, {
-            props: { context: null, storage_scope: 'scope-r' },
+            props: { context: lesson, storage_scope: 'scope-r' },
             attachTo: document.body,
         });
 
@@ -317,6 +333,37 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         expect(
             document.querySelector('[data-test="classroom-stage"]'),
         ).not.toBeNull();
+        wrapper.unmount();
+    });
+
+    it('a faixa não diz que a página foi recarregada (também serve a quem voltou à Sala)', async () => {
+        const wrapper = await reloadAfterStarting(false);
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Ficou a meio');
+        expect(strip).toContain('a contagem continuou');
+        expect(strip).not.toContain('recarregada');
+        wrapper.unmount();
+    });
+
+    it('com o temporizador em pausa, a faixa não diz que a contagem continuou', async () => {
+        const wrapper = await reloadAfterStarting(false, { pause: true });
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
+        expect(strip).not.toContain('a contagem continuou');
+        wrapper.unmount();
+    });
+
+    it('sem contagem (o sumário), a faixa não fala em contagem', async () => {
+        const wrapper = await reloadAfterStarting(false, {
+            start: 'classroom-project-summary',
+            lesson: context,
+        });
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
+        expect(strip).not.toContain('a contagem continuou');
         wrapper.unmount();
     });
 
@@ -1281,5 +1328,39 @@ describe('classroom/Index — revisão de 2763cc2c', () => {
         await flush();
         expect(dialog.textContent).toContain('Ler é viajar.');
         wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — o que o botão «Sumário» anuncia', () => {
+    function hint(extra: Record<string, unknown>): string {
+        const wrapper = mount(Index, {
+            props: {
+                context: { ...context, ...extra },
+                storage_scope: 'scope-hint',
+            },
+        });
+        const text = wrapper
+            .find('[data-test="classroom-project-summary-hint"]')
+            .text();
+
+        wrapper.unmount();
+
+        return text;
+    }
+
+    it('avisa que o TPC vai junto', () => {
+        expect(hint({ homework: 'Página 44.' })).toBe(
+            'O sumário já escrito, com o TPC',
+        );
+        expect(hint({ homework: null })).toBe('O sumário já escrito');
+        expect(hint({ summary: null, homework: 'Página 44.' })).toBe(
+            'Ainda sem sumário; o TPC também aparece',
+        );
+    });
+
+    it('não chama «escrito» ao que só está planeado', () => {
+        expect(hint({ summary_is_planned: true, homework: null })).toBe(
+            'O que está planeado (sem sumário escrito)',
+        );
     });
 });
