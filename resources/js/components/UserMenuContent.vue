@@ -19,6 +19,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
+import { dropWrites } from '@/composables/teacherWrites';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
@@ -76,6 +77,8 @@ function switchTo(ulid: string): void {
 }
 
 function forgetBrowserData(): void {
+    // Nenhuma escrita à espera de vez passa para a sessão seguinte neste separador.
+    dropWrites();
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();

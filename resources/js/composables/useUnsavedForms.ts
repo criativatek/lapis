@@ -9,6 +9,7 @@ import {
 import { toast } from 'vue-sonner';
 import { copy, editedSinceSend, hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
 import {
+    dropWrites,
     isDispatching,
     isQueueBusy,
     isStalled,
@@ -235,7 +236,7 @@ export function useUnsavedForm(
                 } finally {
                     Object.assign(target, current);
                 }
-            });
+            }, { owner: form });
         }) as InertiaFormLike['submit'];
     }
 
@@ -274,12 +275,19 @@ export function useUnsavedForm(
         inFlight: flight,
         isDirty: options.isDirty ?? (() => target.isDirty === true || hasLaterEdits(form)),
         isSubmitting: () => submitting,
-        discard:
-            options.discard ??
-            (() => {
-                target.reset?.();
-                target.clearErrors?.();
-            }),
+        discard: () => {
+            // «Sair sem guardar» também retira o que este formulário tinha à espera de vez.
+            dropWrites(form);
+
+            if (options.discard !== undefined) {
+                options.discard();
+
+                return;
+            }
+
+            target.reset?.();
+            target.clearErrors?.();
+        },
         save:
             submit === undefined
                 ? undefined

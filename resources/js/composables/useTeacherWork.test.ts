@@ -6,7 +6,7 @@ import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import { editedSinceSend, hasLaterEdits } from './keepLaterEdits';
-import { installWriteOrdering, isDispatching, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
+import { installWriteOrdering, isDispatching, onStalledWrite, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
 import { useTeacherWork } from './useTeacherWork';
 import { resetUnsavedFormsForTests, useUnsavedForm } from './useUnsavedForms';
 
@@ -371,6 +371,46 @@ describe('a ordem das escritas', () => {
 });
 
 describe('useUnsavedForm', () => {
+    it('«Sair sem guardar» retira da fila o envio desse formulário, sem o deixar preso', async () => {
+        vi.useFakeTimers();
+        const page = mountWith(FormPage);
+        void queueWrite((track) => fake().router.put('/texto', {}, track({})));
+        page.form.note = 'a descartar';
+        page.submit();
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+        fake().router.visit('/outra');
+        await vi.advanceTimersByTimeAsync(0);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="unsaved-leave"]')!.click();
+        await vi.advanceTimersByTimeAsync(0);
+        respond(0);
+
+        expect(page.form.requests).toHaveLength(0);
+        expect(page.form.processing).toBe(false);
+        vi.useRealTimers();
+    });
+
+    it('«Guardar e continuar» que não chega a gravar volta a mostrar o aviso', async () => {
+        vi.useFakeTimers();
+        const notice = vi.fn();
+        onStalledWrite(notice);
+        const page = mountWith(TextPage);
+        void queueWrite((track) => fake().router.put('/pendurada', {}, track({})));
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+        page.draft = 'texto';
+        await vi.advanceTimersByTimeAsync(0);
+        fake().router.visit('/outra');
+        await vi.advanceTimersByTimeAsync(0);
+        notice.mockClear();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="unsaved-save"]')!.click();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(notice).toHaveBeenCalledOnce();
+        expect(gets()).toHaveLength(0);
+        vi.useRealTimers();
+    });
+
     it('«Guardar e continuar» não fica preso quando a gravação fica pendurada', async () => {
         vi.useFakeTimers();
         const page = mountWith(TextPage);

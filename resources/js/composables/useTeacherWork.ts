@@ -1,6 +1,6 @@
 import { computed, ref } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
-import { queueWrite } from '@/composables/teacherWrites';
+import { dropWrites, queueWrite } from '@/composables/teacherWrites';
 import type { Track } from '@/composables/teacherWrites';
 import { useUnsavedSource } from '@/composables/useUnsavedForms';
 
@@ -31,6 +31,7 @@ export function useTeacherWork(options: {
     request: (action: () => void) => void;
 } {
     const inFlight = ref(0);
+    const owner = {};
     const savedAt = ref<Date | null>(null);
 
     const { request } = useUnsavedSource({
@@ -39,14 +40,17 @@ export function useTeacherWork(options: {
         pageWritesPass: true,
         // As escritas passam pela fila, que se dá a conhecer à guarda enquanto lança o pedido.
         isSubmitting: () => false,
-        discard: options.discard,
+        discard: () => {
+            dropWrites(owner);
+            options.discard();
+        },
         save: options.save,
     });
 
     function write(send: (track: Track) => void): Promise<boolean> {
         inFlight.value++;
 
-        return queueWrite(send).then((saved) => {
+        return queueWrite(send, { owner }).then((saved) => {
             inFlight.value--;
 
             if (saved) {

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { isAdopting, isQueueBusy, isStalled, whenStalled } from '@/composables/teacherWrites';
+import { isAdopting, isQueueBusy, isStalled, remindStalled, whenStalled } from '@/composables/teacherWrites';
 import { onPopstateFirst } from '@/lib/popstateGate';
 import { useUnsavedCheck } from '@/lib/unsavedWork';
 
@@ -153,6 +153,9 @@ export function useUnsavedChangesGuard(options: {
 
             if (saved) {
                 run(action);
+            } else if (isStalled()) {
+                // Nada foi gravado e o diálogo fecha-se: diz-se porquê.
+                remindStalled();
             }
 
             return saved;

@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3';
+import { ref } from 'vue';
 
 /**
  * A FILA DE ESCRITAS DA PÁGINA.
@@ -21,7 +22,13 @@ type VisitHooks = {
 
 export type Track = <T extends object>(options?: T) => T;
 
-type Job = { send: (track: Track) => void; settle: (saved: boolean) => void; adopted: boolean };
+type Job = {
+    send: (track: Track) => void;
+    settle: (saved: boolean) => void;
+    adopted: boolean;
+    /** De quem é a escrita: «Sair sem guardar» retira as do formulário descartado. */
+    owner?: object;
+};
 
 const waiting: Job[] = [];
 let active: Job | null = null;
@@ -48,6 +55,14 @@ export function staysOnPage(visit?: { method: string; url: URL }): boolean {
 export function onStalledWrite(listener: () => void): void {
     stallListener = listener;
 }
+
+/** Volta a mostrar o aviso: quem pediu para gravar não pode ficar sem resposta. */
+export function remindStalled(): void {
+    stallListener?.();
+}
+
+/** Há escritas por acabar (reativo): os botões que gravam desativam-se enquanto esperam. */
+export const writing = ref(false);
 
 export function isDispatching(): boolean {
     return dispatching;
@@ -102,6 +117,7 @@ function next(): void {
     const job = waiting.shift();
 
     if (job === undefined) {
+        writing.value = false;
         releaseWaiters();
 
         return;
@@ -110,12 +126,56 @@ function next(): void {
     run(job);
 }
 
-function release(job: Job): void {
+/**
+ * Deita fora uma escrita que ainda não partiu: corre-a com a visita travada (nada é enviado) e
+ * diz a quem a pediu que acabou sem gravar, para nenhum botão nem promessa ficar preso.
+ */
+function drop(job: Job): void {
+    let hooks: VisitHooks = {};
+    const stop = router.on('before', () => false) as unknown;
+    const previous = dispatching;
+    dispatching = true;
+
+    try {
+        job.send(<T extends object>(options?: T): T => {
+            hooks = (options ?? {}) as VisitHooks;
+
+            return (options ?? {}) as T;
+        });
+    } finally {
+        dispatching = previous;
+
+        if (typeof stop === 'function') {
+            stop();
+        }
+    }
+
+    job.settle(false);
+    (hooks.onFinish as ((visit: object) => unknown) | undefined)?.({ cancelled: true, interrupted: false, completed: false });
+}
+
+/** Retira da fila o que ainda não partiu: tudo, ou só o de um dono. */
+export function dropWrites(owner?: object): void {
+    const doomed = waiting.filter((job) => owner === undefined || job.owner === owner);
+
+    for (const job of doomed) {
+        waiting.splice(waiting.indexOf(job), 1);
+    }
+
+    doomed.forEach(drop);
+}
+
+function release(job: Job, interrupted = false): void {
     if (active !== job) {
         return;
     }
 
     stopWaitingClock();
+
+    // Interrompida é navegação ou saída a passar: o que esperava não segue atrás dela.
+    if (interrupted) {
+        dropWrites();
+    }
 
     active = null;
     next();
@@ -123,6 +183,7 @@ function release(job: Job): void {
 
 function run(job: Job): void {
     active = job;
+    writing.value = true;
 
     // Depois de um pedido que ficou pendurado, quem sair volta a esperar pelos seguintes.
     if (resolveDrained === null) {
@@ -153,8 +214,9 @@ function run(job: Job): void {
                 try {
                     return hooks.onFinish?.(...args);
                 } finally {
+                    const visit = args[0] as { interrupted?: boolean; cancelled?: boolean } | undefined;
                     job.settle(accepted);
-                    release(job);
+                    release(job, visit?.interrupted === true || visit?.cancelled === true);
                 }
             },
         } as unknown as T;
@@ -188,13 +250,13 @@ function run(job: Job): void {
 }
 
 /** Põe uma escrita na fila; resolve `true` só quando o servidor a aceitou. */
-export function queueWrite(send: (track: Track) => void, { adopted = false }: { adopted?: boolean } = {}): Promise<boolean> {
+export function queueWrite(send: (track: Track) => void, { adopted = false, owner }: { adopted?: boolean; owner?: object } = {}): Promise<boolean> {
     return new Promise((settle) => {
         if (drained === null) {
             drained = new Promise<void>((done) => (resolveDrained = done));
         }
 
-        waiting.push({ send, settle, adopted });
+        waiting.push({ send, settle, adopted, owner });
         next();
     });
 }
@@ -207,6 +269,7 @@ export function resetTeacherWritesForTests(): void {
     dispatching = false;
     adopting = false;
     stallWaiters = [];
+    writing.value = false;
     releaseWaiters();
 }
 
