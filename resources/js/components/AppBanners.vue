@@ -7,6 +7,7 @@ import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
+import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 
 /**
@@ -28,7 +29,10 @@ import { whenExitStarts } from '@/lib/whenExitStarts';
 const impersonating = computed(() => usePage().props.impersonating as { name?: string } | null);
 
 function stopImpersonating(): void {
-    whenExitStarts('/impersonate/stop', forgetCommentDrafts);
+    whenExitStarts('/impersonate/stop', () => {
+        forgetCommentDrafts();
+        resetConfirmedSummaries();
+    });
     router.post('/impersonate/stop');
 }
 </script>

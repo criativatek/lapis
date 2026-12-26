@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { recordConfirmedSummary } from '@/lib/confirmedSummaries';
 import { organizationSwitchPrompt } from '@/lib/organizationSwitchGuard';
 import { instrumentDraft, pendingTask, rememberPendingTask, saveInstrumentDraft, storageOwner } from '@/lib/profileRequirement';
 import type { Auth, Organization, User } from '@/types';
@@ -221,6 +222,21 @@ describe('UserMenuContent — saída de sessão', () => {
 
         expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
         expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
+        window.sessionStorage.clear();
+    });
+});
+
+describe('UserMenuContent — texto dos sumários confirmados', () => {
+    it('apaga o texto dos sumários só quando a saída arranca', async () => {
+        recordConfirmedSummary('aula-1', 'Texto do sumário', 2);
+
+        await mountMenu().get('[data-test="logout-button"]').trigger('click');
+
+        expect(window.sessionStorage.getItem('lapis.lessons.confirmedSummaries')).toContain('Texto do sumário');
+
+        visitStarts('/logout');
+
+        expect(window.sessionStorage.getItem('lapis.lessons.confirmedSummaries')).toBeNull();
         window.sessionStorage.clear();
     });
 });

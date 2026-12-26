@@ -21,6 +21,7 @@ import {
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { forgetRosterImportDrafts } from '@/lib/rosterImportDraft';
@@ -88,6 +89,8 @@ function forgetBrowserData(): void {
     forgetRosterImportDrafts();
     // E os rascunhos dos comentários sobre alunos, em claro neste separador.
     forgetCommentDrafts();
+    // E o texto dos sumários confirmados nesta sessão.
+    resetConfirmedSummaries();
 }
 
 const handleLogout = () => {

@@ -4,6 +4,7 @@ import { Activity, ArrowLeft, Banknote, KeyRound, LifeBuoy, LogOut, Mail, Shield
 import { computed } from 'vue';
 import { Toaster } from '@/components/ui/sonner';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
+import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { dashboard } from '@/routes';
 
@@ -37,6 +38,7 @@ function logout(): void {
     // A tarefa em espera do perfil (F1) não sobrevive à saída.
     forgetProfileTasks();
     forgetCommentDrafts();
+    resetConfirmedSummaries();
     router.post('/logout');
 }
 </script>
