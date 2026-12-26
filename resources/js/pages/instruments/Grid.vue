@@ -46,6 +46,7 @@ import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/re
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
 import { statusToneClasses } from '@/lib/statusTone';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import { show as itemNoteShow } from '@/routes/instruments/items/note';
 import type { Cell as OfficialCell } from '@/types/resultsAnalysis';
 import InstrumentTabs from './InstrumentTabs.vue';
@@ -2511,6 +2512,8 @@ function runAfterHistoryRestore(): void {
         setTimeout(next, 0);
     }
 }
+
+useUnsavedCheck(() => hasUnsavedWork());
 
 function flushBeforeUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedWork()) {

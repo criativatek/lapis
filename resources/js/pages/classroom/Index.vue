@@ -70,6 +70,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import { deferWhileProjecting } from '@/lib/projection';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 
 /**
  * Sala de Aula — o que mostrar no ecrã agora. Só se projeta o que o professor
@@ -261,6 +262,8 @@ const syncLine = computed(() =>
 function retrySync(): void {
     void store.retrySync();
 }
+
+useUnsavedCheck(() => store.pendingSync > 0 || store.conflicts.length > 0);
 
 // Com alterações ainda por gravar, o navegador pergunta antes de fechar a página.
 function warnIfUnsaved(event: BeforeUnloadEvent): void {
