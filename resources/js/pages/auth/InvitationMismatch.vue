@@ -1,10 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { UserX } from '@lucide/vue';
-import { forgetCommentDrafts } from '@/composables/useCommentDraft';
-import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
-import { forgetProfileTasks } from '@/lib/profileRequirement';
-import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
+import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { logout } from '@/routes';
 
 defineProps<{
@@ -22,10 +19,7 @@ defineOptions({
 
 function handleLogout(): void {
     router.flushAll();
-    forgetProfileTasks();
-    forgetCommentDrafts();
-    resetConfirmedSummaries();
-    forgetSupportSessionDrafts();
+    forgetTeacherWorkOnExit();
 }
 </script>
 
