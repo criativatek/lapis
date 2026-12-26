@@ -46,6 +46,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $terms_accepted_at
  * @property Carbon|null $onboarding_dismissed_at
  * @property TeachingLevels|null $teaching_levels «Níveis em que leciono»; null = por definir
+ * @property bool $teaching_levels_prompt Pergunta do primeiro acesso por fazer (só contas novas)
  * @property Carbon|null $privacy_notice_dismissed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -85,6 +86,7 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'terms_accepted_at' => 'datetime',
             'onboarding_dismissed_at' => 'datetime',
             'teaching_levels' => TeachingLevels::class,
+            'teaching_levels_prompt' => 'boolean',
             'privacy_notice_dismissed_at' => 'datetime',
         ];
     }
