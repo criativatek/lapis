@@ -6,6 +6,7 @@ import { Toaster } from '@/components/ui/sonner';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
+import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
 import { dashboard } from '@/routes';
 
 const page = usePage();
@@ -39,6 +40,7 @@ function logout(): void {
     forgetProfileTasks();
     forgetCommentDrafts();
     resetConfirmedSummaries();
+    forgetSupportSessionDrafts();
     router.post('/logout');
 }
 </script>

@@ -6,6 +6,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
+import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
 import { logout } from '@/routes';
 import { send } from '@/routes/verification';
 
@@ -51,7 +52,7 @@ defineProps<{
             Enviar novamente
         </Button>
 
-        <TextLink :href="logout()" as="button" class="mx-auto flex min-h-11 items-center px-1 text-sm" data-test="verify-email-logout" @click="() => { forgetProfileTasks(); forgetCommentDrafts(); resetConfirmedSummaries(); }">
+        <TextLink :href="logout()" as="button" class="mx-auto flex min-h-11 items-center px-1 text-sm" data-test="verify-email-logout" @click="() => { forgetProfileTasks(); forgetCommentDrafts(); resetConfirmedSummaries(); forgetSupportSessionDrafts(); }">
             Terminar sessão
         </TextLink>
     </Form>

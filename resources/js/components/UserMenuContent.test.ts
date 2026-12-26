@@ -5,6 +5,7 @@ import { defineComponent, h } from 'vue';
 import { recordConfirmedSummary } from '@/lib/confirmedSummaries';
 import { organizationSwitchPrompt } from '@/lib/organizationSwitchGuard';
 import { instrumentDraft, pendingTask, rememberPendingTask, saveInstrumentDraft, storageOwner } from '@/lib/profileRequirement';
+import { supportSessionDraftKey } from '@/lib/supportSessionDraft';
 import type { Auth, Organization, User } from '@/types';
 import UserMenuContent from './UserMenuContent.vue';
 
@@ -237,6 +238,24 @@ describe('UserMenuContent — texto dos sumários confirmados', () => {
         visitStarts('/logout');
 
         expect(window.sessionStorage.getItem('lapis.lessons.confirmedSummaries')).toBeNull();
+        window.sessionStorage.clear();
+    });
+});
+
+describe('UserMenuContent — rascunhos das sessões de apoio', () => {
+    it('apaga as observações sobre alunos só quando a saída arranca', async () => {
+        const key = supportSessionDraftKey(1, 'sessao-1');
+        window.sessionStorage.setItem(key, '{"summary":"Observação","participants":{}}');
+        window.sessionStorage.setItem('outra-coisa', 'fica');
+
+        await mountMenu().get('[data-test="logout-button"]').trigger('click');
+
+        expect(window.sessionStorage.getItem(key)).not.toBeNull();
+
+        visitStarts('/logout');
+
+        expect(window.sessionStorage.getItem(key)).toBeNull();
+        expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
         window.sessionStorage.clear();
     });
 });

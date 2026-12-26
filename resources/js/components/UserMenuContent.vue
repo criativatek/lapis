@@ -25,6 +25,7 @@ import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
 import { forgetRosterImportDrafts } from '@/lib/rosterImportDraft';
+import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
@@ -91,6 +92,8 @@ function forgetBrowserData(): void {
     forgetCommentDrafts();
     // E o texto dos sumários confirmados nesta sessão.
     resetConfirmedSummaries();
+    // E os rascunhos das sessões de apoio (observações sobre alunos).
+    forgetSupportSessionDrafts();
 }
 
 const handleLogout = () => {

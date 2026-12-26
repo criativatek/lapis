@@ -8,6 +8,7 @@ import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
+import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 
 /**
@@ -32,6 +33,7 @@ function stopImpersonating(): void {
     whenExitStarts('/impersonate/stop', () => {
         forgetCommentDrafts();
         resetConfirmedSummaries();
+        forgetSupportSessionDrafts();
     });
     router.post('/impersonate/stop');
 }

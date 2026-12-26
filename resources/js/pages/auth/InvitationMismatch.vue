@@ -4,6 +4,7 @@ import { UserX } from '@lucide/vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
+import { forgetSupportSessionDrafts } from '@/lib/supportSessionDraft';
 import { logout } from '@/routes';
 
 defineProps<{
@@ -24,6 +25,7 @@ function handleLogout(): void {
     forgetProfileTasks();
     forgetCommentDrafts();
     resetConfirmedSummaries();
+    forgetSupportSessionDrafts();
 }
 </script>
 
