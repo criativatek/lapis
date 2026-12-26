@@ -531,7 +531,7 @@ class BuildHigherEducationPlan
     private function pairAttempts(array $rowsIn, Collection $candidates, Collection $matchedByUlid, Collection $enrollmentsByUlid, array $changedInFile): array
     {
         $changedHere = $candidates->isEmpty() ? [] : HigherEducationScoreEvent::query()
-            ->whereIn('exam_attempt_id', $candidates->modelKeys())
+            ->whereIn('exam_attempt_id', $candidates->pluck('id')->all())
             ->whereIn('action', ['exam_corrected', 'exam_annulled', 'exam_restored'])
             ->pluck('exam_attempt_id')->flip()->all();
         $same = [];
