@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import Index from './Index.vue';
 
+const puts = vi.hoisted(
+    () => [] as { url: string; data: Record<string, unknown> }[],
+);
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: () => () => null }),
     Link: defineComponent({
@@ -20,6 +24,9 @@ vi.mock('@inertiajs/vue3', () => ({
         reset: vi.fn(),
         clearErrors: vi.fn(),
         post: vi.fn(),
+        put(url: string) {
+            puts.push({ url, data: { ...this } });
+        },
     }),
 }));
 
@@ -67,5 +74,29 @@ describe('higher-education/Index', () => {
         expect(wrapper.get('a[href="/superior/unidades/u1"]').text()).toContain(
             'Unidade Teste',
         );
+    });
+
+    it('nos anos letivos corrige-se um ano já criado, com o que lá está', async () => {
+        const wrapper = mount(Index, {
+            props: {
+                years: [year],
+                subjects: [],
+                canCreate: true,
+                view: 'anos',
+            },
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-test="edit-year-y1"]').trigger('click');
+
+        expect(document.body.textContent).toContain('Editar ano letivo');
+        document.body
+            .querySelector('[role="dialog"] form')!
+            .dispatchEvent(new Event('submit'));
+
+        expect(puts.at(-1)?.url).toBe('/superior/anos/y1');
+        expect(puts.at(-1)?.data.label).toBe('2026/2027');
+        expect(puts.at(-1)?.data.starts_on).toBe('2026-09-01');
+        wrapper.unmount();
     });
 });
