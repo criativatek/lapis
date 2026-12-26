@@ -201,10 +201,89 @@ describe('ProfileReturnBanner', () => {
 
         expect(inertia.put).toHaveBeenCalledWith(
             '/classes/class-b/profile',
-            { assessment_profile_version_id: 42 },
+            {
+                assessment_profile_version_id: 42,
+                expected_profile_version: null,
+            },
             expect.any(Object),
         );
         expect(inertia.visit).toHaveBeenCalledWith(TASK.return_url);
+    });
+
+    it('B2: um perfil de outro ano de escolaridade não se associa num gesto — volta-se ao formulário', async () => {
+        rememberPendingTask(TASK, OWNER);
+        const eighth = {
+            version_id: 42,
+            name: 'Matemática 8.º',
+            grade_levels_label: '8.º',
+            grade_level_mismatch: true,
+        };
+        serverSays({ ...COMPATIBLE, profiles: [eighth], sole_profile: eighth });
+
+        const wrapper = mountBanner();
+        await flushPromises();
+
+        expect(
+            wrapper.find('[data-test="profile-return-associate"]').exists(),
+        ).toBe(false);
+        expect(
+            wrapper.get('[data-test="profile-return-back"]').text(),
+        ).toContain('Voltar a criar o elemento de avaliação de 7.º B');
+    });
+
+    it('B3: associado entretanto noutro separador — mostra a recusa e não regressa', async () => {
+        rememberPendingTask(TASK, OWNER);
+        serverSays(COMPATIBLE);
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                expected_profile_version:
+                    'Entretanto, esta turma passou a usar o perfil «Matemática A» (noutro separador ou por outra pessoa). Nada foi alterado.',
+            });
+            options.onFinish();
+        });
+
+        const wrapper = mountBanner();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-test="profile-return-associate"]')
+            .trigger('click');
+
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+            'Entretanto, esta turma passou a usar o perfil «Matemática A»',
+        );
+        expect(inertia.visit).not.toHaveBeenCalled();
+    });
+
+    it('R2: o ano de escolaridade mudou entre a descrição e o clique — mostra a razão e volta-se ao formulário', async () => {
+        rememberPendingTask(TASK, OWNER);
+        serverSays(COMPATIBLE);
+        const message =
+            'O perfil «Matemática 7.º» está definido para o 7.º ano de escolaridade, e esta turma é do 8.º ano. Confirme que pretende usá-lo nesta turma.';
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({ grade_level_confirmed: message });
+            options.onFinish();
+        });
+
+        const wrapper = mountBanner();
+        await flushPromises();
+
+        await wrapper
+            .get('[data-test="profile-return-associate"]')
+            .trigger('click');
+
+        expect(wrapper.get('[role="alert"]').text()).toBe(message);
+        expect(wrapper.text()).not.toContain(
+            'Não foi possível associar o perfil',
+        );
+        // Repetir dava o mesmo erro: o gesto único desaparece e fica o regresso
+        // ao formulário, onde se pede a escolha explícita.
+        expect(
+            wrapper.find('[data-test="profile-return-associate"]').exists(),
+        ).toBe(false);
+        await wrapper.get('[data-test="profile-return-back"]').trigger('click');
+        expect(inertia.visit).toHaveBeenCalledWith(TASK.return_url);
+        expect(inertia.put).toHaveBeenCalledOnce();
     });
 
     it('sem permissão para associar, só regressa (a resolução lá diz quem pode)', async () => {

@@ -12,11 +12,16 @@ const OWNER = storageOwner({
 const inertia = vi.hoisted(() => ({
     put: vi.fn(),
     visit: vi.fn(),
+    reload: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
     Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
-    router: { put: inertia.put, visit: inertia.visit },
+    router: {
+        put: inertia.put,
+        visit: inertia.visit,
+        reload: inertia.reload,
+    },
     usePage: () => ({
         props: { auth: { user: { id: 7 }, organization: { ulid: 'org-a' } } },
     }),
@@ -60,6 +65,7 @@ function mountResolver(props: Record<string, unknown>) {
 beforeEach(() => {
     inertia.put.mockReset();
     inertia.visit.mockReset();
+    inertia.reload.mockReset();
     // Por omissão, a visita arranca (o guarda «before» deixou-a passar).
     inertia.visit.mockImplementation((_url, options) => options?.onStart?.());
     window.sessionStorage.clear();
@@ -97,13 +103,206 @@ describe('ProfileRequirementResolver', () => {
 
         expect(inertia.put).toHaveBeenCalledWith(
             '/classes/class-b/profile',
-            { assessment_profile_version_id: 42 },
+            {
+                assessment_profile_version_id: 42,
+                expected_profile_version: null,
+                grade_level_confirmed: false,
+            },
             expect.objectContaining({
                 preserveState: true,
                 preserveScroll: true,
+                only: ['errors'],
             }),
         );
         expect(inertia.visit).not.toHaveBeenCalled();
+    });
+
+    it('depois de associar, recarrega a página para os domínios chegarem', async () => {
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onSuccess({ url: '/classes/class-b/instruments/create' });
+            options.onFinish();
+        });
+        const wrapper = mountResolver({ requirement: requirement() });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+
+        expect(inertia.reload).toHaveBeenCalledTimes(1);
+    });
+
+    it('B3: associado entretanto noutro separador — diz qual, preserva o rascunho e deixa decidir', async () => {
+        const stash = vi.fn(() => true);
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                expected_profile_version:
+                    'Entretanto, esta turma passou a usar o perfil «Matemática A» (noutro separador ou por outra pessoa). Nada foi alterado.',
+            });
+            options.onFinish();
+        });
+        const wrapper = mountResolver({
+            requirement: requirement(),
+            preservesInput: true,
+            stash,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+
+        expect(wrapper.text()).toContain('7.º B já tem perfil de avaliação');
+        const panel = wrapper.get('[data-test="profile-requirement-conflict"]');
+        expect(panel.text()).toContain(
+            'Entretanto, esta turma passou a usar o perfil «Matemática A»',
+        );
+        expect(panel.text()).toContain(
+            'O que já escreveu aqui continua igual.',
+        );
+        // Nada se associa sozinho nem se recarrega antes de o professor decidir.
+        expect(
+            wrapper
+                .find('[data-test="profile-requirement-associate"]')
+                .exists(),
+        ).toBe(false);
+        expect(inertia.reload).not.toHaveBeenCalled();
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+        expect(stash).not.toHaveBeenCalled();
+
+        // Manter: recarrega com o perfil que a turma já tem (o formulário fica).
+        await wrapper
+            .get('[data-test="profile-requirement-keep"]')
+            .trigger('click');
+        expect(inertia.reload).toHaveBeenCalledTimes(1);
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+    });
+
+    it('B3: substituir passa pela página da turma, com o rascunho guardado', async () => {
+        const stash = vi.fn(() => true);
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                expected_profile_version:
+                    'Entretanto, esta turma passou a usar o perfil «Matemática A» (noutro separador ou por outra pessoa). Nada foi alterado.',
+            });
+            options.onFinish();
+        });
+        const wrapper = mountResolver({
+            requirement: requirement(),
+            preservesInput: true,
+            stash,
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+        await wrapper
+            .get('[data-test="profile-requirement-replace"]')
+            .trigger('click');
+
+        expect(stash).toHaveBeenCalledTimes(1);
+        expect(inertia.visit).toHaveBeenCalledWith(
+            '/classes/class-b',
+            expect.any(Object),
+        );
+        expect(pendingTask(OWNER)?.has_draft).toBe(true);
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+    });
+
+    it('B3: envia o perfil que viu na turma como esperado', async () => {
+        const wrapper = mountResolver({
+            requirement: requirement({
+                current_profile: { version_ulid: '01SEEN', name: 'Antigo' },
+            }),
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+
+        expect(inertia.put.mock.calls[0][1]).toMatchObject({
+            expected_profile_version: '01SEEN',
+        });
+    });
+
+    it('B2: perfil de outro ano de escolaridade pede escolha explícita antes de associar', async () => {
+        const eighth = {
+            version_id: 42,
+            name: 'Matemática 8.º',
+            grade_levels_label: '8.º',
+            grade_level_mismatch: true,
+        };
+        const wrapper = mountResolver({
+            requirement: requirement({
+                class: { ulid: 'class-b', label: '7.º B', grade_level: '7.º' },
+                profiles: [eighth],
+                sole_profile: eighth,
+            }),
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+
+        expect(inertia.put).not.toHaveBeenCalled();
+        const panel = wrapper.get(
+            '[data-test="profile-requirement-grade-level"]',
+        );
+        expect(panel.text()).toContain(
+            'O perfil «Matemática 8.º» está definido para o 8.º ano de escolaridade, e esta turma é do 7.º ano.',
+        );
+
+        // «Não associar» volta atrás sem pedir nada ao servidor.
+        await wrapper
+            .get('[data-test="profile-requirement-grade-level-cancel"]')
+            .trigger('click');
+        expect(
+            wrapper
+                .find('[data-test="profile-requirement-grade-level"]')
+                .exists(),
+        ).toBe(false);
+        expect(inertia.put).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+        await wrapper
+            .get('[data-test="profile-requirement-grade-level-confirm"]')
+            .trigger('click');
+
+        expect(inertia.put).toHaveBeenCalledTimes(1);
+        expect(inertia.put.mock.calls[0][1]).toEqual({
+            assessment_profile_version_id: 42,
+            expected_profile_version: null,
+            grade_level_confirmed: true,
+        });
+    });
+
+    it('B2: perfil do mesmo ano de escolaridade associa sem perguntar', async () => {
+        const seventh = {
+            version_id: 42,
+            name: 'Matemática 7.º',
+            grade_levels_label: '7.º',
+            grade_level_mismatch: false,
+        };
+        const wrapper = mountResolver({
+            requirement: requirement({
+                class: { ulid: 'class-b', label: '7.º B', grade_level: '7.º' },
+                profiles: [seventh],
+                sole_profile: seventh,
+            }),
+        });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+
+        expect(
+            wrapper
+                .find('[data-test="profile-requirement-grade-level"]')
+                .exists(),
+        ).toBe(false);
+        expect(inertia.put.mock.calls[0][1]).toMatchObject({
+            grade_level_confirmed: false,
+        });
     });
 
     it('mostra a recusa do servidor sem fingir que associou', async () => {
