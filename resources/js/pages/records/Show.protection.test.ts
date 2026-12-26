@@ -66,6 +66,17 @@ describe('records/Show — proteção do registo', () => {
         expect(fake().visits).toHaveLength(1);
     });
 
+    it('com a descrição escrita, outra ação da página segue sem perguntar', async () => {
+        const page = mountPage();
+        await page.get('textarea').setValue('Por guardar.');
+
+        fake().router.put('/classes/class-1/records/tpc', {});
+        await flushPromises();
+
+        expect(fake().visits).toHaveLength(1);
+        expect(dialog()).toBeNull();
+    });
+
     it('com a descrição escrita, sair pergunta', async () => {
         const page = mountPage();
         await page.get('textarea').setValue('Trouxe o trabalho por acabar.');

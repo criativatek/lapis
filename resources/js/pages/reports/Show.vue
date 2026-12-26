@@ -223,8 +223,8 @@ const titleForm = useForm({ title: props.report.title });
 const logoForm = useForm({ show_logo: props.logo.shown });
 
 // Passa pela fila da página; a caixa marcada não é trabalho a perder.
-useUnsavedForm(logoForm, { label: 'Logótipo do relatório', isDirty: () => false });
-useUnsavedForm(titleForm, { label: 'Título do relatório' });
+useUnsavedForm(logoForm, { label: 'Logótipo do relatório', isDirty: () => false, pageWritesPass: true });
+useUnsavedForm(titleForm, { label: 'Título do relatório', pageWritesPass: true });
 
 function saveLogoChoice() {
     logoForm.put(`/reports/${props.report.ulid}`, { preserveScroll: true, preserveState: true });
@@ -279,7 +279,7 @@ const characterisationForm = useForm({
     },
 });
 
-useUnsavedForm(characterisationForm, { label: 'Caracterização do relatório', submit: () => saveCharacterisation() });
+useUnsavedForm(characterisationForm, { label: 'Caracterização do relatório', submit: () => saveCharacterisation(), pageWritesPass: true });
 
 function standingOf(indicator: string): string | null {
     return characterisationForm.teacher_input.indicators.find((row) => row.indicator === indicator)?.standing ?? null;
@@ -368,7 +368,7 @@ const handoverForm = useForm({
     },
 });
 
-useUnsavedForm(handoverForm, { label: 'Nota de quem passa a turma', submit: () => saveHandover() });
+useUnsavedForm(handoverForm, { label: 'Nota de quem passa a turma', submit: () => saveHandover(), pageWritesPass: true });
 
 function saveHandover() {
     handoverForm
@@ -532,17 +532,15 @@ function sendRewrite(section: SectionPayload, mode: string) {
     suggestion.value = null;
     rewriteError.value = null;
 
-    void queueWrite((track) =>
-        router.post(
-            `/reports/${props.report.ulid}/seccoes/${section.ulid}/aperfeicoar`,
-            { mode },
-            track({
-                preserveScroll: true,
-                onFinish: () => {
-                    rewritingSection.value = null;
-                },
-            }),
-        ),
+    router.post(
+        `/reports/${props.report.ulid}/seccoes/${section.ulid}/aperfeicoar`,
+        { mode },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                rewritingSection.value = null;
+            },
+        },
     );
 }
 
@@ -651,7 +649,7 @@ const templateForm = useForm({
     is_default: false,
 });
 
-useUnsavedForm(templateForm, { label: 'Novo modelo', isDirty: () => savingTemplate.value && templateForm.isDirty });
+useUnsavedForm(templateForm, { label: 'Novo modelo', isDirty: () => savingTemplate.value && templateForm.isDirty, pageWritesPass: true });
 
 function saveAsTemplate() {
     templateForm.post(`/reports/${props.report.ulid}/guardar-modelo`, {
@@ -677,17 +675,20 @@ function destroyReport() {
 
 const confirmingFinalize = ref(false);
 
+// Finalizar e derivar tiram o editor do ecrã: o texto por guardar de uma secção pergunta antes.
 function finalize() {
-    router.post(`/reports/${props.report.ulid}/finalizar`, {}, {
-        preserveScroll: true,
-        onFinish: () => {
-            confirmingFinalize.value = false;
-        },
-    });
+    sectionWork.request(() =>
+        router.post(`/reports/${props.report.ulid}/finalizar`, {}, {
+            preserveScroll: true,
+            onFinish: () => {
+                confirmingFinalize.value = false;
+            },
+        }),
+    );
 }
 
 function derive() {
-    router.post(`/reports/${props.report.ulid}/derivar`, {});
+    sectionWork.request(() => router.post(`/reports/${props.report.ulid}/derivar`, {}));
 }
 
 // M5: «Atualizar para a versão em vigor» troca a versão do momento e mantém o texto escrito.
@@ -697,7 +698,7 @@ function updateMoment() {
 
 // M5: um relatório novo sobre a versão em vigor, pela derivação que já existe.
 function deriveOnCurrentMoment() {
-    router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null });
+    sectionWork.request(() => router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null }));
 }
 
 /**
