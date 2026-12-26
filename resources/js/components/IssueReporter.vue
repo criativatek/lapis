@@ -25,6 +25,7 @@ import type { Screenshot } from '@/lib/screenshot';
 // `openReporter()`. Por omissão o botão existe, como sempre.
 withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
 defineExpose({ openReporter: () => openReporter() });
+const emit = defineEmits<{ closed: [] }>();
 
 /**
  * Reportar um problema sem sair de onde se está.
@@ -81,6 +82,11 @@ const authenticated = computed(() => Boolean((page.props.auth as { user?: unknow
 
 const open = ref(false);
 const capturing = ref(false);
+watch(open, (isOpen) => {
+    if (!isOpen) {
+        emit('closed');
+    }
+});
 const screenshot = ref<Screenshot | null>(null);
 const certified = ref(false);
 const zoomed = ref(false);

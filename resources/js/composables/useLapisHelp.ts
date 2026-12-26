@@ -61,15 +61,17 @@ export function useLapisHelp() {
     async function closePanel(restoreFocus = true): Promise<void> {
         open.value = false;
 
-        if (!restoreFocus) {
-            return;
+        if (restoreFocus) {
+            await focusOpener();
         }
+    }
 
+    async function focusOpener(): Promise<void> {
         await nextTick();
 
         const target = opener?.isConnected ? opener : document.querySelector<HTMLElement>('[data-lapis-header-help]');
         target?.focus();
     }
 
-    return { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel };
+    return { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel, focusOpener };
 }

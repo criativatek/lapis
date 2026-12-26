@@ -20,6 +20,7 @@ vi.mock('@inertiajs/vue3', async () => {
 });
 
 const openReporter = vi.fn();
+let closeReporter = () => {};
 
 vi.mock('@/components/IssueReporter.vue', async () => {
     const { defineComponent: define, h: create } = await import('vue');
@@ -27,8 +28,10 @@ vi.mock('@/components/IssueReporter.vue', async () => {
     return {
         default: define({
             props: { launcher: { type: Boolean, default: true } },
-            setup(props, { expose }) {
+            emits: ['closed'],
+            setup(props, { expose, emit }) {
                 expose({ openReporter });
+                closeReporter = () => emit('closed');
 
                 return () => (props.launcher ? create('button', { 'data-original-launcher': '' }, 'Reportar problema') : null);
             },
@@ -217,6 +220,13 @@ describe('o painel', () => {
 
         expect(panel()).toBeNull();
         expect(openReporter).toHaveBeenCalledOnce();
+
+        // Ao fechar o reporte, o foco volta ao acionador do Lápis.
+        vi.useFakeTimers();
+        closeReporter();
+        await vi.advanceTimersByTimeAsync(60);
+        vi.useRealTimers();
+        expect(document.activeElement).toBe(access());
     });
 });
 

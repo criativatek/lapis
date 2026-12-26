@@ -14,7 +14,7 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
  * problema» passa a viver no painel de ajuda — o mesmo canto não leva duas coisas.
  */
 const page = usePage();
-const { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel } = useLapisHelp();
+const { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel, focusOpener } = useLapisHelp();
 const reporter = ref<InstanceType<typeof IssueReporter> | null>(null);
 const ready = ref(false);
 
@@ -30,15 +30,29 @@ watch(
     () => void closePanel(false),
 );
 
+/** O reporte aberto a partir do painel: ao fechar, o foco volta ao acionador do Lápis. */
+let reporting = false;
+
+function reporterClosed(): void {
+    if (!reporting) {
+        return;
+    }
+
+    reporting = false;
+    // Depois do diálogo, que também tenta repor o foco (num botão que a captura escondeu).
+    window.setTimeout(() => void focusOpener(), 50);
+}
+
 async function report(): Promise<void> {
-    // Primeiro fecha (e o foco volta ao acionador, que é onde o diálogo o devolverá).
-    await closePanel();
+    // Primeiro fecha o painel, para não entrar na captura de ecrã.
+    reporting = true;
+    await closePanel(false);
     await reporter.value?.openReporter();
 }
 </script>
 
 <template>
-    <IssueReporter ref="reporter" :launcher="!lapis" />
+    <IssueReporter ref="reporter" :launcher="!lapis" @closed="reporterClosed" />
     <template v-if="lapis && ready">
         <LapisHelpAccess v-if="!hidden" :expanded="open" :assets="lapis.assets" @activate="openPanel" />
         <LapisHelpPanel

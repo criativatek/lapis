@@ -16,6 +16,8 @@ nada e o «Reportar problema» fica como sempre.
   só por clique, toque, Enter ou Espaço. Escape e «Fechar» devolvem o foco.
 - Painel sem IA: artigos do Centro de Ajuda da página (ou a ligação ao Centro), «Reportar
   problema», «Ocultar o Lápis». O assistente por IA, quando disponível, é uma entrada à parte.
+- Com a figura no canto, o conteúdo cede-lhe uma calha de 44 px à direita (`md:pr-11`), para o
+  acesso nunca ficar por cima de texto ou de ações. Oculto o Lápis, a calha desaparece.
 - Abaixo de `md` (768 px, incluindo 1366 px com zoom a 200 %) não há figura a flutuar: o
   acesso é o botão «Ajuda» da barra de topo.
 - «Ocultar o Lápis» grava `lapis.character.hidden` no `localStorage` (por browser). Reativa-se no
