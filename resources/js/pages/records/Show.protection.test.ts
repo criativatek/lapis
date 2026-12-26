@@ -157,4 +157,17 @@ describe('records/Show — proteção do registo', () => {
         expect(page.find('[data-test="saved-communication"]').exists()).toBe(false);
         on.mockRestore();
     });
+
+    it('escolher numa lista também não redesenha a página antes do `change`', async () => {
+        const on = vi.spyOn(fake().router, 'on');
+        const page = mountPage();
+        const flash = on.mock.calls.find(([name]) => name === 'flash')![1];
+        flash(new CustomEvent('flash', { detail: { flash: { record_created: { ulid: 'novo', individual: true } } } }));
+        await flushPromises();
+
+        await page.get('form select').trigger('input');
+
+        expect(page.find('[data-test="saved-communication"]').exists()).toBe(true);
+        on.mockRestore();
+    });
 });

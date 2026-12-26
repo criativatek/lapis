@@ -10,7 +10,7 @@ import RecordCommunicationDialog from '@/components/records/RecordCommunicationD
 import { warningFactUrl } from '@/components/records/warningFacts';
 import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
-import { queueWrite } from '@/composables/teacherWrites';
+import { queueWrite, writing } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
@@ -929,12 +929,13 @@ function dismissSavedNotice(): void {
     savedIndividualUlid.value = null;
 }
 
-// Numa caixa de seleção o `input` chega antes do `change`, que é o que o `v-model` ouve:
-// redesenhar aí a página desmarcava-a. O aviso sai no `change`.
+// Numa caixa de seleção ou numa lista o `input` chega antes do `change`, que é o que o `v-model`
+// ouve: redesenhar aí a página repunha o valor antigo. O aviso sai no `change`.
 function dismissSavedNoticeOnTyping(event: Event): void {
-    const target = event.target as HTMLInputElement;
+    const target = event.target;
+    const choice = target instanceof HTMLSelectElement || (target instanceof HTMLInputElement && (target.type === 'checkbox' || target.type === 'radio'));
 
-    if (target.type !== 'checkbox' && target.type !== 'radio') {
+    if (!choice) {
         dismissSavedNotice();
     }
 }
@@ -1694,7 +1695,7 @@ watch(
                         type="button"
                         class="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-muted/40"
                         data-test="record-undo"
-                        @click="undo(record)"
+                        :disabled="writing" @click="undo(record)"
                     >
                         Desfazer
                     </button>
@@ -1711,7 +1712,7 @@ watch(
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600"
                         :aria-label="`Remover registo de ${recordSubjectInSentence(record)}`"
-                        @click="remove(record)"
+                        :disabled="writing" @click="remove(record)"
                     >
                         <Trash2 class="size-4" />
                     </button>

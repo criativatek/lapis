@@ -163,4 +163,33 @@ describe('lessons/Show — proteção do sumário', () => {
         (fake().visits[0].options as { onFinish?: () => void }).onFinish?.();
         expect(paths()).toEqual(['/lessons/lesson-a/attendance/aluno-1', '/lessons/lesson-a/attendance/aluno-2']);
     });
+
+    const lessonProps = (wrapper: VueWrapper) => wrapper.props('lesson') as Record<string, unknown>;
+    const taught = { status: 'taught', outcome: 'taught', outcome_label: 'Lecionada' };
+
+    it('«Marcar como lecionada» não apaga o sumário por guardar', async () => {
+        const wrapper = mountPage();
+        const summary = fake().forms[0];
+        summary.content = 'Sumário por guardar';
+
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), ...taught, summary_version: 5 } } as never);
+        await flushPromises();
+
+        expect(summary.content).toBe('Sumário por guardar');
+        expect(summary.summary_version).toBe(5);
+        expect(summary.isDirty).toBe(true);
+    });
+
+    it('em quem só observa a aula, o lembrete pessoal por guardar também pergunta', async () => {
+        const wrapper = mountPage();
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), can_update: false } } as never);
+        await flushPromises();
+        await wrapper.get('#lesson-reminder-only').setValue('Lembrete por guardar');
+
+        fake().router.visit('/classes');
+        await flushPromises();
+
+        expect(paths()).toEqual([]);
+        expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(true);
+    });
 });

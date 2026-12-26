@@ -193,4 +193,17 @@ describe('reports/Show — proteção do texto das secções', () => {
         expect(dialog()).not.toBeNull();
         expect(fake().visits).toHaveLength(0);
     });
+
+    it('enquanto uma secção grava, as outras ações que gravam ficam desativadas', async () => {
+        const page = mountPage();
+        await edit(page, 0);
+        await sectionTextarea(page).setValue('Texto.');
+        await save(page);
+
+        const exclude = () => page.findAll('button').find((button) => button.text() === 'Excluir')!;
+        expect(exclude().attributes('disabled')).toBeDefined();
+
+        await accept();
+        expect(exclude().attributes('disabled')).toBeUndefined();
+    });
 });

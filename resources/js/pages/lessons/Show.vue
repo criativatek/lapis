@@ -33,7 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
-import { isDispatching, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
+import { dropWrites, isDispatching, isQueueBusy, pendingWrites, queueWrite, writing } from '@/composables/teacherWrites';
 import type { WorkStatus } from '@/composables/useTeacherWork';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { markLessonsStale, recordConfirmedSummary } from '@/lib/confirmedSummaries';
@@ -268,8 +268,10 @@ function setNumberDraft(value: LessonNumberDraft): void {
 }
 const taughtForm = useForm({ absent: initialAbsent });
 
+const summaryDirty = computed(() => summaryForm.isDirty || hasLaterEdits(summaryForm) || numberDirty.value);
+
 /** Texto (ou número) por guardar nesta aula — o que o servidor ainda não viu. */
-const hasUnsavedChanges = computed(() => summaryForm.isDirty || hasLaterEdits(summaryForm) || numberDirty.value);
+const hasUnsavedChanges = computed(() => summaryDirty.value || reminderDirty.value);
 summaryForm.transform((data) => ({ ...data, ...(pendingNumberKeys.value ?? {}) }));
 const summaryStatus = computed<WorkStatus>(() => {
     if (summaryForm.processing) {
@@ -287,10 +289,22 @@ const clearForm = useForm({ summary_version: props.lesson.summary_version ?? 0 }
 
 // Quem só observa a turma não altera a aula, mas o lembrete pessoal é seu (rota própria).
 const canUpdateLesson = computed(() => props.lesson.can_update !== false);
-const reminderForm = useForm({ private_notes: props.lesson.personal_reminder ?? '' });
 
-function saveReminder(): void {
-    void queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })));
+// Numa aula já com resultado, o lembrete grava-se à parte — e também não pode desaparecer.
+const reminderForm = useForm({ private_notes: props.lesson.personal_reminder ?? '' });
+keepLaterEdits(reminderForm);
+const reminderDirty = computed(() => reminderForm.isDirty || hasLaterEdits(reminderForm));
+function saveReminder(): Promise<boolean> {
+    return queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })));
+}
+
+/** «Guardar e continuar»: o que estiver por guardar, lembrete incluído. */
+function savePending(): Promise<boolean> {
+    if (!reminderDirty.value) {
+        return submitSummary();
+    }
+
+    return saveReminder().then((saved) => (saved && summaryDirty.value ? submitSummary() : saved));
 }
 const deleteForm = useForm({});
 
@@ -365,7 +379,16 @@ watch(
         };
 
         summaryForm.defaults(fresh);
-        summaryForm.reset();
+
+        // «Marcar como lecionada» não mexe no texto: o que estava escrito por guardar fica no
+        // ecrã, agora comparado com o que o servidor tem.
+        if (outcome === 'taught') {
+            summaryForm.absent = [];
+            summaryForm.summary_version = fresh.summary_version;
+        } else {
+            summaryForm.reset();
+        }
+
         summaryForm.clearErrors();
         taughtForm.absent = [];
         recordForm.absent = [];
@@ -689,6 +712,7 @@ function sendSummary(preview: LessonNumberPreview | null): Promise<boolean> {
                     resolve(saved);
                 },
             })),
+            { owner: summaryForm },
         );
     });
 }
@@ -722,8 +746,10 @@ const guard = useUnsavedChangesGuard({
     // Sair a meio de uma gravação espera por ela; só a própria escrita a ser lançada passa.
     isSubmitting: () => isDispatching() || (!isQueueBusy() && submittingFromThisPage.value),
     inFlight: pendingWrites,
-    save: submitSummary,
+    save: savePending,
     discard: () => {
+        dropWrites(summaryForm);
+        reminderForm.reset();
         summaryForm.reset();
         numberDraft.value = numberOriginal.value;
     },
@@ -960,7 +986,7 @@ function goBack(event: MouseEvent): void {
                 <p class="text-sm text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>
                 <textarea id="lesson-reminder-only" v-model="reminderForm.private_notes" name="private_notes" rows="4" maxlength="16000" class="min-h-28 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 leading-relaxed" :disabled="reminderForm.processing" />
                 <InputError :message="reminderForm.errors.private_notes" />
-                <Button type="submit" class="min-h-11 sm:w-fit" :disabled="reminderForm.processing">
+                <Button type="submit" class="min-h-11 sm:w-fit" :disabled="reminderForm.processing || writing">
                     <Save class="size-4" /> Guardar lembrete
                 </Button>
             </form>
@@ -1075,12 +1101,12 @@ function goBack(event: MouseEvent): void {
             </details>
 
             <div class="flex flex-col gap-3 sm:flex-row">
-                <Button type="submit" size="lg" class="min-h-12 flex-1 text-base" :disabled="summaryForm.processing || numberChecking">
+                <Button type="submit" size="lg" class="min-h-12 flex-1 text-base" :disabled="summaryForm.processing || numberChecking || writing">
                     <Spinner v-if="summaryForm.processing || numberChecking" />
                     <Save v-else class="size-5" />
                     {{ summaryForm.processing || numberChecking ? 'A guardar…' : 'Guardar' }}
                 </Button>
-                <Button v-if="lesson.status !== 'taught' && lesson.outcome === null" type="button" size="lg" variant="secondary" class="min-h-12" :disabled="taughtForm.processing" @click="markTaught">
+                <Button v-if="lesson.status !== 'taught' && lesson.outcome === null" type="button" size="lg" variant="secondary" class="min-h-12" :disabled="taughtForm.processing || writing" @click="markTaught">
                     <Spinner v-if="taughtForm.processing" />
                     <Check v-else class="size-5" />
                     Marcar como lecionada
