@@ -42,7 +42,7 @@ class HigherEducationStudentCorrectionTest extends TestCase
         $enrollment = $this->heEnrollments[0];
         $before = $this->unitProps()['results'];
 
-        $this->heAct()->put($this->url("/{$enrollment->ulid}"), ['name' => 'Nome Certo', 'number' => 'F99'])->assertSessionHasNoErrors()->assertRedirect();
+        $this->heAct()->put($this->url("/{$enrollment->ulid}"), ['name' => 'Nome Certo', 'number' => 'F99', 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01'])->assertSessionHasNoErrors()->assertRedirect();
 
         $identity = $this->inTenant($this->heOrganization, fn () => $enrollment->student->identity()->sole());
         $this->assertSame(['Nome Certo', 'F99'], [$identity->display_name, $identity->school_number]);
@@ -63,7 +63,7 @@ class HigherEducationStudentCorrectionTest extends TestCase
     {
         $this->higherUnit(2);
 
-        $this->heAct()->put($this->url("/{$this->heEnrollments[0]->ulid}"), ['name' => 'Estudante Fictício 1', 'number' => 'f02'])->assertSessionHasErrors('number');
+        $this->heAct()->put($this->url("/{$this->heEnrollments[0]->ulid}"), ['name' => 'Estudante Fictício 1', 'number' => 'f02', 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01'])->assertSessionHasErrors('number');
         $this->assertSame(0, DB::table('higher_education_corrections')->count());
     }
 
@@ -74,13 +74,28 @@ class HigherEducationStudentCorrectionTest extends TestCase
         $enrollment = $this->heEnrollments[0];
         $second = $this->secondUnit();
 
-        $this->heAct()->put("/superior/unidades/{$second->ulid}/estudantes/{$enrollment->ulid}", ['name' => 'X Y', 'number' => null])->assertNotFound();
+        $this->heAct()->put("/superior/unidades/{$second->ulid}/estudantes/{$enrollment->ulid}", ['name' => 'X Y', 'number' => null, 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01'])->assertNotFound();
 
         [$other, $otherOrganization] = $this->personalAccount('Outra Docente Fictícia');
         $this->heTeacher = $other;
         $this->heOrganization = $otherOrganization;
         $this->grantHigherEducation();
-        $this->heAct()->put($this->url("/{$enrollment->ulid}"), ['name' => 'Intruso', 'number' => null])->assertNotFound();
+        $this->heAct()->put($this->url("/{$enrollment->ulid}"), ['name' => 'Intruso', 'number' => null, 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01'])->assertNotFound();
+        $this->assertSame(0, DB::table('higher_education_corrections')->count());
+    }
+
+    #[Test]
+    public function a_correction_over_data_changed_meanwhile_or_in_an_archived_unit_is_refused(): void
+    {
+        $this->higherUnit(1);
+        $url = $this->url("/{$this->heEnrollments[0]->ulid}");
+
+        $this->heAct()->put($url, ['name' => 'Outro', 'number' => 'F01', 'seen_name' => 'Nome Antigo', 'seen_number' => 'F01'])->assertSessionHasErrors('name');
+
+        $second = $this->secondUnit();
+        $this->heAct()->post("/superior/unidades/{$second->ulid}/estudantes", ['name' => 'Estudante Fictício 1', 'number' => 'F01', 'resolution' => 'same']);
+        DB::table('classes')->where('id', $second->id)->update(['archived_at' => now()]);
+        $this->heAct()->put($url, ['name' => 'Outro', 'number' => 'F01', 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01'])->assertSessionHasErrors('name');
         $this->assertSame(0, DB::table('higher_education_corrections')->count());
     }
 

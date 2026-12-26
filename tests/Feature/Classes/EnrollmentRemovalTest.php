@@ -517,7 +517,10 @@ class EnrollmentRemovalTest extends TestCase
         // O QUE ESTE CASO GUARDA NÃO É O NÚMERO: é que ele acompanha as
         // RELAÇÕES e nunca os ALUNOS. São doze alunos aqui de propósito, e
         // o custo teria de ser exatamente o mesmo com trinta.
-        $this->assertLessThanOrEqual(20, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
+        // VINTE E UMA desde o histórico das retificações do Ensino Superior: é mais
+        // uma entrada de `RELATIONS` (`higher_education_corrections`), logo mais uma
+        // query fixa, que continua a não depender do número de alunos.
+        $this->assertLessThanOrEqual(21, $queries, 'idsWithHistoryIn cresceu com o número de alunos.');
     }
 
     #[Test]

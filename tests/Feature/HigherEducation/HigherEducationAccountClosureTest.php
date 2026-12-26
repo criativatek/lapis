@@ -96,6 +96,21 @@ class HigherEducationAccountClosureTest extends TestCase
     }
 
     #[Test]
+    public function the_previous_names_and_numbers_of_the_corrections_are_erased_and_the_rows_stay(): void
+    {
+        $this->higherUnit(1);
+        $this->heAct()->put("/superior/unidades/{$this->heClass->ulid}/estudantes/{$this->heEnrollments[0]->ulid}", [
+            'name' => 'Nome Corrigido', 'number' => 'F77', 'seen_name' => 'Estudante Fictício 1', 'seen_number' => 'F01',
+        ])->assertSessionHasNoErrors();
+
+        $removed = app(AnonymiseClosedAccount::class)->execute($this->heTeacher);
+
+        $this->assertSame(1, $removed['higher_education_correction_texts']);
+        $row = DB::table('higher_education_corrections')->sole();
+        $this->assertSame([null, null, null], [$row->previous, $row->new, $row->reason]);
+    }
+
+    #[Test]
     public function another_account_keeps_its_higher_education_texts_untouched(): void
     {
         $this->higherUnit(1);

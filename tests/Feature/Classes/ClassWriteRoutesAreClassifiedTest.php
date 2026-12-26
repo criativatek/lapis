@@ -39,6 +39,7 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'higher-education.regimes.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.regimes.template' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.students.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.students.update' => 'correção do estudante (manageAssessmentMoments; recusa turma arquivada ou alheia) — HigherEducationStudentCorrectionTest',
         'higher-education.classifications.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.exams.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.exams.consider' => 'ensino superior experimental — HigherEducationStatesAndImprovementTest',

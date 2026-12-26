@@ -24,26 +24,31 @@ class CorrectHigherEducationStudent
         private readonly AuditLog $audit,
     ) {}
 
-    public function execute(SchoolClass $class, Enrollment $enrollment, string $name, ?string $number, User $teacher): void
+    /** @param  array{name: string, number: string|null}  $seen  o que o docente via quando abriu a correção */
+    public function execute(SchoolClass $class, Enrollment $enrollment, string $name, ?string $number, array $seen, User $teacher): void
     {
-        DB::transaction(function () use ($class, $enrollment, $name, $number, $teacher): void {
+        DB::transaction(function () use ($class, $enrollment, $name, $number, $seen, $teacher): void {
             HigherEducationRegime::lockForClassIfPresent($class);
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             $student = $enrollment->student;
-            $identity = $student->identity;
+            $identity = $student->identity()->lockForUpdate()->first();
             if ($identity === null) {
                 throw ValidationException::withMessages(['name' => __('Este estudante não tem ficha para corrigir.')]);
             }
 
             $classIds = $student->enrollments()->pluck('class_id')->unique()->values()->all();
-            $writable = SchoolClass::query()->whereKey($classIds)->writtenBy($teacher)->count();
+            // Uma turma arquivada é só de consulta: a ficha não muda por fora dela.
+            $writable = SchoolClass::query()->whereKey($classIds)->writtenBy($teacher)->notArchived()->count();
             if ($writable !== count($classIds)) {
-                throw ValidationException::withMessages(['name' => __('Este estudante está também numa turma ou unidade que não gere (ou arquivada): a correção não pode ser feita aqui.')]);
+                throw ValidationException::withMessages(['name' => __('Este estudante está também numa turma ou unidade arquivada ou que não gere: a correção não pode ser feita aqui.')]);
             }
 
             $previous = ['name' => $identity->display_name, 'number' => $identity->school_number];
             $new = ['name' => $name, 'number' => $number];
+            if ($previous !== $new && $previous !== $seen) {
+                throw ValidationException::withMessages(['name' => __('Os dados deste estudante foram alterados noutra janela. Feche e volte a abrir a correção.')]);
+            }
             if ($previous === $new) {
                 return;
             }

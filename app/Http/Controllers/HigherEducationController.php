@@ -215,7 +215,10 @@ class HigherEducationController extends Controller
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
         // Pela relação da unidade: a inscrição de outra unidade (ou de outra conta) responde 404.
         $target = $class->enrollments()->where('ulid', $enrollment)->firstOrFail();
-        $correct->execute($class, $target, (string) $request->validated('name'), $request->validated('number'), $request->user());
+        $seen = $request->validate(['seen_name' => ['required', 'string'], 'seen_number' => ['nullable', 'string']]);
+        $correct->execute($class, $target, (string) $request->validated('name'), $request->validated('number'), [
+            'name' => $seen['seen_name'], 'number' => $seen['seen_number'] ?? null,
+        ], $request->user());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Dados do estudante corrigidos.')]);
 
         return back();

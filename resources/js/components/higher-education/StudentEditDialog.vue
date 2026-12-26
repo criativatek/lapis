@@ -39,7 +39,13 @@ const emit = defineEmits<{
     (event: 'submit', request: () => void): void;
 }>();
 
-const form = useForm({ name: '', number: '' });
+const form = useForm({
+    name: '',
+    number: '',
+    // O que se via ao abrir: o servidor recusa a correção se entretanto mudou.
+    seen_name: '',
+    seen_number: '',
+});
 
 watch(
     () => props.student,
@@ -47,6 +53,8 @@ watch(
         form.clearErrors();
         form.name = student?.name ?? '';
         form.number = student?.number ?? '';
+        form.seen_name = student?.name ?? '';
+        form.seen_number = student?.number ?? '';
     },
     { immediate: true },
 );
@@ -90,7 +98,8 @@ function line(correction: StudentCorrection): string {
                     <DialogTitle>Corrigir estudante</DialogTitle>
                     <DialogDescription
                         >A correção aplica-se em todas as unidades em que está
-                        inscrito. As classificações não
+                        inscrito, e também muda o nome nas turmas da escola onde
+                        o estudante esteja. As classificações não
                         mudam.</DialogDescription
                     >
                 </DialogHeader>
