@@ -1174,7 +1174,7 @@ function persistSummary(
                             );
                         }
                     },
-                    onError: (errors) => {
+                    onError: (errors: Record<string, string>) => {
                         if (errors.summary_version) {
                             nextTick(() => {
                                 const fresh = findLesson(current.ulid);
