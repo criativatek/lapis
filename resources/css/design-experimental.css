@@ -425,17 +425,19 @@
  * ficam em contorno neutro: pintá-los todos fazia de «Anular elemento de
  * avaliação» a coisa mais visível da grelha. Na implementação real isto é uma
  * variante `tonal` escolhida por quem escreve o ecrã, não um seletor por tag.
+  *
+ * Um botão DESATIVADO nunca leva a aguada: ficaria com ar de disponível.
  */
-:root[data-design='d'] a[data-slot='button'][data-variant='outline'],
-:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher]),
-:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed) {
+:root[data-design='d'] a[data-slot='button'][data-variant='outline']:not(:disabled),
+:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher], :disabled),
+:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed, :disabled) {
     background-color: var(--tonal);
     color: var(--tonal-foreground);
     border: 1px solid var(--tonal-border);
 }
-:root[data-design='d'] a[data-slot='button'][data-variant='outline']:hover,
-:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher]):hover,
-:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed):hover {
+:root[data-design='d'] a[data-slot='button'][data-variant='outline']:not(:disabled):hover,
+:root[data-design='d'] [data-slot='button'][data-variant='secondary']:not([data-issue-launcher], :disabled):hover,
+:root[data-design='d'] :is(button, a).border-primary.text-primary:not(.bg-primary, .fixed, :disabled):hover {
     background-color: var(--tonal-hover);
     color: var(--tonal-foreground);
 }
@@ -529,6 +531,9 @@
 @media (max-width: 767px) {
     /* Fica a folga para a navegação inferior. */
     :root[data-design='d'] [data-issue-reporter-clearance] { height: calc(4.5rem + env(safe-area-inset-bottom)); }
+    /* Com o reportar no topo, o nome da turma deixava de caber a 390 px. O
+     * gatilho da barra lateral repete o «Menu» da navegação inferior: sai. */
+    :root[data-design='d'] [data-app-header] > button:first-child { display: none; }
 }
 
 /* Uma serifa (a saudação) e uma escala: 12 · 14 · 16 · 24 · 32. */
