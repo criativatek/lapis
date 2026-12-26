@@ -58,6 +58,9 @@ class HigherEducationWorkflowTest extends TestCase
         $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasNoErrors();
         $this->actAs($teacher, $organization)->post('/superior/unidades', $unit)->assertSessionHasErrors('label');
 
+        // O mesmo código noutras maiúsculas é a mesma unidade (a collation do MySQL não as distingue).
+        $this->actAs($teacher, $organization)->post('/superior/unidades', [...$unit, 'code' => ' uf01 '])->assertSessionHasErrors('label');
+
         // Sem código escrito, o mesmo nome e a mesma edição também são a mesma unidade.
         $this->actAs($teacher, $organization)->post('/superior/unidades', [...$unit, 'code' => null, 'name' => '  unidade fictícia '])->assertSessionHasErrors('label');
 

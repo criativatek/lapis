@@ -269,7 +269,9 @@ class HigherEducationController extends Controller
      */
     private function refuseRepeatedUnit(AcademicYear $year, StoreUnitRequest $request): void
     {
-        $code = $request->validated('code');
+        // Códigos e nomes comparam-se sem distinguir maiúsculas: a collation da base de dados também
+        // não distingue, e «uf01» reaproveitaria a disciplina «UF01» até à restrição (erro 500).
+        $code = filled($request->validated('code')) ? mb_strtolower(trim((string) $request->validated('code'))) : null;
         $name = mb_strtolower(trim((string) $request->validated('name')));
 
         $repeated = SchoolClass::query()
@@ -278,7 +280,7 @@ class HigherEducationController extends Controller
             ->with('subject')
             ->get()
             ->contains(fn (SchoolClass $unit): bool => filled($code)
-                ? $unit->subject?->code === $code
+                ? mb_strtolower(trim((string) $unit->subject?->code)) === $code
                 : mb_strtolower(trim((string) $unit->subject?->name)) === $name);
 
         if ($repeated) {
