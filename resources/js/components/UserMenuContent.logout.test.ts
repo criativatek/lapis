@@ -27,7 +27,8 @@ describe('terminar sessão pelo menu, com o Link verdadeiro', () => {
     it('apaga o que o professor deixou no separador', async () => {
         // Como o Inertia: o `start` sai dentro da própria visita.
         const visit = vi.spyOn(router, 'visit').mockImplementation((href) => {
-            const url = new URL(typeof href === 'string' ? href : href.url, window.location.origin);
+            const target = typeof href === 'object' && 'method' in href ? href.url : href;
+            const url = new URL(String(target), window.location.origin);
             document.dispatchEvent(new CustomEvent('inertia:start', { detail: { visit: { url } } }));
         });
         seedTeacherStorage();
