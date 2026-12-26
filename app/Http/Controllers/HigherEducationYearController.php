@@ -19,6 +19,7 @@ class HigherEducationYearController extends Controller
         $year->update($request->validated());
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Ano letivo do ensino superior atualizado.')]);
 
-        return to_route('higher-education.index');
+        // Só se edita a partir de «Anos letivos»: volta-se para lá.
+        return to_route('higher-education.index', ['vista' => 'anos']);
     }
 }

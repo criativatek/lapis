@@ -221,6 +221,14 @@ class AcademicYearUniquenessTest extends TestCase
         $this->assertSame(2, DB::table('academic_years')->count());
     }
 
+    #[Test]
+    public function editing_a_year_returns_to_the_academic_years_view(): void
+    {
+        $this->store('2026/2027')->assertSessionHasNoErrors();
+
+        $this->update($this->higherYears()[0], '2027/2028', null)->assertRedirect(route('higher-education.index', ['vista' => 'anos']));
+    }
+
     /** @param list<string> $columns */
     private function hasUnique(array $columns): bool
     {

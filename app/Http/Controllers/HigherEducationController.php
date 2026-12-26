@@ -88,6 +88,7 @@ class HigherEducationController extends Controller
             ->where('ulid', $request->validated('academic_year'))
             ->where('education_level', EducationLevel::Higher)
             ->firstOrFail();
+        $this->refuseRepeatedUnit($year, $request);
         $subject = $this->findOrCreateSubject($request, $codes);
 
         $class = $classes->create([
@@ -258,6 +259,33 @@ class HigherEducationController extends Controller
             'name' => $request->validated('name'),
             'code' => $assigned,
         ]);
+    }
+
+    /**
+     * A mesma UC, com a mesma edição, no mesmo ano: diz-se junto do campo, antes de criar seja o
+     * que for. Com o mesmo código chegava à restrição da base de dados (erro 500); sem código,
+     * criava em silêncio uma segunda disciplina e uma unidade igual. Códigos diferentes são
+     * unidades diferentes. As consultas ficam na organização atual (âmbito global).
+     */
+    private function refuseRepeatedUnit(AcademicYear $year, StoreUnitRequest $request): void
+    {
+        // Códigos e nomes comparam-se sem distinguir maiúsculas: a collation da base de dados também
+        // não distingue, e «uf01» reaproveitaria a disciplina «UF01» até à restrição (erro 500).
+        $code = filled($request->validated('code')) ? mb_strtolower(trim((string) $request->validated('code'))) : null;
+        $name = mb_strtolower(trim((string) $request->validated('name')));
+
+        $repeated = SchoolClass::query()
+            ->where('academic_year_id', $year->id)
+            ->where('label', $request->validated('label'))
+            ->with('subject')
+            ->get()
+            ->contains(fn (SchoolClass $unit): bool => filled($code)
+                ? mb_strtolower(trim((string) $unit->subject?->code)) === $code
+                : mb_strtolower(trim((string) $unit->subject?->name)) === $name);
+
+        if ($repeated) {
+            throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);
+        }
     }
 
     private function authorizeHigherClass(SchoolClass $class, string $ability): void

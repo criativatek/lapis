@@ -85,6 +85,27 @@ describe('StudentListImport', () => {
         );
     });
 
+    it.each([
+        [500, 'Server Error', 'Não foi possível concluir o pedido.'],
+        [419, 'CSRF token mismatch.', 'A sessão expirou.'],
+        [401, 'Unauthenticated.', 'A sessão terminou.'],
+        [403, 'This action is unauthorized.', 'Não tem permissão'],
+    ])(
+        'never shows the raw server message on a %s',
+        async (status, message, expected) => {
+            fetchMock.mockResolvedValueOnce(response(status, { message }));
+            const wrapper = mount(StudentListImport, {
+                props: { classUlid: 'U1' },
+            });
+
+            await paste(wrapper);
+
+            const failure = wrapper.find('[data-test="student-list-failure"]');
+            expect(failure.text()).toContain(expected);
+            expect(failure.text()).not.toContain(message);
+        },
+    );
+
     it('requires the columns to be confirmed before anything can be confirmed', async () => {
         fetchMock.mockResolvedValueOnce(
             response(
