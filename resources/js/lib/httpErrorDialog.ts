@@ -1,5 +1,7 @@
 import { router } from '@inertiajs/vue3';
+import { onStalledWrite } from '@/composables/teacherWrites';
 import { deferWhileProjecting, reportProjectionNotice } from '@/lib/projection';
+import { hasUnsavedWork } from '@/lib/unsavedWork';
 
 /**
  * Um erro HTTP durante uma navegação ou gravação do Inertia.
@@ -121,17 +123,28 @@ const SESSION_ENDED: HttpError = {
     links: [{ label: 'Iniciar sessão num separador novo', href: '/login', newTab: true }],
 };
 
+// Uma ligação que cai (ou um 504) pode acontecer DEPOIS de o servidor ter gravado: nunca se
+// manda simplesmente repetir.
+const MAYBE_SAVED = 'A gravação pode já ter ficado feita: antes de repetir, confirme o que está gravado (por exemplo, noutro separador).';
+
 const NO_CONNECTION: HttpError = {
     status: 0,
     title: 'Sem ligação ao Lapispro',
-    message: 'O pedido não chegou ao fim. O que escreveu continua nesta página, por guardar: verifique a ligação e tente outra vez.',
+    message: `O pedido não chegou ao fim. O que escreveu continua nesta página. Verifique a ligação. ${MAYBE_SAVED}`,
     links: [],
 };
 
 const UNAVAILABLE: HttpError = {
     status: 503,
     title: 'O Lapispro está indisponível',
-    message: 'O pedido não chegou ao fim. O que escreveu continua nesta página, por guardar: tente outra vez dentro de alguns minutos.',
+    message: `O pedido não chegou ao fim. O que escreveu continua nesta página. Aguarde alguns minutos. ${MAYBE_SAVED}`,
+    links: [],
+};
+
+const STALLED: HttpError = {
+    status: 408,
+    title: 'A gravação está a demorar',
+    message: `O servidor ainda não respondeu. O que escreveu continua nesta página e as gravações seguintes esperam por esta. Pode aguardar; se sair agora, será perguntado. ${MAYBE_SAVED}`,
     links: [],
 };
 
@@ -141,14 +154,6 @@ const NEW_VERSION: HttpError = {
     message: 'A página não foi atualizada sozinha, porque há texto no ecrã. O que acabou de guardar pode já ter ficado gravado: não guarde outra vez. Copie o que escreveu, atualize a página e confirme o que está gravado.',
     links: [],
 };
-
-/** Há trabalho por guardar nesta página? Pergunta-se a todas as guardas, como o browser faz. */
-function hasUnsavedWork(): boolean {
-    const probe = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(probe);
-
-    return probe.defaultPrevented;
-}
 
 function present(error: HttpError): void {
     // Com o ecrã a ser projetado, a turma não vê o diálogo: fica uma linha neutra,
@@ -183,7 +188,15 @@ export function initializeHttpErrorDialog(): void {
         present(error);
     });
 
+    onStalledWrite(() => present(STALLED));
+
     router.on('networkError', (event) => {
+        // O Inertia também passa aqui um erro de JavaScript ao tratar a resposta: esse não é
+        // falta de rede e não se esconde dos diagnósticos.
+        if (event.detail.error?.name !== 'HttpNetworkError') {
+            return;
+        }
+
         event.preventDefault();
         present(NO_CONNECTION);
     });
