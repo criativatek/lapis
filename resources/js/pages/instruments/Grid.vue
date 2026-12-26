@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CheckCircle2, ChevronDown, CircleAlert, Info, Redo2, Save, Undo2, WifiOff } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -541,6 +541,7 @@ onBeforeUnmount(() => {
     }
 
     // O que ainda esperava pela sua vez de gravar («Conteúdo», critérios, comentário) já não parte.
+    pendingWrites.value -= writeQueue.length;
     writeQueue.length = 0;
 
     if (editingChannel !== null) {
@@ -1677,11 +1678,8 @@ function save(): void {
     // Carregar em «Guardar» tira o foco da tabela, e isso já pôs a automática a caminho:
     // o «Guardar» segue logo a seguir com o que ela não tiver levado.
     if (saving.value) {
-        saveWaiters.push(() => {
-            if (dirty.size > 0) {
-                submitCells([...dirty], false);
-            }
-        });
+        // De novo por save(): pode haver uma gravação da página à espera da sua vez.
+        saveWaiters.push(save);
 
         return;
     }
@@ -1743,7 +1741,25 @@ function runAutosave(): void {
 }
 
 /** As células que mudaram noutro sítio: o que aqui se escreveu e o que ficou, para nada se perder sem se ver. */
-const staleNotice = ref<string[]>([]);
+type Conflict = { key: string; text: string };
+
+const staleNotice = ref<Conflict[]>([]);
+const staleNoticeElement = ref<HTMLElement | null>(null);
+
+/** Um conflito ainda não lido fica até a célula voltar a ser gravada; um novo leva o aviso à vista. */
+function noteConflicts(saved: string[], found: Conflict[]): void {
+    const replaced = new Set([...saved, ...found.map((conflict) => conflict.key)]);
+
+    staleNotice.value = [...staleNotice.value.filter((conflict) => !replaced.has(conflict.key)), ...found];
+
+    if (staleNotice.value.length === 0) {
+        heldBack.value = null;
+    }
+
+    if (found.length > 0) {
+        void nextTick(() => staleNoticeElement.value?.scrollIntoView?.({ block: 'nearest' }));
+    }
+}
 
 function describeValue(state: string, points: number | null): string {
     return state === 'assessed' && points !== null ? formatScoreInput(points) : `«${props.states.find((option) => option.value === state)?.label ?? state}»`;
@@ -1758,7 +1774,7 @@ function describeConflict(stale: ScoreSaveResult['stale'][number], typed: CellVa
 }
 
 function submitCells(keys: string[], auto: boolean): void {
-    if (keys.length === 0 || saving.value) {
+    if (keys.length === 0 || saving.value || isAwayMidHistoryStep()) {
         return;
     }
 
@@ -1846,11 +1862,10 @@ function submitCells(keys: string[], auto: boolean): void {
                 // Uma célula alterada noutro sítio entretanto: o valor do servidor ganhou. À saída,
                 // isso pergunta-se ao professor em vez de o deixar sair sem o ver (flushNow).
                 staleOnLastSave = result.stale.length > 0;
-
-                if (result.stale.length > 0) {
-                    // Junta-se ao que já lá estava: um conflito ainda não lido não desaparece com o seguinte.
-                    staleNotice.value = [...staleNotice.value, ...result.stale.map((stale) => describeConflict(stale, sent.get(cellKey(stale.enrollment_id, stale.instrument_item_id))))];
-                }
+                noteConflicts(confirmed, result.stale.map((stale) => ({
+                    key: cellKey(stale.enrollment_id, stale.instrument_item_id),
+                    text: describeConflict(stale, sent.get(cellKey(stale.enrollment_id, stale.instrument_item_id))),
+                })));
 
                 gridDraft.reconcileSaved([
                     ...confirmed,
@@ -1929,7 +1944,7 @@ type LeavingVisit = {
     prefetch?: boolean;
 };
 
-let leaveTarget: LeavingVisit | null = null;
+let leaveTarget: Exit | null = null;
 let leaveInProgress = false;
 /** A última gravação encontrou células alteradas noutro sítio (stale). */
 let staleOnLastSave = false;
@@ -1966,6 +1981,12 @@ function sendNextWrite(): void {
 
     if (saving.value) {
         saveWaiters.push(sendNextWrite);
+
+        return;
+    }
+
+    if (isAwayMidHistoryStep()) {
+        setTimeout(sendNextWrite, CONTENT_RETRY_MS);
 
         return;
     }
@@ -2008,18 +2029,82 @@ function isOwnGridRequest(url: URL): boolean {
 }
 
 /**
+ * O QUE SE DIZ QUANDO UMA SAÍDA É TRAVADA: num computador partilhado, a sessão nunca pode
+ * ficar aberta sem o professor saber.
+ */
+type ExitWords = { title: string; leave: string };
+type Exit = { words: ExitWords; proceed: () => void };
+
+const STAYED_WORDS: ExitWords = { title: 'Não saiu da grelha', leave: 'Sair mesmo assim' };
+
+function exitWords(path: string): ExitWords {
+    if (path === '/logout') {
+        return { title: 'A sessão não terminou', leave: 'Terminar sessão mesmo assim' };
+    }
+
+    if (path === '/organizations/switch' || path.startsWith('/academic-years/contexto')) {
+        return { title: 'A mudança não foi feita', leave: 'Mudar mesmo assim' };
+    }
+
+    if (path.endsWith('/complete')) {
+        return { title: 'A correção não foi concluída', leave: 'Concluir mesmo assim' };
+    }
+
+    if (path.endsWith('/cancel')) {
+        return { title: 'O elemento não foi anulado', leave: 'Anular mesmo assim' };
+    }
+
+    return STAYED_WORDS;
+}
+
+/** A saída que só um conflito travou: tem diálogo próprio, porque não há nada «por guardar». */
+const blockedExit = ref<Exit | null>(null);
+/** A mesma frase no aviso, para quem escolheu ficar. */
+const heldBack = ref<string | null>(null);
+
+function holdForConflict(exit: Exit): void {
+    completeDialogOpen.value = false;
+    heldBack.value = exit.words.title;
+    blockedExit.value = exit;
+}
+
+function stayToReview(): void {
+    blockedExit.value = null;
+    void nextTick(() => staleNoticeElement.value?.scrollIntoView?.({ block: 'nearest' }));
+}
+
+function leaveAnyway(): void {
+    const exit = blockedExit.value;
+
+    blockedExit.value = null;
+    heldBack.value = null;
+    exit?.proceed();
+}
+
+function dismissConflicts(): void {
+    staleNotice.value = [];
+    heldBack.value = null;
+}
+
+/**
  * A guarda da aplicação só pergunta quando a grelha lhe diz «por guardar» — e a grelha
  * só o diz no instante em que é ela a pedir a pergunta. Assim a guarda nunca intercepta,
- * por conta própria, os pedidos da página (o «Conteúdo», um comentário, «Concluir»): quem
- * decide quando sair custa notas é a grelha, e a guarda empresta o diálogo de sempre.
+ * por conta própria, os pedidos da página (o «Conteúdo», um comentário): quem decide
+ * quando sair custa notas é a grelha, e a guarda empresta o diálogo de sempre.
  */
 let askingToLeave = false;
+/** O nome que o diálogo mostra; numa saída que não é só mudar de página, diz também que não aconteceu. */
+let guardLabel = 'Grelha de correção';
+let askedExit: Exit | null = null;
 
-function askBeforeLeaving(action: () => void): void {
+function askBeforeLeaving(exit: Exit): void {
     askingToLeave = true;
+    askedExit = exit;
+    completeDialogOpen.value = false;
+    guardLabel = exit.words === STAYED_WORDS ? 'Grelha de correção' : `Grelha de correção (${exit.words.title.charAt(0).toLowerCase()}${exit.words.title.slice(1)})`;
 
     try {
-        unsavedGrid.request(action);
+        unsavedGrid.request(exit.proceed);
     } finally {
         askingToLeave = false;
     }
@@ -2111,58 +2196,42 @@ function flushNow(): Promise<boolean> {
     });
 }
 
-function resumeVisit(visit: LeavingVisit): void {
+/** Um pedido da própria grelha, ou já decidido: a guarda de saída deixa-o passar. */
+function passingTheGuard(send: () => void): void {
     leaving = true;
 
     try {
-        router.visit(visit.url.href, {
-            method: visit.method as 'get',
-            data: visit.data as Record<string, never>,
-            replace: visit.replace,
-            preserveScroll: visit.preserveScroll as boolean | undefined,
-            preserveState: visit.preserveState as boolean | undefined,
-            only: visit.only,
-            except: visit.except,
-            headers: visit.headers,
-        });
+        send();
     } finally {
         leaving = false;
     }
 }
 
-function flushBeforeLeaving(event: CustomEvent): void {
-    const visit = (event.detail as { visit?: LeavingVisit } | null)?.visit;
+function resumeVisit(visit: LeavingVisit): void {
+    passingTheGuard(() => router.visit(visit.url.href, {
+        method: visit.method as 'get',
+        data: visit.data as Record<string, never>,
+        replace: visit.replace,
+        preserveScroll: visit.preserveScroll as boolean | undefined,
+        preserveState: visit.preserveState as boolean | undefined,
+        only: visit.only,
+        except: visit.except,
+        headers: visit.headers,
+    }));
+}
 
-    if (ownSubmit || leaving || visit === undefined || event.defaultPrevented) {
-        return;
-    }
-
-    // Um pré-carregamento não sai de lado nenhum; um pedido da própria grelha não é uma saída;
-    // uma recarga parcial da mesma página não perde nada. Um POST que sai (terminar a sessão,
-    // trocar de organização, concluir) é uma saída como as outras.
-    const staysOnGrid = visit.method === 'get'
-        ? visit.only.length > 0 && visit.url.pathname === window.location.pathname
-        : isOwnGridRequest(visit.url);
-
-    if (visit.prefetch === true || staysOnGrid) {
-        return;
-    }
-
-    if (!hasUnsavedWork()) {
-        return;
-    }
-
+/** Grava o que está por guardar e só então sai; se não puder, diz porquê e pergunta. */
+function saveThenLeave(exit: Exit): void {
     settleEditing();
-    event.preventDefault();
 
     // Não pode ir sem perguntar (sem ligação, nota acima da cotação, texto inválido, erro anterior).
     if (!canFlushOnLeave()) {
-        askBeforeLeaving(() => resumeVisit(visit));
+        askBeforeLeaving(exit);
 
         return;
     }
 
-    leaveTarget = visit;
+    leaveTarget = exit;
 
     if (leaveInProgress) {
         return;
@@ -2182,20 +2251,47 @@ function flushBeforeLeaving(event: CustomEvent): void {
         }
 
         if (saved) {
-            resumeVisit(target);
+            target.proceed();
 
             return;
         }
 
-        // Conflito: o valor do servidor já substituiu o que foi escrito. Fica na grelha, com o
-        // aviso — o diálogo de «alterações por guardar» prometeria o que já não há.
+        // Conflito: o valor do servidor já substituiu o que foi escrito — o diálogo de
+        // «alterações por guardar» prometeria o que já não há.
         if (onlyConflictRemains()) {
+            holdForConflict(target);
+
             return;
         }
 
         // Não ficou no servidor: a guarda de sempre pergunta («Ficar», «Guardar e continuar», «Sair sem guardar»).
         leaveFlushFailed.value = true;
-        askBeforeLeaving(() => resumeVisit(target));
+        askBeforeLeaving(target);
+    });
+}
+
+function flushBeforeLeaving(event: CustomEvent): void {
+    const visit = (event.detail as { visit?: LeavingVisit } | null)?.visit;
+
+    if (ownSubmit || leaving || visit === undefined || event.defaultPrevented) {
+        return;
+    }
+
+    // Um pré-carregamento não sai de lado nenhum; um pedido da própria grelha não é uma saída;
+    // uma recarga parcial da mesma página não perde nada. Um POST que sai (terminar a sessão,
+    // trocar de organização, concluir) é uma saída como as outras.
+    const staysOnGrid = visit.method === 'get'
+        ? visit.only.length > 0 && visit.url.pathname === window.location.pathname
+        : isOwnGridRequest(visit.url);
+
+    if (visit.prefetch === true || staysOnGrid || !hasUnsavedWork()) {
+        return;
+    }
+
+    event.preventDefault();
+    saveThenLeave({
+        words: visit.method === 'get' ? STAYED_WORDS : exitWords(visit.url.pathname),
+        proceed: () => resumeVisit(visit),
     });
 }
 
@@ -2208,6 +2304,13 @@ function flushBeforeLeaving(event: CustomEvent): void {
 let historyOwnPops = 0;
 let historyAllowNext = false;
 let historyInProgress = false;
+/** Os passos a repetir depois de gravar: negativo = «voltar». */
+let historyStep = -1;
+
+/** A meio de um «voltar»/«avançar», com o browser ainda noutro endereço: daqui não se envia nada. */
+function isAwayMidHistoryStep(): boolean {
+    return historyInProgress && window.location.pathname !== gridPath;
+}
 /** A gravação só parte depois de o endereço estar reposto (ver flushBeforeHistoryStep). */
 let afterHistoryRestore: (() => void) | null = null;
 let historyRestoreFallback: ReturnType<typeof setTimeout> | null = null;
@@ -2262,6 +2365,10 @@ function flushBeforeHistoryStep(): boolean {
     historyOwnPops++;
     window.history.go(-delta);
 
+    if (!historyInProgress) {
+        historyStep = delta;
+    }
+
     if (historyInProgress) {
         return true;
     }
@@ -2271,13 +2378,36 @@ function flushBeforeHistoryStep(): boolean {
 
     const replay = (): void => {
         historyAllowNext = true;
-        window.history.go(delta);
+        window.history.go(historyStep);
     };
+    let corrected = false;
 
     // A gravação NÃO parte já: o pedido do Inertia escreve no histórico (replaceState) e, a
     // meio da reposição do endereço, o Chromium abandona a reposição. Espera-se pelo
     // `popstate` da reposição (com uma rede, se ele nunca chegar).
-    afterHistoryRestore = () => {
+    const restored = (): void => {
+        // Sem a Navigation API o sentido é um palpite. Se não se voltou à grelha, foi «avançar»:
+        // vai-se pelo outro lado ANTES de gravar — um pedido feito noutro endereço levaria o
+        // servidor a responder com essa outra página.
+        if (!corrected && browserNavigation() === null && window.location.pathname !== gridPath) {
+            corrected = true;
+
+            // Sem resposta ao primeiro passo (fim do histórico), falta só um; com resposta,
+            // o palpite levou dois passos para longe.
+            const answered = historyOwnPops === 0;
+
+            if (answered) {
+                historyOwnPops++;
+            }
+
+            historyStep = 1;
+            afterHistoryRestore = restored;
+            historyRestoreFallback = setTimeout(runAfterHistoryRestore, 1000);
+            window.history.go(answered ? -2 : -1);
+
+            return;
+        }
+
         void (canFlushOnLeave() ? flushNow() : Promise.resolve(false)).then((saved) => {
             historyInProgress = false;
 
@@ -2288,13 +2418,16 @@ function flushBeforeHistoryStep(): boolean {
             }
 
             if (onlyConflictRemains()) {
+                holdForConflict({ words: STAYED_WORDS, proceed: replay });
+
                 return;
             }
 
             leaveFlushFailed.value = true;
-            askBeforeLeaving(replay);
+            askBeforeLeaving({ words: STAYED_WORDS, proceed: replay });
         });
     };
+    afterHistoryRestore = restored;
     historyRestoreFallback = setTimeout(runAfterHistoryRestore, 1000);
 
     return true;
@@ -2371,10 +2504,17 @@ function flushOnGridFocusOut(event: FocusEvent): void {
 }
 
 const unsavedGrid = useUnsavedSource({
-    label: 'Grelha de correção',
+    label: () => guardLabel,
     isDirty: () => askingToLeave,
     isSubmitting: () => false,
-    save: () => flushNow(),
+    // «Guardar e continuar» que acaba num conflito fecha o diálogo e não sai: diz-se porquê.
+    save: () => flushNow().then((saved) => {
+        if (!saved && onlyConflictRemains() && askedExit !== null) {
+            holdForConflict(askedExit);
+        }
+
+        return saved;
+    }),
     // «Sair sem guardar»: nada se apaga — o rascunho local continua neste browser.
     discard: () => {
         if (autosaveTimer !== null) {
@@ -2866,11 +3006,22 @@ function leaveContentInput(event: Event): void {
 }
 
 const cancelDialogOpen = ref(false);
-// Cancelar com notas por guardar grava-as primeiro e repete o pedido sem os seus retornos: o
-// diálogo fecha-se pelo estado que o servidor devolve.
-watch(isCancelled, () => {
-    cancelDialogOpen.value = false;
-});
+
+/**
+ * Concluir e anular: o que está por guardar vai primeiro, e o pedido parte depois com os seus
+ * retornos (fechar o diálogo, mostrar os erros) — repetir a visita intercetada perdia-os.
+ */
+function afterSaving(path: string, send: () => void): void {
+    const proceed = (): void => passingTheGuard(send);
+
+    if (!hasUnsavedWork()) {
+        proceed();
+
+        return;
+    }
+
+    saveThenLeave({ words: exitWords(path), proceed });
+}
 const cancelForm = useForm<{ reason: string }>({ reason: '' });
 
 function openCancelDialog(): void {
@@ -2880,12 +3031,14 @@ function openCancelDialog(): void {
 }
 
 function submitCancel(): void {
-    cancelForm.post(`/instruments/${props.instrument.ulid}/cancel`, {
+    const path = `/instruments/${props.instrument.ulid}/cancel`;
+
+    afterSaving(path, () => cancelForm.post(path, {
         preserveScroll: true,
         onSuccess: () => {
             cancelDialogOpen.value = false;
         },
-    });
+    }));
 }
 
 // ------------------------------------------------- correction workflow
@@ -3126,7 +3279,9 @@ function completeCorrection(): void {
         ? { confirm_empty_bonus: true, bonus_fingerprint: props.instrument.completion?.bonus_fingerprint ?? null }
         : {};
 
-    router.post(`/instruments/${props.instrument.ulid}/complete`, payload, {
+    const path = `/instruments/${props.instrument.ulid}/complete`;
+
+    afterSaving(path, () => router.post(path, payload, {
         preserveScroll: true,
         onStart: () => (workflowBusy.value = true),
         onSuccess: () => (justCompleted.value = true),
@@ -3134,7 +3289,7 @@ function completeCorrection(): void {
             workflowBusy.value = false;
             completeDialogOpen.value = false;
         },
-    });
+    }));
 }
 
 function reopenCorrection(): void {
@@ -3312,17 +3467,19 @@ function revertCancellation(): void {
         <section class="space-y-2" aria-label="Proteção das alterações locais">
             <div
                 v-if="staleNotice.length > 0"
+                ref="staleNoticeElement"
                 class="flex flex-wrap items-start justify-between gap-3 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950"
                 role="alert"
                 data-testid="stale-notice"
             >
                 <div>
-                    <p><strong>Alterado noutro sítio entretanto: ficou o valor mais recente.</strong> Reveja antes de sair.</p>
+                    <p v-if="heldBack" class="font-semibold">{{ heldBack }}.</p>
+                    <p><strong>Alterado noutro sítio entretanto: ficou o valor gravado aí.</strong> Para manter o seu, volte a escrevê-lo.</p>
                     <ul>
-                        <li v-for="(line, index) in staleNotice" :key="index">{{ line }}</li>
+                        <li v-for="conflict in staleNotice" :key="conflict.key">{{ conflict.text }}</li>
                     </ul>
                 </div>
-                <Button type="button" variant="outline" @click="staleNotice = []">Fechar</Button>
+                <Button type="button" variant="outline" @click="dismissConflicts">Fechar</Button>
             </div>
             <div
                 v-if="recoverableDraft && !isReadOnly"
@@ -3965,6 +4122,24 @@ function revertCancellation(): void {
             :busy="Object.values(contentBusy).some(Boolean)"
             @apply="applyContentToMany"
         />
+
+        <Dialog :open="blockedExit !== null" @update:open="(open: boolean) => open || stayToReview()">
+            <DialogContent v-if="blockedExit" data-testid="blocked-exit-dialog">
+                <DialogHeader>
+                    <DialogTitle>{{ blockedExit.words.title }}</DialogTitle>
+                    <DialogDescription>
+                        Há notas alteradas noutro sítio entretanto: ficou o valor gravado aí, e o que aqui escreveu nessas células não foi gravado.
+                    </DialogDescription>
+                </DialogHeader>
+                <ul class="space-y-1 text-sm">
+                    <li v-for="conflict in staleNotice" :key="conflict.key">{{ conflict.text }}</li>
+                </ul>
+                <DialogFooter>
+                    <Button type="button" variant="outline" data-testid="blocked-exit-leave" @click="leaveAnyway">{{ blockedExit.words.leave }}</Button>
+                    <Button type="button" data-testid="blocked-exit-stay" @click="stayToReview">Ficar e rever</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="completeDialogOpen">
             <DialogContent v-if="bonusOnly" data-testid="bonus-completion-dialog">

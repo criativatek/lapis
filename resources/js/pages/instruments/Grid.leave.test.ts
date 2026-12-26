@@ -165,9 +165,16 @@ function rejected(call: PostCall, errors: Record<string, string>): void {
     call.options.onFinish();
 }
 
+/** Ajustes ao elemento para um teste (p. ex. «pode concluir»). */
+let instrumentOverride: Record<string, unknown> = {};
+
 const Shell = defineComponent({
     setup() {
-        return () => h('div', [h(Grid, props()), h(UnsavedFormsGuard)]);
+        return () => {
+            const base = props();
+
+            return h('div', [h(Grid, { ...base, instrument: { ...base.instrument, ...instrumentOverride } }), h(UnsavedFormsGuard)]);
+        };
     },
 });
 
@@ -202,6 +209,7 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         fake().reset();
         inertia.posts.length = 0;
         inertia.puts.length = 0;
+        instrumentOverride = {};
         localStorage.clear();
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         wrapper = mount(Shell, { attachTo: document.body });
@@ -497,9 +505,205 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         expect(fake().visits).toHaveLength(0);
         // Sem o diálogo genérico: o que se escreveu já foi substituído; diz-se o quê.
         expect(dialogText()).toBe('');
+        expect(blockedText()).toContain('Não saiu da grelha');
         expect(wrapper.get('[data-testid="stale-notice"]').text()).toContain('Aluno Teste (Q1): escreveu 13; está 9.');
+
+        button('blocked-exit-stay')!.click();
+        await settle();
+        expect(blockedText()).toBe('');
         // Visto o aviso, sair de novo já não é travado.
         expect(leaveTo()).toBe(true);
+    });
+
+    function blockedText(): string {
+        return (document.body.querySelector('[data-testid="blocked-exit-dialog"]')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+    }
+
+    function resolveStale(call: PostCall): void {
+        call.options.onSuccess({
+            flash: {
+                scoreSaveResult: {
+                    written: 0,
+                    versions: [],
+                    stale: [{ enrollment_id: 11, instrument_item_id: 31, result_state: 'assessed', points_earned: 9, state_reason: null, lock_version: 9 }],
+                },
+            },
+        });
+        call.options.onFinish();
+    }
+
+    it.each([
+        ['/logout', 'A sessão não terminou', 'Terminar sessão mesmo assim'],
+        ['/organizations/switch', 'A mudança não foi feita', 'Mudar mesmo assim'],
+    ])('um conflito que trava %s diz que não aconteceu, e deixa fazê-lo mesmo assim', async (path, title, leave) => {
+        const scroll = vi.fn();
+
+        HTMLElement.prototype.scrollIntoView = scroll;
+        await typePoints('13');
+        expect(fake().router.post(path)).toBe(false);
+        resolveStale(inertia.posts[0]);
+        await settle();
+
+        expect(blockedText()).toContain(title);
+        expect(blockedText()).toContain('escreveu 13; está 9.');
+        expect(wrapper.get('[data-testid="stale-notice"]').text()).toContain(title);
+        expect(scroll).toHaveBeenCalled();
+        expect(fake().visits).toHaveLength(0);
+
+        expect(button('blocked-exit-leave')!.textContent).toContain(leave);
+        button('blocked-exit-leave')!.click();
+        await settle();
+
+        expect(fake().visits.map((visit) => visit.url)).toEqual([expect.stringContaining(path)]);
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    it('o diálogo de sempre, num terminar sessão, diz que a sessão não terminou', async () => {
+        await typePoints('25');
+        fake().router.post('/logout');
+        await settle();
+
+        expect(dialogText()).toContain('a sessão não terminou');
+    });
+
+    it('«Guardar e continuar» que acaba em conflito diz que a sessão não terminou', async () => {
+        await typePoints('13');
+        fake().router.post('/logout');
+        rejected(inertia.posts[0], { cells: 'Falhou.' });
+        await settle();
+
+        button('unsaved-save')!.click();
+        await settle();
+        resolveStale(inertia.posts[1]);
+        await settle();
+
+        expect(blockedText()).toContain('A sessão não terminou');
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('a linha do conflito sai quando a célula volta a ser gravada', async () => {
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+        resolveStale(inertia.posts[0]);
+        await settle();
+        expect(wrapper.find('[data-testid="stale-notice"]').exists()).toBe(true);
+
+        await typePoints('13');
+        await vi.advanceTimersByTimeAsync(3000);
+        resolveSaved(inertia.posts[1], 10);
+        await settle();
+
+        expect(wrapper.find('[data-testid="stale-notice"]').exists()).toBe(false);
+    });
+
+    it('concluir com uma gravação da página a caminho: espera, e o diálogo fecha-se ao concluir', async () => {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        instrumentOverride = { can_complete: true, pending_count: 0 };
+        wrapper = mount(Shell, { attachTo: document.body });
+
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        await wrapper.findAll('button').find((candidate) => candidate.text() === 'Concluir correção')!.trigger('click');
+        await settle();
+
+        const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((candidate) => candidate.textContent?.trim() === 'Concluir correção')!;
+
+        confirm.click();
+        await settle();
+        expect(inertia.posts).toHaveLength(0);
+
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(inertia.posts.map((call) => call.url)).toEqual(['/instruments/instrument-a/complete']);
+
+        const options = inertia.posts[0].options as PostOptions & { onStart: () => void };
+
+        options.onStart();
+        options.onSuccess({ flash: {} });
+        options.onFinish();
+        await settle();
+        await vi.advanceTimersByTimeAsync(500);
+
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    /**
+     * Um histórico a sério, com endereços: o `go` muda o endereço e responde com um `popstate`;
+     * fora dos limites não faz nada. O que o Inertia chega a ver fica em `seen`.
+     */
+    function browserHistory(entries: string[]) {
+        let index = 0;
+        const seen: string[] = [];
+        const show = (): void => window.history.replaceState(null, '', entries[index]);
+        const inertiaListener = (): void => {
+            seen.push(window.location.pathname);
+        };
+        const arrive = (): void => {
+            show();
+            window.dispatchEvent(new PopStateEvent('popstate', { state: null }));
+        };
+
+        show();
+        window.addEventListener('popstate', inertiaListener);
+        vi.spyOn(window.history, 'go').mockImplementation((delta = 0) => {
+            if (entries[index + delta] !== undefined) {
+                index += delta;
+                setTimeout(arrive, 0);
+            }
+        });
+
+        return {
+            seen,
+            forward: (): void => {
+                index++;
+                arrive();
+            },
+            stop: (): void => {
+                window.removeEventListener('popstate', inertiaListener);
+                window.history.replaceState(null, '', '/');
+            },
+        };
+    }
+
+    it.each([
+        ['no fim do histórico', ['/', '/dashboard']],
+        ['com mais uma entrada à frente', ['/', '/dashboard', '/classes']],
+    ])('sem a Navigation API, «avançar» %s grava a partir da grelha e acaba no destino pedido', async (_, entries) => {
+        const browser = browserHistory(entries);
+
+        await typePoints('6', false);
+        browser.forward();
+        await vi.advanceTimersByTimeAsync(1100);
+        await vi.advanceTimersByTimeAsync(100);
+
+        // O pedido parte com o endereço da grelha: é para lá que o servidor responde.
+        expect(inertia.posts).toHaveLength(1);
+        expect(window.location.pathname).toBe('/');
+        expect(browser.seen).toEqual([]);
+
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(window.location.pathname).toBe('/dashboard');
+        expect(browser.seen).toEqual(['/dashboard']);
+        browser.stop();
+    });
+
+    it('com o browser noutro endereço, a automática não envia nada', async () => {
+        const browser = browserHistory(['/', '/dashboard']);
+
+        await typePoints('6');
+        await vi.advanceTimersByTimeAsync(2900);
+        browser.forward();
+        await vi.advanceTimersByTimeAsync(200);
+
+        expect(inertia.posts).toHaveLength(0);
+        browser.stop();
     });
 
     it('um POST que sai (terminar a sessão) com uma nota acima da cotação pergunta', async () => {

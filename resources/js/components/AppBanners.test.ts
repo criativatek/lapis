@@ -3,10 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import AppBanners from './AppBanners.vue';
 
-const mocks = vi.hoisted(() => ({ post: vi.fn() }));
+const mocks = vi.hoisted(() => ({ post: vi.fn(), started: [] as Array<(event: unknown) => void> }));
 
 vi.mock('@inertiajs/vue3', () => ({
-    router: { post: mocks.post, on: () => () => undefined },
+    router: {
+        post: mocks.post,
+        on: (event: string, listener: (event: unknown) => void) => {
+            if (event === 'start') {
+                mocks.started.push(listener);
+            }
+
+            return () => undefined;
+        },
+    },
     usePage: () => ({ props: { impersonating: { name: 'Maria' } } }),
 }));
 
@@ -24,6 +33,9 @@ describe('AppBanners — fim do acesso técnico', () => {
         const wrapper = mount(AppBanners);
 
         await wrapper.find('button').trigger('click');
+        expect(window.sessionStorage.getItem(key)).not.toBeNull();
+
+        mocks.started.forEach((listener) => listener({ detail: { visit: { url: new URL('/impersonate/stop', window.location.origin) } } }));
 
         expect(window.sessionStorage.getItem(key)).toBeNull();
         expect(mocks.post).toHaveBeenCalledWith('/impersonate/stop');
