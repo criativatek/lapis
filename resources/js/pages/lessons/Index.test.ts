@@ -698,6 +698,44 @@ describe('editar o sumário no cartão — grava só o sumário', () => {
         expect(value(wrapper)).toBe('Por gravar.');
     });
 
+    it('sair durante a gravação espera por ela e não cancela o pedido', async () => {
+        const listeners: Array<(event: CustomEvent) => void> = [];
+        inertia.router.on.mockImplementation(((event: string, handler: (event: CustomEvent) => void) => {
+            listeners.push(handler);
+
+            return () => listeners.splice(listeners.indexOf(handler), 1);
+        }) as never);
+        const fire = (path: string, method: string) => {
+            const event = new CustomEvent('before', {
+                cancelable: true,
+                detail: { visit: { url: new URL(path, window.location.origin), method, data: {}, only: [], except: [], headers: {} } },
+            });
+            [...listeners].forEach((listener) => listener(event));
+
+            return event;
+        };
+        inertia.router.patch.mockImplementationOnce(() => {
+            fire('/lessons/lesson-a/summary/content', 'patch');
+        });
+        const wrapper = await openEditor();
+        await textarea(wrapper).setValue('Novo sumário.');
+        await button(wrapper, 'Guardar')!.trigger('click');
+
+        const leaving = fire('/classes', 'get');
+
+        expect(leaving.defaultPrevented).toBe(true);
+        expect(wrapper.find('[data-testid="unsaved-save"]').exists()).toBe(false);
+
+        const options = inertia.router.patch.mock.calls[0][2] as VisitOptions;
+        options.onSuccess?.();
+        options.onFinish?.();
+        await flushPromises();
+
+        expect(inertia.router.visit).toHaveBeenCalledWith(expect.stringContaining('/classes'), expect.anything());
+        wrapper.unmount();
+        inertia.router.on.mockImplementation((() => vi.fn()) as never);
+    });
+
     it('recarregar ou fechar com alterações por guardar usa a proteção nativa do browser', async () => {
         const wrapper = await openEditor();
         await textarea(wrapper).setValue('Por gravar.');

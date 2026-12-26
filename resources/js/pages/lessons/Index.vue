@@ -91,6 +91,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
+import { isDispatching, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import { useSummarySearch } from '@/composables/useSummarySearch';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { compareActivitySessions } from '@/lib/activitySessions';
@@ -1134,125 +1135,127 @@ function persistSummary(
     return new Promise((resolve) => {
         let saved = false;
 
-        router.patch(
-            `/lessons/${current.ulid}/summary/content`,
-            {
-                content,
-                summary_version: current.baseVersion,
-                ...(preview === null
-                    ? {}
-                    : numberSavePayload(current.number, preview.confirmation)),
-            },
-            {
-                preserveScroll: true,
-                preserveState: true,
-                only: ['lessons', 'activitySessions', 'classView'],
-                onSuccess: () => {
-                    saved = true;
-
-                    // As props já são as frescas (reload parcial): a versão
-                    // devolvida é a que fica registada. Se a aula não veio,
-                    // a gravação subiu a versão em um e o texto foi o enviado.
-                    const fresh = rawLesson(current.ulid);
-
-                    if (
-                        fresh !== null &&
-                        fresh.summary_version > current.baseVersion
-                    ) {
-                        recordConfirmedSummary(
-                            current.ulid,
-                            fresh.summary ?? content,
-                            fresh.summary_version,
-                        );
-                    } else {
-                        recordConfirmedSummary(
-                            current.ulid,
-                            content,
-                            current.baseVersion + 1,
-                        );
-                    }
+        void queueWrite((track) =>
+            router.patch(
+                `/lessons/${current.ulid}/summary/content`,
+                {
+                    content,
+                    summary_version: current.baseVersion,
+                    ...(preview === null
+                        ? {}
+                        : numberSavePayload(current.number, preview.confirmation)),
                 },
-                onError: (errors) => {
-                    if (errors.summary_version) {
-                        nextTick(() => {
-                            const fresh = findLesson(current.ulid);
+                track({
+                    preserveScroll: true,
+                    preserveState: true,
+                    only: ['lessons', 'activitySessions', 'classView'],
+                    onSuccess: () => {
+                        saved = true;
 
-                            if (editor.value?.ulid === current.ulid) {
-                                editor.value.conflict = {
-                                    stored: fresh?.summary ?? '',
-                                    version:
-                                        fresh?.summary_version ??
-                                        current.baseVersion,
-                                };
-                            }
-                        });
-
-                        return;
-                    }
-
-                    // O servidor recusou o NÚMERO (conflito, confirmação em
-                    // falta ou desatualizada, aula ausente): fica junto do
-                    // campo, e o «Guardar» seguinte volta a pedir a verificação.
-                    const numberErrors = numberErrorsFrom(errors);
-
-                    if (numberErrors !== null) {
-                        current.numberErrors = numberErrors;
-                        current.numberPreview = null;
-
-                        return;
-                    }
-
-                    current.error =
-                        errors.content ??
-                        Object.values(errors)[0] ??
-                        'Não foi possível guardar o sumário.';
-                },
-                onHttpException: () => {
-                    current.error =
-                        'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
-
-                    return false;
-                },
-                onNetworkError: () => {
-                    current.error =
-                        'Não foi possível guardar: a ligação falhou. O seu texto continua aqui, por gravar — tente outra vez.';
-
-                    return false;
-                },
-                onFinish: () => {
-                    current.saving = false;
-
-                    if (saved && editor.value?.ulid === current.ulid) {
-                        const fresh = findLesson(current.ulid);
-                        let transition: string | null = null;
+                        // As props já são as frescas (reload parcial): a versão
+                        // devolvida é a que fica registada. Se a aula não veio,
+                        // a gravação subiu a versão em um e o texto foi o enviado.
+                        const fresh = rawLesson(current.ulid);
 
                         if (
-                            current.before.status === 'preparation' &&
-                            current.before.outcome === null &&
-                            fresh?.status === 'prepared'
+                            fresh !== null &&
+                            fresh.summary_version > current.baseVersion
                         ) {
-                            transition = 'passou a «Preparada»';
-                        } else if (isTaughtLesson(current.before)) {
-                            transition = 'registado como revisão do sumário';
+                            recordConfirmedSummary(
+                                current.ulid,
+                                fresh.summary ?? content,
+                                fresh.summary_version,
+                            );
+                        } else {
+                            recordConfirmedSummary(
+                                current.ulid,
+                                content,
+                                current.baseVersion + 1,
+                            );
+                        }
+                    },
+                    onError: (errors) => {
+                        if (errors.summary_version) {
+                            nextTick(() => {
+                                const fresh = findLesson(current.ulid);
+
+                                if (editor.value?.ulid === current.ulid) {
+                                    editor.value.conflict = {
+                                        stored: fresh?.summary ?? '',
+                                        version:
+                                            fresh?.summary_version ??
+                                            current.baseVersion,
+                                    };
+                                }
+                            });
+
+                            return;
                         }
 
-                        savedNotes.value[current.ulid] = {
-                            time: lisbonNow(),
-                            transition,
-                        };
-                        editor.value = null;
-                        focusEditButton(current.ulid);
-                    } else if (
-                        !saved &&
-                        editor.value?.ulid === current.ulid &&
-                        !editor.value.conflict
-                    ) {
-                        focusEditor();
-                    }
+                        // O servidor recusou o NÚMERO (conflito, confirmação em
+                        // falta ou desatualizada, aula ausente): fica junto do
+                        // campo, e o «Guardar» seguinte volta a pedir a verificação.
+                        const numberErrors = numberErrorsFrom(errors);
 
-                    resolve(saved);
-                },
-            },
+                        if (numberErrors !== null) {
+                            current.numberErrors = numberErrors;
+                            current.numberPreview = null;
+
+                            return;
+                        }
+
+                        current.error =
+                            errors.content ??
+                            Object.values(errors)[0] ??
+                            'Não foi possível guardar o sumário.';
+                    },
+                    onHttpException: () => {
+                        current.error =
+                            'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
+
+                        return false;
+                    },
+                    onNetworkError: () => {
+                        current.error =
+                            'Não foi possível guardar: a ligação falhou. O seu texto continua aqui, por gravar — tente outra vez.';
+
+                        return false;
+                    },
+                    onFinish: () => {
+                        current.saving = false;
+
+                        if (saved && editor.value?.ulid === current.ulid) {
+                            const fresh = findLesson(current.ulid);
+                            let transition: string | null = null;
+
+                            if (
+                                current.before.status === 'preparation' &&
+                                current.before.outcome === null &&
+                                fresh?.status === 'prepared'
+                            ) {
+                                transition = 'passou a «Preparada»';
+                            } else if (isTaughtLesson(current.before)) {
+                                transition = 'registado como revisão do sumário';
+                            }
+
+                            savedNotes.value[current.ulid] = {
+                                time: lisbonNow(),
+                                transition,
+                            };
+                            editor.value = null;
+                            focusEditButton(current.ulid);
+                        } else if (
+                            !saved &&
+                            editor.value?.ulid === current.ulid &&
+                            !editor.value.conflict
+                        ) {
+                            focusEditor();
+                        }
+
+                        resolve(saved);
+                    },
+                }),
+            ),
         );
     });
 }
@@ -1345,7 +1348,10 @@ function closeConfirmation(): void {
 
 const guard = useUnsavedChangesGuard({
     isDirty,
-    isSubmitting: () => editor.value?.saving === true,
+    // O «voltar» do browser também pergunta; sair a meio de uma gravação espera por ela.
+    history: true,
+    isSubmitting: () => isDispatching() || (pendingWrites() === null && editor.value?.saving === true),
+    inFlight: pendingWrites,
     save: saveSummary,
     discard: () => {
         editor.value = null;
