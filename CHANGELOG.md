@@ -37,6 +37,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Interno
 - Testes da grelha: nota apagada sem registo no servidor e «Ignorar rascunho» sem reescrever o que foi digitado.
+- Backoffice › Capacidades: o número de resgates de cada código conta todas as contas, não só a de quem consulta.
 
 ## [0.334.18] — 2026-12-26
 
