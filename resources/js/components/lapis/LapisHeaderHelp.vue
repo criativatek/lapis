@@ -22,7 +22,7 @@ onMounted(() => {
         v-if="lapis && ready"
         type="button"
         data-lapis-header-help
-        data-issue-launcher
+        data-lapis-overlay
         aria-haspopup="dialog"
         :aria-expanded="open"
         class="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-sm font-medium text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring print:hidden"

@@ -16,7 +16,7 @@ defineEmits<{ activate: [event: MouseEvent] }>();
 <template>
     <button
         type="button"
-        data-issue-launcher
+        data-lapis-overlay
         data-lapis-access
         aria-label="Abrir ajuda do Lápis"
         aria-haspopup="dialog"

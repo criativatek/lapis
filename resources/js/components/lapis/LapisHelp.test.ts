@@ -154,6 +154,8 @@ describe('o acesso no canto', () => {
         await render();
 
         expect(document.querySelector('[data-original-launcher]')).toBeNull();
+        // Nada do Lápis se faz passar pelo botão de reportar (as variantes visuais movem-no).
+        expect(document.querySelector('[data-issue-launcher]')).toBeNull();
     });
 });
 

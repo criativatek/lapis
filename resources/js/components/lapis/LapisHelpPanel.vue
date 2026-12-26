@@ -40,7 +40,7 @@ const row = 'flex min-h-11 w-full items-center gap-2 rounded-md px-2 text-left t
         aria-modal="false"
         aria-labelledby="lapis-help-title"
         data-lapis-panel
-        data-issue-launcher
+        data-lapis-overlay
         class="fixed inset-x-2 top-[calc(4rem+env(safe-area-inset-top))] z-40 max-h-[calc(100dvh-9rem)] overflow-y-auto rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl md:inset-x-auto md:top-auto md:right-4 md:bottom-4 md:max-h-[calc(100dvh-6rem)] md:w-80 print:hidden"
     >
         <div class="flex items-start gap-3">
