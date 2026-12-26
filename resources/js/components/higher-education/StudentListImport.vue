@@ -396,6 +396,15 @@ function failureMessage(
     status: number,
     body: { message?: string; errors?: Record<string, string[]> } | null,
 ): string {
+    // Uma falha do servidor traz texto técnico ou em inglês («Server Error»): não se mostra.
+    if (status >= 500) {
+        return 'Não foi possível concluir o pedido. A sua lista continua aqui: tente outra vez.';
+    }
+
+    if (status === 419) {
+        return 'A sessão expirou. Copie a lista, recarregue a página e tente outra vez.';
+    }
+
     if (status !== 429) {
         return firstError(body);
     }
@@ -851,8 +860,7 @@ function reasonRepeatsLabel(row: PreviewRow): boolean {
     const label = categoryLabels[row.category];
 
     return (
-        label !== undefined &&
-        row.reason.trim().replace(/\.$/, '') === label
+        label !== undefined && row.reason.trim().replace(/\.$/, '') === label
     );
 }
 
