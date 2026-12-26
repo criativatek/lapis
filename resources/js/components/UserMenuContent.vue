@@ -23,6 +23,8 @@ import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 import { forgetSummarySearch } from '@/composables/useSummarySearch';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { forgetProfileTasks } from '@/lib/profileRequirement';
+import { forgetRosterImportDrafts } from '@/lib/rosterImportDraft';
+import { whenExitStarts } from '@/lib/whenExitStarts';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
 import { index as helpIndex } from '@/routes/help';
@@ -68,13 +70,12 @@ function switchTo(ulid: string): void {
     // Com trabalho do F1 por guardar neste separador, pergunta-se primeiro. Os rascunhos de
     // comentários são de quem os escreveu, nesta organização: só se esquecem se mudar mesmo.
     guardOrganizationSwitch(() => {
-        forgetCommentDrafts();
+        whenExitStarts('/organizations/switch', forgetCommentDrafts);
         router.post('/organizations/switch', { organization: ulid });
     });
 }
 
-const handleLogout = () => {
-    router.flushAll();
+function forgetBrowserData(): void {
     // Os últimos resultados da pesquisa nos sumários ficam na sessão do
     // browser; num computador partilhado, não podem sobreviver à saída.
     forgetSummarySearch();
@@ -83,8 +84,16 @@ const handleLogout = () => {
     // E a atividade em curso da Sala de Aula deste separador (opção C: só a
     // referência sem texto, mas não fica para quem vier a seguir).
     forgetClassroomBrowserData();
+    // E as correções de uma revisão de importação de alunos por confirmar (N7).
+    forgetRosterImportDrafts();
     // E os rascunhos dos comentários sobre alunos, em claro neste separador.
     forgetCommentDrafts();
+}
+
+const handleLogout = () => {
+    router.flushAll();
+    // Só quando a sessão termina mesmo: uma grelha com notas por guardar pode ainda perguntar.
+    whenExitStarts(logout().url, forgetBrowserData);
 };
 </script>
 

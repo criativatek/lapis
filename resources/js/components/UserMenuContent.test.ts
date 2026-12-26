@@ -10,7 +10,15 @@ import UserMenuContent from './UserMenuContent.vue';
 const mocks = vi.hoisted(() => ({
     auth: null as unknown as Auth,
     post: vi.fn(),
+    started: [] as Array<(event: { detail: { visit: { url: URL } } }) => void>,
 }));
+
+/** O pedido parte mesmo: é o evento `start` do Inertia, depois de qualquer guarda. */
+function visitStarts(path: string): void {
+    for (const listener of [...mocks.started]) {
+        listener({ detail: { visit: { url: new URL(path, window.location.origin) } } });
+    }
+}
 
 vi.mock('@inertiajs/vue3', () => ({
     // Inertia resolves an object `href` (a Wayfinder route definition) down to
@@ -28,7 +36,15 @@ vi.mock('@inertiajs/vue3', () => ({
             );
         },
     }),
-    router: { post: mocks.post, flushAll: vi.fn() },
+    router: {
+        post: mocks.post,
+        flushAll: vi.fn(),
+        on: (_: string, listener: (typeof mocks.started)[number]) => {
+            mocks.started.push(listener);
+
+            return () => mocks.started.splice(mocks.started.indexOf(listener), 1);
+        },
+    },
     usePage: () => ({ props: mocks }),
 }));
 
@@ -198,6 +214,11 @@ describe('UserMenuContent — saída de sessão', () => {
 
         await wrapper.find('[data-test="logout-button"]').trigger('click');
 
+        // No clique ainda pode haver uma guarda a perguntar: nada se apaga.
+        expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).not.toBeNull();
+
+        visitStarts('/logout');
+
         expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
         expect(window.sessionStorage.getItem('outra-coisa')).toBe('fica');
         window.sessionStorage.clear();
@@ -212,6 +233,7 @@ describe('UserMenuContent — troca de organização', () => {
         const target = wrapper.findAll('div').filter((candidate) => candidate.text().includes('Escola Secundária X')).at(-1)!;
 
         await target.trigger('click');
+        visitStarts('/organizations/switch');
 
         expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
     });
@@ -234,6 +256,7 @@ describe('UserMenuContent — terminar sessão', () => {
         window.sessionStorage.setItem('outra-chave', '1');
 
         await mountMenu().get('[data-test="logout-button"]').trigger('click');
+        visitStarts('/logout');
 
         expect(pendingTask(owner)).toBeNull();
         expect(instrumentDraft('class-b', owner)).toBeNull();
@@ -299,6 +322,7 @@ describe('UserMenuContent — mudar de organização (G)', () => {
         organizationSwitchPrompt.proceed?.();
 
         expect(mocks.post).toHaveBeenCalledWith('/organizations/switch', { organization: 'ORG2' });
+        visitStarts('/organizations/switch');
         expect(window.sessionStorage.getItem(commentKey)).toBeNull();
     });
 

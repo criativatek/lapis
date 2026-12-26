@@ -7,6 +7,7 @@ import OrganizationSwitchGuard from '@/components/OrganizationSwitchGuard.vue';
 import PrivacyNotice from '@/components/PrivacyNotice.vue';
 import SupportReplyBanner from '@/components/SupportReplyBanner.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
+import { whenExitStarts } from '@/lib/whenExitStarts';
 
 /**
  * A pilha de faixas do topo — DENTRO da coluna de conteúdo, nunca fora dela.
@@ -27,7 +28,7 @@ import { forgetCommentDrafts } from '@/composables/useCommentDraft';
 const impersonating = computed(() => usePage().props.impersonating as { name?: string } | null);
 
 function stopImpersonating(): void {
-    forgetCommentDrafts();
+    whenExitStarts('/impersonate/stop', forgetCommentDrafts);
     router.post('/impersonate/stop');
 }
 </script>

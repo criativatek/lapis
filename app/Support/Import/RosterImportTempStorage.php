@@ -2,6 +2,8 @@
 
 namespace App\Support\Import;
 
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -52,11 +54,56 @@ class RosterImportTempStorage
         Storage::disk('local')->put(self::ROOT."/{$token}/class_id", (string) $classId);
     }
 
+    /** A pasta deste token ainda existe (não foi confirmada, abandonada nem apagada pelo prune). */
+    public function exists(string $token): bool
+    {
+        return Storage::disk('local')->exists(self::ROOT."/{$token}/class_id");
+    }
+
     public function belongsToClass(string $token, int $classId): bool
     {
         $stored = Storage::disk('local')->get(self::ROOT."/{$token}/class_id");
 
         return $stored !== null && (int) $stored === $classId;
+    }
+
+    /**
+     * A pré-visualização tal como o servidor a construiu (linhas, fotografias, fluxo), para a
+     * página de revisão viver num endereço GET: recarregar ou voltar a abrir o endereço mostra
+     * a mesma revisão em vez de um 405 (N7, revisão crítica de 25/12/2026).
+     *
+     * São nomes, números de processo e datas de nascimento de alunos: ficam cifrados com a
+     * chave da aplicação, na mesma pasta temporária das fotografias, e saem com ela — no
+     * confirm(), ao desistir, ou pelo prune agendado.
+     *
+     * @param  array<string, mixed>  $preview
+     */
+    public function storePreview(string $token, array $preview): void
+    {
+        Storage::disk('local')->put(
+            self::ROOT."/{$token}/preview",
+            Crypt::encryptString(json_encode($preview, JSON_THROW_ON_ERROR)),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function readPreview(string $token): ?array
+    {
+        $sealed = Storage::disk('local')->get(self::ROOT."/{$token}/preview");
+
+        if ($sealed === null) {
+            return null;
+        }
+
+        try {
+            $preview = json_decode(Crypt::decryptString($sealed), true, flags: JSON_THROW_ON_ERROR);
+        } catch (DecryptException|\JsonException) {
+            return null;
+        }
+
+        return is_array($preview) ? $preview : null;
     }
 
     public function readPhoto(string $relativePath): ?string

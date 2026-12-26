@@ -8,14 +8,10 @@ use App\Models\SchoolClass;
 use App\Services\Import\PhotoFileParser;
 use App\Services\Import\RosterFileParseException;
 use App\Services\Import\RosterImportPreviewBuilder;
-use App\Support\Help\HelpArticle;
-use App\Support\Help\HelpCenter;
 use App\Support\Import\RosterImportTempStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Inertia\Inertia;
-use Inertia\Response;
 
 /**
  * «Adicionar ou corrigir fotos» — the photo half of an import, on a class that
@@ -48,10 +44,9 @@ class ClassPhotoImportController extends Controller
         protected PhotoFileParser $photoParser,
         protected RosterImportPreviewBuilder $previewBuilder,
         protected RosterImportTempStorage $tempStorage,
-        protected HelpCenter $helpCenter,
     ) {}
 
-    public function store(Request $request, SchoolClass $class): Response|RedirectResponse
+    public function store(Request $request, SchoolClass $class): RedirectResponse
     {
         Gate::authorize('manageRoster', $class);
 
@@ -104,16 +99,15 @@ class ClassPhotoImportController extends Controller
             $rows,
         );
 
-        return Inertia::render('roster-imports/Preview', [
-            'schoolClassUlid' => $class->ulid,
-            'token' => $token,
+        // A mesma revisão das importações, num endereço GET que se pode recarregar (N7).
+        $this->tempStorage->storePreview($token, [
             'rows' => $rows,
             'photos' => $this->photoPool($photoMatches),
             'flow' => 'photos',
-            'helpArticles' => array_values($this->helpCenter->forContext('classes.roster-imports.store')
-                ->map(fn (HelpArticle $article): array => $article->toArray())
-                ->all()),
+            'user_id' => $request->user()?->getKey(),
         ]);
+
+        return to_route('classes.roster-imports.show', ['class' => $class->ulid, 'token' => $token]);
     }
 
     /**

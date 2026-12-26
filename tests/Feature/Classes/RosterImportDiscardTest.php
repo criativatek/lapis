@@ -67,7 +67,7 @@ class RosterImportDiscardTest extends TestCase
      */
     protected function uploadRoster(SchoolClass $class): array
     {
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", [
+        $response = $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", [
             'roster' => UploadedFile::fake()->createWithContent(
                 'roster.xlsx',
                 file_get_contents((new RosterFixture)->build()),
@@ -115,7 +115,7 @@ class RosterImportDiscardTest extends TestCase
         // As fotografias só chegam ao disco no segundo passo — é esse o estado
         // que interessa aqui: fotografias reais de alunos, à espera de uma
         // confirmação que não vai acontecer.
-        $this->actingAs($this->user)->post(
+        $this->actingAs($this->user)->followingRedirects()->post(
             "/classes/{$class->ulid}/roster-imports/{$uploaded['token']}/photos",
             [
                 'photos' => UploadedFile::fake()->createWithContent(

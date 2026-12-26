@@ -23,6 +23,8 @@ const props = defineProps<{
     /** Só a existência e a versão: o texto nunca vem no payload da grelha, lê-se a pedido. */
     comment: { exists: true; lock_version: number } | null;
     editable: boolean;
+    /** Quando enviar o pedido: a grelha usa-o para não interromper a gravação das notas. */
+    schedule?: (write: (done: () => void) => void) => void;
 }>();
 
 type KnownComment = { body: string | null; lock_version: number };
@@ -206,6 +208,7 @@ function onSaved(value: { body: string | null; lock_version: number }): void {
         v-if="editable"
         v-model:open="open"
         :url="url"
+        :schedule="schedule"
         :student-name="studentName"
         :body="known?.body ?? null"
         :ready="ready"
