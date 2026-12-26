@@ -69,7 +69,7 @@ class CorrectHigherEducationStudent
                 'recorded_by' => $teacher->id,
             ]);
             $this->audit->record('higher_education.student_corrected', $student, $teacher, 'Correção dos dados de um estudante do Ensino Superior.', [
-                'fields' => array_values(array_keys(array_filter(['name' => $previous['name'] !== $name, 'number' => $previous['number'] !== $number]))),
+                'fields' => array_keys(array_filter(['name' => $previous['name'] !== $name, 'number' => $previous['number'] !== $number])),
                 'class_id' => $class->id,
             ]);
         });
