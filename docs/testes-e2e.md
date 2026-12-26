@@ -41,8 +41,9 @@ O relatório fica em `playwright-report/`; os rastos das falhas em `test-results
 `tests/e2e/support/serve.mjs` corre sozinho antes dos testes:
 
 1. escreve um `.env.e2e` (ambiente `e2e`, SQLite em `database/e2e.sqlite`, sessão em
-   ficheiro, correio e filas em memória). O `.env` de desenvolvimento não é lido e
-   as variáveis da aplicação herdadas da linha de comandos são descartadas;
+   ficheiro, correio e filas em memória). A aplicação PHP não lê o `.env` de
+   desenvolvimento e as variáveis dela herdadas da linha de comandos são
+   descartadas (o build do Vite lê as `VITE_*`, ver acima);
 2. constrói o frontend se não houver build ou se estiver desatualizado (`app/`,
    `resources/`, `routes/`, `vite.config.ts`, `package-lock.json`; `E2E_BUILD=1`
    força);
@@ -95,8 +96,8 @@ Para serem repetíveis:
 - o seeder corre numa data fixa (`frozenNow`, em `support/settings.json`) e os
   testes pedem as páginas nessa data, com o cabeçalho `X-E2E-Now`, que só o
   servidor dos testes entende (`support/frozen-clock.php`); o browser usa a mesma;
-- a faixa dos textos legais é fechada, as animações desligadas, e tapam-se a
-  versão da aplicação e os pseudónimos dos alunos (sorteados a cada seed);
+- a faixa dos textos legais é fechada, as animações desligadas, e tapam-se o
+  rodapé (onde está a versão da aplicação) e os pseudónimos dos alunos (sorteados a cada seed);
 - não se tolera nenhum píxel diferente (um algarismo trocado numa nota muda só
   cerca de 50);
 - antes de cada imagem confirma-se em texto o que a página tem de mostrar
@@ -224,17 +225,14 @@ quota do plano.
 ### Exemplo (não experimentado)
 
 **O projeto `visual` falha em Linux e em macOS enquanto não houver referências
-próprias** desses sistemas. Até lá, correr só `--project=chromium
---project=webkit --project=a11y`.
+próprias** desses sistemas. Por isso o exemplo não o corre: o job `visual` fica
+comentado até haver referências Linux. O `a11y` usa uma linha de base gerada em
+Windows, ainda por confirmar em Linux.
 
 ```yaml
 name: e2e
 on:
   workflow_dispatch:
-    inputs:
-      update_snapshots:
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
@@ -254,8 +252,8 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install --with-deps chromium webkit
-      - run: npx playwright test ${{ inputs.update_snapshots && '--project=visual --update-snapshots' || '' }}
-      - if: failure() || inputs.update_snapshots
+      - run: npx playwright test --project=chromium --project=webkit --project=a11y
+      - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: e2e
@@ -263,8 +261,12 @@ jobs:
           path: |
             playwright-report/
             test-results/
-            tests/e2e/visual.spec.ts-snapshots/
-```
 
-Na primeira execução não há referências Linux: corre-se com `update_snapshots`,
-descarregam-se as imagens do artefacto, **veem-se** e juntam-se numa PR.
+  # Quando houver referências Linux. Para as criar: correr uma vez com
+  # `--update-snapshots`, descarregar as imagens do artefacto, vê-las e juntá-las
+  # numa PR. Só depois passa a comparar.
+  #
+  # visual:
+  #   (os mesmos passos de preparação, instalando só o chromium)
+  #   - run: npx playwright test --project=visual
+```

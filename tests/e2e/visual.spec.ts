@@ -30,11 +30,12 @@ for (const theme of themes) {
                     {
                         fullPage: true,
                         animations: 'disabled',
-                        // A versão muda a cada publicação e os pseudónimos dos
+                        // A versão muda a cada publicação (e a largura do texto
+                        // com ela: tapa-se o rodapé inteiro) e os pseudónimos dos
                         // alunos são sorteados a cada seed. As datas e o ano
                         // letivo são fixos (seeder e servidor na mesma data).
                         mask: [
-                            page.getByText(/v\d+\.\d+\.\d+/),
+                            page.locator('footer'),
                             page.getByText(/^\s*ALU-/),
                         ],
                     },

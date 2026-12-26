@@ -7,6 +7,7 @@ use Database\Seeders\E2ESeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionMethod;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -58,6 +59,45 @@ class E2ESeederGuardTest extends TestCase
         } finally {
             unset($_SERVER['E2E_SEEDER_ALLOWED']);
         }
+    }
+
+    /**
+     * Cada condição, sozinha: com as quatro reunidas a guarda deixa passar, e
+     * basta faltar uma para recusar. Sem o controlo positivo, outra condição
+     * podia esconder que uma delas deixou de ser verificada.
+     */
+    #[Test]
+    #[DataProvider('conditions')]
+    public function each_condition_is_needed_on_its_own(?string $missing): void
+    {
+        $connection = config('database.default');
+        $this->app['env'] = $missing === 'environment' ? 'local' : 'e2e';
+        $this->app->loadEnvironmentFrom($missing === 'file' ? '.env' : '.env.e2e');
+        $_SERVER['E2E_SEEDER_ALLOWED'] = $missing === 'authorisation' ? '0' : '1';
+        config(['database.default' => $missing === 'sqlite' ? 'mysql' : 'sqlite']);
+
+        try {
+            $allowed = (new ReflectionMethod(E2ESeeder::class, 'allowed'))->invoke(null);
+        } finally {
+            config(['database.default' => $connection]);
+            unset($_SERVER['E2E_SEEDER_ALLOWED']);
+        }
+
+        $this->assertSame($missing === null, $allowed);
+    }
+
+    /**
+     * @return array<string, array{?string}>
+     */
+    public static function conditions(): array
+    {
+        return [
+            'as quatro reunidas' => [null],
+            'sem o ambiente e2e' => ['environment'],
+            'sem o ficheiro .env.e2e' => ['file'],
+            'sem a autorização' => ['authorisation'],
+            'sem SQLite' => ['sqlite'],
+        ];
     }
 
     private function assertRefused(): void

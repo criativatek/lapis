@@ -1,4 +1,4 @@
-import { copyFileSync, readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import settings from './settings.json' with { type: 'json' };
@@ -23,10 +23,15 @@ export async function resetDatabase(): Promise<void> {
     // O servidor atende um pedido de cada vez: quando este responde, o que
     // ficara do teste anterior já acabou.
     const response = await fetch(`${baseURL}/up`);
-    const instance = readFileSync(
-        fromRoot('tests/e2e/.auth/instancia'),
-        'utf8',
-    );
+    const instanceFile = fromRoot('tests/e2e/.auth/instancia');
+
+    if (!existsSync(instanceFile)) {
+        throw new Error(
+            'Falta tests/e2e/.auth/instancia: corra primeiro o projeto setup, com o servidor dos testes (não use --no-deps).',
+        );
+    }
+
+    const instance = readFileSync(instanceFile, 'utf8');
 
     if (response.headers.get('x-e2e-instance') !== instance) {
         throw new Error(

@@ -3,9 +3,10 @@
  * SQLite descartável com dados sintéticos e o servidor PHP embutido numa porta
  * fixa. O Playwright arranca este ficheiro (`webServer`) e termina-o no fim.
  *
- * Nada do `.env` de quem desenvolve é lido, e as variáveis da aplicação herdadas
- * da linha de comandos são descartadas: as chaves de funcionalidades ficam como
- * a aplicação as traz por omissão.
+ * A aplicação PHP não lê o `.env` de quem desenvolve, e as variáveis dela
+ * herdadas da linha de comandos são descartadas: as chaves de funcionalidades
+ * ficam como a aplicação as traz por omissão. O isolamento não é total: o build
+ * do Vite lê as `VITE_*` desse `.env` (docs/testes-e2e.md).
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
