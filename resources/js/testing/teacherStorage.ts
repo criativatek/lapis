@@ -2,6 +2,7 @@
 const TEACHER_KEYS = [
     'lapis.lessons.search.last',
     'lapis.lessons.confirmedSummaries',
+    'lapis.lessons.return',
     'lapispro:perfil-em-falta:tarefa',
     'lapispro:perfil-em-falta:elemento:turma',
     'lapis:comment-draft:/instruments/i/students/e/comment',
