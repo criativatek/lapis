@@ -731,6 +731,22 @@ return [
 
     'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Ensino Superior disponibilizado pelo próprio professor
+    |--------------------------------------------------------------------------
+    |
+    | Protege a preferência «Níveis em que leciono», o primeiro acesso, o
+    | alternador e a ativação autónoma (DEC-RESP-20261226-P). DESLIGADA por
+    | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
+    | publicação e ativação.
+    |
+    */
+
+    'higher_education' => [
+        'self_service_enabled' => (bool) env('LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED', false),
+    ],
+
     'personal_collaboration' => [
         // Validade de um convite sem resposta.
         'invitation_days' => 14,

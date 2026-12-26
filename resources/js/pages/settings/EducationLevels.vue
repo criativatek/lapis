@@ -3,6 +3,7 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { School, University } from '@lucide/vue';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import TeachingLevelPreferenceForm from '@/components/teaching-levels/TeachingLevelPreferenceForm.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -19,6 +20,8 @@ defineOptions({
 
 const page = usePage();
 
+// A preferência só existe com a disponibilização ligada; sem ela, a página é a de sempre.
+const teachingLevels = computed(() => page.props.teachingLevels ?? null);
 // A página é comum aos dois níveis: preserva o contexto de onde se veio.
 const inHigherEducation = computed(
     () => page.props.higherEducation?.active === true,
@@ -45,7 +48,12 @@ function goToSchool(): void {
             description="Cada nível tem a sua área, o seu menu e os seus anos letivos."
         />
 
-        <ul class="space-y-3">
+        <TeachingLevelPreferenceForm
+            v-if="teachingLevels"
+            :preference="teachingLevels.preference"
+        />
+
+        <ul v-if="page.props.higherEducation" class="space-y-3">
             <li
                 class="space-y-2 rounded-xl border border-border p-4"
                 data-test="level-school"
@@ -99,7 +107,10 @@ function goToSchool(): void {
             </li>
         </ul>
 
-        <p class="text-sm text-muted-foreground">
+        <p
+            v-if="page.props.higherEducation"
+            class="text-sm text-muted-foreground"
+        >
             Mudar de nível não apaga nem mistura dados. Também pode mudar pelo
             menu da conta.
         </p>

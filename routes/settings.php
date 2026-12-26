@@ -1,11 +1,13 @@
 <?php
 
 use App\Http\Controllers\Settings\CheckoutController;
+use App\Http\Controllers\Settings\EducationLevelsController;
 use App\Http\Controllers\Settings\PlanController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SchoolIdentityController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Controllers\Settings\UsageMetricsController;
+use App\Http\Middleware\EnsureEducationLevelsPage;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -76,13 +78,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
 
     /*
-     * «Níveis de ensino»: a segunda porta discreta para o Ensino Superior (a primeira é o menu da
-     * conta). Só informa e leva a cada área; não ativa nem altera nada. Sem a capacidade
-     * `higher_education` a página não existe para a conta (o mesmo portão de `/superior`).
+     * «Níveis de ensino». Sem a chave `lapis.higher_education.self_service_enabled` é a segunda
+     * porta discreta para o Ensino Superior (o mesmo portão de `/superior`). Com ela, é de todos:
+     * é onde se define a preferência «Níveis em que leciono».
      */
-    Route::inertia('settings/education-levels', 'settings/EducationLevels')
-        ->middleware('module:higher_education')
-        ->name('settings.education-levels');
+    Route::middleware(EnsureEducationLevelsPage::class)->group(function (): void {
+        Route::get('settings/education-levels', [EducationLevelsController::class, 'edit'])
+            ->name('settings.education-levels');
+        Route::put('settings/education-levels', [EducationLevelsController::class, 'update'])
+            ->name('settings.education-levels.update');
+    });
 
     /*
      * The school as it appears on a document.
