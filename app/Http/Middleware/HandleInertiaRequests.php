@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\SupportCategory;
 use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
+use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
@@ -301,6 +302,8 @@ class HandleInertiaRequests extends Middleware
             ...($user === null || ! SelfService::enabled() ? [] : [
                 'teachingLevels' => fn (): array => [
                     'preference' => $user->teaching_levels?->value,
+                    // O alternador «Escola | Ensino Superior», para quem leciona nos dois.
+                    'switcher' => $higherEducationAvailable && $user->teaching_levels === TeachingLevels::Both,
                 ],
             ]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):
