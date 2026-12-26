@@ -5,7 +5,7 @@ import { defineComponent, h, ref } from 'vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
-import { hasLaterEdits } from './keepLaterEdits';
+import { editedSinceSend, hasLaterEdits } from './keepLaterEdits';
 import { installWriteOrdering, isDispatching, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
 import { useTeacherWork } from './useTeacherWork';
 import { resetUnsavedFormsForTests, useUnsavedForm } from './useUnsavedForms';
@@ -59,8 +59,8 @@ const FormPage = defineComponent({
     setup(_, { expose }) {
         const form = fake().useForm({ note: '' });
 
-        useUnsavedForm(form, { label: 'Formulário' });
-        expose({ form, submit: () => form.put('/formulario') });
+        const unsaved = useUnsavedForm(form, { label: 'Formulário' });
+        expose({ form, submit: () => form.put('/formulario'), request: unsaved.request });
 
         return () => h('p');
     },
@@ -279,6 +279,34 @@ describe('a ordem das escritas', () => {
         expect(sent.map(([href]) => href)).toEqual(['/sumario', '/aluno-1', '/aluno-2']);
     });
 
+    it.each([
+        ['antes', 0],
+        ['depois', STALLED_AFTER_MS],
+    ])('terminar sessão com uma gravação pendurada, pedido %s do tempo-limite, sai uma só vez', async (_, waited) => {
+        vi.useFakeTimers();
+        const { router, sent } = orderedRouter();
+        void queueWrite((track) => router.visit('/pendurada', track({ method: 'put' })));
+        await vi.advanceTimersByTimeAsync(waited);
+
+        router.visit('/logout', { method: 'post' });
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+
+        expect(sent.map(([href]) => href)).toEqual(['/pendurada', '/logout']);
+        vi.useRealTimers();
+    });
+
+    it('uma escrita adiada parte sem se dar por gravação própria: as guardas podem interrogá-la', () => {
+        const { router, answer } = orderedRouter();
+        const seen: boolean[] = [];
+        void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
+        router.visit('/noutro-lado', { method: 'post' });
+        fake().router.on('before', () => void seen.push(isDispatching()));
+
+        answer(0);
+
+        expect(seen).toEqual([false]);
+    });
+
     it('uma escrita adiada que acaba travada liberta quem a pediu', async () => {
         const { router, answer } = orderedRouter();
         const finished = vi.fn();
@@ -343,6 +371,40 @@ describe('a ordem das escritas', () => {
 });
 
 describe('useUnsavedForm', () => {
+    it('com o envio do formulário pendurado, sair deixa de esperar e pergunta', async () => {
+        vi.useFakeTimers();
+        const page = mountWith(FormPage);
+        page.form.note = 'texto';
+        page.submit();
+        fake().router.visit('/antes');
+        await vi.advanceTimersByTimeAsync(0);
+        expect(dialog()).toBeNull();
+
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+        expect(dialog()).not.toBeNull();
+        expect(gets()).toHaveLength(0);
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="unsaved-leave"]')!.click();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(gets()).toHaveLength(1);
+        vi.useRealTimers();
+    });
+
+    it('um segundo «Guardar» recusado não muda o que se compara ao fechar o editor', async () => {
+        const page = mountWith(FormPage);
+        void queueWrite((track) => fake().router.put('/texto', {}, track({})));
+        page.form.note = 'enviado';
+        page.submit();
+        page.form.note = 'enviado e mais';
+        page.submit();
+
+        expect(editedSinceSend(page.form)).toBe(true);
+        const close = vi.fn();
+        page.request(close);
+        await flushPromises();
+        expect(close).not.toHaveBeenCalled();
+    });
+
     it('repor o formulário deixa de o dar por alterado depois do envio', async () => {
         const page = mountWith(FormPage);
         page.form.note = 'texto';

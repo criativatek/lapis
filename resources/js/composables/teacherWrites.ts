@@ -21,11 +21,13 @@ type VisitHooks = {
 
 export type Track = <T extends object>(options?: T) => T;
 
-type Job = { send: (track: Track) => void; settle: (saved: boolean) => void };
+type Job = { send: (track: Track) => void; settle: (saved: boolean) => void; adopted: boolean };
 
 const waiting: Job[] = [];
 let active: Job | null = null;
 let dispatching = false;
+let adopting = false;
+let stallWaiters: Array<() => void> = [];
 let drained: Promise<void> | null = null;
 let resolveDrained: (() => void) | null = null;
 let stalled = false;
@@ -51,6 +53,33 @@ export function isDispatching(): boolean {
     return dispatching;
 }
 
+/** A sair neste instante: uma escrita de fora da fila que esperou pela vez — as guardas podem interrogá-la. */
+export function isAdopting(): boolean {
+    return adopting;
+}
+
+/** Há escritas por acabar, mesmo que a da frente esteja pendurada. */
+export function isQueueBusy(): boolean {
+    return active !== null || waiting.length > 0;
+}
+
+export function isStalled(): boolean {
+    return stalled;
+}
+
+/** Resolve quando a escrita em curso for dada como pendurada. */
+export function whenStalled(): Promise<void> {
+    return new Promise((resolve) => stallWaiters.push(resolve));
+}
+
+/** Liberta quem espera pelo fim das escritas. A promessa resolvida nunca fica guardada. */
+function releaseWaiters(): void {
+    const done = resolveDrained;
+    drained = null;
+    resolveDrained = null;
+    done?.();
+}
+
 /** A promessa que resolve quando não sobrar nenhuma escrita; `null` com a fila parada. */
 export function pendingWrites(): Promise<void> | null {
     return stalled ? null : drained;
@@ -73,10 +102,7 @@ function next(): void {
     const job = waiting.shift();
 
     if (job === undefined) {
-        const done = resolveDrained;
-        drained = null;
-        resolveDrained = null;
-        done?.();
+        releaseWaiters();
 
         return;
     }
@@ -106,8 +132,8 @@ function run(job: Job): void {
     stallTimer = setTimeout(() => {
         // O pedido não se cancela (pode estar a gravar); só deixa de reter quem quer sair.
         stalled = true;
-        resolveDrained?.();
-        resolveDrained = null;
+        releaseWaiters();
+        stallWaiters.splice(0).forEach((resolve) => resolve());
         stallListener?.();
     }, STALLED_AFTER_MS);
     let accepted = false;
@@ -137,12 +163,14 @@ function run(job: Job): void {
     const stop = router.on('before', (event) => {
         announced = event as unknown as Event;
     }) as unknown;
-    dispatching = true;
+    dispatching = !job.adopted;
+    adopting = job.adopted;
 
     try {
         job.send(track);
     } finally {
         dispatching = false;
+        adopting = false;
 
         if (typeof stop === 'function') {
             stop();
@@ -160,13 +188,13 @@ function run(job: Job): void {
 }
 
 /** Põe uma escrita na fila; resolve `true` só quando o servidor a aceitou. */
-export function queueWrite(send: (track: Track) => void): Promise<boolean> {
+export function queueWrite(send: (track: Track) => void, { adopted = false }: { adopted?: boolean } = {}): Promise<boolean> {
     return new Promise((settle) => {
         if (drained === null) {
             drained = new Promise<void>((done) => (resolveDrained = done));
         }
 
-        waiting.push({ send, settle });
+        waiting.push({ send, settle, adopted });
         next();
     });
 }
@@ -177,9 +205,9 @@ export function resetTeacherWritesForTests(): void {
     stopWaitingClock();
     active = null;
     dispatching = false;
-    resolveDrained?.();
-    drained = null;
-    resolveDrained = null;
+    adopting = false;
+    stallWaiters = [];
+    releaseWaiters();
 }
 
 type OrderedRouter = {
@@ -215,12 +243,19 @@ export function installWriteOrdering(router: object): void {
     target.visit = ((href: unknown, options?: OrderedOptions) => {
         const writes = (options?.method ?? 'get') !== 'get' && options?.async !== true;
 
-        if (dispatching || !writes || drained === null) {
+        if (dispatching || !writes || !isQueueBusy()) {
             return visit(href, options);
         }
 
         if (EXIT_WRITES.includes(pathOf(href))) {
-            void drained.then(() => target.visit(href as never, options as never));
+            // Com a fila pendurada não há por que esperar: sai já, e a guarda pergunta.
+            const flight = pendingWrites();
+
+            if (flight === null) {
+                return visit(href, options);
+            }
+
+            void flight.then(() => target.visit(href as never, options as never));
 
             return undefined;
         }
@@ -240,6 +275,7 @@ export function installWriteOrdering(router: object): void {
                     },
                 }),
             ),
+            { adopted: true },
         ).then(() => {
             // Travada antes de partir: quem a pediu não fica à espera para sempre.
             if (!finished) {

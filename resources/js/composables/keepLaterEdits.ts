@@ -93,6 +93,7 @@ export function keepLaterEdits(form: object): void {
         }
 
         const sent = copy(target.data());
+        const previous = sending.get(form);
         sending.set(form, sent);
 
         args[position] = {
@@ -124,6 +125,13 @@ export function keepLaterEdits(form: object): void {
             },
         };
 
-        return original(...args);
+        const result = original(...args);
+
+        // O envio foi recusado (já há um à espera): o que vai a caminho continua a ser o anterior.
+        if (result === false && previous !== undefined) {
+            sending.set(form, previous);
+        }
+
+        return result;
     }) as FormLike['submit'];
 }

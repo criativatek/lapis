@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { isAdopting, isStalled, whenStalled } from '@/composables/teacherWrites';
 import { onPopstateFirst } from '@/lib/popstateGate';
 import { useUnsavedCheck } from '@/lib/unsavedWork';
 
@@ -144,7 +145,8 @@ export function useUnsavedChangesGuard(options: {
         saving.value = true;
 
         try {
-            const saved = await options.save();
+            // Uma gravação que fica pendurada não deixa o diálogo preso em «A guardar…».
+            const saved = isStalled() ? false : await Promise.race([options.save(), whenStalled().then(() => false)]);
             const action = pending.value;
             pending.value = null;
 
@@ -266,7 +268,9 @@ export function useUnsavedChangesGuard(options: {
                 return;
             }
 
-            const flight = options.inFlight?.() ?? null;
+            // Uma escrita que esperou pela vez é ela própria a gravação em curso: não se espera
+            // por si mesma, mas pergunta-se por ela como por qualquer outra.
+            const flight = isAdopting() ? null : (options.inFlight?.() ?? null);
 
             if (flight === null && !options.isDirty(event.detail.visit)) {
                 return;

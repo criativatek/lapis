@@ -10,6 +10,8 @@ import { toast } from 'vue-sonner';
 import { copy, editedSinceSend, hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
 import {
     isDispatching,
+    isQueueBusy,
+    isStalled,
     staysOnPage,
     pendingWrites,
     queueWrite,
@@ -201,13 +203,14 @@ export function useUnsavedForm(
             if (queued) {
                 toast.info('A gravação anterior ainda está à espera: aguarde um momento.');
 
-                return;
+                // Nada foi enviado: quem compara com o enviado mantém o que tinha.
+                return false;
             }
 
             queued = true;
             // Se tiver de esperar pela vez, leva o que estava escrito no clique — nunca o que o
             // formulário tiver depois (outro registo aberto, «Cancelar»).
-            const clicked = pendingWrites() === null ? null : snapshot(target.data?.());
+            const clicked = isQueueBusy() ? snapshot(target.data?.()) : null;
 
             if (clicked !== null) {
                 target.processing = true;
@@ -242,12 +245,13 @@ export function useUnsavedForm(
     const submit = options.submit;
 
     /** Resolve quando o pedido em curso acabar. */
-    function flight(): Promise<void> | null {
-        if (target.processing !== true) {
+    function flight(): Promise<unknown> | null {
+        // Uma gravação pendurada já não retém ninguém: pergunta-se.
+        if (target.processing !== true || isStalled()) {
             return null;
         }
 
-        return new Promise<void>((resolve) => {
+        const finished = new Promise<void>((resolve) => {
             const stop = watch(
                 () => target.processing === true,
                 (processing) => {
@@ -259,6 +263,9 @@ export function useUnsavedForm(
                 { flush: 'sync' },
             );
         });
+        const queue = pendingWrites();
+
+        return queue === null ? finished : Promise.race([finished, queue]);
     }
 
     const source = useUnsavedSource({
@@ -329,7 +336,7 @@ export function useUnsavedForm(
         request(action: () => void): void {
             // Fechar um diálogo com a própria gravação a caminho não pergunta — a não ser que se
             // tenha escrito mais depois de enviar.
-            if (target.processing === true && !editedSinceSend(form)) {
+            if (target.processing === true && !isStalled() && !editedSinceSend(form)) {
                 action();
 
                 return;
