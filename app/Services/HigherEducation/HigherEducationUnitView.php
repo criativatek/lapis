@@ -3,6 +3,7 @@
 namespace App\Services\HigherEducation;
 
 use App\Domain\HigherEducation\StudentResult;
+use App\Models\AcademicYear;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
@@ -12,8 +13,10 @@ use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
+use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -27,6 +30,7 @@ class HigherEducationUnitView
         private readonly ClassificationRecords $records,
         private readonly ScoreHistory $history,
         private readonly HigherEducationResults $results,
+        private readonly StudentListNormalizer $normalizer,
     ) {}
 
     /**
@@ -39,9 +43,11 @@ class HigherEducationUnitView
         $regime = HigherEducationRegime::query()->where('class_id', $class->id)->with('components.scores')->first();
         $improvements = HigherEducationImprovement::query()->where('class_id', $class->id)->get()->keyBy('enrollment_id');
         $examAttempts = HigherEducationExamAttempt::query()->where('class_id', $class->id)->orderBy('id')->get()->groupBy('enrollment_id');
-        $enrollments = $class->enrollments
+        [$annulled, $enrollments] = $class->enrollments
             ->sortBy(fn (Enrollment $enrollment) => $this->studentName($enrollment))
-            ->values();
+            ->partition(fn (Enrollment $enrollment): bool => $enrollment->isAnnulled());
+        $enrollments = $enrollments->values();
+        $annulments = $this->annulments($class);
         $scoresByEnrollment = $regime === null ? [] : $this->scoresByEnrollment($regime);
 
         return [
@@ -60,7 +66,15 @@ class HigherEducationUnitView
                 'name' => $this->studentName($enrollment),
                 'number' => $enrollment->student->identity?->school_number,
             ]),
-            'corrections' => (object) $this->correctionProps($class, $enrollments),
+            'annulled' => $annulled->values()->map(fn (Enrollment $enrollment) => [
+                'enrollment' => $enrollment->ulid,
+                'name' => $this->studentName($enrollment),
+                'number' => $enrollment->student->identity?->school_number,
+                'at' => $annulments->get($enrollment->id)?->created_at->toIso8601String(),
+                'by' => $annulments->get($enrollment->id)?->recorder?->name,
+            ]),
+            'otherUnits' => $this->otherUnitProps($class),
+            'corrections' => (object) $this->correctionProps($class, $enrollments->concat($annulled->values())),
             'scores' => (object) $enrollments
                 ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => (object) ($scoresByEnrollment[$enrollment->id] ?? [])])
                 ->all(),
@@ -203,6 +217,38 @@ class HigherEducationUnitView
             });
 
         return $byEnrollment;
+    }
+
+    /**
+     * Quando e por quem foi anulada cada inscrição: a anulação mais recente de cada uma, numa só consulta.
+     *
+     * @return Collection<int|string, HigherEducationCorrection> Por enrollment_id.
+     */
+    private function annulments(SchoolClass $class): Collection
+    {
+        return HigherEducationCorrection::query()->where('class_id', $class->id)->where('kind', HigherEducationCorrection::KIND_ENROLLMENT)
+            ->with('recorder:id,name')->orderBy('id')->get()->keyBy('enrollment_id')->toBase();
+    }
+
+    /**
+     * As outras unidades curriculares em que este docente escreve: o destino de uma inscrição feita na
+     * unidade errada.
+     *
+     * @return list<array{ulid: string, name: string}>
+     */
+    private function otherUnitProps(SchoolClass $class): array
+    {
+        $teacher = Auth::user();
+        if ($teacher === null) {
+            return [];
+        }
+
+        return array_values(SchoolClass::query()->writtenBy($teacher)->whereKeyNot($class->getKey())
+            ->whereIn('academic_year_id', AcademicYear::query()->forHigherEducation()->select('academic_years.id'))
+            ->notArchived()->with(['subject', 'academicYear'])->get()
+            ->filter(fn (SchoolClass $other): bool => $this->normalizer->nameKey($other->academicYear->institution_name) === $this->normalizer->nameKey($class->academicYear->institution_name))
+            ->map(fn (SchoolClass $other): array => ['ulid' => $other->ulid, 'name' => "{$other->subject->name} · {$other->label} · {$other->academicYear->label}"])
+            ->sortBy('name')->values()->all());
     }
 
     private function canEdit(SchoolClass $class): bool

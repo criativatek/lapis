@@ -6,6 +6,7 @@ use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\AcademicYear;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
+use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
@@ -36,7 +37,7 @@ class WriteHigherEducation
      * @param  array<string, mixed>  $canonical  the snapshot (the justifications)
      * @param  array<string, int>  $classesByUlid
      * @param  array<string, int>  $enrollmentsByUlid
-     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int, higher_education_score_events_created: int} the rows written
+     * @return array{higher_education_regimes_created: int, higher_education_components_created: int, higher_education_component_scores_created: int, higher_education_improvements_created: int, higher_education_exam_attempts_created: int, higher_education_score_events_created: int, higher_education_corrections_created: int} the rows written
      */
     public function write(array $rows, array $canonical, array $classesByUlid, array $enrollmentsByUlid, Organization $organization, ?User $actor = null): array
     {
@@ -44,6 +45,7 @@ class WriteHigherEducation
         $counts = [
             'higher_education_regimes_created' => 0, 'higher_education_components_created' => 0, 'higher_education_component_scores_created' => 0,
             'higher_education_improvements_created' => 0, 'higher_education_exam_attempts_created' => 0, 'higher_education_score_events_created' => 0,
+            'higher_education_corrections_created' => 0,
         ];
         // A backup ≤55 has no history: each cell it writes gets one line saying where its value came from.
         $importedFrom = (int) ($canonical['schema_version'] ?? 0);
@@ -187,11 +189,50 @@ class WriteHigherEducation
 
         $counts['higher_education_score_events_created'] = $this->writeEvents($rows['higher_education_score_events'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid, $componentIds, $attemptIds);
 
+        $counts['higher_education_corrections_created'] = $this->writeCorrections($rows['higher_education_corrections'] ?? [], $canonical, $organization, $classesByUlid, $enrollmentsByUlid);
+
         if ($needsOrigin) {
             $counts['higher_education_score_events_created'] += $this->writeOrigins($cells, $importedFrom, $organization, $actor);
         }
 
         return $counts;
+    }
+
+    /**
+     * Schema v58 — as retificações. Os valores anteriores vêm do ficheiro validado, por ulid: nunca passam pela pré-visualização.
+     *
+     * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<string, mixed>  $canonical
+     * @param  array<string, int>  $classesByUlid
+     * @param  array<string, int>  $enrollmentsByUlid
+     */
+    private function writeCorrections(array $rows, array $canonical, Organization $organization, array $classesByUlid, array $enrollmentsByUlid): int
+    {
+        $texts = [];
+        foreach ($canonical['higher_education_corrections'] ?? [] as $correction) {
+            $texts[(string) $correction['ulid']] = $correction;
+        }
+
+        $created = 0;
+        foreach ($rows as $row) {
+            if ($row['classification'] !== 'new') {
+                continue;
+            }
+
+            $source = $texts[(string) $row['ulid']];
+            $correction = new HigherEducationCorrection;
+            $correction->timestamps = false;
+            $correction->forceFill([
+                'ulid' => $this->writableUlid($row), 'organization_id' => (int) $organization->getKey(),
+                'class_id' => $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'turma da retificação'),
+                'enrollment_id' => $row['enrollment_ulid'] === null ? null : $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'inscrição da retificação'),
+                'kind' => $row['kind'], 'previous' => $source['previous'], 'new' => $source['new'], 'reason' => $source['reason'],
+                'recorded_by' => $row['recorded_by'], 'created_at' => Carbon::parse($row['created_at'])->setTimezone((string) config('app.timezone')),
+            ])->save();
+            $created++;
+        }
+
+        return $created;
     }
 
     /**

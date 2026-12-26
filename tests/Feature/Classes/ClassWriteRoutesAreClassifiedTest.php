@@ -39,6 +39,8 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'higher-education.regimes.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.regimes.template' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.students.store' => 'ensino superior experimental — HigherEducationWorkflowTest',
+        'higher-education.students.annul' => 'anular inscrição (manageAssessmentMoments na origem e no destino) — HigherEducationEnrollmentAnnulmentTest',
+        'higher-education.students.restore' => 'repor inscrição (manageAssessmentMoments) — HigherEducationEnrollmentAnnulmentTest',
         'higher-education.students.update' => 'correção do estudante (manageAssessmentMoments; recusa turma arquivada ou alheia) — HigherEducationStudentCorrectionTest',
         'higher-education.classifications.update' => 'ensino superior experimental — HigherEducationWorkflowTest',
         'higher-education.exams.store' => 'ensino superior experimental — HigherEducationWorkflowTest',

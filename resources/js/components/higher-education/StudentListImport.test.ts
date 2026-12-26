@@ -1395,3 +1395,37 @@ describe('StudentListImport', () => {
         });
     });
 });
+
+describe('StudentListImport depois de repor uma inscrição', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('volta a pré-visualizar o mesmo texto, sem o perder', async () => {
+        const fetchMock = vi.fn().mockResolvedValue(response(200, preview()));
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+        await paste(wrapper);
+
+        await (
+            wrapper.vm as unknown as { refresh: () => Promise<void> }
+        ).refresh();
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+        expect(fetchMock.mock.calls[1][1].body).toBe(
+            fetchMock.mock.calls[0][1].body,
+        );
+        expect(
+            (
+                wrapper.get('[data-test="student-list-text"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toContain('Ana Fictícia');
+        expect(wrapper.find('[data-test="student-list-rows"]').exists()).toBe(
+            true,
+        );
+    });
+});

@@ -196,6 +196,14 @@ export type Props = {
     };
     canEdit: boolean;
     corrections?: Record<string, StudentCorrection[]>;
+    annulled?: {
+        enrollment: string;
+        name: string;
+        number: string | null;
+        at?: string | null;
+        by?: string | null;
+    }[];
+    otherUnits?: { ulid: string; name: string }[];
 };
 
 const props = defineProps<Props>();
@@ -264,6 +272,7 @@ const duplicate = computed(() => {
         ? {
               message: errors.duplicate,
               options: (errors.duplicate_options ?? '').split(','),
+              enrollment: errors.duplicate_enrollment,
           }
         : null;
 });
@@ -284,6 +293,79 @@ const editingStudent = ref<{
     number: string | null;
 } | null>(null);
 const importOpen = ref(false);
+
+/* Anular não é apagar: a inscrição volta, com tudo o que tinha. */
+const restoreForm = useForm({});
+
+const studentImport = ref<InstanceType<typeof StudentListImport> | null>(null);
+const restoreErrorRegion = ref<HTMLElement | null>(null);
+
+/*
+ * O botão usado desaparece com a gravação, e o diálogo, ao fechar, ainda tenta devolver o foco a
+ * quem o abriu: insiste-se até o foco chegar onde faz sentido.
+ */
+function focusSoon(selector: string, attempts = 20): void {
+    setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(selector);
+        target?.focus();
+
+        if ((!target || document.activeElement !== target) && attempts > 0) {
+            focusSoon(selector, attempts - 1);
+        }
+    }, 50);
+}
+
+function restoreEnrollment(enrollment: string): void {
+    // Lido agora: depois da resposta, o aviso de duplicado já não existe.
+    const fromForm = duplicate.value?.enrollment === enrollment;
+
+    stayOnPage(() =>
+        restoreForm.post(`${base.value}/estudantes/${enrollment}/repor`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (fromForm) {
+                    studentForm.reset();
+                }
+
+                // A lista colada fica como está (texto e decisões) e é lida outra vez.
+                if (importOpen.value) {
+                    void studentImport.value?.refresh();
+                } else {
+                    focusSoon(`[data-test="edit-student-${enrollment}"]`);
+                }
+            },
+            onError: () =>
+                void nextTick(() => restoreErrorRegion.value?.focus()),
+        }),
+    );
+}
+
+const restoreError = computed(
+    () => Object.values(restoreForm.errors as Record<string, string>)[0],
+);
+
+/** O que está lançado para um estudante, para a confirmação dizer o que fica guardado. */
+function recordSummary(enrollment: string): string {
+    const scores = Object.keys(props.scores[enrollment] ?? {}).length;
+    const exams = (props.exams[enrollment] ?? []).length;
+    const parts = [];
+
+    if (scores > 0) {
+        parts.push(
+            scores === 1 ? '1 classificação' : `${scores} classificações`,
+        );
+    }
+
+    if (props.improvements[enrollment]) {
+        parts.push('acréscimo de melhoria');
+    }
+
+    if (exams > 0) {
+        parts.push(exams === 1 ? '1 exame' : `${exams} exames`);
+    }
+
+    return parts.join(', ');
+}
 
 function onStudentsImported(): void {
     stayOnPage(() => router.reload());
@@ -1898,8 +1980,10 @@ function printPage(): void {
                 </div>
                 <StudentListImport
                     v-if="importOpen"
+                    ref="studentImport"
                     :class-ulid="unit.ulid"
                     @imported="onStudentsImported"
+                    @restore="restoreEnrollment"
                     @cancel="importOpen = false"
                 />
             </section>
@@ -1943,6 +2027,18 @@ function printPage(): void {
                     <p>{{ duplicate.message }}</p>
                     <div class="flex flex-wrap gap-2">
                         <Button
+                            v-if="
+                                duplicate.options.includes('restore') &&
+                                duplicate.enrollment
+                            "
+                            type="button"
+                            class="min-h-11"
+                            data-test="duplicate-restore"
+                            :disabled="restoreForm.processing"
+                            @click="restoreEnrollment(duplicate.enrollment)"
+                            >Repor essa inscrição</Button
+                        >
+                        <Button
                             v-if="duplicate.options.includes('same')"
                             type="button"
                             class="min-h-11"
@@ -1965,6 +2061,69 @@ function printPage(): void {
                 </div>
             </form>
 
+            <div
+                v-if="(annulled ?? []).length > 0"
+                class="rounded-md border p-3 text-sm"
+                data-test="annulled-enrollments"
+            >
+                <h3 class="font-medium">
+                    Inscrições anuladas ({{ annulled?.length }})
+                </h3>
+                <p class="text-muted-foreground">
+                    Não aparecem na pauta nem contam. Nada foi apagado.
+                </p>
+                <ul class="mt-2 divide-y">
+                    <li
+                        v-for="student in annulled"
+                        :key="student.enrollment"
+                        class="flex flex-wrap items-center justify-between gap-2 py-1"
+                    >
+                        <span>
+                            {{ student.name }} ·
+                            {{ student.number ?? 'sem número' }}
+                            <span
+                                v-if="student.at"
+                                class="block text-xs text-muted-foreground"
+                                >Anulada em {{ formatWhen(student.at)
+                                }}<template v-if="student.by"
+                                    >, por {{ student.by }}</template
+                                ></span
+                            >
+                        </span>
+                        <span class="flex gap-2">
+                            <Button
+                                v-if="canEdit"
+                                type="button"
+                                variant="ghost"
+                                class="min-h-11"
+                                :aria-label="`Corrigir ${student.name}`"
+                                :data-test="`edit-annulled-${student.enrollment}`"
+                                @click="editingStudent = student"
+                                >Corrigir</Button
+                            >
+                            <Button
+                                v-if="canEdit"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11"
+                                :disabled="restoreForm.processing"
+                                :aria-label="`Repor ${student.name}`"
+                                :data-test="`restore-${student.enrollment}`"
+                                @click="restoreEnrollment(student.enrollment)"
+                                >Repor</Button
+                            >
+                        </span>
+                    </li>
+                </ul>
+                <div
+                    ref="restoreErrorRegion"
+                    tabindex="-1"
+                    data-test="restore-error"
+                >
+                    <InputError :message="restoreError" />
+                </div>
+            </div>
+
             <StudentEditDialog
                 :base="base"
                 :student="editingStudent"
@@ -1973,7 +2132,22 @@ function printPage(): void {
                         ? (corrections?.[editingStudent.enrollment] ?? [])
                         : []
                 "
+                :records="
+                    editingStudent
+                        ? recordSummary(editingStudent.enrollment)
+                        : ''
+                "
+                :other-units="otherUnits ?? []"
+                :annulled="
+                    (annulled ?? []).some(
+                        (item) =>
+                            item.enrollment === editingStudent?.enrollment,
+                    )
+                "
                 @close="editingStudent = null"
+                @annulled="
+                    focusSoon(`[data-test=&quot;restore-${$event}&quot;]`)
+                "
                 @submit="stayOnPage"
             />
         </section>

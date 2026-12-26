@@ -1442,6 +1442,7 @@ class BuildImportPlan
                 'class_ulid' => $row['class_ulid'],
                 'student_ulid' => $row['student_ulid'],
                 'status' => $row['status'],
+                'status_reason' => $row['status_reason'] ?? null,
                 'enrolled_on' => $row['enrolled_on'],
                 'left_on' => $row['left_on'],
                 'class_number' => $row['class_number'],

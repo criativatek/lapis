@@ -4,6 +4,7 @@ import { defineComponent, h } from 'vue';
 import StudentEditDialog from './StudentEditDialog.vue';
 
 const put = vi.hoisted(() => vi.fn());
+const post = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/vue3', () => ({
     useForm: (data: Record<string, unknown>) => ({
@@ -12,6 +13,7 @@ vi.mock('@inertiajs/vue3', () => ({
         processing: false,
         clearErrors: vi.fn(),
         put,
+        post,
     }),
 }));
 
@@ -59,6 +61,24 @@ describe('corrigir estudante', () => {
         ).toBe('Nome Errado');
         expect(wrapper.get('[data-test="student-history"]').text()).toContain(
             'Antes: Nome Antigo · sem número',
+        );
+    });
+
+    it('só anula depois de confirmar, e diz o que fica guardado', async () => {
+        const wrapper = open();
+        await wrapper.setProps({ records: '2 classificações' });
+
+        expect(wrapper.text()).not.toContain('Pode repor');
+        await wrapper.get('[data-test="annul-start"]').trigger('click');
+        expect(wrapper.text()).toContain('2 classificações');
+
+        const forms = wrapper.findAll('form');
+        await forms[forms.length - 1].trigger('submit');
+        (wrapper.emitted('submit')?.[0]?.[0] as () => void)();
+
+        expect(post).toHaveBeenCalledWith(
+            '/superior/unidades/u1/estudantes/e1/anular',
+            expect.objectContaining({ preserveScroll: true }),
         );
     });
 

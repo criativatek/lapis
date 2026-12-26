@@ -58,7 +58,7 @@ class CorrectHigherEducationStudent
             $numberKey = $this->normalizer->numberKey($number);
             if ($number !== null && $numberKey !== $this->normalizer->numberKey($previous['number'])) {
                 $taken = Enrollment::query()->whereIn('class_id', $classIds)->where('student_id', '!=', $student->getKey())
-                    ->with('student.identity')->get()
+                    ->notAnnulled()->with('student.identity')->get()
                     ->contains(fn (Enrollment $other): bool => $this->normalizer->numberKey($other->student?->identity?->school_number) === $numberKey);
                 if ($taken) {
                     throw ValidationException::withMessages(['number' => __('O número :number já é de outro estudante numa unidade em que este está inscrito.', ['number' => $number])]);

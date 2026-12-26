@@ -16,6 +16,7 @@ use App\Models\ClassStatus;
 use App\Models\DisciplinarySeverity;
 use App\Models\EducationLevel;
 use App\Models\EnrollmentStatus;
+use App\Models\EnrollmentStatusReason;
 use App\Models\EvaluationAdaptationCode;
 use App\Models\EvidenceKind;
 use App\Models\HomeworkStatus;
@@ -193,7 +194,7 @@ class ValidateBackupPayload
             'students' => $this->whitelistRows($decoded, 'students', ['ulid', 'pseudonym_code', 'display_name', 'school_number'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validStudentRow($row, $rowIssues);
             }),
-            'enrollments' => $this->whitelistRows($decoded, 'enrollments', ['ulid', 'class_ulid', 'student_ulid', 'status', 'enrolled_on', 'left_on', 'class_number'], function (array $row) use (&$rowIssues): ?array {
+            'enrollments' => $this->whitelistRows($decoded, 'enrollments', ['ulid', 'class_ulid', 'student_ulid', 'status', 'status_reason', 'enrolled_on', 'left_on', 'class_number'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validEnrollmentRow($row, $rowIssues);
             }),
 
@@ -931,6 +932,8 @@ class ValidateBackupPayload
 
         if (! $this->isUlid($ulid) || ! $this->isUlid($classUlid) || ! $this->isUlid($studentUlid)
             || EnrollmentStatus::tryFrom((string) ($row['status'] ?? '')) === null
+            // Schema v58. Ausente ou null numa cópia anterior; um valor desconhecido recusa a linha.
+            || (($row['status_reason'] ?? null) !== null && (! is_string($row['status_reason']) || EnrollmentStatusReason::tryFrom($row['status_reason']) === null))
         ) {
             $rowIssues[] = ['domain' => 'enrollments', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Campos obrigatórios em falta ou inválidos.')];
 
@@ -942,6 +945,7 @@ class ValidateBackupPayload
             'class_ulid' => $classUlid,
             'student_ulid' => $studentUlid,
             'status' => $row['status'],
+            'status_reason' => $row['status_reason'] ?? null,
             'enrolled_on' => $this->nullableDate($row['enrolled_on'] ?? null),
             'left_on' => $this->nullableDate($row['left_on'] ?? null),
             'class_number' => $this->nullableInt($row['class_number'] ?? null),

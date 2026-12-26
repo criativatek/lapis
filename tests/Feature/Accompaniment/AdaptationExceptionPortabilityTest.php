@@ -149,8 +149,8 @@ class AdaptationExceptionPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(57, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(57, $backup['schema_version']);
+        $this->assertSame(58, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(58, $backup['schema_version']);
         $this->assertContains('assessment_adaptation_exceptions', $backup['capabilities']);
         $this->assertSame(
             [[$this->ofClass->ulid, 'extra_time', 'not_applied', self::NOTE], [$this->anchored->ulid, 'separate_room', 'applied_differently', null]],

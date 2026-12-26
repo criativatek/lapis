@@ -29,6 +29,10 @@ class SaveHigherEducationExamAttempt
     {
         return DB::transaction(function () use ($class, $enrollment, $data, $recorder): HigherEducationExamAttempt {
             $regime = $this->lockRegime($class);
+            // Volta a verificar já dentro do bloqueio: a inscrição pode ter sido anulada entretanto.
+            if (Enrollment::query()->whereKey($enrollment->getKey())->lockForUpdate()->firstOrFail()->isAnnulled()) {
+                throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de registar um exame.')]);
+            }
             $attributes = $this->attributes($regime, $data);
 
             $attempt = HigherEducationExamAttempt::create([

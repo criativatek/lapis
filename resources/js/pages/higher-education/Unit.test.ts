@@ -431,3 +431,40 @@ describe('higher-education/Unit', () => {
         wrapper.unmount();
     });
 });
+
+describe('repor com a lista colada aberta', () => {
+    it('não fecha o painel nem perde o texto', async () => {
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e9',
+                        name: 'Estudante Teste B',
+                        number: 'F9',
+                    },
+                ],
+            } as Props,
+        });
+
+        await wrapper.get('[data-test="open-import"]').trigger('click');
+        await wrapper
+            .get('[data-test="student-list-text"]')
+            .setValue('Nome\nOutro Estudante');
+        await wrapper.get('[data-test="restore-e9"]').trigger('click');
+        const call = forms
+            .flatMap((form) => form.post.mock.calls)
+            .find((args: unknown[]) => String(args[0]).endsWith('e9/repor'));
+        (call?.[1] as { onSuccess: () => void }).onSuccess();
+        await wrapper.vm.$nextTick();
+
+        expect(
+            (
+                wrapper.get('[data-test="student-list-text"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toContain('Outro Estudante');
+        window.history.replaceState({}, '', '/');
+    });
+});

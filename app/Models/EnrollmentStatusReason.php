@@ -30,6 +30,9 @@ enum EnrollmentStatusReason: string
     /** «EF» — excluded for absences. Administrative, never pedagogical. */
     case ExcludedForAbsences = 'excluded_absences';
 
+    /** Ensino Superior: inscrição feita por engano. Guarda-se, mas não aparece nem conta, e pode repor-se. */
+    case AnnulledByMistake = 'annulled_by_mistake';
+
     public function label(): string
     {
         return match ($this) {
@@ -37,6 +40,7 @@ enum EnrollmentStatusReason: string
             self::MovedClass => __('Mudou de turma'),
             self::CancelledEnrolment => __('Anulou matrícula'),
             self::ExcludedForAbsences => __('Excluído por faltas'),
+            self::AnnulledByMistake => __('Inscrição anulada'),
         };
     }
 }

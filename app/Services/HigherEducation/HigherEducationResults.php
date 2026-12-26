@@ -47,7 +47,7 @@ class HigherEducationResults
         $attemptUlids = HigherEducationExamAttempt::query()->where('class_id', $class->id)->pluck('ulid', 'id');
 
         $results = [];
-        foreach ($class->enrollments()->get() as $enrollment) {
+        foreach ($class->enrollments()->notAnnulled()->get() as $enrollment) {
             $decision = $decisions[$enrollment->id] ?? null;
             $results[$enrollment->id] = $this->calculator->calculate($regimeInput, new StudentInput(
                 $this->scoreInputs($regime, $enrollment),
@@ -104,7 +104,7 @@ class HigherEducationResults
             ],
             'students' => [],
         ];
-        foreach ($class->enrollments()->orderBy('ulid')->get() as $enrollment) {
+        foreach ($class->enrollments()->notAnnulled()->orderBy('ulid')->get() as $enrollment) {
             $result = $results[$enrollment->id] ?? null;
             $improvement = $improvements->get($enrollment->id);
             $state['students'][] = [

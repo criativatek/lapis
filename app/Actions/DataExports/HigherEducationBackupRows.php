@@ -5,6 +5,7 @@ namespace App\Actions\DataExports;
 use App\Models\Enrollment;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
+use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
@@ -33,7 +34,7 @@ class HigherEducationBackupRows
     /**
      * @param  Collection<int, SchoolClass>  $classes
      * @param  Collection<int, Enrollment>  $enrollments
-     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>, events: list<array<string, mixed>>}
+     * @return array{regimes: list<array<string, mixed>>, components: list<array<string, mixed>>, scores: list<array<string, mixed>>, improvements: list<array<string, mixed>>, attempts: list<array<string, mixed>>, events: list<array<string, mixed>>, corrections: list<array<string, mixed>>}
      */
     public function for(Collection $classes, Collection $enrollments): array
     {
@@ -46,9 +47,10 @@ class HigherEducationBackupRows
         $improvements = HigherEducationImprovement::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
         $attempts = HigherEducationExamAttempt::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
         $events = HigherEducationScoreEvent::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
+        $corrections = HigherEducationCorrection::query()->whereIn('class_id', $classUlids->keys())->orderBy('id')->get();
 
         $recorderEmails = User::query()->withoutGlobalScopes()
-            ->whereIn('id', $scores->pluck('recorded_by')->merge($improvements->pluck('recorded_by'))->merge($attempts->pluck('recorded_by'))->merge($events->pluck('recorded_by'))->filter()->unique())
+            ->whereIn('id', $scores->pluck('recorded_by')->merge($improvements->pluck('recorded_by'))->merge($attempts->pluck('recorded_by'))->merge($events->pluck('recorded_by'))->merge($corrections->pluck('recorded_by'))->filter()->unique())
             ->pluck('email', 'id');
         $emailOf = fn (?int $userId): ?string => $userId === null ? null : $recorderEmails->get($userId);
         $moment = fn (?CarbonInterface $value): ?string => $value?->toIso8601String();
@@ -142,6 +144,19 @@ class HigherEducationBackupRows
                     'operation_ulid' => $event->operation_ulid,
                     'recorded_by_email' => $emailOf($event->recorded_by),
                     'created_at' => $moment($event->created_at),
+                ])->all()),
+            'corrections' => array_values($corrections
+                ->filter(fn (HigherEducationCorrection $correction): bool => $correction->enrollment_id === null || $enrollmentUlids->has($correction->enrollment_id))
+                ->map(fn (HigherEducationCorrection $correction): array => [
+                    'ulid' => $correction->ulid,
+                    'class_ulid' => $classUlids->get($correction->class_id),
+                    'enrollment_ulid' => $correction->enrollment_id === null ? null : $enrollmentUlids->get($correction->enrollment_id),
+                    'kind' => $correction->kind,
+                    'previous' => $correction->previous,
+                    'new' => $correction->new,
+                    'reason' => $correction->reason,
+                    'recorded_by_email' => $emailOf($correction->recorded_by),
+                    'created_at' => $moment($correction->created_at),
                 ])->all()),
         ];
     }

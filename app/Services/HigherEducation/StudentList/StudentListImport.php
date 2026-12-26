@@ -151,9 +151,18 @@ final class StudentListImport
     {
         $enrolled = [];
         $enrolledStudentIds = [];
+        $annulled = [];
         foreach ($class->enrollments()->with('student.identity')->get() as $enrollment) {
             $enrolledStudentIds[] = $enrollment->student_id;
             $identity = $enrollment->student?->identity;
+            // Uma inscrição anulada não ocupa o número nem o nome: só se avisa quem a traz outra vez.
+            if ($enrollment->isAnnulled()) {
+                if ($identity !== null) {
+                    $annulled[] = $enrollment;
+                }
+
+                continue;
+            }
             if ($identity !== null) {
                 $enrolled[] = new EnrolledStudent($identity->display_name, $identity->school_number, $enrollment->student->ulid);
             }
@@ -180,7 +189,64 @@ final class StudentListImport
             $unavailableNumbers[] = (string) $student->identity?->school_number;
         }
 
-        return $this->classifier->classify($parsed, $enrolled, $records, $typed, $unavailableNumbers);
+        return $this->markAnnulled($this->classifier->classify($parsed, $enrolled, $records, $typed, $unavailableNumbers), $annulled, $typed);
+    }
+
+    /**
+     * A linha que traz de volta quem teve a inscrição anulada (mesmo nome e mesmo número) não cria
+     * nada: diz isso e oferece repor. Só o número igual, com outro nome, é outra pessoa: segue, com aviso.
+     *
+     * @param  list<Enrollment>  $annulled
+     * @param  array<int, RowDecision>  $typed
+     */
+    private function markAnnulled(ClassificationResult $result, array $annulled, array $typed): ClassificationResult
+    {
+        if ($annulled === []) {
+            return $result;
+        }
+
+        $rows = array_map(function (ClassifiedRow $row) use ($annulled, $typed): ClassifiedRow {
+            if ($row->category === RowCategory::Invalid) {
+                return $row;
+            }
+            // «É outra pessoa»: nunca se substitui a linha, mas o aviso do número mantém-se.
+            $otherPerson = ($typed[$row->lineNumber] ?? null)?->isOtherPerson === true;
+            $number = $this->normalizer->numberKey($row->number);
+            $name = $this->normalizer->nameKey($row->name);
+            foreach ($annulled as $enrollment) {
+                $identity = $enrollment->student->identity;
+                $otherNumber = $this->normalizer->numberKey($identity->school_number);
+                $sameName = $this->normalizer->nameKey($identity->display_name) === $name;
+                if (! $otherPerson && $sameName && ($number === $otherNumber || $number === '' || $otherNumber === '')) {
+                    return new ClassifiedRow(
+                        $row->lineNumber, $row->name, $row->number, RowCategory::AlreadyEnrolled,
+                        __('A inscrição de «:name» nesta unidade foi anulada. Pode repô-la.', ['name' => $identity->display_name]),
+                        EnrollmentAction::None, annulledEnrollment: $enrollment->ulid,
+                    );
+                }
+                if ($number !== '' && $number === $otherNumber) {
+                    return new ClassifiedRow(
+                        $row->lineNumber, $row->name, $row->number, $row->category, $row->reason, $row->action, $row->relatedLines, $row->match,
+                        [...$row->warnings, __('O número :number é o de uma inscrição anulada («:name»).', ['number' => $row->number, 'name' => $identity->display_name])],
+                        $row->unambiguousAssociation, $row->sameRecordAsLine, $row->mayUseRecord, $row->requiresNewRecordChoice, $enrollment->ulid,
+                    );
+                }
+            }
+
+            return $row;
+        }, $result->rows);
+
+        $counts = array_fill_keys(array_keys($result->countsByCategory), 0);
+        foreach ($rows as $row) {
+            $counts[$row->category->value] = ($counts[$row->category->value] ?? 0) + 1;
+        }
+
+        return new ClassificationResult(
+            $rows,
+            $counts,
+            count(array_filter($rows, static fn (ClassifiedRow $row): bool => $row->countsToEnroll())),
+            count(array_filter($rows, static fn (ClassifiedRow $row): bool => $row->needsDecision())),
+        );
     }
 
     /**

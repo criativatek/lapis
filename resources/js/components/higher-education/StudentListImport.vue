@@ -39,6 +39,7 @@ type PreviewRow = {
         number: string | null;
     } | null;
     warnings: string[];
+    annulled_enrollment?: string | null;
     /** Ficha pendente com UMA só ficha do mesmo número e nome: entra na confirmação coletiva. */
     unambiguous_association: boolean;
     /** Outra linha aponta para a mesma ficha e é essa que a pode usar. */
@@ -80,6 +81,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    /** A linha traz de volta uma inscrição anulada: a página repõe-a. */
+    (event: 'restore', enrollment: string): void;
     /** A inscrição foi confirmada (também quando é repetida e nada se duplica). */
     (event: 'imported', result: StudentListImportResult): void;
     /** O docente desistiu. */
@@ -604,6 +607,21 @@ async function changeAndPreview(
 
     return true;
 }
+
+/**
+ * A página repôs uma inscrição: volta a pré-visualizar o mesmo texto, com as mesmas colunas e
+ * decisões, para os restantes estudantes continuarem por inscrever.
+ */
+async function refresh(): Promise<void> {
+    if (preview.value === null) {
+        return;
+    }
+
+    await loadPreview();
+    statusRegion.value?.focus();
+}
+
+defineExpose({ refresh });
 
 function onTextChanged(): void {
     // Texto novo = lista nova: as colunas e as decisões antigas já não valem.
@@ -1185,6 +1203,17 @@ function columnExample(index: number): string {
                                 >
                                     {{ row.reason }}
                                 </p>
+                                <Button
+                                    v-if="row.annulled_enrollment"
+                                    type="button"
+                                    variant="outline"
+                                    class="mt-1 min-h-11"
+                                    :data-test="`student-list-restore-${row.line_number}`"
+                                    @click="
+                                        emit('restore', row.annulled_enrollment)
+                                    "
+                                    >Repor essa inscrição</Button
+                                >
                                 <p
                                     v-for="warning in row.warnings"
                                     :key="warning"

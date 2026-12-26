@@ -5,6 +5,7 @@ namespace App\Services\Import\Backup;
 use App\Domain\HigherEducation\DecimalString;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
+use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
@@ -64,7 +65,74 @@ class BuildHigherEducationPlan
             'higher_education_improvements' => $this->improvements($canonical['higher_education_improvements'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
             'higher_education_exam_attempts' => $attempts,
             'higher_education_score_events' => $this->events($canonical['higher_education_score_events'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid, $componentsByUlid, $attemptsByUlid),
+            'higher_education_corrections' => $this->corrections($canonical['higher_education_corrections'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
         ]];
+    }
+
+    /**
+     * Schema v58. Só se acrescenta: o mesmo ulid é a mesma retificação; um segundo restauro do mesmo
+     * ficheiro, que teve de dar ulids novos, reconhece-a pela inscrição, tipo, momento e valores.
+     * O plano não leva os valores (nomes e números): quem grava lê-os do ficheiro validado.
+     *
+     * @param  array<int, array<string, mixed>>  $rowsIn
+     * @param  Collection<int|string, array<string, mixed>>  $classesByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $enrollmentsByUlid
+     * @return list<array<string, mixed>>
+     */
+    private function corrections(array $rowsIn, Organization $destination, User $actor, Collection $classesByUlid, Collection $enrollmentsByUlid): array
+    {
+        if ($rowsIn === []) {
+            return [];
+        }
+
+        $lookups = $this->ulidLookups(HigherEducationCorrection::class, collect($rowsIn)->pluck('ulid'), $destination);
+        $classIds = $classesByUlid->pluck('existing_id')->filter();
+        $key = fn (?int $enrollment, int $class, string $kind, string $moment, mixed $previous, mixed $new): string => implode('|', [
+            $enrollment ?? '-', $class, $kind, $moment, json_encode($previous), json_encode($new),
+        ]);
+        /** @var array<string, list<int>> $pool */
+        $pool = [];
+        if ($classIds->isNotEmpty()) {
+            $matchedByUlid = $lookups['existing']->pluck('id')->all();
+            foreach (HigherEducationCorrection::query()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->orderBy('id')->get() as $candidate) {
+                if (! in_array($candidate->getKey(), $matchedByUlid, true)) {
+                    $pool[$key($candidate->enrollment_id, $candidate->class_id, $candidate->kind, $candidate->created_at->format('Y-m-d H:i:s'), $candidate->previous, $candidate->new)][] = $candidate->id;
+                }
+            }
+        }
+
+        return array_values(collect($rowsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $lookups, $actor, $key, &$pool): array {
+            $class = $classesByUlid->get($row['class_ulid']);
+            $enrollment = $row['enrollment_ulid'] === null ? null : $enrollmentsByUlid->get($row['enrollment_ulid']);
+
+            if ($this->isDeleted($class) || $this->isDeleted($enrollment)) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
+            if ($class === null || ! in_array($class['classification'], ['new', 'existing'], true)
+                || ($row['enrollment_ulid'] !== null && ($enrollment === null || ! in_array($enrollment['classification'], ['new', 'existing'], true)))) {
+                return ['ulid' => $row['ulid'], 'classification' => 'invalid', 'reason' => $this->t('A unidade curricular ou o aluno desta retificação não pode ser restaurado.')];
+            }
+
+            $match = $lookups['existing']->get($row['ulid']);
+            if ($match !== null) {
+                return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $match->getKey()];
+            }
+
+            if (isset($class['existing_id']) && ($row['enrollment_ulid'] === null || isset($enrollment['existing_id']))) {
+                $found = $key($row['enrollment_ulid'] === null ? null : (int) $enrollment['existing_id'], (int) $class['existing_id'], $row['kind'],
+                    Carbon::parse($row['created_at'])->setTimezone((string) config('app.timezone'))->format('Y-m-d H:i:s'), $row['previous'], $row['new']);
+                if (($pool[$found] ?? []) !== []) {
+                    return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => array_shift($pool[$found])];
+                }
+            }
+
+            return [
+                ...Arr::except($row, ['recorded_by_email', 'previous', 'new', 'reason']), 'classification' => 'new', 'reason' => null,
+                'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']),
+                'recorded_by' => $this->resolveAuthor($row['recorded_by_email'] ?? null, $actor),
+            ];
+        })->all());
     }
 
     /**
