@@ -47,6 +47,7 @@ class HigherEducationUnitView
             ->sortBy(fn (Enrollment $enrollment) => $this->studentName($enrollment))
             ->partition(fn (Enrollment $enrollment): bool => $enrollment->isAnnulled());
         $enrollments = $enrollments->values();
+        $activeAttempts = $examAttempts->map(fn (Collection $attempts) => $attempts->where('status', '!=', HigherEducationExamAttempt::STATUS_ANNULLED));
         $annulments = $this->annulments($class);
         $scoresByEnrollment = $regime === null ? [] : $this->scoresByEnrollment($regime);
 
@@ -86,8 +87,14 @@ class HigherEducationUnitView
                 ]])
                 ->all(),
             'exams' => (object) $enrollments
-                ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => $this->examProps($examAttempts->get($enrollment->id, collect()))])
+                ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => $this->examProps($activeAttempts->get($enrollment->id, collect()))])
                 ->all(),
+            'annulledExams' => (object) $enrollments
+                ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => $this->examProps($examAttempts->get($enrollment->id, collect())
+                    ->where('status', HigherEducationExamAttempt::STATUS_ANNULLED))])
+                ->filter()
+                ->all(),
+            'unitHistory' => $this->unitHistory($class),
             'results' => $regime === null ? [] : $this->resultProps($class, $enrollments, $improvements),
             'improvementClosing' => $regime === null ? null : $this->improvementClosingProps($class, $enrollments),
             'revisions' => $this->revisionProps($class, $regime, $enrollments, $examAttempts),
@@ -217,6 +224,18 @@ class HigherEducationUnitView
             });
 
         return $byEnrollment;
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function unitHistory(SchoolClass $class): array
+    {
+        return array_values(HigherEducationCorrection::query()->where('class_id', $class->id)->where('kind', HigherEducationCorrection::KIND_UNIT)
+            ->with('recorder:id,name')->orderByDesc('id')->get()
+            ->map(fn (HigherEducationCorrection $correction): array => [
+                'previous' => $correction->previous,
+                'by' => $correction->recorder?->name,
+                'at' => $correction->created_at->toIso8601String(),
+            ])->all());
     }
 
     /**

@@ -432,6 +432,46 @@ describe('higher-education/Unit', () => {
     });
 });
 
+describe('retificação', () => {
+    it('repõe uma inscrição e uma tentativa anuladas, cada uma no seu endereço', async () => {
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const attempt = {
+            ulid: 'a1',
+            season: 'normal' as const,
+            taken_on: null,
+            score: '15.00',
+            status: 'recorded' as const,
+        };
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e9',
+                        name: 'Estudante Teste B',
+                        number: 'F9',
+                    },
+                ],
+                annulledExams: { e1: [attempt] },
+                revisions: { ...base.revisions, exams: { a1: 7 } },
+            } as Props,
+        });
+        const posted = () =>
+            forms.flatMap((form) =>
+                form.post.mock.calls.map((call: unknown[]) => call[0]),
+            );
+
+        await wrapper.get('[data-test="restore-e9"]').trigger('click');
+        expect(posted()).toContain('/superior/unidades/u1/estudantes/e9/repor');
+
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+        // Sem mudar o filtro: a tentativa anulada está à vista por omissão.
+        await wrapper.get('[data-test="restore-exam-a1"]').trigger('click');
+        expect(posted()).toContain('/superior/exames/a1/repor');
+        window.history.replaceState({}, '', '/');
+    });
+});
+
 describe('repor com a lista colada aberta', () => {
     it('não fecha o painel nem perde o texto', async () => {
         window.history.replaceState({}, '', '/?separador=estudantes');

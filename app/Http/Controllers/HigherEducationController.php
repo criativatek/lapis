@@ -9,6 +9,7 @@ use App\Actions\HigherEducation\RecordConsideredExamAttempt;
 use App\Actions\HigherEducation\SaveHigherEducationClassifications;
 use App\Actions\HigherEducation\SaveHigherEducationExamAttempt;
 use App\Actions\HigherEducation\SaveHigherEducationRegime;
+use App\Actions\HigherEducation\UpdateHigherEducationUnit;
 use App\Domain\HigherEducation\RegimeTemplate;
 use App\Http\Requests\HigherEducation\SaveClassificationsRequest;
 use App\Http\Requests\HigherEducation\SaveExamRequest;
@@ -16,6 +17,7 @@ use App\Http\Requests\HigherEducation\SaveRegimeRequest;
 use App\Http\Requests\HigherEducation\StoreStudentRequest;
 use App\Http\Requests\HigherEducation\StoreUnitRequest;
 use App\Http\Requests\HigherEducation\StoreYearRequest;
+use App\Http\Requests\HigherEducation\UpdateUnitRequest;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
 use App\Models\EducationLevel;
@@ -115,6 +117,52 @@ class HigherEducationController extends Controller
         $this->authorizeHigherClass($class, 'view');
 
         return Inertia::render('higher-education/Unit', $view->propsFor($class));
+    }
+
+    public function update(UpdateUnitRequest $request, SchoolClass $class, UpdateHigherEducationUnit $update): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $seen = $request->validate(['seen_name' => ['required', 'string'], 'seen_code' => ['nullable', 'string'], 'seen_label' => ['required', 'string']]);
+        $update->execute($class, (string) $request->validated('name'), $request->validated('code'), (string) $request->validated('label'), [
+            'name' => $seen['seen_name'], 'code' => (string) ($seen['seen_code'] ?? ''), 'label' => $seen['seen_label'],
+        ], $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Unidade curricular corrigida.')]);
+
+        return back();
+    }
+
+    public function annulExam(Request $request, HigherEducationExamAttempt $attempt, SaveHigherEducationExamAttempt $exams): RedirectResponse
+    {
+        $class = $this->examClass($attempt);
+        $exams->annul($class, $attempt, $this->revision($request), $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tentativa anulada. Pode repô-la.')]);
+
+        return back();
+    }
+
+    public function restoreExam(Request $request, HigherEducationExamAttempt $attempt, SaveHigherEducationExamAttempt $exams): RedirectResponse
+    {
+        $class = $this->examClass($attempt);
+        $exams->restore($class, $attempt, $this->revision($request), $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Tentativa reposta.')]);
+
+        return back();
+    }
+
+    private function examClass(HigherEducationExamAttempt $attempt): SchoolClass
+    {
+        $class = SchoolClass::query()->findOrFail($attempt->class_id);
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        abort_unless($class->enrollments()->notAnnulled()->whereKey($attempt->enrollment_id)->exists(), 404);
+
+        return $class;
+    }
+
+    private function revision(Request $request): ?int
+    {
+        $revision = $request->validate(['revision' => ['nullable', 'integer', 'min:1']])['revision'] ?? null;
+
+        return $revision === null ? null : (int) $revision;
     }
 
     public function saveRegime(SaveRegimeRequest $request, SchoolClass $class, SaveHigherEducationRegime $saveRegime): RedirectResponse
@@ -294,8 +342,7 @@ class HigherEducationController extends Controller
 
     public function updateExam(SaveExamRequest $request, HigherEducationExamAttempt $attempt, SaveHigherEducationExamAttempt $saveExamAttempt): RedirectResponse
     {
-        $class = SchoolClass::query()->findOrFail($attempt->class_id);
-        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        $class = $this->examClass($attempt);
         $saveExamAttempt->update($class, $attempt, $request->safe()->except('enrollment'), $request->user());
 
         return back();

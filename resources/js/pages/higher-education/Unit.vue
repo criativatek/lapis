@@ -15,6 +15,8 @@ import EmptyState from '@/components/EmptyState.vue';
 import StudentEditDialog from '@/components/higher-education/StudentEditDialog.vue';
 import type { StudentCorrection } from '@/components/higher-education/StudentEditDialog.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
+import UnitEditDialog from '@/components/higher-education/UnitEditDialog.vue';
+import type { UnitCorrection } from '@/components/higher-education/UnitEditDialog.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
@@ -204,6 +206,8 @@ export type Props = {
         by?: string | null;
     }[];
     otherUnits?: { ulid: string; name: string }[];
+    annulledExams?: Record<string, ExamAttempt[]>;
+    unitHistory?: UnitCorrection[];
 };
 
 const props = defineProps<Props>();
@@ -293,6 +297,41 @@ const editingStudent = ref<{
     number: string | null;
 } | null>(null);
 const importOpen = ref(false);
+
+const editingUnit = ref(false);
+
+/* Uma tentativa registada por engano: anula-se (com confirmação) e pode repor-se. */
+const annullingExam = ref<{ name: string; attempt: ExamAttempt } | null>(null);
+const examStatusForm = useForm({ revision: null as number | null });
+
+function changeExamStatus(
+    attempt: ExamAttempt,
+    action: 'anular' | 'repor',
+): void {
+    examStatusForm.revision = props.revisions.exams[attempt.ulid] ?? null;
+    stayOnPage(() =>
+        examStatusForm.post(`/superior/exames/${attempt.ulid}/${action}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                annullingExam.value = null;
+                // O botão usado desapareceu: o foco vai para o que o desfaz.
+                const next = action === 'repor' ? 'annul-exam' : 'restore-exam';
+                focusSoon(`[data-test="${next}-${attempt.ulid}"]`);
+            },
+            onError: () => {
+                if (annullingExam.value === null) {
+                    void nextTick(() => examStatusRegion.value?.focus());
+                }
+            },
+        }),
+    );
+}
+
+const examStatusRegion = ref<HTMLElement | null>(null);
+
+const examStatusError = computed(
+    () => Object.values(examStatusForm.errors as Record<string, string>)[0],
+);
 
 /* Anular não é apagar: a inscrição volta, com tudo o que tinha. */
 const restoreForm = useForm({});
@@ -1496,6 +1535,8 @@ function examRelevant(enrollment: string): boolean {
 
     return (
         (props.exams[enrollment] ?? []).length > 0 ||
+        // Uma tentativa anulada tem de continuar à vista, para se poder repor.
+        (props.annulledExams?.[enrollment] ?? []).length > 0 ||
         result?.periodic_state === 'exam_required'
     );
 }
@@ -1630,7 +1671,7 @@ function saveExam(): void {
 
 /*
  * Dois avisos no diálogo, sem impedir nada: o que o regime em vigor não vai usar e o que já está
- * registado. Uma tentativa corrige-se, não se apaga — um duplicado ficaria para sempre.
+ * registado. Uma tentativa corrige-se ou anula-se, nunca se apaga.
  */
 const examAlreadyApproved = computed(
     () =>
@@ -1886,6 +1927,67 @@ function printPage(): void {
             :title="unit.name"
             :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`"
         />
+
+        <div v-if="canEdit" class="-mt-2 print:hidden">
+            <Button
+                type="button"
+                variant="link"
+                class="min-h-11 px-0"
+                data-test="edit-unit"
+                @click="editingUnit = true"
+                >Corrigir nome, código ou edição</Button
+            >
+        </div>
+        <UnitEditDialog
+            :base="base"
+            :unit="unit"
+            :open="editingUnit"
+            :history="unitHistory ?? []"
+            @close="editingUnit = false"
+            @submit="stayOnPage"
+        />
+        <Dialog
+            :open="annullingExam !== null"
+            @update:open="!$event && (annullingExam = null)"
+        >
+            <DialogContent v-if="annullingExam">
+                <DialogHeader>
+                    <DialogTitle>Anular tentativa de exame</DialogTitle>
+                    <DialogDescription>
+                        {{ annullingExam.name }} ·
+                        {{ SEASON_LABELS[annullingExam.attempt.season] }}:
+                        {{
+                            annullingExam.attempt.status === 'absent'
+                                ? 'faltou'
+                                : formatDecimal(annullingExam.attempt.score)
+                        }}. Deixa de contar e sai da pauta. Fica guardada e pode
+                        repô-la. Se tinha escolhido qual tentativa conta, essa
+                        escolha fica suspensa enquanto estiver anulada.
+                    </DialogDescription>
+                </DialogHeader>
+                <InputError :message="examStatusError" />
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11"
+                        @click="annullingExam = null"
+                        >Manter</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        class="min-h-11"
+                        data-test="confirm-annul-exam"
+                        :disabled="examStatusForm.processing"
+                        @click="
+                            changeExamStatus(annullingExam.attempt, 'anular')
+                        "
+                        >Anular tentativa</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <div
             class="flex flex-wrap gap-2 print:hidden"
@@ -3446,9 +3548,12 @@ function printPage(): void {
                                 Exames
                             </h3>
                             <p class="text-sm text-muted-foreground">
-                                Cada tentativa fica registada; corrige-se, não
-                                se apaga.
+                                Cada tentativa fica registada; corrige-se ou
+                                anula-se, não se apaga.
                             </p>
+                            <div ref="examStatusRegion" tabindex="-1">
+                                <InputError :message="examStatusError" />
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-end gap-2">
                             <div class="grid gap-1">
@@ -3536,7 +3641,8 @@ function printPage(): void {
                                     <span
                                         v-if="
                                             (exams[student.enrollment] ?? [])
-                                                .length === 0
+                                                .length === 0 &&
+                                            !annulledExams?.[student.enrollment]
                                         "
                                         class="text-muted-foreground"
                                         >Sem tentativas</span
@@ -3558,7 +3664,7 @@ function printPage(): void {
                                             v-if="canEdit"
                                             type="button"
                                             variant="link"
-                                            class="h-auto p-0 text-xs"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs sm:min-h-6 sm:min-w-6"
                                             :aria-label="`Corrigir a tentativa de ${student.name}`"
                                             @click="
                                                 openExam(
@@ -3567,6 +3673,60 @@ function printPage(): void {
                                                 )
                                             "
                                             >corrigir</Button
+                                        >
+                                        <Button
+                                            v-if="canEdit"
+                                            type="button"
+                                            variant="link"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs text-destructive sm:min-h-6 sm:min-w-6"
+                                            :aria-label="`Anular a tentativa de ${student.name}`"
+                                            :data-test="`annul-exam-${attempt.ulid}`"
+                                            @click="
+                                                annullingExam = {
+                                                    name: student.name,
+                                                    attempt,
+                                                }
+                                            "
+                                            >anular</Button
+                                        >
+                                    </span>
+                                    <span
+                                        v-for="attempt in annulledExams?.[
+                                            student.enrollment
+                                        ] ?? []"
+                                        :key="attempt.ulid"
+                                        class="mr-3 inline-flex items-center gap-1 text-muted-foreground"
+                                    >
+                                        <s
+                                            >{{
+                                                SEASON_LABELS[attempt.season]
+                                            }}:
+                                            {{
+                                                attempt.score === null
+                                                    ? 'faltou'
+                                                    : formatDecimal(
+                                                          attempt.score,
+                                                      )
+                                            }}</s
+                                        >
+                                        (anulada)
+                                        <Button
+                                            v-if="canEdit"
+                                            type="button"
+                                            variant="link"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs sm:min-h-6 sm:min-w-6"
+                                            :aria-label="`Repor a tentativa anulada de ${student.name}`"
+                                            :data-test="`restore-exam-${attempt.ulid}`"
+                                            :disabled="
+                                                examStatusForm.processing
+                                            "
+                                            @click="
+                                                changeExamStatus(
+                                                    attempt,
+                                                    'repor',
+                                                )
+                                            "
+                                            >repor</Button
                                         >
                                     </span>
                                 </td>
@@ -4195,7 +4355,8 @@ function printPage(): void {
                                     )
                                     .join('; ')
                             }}). Para mudar essa nota, use «corrigir»: guardar
-                            aqui cria outra tentativa, que não se apaga.
+                            aqui cria outra tentativa (um engano pode ser
+                            anulado depois).
                         </p>
                         <p
                             v-if="!examEditing && examAlreadyApproved"

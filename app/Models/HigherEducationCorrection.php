@@ -36,6 +36,8 @@ class HigherEducationCorrection extends Model
 
     public const KIND_ENROLLMENT = 'enrollment';
 
+    public const KIND_UNIT = 'unit';
+
     public const UPDATED_AT = null;
 
     /** @return list<string> */

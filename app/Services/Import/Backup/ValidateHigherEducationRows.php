@@ -60,7 +60,7 @@ final class ValidateHigherEducationRows
     private const EVENT_ACTIONS = [
         'score' => ['recorded', 'corrected', 'marked_absent', 'absence_cancelled', 'cleared', 'imported'],
         'improvement' => ['improvement_recorded', 'improvement_corrected', 'improvement_cleared', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO, 'imported'],
-        'exam' => ['exam_recorded', 'exam_corrected', 'imported'],
+        'exam' => ['exam_recorded', 'exam_corrected', 'exam_annulled', 'exam_restored', 'imported'],
         'exam_decision' => ['exam_considered'],
     ];
 
@@ -69,7 +69,7 @@ final class ValidateHigherEducationRows
 
     private const SCORE_STATUSES = ['recorded', 'absent', 'alternative'];
 
-    private const ATTEMPT_STATUSES = ['recorded', 'absent'];
+    private const ATTEMPT_STATUSES = ['recorded', 'absent', 'annulled'];
 
     private const SEASONS = ['normal', 'appeal', 'special'];
 

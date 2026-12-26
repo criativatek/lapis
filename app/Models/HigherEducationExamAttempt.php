@@ -27,6 +27,9 @@ class HigherEducationExamAttempt extends Model
 {
     use BelongsToOrganization, HasUlids;
 
+    /** Registada por engano: fica guardada, mas não entra no cálculo nem na pauta, e pode repor-se. */
+    public const STATUS_ANNULLED = 'annulled';
+
     /** @return list<string> */
     public function uniqueIds(): array
     {
