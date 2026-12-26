@@ -108,11 +108,13 @@ export function showHttpError(error: HttpError): void {
 
     dialog.append(title, text, actions);
     dialog.addEventListener('close', () => dialog.remove());
+
     // Um diálogo da aplicação aberto por baixo tomaria o clique aqui por um clique FORA dele e
     // fechava-se, levando o texto: estes eventos não saem deste diálogo.
     for (const type of ['pointerdown', 'mousedown', 'touchstart', 'focusin', 'click']) {
         dialog.addEventListener(type, (event) => event.stopPropagation());
     }
+
     document.body.append(dialog);
     dialog.showModal();
 }
