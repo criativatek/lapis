@@ -108,6 +108,11 @@ export function showHttpError(error: HttpError): void {
 
     dialog.append(title, text, actions);
     dialog.addEventListener('close', () => dialog.remove());
+    // Um diálogo da aplicação aberto por baixo tomaria o clique aqui por um clique FORA dele e
+    // fechava-se, levando o texto: estes eventos não saem deste diálogo.
+    for (const type of ['pointerdown', 'mousedown', 'touchstart', 'focusin', 'click']) {
+        dialog.addEventListener(type, (event) => event.stopPropagation());
+    }
     document.body.append(dialog);
     dialog.showModal();
 }
@@ -149,8 +154,10 @@ const UNAVAILABLE: HttpError = {
 function announceStalled(): void {
     const show = () =>
         toast.warning('A gravação está a demorar', {
-            description: `O servidor ainda não respondeu. O que escreveu continua nesta página; se sair agora, será perguntado. ${MAYBE_SAVED}`,
+            description: `O servidor ainda não respondeu. O que escreveu continua nesta página. Um formulário por guardar é perguntado antes de sair; as ações ainda à espera de vez não chegam a ser enviadas. ${MAYBE_SAVED}`,
             duration: 60_000,
+            // Recarregar é a única forma de desistir do pedido; havendo texto, o browser pergunta.
+            action: { label: 'Cancelar e recarregar', onClick: () => window.location.reload() },
         });
 
     if (!deferWhileProjecting(show, 'error')) {

@@ -159,6 +159,21 @@ describe('httpErrorDialog — o que está escrito não se perde', () => {
         expect(dialog()!.classList.contains('pointer-events-auto')).toBe(true);
     });
 
+    it('clicar no diálogo de erro não conta como clique fora do que está por baixo', () => {
+        const outside = vi.fn();
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('focusin', outside);
+        fail(403, errorPage(403));
+        const button = dialog()!.querySelector('button')!;
+
+        button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(outside).not.toHaveBeenCalled();
+        document.removeEventListener('pointerdown', outside);
+        document.removeEventListener('focusin', outside);
+    });
+
     it('um 502 do servidor da frente não mostra a página em inglês', () => {
         expect(fail(502, '<html>Bad Gateway</html>').defaultPrevented).toBe(true);
         expect(dialog()!.textContent).toContain('indisponível');
