@@ -93,7 +93,7 @@ class ChangelogParserTest extends TestCase
         $entries = (new ChangelogParser)->parse($path);
 
         $this->assertSame([
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
                 .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
         ], $entries[0]->sections[0]['items']);
         $this->assertSame([
@@ -291,8 +291,9 @@ class ChangelogParserTest extends TestCase
         - O motor expõe só uma contagem nova, `accumulated_students_with_result`. Não muda fórmulas.
         - **A análise de uma cópia** (`data_imports.canonical_snapshot`) fica cifrada.
         - Os relatórios (`year_final`) leem o ano; o atalho «Registar» (`/registar`) mantém-se.
+        - A pauta (ainda falta o 2.º período, ver #481) e as listas (DR-5) do lote (B2).
         - As aulas antigas (`lesson_number` continua 19) leem-se como antes.
-        - Domínio (D1), valor (13.5), lista (DR-5), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.
+        - Domínio (D1), valor (13.5), lista (B2 e B3), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.
         MD);
 
         $entries = (new ChangelogParser)->parse($path);
@@ -306,9 +307,70 @@ class ChangelogParserTest extends TestCase
             'O motor expõe só uma contagem nova. Não muda fórmulas.',
             '**A análise de uma cópia** fica cifrada.',
             'Os relatórios leem o ano; o atalho «Registar» (`/registar`) mantém-se.',
+            'A pauta (ainda falta o 2.º período) e as listas do lote.',
             'As aulas antigas (`lesson_number` continua 19) leem-se como antes.',
-            'Domínio (D1), valor (13.5), lista (DR-5), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.',
+            'Domínio (D1), valor (13.5), lista (B2 e B3), (72,35 lê-se 72,3), (§11.4), (#1 é o primeiro) e `n.º`.',
         ], $entries[0]->sections[0]['items']);
+    }
+
+    #[Test]
+    public function the_words_pull_request_and_issue_leave_with_their_numbers(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Corrigido (#52, issue #13)
+        - **A grelha já não perde notas** (PR #500, prioridade máxima).
+        - O restauro repõe o aluno (issue #214).
+        - Uma só publicação (PRs #121–#139 e #143).
+        - Duas frentes (PR #1, #2), fechadas (issues #3 e #4, hoje).
+        - Utilizados (E10, issue #190).
+        - Consolidado (decisão do ponto 9 da issue #199 — última etapa).
+        - O histórico volta; issue #189.
+        - Cancelar descarta os dados, seguimento da PR #404.
+        - Substitui a PR #170.
+        - Fecham as issues #47 e #21, sem migrações.
+        MD);
+
+        $section = (new ChangelogParser)->parse($path)[0]->sections[0];
+
+        $this->assertSame('Corrigido', $section['category']);
+        $this->assertSame([
+            '**A grelha já não perde notas** (prioridade máxima).',
+            'O restauro repõe o aluno.',
+            'Uma só publicação.',
+            'Duas frentes, fechadas (hoje).',
+            'Utilizados (E10).',
+            'Consolidado.',
+            'O histórico volta.',
+            'Cancelar descarta os dados.',
+            'Substitui a PR #170.',
+            'Fecham as issues #47 e #21, sem migrações.',
+        ], $section['items']);
+    }
+
+    #[Test]
+    public function a_server_note_is_cut_without_hiding_what_the_teacher_reads(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Serviço letivo (atrás de `LAPIS_LESSON_NOT_HELD_ENABLED`, desligada)
+        - Aparecia no horário atual (os dados de produção do registo #23 ficam por confirmar). Causa no código.
+        - **Greve.** «Aderi à greve» só com a segunda chave (`LAPIS_STRIKE_ADHESION_RECORDING`, desligada). Nunca se infere.
+        - A classificação do domínio (produção escrita) e a de (em produção oral) ficam.
+        - Falta definir `LAPIS_AI_KEY` no servidor.
+        - `lapis.legal.effective_from` (`LAPIS_LEGAL_DATE`, vazia por omissão).
+        MD);
+
+        $section = (new ChangelogParser)->parse($path)[0]->sections[0];
+
+        $this->assertSame('Serviço letivo', $section['category']);
+        $this->assertSame([
+            'Aparecia no horário atual. Causa no código.',
+            '**Greve.** «Aderi à greve» só com a segunda chave. Nunca se infere.',
+            'A classificação do domínio (produção escrita) e a de (em produção oral) ficam.',
+        ], $section['items']);
     }
 
     #[Test]
@@ -323,15 +385,17 @@ class ChangelogParserTest extends TestCase
           - atrás de uma chave que se
             chama `LAPIS_IMPORT_ENABLED`;
           - vale a partir de `LAPIS_LEGAL_EFFECTIVE_DATE`;
+          - usa a chave `LAPIS_AI_KEY`;
           - mostra o resumo.
-        - O ficheiro traz o nome LAPIS_GRID.
+        - O ficheiro traz o nome LAPIS_GRID e as colunas LAPIS_ITEM_.
+        - Falta definir LAPIS_AI_KEY no servidor.
         MD);
 
         $entries = (new ChangelogParser)->parse($path);
 
         $this->assertSame([
             '**Importação**: lê a folha `LAPIS_GRID` do Excel; mostra o resumo.',
-            'O ficheiro traz o nome LAPIS_GRID.',
+            'O ficheiro traz o nome LAPIS_GRID e as colunas LAPIS_ITEM_.',
         ], $entries[0]->sections[0]['items']);
     }
 
@@ -344,7 +408,7 @@ class ChangelogParserTest extends TestCase
             foreach ($entry->sections as $section) {
                 foreach ($section['items'] as $item) {
                     $this->assertDoesNotMatchRegularExpression(
-                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_\w+_ENABLED|_ENABLED|#\d{2,}|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
+                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_(?!GRID|ITEM)|_ENABLED|#\d{2,}|\((?:PRs?|issues?)\)|(?:em|dados de) produção\)|DEC-RESP|DT-\d|`[a-z]+[._]\w/u',
                         $item,
                         $entry->version,
                     );
@@ -406,7 +470,7 @@ class ChangelogParserTest extends TestCase
 
         $this->assertArrayHasKey('0.334.8', $byVersion);
         $this->assertContains(
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
                 .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
             $byVersion['0.334.8']->sections[0]['items'],
         );
