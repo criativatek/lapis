@@ -266,15 +266,31 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         }
     };
 
-    async function reloadAfterStarting(withCurtain: boolean) {
+    async function reloadAfterStarting(
+        withCurtain: boolean,
+        {
+            start = 'classroom-quick-5',
+            pause = false,
+            lesson = null as typeof context | null,
+        } = {},
+    ) {
         const first = mount(Index, {
-            props: { context: null, storage_scope: 'scope-r' },
+            props: { context: lesson, storage_scope: 'scope-r' },
             attachTo: document.body,
         });
 
         await flushAll();
-        await first.find('[data-test="classroom-quick-5"]').trigger('click');
+        await first.find(`[data-test="${start}"]`).trigger('click');
         await flushAll();
+
+        if (pause) {
+            (
+                document.querySelector(
+                    '[data-test="stage-toggle"]',
+                ) as HTMLButtonElement
+            ).click();
+            await flushAll();
+        }
 
         if (withCurtain) {
             document.dispatchEvent(
@@ -291,7 +307,7 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         document.body.innerHTML = '';
 
         const second = mount(Index, {
-            props: { context: null, storage_scope: 'scope-r' },
+            props: { context: lesson, storage_scope: 'scope-r' },
             attachTo: document.body,
         });
 
@@ -327,6 +343,27 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         expect(strip).toContain('Ficou a meio');
         expect(strip).toContain('a contagem continuou');
         expect(strip).not.toContain('recarregada');
+        wrapper.unmount();
+    });
+
+    it('com o temporizador em pausa, a faixa não diz que a contagem continuou', async () => {
+        const wrapper = await reloadAfterStarting(false, { pause: true });
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
+        expect(strip).not.toContain('a contagem continuou');
+        wrapper.unmount();
+    });
+
+    it('sem contagem (o sumário), a faixa não fala em contagem', async () => {
+        const wrapper = await reloadAfterStarting(false, {
+            start: 'classroom-project-summary',
+            lesson: context,
+        });
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Nada volta ao ecrã sem o seu gesto.');
+        expect(strip).not.toContain('a contagem continuou');
         wrapper.unmount();
     });
 
