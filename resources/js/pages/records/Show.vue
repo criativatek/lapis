@@ -553,6 +553,8 @@ const editBaseline = ref('');
 
 const unsavedRecord = useUnsavedForm(form, {
     label: 'Registo',
+    // Gravar a grelha de TPC, desfazer ou eliminar um registo não leva o que se está a compor.
+    pageWritesPass: true,
     isDirty: () => (editingUlid.value ? editSnapshot() !== editBaseline.value : createFormHasContent.value),
     discard: () => cancelEdit(),
 });
@@ -656,9 +658,16 @@ function submit(): void {
             return;
         }
 
-        form.put(`/records/${editingUlid.value}`, {
+        const sentUlid = editingUlid.value;
+
+        form.put(`/records/${sentUlid}`, {
             preserveScroll: true,
             onSuccess: () => {
+                // Entretanto pode já estar outro registo aberto.
+                if (editingUlid.value !== sentUlid) {
+                    return;
+                }
+
                 editingUlid.value = null;
                 form.reset();
                 form.submission_key = newSubmissionKey();
@@ -968,23 +977,22 @@ function requestIncidentRewrite(): void {
 function sendIncidentRewrite(): void {
     isRewritingIncident.value = true;
 
-    void queueWrite((track) =>
-        router.post(
-            `/classes/${props.schoolClass.ulid}/records/aperfeicoar-descricao`,
-            { kind: form.kind, description: form.description },
-            track({
-                preserveScroll: true,
-                preserveState: true,
-                onError: (errors: Record<string, string>) => {
-                    incidentRewriteErrorMessage.value = String(
-                        errors.description ?? Object.values(errors)[0] ?? 'Não foi possível aperfeiçoar a descrição.',
-                    );
-                },
-                onFinish: () => {
-                    isRewritingIncident.value = false;
-                },
-            }),
-        ),
+    // Fora da fila de gravações: não grava nada e não pode atrasar quem grava.
+    router.post(
+        `/classes/${props.schoolClass.ulid}/records/aperfeicoar-descricao`,
+        { kind: form.kind, description: form.description },
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onError: (errors) => {
+                incidentRewriteErrorMessage.value = String(
+                    errors.description ?? Object.values(errors)[0] ?? 'Não foi possível aperfeiçoar a descrição.',
+                );
+            },
+            onFinish: () => {
+                isRewritingIncident.value = false;
+            },
+        },
     );
 }
 
