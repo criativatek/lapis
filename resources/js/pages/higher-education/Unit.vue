@@ -28,6 +28,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import {
     EXAM_STATUS_LABELS,
     formatDecimal,
@@ -228,6 +229,23 @@ function selectTab(next: Tab): void {
 
 const base = computed(() => `/superior/unidades/${props.unit.ulid}`);
 
+/*
+ * Os pedidos desta página que ficam nesta página (juntar um estudante, guardar o regime, registar
+ * um exame…) não perdem o que está escrito na grelha: os rascunhos continuam. Só esses passam sem
+ * a pergunta da guarda de alterações por guardar. A marca vale enquanto o pedido é lançado.
+ */
+let stayingOnPage = false;
+
+function stayOnPage(request: () => void): void {
+    stayingOnPage = true;
+
+    try {
+        request();
+    } finally {
+        stayingOnPage = false;
+    }
+}
+
 /* ------------------------------------------------------------------ Estudantes */
 
 const studentForm = useForm({ name: '', number: '' });
@@ -235,14 +253,16 @@ const studentForm = useForm({ name: '', number: '' });
 const importOpen = ref(false);
 
 function onStudentsImported(): void {
-    router.reload();
+    stayOnPage(() => router.reload());
 }
 
 function addStudent(): void {
-    studentForm.post(`${base.value}/estudantes`, {
-        preserveScroll: true,
-        onSuccess: () => studentForm.reset(),
-    });
+    stayOnPage(() =>
+        studentForm.post(`${base.value}/estudantes`, {
+            preserveScroll: true,
+            onSuccess: () => studentForm.reset(),
+        }),
+    );
 }
 
 /* ---------------------------------------------------------------------- Regime */
@@ -355,28 +375,30 @@ function addCriterion(): void {
 }
 
 function saveRegime(): void {
-    regimeForm
-        .transform((data) => ({
-            ...data,
-            revision: props.regime?.revision ?? null,
-            global_minimum: toWire(data.global_minimum),
-            improvement_max: toWire(data.improvement_max),
-            exam_minimum: toWire(data.exam_minimum),
-            exam_max_score: toWire(data.exam_max_score),
-            portfolio_cap: toWire(data.portfolio_cap),
-            criteria: data.criteria
-                .map((text) => text.trim())
-                .filter((text) => text !== ''),
-            components: data.components.map((component) => ({
-                ...component,
-                ulid: component.ulid ?? undefined,
-                weight: toWire(component.weight),
-                minimum_value: toWire(component.minimum_value),
-                minimum_base: toWire(component.minimum_base),
-                max_score: toWire(component.max_score),
-            })),
-        }))
-        .put(`${base.value}/regime`, { preserveScroll: true });
+    stayOnPage(() => {
+        regimeForm
+            .transform((data) => ({
+                ...data,
+                revision: props.regime?.revision ?? null,
+                global_minimum: toWire(data.global_minimum),
+                improvement_max: toWire(data.improvement_max),
+                exam_minimum: toWire(data.exam_minimum),
+                exam_max_score: toWire(data.exam_max_score),
+                portfolio_cap: toWire(data.portfolio_cap),
+                criteria: data.criteria
+                    .map((text) => text.trim())
+                    .filter((text) => text !== ''),
+                components: data.components.map((component) => ({
+                    ...component,
+                    ulid: component.ulid ?? undefined,
+                    weight: toWire(component.weight),
+                    minimum_value: toWire(component.minimum_value),
+                    minimum_base: toWire(component.minimum_base),
+                    max_score: toWire(component.max_score),
+                })),
+            }))
+            .put(`${base.value}/regime`, { preserveScroll: true });
+    });
 }
 
 type TemplateKey = 'two_exams' | 'two_exams_minimums_improvement';
@@ -389,10 +411,12 @@ const TEMPLATE_LABELS: Record<TemplateKey, string> = {
 
 function applyTemplate(template: TemplateKey = 'two_exams'): void {
     if (props.regime === null) {
-        router.post(
-            `${base.value}/regime/modelo`,
-            { template },
-            { preserveScroll: true },
+        stayOnPage(() =>
+            router.post(
+                `${base.value}/regime/modelo`,
+                { template },
+                { preserveScroll: true },
+            ),
         );
 
         return;
@@ -404,10 +428,13 @@ function applyTemplate(template: TemplateKey = 'two_exams'): void {
             `Esta unidade já tem um regime de avaliação. Substituí-lo pelo modelo «${TEMPLATE_LABELS[template]}»?`,
         )
     ) {
-        router.post(
-            `${base.value}/regime/modelo`,
-            { template, replace: true, revision: props.regime.revision },
-            { preserveScroll: true },
+        const revision = props.regime.revision;
+        stayOnPage(() =>
+            router.post(
+                `${base.value}/regime/modelo`,
+                { template, replace: true, revision },
+                { preserveScroll: true },
+            ),
         );
     }
 }
@@ -833,7 +860,8 @@ function historyLine(entry: HistoryEntry): string {
     return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}`;
 }
 
-function saveGrades(): void {
+/* `done` diz à guarda se ficou tudo gravado: só então deixa sair da página. */
+function saveGrades(done?: (saved: boolean) => void): void {
     gradesProblem.value = null;
     gradesSaved.value = null;
 
@@ -934,6 +962,7 @@ function saveGrades(): void {
     if (Object.keys(localErrors).length > 0) {
         gradesProblem.value = `Nada foi gravado: ${Object.keys(localErrors).length === 1 ? 'há um valor a corrigir' : `há ${Object.keys(localErrors).length} valores a corrigir`}. O cursor foi levado ao primeiro.`;
         focusFirstProblem();
+        done?.(false);
 
         return;
     }
@@ -948,57 +977,102 @@ function saveGrades(): void {
             focusFirstProblem();
         }
 
+        done?.(false);
+
         return;
     }
 
     const operation = newOperationId();
+    let saved = false;
 
-    gradesForm
-        .transform(() => ({ scores, improvements, operation }))
-        .put(`${base.value}/classificacoes`, {
-            preserveScroll: true,
-            // O que foi gravado passa a mostrar o valor do servidor; o resto fica como estava.
-            onSuccess: () => {
-                for (const key of sentKeys) {
-                    const [enrollment, component] = key.split('|');
-                    cells[key] = storedCell(enrollment, component);
-                }
+    stayOnPage(() =>
+        gradesForm
+            .transform(() => ({ scores, improvements, operation }))
+            .put(`${base.value}/classificacoes`, {
+                preserveScroll: true,
+                // O que foi gravado passa a mostrar o valor do servidor; o resto fica como estava.
+                onSuccess: () => {
+                    saved = true;
 
-                for (const enrollment of sentImprovements) {
-                    improvementDrafts[enrollment] =
-                        storedImprovement(enrollment);
-                }
-
-                const saved = sentKeys.length + sentImprovements.length;
-                gradesSaved.value = `Guardado: ${saved} ${saved === 1 ? 'alteração' : 'alterações'}.`;
-            },
-            // Num erro ou conflito nada foi gravado, e o que a docente escreveu continua na grelha.
-            onError: (errors: Record<string, string>) => {
-                for (const [field, message] of Object.entries(errors)) {
-                    const score = field.match(
-                        /^conflicts\.scores\.([^.]+)\.([^.]+)$/,
-                    );
-                    const improvement = field.match(
-                        /^conflicts\.improvements\.([^.]+)$/,
-                    );
-
-                    if (score) {
-                        conflicts[cellKey(score[1], score[2])] = { message };
-                    } else if (improvement) {
-                        conflicts[improvementConflictKey(improvement[1])] = {
-                            message,
-                        };
+                    for (const key of sentKeys) {
+                        const [enrollment, component] = key.split('|');
+                        cells[key] = storedCell(enrollment, component);
                     }
-                }
 
-                gradesProblem.value =
-                    conflictCount.value > 0
-                        ? 'Nada foi gravado: há valores alterados noutra janela. Decida cada conflito assinalado; as suas outras alterações continuam na grelha.'
-                        : 'Nada foi gravado. Corrija os valores assinalados.';
-                focusFirstProblem();
-            },
-        });
+                    for (const enrollment of sentImprovements) {
+                        improvementDrafts[enrollment] =
+                            storedImprovement(enrollment);
+                    }
+
+                    const total = sentKeys.length + sentImprovements.length;
+                    gradesSaved.value = `Guardado: ${total} ${total === 1 ? 'alteração' : 'alterações'}.`;
+                },
+                // Num erro ou conflito nada foi gravado, e o que a docente escreveu continua na grelha.
+                onError: (errors: Record<string, string>) => {
+                    for (const [field, message] of Object.entries(errors)) {
+                        const score = field.match(
+                            /^conflicts\.scores\.([^.]+)\.([^.]+)$/,
+                        );
+                        const improvement = field.match(
+                            /^conflicts\.improvements\.([^.]+)$/,
+                        );
+
+                        if (score) {
+                            conflicts[cellKey(score[1], score[2])] = {
+                                message,
+                            };
+                        } else if (improvement) {
+                            conflicts[improvementConflictKey(improvement[1])] =
+                                {
+                                    message,
+                                };
+                        }
+                    }
+
+                    gradesProblem.value =
+                        conflictCount.value > 0
+                            ? 'Nada foi gravado: há valores alterados noutra janela. Decida cada conflito assinalado; as suas outras alterações continuam na grelha.'
+                            : 'Nada foi gravado. Corrija os valores assinalados.';
+                    focusFirstProblem();
+                },
+                // Um conflito por decidir fica de fora do envio: ainda há trabalho por gravar.
+                onFinish: () => done?.(saved && pendingChanges.value === 0),
+            }),
+    );
 }
+
+/*
+ * Sair da página com notas, justificações ou o regime por guardar pergunta primeiro (menu,
+ * ligações, «voltar» do browser). Fechar ou recarregar o separador é do `beforeunload`, acima.
+ */
+useUnsavedSource({
+    label: 'Classificações',
+    isDirty: () => pendingChanges.value > 0,
+    isSubmitting: () => stayingOnPage,
+    save: () => new Promise<boolean>((resolve) => saveGrades(resolve)),
+    discard: () => {
+        for (const key of Object.keys(conflicts)) {
+            delete conflicts[key];
+        }
+
+        for (const key of Object.keys(cells)) {
+            delete cells[key];
+        }
+
+        for (const key of Object.keys(improvementDrafts)) {
+            delete improvementDrafts[key];
+        }
+
+        ensureDrafts();
+    },
+});
+
+useUnsavedSource({
+    label: 'Regime de avaliação',
+    isDirty: () => props.canEdit && regimeForm.isDirty === true,
+    isSubmitting: () => stayingOnPage,
+    discard: () => regimeForm.reset(),
+});
 
 /* ------------------------------------------------------------ Grelha compacta */
 
@@ -1326,27 +1400,47 @@ function saveExam(): void {
         onSuccess: () => (examOpen.value = false),
     };
 
-    if (examEditing.value) {
-        examForm
-            .transform((data) => ({
-                taken_on: data.taken_on || null,
-                score: data.status === 'absent' ? null : toWire(data.score),
-                status: data.status,
-                revision:
-                    props.revisions.exams[examEditing.value?.ulid ?? ''] ??
-                    null,
-            }))
-            .put(`/superior/exames/${examEditing.value.ulid}`, options);
-    } else {
-        examForm
-            .transform((data) => ({
-                ...data,
-                taken_on: data.taken_on || null,
-                score: data.status === 'absent' ? null : toWire(data.score),
-            }))
-            .post(`${base.value}/exames`, options);
-    }
+    stayOnPage(() => {
+        if (examEditing.value) {
+            examForm
+                .transform((data) => ({
+                    taken_on: data.taken_on || null,
+                    score: data.status === 'absent' ? null : toWire(data.score),
+                    status: data.status,
+                    revision:
+                        props.revisions.exams[examEditing.value?.ulid ?? ''] ??
+                        null,
+                }))
+                .put(`/superior/exames/${examEditing.value.ulid}`, options);
+        } else {
+            examForm
+                .transform((data) => ({
+                    ...data,
+                    taken_on: data.taken_on || null,
+                    score: data.status === 'absent' ? null : toWire(data.score),
+                }))
+                .post(`${base.value}/exames`, options);
+        }
+    });
 }
+
+/*
+ * Dois avisos no diálogo, sem impedir nada: o que o regime em vigor não vai usar e o que já está
+ * registado. Uma tentativa corrige-se, não se apaga — um duplicado ficaria para sempre.
+ */
+const examAlreadyApproved = computed(
+    () =>
+        resultsByEnrollment.value.get(examForm.enrollment)?.periodic_state ===
+        'approved',
+);
+
+const examSameSeason = computed(() =>
+    examEditing.value
+        ? []
+        : (props.exams[examForm.enrollment] ?? []).filter(
+              (attempt) => attempt.season === examForm.season,
+          ),
+);
 
 /* ------------------------------------------------------------------ Resultados */
 
@@ -1471,24 +1565,27 @@ function confirmConclude(): void {
     }
 
     concludeProcessing.value = true;
-    router.post(
-        `${base.value}/melhorias/concluir`,
-        {
-            operation: newOperationId(),
-            pending: props.improvementClosing.pending,
-            fingerprint: props.improvementClosing.fingerprint,
-        },
-        {
-            preserveScroll: true,
-            onSuccess: () => (concludeOpen.value = false),
-            onError: (errors: Record<string, string>) => {
-                concludeError.value =
-                    errors.conclude ??
-                    Object.values(errors)[0] ??
-                    'Não foi possível concluir.';
+    const closing = props.improvementClosing;
+    stayOnPage(() =>
+        router.post(
+            `${base.value}/melhorias/concluir`,
+            {
+                operation: newOperationId(),
+                pending: closing.pending,
+                fingerprint: closing.fingerprint,
             },
-            onFinish: () => (concludeProcessing.value = false),
-        },
+            {
+                preserveScroll: true,
+                onSuccess: () => (concludeOpen.value = false),
+                onError: (errors: Record<string, string>) => {
+                    concludeError.value =
+                        errors.conclude ??
+                        Object.values(errors)[0] ??
+                        'Não foi possível concluir.';
+                },
+                onFinish: () => (concludeProcessing.value = false),
+            },
+        ),
     );
 }
 
@@ -1514,10 +1611,12 @@ function openDecision(result: StudentResult): void {
 }
 
 function saveDecision(): void {
-    decisionForm.post(`${base.value}/exames/decisao`, {
-        preserveScroll: true,
-        onSuccess: () => (decisionOpen.value = false),
-    });
+    stayOnPage(() =>
+        decisionForm.post(`${base.value}/exames/decisao`, {
+            preserveScroll: true,
+            onSuccess: () => (decisionOpen.value = false),
+        }),
+    );
 }
 
 const decisionErrors = computed(
@@ -1535,7 +1634,9 @@ const PAUTA_NOTICE =
 const pautaSheetHeader = computed(
     () =>
         `${props.unit.name} (${props.unit.code}) · ${props.unit.label} · ${props.unit.year_label}` +
-        (props.unit.institution_name ? ` · ${props.unit.institution_name}` : ''),
+        (props.unit.institution_name
+            ? ` · ${props.unit.institution_name}`
+            : ''),
 );
 const printedAt = ref(new Date());
 const pautaSheetStamp = computed(
@@ -2119,7 +2220,7 @@ function printPage(): void {
                 <form
                     class="space-y-2"
                     data-test="grades-form"
-                    @submit.prevent="saveGrades"
+                    @submit.prevent="saveGrades()"
                 >
                     <div class="flex flex-wrap items-end justify-between gap-2">
                         <div class="flex items-end gap-2">
@@ -3157,7 +3258,9 @@ function printPage(): void {
                 <p class="text-sm">
                     {{ unit.code }} · {{ unit.label }} · {{ unit.year_label
                     }}{{
-                        unit.institution_name ? ' · ' + unit.institution_name : ''
+                        unit.institution_name
+                            ? ' · ' + unit.institution_name
+                            : ''
                     }}
                 </p>
             </div>
@@ -3228,7 +3331,12 @@ function printPage(): void {
                 </section>
 
                 <div class="flex justify-end gap-2 print:hidden">
-                    <a :href="`${base}/exportar`" class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted" data-test="export-excel" download>
+                    <a
+                        :href="`${base}/exportar`"
+                        class="inline-flex min-h-11 items-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted"
+                        data-test="export-excel"
+                        download
+                    >
                         <FileSpreadsheet class="size-4" /> Exportar Excel
                     </a>
                     <Button
@@ -3720,6 +3828,32 @@ function printPage(): void {
                             </NativeSelect>
                             <InputError :message="examForm.errors.season" />
                         </div>
+                        <p
+                            v-if="examSameSeason.length > 0"
+                            class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                            role="status"
+                            data-test="exam-same-season"
+                        >
+                            Já há uma tentativa nesta época ({{
+                                examSameSeason
+                                    .map((attempt) =>
+                                        attempt.status === 'absent'
+                                            ? 'faltou'
+                                            : formatDecimal(attempt.score),
+                                    )
+                                    .join('; ')
+                            }}). Para mudar essa nota, use «corrigir»: guardar
+                            aqui cria outra tentativa, que não se apaga.
+                        </p>
+                        <p
+                            v-if="!examEditing && examAlreadyApproved"
+                            class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                            role="status"
+                            data-test="exam-already-approved"
+                        >
+                            Já tem aprovação na avaliação contínua: a tentativa
+                            fica registada, mas não altera o resultado.
+                        </p>
                         <div class="grid gap-2">
                             <Label for="exam-date">Data (opcional)</Label>
                             <Input
