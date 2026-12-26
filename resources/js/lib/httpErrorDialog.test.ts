@@ -5,13 +5,17 @@ import { projectionForTests, resetProjectionForTests, useProjectionNotice } from
 
 type Listener = (event: CustomEvent) => void;
 
-const listeners = vi.hoisted(() => ({ httpException: undefined as Listener | undefined }));
+const listeners = vi.hoisted(() => ({
+    httpException: undefined as Listener | undefined,
+    networkError: undefined as Listener | undefined,
+    location: undefined as Listener | undefined,
+}));
 
 vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
-        on: (name: 'httpException', listener: Listener) => {
+        on: (name: 'httpException' | 'networkError' | 'location', listener: Listener) => {
             listeners[name] = listener;
         },
     },
@@ -99,5 +103,56 @@ describe('httpErrorDialog', () => {
         expect(dialog()!.textContent).toContain('Acesso não permitido');
         resetProjectionForTests();
         vi.useRealTimers();
+    });
+});
+
+describe('httpErrorDialog — o que está escrito não se perde', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        HTMLDialogElement.prototype.showModal = vi.fn();
+        initializeHttpErrorDialog();
+    });
+
+    const event = (name: 'networkError' | 'location', detail: Record<string, unknown>) => {
+        const fired = new CustomEvent(name, { cancelable: true, detail });
+        listeners[name]!(fired);
+
+        return fired;
+    };
+
+    it('sessão terminada a gravar: diz que nada foi guardado e abre a entrada num separador novo', () => {
+        fail(401, errorPage(401));
+
+        expect(dialog()!.textContent).toContain('Nada foi guardado.');
+        expect(dialog()!.querySelector('a')!.getAttribute('target')).toBe('_blank');
+    });
+
+    it('sem ligação: avisa em português e a página fica', () => {
+        const fired = event('networkError', { error: new Error('offline') });
+
+        expect(fired.defaultPrevented).toBe(true);
+        expect(dialog()!.textContent).toContain('Sem ligação');
+    });
+
+    it('um 502 do servidor da frente não mostra a página em inglês', () => {
+        expect(fail(502, '<html>Bad Gateway</html>').defaultPrevented).toBe(true);
+        expect(dialog()!.textContent).toContain('indisponível');
+    });
+
+    it('versão nova com trabalho por guardar: não recarrega sozinha', () => {
+        const dirty = (unload: Event) => unload.preventDefault();
+        window.addEventListener('beforeunload', dirty);
+
+        const fired = event('location', { versionChange: true });
+
+        expect(fired.defaultPrevented).toBe(true);
+        expect(buttons()).toEqual(['Fechar', 'Atualizar a página']);
+        window.removeEventListener('beforeunload', dirty);
+    });
+
+    it('versão nova sem nada por guardar, ou outra mudança de endereço, segue como sempre', () => {
+        expect(event('location', { versionChange: true }).defaultPrevented).toBe(false);
+        expect(event('location', { versionChange: false }).defaultPrevented).toBe(false);
+        expect(dialog()).toBeNull();
     });
 });

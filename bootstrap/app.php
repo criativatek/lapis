@@ -20,6 +20,7 @@ use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
 use App\Http\Middleware\RequirePersonalCollaboration;
 use App\Http\Middleware\ResolveOrganization;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -111,6 +112,18 @@ return Application::configure(basePath: dirname(__DIR__))
          * than replacing them.
          */
         $exceptions->dontFlash('ai_credential');
+
+        // Uma GRAVAÇÃO do Inertia com a sessão terminada não se redireciona para a entrada: o
+        // ecrã de login substituía a página e levava o que o professor tinha escrito. Com 401,
+        // o cliente mantém a página e pede para entrar (lib/httpErrorDialog.ts). Navegar (GET)
+        // e terminar sessão continuam a ir para a entrada.
+        $exceptions->render(function (AuthenticationException $exception, Request $request) {
+            if (! $request->hasHeader('X-Inertia') || $request->isMethodSafe() || $request->is('logout')) {
+                return null;
+            }
+
+            return response()->view('errors.401', [], 401);
+        });
 
         // A request whose body outgrew post_max_size never reaches Laravel's own
         // validation — ValidatePostSize throws this from the GLOBAL middleware
