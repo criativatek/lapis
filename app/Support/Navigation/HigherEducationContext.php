@@ -187,6 +187,12 @@ class HigherEducationContext
             return ['active' => true, 'year' => $year];
         }
 
+        // Os ecrãs de entrada («em que nível leciona», «por onde começar») não são de nenhum
+        // nível: vê-los não conta como ter estado na escola.
+        if ($request->routeIs('first-access.*', 'teaching-levels.*')) {
+            return ['active' => false, 'year' => null];
+        }
+
         if ($this->isCommonPage($request)) {
             // Uma página comum não muda o contexto lembrado: só o lê.
             if ($this->originOf($request) === self::HIGHER) {
