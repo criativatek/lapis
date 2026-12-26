@@ -6,7 +6,7 @@ import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import { hasLaterEdits } from './keepLaterEdits';
-import { installWriteOrdering, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
+import { installWriteOrdering, isDispatching, pendingWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
 import { useTeacherWork } from './useTeacherWork';
 import { resetUnsavedFormsForTests, useUnsavedForm } from './useUnsavedForms';
 
@@ -158,6 +158,16 @@ describe('useTeacherWork', () => {
         expect(dialog()).not.toBeNull();
     });
 
+    it('uma gravação aceite fica dada como guardada', async () => {
+        const page = mountWith(TextPage);
+        page.draft = 'texto';
+        const result = page.save() as Promise<boolean>;
+        respond(0);
+
+        await expect(result).resolves.toBe(true);
+        expect(wrapper!.text()).toContain('saved');
+    });
+
     it('uma gravação recusada não é dada como guardada', async () => {
         const page = mountWith(TextPage);
         page.draft = 'texto';
@@ -269,6 +279,19 @@ describe('a ordem das escritas', () => {
         expect(sent.map(([href]) => href)).toEqual(['/sumario', '/aluno-1', '/aluno-2']);
     });
 
+    it('uma escrita adiada que acaba travada liberta quem a pediu', async () => {
+        const { router, answer } = orderedRouter();
+        const finished = vi.fn();
+        void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
+        router.visit('/aluno', { method: 'patch', onFinish: finished });
+        fake().router.on('before', (event) => event.preventDefault());
+
+        answer(0);
+        await flushPromises();
+
+        expect(finished).toHaveBeenCalledOnce();
+    });
+
     it('uma navegação não espera na fila', () => {
         const { router, sent } = orderedRouter();
         void queueWrite((track) => router.visit('/sumario', track({ method: 'put' })));
@@ -285,9 +308,13 @@ describe('a ordem das escritas', () => {
         router.visit('/logout', { method: 'post' });
         expect(sent).toHaveLength(1);
 
+        // Fora da fila: quando parte, a guarda tem de o poder interrogar.
+        const dispatching: boolean[] = [];
+        fake().router.on('before', () => void dispatching.push(isDispatching()));
         answer(0);
         await flushPromises();
         expect(sent.map(([href]) => href)).toEqual(['/sumario', '/logout']);
+        expect(dispatching).toEqual([false]);
     });
 
     it('uma escrita pendurada deixa de reter quem quer sair, sem soltar a seguinte', async () => {
@@ -306,12 +333,29 @@ describe('a ordem das escritas', () => {
 
         answer(0);
         expect(sent.map(([href]) => href)).toEqual(['/pendurada', '/seguinte']);
-        expect(pendingWrites()).not.toBeNull();
+        // Volta a reter quem quer sair, até a seguinte acabar.
+        let done = false;
+        void pendingWrites()!.then(() => (done = true));
+        await vi.advanceTimersByTimeAsync(0);
+        expect(done).toBe(false);
         vi.useRealTimers();
     });
 });
 
 describe('useUnsavedForm', () => {
+    it('repor o formulário deixa de o dar por alterado depois do envio', async () => {
+        const page = mountWith(FormPage);
+        page.form.note = 'texto';
+        page.submit();
+        page.form.note = 'texto e mais';
+        await page.form.succeed();
+        expect(hasLaterEdits(page.form)).toBe(true);
+
+        page.form.reset();
+
+        expect(hasLaterEdits(page.form)).toBe(false);
+    });
+
     it('sair durante o envio espera pelo fim do pedido', async () => {
         const page = mountWith(FormPage);
         page.form.note = 'texto';
