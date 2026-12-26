@@ -21,6 +21,7 @@ export default defineConfig({
         setupFiles: ['./vitest.setup.ts'],
         globals: false,
         // Composer packages may ship their own JavaScript tests.
-        exclude: [...configDefaults.exclude, 'vendor/**'],
+        // tests/e2e belongs to Playwright (npm run test:e2e).
+        exclude: [...configDefaults.exclude, 'vendor/**', 'tests/e2e/**'],
     },
 });
