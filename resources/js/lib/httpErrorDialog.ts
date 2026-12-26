@@ -138,7 +138,7 @@ const UNAVAILABLE: HttpError = {
 const NEW_VERSION: HttpError = {
     status: 409,
     title: 'Há uma versão nova do Lapispro',
-    message: 'A página não foi atualizada sozinha, porque há trabalho por guardar. Copie o que ainda não estiver gravado antes de atualizar e, depois, confirme que está tudo.',
+    message: 'A página não foi atualizada sozinha, porque há texto no ecrã. O que acabou de guardar pode já ter ficado gravado: não guarde outra vez. Copie o que escreveu, atualize a página e confirme o que está gravado.',
     links: [],
 };
 
