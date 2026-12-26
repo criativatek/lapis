@@ -662,6 +662,7 @@ class AnonymiseClosedAccount
             'anonymized_at' => now(),
             'teaching_levels' => null,
             'teaching_levels_prompt' => false,
+            'last_teaching_context' => null,
         ])->save();
     }
 
