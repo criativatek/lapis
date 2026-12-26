@@ -14,7 +14,11 @@ const listeners = vi.hoisted(() => ({
     location: undefined as Listener | undefined,
 }));
 
-vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn(), warning: vi.fn() } }));
+
+const stall = vi.hoisted(() => ({ listener: undefined as (() => void) | undefined }));
+
+vi.mock('@/composables/teacherWrites', () => ({ onStalledWrite: (listener: () => void) => (stall.listener = listener) }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
@@ -140,6 +144,19 @@ describe('httpErrorDialog — o que está escrito não se perde', () => {
     it('um erro de JavaScript a tratar a resposta não é dado como falta de rede', () => {
         expect(event('networkError', { error: new TypeError('x is undefined') }).defaultPrevented).toBe(false);
         expect(dialog()).toBeNull();
+    });
+
+    it('uma gravação demorada avisa sem abrir outra janela modal', () => {
+        stall.listener!();
+
+        expect(toast.warning).toHaveBeenCalledOnce();
+        expect(dialog()).toBeNull();
+    });
+
+    it('o diálogo continua clicável com outra janela aberta por baixo', () => {
+        fail(403, errorPage(403));
+
+        expect(dialog()!.classList.contains('pointer-events-auto')).toBe(true);
     });
 
     it('um 502 do servidor da frente não mostra a página em inglês', () => {

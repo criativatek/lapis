@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/vue3';
+import { toast } from 'vue-sonner';
 import { onStalledWrite } from '@/composables/teacherWrites';
 import { deferWhileProjecting, reportProjectionNotice } from '@/lib/projection';
 import { hasUnsavedWork } from '@/lib/unsavedWork';
@@ -60,7 +61,7 @@ export function showHttpError(error: HttpError): void {
 
     const dialog = element(
         'dialog',
-        'm-auto w-[calc(100vw-2rem)] max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/50',
+        'pointer-events-auto m-auto w-[calc(100vw-2rem)] max-w-md rounded-xl border border-border bg-card p-6 text-card-foreground shadow-lg backdrop:bg-black/50',
     );
     dialog.id = DIALOG_ID;
     dialog.setAttribute('aria-labelledby', `${DIALOG_ID}-title`);
@@ -141,12 +142,21 @@ const UNAVAILABLE: HttpError = {
     links: [],
 };
 
-const STALLED: HttpError = {
-    status: 408,
-    title: 'A gravação está a demorar',
-    message: `O servidor ainda não respondeu. O que escreveu continua nesta página e as gravações seguintes esperam por esta. Pode aguardar; se sair agora, será perguntado. ${MAYBE_SAVED}`,
-    links: [],
-};
+/**
+ * Uma gravação que não responde diz-se num aviso que NÃO bloqueia: a pergunta «Tens alterações
+ * por guardar» pode estar aberta por baixo, e duas janelas modais prendiam-se uma à outra.
+ */
+function announceStalled(): void {
+    const show = () =>
+        toast.warning('A gravação está a demorar', {
+            description: `O servidor ainda não respondeu. O que escreveu continua nesta página; se sair agora, será perguntado. ${MAYBE_SAVED}`,
+            duration: 60_000,
+        });
+
+    if (!deferWhileProjecting(show, 'error')) {
+        show();
+    }
+}
 
 const NEW_VERSION: HttpError = {
     status: 409,
@@ -188,7 +198,7 @@ export function initializeHttpErrorDialog(): void {
         present(error);
     });
 
-    onStalledWrite(() => present(STALLED));
+    onStalledWrite(announceStalled);
 
     router.on('networkError', (event) => {
         // O Inertia também passa aqui um erro de JavaScript ao tratar a resposta: esse não é
