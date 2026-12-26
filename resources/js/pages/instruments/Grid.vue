@@ -2110,6 +2110,7 @@ const heldBack = ref<string | null>(null);
 function holdForConflict(exit: Exit): void {
     completeDialogOpen.value = false;
     workflowBusy.value = false;
+    savingBeforeSend.value = false;
     heldBack.value = exit.words.title;
     blockedExit.value = exit;
 }
@@ -2148,6 +2149,7 @@ function askBeforeLeaving(exit: Exit): void {
     askedExit = exit;
     completeDialogOpen.value = false;
     workflowBusy.value = false;
+    savingBeforeSend.value = false;
     guardLabel = exit.words === STAYED_WORDS ? 'Grelha de correção' : `Grelha de correção (${exit.words.title.charAt(0).toLowerCase()}${exit.words.title.slice(1)})`;
 
     try {
@@ -3064,7 +3066,10 @@ function afterSaving(path: string, send: () => void): void {
     // retida (holdForConflict, askBeforeLeaving), volta a ficar livre.
     workflowBusy.value = true;
 
-    const proceed = (): void => passingTheGuard(send);
+    const proceed = (): void => {
+        savingBeforeSend.value = false;
+        passingTheGuard(send);
+    };
 
     if (!hasUnsavedWork()) {
         proceed();
@@ -3072,6 +3077,7 @@ function afterSaving(path: string, send: () => void): void {
         return;
     }
 
+    savingBeforeSend.value = true;
     saveThenLeave({ words: exitWords(path), proceed });
 }
 const cancelForm = useForm<{ reason: string }>({ reason: '' });
@@ -3101,6 +3107,8 @@ function submitCancel(): void {
 const completeDialogOpen = ref(false);
 const reopenDialogOpen = ref(false);
 const workflowBusy = ref(false);
+/** As notas por gravar vão à frente do pedido confirmado: o diálogo diz-o. */
+const savingBeforeSend = ref(false);
 
 /**
  * Why «Concluir correção» is refused, in a sentence.
@@ -4230,6 +4238,7 @@ function revertCancellation(): void {
                     bónus se aplica: as de quem faltou a tudo ou não está abrangido por este elemento ficam vazias.
                     As restantes pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
                 </p>
+                <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                 <DialogFooter>
                     <Button type="button" variant="outline" :disabled="workflowBusy" @click="backToCorrection">
                         Voltar à correção
@@ -4247,6 +4256,7 @@ function revertCancellation(): void {
                         voltar a alterá-la, será necessário reabrir a correção.
                     </DialogDescription>
                 </DialogHeader>
+                <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                 <DialogFooter>
                     <Button type="button" variant="outline" :disabled="workflowBusy" @click="completeDialogOpen = false">
                         Cancelar
@@ -4328,6 +4338,7 @@ function revertCancellation(): void {
                             <InputError :message="cancelForm.errors.reason" />
                         </div>
                     </div>
+                    <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                     <DialogFooter>
                         <Button type="submit" variant="destructive" :disabled="cancelForm.processing || workflowBusy">Anular elemento de avaliação</Button>
                     </DialogFooter>
