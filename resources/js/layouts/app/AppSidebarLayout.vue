@@ -31,14 +31,14 @@ const { lapis, hidden } = useLapisHelp();
 <template>
     <AppShell variant="sidebar">
         <AppSidebar />
-        <AppContent variant="sidebar" class="overflow-x-hidden" :class="{ 'md:pr-11': lapis && !hidden }">
+        <AppContent variant="sidebar" class="overflow-x-hidden">
             <AppBanners />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <ClassAccessNotice />
-            <div class="flex flex-1 flex-col">
+            <div class="flex flex-1 flex-col" :class="{ 'md:pr-11': lapis && !hidden }">
                 <slot />
             </div>
-            <AppFooter />
+            <AppFooter :class="{ 'md:pr-11': lapis && !hidden }" />
             <!-- Reserva para o que flutua por cima do fim da página, em TODAS
                  as larguras. Abaixo de `md`: a navegação inferior (56px + área
                  segura) e, por cima dela, o botão «Reportar problema»
