@@ -10,8 +10,14 @@ Cada funcionalidade entra do fundo ao topo, uma fatia de cada vez:
 ```
 migration → model (+ enum) → policy → service → controller → routes →
 Vue (Index/Show/Edit) → testes → composer ci:check → verificação no browser →
-versão + changelog → memória → commit
+avaliação de usabilidade (nível N0–N2) → memória → commit
+(versão + changelog: na integração na main, pela coordenação)
 ```
+
+**Usabilidade** é critério de aceitação ([`PRINCIPIOS-DO-LAPISPRO.md`](PRINCIPIOS-DO-LAPISPRO.md)
+§4–§5). Cada PR indica o nível N0–N2 e, se for N1/N2, leva parecer de
+usabilidade do revisor; o percurso no browser com conta nova corre em cada
+lote de integração. Procedimento em [`usabilidade.md`](usabilidade.md).
 
 Exemplo real (Intervenções, §14): `create_interventions_tables` →
 `Intervention`/`InterventionReview` + `InterventionStatus`/`InterventionEffectiveness`
@@ -20,8 +26,10 @@ Exemplo real (Intervenções, §14): `create_interventions_tables` →
 (6 testes) → `ci:check` → browser (criar → Nova → Em curso) → `0.14.0` + CHANGELOG
 → commit. Uma fatia = um commit coeso, sempre com a suite verde.
 
-Regra de ouro: **um slice fecha só com `composer ci:check` verde** e com a versão
-(`config/app.php`) + `CHANGELOG.md` incrementados.
+Regra de ouro: **um slice fecha só com `composer ci:check` verde**. A versão
+(`config/app.php`) + `CHANGELOG.md` sobem na integração na main, pela
+coordenação; as PR de frente abrem sem versão (`PRINCIPIOS-DO-LAPISPRO.md` §13).
+O exemplo acima é anterior a esta regra.
 
 ### Porque é que o `ci:check` não corre o Prettier
 
@@ -165,7 +173,7 @@ Antes de fechar algo com CHECK/colunas geradas: confia na CI (MySQL) ou corre um
 
 ## Versão, changelog, memória
 
-- Incrementa `config/app.php` `version` (semver pré-1.0) **e** `CHANGELOG.md` a cada commit.
+- Na integração na main, a coordenação incrementa `config/app.php` `version` (semver pré-1.0) **e** `CHANGELOG.md`. As PR de frente abrem sem versão (`PRINCIPIOS-DO-LAPISPRO.md` §13).
 - Guarda decisões técnicas, armadilhas e feedback do utilizador em memória (não código efémero).
 
 ## Duas sessões, uma working tree — não

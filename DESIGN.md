@@ -40,7 +40,7 @@
   meta. Sentence case; maiúsculas só em códigos («7.º B»).
 - **Voz humana (dose pequena):** **Newsreader** — APENAS na saudação do dia
   («Boa tarde, Ana.»), nas horas do «Arrumado» (itálico: *Guardado às 18:42*)
-  e na frase de fecho (*Tudo guardado — podes fechar.*). Nunca em botões,
+  e na frase de fecho (*Tudo guardado — já pode fechar.*). Nunca em botões,
   tabelas, títulos de secção ou navegação.
 - **Dados/tabelas:** Instrument Sans com `font-variant-numeric: tabular-nums
   lining-nums`; decimais alinhados; números à direita. (Sem terceira fonte.)
@@ -89,7 +89,7 @@
 - **Abordagem:** híbrida — grelha disciplinada nas listas e formulários;
   **entrada do dia editorial** (a home é «quanto falta», em prosa, antes de
   qualquer número: cabeçalho com três cartões → Pendências consultáveis →
-  Arrumado hoje → «podes fechar»).
+  Arrumado hoje → «já pode fechar»).
 - **Painel do Professor — blocos:** cabeçalho e régua «Hoje» fixos; por baixo,
   quatro blocos (Esta semana, Arrumado hoje, Progresso do período, As minhas
   turmas) numa **grelha por linhas** (container query a 56 rem, uma coluna
@@ -119,8 +119,8 @@
      (~280ms, assentamento físico curto) e escreve a hora em serifa itálica.
   2. **Tinta a fixar** — confirmar proposta: lápis→tinta em ~200ms
      (peso 400→500), sem modal, sem confete.
-  3. **Podes fechar** — autosave silencioso; no fim, a linha esmeralda
-     «Tudo guardado — podes fechar.» Dar autorização de ir embora é o momento
+  3. **Já pode fechar** — autosave silencioso; no fim, a linha esmeralda
+     «Tudo guardado — já pode fechar.» Dar autorização de ir embora é o momento
      mais fiel à marca.
 - **Easing único:** `cubic-bezier(.22, 1, .36, 1)` (`--ease-relief`);
   duração micro 50-100ms · curta 150-250ms · média 250-400ms.

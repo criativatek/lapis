@@ -6,6 +6,18 @@ Modular web app for Portuguese basic/secondary schoolteachers: assessment profil
 
 > The application handles data about students, most of them minors. Data protection, organization isolation and traceability are structural requirements, not a final polish pass.
 
+## Princípios do projeto — referência obrigatória
+
+> **O documento [`docs/PRINCIPIOS-DO-LAPISPRO.md`](docs/PRINCIPIOS-DO-LAPISPRO.md) constitui a referência normativa comum e obrigatória do projeto. Todas as sessões, agentes e subagentes devem consultá-lo e respeitá-lo antes de iniciar qualquer intervenção. A simplicidade de utilização constitui um critério formal de aceitação de cada funcionalidade. Qualquer incompatibilidade entre instruções do projeto deve ser identificada e comunicada antes de uma intervenção que dependa da sua resolução.**
+
+@docs/PRINCIPIOS-DO-LAPISPRO.md
+
+Específico do Claude Code:
+- O `@` acima carrega o documento em cada sessão.
+- Um subagente com definição em `.claude/agents/` tem a remissão na própria definição.
+- Um subagente sem definição (por exemplo `general-purpose`) recebe-a no pedido: quem delega inclui sempre a ordem de ler este documento **da main** (`git show origin/main:docs/PRINCIPIOS-DO-LAPISPRO.md`), porque um worktree de um ramo antigo traz cópias anteriores.
+- O procedimento de usabilidade (níveis, perguntas, pareceres) está em [`docs/usabilidade.md`](docs/usabilidade.md).
+
 ## Source of truth
 
 | Document | What it is |
@@ -82,7 +94,7 @@ Change the stack · swap the database engine · add Docker locally · build a st
 
 ## Definition of Done (§30)
 
-Backend authorization exists · organization isolation considered · server-side validation · error and loading states · tests green · Pint and Larastan clean · docs updated · no real data or secrets · migrations reversible · plan/module impact checked · data-protection impact checked · manual validation steps written · works on Herd/DBngin.
+Backend authorization exists · organization isolation considered · server-side validation · error and loading states · **usability verdict given, proportional to the change ([docs/PRINCIPIOS-DO-LAPISPRO.md](docs/PRINCIPIOS-DO-LAPISPRO.md) §5; procedure in [docs/usabilidade.md](docs/usabilidade.md))** · no silent loss of work on reload, back, device change or tab close · tests green · Pint and Larastan clean · docs updated · no real data or secrets · migrations reversible · plan/module impact checked · data-protection impact checked · manual validation steps written · works on Herd/DBngin.
 
 ## Orquestração & fluxo de IA
 
@@ -90,7 +102,7 @@ O fluxo assistido por IA é **portável** e vive no repo — não na config glob
 
 - **Equipa** ([.claude/agents/](.claude/agents/)): `explorer` (Haiku, contexto) → `architect` (Opus, **só** decisões estruturais, raro) → `codex-rescue` (implementer por defeito) → `reviewer` (Sonnet, adversarial, depois de cada slice não-trivial). **Sem `fable` neste projeto.**
 - **Codex como implementer por defeito**: para tarefas de implementação, delega automaticamente ao `codex-rescue` (via Agent), sem esperar por pedido explícito nem por ficar preso duas vezes. Usa o `implementer` (Sonnet, `.claude/agents/implementer.md`) só como fallback — quando o codex-rescue não estiver disponível, falhar, ou a tarefa for demasiado pequena/trivial (ex.: um edit de uma linha). Continua também a ser usado para segunda implementação em paralelo, diagnóstico independente e revisão cruzada, via `codex` CLI ou subagente `codex:codex-rescue`. Caveat: sandbox Windows instável a escrever → se falhar, lê o diagnóstico e aplica o fix no Claude.
-- **Loop por slice** e disciplina por-commit (`composer ci:check` verde · versão em `config/app.php` + `CHANGELOG.md` · memória) — ver [docs/workflow.md](docs/workflow.md). Estado e roadmap em [docs/status.md](docs/status.md).
+- **Loop por slice** e disciplina de fecho (`composer ci:check` verde em cada commit · versão em `config/app.php` + `CHANGELOG.md` na integração na main, pela coordenação; as PR de frente abrem sem versão · memória) — ver [docs/workflow.md](docs/workflow.md). Estado e roadmap em [docs/status.md](docs/status.md).
 
 ## Design — [DESIGN.md](DESIGN.md) manda na APP autenticada; [.impeccable.md](.impeccable.md) no site público. Ler antes de tocar em UI
 
