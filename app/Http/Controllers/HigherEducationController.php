@@ -32,6 +32,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -269,10 +270,12 @@ class HigherEducationController extends Controller
      */
     private function refuseRepeatedUnit(AcademicYear $year, StoreUnitRequest $request): void
     {
-        // Códigos e nomes comparam-se sem distinguir maiúsculas: a collation da base de dados também
-        // não distingue, e «uf01» reaproveitaria a disciplina «UF01» até à restrição (erro 500).
-        $code = filled($request->validated('code')) ? mb_strtolower(trim((string) $request->validated('code'))) : null;
-        $name = mb_strtolower(trim((string) $request->validated('name')));
+        // Códigos e nomes comparam-se sem distinguir maiúsculas nem acentos: a collation da base de
+        // dados (utf8mb4_unicode_ci) também não distingue, e «uf01» ou «ÚF01» reaproveitariam a
+        // disciplina «UF01» até à restrição (erro 500).
+        $folded = fn (?string $value): string => Str::lower(Str::ascii(trim((string) $value)));
+        $code = filled($request->validated('code')) ? $folded($request->validated('code')) : null;
+        $name = $folded($request->validated('name'));
 
         $repeated = SchoolClass::query()
             ->where('academic_year_id', $year->id)
@@ -280,8 +283,8 @@ class HigherEducationController extends Controller
             ->with('subject')
             ->get()
             ->contains(fn (SchoolClass $unit): bool => filled($code)
-                ? mb_strtolower(trim((string) $unit->subject?->code)) === $code
-                : mb_strtolower(trim((string) $unit->subject?->name)) === $name);
+                ? $folded($unit->subject?->code) === $code
+                : $folded($unit->subject?->name) === $name);
 
         if ($repeated) {
             throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);
