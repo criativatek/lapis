@@ -53,7 +53,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 // Platform capability flags and deactivated_at are intentionally absent: none
 // of them is ever mass-assigned.
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+// «Níveis em que leciono» não segue com `auth.user`: onde faz falta, vai por props próprias (e só
+// com a disponibilização ligada).
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
