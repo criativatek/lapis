@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Services\Classes\StudentAlreadyEnrolled;
+use App\Support\HigherEducation\ExperimentalStudentLimit;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
@@ -25,6 +26,7 @@ class StudentEnrollmentService
     public function __construct(
         protected CurrentOrganization $currentOrganization,
         protected Limits $limits,
+        protected ExperimentalStudentLimit $experimentalLimit,
     ) {}
 
     /**
@@ -34,6 +36,10 @@ class StudentEnrollmentService
     {
         return DB::transaction(function () use ($class, $data): Enrollment {
             $status = $data['status'] ?? EnrollmentStatus::Active->value;
+
+            if ($status === EnrollmentStatus::Active->value) {
+                $this->experimentalLimit->assertRoom($class);
+            }
 
             // This always creates a brand-new Student, so the only question
             // is whether the enrolment it is born with is itself Active
@@ -109,6 +115,10 @@ class StudentEnrollmentService
     {
         return DB::transaction(function () use ($class, $student, $enrolledOn, $status, $statusReason): Enrollment {
             $status ??= EnrollmentStatus::Active->value;
+
+            if ($status === EnrollmentStatus::Active->value) {
+                $this->experimentalLimit->assertRoom($class, (int) $student->getKey());
+            }
 
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
@@ -243,6 +253,7 @@ class StudentEnrollmentService
                 && $enrollment->status !== EnrollmentStatus::Active;
 
             if ($reactivatesStudent) {
+                $this->experimentalLimit->assertRoom($enrollment->schoolClass, (int) $enrollment->student_id);
                 $this->assertRoomToReactivate($enrollment);
             }
 

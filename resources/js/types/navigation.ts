@@ -153,4 +153,6 @@ export type SharedTeachingLevels = {
     preference: TeachingLevels | null;
     /** O alternador «Escola | Ensino Superior» (quem leciona nos dois, com acesso). */
     switcher?: boolean;
+    /** Conta que se ativou sozinha na fase experimental: só dados fictícios. */
+    syntheticDataOnly?: boolean;
 };
