@@ -33,6 +33,34 @@
             })();
         </script>
 
+        {{-- EXPERIMENTAL (não integrar): liga uma das quatro propostas visuais com
+             ?design=a|b|c|d1|d2 (d = d1; d2 = D com a barra azul-marinho);
+             ?design=off volta ao actual. Fica guardado no
+             localStorage deste navegador. Inexistente em produção. --}}
+        @if (! app()->isProduction() && ! $publicPage)
+            <script>
+                (function() {
+                    var chosen = new URLSearchParams(window.location.search).get('design');
+
+                    if (chosen !== null) {
+                        window.localStorage.setItem('lapis:design', chosen);
+                    }
+
+                    var design = window.localStorage.getItem('lapis:design');
+
+                    if (design === 'd1' || design === 'd2') {
+                        document.documentElement.dataset.design = 'd';
+
+                        if (design === 'd2') {
+                            document.documentElement.dataset.designBar = 'navy';
+                        }
+                    } else if (['a', 'b', 'c', 'd'].indexOf(design) !== -1) {
+                        document.documentElement.dataset.design = design;
+                    }
+                })();
+            </script>
+        @endif
+
         @if (($page['component'] ?? null) === 'self-assessments/PublicAccess')
             {{-- A card's QR and personal link carry the code after the «#». It is taken off the
                  address bar HERE, before the bundle loads, and kept only in memory for the page
