@@ -3,6 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -141,6 +142,9 @@ function submit(): void {
                 Subscrição anual. O plano é ativado depois de confirmarmos a
                 entrada do pagamento; até lá a sua conta mantém o plano atual.
             </p>
+            <p class="mt-2 text-xs font-medium" data-test="ai-unavailable">
+                {{ AI_UNAVAILABLE_NOTE }}
+            </p>
         </div>
 
         <form class="space-y-4" @submit.prevent="submit">
@@ -271,8 +275,8 @@ function submit(): void {
                 <InputError :message="form.errors.voucher_code" />
                 <span class="mt-1 block text-xs text-muted-foreground">
                     O código é validado ao pedir os dados de pagamento. Só é
-                    consumido se melhorar o preço em vigor — caso contrário
-                    fica por usar.
+                    consumido se melhorar o preço em vigor — caso contrário fica
+                    por usar.
                 </span>
             </label>
 

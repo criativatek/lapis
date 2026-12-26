@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Check, ChevronDown, Minus } from '@lucide/vue';
 import {
+    AI_UNAVAILABLE_NOTE,
     availability,
     BASE_ACTIVE_CLASSES,
     BASE_ACTIVE_STUDENTS,
@@ -263,9 +264,10 @@ const hasPlanned = () =>
                         <p>
                             A IA do Lapispro sugere e reescreve texto — propõe
                             estratégias e ajuda a aperfeiçoar a redação de um
-                            relatório. Não atribui nem decide classificações. O
-                            Lapispro organiza, calcula e acompanha. O professor
-                            observa, decide e ensina.
+                            relatório. Não atribui nem decide classificações.
+                            {{ AI_UNAVAILABLE_NOTE }} O Lapispro organiza,
+                            calcula e acompanha. O professor observa, decide e
+                            ensina.
                         </p>
                     </div>
                 </RevealOnScroll>

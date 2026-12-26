@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, Sparkles } from '@lucide/vue';
+import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
@@ -115,6 +116,9 @@ const areas = [
                         acompanhamento, propostas de estratégias e revisão da
                         redação de relatórios — a partir do que o Lapispro já
                         calculou. O professor decide sempre.
+                    </p>
+                    <p class="mt-2 font-medium text-slate-900">
+                        {{ AI_UNAVAILABLE_NOTE }}
                     </p>
                     <Link
                         href="/#ia"
