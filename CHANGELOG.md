@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.18] — 2026-12-26
+
+> **Proteção das classificações e privacidade em computadores partilhados.** Integrado na main a partir das PR #513, #511,
+> #510, das correções da grelha e das «Novidades», e da #512 (testes). Sem migrações.
+
+### Corrigido
+- **Rascunhos da grelha de correção.** Recuperar um rascunho guardado no browser nunca substitui em silêncio uma nota mais
+  recente lançada noutro dispositivo. As diferenças aparecem, com «Usar o do rascunho» ou «Manter o atual», e o professor
+  escolhe. Os rascunhos por recuperar expiram ao fim de 30 dias, com um aviso.
+- **Ensino superior: as notas por guardar já não se perdem** ao sair da unidade curricular pelo menu, por uma ligação, pelo
+  «Atrás» ou ao terminar sessão. A grelha pergunta antes de sair e espera pela gravação em curso. Uma correção feita durante
+  a gravação fica por guardar e não é sobrescrita.
+- **Ensino superior.** Criar uma unidade curricular repetida mostra uma mensagem junto do campo em vez de um erro, mesmo
+  com o código escrito noutras maiúsculas ou com acentos. Os anos letivos podem ser editados.
+- **Terminar sessão num computador partilhado** passa efetivamente a apagar do browser o texto dos sumários, a última pesquisa de sumários, os rascunhos de comentários e de importação e os
+  rascunhos das sessões de apoio, sem tocar nas preferências nem nos rascunhos da grelha.
+- **Acessibilidade.** O seletor «Importar de outro elemento» tem nome acessível. No tema escuro, «Por avaliar» na grelha e os
+  cabeçalhos de domínio da pauta passam a ter contraste suficiente, e a etiqueta sobe de 10 para 12 px.
+- **«Concluir correção» e «Anular elemento»** ficam ocupados enquanto as notas vão à frente, com «A guardar as notas…», e
+  não podem ser cancelados a meio.
+- **«Novidades»** deixam de mostrar funcionalidades desligadas e referências técnicas internas.
+
+### Interno
+- Sala de Aula (desligada): textos do «Sumário» e da retoma mais exatos.
+- Testes permanentes no browser com Playwright Test e axe-core: grelha em todas as saídas, «Atrás» depois de terminar
+  sessão, privacidade da importação, funcionalidades desligadas, criação e primeiro contacto, regressão visual e
+  acessibilidade. A execução na CI é, por agora, manual.
+
 ## [0.334.17] — 2026-12-26
 
 > **A grelha de correção já não perde notas ao sair** (PR #500, prioridade máxima). Integrado na main; não
