@@ -671,7 +671,12 @@ function sendSummary(preview: LessonNumberPreview | null): Promise<boolean> {
                     );
                     markLessonsStale();
                 },
-                onHttpException: () => {
+                onHttpException: (response?: { status?: number }) => {
+                    // Sessão terminada: o diálogo comum diz como entrar sem perder o texto.
+                    if (response?.status === 401) {
+                        return true;
+                    }
+
                     saveFailure.value =
                         'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
 

@@ -10,7 +10,12 @@ import { deferWhileProjecting, reportProjectionNotice } from '@/lib/projection';
  * escreveu. Qualquer outra resposta — uma página Inertia, o ecrã de exceção do ambiente de
  * desenvolvimento — fica para o Inertia, para não esconder nada.
  */
-type HttpError = { status: number; title: string; message: string; links: { label: string; href: string }[] };
+type HttpError = {
+    status: number;
+    title: string;
+    message: string;
+    links: { label: string; href: string; newTab?: boolean }[];
+};
 
 const DIALOG_ID = 'lapispro-http-error';
 
@@ -72,9 +77,11 @@ export function showHttpError(error: HttpError): void {
     close.type = 'button';
     close.addEventListener('click', () => dialog.close());
 
-    if (error.status === 419) {
+    if (error.status === 419 || error.status === 409) {
         // A saída é atualizar a própria página; a pessoa pode ter texto por guardar.
-        text.append(element('p', '', 'Se tiver texto por guardar, copie-o antes de atualizar.'));
+        if (error.status === 419) {
+            text.append(element('p', '', 'Se tiver texto por guardar, copie-o antes de atualizar.'));
+        }
 
         const reload = element('button', PRIMARY, 'Atualizar a página');
         reload.type = 'button';
@@ -84,6 +91,12 @@ export function showHttpError(error: HttpError): void {
         for (const link of [...error.links].reverse()) {
             const anchor = element('a', SECONDARY, link.label);
             anchor.href = link.href;
+
+            if (link.newTab === true) {
+                anchor.target = '_blank';
+                anchor.rel = 'noopener';
+            }
+
             actions.append(anchor);
         }
 
@@ -96,24 +109,92 @@ export function showHttpError(error: HttpError): void {
     dialog.showModal();
 }
 
+/**
+ * A sessão terminou a meio de uma gravação: o servidor recusa com 401 (bootstrap/app.php) em
+ * vez de mostrar o ecrã de entrada por cima do que se escreveu. Entra-se num separador novo, e
+ * a página fica como estava, pronta a repetir.
+ */
+const SESSION_ENDED: HttpError = {
+    status: 401,
+    title: 'A sessão terminou',
+    message: 'Nada foi guardado. O que escreveu continua nesta página: inicie sessão num separador novo, volte aqui e guarde outra vez.',
+    links: [{ label: 'Iniciar sessão num separador novo', href: '/login', newTab: true }],
+};
+
+const NO_CONNECTION: HttpError = {
+    status: 0,
+    title: 'Sem ligação ao Lapispro',
+    message: 'O pedido não chegou ao fim. O que escreveu continua nesta página, por guardar: verifique a ligação e tente outra vez.',
+    links: [],
+};
+
+const UNAVAILABLE: HttpError = {
+    status: 503,
+    title: 'O Lapispro está indisponível',
+    message: 'O pedido não chegou ao fim. O que escreveu continua nesta página, por guardar: tente outra vez dentro de alguns minutos.',
+    links: [],
+};
+
+const NEW_VERSION: HttpError = {
+    status: 409,
+    title: 'Há uma versão nova do Lapispro',
+    message: 'A página não foi atualizada sozinha, porque há trabalho por guardar. Copie o que ainda não estiver gravado antes de atualizar e, depois, confirme que está tudo.',
+    links: [],
+};
+
+/** Há trabalho por guardar nesta página? Pergunta-se a todas as guardas, como o browser faz. */
+function hasUnsavedWork(): boolean {
+    const probe = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(probe);
+
+    return probe.defaultPrevented;
+}
+
+function present(error: HttpError): void {
+    // Com o ecrã a ser projetado, a turma não vê o diálogo: fica uma linha neutra,
+    // sem o texto do erro, e o diálogo completo mostra-se quando o professor sair.
+    if (deferWhileProjecting(() => showHttpError(error), 'error')) {
+        reportProjectionNotice('Não foi possível falar com a aplicação. Os detalhes aparecem ao sair da Sala de Aula.');
+
+        return;
+    }
+
+    showHttpError(error);
+}
+
 export function initializeHttpErrorDialog(): void {
     router.on('httpException', (event) => {
-        const error = readErrorPage(event.detail.response.data);
+        const { status, data } = event.detail.response;
+        const page = readErrorPage(data);
+        let error = page;
+
+        if (page?.status === 401) {
+            error = SESSION_ENDED;
+        } else if (page === null && [502, 503, 504].includes(status)) {
+            // A página de erro é do servidor à frente da aplicação, em inglês.
+            error = UNAVAILABLE;
+        }
 
         if (error === null) {
             return;
         }
 
         event.preventDefault();
+        present(error);
+    });
 
-        // Com o ecrã a ser projetado, a turma não vê o diálogo: fica uma linha neutra,
-        // sem o texto do erro, e o diálogo completo mostra-se quando o professor sair.
-        if (deferWhileProjecting(() => showHttpError(error), 'error')) {
-            reportProjectionNotice('Não foi possível falar com a aplicação. Os detalhes aparecem ao sair da Sala de Aula.');
+    router.on('networkError', (event) => {
+        event.preventDefault();
+        present(NO_CONNECTION);
+    });
 
+    // Uma versão nova recarrega a página inteira: com trabalho por guardar, espera-se.
+    router.on('location', (event) => {
+        if (!event.detail.versionChange || !hasUnsavedWork()) {
             return;
         }
 
-        showHttpError(error);
+        event.preventDefault();
+        present(NEW_VERSION);
     });
 }

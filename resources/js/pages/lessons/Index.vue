@@ -1209,7 +1209,12 @@ function persistSummary(
                             Object.values(errors)[0] ??
                             'Não foi possível guardar o sumário.';
                     },
-                    onHttpException: () => {
+                    onHttpException: (response?: { status?: number }) => {
+                        // Sessão terminada: o diálogo comum diz como entrar sem perder o texto.
+                        if (response?.status === 401) {
+                            return true;
+                        }
+
                         current.error =
                             'Não foi possível guardar: o servidor não respondeu como devia. O seu texto continua aqui — tente outra vez.';
 
