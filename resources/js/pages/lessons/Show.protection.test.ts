@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import { resetTeacherWritesForTests } from '@/composables/teacherWrites';
+import { installWriteOrdering, resetTeacherWritesForTests } from '@/composables/teacherWrites';
 import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import Show from './Show.vue';
@@ -130,5 +130,37 @@ describe('lessons/Show — proteção do sumário', () => {
         expect(wrapper.get('[data-testid="save-state"]').text()).toBe('Por guardar');
         expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(true);
         go.mockRestore();
+    });
+
+    it('corrigir a assiduidade não pergunta nem descarta o sumário por guardar', async () => {
+        const wrapper = mountPage();
+        const summary = fake().forms[0];
+        summary.content = 'Sumário por guardar';
+
+        fake().router.patch('/lessons/lesson-a/attendance/aluno-1', { status: 'absent' });
+        await flushPromises();
+
+        expect(paths()).toEqual(['/lessons/lesson-a/attendance/aluno-1']);
+        expect(summary.content).toBe('Sumário por guardar');
+        expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(false);
+    });
+
+    it('duas correções de assiduidade enquanto o sumário grava chegam as duas ao servidor, por ordem', async () => {
+        installWriteOrdering(fake().router);
+        const wrapper = mountPage();
+        const summary = fake().forms[0];
+        summary.content = 'Sumário';
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        fake().router.patch('/lessons/lesson-a/attendance/aluno-1', { status: 'absent' });
+        fake().router.patch('/lessons/lesson-a/attendance/aluno-2', { status: 'absent' });
+        expect(paths()).toEqual([]);
+
+        await summary.succeed();
+        expect(paths()).toEqual(['/lessons/lesson-a/attendance/aluno-1']);
+
+        (fake().visits[0].options as { onFinish?: () => void }).onFinish?.();
+        expect(paths()).toEqual(['/lessons/lesson-a/attendance/aluno-1', '/lessons/lesson-a/attendance/aluno-2']);
     });
 });

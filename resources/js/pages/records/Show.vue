@@ -224,7 +224,7 @@ type FormData = {
 
 const DEFAULT_KIND = 'note';
 
-const form = useForm<FormData>({
+const blankRecord = (): FormData => ({
     kind: DEFAULT_KIND,
     disciplinary_severity: null,
     homework_status: null,
@@ -247,6 +247,20 @@ const form = useForm<FormData>({
     submission_expected: null,
     recreate_removed: false,
 });
+
+const form = useForm<FormData>(blankRecord());
+
+/**
+ * UM FORMULÁRIO EM BRANCO É SEMPRE EM BRANCO.
+ *
+ * Depois de cada gravação o `useForm` passa a ter por omissão o que lá estava escrito; um
+ * `reset()` trazia de volta o texto de um aluno para um «Novo registo» de outro (ou da turma
+ * inteira). Antes de repor, voltam-se a dizer os valores de partida.
+ */
+function resetToBlank(...fields: (keyof FormData)[]): void {
+    form.defaults?.(blankRecord());
+    form.reset(...fields);
+}
 
 // Creating (never editing — one existing record always targets at most one
 // student) can target the whole class or one/many specific students at
@@ -578,7 +592,12 @@ function editSnapshot(): string {
 }
 
 // Abrir outro registo não deita fora, sem perguntar, o que está escrito.
+// Enquanto um registo grava, o formulário é dele: não se abre outro por cima.
 function edit(record: EvidenceRecordRow): void {
+    if (form.processing) {
+        return;
+    }
+
     unsavedRecord.request(() => openRecord(record));
 }
 
@@ -611,7 +630,7 @@ function openRecord(record: EvidenceRecordRow): void {
 
 function cancelEdit(): void {
     editingUlid.value = null;
-    form.reset();
+    resetToBlank();
     // Explícito, sem depender do que o reset() repõe: uma composição nova é outra submissão.
     form.submission_key = newSubmissionKey();
     form.clearErrors();
@@ -644,7 +663,7 @@ const createFormHasContent = computed(
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
     savedIndividualUlid.value = null;
-    form.reset();
+    resetToBlank();
     form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
@@ -669,7 +688,7 @@ function submit(): void {
                 }
 
                 editingUlid.value = null;
-                form.reset();
+                resetToBlank();
                 form.submission_key = newSubmissionKey();
                 incidentRewriteSuggestion.value = null;
                 incidentRewriteErrorMessage.value = null;
@@ -699,7 +718,7 @@ function submit(): void {
             form.recreate_removed = false;
         },
         onSuccess: () => {
-            form.reset(
+            resetToBlank(
                 'description',
                 'enrollment_id',
                 'enrollment_ids',
@@ -1046,7 +1065,9 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
+            <!-- Enquanto grava, nada se mexe: o que foi enviado e o que está no ecrã são o mesmo. -->
+            <fieldset :disabled="form.processing" class="min-w-0 space-y-3">
             <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. {{ lessonContext.date <= today ? 'A data do registo é a da aula.' : 'A aula ainda não aconteceu: o registo fica com a data de hoje.' }}</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
@@ -1556,6 +1577,7 @@ watch(
                     Preparar comunicação
                 </button>
             </p>
+            </fieldset>
         </form>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1670,6 +1692,7 @@ watch(
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"
                         :aria-label="`Editar registo de ${recordSubjectInSentence(record)}`"
+                        :disabled="form.processing"
                         @click="edit(record)"
                     >
                         <Pencil class="size-4" />

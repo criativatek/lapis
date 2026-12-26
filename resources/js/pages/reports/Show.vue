@@ -36,7 +36,7 @@ import { Label } from '@/components/ui/label';
 import { queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useTeacherWork } from '@/composables/useTeacherWork';
-import { useUnsavedForm } from '@/composables/useUnsavedForms';
+import { requestLeaving, useUnsavedForm } from '@/composables/useUnsavedForms';
 
 type Option = { value: string; label: string };
 
@@ -675,9 +675,10 @@ function destroyReport() {
 
 const confirmingFinalize = ref(false);
 
-// Finalizar e derivar tiram o editor do ecrã: o texto por guardar de uma secção pergunta antes.
+// Finalizar e derivar tiram os editores do ecrã: qualquer coisa por guardar (título, caracterização,
+// nota de passagem, texto de uma secção) pergunta antes.
 function finalize() {
-    sectionWork.request(() =>
+    requestLeaving(() =>
         router.post(`/reports/${props.report.ulid}/finalizar`, {}, {
             preserveScroll: true,
             onFinish: () => {
@@ -688,7 +689,7 @@ function finalize() {
 }
 
 function derive() {
-    sectionWork.request(() => router.post(`/reports/${props.report.ulid}/derivar`, {}));
+    requestLeaving(() => router.post(`/reports/${props.report.ulid}/derivar`, {}));
 }
 
 // M5: «Atualizar para a versão em vigor» troca a versão do momento e mantém o texto escrito.
@@ -698,7 +699,7 @@ function updateMoment() {
 
 // M5: um relatório novo sobre a versão em vigor, pela derivação que já existe.
 function deriveOnCurrentMoment() {
-    sectionWork.request(() => router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null }));
+    requestLeaving(() => router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null }));
 }
 
 /**

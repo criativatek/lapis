@@ -32,8 +32,8 @@ import {
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
-import { keepLaterEdits } from '@/composables/keepLaterEdits';
-import { isDispatching, pendingWrites, queueWrite } from '@/composables/teacherWrites';
+import { hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
+import { isDispatching, pendingWrites, queueWrite, staysOnPage } from '@/composables/teacherWrites';
 import type { WorkStatus } from '@/composables/useTeacherWork';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { markLessonsStale, recordConfirmedSummary } from '@/lib/confirmedSummaries';
@@ -269,7 +269,7 @@ function setNumberDraft(value: LessonNumberDraft): void {
 const taughtForm = useForm({ absent: initialAbsent });
 
 /** Texto (ou número) por guardar nesta aula — o que o servidor ainda não viu. */
-const hasUnsavedChanges = computed(() => summaryForm.isDirty || numberDirty.value);
+const hasUnsavedChanges = computed(() => summaryForm.isDirty || hasLaterEdits(summaryForm) || numberDirty.value);
 summaryForm.transform((data) => ({ ...data, ...(pendingNumberKeys.value ?? {}) }));
 const summaryStatus = computed<WorkStatus>(() => {
     if (summaryForm.processing) {
@@ -714,7 +714,9 @@ function markTaught(): void {
 // «Guardar e continuar», which only continues once the save is accepted);
 // closing the tab or reloading gets the browser's own native protection.
 const guard = useUnsavedChangesGuard({
-    isDirty: () => hasUnsavedChanges.value,
+    // Marcar presenças e outras ações que ficam nesta página não levam o sumário: não perguntam
+    // nem o descartam.
+    isDirty: (visit) => !staysOnPage(visit) && hasUnsavedChanges.value,
     // O «voltar» do browser também pergunta.
     history: true,
     // Sair a meio de uma gravação espera por ela; só a própria escrita a ser lançada passa.

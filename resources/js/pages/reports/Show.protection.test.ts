@@ -38,7 +38,7 @@ const section = (ulid: string, heading: string, body: string) => ({
     data: null,
 });
 
-function mountPage(): VueWrapper {
+function mountPage(extra: Record<string, unknown> = {}): VueWrapper {
     const props = {
         report: {
             ulid: 'report-1',
@@ -71,6 +71,7 @@ function mountPage(): VueWrapper {
         can: { update: true, finalize: false, delete: false, export: false, derive: false },
         canSaveTemplate: { personal: false, institutional: false },
         ai: { available: false, reason: null, modes: [] },
+        ...extra,
     };
 
     wrapper = mount(defineComponent({ render: () => h('div', [h(Show, props as never), h(UnsavedFormsGuard)]) }), {
@@ -152,5 +153,44 @@ describe('reports/Show — proteção do texto das secções', () => {
 
         await accept();
         expect(fake().visits).toHaveLength(2);
+    });
+
+    async function finalize(page: VueWrapper): Promise<void> {
+        const button = (text: string) => page.findAll('button').find((candidate) => candidate.text() === text)!;
+        await button('Finalizar relatório').trigger('click');
+        await button('Sim, finalizar').trigger('click');
+        await flushPromises();
+    }
+
+    const canFinalize = { can: { update: true, finalize: true, delete: false, export: false, derive: false } };
+
+    it('finalizar com o título por guardar pergunta antes', async () => {
+        const page = mountPage(canFinalize);
+        await page.get('#title').setValue('Outro título');
+        await finalize(page);
+
+        expect(dialog()).not.toBeNull();
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('finalizar com a nota de passagem por guardar pergunta antes', async () => {
+        const report = { ...(mountPage().findComponent(Show).props('report') as object), is_handover: true };
+        wrapper!.unmount();
+        fake().reset();
+        const page = mountPage({ ...canFinalize, report });
+        await page.get('#handover-note').setValue('Nota a passar.');
+        await finalize(page);
+
+        expect(dialog()).not.toBeNull();
+        expect(fake().visits).toHaveLength(0);
+    });
+
+    it('finalizar com a caracterização por guardar pergunta antes', async () => {
+        const page = mountPage({ ...canFinalize, characterisation: { available: false, asks_planning: false, planning: [] } });
+        await page.get('#final-note').setValue('Síntese.');
+        await finalize(page);
+
+        expect(dialog()).not.toBeNull();
+        expect(fake().visits).toHaveLength(0);
     });
 });

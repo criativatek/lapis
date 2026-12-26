@@ -23,7 +23,7 @@ vi.mock('@inertiajs/vue3', async () => {
 const fake = (): InertiaFake => inertia.fake as InertiaFake;
 let wrapper: VueWrapper | null = null;
 
-function mountPage(): VueWrapper {
+function mountPage(records: unknown[] = []): VueWrapper {
     const props = {
         schoolClass: { ulid: 'class-1', label: '7.º A', subject: 'Português' },
         enrollments: [{ id: 1, name: 'Maria Silva' }],
@@ -31,7 +31,7 @@ function mountPage(): VueWrapper {
         domains: [],
         kinds: [{ value: 'note', label: 'Nota', group: 'other', group_label: 'Outros' }],
         severities: [],
-        records: [],
+        records,
         consultation: { year: 'year-1', class: 'class-1' },
         ai: { available: false, reason: 'plan' },
         incidentRewrite: null,
@@ -86,5 +86,47 @@ describe('records/Show — proteção do registo', () => {
 
         expect(fake().visits).toHaveLength(0);
         expect(dialog()).not.toBeNull();
+    });
+
+    const record = (ulid: string, description: string) => ({
+        ulid,
+        kind: 'note',
+        kind_label: 'Nota',
+        description,
+        occurred_at: '2026-10-01T10:00:00+01:00',
+        enrollment_id: 1,
+        student: 'Maria Silva',
+        domain_id: null,
+        disciplinary_severity: null,
+        homework_status: null,
+        participation_level: null,
+        activity_evaluation: null,
+        activity_include_in_report: null,
+        lesson_id: null,
+        can_update: true,
+        can_delete: true,
+    });
+
+    it('guardar um registo, tentar abrir outro antes da resposta e cancelar: o registo novo fica em branco', async () => {
+        const page = mountPage([record('a', 'Texto do aluno A.'), record('b', 'Texto do aluno B.')]);
+        const form = fake().forms[0];
+        const text = () => (page.get('textarea').element as HTMLTextAreaElement).value;
+        const edit = (index: number) => page.findAll('button[aria-label^="Editar registo"]')[index];
+
+        await edit(0).trigger('click');
+        await page.get('textarea').setValue('Texto do aluno A, corrigido.');
+        await page.get('form').trigger('submit');
+        await edit(1).trigger('click');
+        await form.succeed();
+        await flushPromises();
+        await page.findAll('button').find((button) => button.text() === 'Cancelar')?.trigger('click');
+
+        expect(text()).toBe('');
+        expect(form.enrollment_id).toBeNull();
+
+        // Mesmo abrindo B a seguir e cancelando, o texto de A nunca volta.
+        await edit(1).trigger('click');
+        await page.findAll('button').find((button) => button.text() === 'Cancelar')!.trigger('click');
+        expect(text()).toBe('');
     });
 });

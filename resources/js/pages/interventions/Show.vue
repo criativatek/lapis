@@ -27,6 +27,7 @@ import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import type { MeasureReference } from '@/lib/measureReferences';
 import { statusToneClasses } from '@/lib/statusTone';
 import type { ReadingAnchorKeys, ReadingAnchorView, ReadingSummary } from '@/lib/studentReading';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
@@ -940,6 +941,11 @@ function markFramingManual(): void {
 }
 
 function edit(intervention: Intervention): void {
+    // Enquanto uma medida grava, o formulário é dela: a resposta limpava o que se abrisse agora.
+    if (form.processing) {
+        return;
+    }
+
     editingUlid.value = intervention.ulid;
     editingFramingSource.value = intervention.legal_framing?.source ?? null;
     form.clearErrors();
@@ -995,6 +1001,10 @@ function edit(intervention: Intervention): void {
 }
 
 function cancelEdit(): void {
+    if (form.processing) {
+        return;
+    }
+
     editingUlid.value = null;
     editingParticipantIds.value = [];
     editingFramingSource.value = null;
@@ -1126,6 +1136,8 @@ useUnsavedForm(form, {
     isDirty: () => isAnchored.value && form.isDirty,
     discard: () => cancelEdit(),
 });
+
+useUnsavedCheck(() => hasUnsavedChanges());
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedChanges()) {
@@ -1322,7 +1334,7 @@ function removeSupportMeasure(index: number): void {
  * what earlier follow-ups said.
  */
 const openReview = ref<string | null>(null);
-const reviewForm = useForm<{
+const blankReview: {
     reviewed_on: string;
     effectiveness: string | null;
     implementation: string | null;
@@ -1330,7 +1342,7 @@ const reviewForm = useForm<{
     decision: string | null;
     notes: string;
     review_on: string;
-}>({
+} = {
     reviewed_on: today,
     effectiveness: null,
     implementation: null,
@@ -1338,7 +1350,8 @@ const reviewForm = useForm<{
     decision: null,
     notes: '',
     review_on: '',
-});
+};
+const reviewForm = useForm<typeof blankReview>({ ...blankReview });
 
 /**
  * Implementação, adequação e decisão: opcionais e recolhidas por omissão, para
@@ -1360,7 +1373,14 @@ const decisionNeedsGrounds = computed(
 );
 
 function openReviewFor(intervention: Intervention): void {
+    if (reviewForm.processing) {
+        return;
+    }
+
     openReview.value = intervention.ulid;
+    // Depois de uma gravação, o `useForm` passa a ter por omissão a revisão enviada: sem isto,
+    // a de um aluno reaparecia na de outro.
+    reviewForm.defaults?.({ ...blankReview });
     reviewForm.reset();
     reviewForm.clearErrors();
     reviewExtrasOpen.value = false;

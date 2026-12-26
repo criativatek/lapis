@@ -23,6 +23,7 @@ import {
     storedInstrumentDraft,
 } from '@/lib/profileRequirement';
 import type { ProfileRequirement } from '@/lib/profileRequirement';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
@@ -1704,6 +1705,8 @@ watch(
         }
     },
 );
+
+useUnsavedCheck(() => !submitting && !leavingForProfile && hasUnsavedChanges.value);
 
 function onBeforeUnload(event: BeforeUnloadEvent): void {
     if (submitting || leavingForProfile || !hasUnsavedChanges.value) {

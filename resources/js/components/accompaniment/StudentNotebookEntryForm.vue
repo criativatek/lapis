@@ -109,7 +109,9 @@ function cancel(): void {
 </script>
 
 <template>
-    <form class="space-y-4" :data-testid="`${idPrefix}-form`" @submit.prevent="submit">
+    <form :data-testid="`${idPrefix}-form`" @submit.prevent="submit">
+        <!-- Enquanto grava, nada se mexe: o que se escrevesse agora perdia-se ao repor o formulário. -->
+        <fieldset :disabled="form.processing" class="min-w-0 space-y-4">
         <p v-if="lockError" class="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
             {{ lockError }}
         </p>
@@ -181,5 +183,6 @@ function cancel(): void {
             <Button type="submit" class="min-h-11" :disabled="form.processing" :data-testid="`${idPrefix}-submit`">{{ submitLabel }}</Button>
             <Button v-if="method === 'put'" type="button" variant="ghost" class="min-h-11" data-testid="notebook-cancel" @click="cancel">Cancelar</Button>
         </div>
+        </fieldset>
     </form>
 </template>

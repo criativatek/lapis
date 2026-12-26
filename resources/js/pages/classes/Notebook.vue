@@ -24,6 +24,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import NotebookEntryForm from '@/pages/classes/partials/NotebookEntryForm.vue';
 
 type Entry = {
@@ -299,6 +300,8 @@ function pageLinkLabel(index: number, label: string): string {
 }
 
 // --- Sair com alterações por gravar -----------------------------------------
+
+useUnsavedCheck(() => dirty.value);
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!dirty.value || saving.value) {

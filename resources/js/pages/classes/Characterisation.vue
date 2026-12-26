@@ -22,6 +22,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { isDispatching, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import AddMeasureDialog from '@/pages/classes/partials/AddMeasureDialog.vue';
 import CharacterisationImportDialog from '@/pages/classes/partials/CharacterisationImportDialog.vue';
 
@@ -285,6 +286,8 @@ function hasUnsavedChanges(): boolean {
 
     return props.students.some((student) => hasUnsavedDraft(student.enrollment_ulid));
 }
+
+useUnsavedCheck(() => hasUnsavedChanges());
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedChanges()) {
