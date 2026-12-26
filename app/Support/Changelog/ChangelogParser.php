@@ -18,7 +18,11 @@ namespace App\Support\Changelog;
  *   `### Infraestrutura (CI)`, `### Notas técnicas`, …);
  * - bullets that open by labelling themselves internal (`Interno: …`,
  *   `**Testes:** …`) inside an otherwise teacher-facing section;
+ * - bullets that name an environment variable or a configuration key;
  * - a section left with no bullet, and a release left with no section.
+ *
+ * Internal references in parentheses — pull requests and decision numbers,
+ * `(#493)`, `(D-6)` — are dropped from what is shown; the file keeps them.
  *
  * `parse()` can stop after the most recent releases (the file is newest
  * first): the page shows only those, not the whole history.
@@ -51,6 +55,15 @@ class ChangelogParser
      * `**Testes:** …` —, compared case-insensitively.
      */
     protected const INTERNAL_ITEM_LABELS = ['interno', 'testes', 'tests'];
+
+    /**
+     * A bullet carrying one of these talks to whoever runs the server, not to
+     * the teacher: `LAPIS_*`, `*_ENABLED`, `config(…)`, `*_enabled`.
+     */
+    protected const TECHNICAL_MARKERS = '/\bLAPIS_[A-Z]|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b/u';
+
+    /** One internal reference: `#493`, `D-6`, `DR-5`, `DT-16`, `D1`, `13.2`. */
+    protected const REFERENCE = '(?:#\d+|D[RT]?-\d+|D\d+|13\.\d+)';
 
     /**
      * At most `$limit` releases with something to show, counted from the top
@@ -121,10 +134,10 @@ class ChangelogParser
             $start = $headings[0][$index][1] + strlen($headings[0][$index][0]);
             $end = $index + 1 < $count ? $headings[0][$index + 1][1] : strlen($body);
 
-            $items = array_values(array_filter(
+            $items = array_values(array_map($this->withoutReferences(...), array_filter(
                 $this->parseItems(substr($body, $start, $end - $start)),
                 fn (string $item): bool => ! $this->isInternalItem($item),
-            ));
+            )));
 
             if ($items === []) {
                 continue;
@@ -210,6 +223,16 @@ class ChangelogParser
             self::INTERNAL_ITEM_LABELS,
         ));
 
-        return preg_match('/^(?:\*\*)?(?:'.$labels.')(?:\*\*)?\s*[:.]/iu', $item) === 1;
+        return preg_match('/^(?:\*\*)?(?:'.$labels.')(?:\*\*)?\s*[:.]/iu', $item) === 1
+            || preg_match(self::TECHNICAL_MARKERS, $item) === 1;
+    }
+
+    /**
+     * Drops a parenthesis made only of internal references, with the space
+     * before it. A parenthesis that says anything else stays as written.
+     */
+    protected function withoutReferences(string $item): string
+    {
+        return (string) preg_replace('/ \((?:'.self::REFERENCE.')(?:(?:, | e )'.self::REFERENCE.')*\)/u', '', $item);
     }
 }

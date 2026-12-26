@@ -83,7 +83,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > **Lote: Sala de Aula, seguimento (#506, DEC-N).** Revisão independente em três rondas. Sem migrações. A Sala
 > continua **desligada**. Integrado na main; não publicado.
 
-### Alterado
+### Interno (Alterado; funcionalidade desligada)
 - **Sala de Aula: nada se sobrescreve em silêncio entre aparelhos.**
   - Quando a leitura ou a mensagem final mudaram noutro aparelho, aparece a linha neutra «Há uma diferença por
     resolver» e o professor escolhe a versão a manter.
@@ -98,7 +98,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   - Aparece um «Guardado» discreto, nunca no palco.
   - Diz-se «neste aparelho».
 
-### Corrigido
+### Interno (Corrigido; funcionalidade desligada)
 - Apagar um item alterado noutro aparelho já não mostra o aviso errado «A sessão mudou…».
 
 ## [0.334.14] — 2026-12-25
@@ -137,7 +137,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > migração nova** (`2027_03_12_000200_add_phase_one_fields_to_evidence_records`), só na main: publicá-la exige
 > autorização expressa do responsável. Com a chave desligada, o professor não vê nada de novo. Não publicado.
 
-### Adicionado
+### Interno (Adicionado; funcionalidade desligada)
 - **Fase 1 dos registos e advertências G2**, atrás de `LAPIS_RECORDS_PHASE_ONE_ENABLED` (desligada por omissão).
   Inclui:
   - tipos novos de registo e «Não aplicável» nos TPC;
@@ -150,7 +150,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Cópias de segurança no esquema 57.** Uma cópia ≤56 restaura como antes, e uma cópia 57 é recusada por código
   anterior. O rótulo dos materiais fica cifrado em repouso. A migração retoma-se peça a peça (#494).
 
-### Corrigido
+### Interno (Corrigido; funcionalidade desligada)
 - «Minha atividade» mostra um rótulo próprio para as advertências aplicadas, associadas e retiradas.
 
 ## [0.334.12] — 2026-12-25
@@ -173,7 +173,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Nomes ocultos por omissão (D-7)** em «Registos mais recentes» e nas medidas do Painel, com «Mostrar nomes».
   «Turma inteira» e «N alunos» continuam visíveis (#486).
 
-### Adicionado
+### Interno (Adicionado; funcionalidade desligada)
 - **Sala de Aula**, integrada mas **desligada** (`CLASSROOM_ENABLED`). Só se projeta o que o professor escolhe
   em «Mostrar no ecrã» (D-7). Os textos livres ficam na conta, só visíveis ao próprio (D-8, opção C). Antes de
   voltar às páginas do professor há um ecrã neutro (saída segura) (#495).
@@ -206,7 +206,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > aprovadas (D-2, 13.4, DT-16, D1) com revisão independente. Sem migrações. Nenhum número calculado muda. Integrado
 > na main; não publicado.
 
-### Adicionado
+### Interno (Adicionado; funcionalidade desligada)
 - **Turma de demonstração**, integrada mas **desligada** (`LAPIS_DEMO_CLASS_ENABLED=false` por omissão). Desligada,
   todas as rotas respondem 404 e o Painel não mostra nada. Tem cenário fictício, pauta, três experiências, percursos
   de entrada, recálculo livre sem escrita e «Usar este perfil como ponto de partida», que cria um perfil real em
