@@ -155,14 +155,16 @@ function draftKey(instrumentUlid = 'instrument-a', organizationUlid = 'organizat
     return `lapis:grid-draft:${organizationUlid}:${userId}:${instrumentUlid}`;
 }
 
-function storeDraft(options: { instrumentUlid?: string; organizationUlid?: string; userId?: number; fingerprint?: string; points?: number; cells?: Record<string, { state: string; points: number | null; reason: string | null }> } = {}): void {
+function storeDraft(options: { instrumentUlid?: string; organizationUlid?: string; userId?: number; fingerprint?: string; points?: number; cells?: Record<string, { state: string; points: number | null; reason: string | null }>; base?: { state: string; points: number | null; reason: string | null } | null } = {}): void {
+    const base = options.base === undefined ? { state: 'pending', points: null, reason: null } : options.base;
+
     localStorage.setItem(
         draftKey(options.instrumentUlid, options.organizationUlid, options.userId),
         JSON.stringify({
             savedAt: '2026-08-24T10:30:00.000Z',
             structuralFingerprint: options.fingerprint ?? computeStructuralFingerprint([item]),
             cells: options.cells ?? {
-                '11:31': { state: 'assessed', points: options.points ?? 14, reason: null },
+                '11:31': { state: 'assessed', points: options.points ?? 14, reason: null, ...(base ? { base } : {}) },
             },
         }),
     );
@@ -185,6 +187,8 @@ describe('Grid local protection integration', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
+        // Um dia depois do `savedAt` dos rascunhos guardados pelos testes: dentro da validade.
+        vi.setSystemTime(new Date('2026-08-25T10:30:00.000Z'));
         localStorage.clear();
         inertia.page.props.auth.user.id = 17;
         inertia.page.props.auth.organization.ulid = 'organization-a';
@@ -288,6 +292,121 @@ describe('Grid local protection integration', () => {
         expect(wrapper.text()).toContain('rascunho de uma versão anterior desta grelha');
         expect(wrapper.text()).toContain('Descartar rascunho');
         expect(wrapper.text()).not.toContain('Recuperar alterações');
+    });
+
+    describe('recovery against what the server has now', () => {
+        const value = (points: number | null) => ({ state: points === null ? 'pending' : 'assessed', points, reason: null });
+
+        function mountWithServer(points: number): VueWrapper {
+            const initial = props();
+            initial.scores[0] = { ...initial.scores[0], result_state: 'assessed', points_earned: points as never };
+            const wrapper = mount(Grid, { props: initial });
+            wrappers.push(wrapper);
+
+            return wrapper;
+        }
+
+        const typed = (wrapper: VueWrapper) => (wrapper.get('input[data-cell="0-0"]').element as HTMLInputElement).value;
+        const storedCell = () => JSON.parse(localStorage.getItem(draftKey())!).cells['11:31'];
+
+        it('records the server value the draft was written over', async () => {
+            const wrapper = mountWithServer(10);
+
+            await editPoints(wrapper, '13');
+            vi.advanceTimersByTime(400);
+
+            expect(storedCell().base).toEqual(value(10));
+        });
+
+        it('applies a cell whose server value is still the one the draft was written over', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(10);
+            await nextTick();
+
+            expect(wrapper.find('[data-testid="draft-differences"]').exists()).toBe(false);
+            await button(wrapper, 'Recuperar alterações')!.trigger('click');
+
+            expect(typed(wrapper)).toBe('14');
+            expect(wrapper.text()).toContain('1 alteração');
+        });
+
+        it.each([
+            ['changed on the server', value(10)],
+            ['in the previous format, without a base', null],
+        ])('does not apply a draft cell %s, and says so', async (_, base) => {
+            storeDraft({ base });
+            const wrapper = mountWithServer(16);
+            await nextTick();
+
+            expect(typed(wrapper)).toBe('16');
+            expect(button(wrapper, 'Recuperar alterações')).toBeUndefined();
+            expect(wrapper.text()).toContain('1 valor diferente do que está gravado');
+            expect(wrapper.text()).not.toContain('Alterações por guardar');
+
+            await button(wrapper, 'Ver')!.trigger('click');
+            expect(wrapper.text()).toContain('rascunho 14; gravado: 16.');
+
+            // Escrever noutro sítio ou recarregar não apaga o que falta decidir.
+            expect(storedCell().points).toBe(14);
+        });
+
+        it('lets the teacher take the draft value', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(16);
+            await nextTick();
+            await button(wrapper, 'Ver')!.trigger('click');
+            await button(wrapper, 'Usar o do rascunho')!.trigger('click');
+            vi.advanceTimersByTime(400);
+
+            expect(typed(wrapper)).toBe('14');
+            expect(wrapper.text()).toContain('1 alteração');
+            expect(wrapper.find('[data-testid="draft-differences"]').exists()).toBe(false);
+            expect(storedCell()).toMatchObject({ points: 14, base: value(16) });
+        });
+
+        it('lets the teacher keep the saved value', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(16);
+            await nextTick();
+            await button(wrapper, 'Ver')!.trigger('click');
+            await button(wrapper, 'Manter o atual')!.trigger('click');
+
+            expect(typed(wrapper)).toBe('16');
+            expect(wrapper.text()).not.toContain('Encontrámos alterações');
+            expect(localStorage.getItem(draftKey())).toBeNull();
+        });
+
+        it('says nothing about a draft that is already saved', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(14);
+            await nextTick();
+
+            expect(wrapper.text()).not.toContain('Encontrámos alterações');
+            expect(localStorage.getItem(draftKey())).toBeNull();
+        });
+
+        it('removes an expired draft instead of offering it', async () => {
+            storeDraft({ base: value(10) });
+            vi.setSystemTime(new Date('2026-09-08T10:30:00.001Z'));
+            const wrapper = mountWithServer(10);
+            await nextTick();
+
+            expect(wrapper.text()).not.toContain('Encontrámos alterações');
+            expect(typed(wrapper)).toBe('10');
+            expect(localStorage.getItem(draftKey())).toBeNull();
+        });
+
+        it('does not let the draft overwrite what was typed before deciding', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(10);
+            await nextTick();
+
+            await editPoints(wrapper, '18');
+
+            expect(button(wrapper, 'Recuperar alterações')).toBeUndefined();
+            expect(wrapper.text()).toContain('1 valor diferente do que está na grelha');
+            expect(typed(wrapper)).toBe('18');
+        });
     });
 
     it('updates the offline indicator without preventing edits', async () => {

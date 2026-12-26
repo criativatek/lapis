@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 
-import { computeStructuralFingerprint, useGridDraft } from './useGridDraft';
+import {
+    computeStructuralFingerprint,
+    DRAFT_TTL_MS,
+    useGridDraft,
+} from './useGridDraft';
 import type { DraftCell, GridDraftScope } from './useGridDraft';
 
 const scope: GridDraftScope = {
@@ -61,6 +65,62 @@ describe('useGridDraft', () => {
         vi.advanceTimersByTime(400);
 
         expect(localStorage.length).toBe(1);
+    });
+
+    function store(key: string, ageMs: number): void {
+        localStorage.setItem(
+            key,
+            JSON.stringify({
+                savedAt: new Date(Date.now() - ageMs).toISOString(),
+                structuralFingerprint: currentFingerprint,
+                cells: { '11:2': assessedZeroCell },
+            }),
+        );
+    }
+
+    const ownKey = 'lapis:grid-draft:01ORG:17:01INSTRUMENT';
+
+    it('keeps a draft up to fourteen days old', () => {
+        store(ownKey, DRAFT_TTL_MS);
+
+        expect(
+            useGridDraft(scope, currentFingerprint).readDraft(),
+        ).not.toBeNull();
+    });
+
+    it('removes an expired draft when reading it', () => {
+        const draft = useGridDraft(scope, currentFingerprint);
+        store(ownKey, DRAFT_TTL_MS + 1);
+
+        expect(draft.readDraft()).toBeNull();
+        expect(localStorage.getItem(ownKey)).toBeNull();
+    });
+
+    it('sweeps expired drafts of other grids and leaves everything else', () => {
+        const expired = 'lapis:grid-draft:02ORG:99:OTHER';
+        const recent = 'lapis:grid-draft:01ORG:17:RECENT';
+        const unrelated = 'lapis:comment-draft:01ORG';
+        store(expired, DRAFT_TTL_MS + 1);
+        store(recent, 1000);
+        store(unrelated, DRAFT_TTL_MS + 1);
+
+        useGridDraft(scope, currentFingerprint);
+
+        expect(localStorage.getItem(expired)).toBeNull();
+        expect(localStorage.getItem(recent)).not.toBeNull();
+        expect(localStorage.getItem(unrelated)).not.toBeNull();
+    });
+
+    it('keeps the fingerprint of an older structure when asked to', () => {
+        const draft = useGridDraft(scope, currentFingerprint);
+
+        draft.writeDraft({ '11:2': assessedZeroCell }, 'older-structure');
+        draft.flush();
+
+        expect(draft.readDraft()?.structuralFingerprint).toBe(
+            'older-structure',
+        );
+        expect(draft.isCompatible()).toBe(false);
     });
 
     it('reads exactly the cells from an existing draft', () => {
