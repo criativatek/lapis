@@ -59,6 +59,9 @@ class TeachingEntryTest extends TestCase
         $this->heAct()->get('/dashboard')->assertRedirect(route('teaching-levels.start'));
         $this->heAct()->get('/primeiro-acesso/onde-comecar')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/TeachingStart'));
+        // Ver o ecrã sem escolher não conta como escolha: volta a ser perguntado.
+        $this->assertNull($this->heTeacher->refresh()->last_teaching_context);
+        $this->heAct()->get('/dashboard')->assertRedirect(route('teaching-levels.start'));
 
         $this->heAct()->get('/superior')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->where('teachingLevels.switcher', true));
