@@ -811,7 +811,7 @@ function previewAmbient(ambient: string): void {
             <p v-else class="text-sm">
                 Ficou a meio: <strong>«{{ restorableLabel }}»</strong>. Nada
                 volta ao ecrã sem o seu gesto{{
-                    restorable.kind === 'timer' && restorable.state !== 'paused'
+                    restorable.kind === 'timer' && restorable.state === 'running'
                         ? '; a contagem continuou'
                         : ''
                 }}.
