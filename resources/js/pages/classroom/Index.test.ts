@@ -320,6 +320,16 @@ describe('classroom/Index — controlo explícito e ocultação imediata', () =>
         wrapper.unmount();
     });
 
+    it('a faixa não diz que a página foi recarregada (também serve a quem voltou à Sala)', async () => {
+        const wrapper = await reloadAfterStarting(false);
+        const strip = wrapper.find('[data-test="classroom-restore"]').text();
+
+        expect(strip).toContain('Ficou a meio');
+        expect(strip).toContain('a contagem continuou');
+        expect(strip).not.toContain('recarregada');
+        wrapper.unmount();
+    });
+
     it('«Descartar» esquece a sessão', async () => {
         const wrapper = await reloadAfterStarting(false);
 
@@ -1281,5 +1291,39 @@ describe('classroom/Index — revisão de 2763cc2c', () => {
         await flush();
         expect(dialog.textContent).toContain('Ler é viajar.');
         wrapper.unmount();
+    });
+});
+
+describe('classroom/Index — o que o botão «Sumário» anuncia', () => {
+    function hint(extra: Record<string, unknown>): string {
+        const wrapper = mount(Index, {
+            props: {
+                context: { ...context, ...extra },
+                storage_scope: 'scope-hint',
+            },
+        });
+        const text = wrapper
+            .find('[data-test="classroom-project-summary-hint"]')
+            .text();
+
+        wrapper.unmount();
+
+        return text;
+    }
+
+    it('avisa que o TPC vai junto', () => {
+        expect(hint({ homework: 'Página 44.' })).toBe(
+            'O sumário já escrito, com o TPC',
+        );
+        expect(hint({ homework: null })).toBe('O sumário já escrito');
+        expect(hint({ summary: null, homework: 'Página 44.' })).toBe(
+            'Ainda sem sumário; o TPC também aparece',
+        );
+    });
+
+    it('não chama «escrito» ao que só está planeado', () => {
+        expect(hint({ summary_is_planned: true, homework: null })).toBe(
+            'O que está planeado (sem sumário escrito)',
+        );
     });
 });
