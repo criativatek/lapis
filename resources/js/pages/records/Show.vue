@@ -10,8 +10,10 @@ import RecordCommunicationDialog from '@/components/records/RecordCommunicationD
 import { warningFactUrl } from '@/components/records/warningFacts';
 import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
+import { queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { todayInTimeZone } from '@/lib/appDate';
 import { newSubmissionKey } from '@/lib/submissionKey';
 import HomeworkGrid from './HomeworkGrid.vue';
@@ -545,7 +547,40 @@ function throughGrid(event: Event, apply: (value: string) => void, current: () =
     homeworkGrid.value.request(() => apply(value));
 }
 
+// Sair com um registo a meio pergunta; o que se compôs não desaparece em silêncio.
+// Numa edição compara-se com o registo tal como foi aberto.
+const editBaseline = ref('');
+
+const unsavedRecord = useUnsavedForm(form, {
+    label: 'Registo',
+    isDirty: () => (editingUlid.value ? editSnapshot() !== editBaseline.value : createFormHasContent.value),
+    discard: () => cancelEdit(),
+});
+
+function editSnapshot(): string {
+    return JSON.stringify([
+        form.kind,
+        form.description,
+        form.occurred_at,
+        form.enrollment_id,
+        form.domain_id,
+        form.disciplinary_severity,
+        form.homework_status,
+        form.participation_level,
+        form.activity_evaluation,
+        form.activity_include_in_report,
+        form.quick_phrases,
+        form.materials,
+        form.unavailability_reason,
+    ]);
+}
+
+// Abrir outro registo não deita fora, sem perguntar, o que está escrito.
 function edit(record: EvidenceRecordRow): void {
+    unsavedRecord.request(() => openRecord(record));
+}
+
+function openRecord(record: EvidenceRecordRow): void {
     savedIndividualUlid.value = null;
     editingUlid.value = record.ulid;
     incidentRewriteSuggestion.value = null;
@@ -569,6 +604,7 @@ function edit(record: EvidenceRecordRow): void {
     form.lesson_id = record.lesson_id ?? null;
     // Ao corrigir um registo não se aplica advertência nenhuma.
     form.apply_warning = false;
+    editBaseline.value = editSnapshot();
 }
 
 function cancelEdit(): void {
@@ -705,12 +741,14 @@ function resolveConflict(choice: ConflictChoice, recreate = false): void {
 
 /** Desfazer um registo acabado de criar, dentro do prazo, mesmo depois de o aviso desaparecer. */
 function undo(record: EvidenceRecordRow): void {
-    router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, { preserveScroll: true });
+    void queueWrite((track) =>
+        router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, track({ preserveScroll: true })),
+    );
 }
 
 function remove(record: EvidenceRecordRow): void {
     if (confirm('Eliminar este registo?')) {
-        router.delete(`/records/${record.ulid}`, { preserveScroll: true });
+        void queueWrite((track) => router.delete(`/records/${record.ulid}`, track({ preserveScroll: true })));
     }
 }
 
@@ -769,7 +807,9 @@ function showRecord(ulid: string): void {
 
 function unlinkWarningFact(warningUlid: string, factUlid: string): void {
     if (confirm('Retirar este registo da advertência? Os dois registos mantêm-se.')) {
-        router.delete(warningFactUrl(warningUlid, factUlid), { preserveScroll: true, preserveState: true });
+        void queueWrite((track) =>
+            router.delete(warningFactUrl(warningUlid, factUlid), track({ preserveScroll: true, preserveState: true })),
+        );
     }
 }
 
@@ -928,21 +968,23 @@ function requestIncidentRewrite(): void {
 function sendIncidentRewrite(): void {
     isRewritingIncident.value = true;
 
-    router.post(
-        `/classes/${props.schoolClass.ulid}/records/aperfeicoar-descricao`,
-        { kind: form.kind, description: form.description },
-        {
-            preserveScroll: true,
-            preserveState: true,
-            onError: (errors) => {
-                incidentRewriteErrorMessage.value = String(
-                    errors.description ?? Object.values(errors)[0] ?? 'Não foi possível aperfeiçoar a descrição.',
-                );
-            },
-            onFinish: () => {
-                isRewritingIncident.value = false;
-            },
-        },
+    void queueWrite((track) =>
+        router.post(
+            `/classes/${props.schoolClass.ulid}/records/aperfeicoar-descricao`,
+            { kind: form.kind, description: form.description },
+            track({
+                preserveScroll: true,
+                preserveState: true,
+                onError: (errors: Record<string, string>) => {
+                    incidentRewriteErrorMessage.value = String(
+                        errors.description ?? Object.values(errors)[0] ?? 'Não foi possível aperfeiçoar a descrição.',
+                    );
+                },
+                onFinish: () => {
+                    isRewritingIncident.value = false;
+                },
+            }),
+        ),
     );
 }
 
@@ -1303,6 +1345,7 @@ watch(
                     v-model="form.description"
                     rows="2"
                     maxlength="1000"
+                    :readonly="form.processing"
                     class="w-full rounded-md border border-border bg-background px-3 py-2"
                     :placeholder="metaFor(form.kind).descriptionPlaceholder"
                 ></textarea>
