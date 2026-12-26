@@ -1,65 +1,16 @@
 {
-    "criar-elemento (claro)": [
-        {
-            "rule": "select-name",
-            "impact": "critical",
-            "selector": "select[data-testid=\"import-select\"]"
-        }
-    ],
-    "criar-elemento (escuro)": [
-        {
-            "rule": "select-name",
-            "impact": "critical",
-            "selector": "select[data-testid=\"import-select\"]"
-        }
-    ],
+    "criar-elemento (claro)": [],
+    "criar-elemento (escuro)": [],
     "criar-turma (claro)": [],
     "criar-turma (escuro)": [],
     "grelha (claro)": [],
-    "grelha (escuro)": [
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".border-amber-300.text-amber-800.text-\\[10px\\]"
-        },
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".w-24 > .pl-2.pr-5.flex-1"
-        }
-    ],
+    "grelha (escuro)": [],
     "login (claro)": [],
     "login (escuro)": [],
     "painel (claro)": [],
     "painel (escuro)": [],
     "pauta (claro)": [],
-    "pauta (escuro)": [
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".font-semibold.py-1\\.5[colspan=\"2\"]:nth-child(2)"
-        },
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".font-semibold.py-1\\.5[colspan=\"2\"]:nth-child(3)"
-        },
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".font-semibold.py-1\\.5[colspan=\"2\"]:nth-child(4)"
-        },
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".font-semibold.py-1\\.5[colspan=\"2\"]:nth-child(5)"
-        },
-        {
-            "rule": "color-contrast",
-            "impact": "serious",
-            "selector": ".font-semibold.py-1\\.5[colspan=\"2\"]:nth-child(6)"
-        }
-    ],
+    "pauta (escuro)": [],
     "turma (claro)": [],
     "turma (escuro)": [],
     "turmas (claro)": [],
