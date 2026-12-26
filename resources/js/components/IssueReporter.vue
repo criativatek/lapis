@@ -234,7 +234,7 @@ async function openReporter(): Promise<void> {
     discardScreenshot();
 
     try {
-        const hide = Array.from(document.querySelectorAll<HTMLElement>('[data-issue-launcher]'));
+        const hide = Array.from(document.querySelectorAll<HTMLElement>('[data-issue-launcher], [data-lapis-overlay]'));
 
         screenshot.value = await capture(hide, { silent: true });
         form.screenshot_warning = screenshot.value?.warning ?? null;
@@ -259,7 +259,7 @@ async function takeScreenshot(): Promise<void> {
         // escurecido a 50% — o defeito reportado no SUP-2B5T3J.
         const hide = Array.from(
             document.querySelectorAll<HTMLElement>(
-                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher]',
+                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher], [data-lapis-overlay]',
             ),
         );
 
