@@ -26,7 +26,7 @@ class StudentEnrollmentService
     public function __construct(
         protected CurrentOrganization $currentOrganization,
         protected Limits $limits,
-        protected ExperimentalStudentLimit $experimentalLimit,
+        protected ExperimentalStudentLimit $experimentalLimit = new ExperimentalStudentLimit,
     ) {}
 
     /**
