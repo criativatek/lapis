@@ -12,6 +12,7 @@ use App\Models\OrganizationType;
 use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
@@ -175,10 +176,19 @@ class SelfActivationTest extends TestCase
         $this->post('/primeiro-acesso/niveis', ['teaching_levels' => 'higher'])->assertRedirect(route('higher-education.activation'));
     }
 
+    /** A concessão do ensaio passa a ser uma ativação autónoma (só essas têm o limite). */
+    private function asSelfActivated(): void
+    {
+        CapabilityGrant::query()->withoutGlobalScope('organization')->toBase()
+            ->where('organization_id', $this->heOrganization->getKey())->update(['reason' => Activation::GRANT_REASON]);
+        app(Entitlements::class)->flush();
+    }
+
     public function test_higher_students_have_their_own_experimental_limit(): void
     {
         config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_student_limit' => 2]);
         $this->higherUnit(2);
+        $this->asSelfActivated();
         $third = fn () => $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => 'Estudante Fictício 3', 'number' => 'F03']);
 
         $third()->assertSessionHasErrors('limit');
@@ -196,6 +206,7 @@ class SelfActivationTest extends TestCase
     {
         config(['lapis.higher_education.experimental_student_limit' => 2]);
         $this->higherUnit(1);
+        $this->asSelfActivated();
         $preview = fn (string $text) => $this->heAct()->postJson("/superior/unidades/{$this->heClass->ulid}/estudantes/lista/pre-visualizar", ['text' => $text]);
 
         $preview("Número;Nome\nF02;Ana Fictícia\nF03;Bruno Fictício")->assertOk()

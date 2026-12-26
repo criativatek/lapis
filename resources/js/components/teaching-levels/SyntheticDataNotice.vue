@@ -14,6 +14,10 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
         class="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
         data-test="synthetic-data-notice"
     >
+        <p v-if="experiment.ended" data-test="experiment-ended">
+            A fase experimental terminou. Pode consultar e exportar o que fez;
+            não é possível alterar.
+        </p>
         <p v-if="experiment.syntheticDataOnly">
             <strong>Experimental</strong> · use apenas dados fictícios.
         </p>

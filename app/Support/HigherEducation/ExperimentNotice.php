@@ -13,7 +13,7 @@ final class ExperimentNotice
 {
     private const WARN_DAYS = 30;
 
-    /** @return array{syntheticDataOnly: bool, endsOn: string|null}|null */
+    /** @return array{syntheticDataOnly: bool, endsOn: string|null, ended: bool}|null */
     public static function for(Organization $organization): ?array
     {
         $latest = CapabilityGrant::query()
@@ -28,11 +28,22 @@ final class ExperimentNotice
             return null;
         }
 
-        $synthetic = config('lapis.higher_education.real_data_allowed') !== true;
-        $endsOn = $latest->expires_at->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS))
-            ? $latest->expires_at->copy()->setTimezone($organization->timezone)->format('d/m/Y')
+        // A data oficial pode já ter avançado sem o comando ter corrido.
+        $end = $latest->expires_at;
+        $official = SelfService::enabled() ? ExperimentalPeriod::endsAt($organization->timezone) : null;
+        if ($official !== null && $official->greaterThan($end)) {
+            $end = $official;
+        }
+
+        $ended = $end->isPast();
+        $synthetic = ! $ended && config('lapis.higher_education.real_data_allowed') !== true;
+        // Uma data passada nunca se anuncia como futura.
+        $endsOn = ! $ended && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS))
+            ? $end->copy()->setTimezone($organization->timezone)->format('d/m/Y')
             : null;
 
-        return $synthetic || $endsOn !== null ? ['syntheticDataOnly' => $synthetic, 'endsOn' => $endsOn] : null;
+        return $synthetic || $ended || $endsOn !== null
+            ? ['syntheticDataOnly' => $synthetic, 'endsOn' => $endsOn, 'ended' => $ended]
+            : null;
     }
 }

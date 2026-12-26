@@ -162,4 +162,6 @@ export type SharedHigherExperiment = {
     syntheticDataOnly: boolean;
     /** `dd/mm/aaaa`, só quando o fim está próximo. */
     endsOn: string | null;
+    /** O período terminou: a área está só para consulta. */
+    ended: boolean;
 };

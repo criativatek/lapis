@@ -11,6 +11,7 @@ use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
 use App\Models\SchoolClass;
+use App\Support\Entitlements\Entitlements;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -177,7 +178,8 @@ class HigherEducationUnitView
 
     private function canEdit(SchoolClass $class): bool
     {
-        return Gate::allows('manageAssessmentMoments', $class);
+        // Só para consulta (fim da experimentação, suspensão): não se oferece o que o servidor recusa.
+        return Gate::allows('manageAssessmentMoments', $class) && app(Entitlements::class)->allows('higher_education');
     }
 
     private function studentName(Enrollment $enrollment): string

@@ -754,9 +754,12 @@ return [
         // dados fictícios» nas contas que se ativaram sozinhas.
         'real_data_allowed' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ALLOWED', false),
 
-        // Limite experimental próprio de estudantes do superior por conta (0 = sem limite).
-        // Acompanha sempre a exclusão desses estudantes do limite do plano, com ou sem a chave.
-        'experimental_student_limit' => (int) env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_STUDENT_LIMIT', 500),
+        // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
+        // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou
+        // ilegível vale 500, e não «sem limite».
+        'experimental_student_limit' => is_numeric($higherStudentLimit = env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_STUDENT_LIMIT', 500))
+            ? (int) $higherStudentLimit
+            : 500,
     ],
 
     'personal_collaboration' => [

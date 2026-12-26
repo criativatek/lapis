@@ -5,6 +5,7 @@ namespace App\Support\HigherEducation;
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
+use App\Models\OrganizationSubscription;
 use App\Models\User;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
@@ -33,7 +34,7 @@ final class Activation
 
     public function status(Organization $organization, User $user): string
     {
-        if ($this->entitlements->canReadFor($organization, 'higher_education')) {
+        if ($this->entitlements->allowsFor($organization, 'higher_education')) {
             return self::ACTIVE;
         }
 
@@ -49,6 +50,7 @@ final class Activation
         // Um bloqueio posto pela administração da plataforma não se contorna, nem deixa uma
         // concessão latente à espera de ele sair.
         if (! SelfService::enabled()
+            || ! self::eligible($organization)
             || $this->disabledByAdministration($organization)
             || ! $user->owns($organization)
             || $this->entitlements->accessStateFor($organization, 'higher_education') !== AccessState::Locked
@@ -60,7 +62,71 @@ final class Activation
         return self::AVAILABLE;
     }
 
-    private function disabledByAdministration(Organization $organization): bool
+    /**
+     * Quem pode ativar-se e ser prolongado: uma conta pessoal viva (nem encerrada ou a
+     * encerrar, nem desativada) e com um plano em vigor — uma conta suspensa não.
+     */
+    public static function eligible(Organization $organization): bool
+    {
+        $owner = $organization->owner;
+
+        return $organization->isPersonal()
+            && $organization->closure_requested_at === null
+            && $owner !== null
+            && $owner->closure_requested_at === null
+            && $owner->deactivated_at === null
+            && $owner->anonymized_at === null
+            && OrganizationSubscription::query()
+                ->withoutGlobalScope('organization')
+                ->where('organization_id', $organization->getKey())
+                ->get()
+                ->contains(fn (OrganizationSubscription $subscription): bool => $subscription->isInForce());
+    }
+
+    /**
+     * O que uma ativação autónoma JÁ EXPIRADA ainda dá. O trabalho nunca fica escondido: só
+     * consulta e exportação. Se a data oficial avançou, volta a escrita logo, sem esperar pelo
+     * comando que regista o prolongamento. `null` = não há ativação expirada.
+     */
+    public static function accessAfterExpiry(Organization $organization): ?AccessState
+    {
+        $expired = CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('reason', self::GRANT_REASON)
+            ->whereNull('revoked_at')
+            ->where('expires_at', '<=', now())
+            ->exists();
+
+        if (! $expired) {
+            return null;
+        }
+
+        return SelfService::enabled() && ExperimentalPeriod::endsAt($organization->timezone) !== null && self::eligible($organization)
+            ? AccessState::Allowed
+            : AccessState::ReadOnly;
+    }
+
+    /**
+     * Se o acesso ao superior desta organização vem da ativação autónoma — e de mais nada. É a
+     * essas, e só a essas, que se aplica o limite experimental de estudantes.
+     */
+    public static function accessIsSelfService(int $organizationId): bool
+    {
+        $grants = CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organizationId)
+            ->whereNull('revoked_at')
+            ->whereHas('modules', fn ($query) => $query->where('key', 'higher_education'));
+
+        return (clone $grants)->where('reason', self::GRANT_REASON)->exists()
+            && ! $grants->where(fn ($query) => $query->whereNull('reason')->orWhere('reason', '!=', self::GRANT_REASON))
+                ->where('starts_at', '<=', now())
+                ->where('expires_at', '>', now())
+                ->exists();
+    }
+
+    public function disabledByAdministration(Organization $organization): bool
     {
         return OrganizationModuleOverride::query()
             ->withoutGlobalScope('organization')

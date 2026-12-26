@@ -13,9 +13,10 @@ use Illuminate\Validation\ValidationException;
  * O limite próprio do ensino superior na fase experimental: quantos estudantes distintos, com
  * inscrição ativa em unidades curriculares de anos por encerrar, cabem numa organização.
  *
- * ANDA SEMPRE COM A EXCLUSÃO dos estudantes do superior do limite de alunos do plano (C01-S):
- * por isso não depende da chave da disponibilização — senão, desligá-la deixaria o superior sem
- * limite nenhum. Configurável (0 = sem limite); não altera planos.
+ * EXCLUSÃO SEMPRE; LIMITE PRÓPRIO SÓ NA ATIVAÇÃO AUTÓNOMA. Os estudantes do superior ficam
+ * fora do limite de alunos do plano em todas as organizações (C01-S); este limite aplica-se só a
+ * quem tem o superior por ativação autónoma — o acesso dado pela administração não ganha um
+ * limite novo. Não depende da chave. Configurável (0 = sem limite); não altera planos.
  */
 final class ExperimentalStudentLimit
 {
@@ -33,22 +34,26 @@ final class ExperimentalStudentLimit
             return;
         }
 
-        // Serializa duas inscrições em simultâneo na mesma organização.
+        // O bloqueio da organização serializa duas inscrições em simultâneo. As contagens são
+        // leituras BLOQUEANTES: em MySQL, uma leitura comum veria a fotografia do início da
+        // transação e não o que a outra acabou de gravar.
         Organization::query()->whereKey($class->organization_id)->lockForUpdate()->firstOrFail();
 
-        $students = $this->activeStudents((int) $class->organization_id);
-
-        // Quem já está noutra unidade curricular não conta duas vezes.
-        if ($studentId !== null && (clone $students)->where('student_id', $studentId)->exists()) {
+        if (! Activation::accessIsSelfService((int) $class->organization_id)) {
             return;
         }
 
-        if ($students->distinct()->count('student_id') >= $limit) {
-            throw ValidationException::withMessages(['limit' => __(
-                'Atingiu o limite de :limit estudantes do ensino superior na fase experimental. Os dados existentes são mantidos.',
-                ['limit' => $limit],
-            )]);
+        $students = $this->activeStudents((int) $class->organization_id)->lockForUpdate()->pluck('student_id')->unique();
+
+        // Quem já está noutra unidade curricular não conta duas vezes.
+        if (($studentId !== null && $students->contains($studentId)) || $students->count() < $limit) {
+            return;
         }
+
+        throw ValidationException::withMessages(['limit' => __(
+            'Atingiu o limite de :limit estudantes do ensino superior na fase experimental. Os dados existentes são mantidos.',
+            ['limit' => $limit],
+        )]);
     }
 
     /**
@@ -61,7 +66,8 @@ final class ExperimentalStudentLimit
     {
         $limit = $this->limit();
 
-        if ($limit <= 0 || ! $class->academicYear?->isHigherEducation()) {
+        if ($limit <= 0 || ! $class->academicYear?->isHigherEducation()
+            || ! Activation::accessIsSelfService((int) $class->organization_id)) {
             return null;
         }
 

@@ -69,7 +69,8 @@ class ActivateExperimentalAccess
 
         $properties = [
             'capability_grant_id' => $grant->getKey(),
-            'conditions_version' => config('higher_education_conditions.version'),
+            // A versão das condições só se grava quando alguém as aceitou.
+            ...($teacher === null ? [] : ['conditions_version' => config('higher_education_conditions.version')]),
             'expires_at' => $grant->expires_at->toIso8601String(),
         ];
 
