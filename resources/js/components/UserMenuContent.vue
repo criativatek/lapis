@@ -75,6 +75,7 @@ function switchTo(ulid: string): void {
 const handleLogout = () => {
     router.flushAll();
     // Só quando a sessão termina mesmo: uma grelha com notas por guardar pode ainda perguntar.
+    // Ligado em `click.capture`: tem de se registar ANTES de o `Link` iniciar a visita.
     whenExitStarts(logout().url, forgetTeacherWorkOnExit);
 };
 </script>
@@ -186,7 +187,7 @@ const handleLogout = () => {
         <Link
             class="block w-full cursor-pointer"
             :href="logout()"
-            @click="handleLogout"
+            @click.capture="handleLogout"
             as="button"
             data-test="logout-button"
         >
