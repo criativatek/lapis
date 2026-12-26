@@ -141,4 +141,20 @@ describe('records/Show — proteção do registo', () => {
 
         expect((page.get('textarea').element as HTMLTextAreaElement).value).toBe('');
     });
+
+    it('depois de um registo individual, marcar a caixa de um aluno não redesenha a página antes do `change`', async () => {
+        const on = vi.spyOn(fake().router, 'on');
+        const page = mountPage();
+        const flash = on.mock.calls.find(([name]) => name === 'flash')![1];
+        flash(new CustomEvent('flash', { detail: { flash: { record_created: { ulid: 'novo', individual: true } } } }));
+        await page.findAll('button').find((button) => button.text() === 'Alunos')!.trigger('click');
+        const box = page.get('input[type="checkbox"]');
+
+        await box.trigger('input');
+        expect(page.find('[data-test="saved-communication"]').exists()).toBe(true);
+
+        await box.trigger('change');
+        expect(page.find('[data-test="saved-communication"]').exists()).toBe(false);
+        on.mockRestore();
+    });
 });

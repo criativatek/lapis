@@ -929,6 +929,16 @@ function dismissSavedNotice(): void {
     savedIndividualUlid.value = null;
 }
 
+// Numa caixa de seleção o `input` chega antes do `change`, que é o que o `v-model` ouve:
+// redesenhar aí a página desmarcava-a. O aviso sai no `change`.
+function dismissSavedNoticeOnTyping(event: Event): void {
+    const target = event.target as HTMLInputElement;
+
+    if (target.type !== 'checkbox' && target.type !== 'radio') {
+        dismissSavedNotice();
+    }
+}
+
 const stopListeningStart = router.on('start', () => {
     savedIndividualUlid.value = null;
 });
@@ -1065,7 +1075,7 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNoticeOnTyping" @change="dismissSavedNotice">
             <!-- Enquanto grava, nada se mexe: o que foi enviado e o que está no ecrã são o mesmo. -->
             <fieldset :disabled="form.processing" class="min-w-0 space-y-3">
             <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. {{ lessonContext.date <= today ? 'A data do registo é a da aula.' : 'A aula ainda não aconteceu: o registo fica com a data de hoje.' }}</p>
