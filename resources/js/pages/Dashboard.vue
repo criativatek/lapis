@@ -16,6 +16,7 @@ import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
 import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
+import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
@@ -225,6 +226,9 @@ function restoreReadiness(): void {
     <Head title="Painel do Professor" />
 
     <div class="flex flex-col gap-6 p-4 sm:p-5 lg:px-6">
+        <!-- Quem leciona no superior e ainda não o ativou (só com a disponibilização ligada). -->
+        <HigherActivationCard />
+
         <DashboardHero
             ref="hero"
             :teacher-name="teacherName"

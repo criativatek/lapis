@@ -64,6 +64,8 @@ type Preview = {
     to_enroll_count: number;
     pending_decision_count: number;
     can_confirm: boolean;
+    /** A lista não cabe no limite experimental: não se confirma. */
+    limit_message?: string;
     fingerprint: string;
 };
 
@@ -993,6 +995,14 @@ function columnExample(index: number): string {
         </p>
 
         <template v-if="preview">
+            <p
+                v-if="preview.limit_message"
+                role="alert"
+                class="rounded-md border border-destructive/50 p-3 text-sm text-destructive"
+                data-test="student-list-limit"
+            >
+                {{ preview.limit_message }}
+            </p>
             <div
                 ref="statusRegion"
                 tabindex="-1"

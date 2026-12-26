@@ -750,8 +750,12 @@ return [
         // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
         'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
 
+        // Passa a `true` quando os textos F1–F4 estiverem aprovados: desliga o aviso «use apenas
+        // dados fictícios» nas contas que se ativaram sozinhas.
+        'real_data_allowed' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ALLOWED', false),
+
         // Limite experimental próprio de estudantes do superior por conta (0 = sem limite).
-        // Só com a chave. Não altera o limite de alunos do plano.
+        // Acompanha sempre a exclusão desses estudantes do limite do plano, com ou sem a chave.
         'experimental_student_limit' => (int) env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_STUDENT_LIMIT', 500),
     ],
 

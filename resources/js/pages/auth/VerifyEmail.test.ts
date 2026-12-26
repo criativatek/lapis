@@ -5,7 +5,13 @@ import VerifyEmail from './VerifyEmail.vue';
 
 const { passthrough } = vi.hoisted(() => ({
     passthrough: (tag: string) =>
-        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, attrs, slots.default?.({ processing: false })) }),
+        defineComponent({
+            inheritAttrs: false,
+            setup:
+                (_, { attrs, slots }) =>
+                () =>
+                    h(tag, attrs, slots.default?.({ processing: false })),
+        }),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -16,7 +22,9 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => ({ props: {} }),
 }));
 
-vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('button') }));
+vi.mock('@/components/TextLink.vue', () => ({
+    default: passthrough('button'),
+}));
 
 /**
  * Validação do professor (25/12, ensaiado no browser): «Terminar sessão», no
@@ -25,9 +33,13 @@ vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('button') }))
  */
 describe('auth/VerifyEmail — alvo de toque de «Terminar sessão»', () => {
     it('tem 44 px de altura mínima', () => {
-        const button = mount(VerifyEmail).get('[data-test="verify-email-logout"]');
+        const button = mount(VerifyEmail).get(
+            '[data-test="verify-email-logout"]',
+        );
 
         expect(button.text()).toBe('Terminar sessão');
-        expect(button.classes()).toEqual(expect.arrayContaining(['min-h-11', 'items-center']));
+        expect(button.classes()).toEqual(
+            expect.arrayContaining(['min-h-11', 'items-center']),
+        );
     });
 });

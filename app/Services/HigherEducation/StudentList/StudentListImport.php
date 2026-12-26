@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Classes\StudentAlreadyEnrolled;
 use App\Services\StudentEnrollmentService;
+use App\Support\HigherEducation\ExperimentalStudentLimit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -44,6 +45,7 @@ final class StudentListImport
         private readonly StudentListClassifier $classifier,
         private readonly StudentListNormalizer $normalizer,
         private readonly StudentEnrollmentService $enrollments,
+        private readonly ExperimentalStudentLimit $limit = new ExperimentalStudentLimit,
     ) {}
 
     /**
@@ -59,7 +61,37 @@ final class StudentListImport
         $parsed = $this->parser->parse($text, $columnRoles, $firstRowIsHeader);
         $classification = $this->classify($class, $teacher, $parsed, $decisions);
 
-        return $this->payload($parsed, $classification, $columnRoles !== null);
+        $payload = $this->payload($parsed, $classification, $columnRoles !== null);
+
+        // A confirmação é atómica: uma lista que não cabe no limite experimental não se promete.
+        $shortage = $this->shortage($class, $teacher, $classification);
+        if ($shortage !== null) {
+            $payload['can_confirm'] = false;
+            $payload['limit_message'] = $shortage;
+        }
+
+        return $payload;
+    }
+
+    private function shortage(SchoolClass $class, User $teacher, ClassificationResult $classification): ?string
+    {
+        $new = 0;
+        $existing = [];
+        $records = null;
+
+        foreach ($classification->rows as $row) {
+            if ($row->action === EnrollmentAction::CreateStudent) {
+                $new++;
+            } elseif ($row->action === EnrollmentAction::AssociateExisting && $row->match?->reference !== null) {
+                $records ??= $this->recordStudents($class, $teacher);
+                $student = $records[$row->match->reference] ?? null;
+                if ($student !== null) {
+                    $existing[] = (int) $student->getKey();
+                }
+            }
+        }
+
+        return $this->limit->shortage($class, $new, $existing);
     }
 
     /**

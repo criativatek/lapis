@@ -12,7 +12,8 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Recuperar palavra-passe',
-        description: 'Escreva o seu e-mail para receber a ligação de recuperação',
+        description:
+            'Escreva o seu e-mail para receber a ligação de recuperação',
     },
 });
 

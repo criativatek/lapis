@@ -19,7 +19,8 @@ defineOptions({
 });
 
 defineProps<{
-    higherAccess?: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
+    higherAccess?:
+        'active' | 'available' | 'institution' | 'unavailable' | 'ended';
     readOnly?: boolean;
 }>();
 

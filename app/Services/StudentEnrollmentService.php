@@ -37,10 +37,6 @@ class StudentEnrollmentService
         return DB::transaction(function () use ($class, $data): Enrollment {
             $status = $data['status'] ?? EnrollmentStatus::Active->value;
 
-            if ($status === EnrollmentStatus::Active->value) {
-                $this->experimentalLimit->assertRoom($class);
-            }
-
             // This always creates a brand-new Student, so the only question
             // is whether the enrolment it is born with is itself Active
             // (§Lote 3): a roster row can arrive already TransferredOut/Left
@@ -48,7 +44,9 @@ class StudentEnrollmentService
             // carried for a student appearing here for the first time), and
             // that student was never "active" for even one instant — nothing
             // to guard, nothing consumed.
-            if ($status === EnrollmentStatus::Active->value && ! $this->isHigherEducationUnit($class)) {
+            if ($status === EnrollmentStatus::Active->value && $this->isHigherEducationUnit($class)) {
+                $this->experimentalLimit->assertRoom($class);
+            } elseif ($status === EnrollmentStatus::Active->value) {
                 // Row-locked BEFORE counting usage — same Organization-lock
                 // pattern as ClassService::create(), see its own comment.
                 $organization = Organization::query()
@@ -116,10 +114,6 @@ class StudentEnrollmentService
         return DB::transaction(function () use ($class, $student, $enrolledOn, $status, $statusReason): Enrollment {
             $status ??= EnrollmentStatus::Active->value;
 
-            if ($status === EnrollmentStatus::Active->value) {
-                $this->experimentalLimit->assertRoom($class, (int) $student->getKey());
-            }
-
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             if ($class->activeEnrollments()->where('student_id', $student->getKey())->exists()) {
@@ -134,7 +128,9 @@ class StudentEnrollmentService
 
             // Já conta se tem outra inscrição ativa OU um acompanhamento vigente
             // (E13, D3): um aluno é uma unidade, qualquer que seja o caminho.
-            if ($status === EnrollmentStatus::Active->value && ! $this->isHigherEducationUnit($class)) {
+            if ($status === EnrollmentStatus::Active->value && $this->isHigherEducationUnit($class)) {
+                $this->experimentalLimit->assertRoom($class, (int) $student->getKey());
+            } elseif ($status === EnrollmentStatus::Active->value) {
                 $organization = Organization::query()
                     ->whereKey($this->currentOrganization->id())
                     ->lockForUpdate()
@@ -253,7 +249,6 @@ class StudentEnrollmentService
                 && $enrollment->status !== EnrollmentStatus::Active;
 
             if ($reactivatesStudent) {
-                $this->experimentalLimit->assertRoom($enrollment->schoolClass, (int) $enrollment->student_id);
                 $this->assertRoomToReactivate($enrollment);
             }
 
@@ -329,6 +324,8 @@ class StudentEnrollmentService
     public function assertRoomToReactivate(Enrollment $enrollment): void
     {
         if ($this->isHigherEducationUnit($enrollment->schoolClass)) {
+            $this->experimentalLimit->assertRoom($enrollment->schoolClass, (int) $enrollment->student_id);
+
             return;
         }
 
@@ -411,7 +408,8 @@ class StudentEnrollmentService
 
     /**
      * Uma unidade curricular do ensino superior: a inscrição não consome o limite de alunos
-     * (decisão do responsável de 26/12, piloto). `Limits` aplica a mesma regra ao contar.
+     * (decisão do responsável de 26/12, piloto). `Limits` aplica a mesma regra ao contar, e em troca
+     * vale o limite experimental próprio (`ExperimentalStudentLimit`): as duas andam sempre juntas.
      */
     private function isHigherEducationUnit(SchoolClass $class): bool
     {

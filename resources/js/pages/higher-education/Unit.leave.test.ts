@@ -184,6 +184,25 @@ describe('higher-education/Unit — sair com alterações por guardar', () => {
         expect(dialogText()).toBe('');
     });
 
+    it('a recusa pelo limite experimental diz-se junto do formulário', async () => {
+        await wrapper.get('[data-test="tab-estudantes"]').trigger('click');
+        await wrapper.get('#student-name').setValue('Estudante Fictício B');
+        await wrapper
+            .get('#student-name')
+            .element.closest('form')!
+            .dispatchEvent(new Event('submit'));
+        await settle();
+
+        fake()
+            .forms.find((form) => 'name' in form)!
+            .fail({ limit: 'Atingiu o limite de 500 estudantes.' });
+        await settle();
+
+        expect(wrapper.get('[data-test="student-limit-error"]').text()).toBe(
+            'Atingiu o limite de 500 estudantes.',
+        );
+    });
+
     it('juntar um estudante nesta página não pergunta: a grelha não se perde', async () => {
         await typeGrade('14');
         await wrapper.get('[data-test="tab-estudantes"]').trigger('click');

@@ -39,7 +39,7 @@ class ExtendHigherEducationExperiment extends Command
             $extended += DB::transaction(function () use ($organizationId, $activate, $activation): int {
                 $organization = Organization::query()->whereKey($organizationId)->lockForUpdate()->first();
 
-                if ($organization === null || $activation->wasRevoked($organization)) {
+                if ($organization === null || $activation->wasRevoked($organization) || ! $this->stillInUse($organization)) {
                     return 0;
                 }
 
@@ -65,5 +65,18 @@ class ExtendHigherEducationExperiment extends Command
         $this->info("Ativações prolongadas: {$extended}.");
 
         return self::SUCCESS;
+    }
+
+    /** Só se prolonga uma conta pessoal viva: nem encerrada ou a encerrar, nem desativada. */
+    private function stillInUse(Organization $organization): bool
+    {
+        $owner = $organization->owner;
+
+        return $organization->isPersonal()
+            && $organization->closure_requested_at === null
+            && $owner !== null
+            && $owner->closure_requested_at === null
+            && $owner->deactivated_at === null
+            && $owner->anonymized_at === null;
     }
 }

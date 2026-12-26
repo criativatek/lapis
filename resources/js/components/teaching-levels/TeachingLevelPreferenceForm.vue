@@ -11,7 +11,8 @@ const props = defineProps<{
     /** Acesso técnico: vê-se a preferência, não se altera. */
     readOnly?: boolean;
     /** O que esta conta pode fazer quanto ao superior (só com a chave ligada). */
-    higherAccess?: 'active' | 'available' | 'institution' | 'unavailable';
+    higherAccess?:
+        'active' | 'available' | 'institution' | 'unavailable' | 'ended';
 }>();
 
 const form = useForm<{ teaching_levels: TeachingLevels | null }>({
@@ -79,6 +80,15 @@ function save(): void {
         >
             Nesta instituição, o acesso ao ensino superior depende da
             administração.
+        </p>
+        <p
+            v-else-if="higherAccess === 'ended'"
+            class="text-sm text-muted-foreground"
+            data-test="higher-ended"
+        >
+            O período de experimentação do ensino superior terminou. Os seus
+            dados mantêm-se e pode exportá-los em Configurações › Perfil,
+            «Exportar os meus dados».
         </p>
         <p
             v-else-if="higherAccess === 'unavailable'"

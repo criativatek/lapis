@@ -91,7 +91,9 @@ defineOptions({
             </div>
 
             <div class="grid gap-2">
-                <Label for="password_confirmation">Confirmar palavra-passe</Label>
+                <Label for="password_confirmation"
+                    >Confirmar palavra-passe</Label
+                >
                 <PasswordInput
                     id="password_confirmation"
                     required
@@ -116,12 +118,16 @@ defineOptions({
             </Button>
         </div>
 
-        <p class="-mt-2 text-center text-xs leading-relaxed text-muted-foreground">
+        <p
+            class="-mt-2 text-center text-xs leading-relaxed text-muted-foreground"
+        >
             Ao criar conta aceita os
             <TextLink :href="terms()" class="underline underline-offset-4"
                 >Termos de Utilização</TextLink
             >, incluindo o
-            <TextLink :href="processingAgreement()" class="underline underline-offset-4"
+            <TextLink
+                :href="processingAgreement()"
+                class="underline underline-offset-4"
                 >Acordo de Tratamento de Dados</TextLink
             >, e confirma ter lido a
             <TextLink :href="privacy()" class="underline underline-offset-4"

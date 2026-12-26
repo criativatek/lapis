@@ -11,8 +11,8 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
-use App\Support\Organizations\MembershipException;
 use App\Support\HigherEducation\FirstAccess;
+use App\Support\Organizations\MembershipException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 

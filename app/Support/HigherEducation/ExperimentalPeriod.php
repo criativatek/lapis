@@ -11,12 +11,6 @@ use Carbon\CarbonImmutable;
  */
 final class ExperimentalPeriod
 {
-    /**
-     * A versão do aviso que se aceita ao ativar. PROPOSTA «a aprovar»
-     * (textos-legais-F1-F4-20261226/AVISO-FASE-EXPERIMENTAL). Mudar o texto muda a versão.
-     */
-    public const CONDITIONS_VERSION = 'experimental-2026-12-26-a-aprovar';
-
     public static function endsAt(string $timezone): ?CarbonImmutable
     {
         $value = config('lapis.higher_education.experimental_until');

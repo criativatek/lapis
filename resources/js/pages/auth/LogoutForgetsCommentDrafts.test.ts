@@ -6,7 +6,13 @@ import VerifyEmail from './VerifyEmail.vue';
 
 const { passthrough } = vi.hoisted(() => ({
     passthrough: (tag: string) =>
-        defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h(tag, attrs, slots.default?.({ processing: false })) }),
+        defineComponent({
+            inheritAttrs: false,
+            setup:
+                (_, { attrs, slots }) =>
+                () =>
+                    h(tag, attrs, slots.default?.({ processing: false })),
+        }),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -17,7 +23,9 @@ vi.mock('@inertiajs/vue3', () => ({
     usePage: () => ({ props: {} }),
 }));
 
-vi.mock('@/components/TextLink.vue', () => ({ default: passthrough('button') }));
+vi.mock('@/components/TextLink.vue', () => ({
+    default: passthrough('button'),
+}));
 
 const draftKey = 'lapis:comment-draft:/instruments/i/students/e/comment';
 
@@ -29,10 +37,21 @@ describe('saídas de sessão fora do menu', () => {
     afterEach(() => window.sessionStorage.clear());
 
     it('«Convite para outra conta» apaga os rascunhos ao terminar sessão', async () => {
-        window.sessionStorage.setItem(draftKey, '{"owner":"1:A","text":"x","savedAt":""}');
+        window.sessionStorage.setItem(
+            draftKey,
+            '{"owner":"1:A","text":"x","savedAt":""}',
+        );
 
-        const wrapper = mount(InvitationMismatch, { props: { organizationName: 'Escola', invitedEmail: 'a@exemplo.pt', currentEmail: 'b@exemplo.pt' } });
-        const button = wrapper.findAll('button').find((candidate) => candidate.text().includes('sessão'))!;
+        const wrapper = mount(InvitationMismatch, {
+            props: {
+                organizationName: 'Escola',
+                invitedEmail: 'a@exemplo.pt',
+                currentEmail: 'b@exemplo.pt',
+            },
+        });
+        const button = wrapper
+            .findAll('button')
+            .find((candidate) => candidate.text().includes('sessão'))!;
 
         await button.trigger('click');
 
@@ -40,11 +59,16 @@ describe('saídas de sessão fora do menu', () => {
     });
 
     it('«Verificação de e-mail» apaga os rascunhos ao terminar sessão', async () => {
-        window.sessionStorage.setItem(draftKey, '{"owner":"1:A","text":"x","savedAt":""}');
+        window.sessionStorage.setItem(
+            draftKey,
+            '{"owner":"1:A","text":"x","savedAt":""}',
+        );
 
         const wrapper = mount(VerifyEmail);
 
-        await wrapper.find('[data-test="verify-email-logout"]').trigger('click');
+        await wrapper
+            .find('[data-test="verify-email-logout"]')
+            .trigger('click');
 
         expect(window.sessionStorage.getItem(draftKey)).toBeNull();
     });
