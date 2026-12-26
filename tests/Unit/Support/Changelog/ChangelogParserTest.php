@@ -93,11 +93,11 @@ class ChangelogParserTest extends TestCase
         $entries = (new ChangelogParser)->parse($path);
 
         $this->assertSame([
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
-                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).',
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
+                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
         ], $entries[0]->sections[0]['items']);
         $this->assertSame([
-            'O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar» (#478).',
+            'O bónus em branco deixa de mostrar dispensa, anulação e «não aplicável» como «Por classificar».',
         ], $entries[0]->sections[1]['items']);
     }
 
@@ -258,6 +258,64 @@ class ChangelogParserTest extends TestCase
     }
 
     #[Test]
+    public function a_bullet_naming_a_server_setting_stays_out(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Adicionado
+        - **Sala**, integrada mas desligada (`CLASSROOM_ENABLED`).
+        - Turma atrás de `LAPIS_DEMO_CLASS_ENABLED=false`.
+        - Lê `config('app.version')`.
+        - A chave `numbering_enabled` passa a existir.
+        - Uma mudança visível.
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame(['Uma mudança visível.'], $entries[0]->sections[0]['items']);
+    }
+
+    #[Test]
+    public function internal_references_are_not_shown_but_other_parentheses_stay(): void
+    {
+        $path = $this->writeFixture(<<<'MD'
+        ## [0.3.0] — 2026-12-25
+
+        ### Alterado
+        - **«Faltou» completo (D-6)**: aparece na narrativa (#493, #498).
+        - **Corrigir um elemento concluído (13.2).** Datas novas (DT-16) e (DR-5) e (D1).
+        - Arredondamento (72,35 lê-se 72,3), por cima (§11.4), com texto (opção C) e (#1 é o primeiro).
+        MD);
+
+        $entries = (new ChangelogParser)->parse($path);
+
+        $this->assertSame([
+            '**«Faltou» completo**: aparece na narrativa.',
+            '**Corrigir um elemento concluído.** Datas novas e e.',
+            'Arredondamento (72,35 lê-se 72,3), por cima (§11.4), com texto (opção C) e (#1 é o primeiro).',
+        ], $entries[0]->sections[0]['items']);
+    }
+
+    #[Test]
+    public function the_recent_releases_announce_nothing_that_is_switched_off(): void
+    {
+        $entries = (new ChangelogParser)->parse(base_path('CHANGELOG.md'), 30);
+
+        foreach ($entries as $entry) {
+            foreach ($entry->sections as $section) {
+                foreach ($section['items'] as $item) {
+                    $this->assertDoesNotMatchRegularExpression(
+                        '/Sala de Aula|Turma de demonstração|Fase 1 dos registos|esquema 57|LAPIS_|_ENABLED|\(#\d+/u',
+                        $item,
+                        $entry->version,
+                    );
+                }
+            }
+        }
+    }
+
+    #[Test]
     public function a_limit_keeps_the_most_recent_releases_that_have_something_to_show(): void
     {
         $path = $this->writeFixture(<<<'MD'
@@ -310,8 +368,8 @@ class ChangelogParserTest extends TestCase
 
         $this->assertArrayHasKey('0.334.8', $byVersion);
         $this->assertContains(
-            '**Critérios de correção na «Análise do instrumento»** (DR-5): a questão com critérios mostra o mesmo '
-                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê (#477).',
+            '**Critérios de correção na «Análise do instrumento»**: a questão com critérios mostra o mesmo '
+                .'indicador da grelha; o texto lê-se a pedido e não viaja com a página; o observador só lê.',
             $byVersion['0.334.8']->sections[0]['items'],
         );
         $this->assertNotContains('Interno', array_column($byVersion['0.334.8']->sections, 'category'));
