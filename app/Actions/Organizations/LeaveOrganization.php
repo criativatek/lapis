@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Organizations\MembershipException;
+use App\Support\HigherEducation\FirstAccess;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 
@@ -61,6 +62,9 @@ class LeaveOrganization
                 $this->closeSupports->forMember($user, (int) $lockedOrganization->getKey());
 
                 $lockedOrganization->members()->detach($user);
+
+                // Quem deixa a instituição não passa a ver a pergunta do primeiro acesso.
+                FirstAccess::answered($user);
 
                 $this->audit->record(
                     'organization.member_left',
