@@ -75,6 +75,7 @@ use App\Http\Controllers\FinalDomainDecisionController;
 use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
+use App\Http\Controllers\HigherEducationActivationController;
 use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\HigherEducationExportController;
 use App\Http\Controllers\HigherEducationStudentImportController;
@@ -316,6 +317,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::post('primeiro-acesso/niveis', [FirstAccessController::class, 'store'])->name('first-access.teaching-levels.store');
     Route::post('primeiro-acesso/niveis/depois', [FirstAccessController::class, 'skip'])->name('first-access.teaching-levels.skip');
     Route::get('primeiro-acesso/onde-comecar', TeachingStartController::class)->name('teaching-levels.start');
+
+    // Ativação autónoma do ensino superior (conta pessoal, fase experimental).
+    Route::get('ensino-superior/ativar', [HigherEducationActivationController::class, 'show'])->name('higher-education.activation');
+    Route::post('ensino-superior/ativar', [HigherEducationActivationController::class, 'store'])
+        ->middleware('throttle:10,1,he-activate')->name('higher-education.activation.store');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,

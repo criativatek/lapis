@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Settings;
 use App\Http\Controllers\Controller;
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\SelfService;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -18,16 +20,22 @@ use Inertia\Response;
  */
 class EducationLevelsController extends Controller
 {
-    public function edit(Request $request): Response
+    public function edit(Request $request, Activation $activation, CurrentOrganization $organization): Response
     {
-        // No acesso técnico a preferência é do próprio: a página é só de consulta. Sem a chave,
-        // a página é a de sempre, sem props novas.
-        return Inertia::render('settings/EducationLevels', SelfService::enabled() && $request->session()->has('impersonator_id')
-            ? ['readOnly' => true]
+        /** @var User $user */
+        $user = $request->user();
+
+        // Sem a chave, a página é a de sempre: nenhuma prop nova. No acesso técnico a preferência
+        // é do próprio: a página é só de consulta.
+        return Inertia::render('settings/EducationLevels', SelfService::enabled()
+            ? [
+                'higherAccess' => $activation->status($organization->get(), $user),
+                'readOnly' => $request->session()->has('impersonator_id'),
+            ]
             : []);
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, Activation $activation, CurrentOrganization $organization): RedirectResponse
     {
         abort_if($request->session()->has('impersonator_id'), 403, __('No acesso técnico, os níveis de ensino são só de consulta.'));
 
@@ -49,6 +57,11 @@ class EducationLevelsController extends Controller
         $user->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Níveis de ensino guardados.')]);
+
+        if ($user->teaching_levels?->includesHigher()
+            && $activation->status($organization->get(), $user) === Activation::AVAILABLE) {
+            return to_route('higher-education.activation');
+        }
 
         return to_route('settings.education-levels');
     }

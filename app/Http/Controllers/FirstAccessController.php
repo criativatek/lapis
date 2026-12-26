@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\TeachingLevels;
 use App\Models\User;
+use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\FirstAccess;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -24,7 +26,7 @@ class FirstAccessController extends Controller
             : redirect()->route('dashboard');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, Activation $activation, CurrentOrganization $organization): RedirectResponse
     {
         abort_unless(FirstAccess::isPending($this->actor($request)) && ! $request->session()->has('impersonator_id'), 403);
 
@@ -37,6 +39,12 @@ class FirstAccessController extends Controller
         $user = $this->actor($request);
         $user->forceFill(['teaching_levels' => $validated['teaching_levels']])->save();
         FirstAccess::answered($user);
+
+        // Quem leciona no superior e pode ativá-lo vai às condições; o resto segue para o Painel.
+        if ($user->teaching_levels?->includesHigher()
+            && $activation->status($organization->get(), $user) === Activation::AVAILABLE) {
+            return redirect()->route('higher-education.activation');
+        }
 
         return redirect()->route('dashboard');
     }

@@ -16,6 +16,7 @@ import StudentListImport from '@/components/higher-education/StudentListImport.v
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
+import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -1758,6 +1759,8 @@ function printPage(): void {
                 >← Ensino Superior</Link
             >
         </p>
+
+        <SyntheticDataNotice />
 
         <PageHeader
             :title="unit.name"

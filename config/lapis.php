@@ -745,6 +745,14 @@ return [
 
     'higher_education' => [
         'self_service_enabled' => (bool) env('LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED', false),
+
+        // Fim do período oficial de experimentação (AAAA-MM-DD, incluído): a validade das
+        // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
+        'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
+
+        // Limite experimental próprio de estudantes do superior por conta (0 = sem limite).
+        // Só com a chave. Não altera o limite de alunos do plano.
+        'experimental_student_limit' => (int) env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_STUDENT_LIMIT', 500),
     ],
 
     'personal_collaboration' => [

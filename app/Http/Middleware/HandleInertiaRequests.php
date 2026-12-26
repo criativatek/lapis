@@ -13,6 +13,7 @@ use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
@@ -304,6 +305,8 @@ class HandleInertiaRequests extends Middleware
                     'preference' => $user->teaching_levels?->value,
                     // O alternador «Escola | Ensino Superior», para quem leciona nos dois.
                     'switcher' => $higherEducationAvailable && $user->teaching_levels === TeachingLevels::Both,
+                    // A faixa «use apenas dados fictícios», para quem se ativou sozinho.
+                    'syntheticDataOnly' => $higherEducationAvailable && Activation::selfActivated($currentOrganization->get()),
                 ],
             ]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):

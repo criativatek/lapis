@@ -7,6 +7,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\StudentEnrollmentService;
+use App\Support\HigherEducation\ExperimentalStudentLimit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -25,6 +26,7 @@ class ReactivateEnrollment
     public function __construct(
         private readonly AuditLog $audit,
         private readonly StudentEnrollmentService $enrollments,
+        private readonly ExperimentalStudentLimit $experimentalLimit,
     ) {}
 
     /**
@@ -42,6 +44,7 @@ class ReactivateEnrollment
                 ]);
             }
 
+            $this->experimentalLimit->assertRoom($locked->schoolClass, (int) $locked->student_id);
             $this->enrollments->assertRoomToReactivate($locked);
 
             $previous = [

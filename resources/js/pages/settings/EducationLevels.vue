@@ -18,7 +18,10 @@ defineOptions({
     },
 });
 
-defineProps<{ readOnly?: boolean }>();
+defineProps<{
+    higherAccess?: 'active' | 'available' | 'institution' | 'unavailable' | 'ended';
+    readOnly?: boolean;
+}>();
 
 const page = usePage();
 
@@ -54,6 +57,7 @@ function goToSchool(): void {
             v-if="teachingLevels"
             :preference="teachingLevels.preference"
             :read-only="readOnly"
+            :higher-access="higherAccess"
         />
 
         <ul v-if="page.props.higherEducation" class="space-y-3">
