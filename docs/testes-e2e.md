@@ -21,8 +21,16 @@ npm run lint:check                       # inclui tests/e2e
 ```
 
 Requisitos: PHP (com SQLite) e Node 22.13 ou superior. Se `php` não estiver no
-`PATH`, indique-o em `E2E_PHP`. A porta é a 8090 (`E2E_PORT` muda-a). Um
+`PATH`, indique-o em `E2E_PHP`. A porta é a 8090 (`E2E_PORT` muda-a; dois worktrees a correr ao mesmo tempo precisam de portas
+diferentes, e os testes recusam um servidor que não seja o seu). Um
 `npm run dev` ativo tem de ser parado primeiro.
+
+O ambiente não é totalmente à parte do checkout:
+
+- o `npm run build` lê as variáveis `VITE_*` do `.env` de quem desenvolve e
+  reescreve o `public/build`;
+- a aplicação servida escreve em `storage/` (sessões, registos, ficheiros
+  temporários da importação).
 
 O relatório fica em `playwright-report/`; os rastos das falhas em `test-results/`
 (`npx playwright show-trace <ficheiro>`). O registo do servidor fica em
@@ -35,8 +43,9 @@ O relatório fica em `playwright-report/`; os rastos das falhas em `test-results
 1. escreve um `.env.e2e` (ambiente `e2e`, SQLite em `database/e2e.sqlite`, sessão em
    ficheiro, correio e filas em memória). O `.env` de desenvolvimento não é lido e
    as variáveis da aplicação herdadas da linha de comandos são descartadas;
-2. constrói o frontend se não houver build ou se estiver desatualizado
-   (`E2E_BUILD=1` força);
+2. constrói o frontend se não houver build ou se estiver desatualizado (`app/`,
+   `resources/`, `routes/`, `vite.config.ts`, `package-lock.json`; `E2E_BUILD=1`
+   força);
 3. `migrate:fresh`, `db:seed` e `db:seed --class=E2ESeeder`;
 4. gera os ficheiros fictícios de importação e guarda uma cópia limpa da base;
 5. serve a aplicação com o servidor embutido do PHP.
@@ -49,8 +58,10 @@ testes não dependem uns dos outros.
 Só dados sintéticos: o cenário do `DemoDataSeeder` (turma «7.º A», seis alunos
 inventados), duas contas fictícias com essa turma e uma conta acabada de criar,
 sem nada. A palavra-passe está em
-`tests/e2e/support/settings.json`. O `E2ESeeder` recusa correr fora dos ambientes
-`e2e` e `testing`. Nunca usar dados nem credenciais reais.
+`tests/e2e/support/settings.json`. O `E2ESeeder` recusa correr fora dos testes no
+browser: exige o ambiente `e2e`, o ficheiro `.env.e2e` carregado, a
+autorização `E2E_SEEDER_ALLOWED` que só esse ficheiro traz e uma base SQLite.
+Nunca usar dados nem credenciais reais.
 
 As chaves de funcionalidades não são definidas: testa-se o que a aplicação faz por
 omissão. Os testes não ligam nenhuma.
@@ -61,7 +72,7 @@ omissão. Os testes não ligam nenhuma.
 |---|---|
 | `grid-exit.spec.ts` | As classificações da grelha preservam-se ao sair («Atrás», «Avançar», menu, «Guardar e continuar», terminar sessão); o que não se pode gravar não sai sem perguntar; uma gravação lenta não inventa conflitos; o foco inicial. O valor é conferido na base de dados. |
 | `signed-out-back.spec.ts` | Depois de terminar sessão, «Atrás» não mostra páginas do professor. |
-| `roster-import-privacy.spec.ts` | Um colega com acesso à turma recebe 404 na revisão de uma importação alheia (ver, fotografia, confirmar, desistir). |
+| `roster-import-privacy.spec.ts` | Um colega com acesso à turma recebe 404 na revisão de uma importação alheia (ver, fotografia, juntar fotografias, confirmar, desistir). |
 | `disabled-features.spec.ts` | Sala de Aula, registos da Fase 1 e turma de demonstração não existem por omissão. |
 | `creation.spec.ts` | Primeiro contacto (caminho para começar, todas as entradas do menu abrem, sem erros na consola); ano letivo → disciplina → turma → elemento de avaliação, conferidos na base e na organização certa; grelha numa turma com perfil; registo pelo formulário público até à confirmação do e-mail. |
 | `visual.spec.ts` | Regressão visual das páginas principais, em claro e escuro. |
@@ -76,7 +87,7 @@ duplicava o tempo sem cobrir mais nada.
 ## Regressão visual
 
 Oito páginas (login, Painel, turmas, turma, grelha, pauta, nova turma, novo
-elemento), em claro e escuro, a 1366×900: 16 imagens, cerca de 2,6 MB no
+elemento), em claro e escuro, a 1366×900: 16 imagens, cerca de 2,7 MB no
 repositório (`tests/e2e/visual.spec.ts-snapshots/`).
 
 Para serem repetíveis:
@@ -86,7 +97,14 @@ Para serem repetíveis:
   servidor dos testes entende (`support/frozen-clock.php`); o browser usa a mesma;
 - a faixa dos textos legais é fechada, as animações desligadas, e tapam-se a
   versão da aplicação e os pseudónimos dos alunos (sorteados a cada seed);
-- tolera-se uma diferença de 100 píxeis.
+- não se tolera nenhum píxel diferente (um algarismo trocado numa nota muda só
+  cerca de 50);
+- antes de cada imagem confirma-se em texto o que a página tem de mostrar
+  (notas, totais, resultados da pauta, alunos).
+
+**Limites:** a tabela de alunos da página da turma tem deslocamento horizontal
+e a última coluna («Ações») fica em parte fora da imagem. A grelha é fotografada
+numa janela maior (1920×1600) para caber inteira.
 
 Quando uma alteração de aspeto é intencional, regravar com
 `npm run test:e2e:update-snapshots`, **ver as imagens** e juntá-las à PR.
@@ -105,8 +123,11 @@ impacto e seletor). Um teste falha só com violações novas; as que desaparecem
 são avisadas na saída. Regravar a linha de base, depois de confirmar o que mudou:
 
 ```bash
-E2E_A11Y_UPDATE=1 npm run test:e2e:a11y          # PowerShell: $env:E2E_A11Y_UPDATE=1
+npm run test:e2e:a11y:update
 ```
+
+Em modo de atualização os testes avisam e não validam nada. Correr a suite inteira
+com `--update-snapshots` também regrava a linha de base.
 
 O seletor inclui classes CSS: uma mudança de classes num elemento que já falhava
 aparece como violação nova. O axe deteta só parte dos problemas de
@@ -150,11 +171,11 @@ construído:
 
 | Parte | Testes | Tempo |
 |---|---|---|
-| Funcional, Chromium | 22 | 208 a 217 s |
-| Funcional, WebKit | 5 | 47 a 59 s |
-| Regressão visual | 16 | 190 a 197 s |
-| Acessibilidade | 16 | 185 a 215 s |
-| Suite completa, com preparação | 60 | 11,3 a 11,9 min |
+| Funcional, Chromium | 22 | 143 a 217 s |
+| Funcional, WebKit | 5 | 39 a 59 s |
+| Regressão visual | 16 | 121 a 197 s |
+| Acessibilidade | 16 | 125 a 215 s |
+| Suite completa, com preparação | 60 | 7,5 a 11,9 min |
 
 ### Minutos e custos
 
@@ -180,7 +201,7 @@ quota do plano.
 
 ### Armazenamento
 
-- **Referências no Git:** cerca de 2,6 MB por sistema operativo. Cada imagem
+- **Referências no Git:** cerca de 2,7 MB por sistema operativo. Cada imagem
   regravada fica no histórico; com referências Linux, o total duplica.
 - **Artefactos:** relatório e rastos só quando falha, com retenção de 7 dias; a
   ordem de grandeza esperada é de poucas dezenas de MB por falha (não medido). A
@@ -194,11 +215,17 @@ quota do plano.
    confirmar a estabilidade.
 2. **Noturna** sobre a `main`, durante cerca de duas semanas.
 3. **Em PR, não obrigatória**, para PR prontas (não em rascunho), com filtro de
-   caminhos (`resources/`, `app/`, `routes/`, `database/`, `tests/e2e/`).
+   caminhos (`app/`, `bootstrap/`, `config/`, `database/`, `lang/`, `resources/`,
+   `routes/`, `tests/e2e/`, `composer.lock`, `package-lock.json`, `vite.config.ts`,
+   `playwright.config.ts`).
 4. **Obrigatória**, quando houver um histórico sem falhas falsas. Sugestão: o
    funcional primeiro; o visual só depois, porque é o mais sensível ao ambiente.
 
 ### Exemplo (não experimentado)
+
+**O projeto `visual` falha em Linux e em macOS enquanto não houver referências
+próprias** desses sistemas. Até lá, correr só `--project=chromium
+--project=webkit --project=a11y`.
 
 ```yaml
 name: e2e

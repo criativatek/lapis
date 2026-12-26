@@ -20,6 +20,7 @@ import {
     statSync,
     writeFileSync,
 } from 'node:fs';
+import { createServer } from 'node:net';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -84,7 +85,7 @@ const settingsForLaravel = {
 const inherited = Object.fromEntries(
     Object.entries(process.env).filter(
         ([name]) =>
-            !/^(APP|DB|LAPIS|CLASSROOM|SESSION|CACHE|QUEUE|MAIL|DEMO|BILLING|AWS|REDIS|INERTIA|VITE)_/i.test(
+            !/^(APP|DB|LAPIS|CLASSROOM|SESSION|CACHE|QUEUE|MAIL|DEMO|BILLING|AWS|REDIS|INERTIA|VITE|E2E_SEEDER)_/i.test(
                 name,
             ),
     ),
@@ -100,9 +101,10 @@ const env = {
     [pathName]: `${dirname(php)}${delimiter}${inherited[pathName] ?? ''}`,
 };
 
+// A autorização do E2ESeeder vai só no ficheiro, nunca no ambiente do processo.
 writeFileSync(
     join(root, '.env.e2e'),
-    Object.entries(settingsForLaravel)
+    Object.entries({ ...settingsForLaravel, E2E_SEEDER_ALLOWED: '1' })
         .map(([name, value]) => `${name}="${value}"`)
         .join('\n') + '\n',
 );
@@ -134,7 +136,14 @@ function newest(path) {
 }
 
 const manifest = join(root, 'public', 'build', 'manifest.json');
-const sources = ['resources', 'routes', 'vite.config.ts', 'package-lock.json'];
+// `app` e `routes` contam por causa do Wayfinder, que gera código a partir deles.
+const sources = [
+    'app',
+    'resources',
+    'routes',
+    'vite.config.ts',
+    'package-lock.json',
+];
 const stale =
     !existsSync(manifest) ||
     sources.some(
@@ -171,6 +180,23 @@ seed();
 seed('--class=E2ESeeder');
 run(php, ['tests/e2e/support/make-fixtures.php', work]);
 copyFileSync(database, pristine);
+
+// Cada arranque tem um nome, que os testes confirmam em todas as reposições.
+const instance = randomBytes(16).toString('hex');
+writeFileSync(join(work, 'instancia'), instance);
+env.E2E_INSTANCE = instance;
+
+await new Promise((resolve, reject) => {
+    const probe = createServer()
+        .once('error', () =>
+            reject(
+                new Error(
+                    `A porta ${port} está ocupada. Indique outra em E2E_PORT.`,
+                ),
+            ),
+        )
+        .listen(port, '127.0.0.1', () => probe.close(resolve));
+});
 
 const log = openSync(join(root, 'storage', 'logs', 'e2e-server.log'), 'w');
 // O servidor embutido e não o `artisan serve`: este, no Windows, tira o TEMP ao

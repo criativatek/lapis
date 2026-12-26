@@ -18,10 +18,12 @@ for (const theme of themes) {
                 ...sessionOf(screen),
                 ...frozen,
                 colorScheme: theme.colorScheme,
+                ...(screen.viewport ? { viewport: screen.viewport } : {}),
             });
 
             test('igual à referência', async ({ page }) => {
                 await openScreen(page, screen);
+                await screen.shows(page);
 
                 await expect(page).toHaveScreenshot(
                     `${screen.name}-${theme.name}.png`,

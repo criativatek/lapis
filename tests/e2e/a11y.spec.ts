@@ -13,15 +13,13 @@ import {
 /**
  * Acessibilidade (axe-core, WCAG 2.0 a 2.2 A/AA). As violações que já existiam
  * estão em `a11y-baseline.json`: o teste só falha com violações NOVAS e avisa
- * das que desapareceram. `E2E_A11Y_UPDATE=1` regrava a linha de base.
+ * das que desapareceram. `npm run test:e2e:a11y:update` regrava a linha de base.
  */
 type Violation = { rule: string; impact: string; selector: string };
 
 const baselinePath = fileURLToPath(
     new URL('./a11y-baseline.json', import.meta.url),
 );
-const update = process.env.E2E_A11Y_UPDATE === '1';
-
 const readBaseline = (): Record<string, Violation[]> =>
     existsSync(baselinePath)
         ? (JSON.parse(readFileSync(baselinePath, 'utf8')) as Record<
@@ -67,8 +65,15 @@ for (const theme of themes) {
                     )
                     .sort((a, b) => key(a).localeCompare(key(b)));
                 const baseline = readBaseline();
+                // Só com `--update-snapshots`: não fica nada ligado na sessão.
+                const update = ['all', 'changed'].includes(
+                    test.info().config.updateSnapshots,
+                );
 
                 if (update) {
+                    console.warn(
+                        `[axe] ${name}: A REGRAVAR a linha de base; este teste não valida nada.`,
+                    );
                     baseline[name] = found;
                     const ordered = Object.fromEntries(
                         Object.entries(baseline).sort(([a], [b]) =>

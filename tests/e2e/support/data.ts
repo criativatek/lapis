@@ -1,4 +1,4 @@
-import { copyFileSync } from 'node:fs';
+import { copyFileSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import settings from './settings.json' with { type: 'json' };
@@ -22,7 +22,18 @@ export const photosFile = fromRoot('tests/e2e/.auth/fotos.docx');
 export async function resetDatabase(): Promise<void> {
     // O servidor atende um pedido de cada vez: quando este responde, o que
     // ficara do teste anterior já acabou.
-    await fetch(`${baseURL}/up`);
+    const response = await fetch(`${baseURL}/up`);
+    const instance = readFileSync(
+        fromRoot('tests/e2e/.auth/instancia'),
+        'utf8',
+    );
+
+    if (response.headers.get('x-e2e-instance') !== instance) {
+        throw new Error(
+            `O servidor em ${baseURL} não é o destes testes. Indique outra porta em E2E_PORT.`,
+        );
+    }
+
     copyFileSync(fromRoot('database/e2e.pristine.sqlite'), databasePath);
 }
 

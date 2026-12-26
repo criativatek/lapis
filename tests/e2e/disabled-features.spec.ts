@@ -12,15 +12,11 @@ import {
  * As funcionalidades desligadas não existem. O ambiente e2e não define nenhuma
  * chave: testa-se o que a aplicação faz por omissão.
  */
-test('a Sala de Aula responde 404 e não aparece no menu', async ({
-    page,
-    context,
-}) => {
+// A única ligação para a Sala de Aula está na página de uma aula, que este cenário
+// não tem (o horário é do plano Pro): aqui prova-se que as rotas não existem.
+test('a Sala de Aula responde 404', async ({ page, context }) => {
     await page.goto('/dashboard');
-    await expect(
-        page.getByRole('link', { name: 'Painel do Professor' }),
-    ).toBeVisible();
-    await expect(page.locator('a[href^="/sala-de-aula"]')).toHaveCount(0);
+    expect(await status(page, '/dashboard')).toBe(200);
     expect(await status(page, '/sala-de-aula')).toBe(404);
 
     const headers = await writeHeaders(context);

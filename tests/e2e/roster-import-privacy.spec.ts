@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { grid, photosFile, query, rosterFile, settings } from './support/data';
 import {
     expect,
@@ -61,6 +62,21 @@ test('um colega da turma não chega à importação de outra pessoa', async ({
 
         expect(await status(other, review), 'pré-visualização').toBe(404);
         expect(await status(other, photo), 'fotografia').toBe(404);
+        const attach = await other.request.post(`${review}/photos`, {
+            headers: await writeHeaders(colleague),
+            multipart: {
+                photos: {
+                    name: 'fotos.docx',
+                    mimeType:
+                        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                    buffer: readFileSync(photosFile),
+                },
+                'rows[0][name]': 'Maria Teste',
+                'rows[0][include]': '1',
+            },
+            maxRedirects: 0,
+        });
+        expect(attach.status(), 'juntar fotografias').toBe(404);
         const writes = await writeHeaders(colleague);
         const confirmation = await other.request.post(`${review}/confirm`, {
             headers: writes,

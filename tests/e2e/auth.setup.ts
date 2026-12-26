@@ -1,6 +1,6 @@
-import { test as setup } from '@playwright/test';
 import { teacherState } from './support/data';
-import { login } from './support/fixtures';
+// O `test` das fixtures confirma primeiro que o servidor é o destes testes.
+import { login, test as setup } from './support/fixtures';
 
 setup('sessão da professora fictícia', async ({ page }) => {
     await login(page);

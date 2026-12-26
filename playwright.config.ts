@@ -15,8 +15,9 @@ export default defineConfig({
     timeout: 60_000,
     expect: {
         timeout: 15_000,
-        // Tolerância mínima ao anti-aliasing; uma mudança visível passa largamente disto.
-        toHaveScreenshot: { maxDiffPixels: 100 },
+        // Nenhum píxel diferente: um algarismo trocado numa nota muda cerca de
+        // 50, e duas capturas da mesma página saem iguais.
+        toHaveScreenshot: { maxDiffPixels: 0 },
     },
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {

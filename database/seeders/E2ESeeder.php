@@ -6,6 +6,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 
@@ -14,14 +15,27 @@ use RuntimeException;
  * DemoDataSeeder, com uma palavra-passe conhecida, um segundo professor
  * fictício com acesso à mesma turma e uma conta acabada de criar, sem nada.
  *
- * Só corre no ambiente `e2e` (ou nos testes PHP): define palavras-passe que
- * estão escritas no repositório.
+ * Só corre no ambiente dos testes no browser: define palavras-passe que estão
+ * escritas no repositório.
  */
 class E2ESeeder extends Seeder
 {
+    /**
+     * O nome do ambiente não chega: `--env=e2e` sem `.env.e2e` carrega o `.env`
+     * verdadeiro e passaria. Exige-se também que o ficheiro carregado tenha sido
+     * o `.env.e2e`, que traga a autorização e que a base seja SQLite.
+     */
+    private static function allowed(): bool
+    {
+        return app()->environment('e2e')
+            && app()->environmentFile() === '.env.e2e'
+            && Env::get('E2E_SEEDER_ALLOWED') == '1'
+            && config('database.default') === 'sqlite';
+    }
+
     public function run(): void
     {
-        if (! app()->environment('e2e', 'testing')) {
+        if (! self::allowed()) {
             throw new RuntimeException('O E2ESeeder só corre no ambiente de testes (e2e).');
         }
 
