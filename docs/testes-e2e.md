@@ -98,8 +98,9 @@ Para serem repetíveis:
   servidor dos testes entende (`support/frozen-clock.php`); o browser usa a mesma;
 - a faixa dos textos legais é fechada, as animações desligadas, e tapam-se o
   rodapé (onde está a versão da aplicação) e os pseudónimos dos alunos (sorteados a cada seed);
-- não se tolera nenhum píxel diferente (um algarismo trocado numa nota muda só
-  cerca de 50);
+- não se tolera nenhum píxel diferente, sem margem de cor (`maxDiffPixels: 0` e
+  `threshold: 0`; o valor por omissão, 0,2, deixava passar uma mudança de tom num
+  fundo). Um algarismo trocado numa nota muda só cerca de 50 píxeis;
 - antes de cada imagem confirma-se em texto o que a página tem de mostrar
   (notas, totais, resultados da pauta, alunos).
 

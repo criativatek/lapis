@@ -15,9 +15,10 @@ export default defineConfig({
     timeout: 60_000,
     expect: {
         timeout: 15_000,
-        // Nenhum píxel diferente: um algarismo trocado numa nota muda cerca de
-        // 50, e duas capturas da mesma página saem iguais.
-        toHaveScreenshot: { maxDiffPixels: 0 },
+        // Nenhum píxel diferente, sem margem de cor (`threshold`, que por omissão
+        // é 0,2 e deixava passar mudanças de tom): um algarismo trocado numa nota
+        // muda cerca de 50, e duas capturas da mesma página saem iguais.
+        toHaveScreenshot: { maxDiffPixels: 0, threshold: 0 },
     },
     reporter: [['list'], ['html', { open: 'never' }]],
     use: {

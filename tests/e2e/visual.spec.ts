@@ -31,11 +31,14 @@ for (const theme of themes) {
                         fullPage: true,
                         animations: 'disabled',
                         // A versão muda a cada publicação (e a largura do texto
-                        // com ela: tapa-se o rodapé inteiro) e os pseudónimos dos
+                        // com ela: tapa-se o rodapé da aplicação inteiro) e os pseudónimos dos
                         // alunos são sorteados a cada seed. As datas e o ano
                         // letivo são fixos (seeder e servidor na mesma data).
                         mask: [
-                            page.locator('footer'),
+                            // Só o rodapé da aplicação (`AppFooter`).
+                            page.locator(
+                                'footer:has([data-test="footer-whats-new"])',
+                            ),
                             page.getByText(/^\s*ALU-/),
                         ],
                     },
