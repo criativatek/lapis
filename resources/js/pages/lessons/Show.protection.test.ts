@@ -164,7 +164,7 @@ describe('lessons/Show — proteção do sumário', () => {
         expect(paths()).toEqual(['/lessons/lesson-a/attendance/aluno-1', '/lessons/lesson-a/attendance/aluno-2']);
     });
 
-    const lessonProps = (wrapper: VueWrapper) => wrapper.props('lesson') as Record<string, unknown>;
+    const lessonProps = (wrapper: VueWrapper) => (wrapper.props() as unknown as { lesson: Record<string, unknown> }).lesson;
     const taught = { status: 'taught', outcome: 'taught', outcome_label: 'Lecionada' };
 
     it('«Marcar como lecionada» não apaga o sumário por guardar', async () => {
