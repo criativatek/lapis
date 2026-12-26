@@ -8,23 +8,27 @@ use App\Models\EducationLevel;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\StudentEnrollmentService;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\PublishesPlanVersions;
 use Tests\TestCase;
 
 /**
  * Decisão específica do piloto do Ensino Superior (23/12), não comercial: as unidades
  * curriculares não consomem o limite de turmas da escola. Não altera planos nem preços.
+ * O mesmo para os alunos (26/12, C01-S): os estudantes do superior não consomem os 300.
  *
  * A Base pessoal admite 8 turmas ativas (ActiveClassesLimitTest).
  */
 class HigherEducationUnitsLimitTest extends TestCase
 {
-    use RefreshDatabase;
+    use PublishesPlanVersions, RefreshDatabase;
 
     private User $user;
 
@@ -104,6 +108,34 @@ class HigherEducationUnitsLimitTest extends TestCase
         ])->assertRedirect()->assertSessionHasErrors('limit');
 
         $this->assertSame(8, $this->usage());
+    }
+
+    #[Test]
+    public function higher_education_students_neither_count_nor_are_blocked_by_the_student_limit(): void
+    {
+        $organization = $this->user->personalOrganization();
+        $this->contractNewLimitsFor($organization, 'base', ['active_students' => 1]);
+
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization): void {
+            $service = app(StudentEnrollmentService::class);
+            $schoolClass = SchoolClass::query()->where('academic_year_id', $this->schoolYear->id)->firstOrFail();
+            $unit = SchoolClass::factory()->recycle($organization)->create(['status' => 'active', 'academic_year_id' => $this->higherYear->id]);
+
+            $service->enrollNew($schoolClass, ['name' => 'Aluno Fictício da Escola']);
+            $higher = $service->enrollNew($unit, ['name' => 'Estudante Fictício Um']);
+            $service->enrollNew($unit, ['name' => 'Estudante Fictício Dois']);
+
+            $this->assertSame(1, $this->studentUsage());
+
+            // Passar um estudante do superior para uma turma da escola já conta, e é recusado.
+            $this->expectException(ValidationException::class);
+            $service->enrollExisting($schoolClass, $higher->student);
+        });
+    }
+
+    private function studentUsage(): int
+    {
+        return app(Limits::class)->usageFor($this->user->personalOrganization()->fresh(), LimitKey::ActiveStudents);
     }
 
     private function usage(): int

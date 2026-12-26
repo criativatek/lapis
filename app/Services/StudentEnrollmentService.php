@@ -42,7 +42,7 @@ class StudentEnrollmentService
             // carried for a student appearing here for the first time), and
             // that student was never "active" for even one instant — nothing
             // to guard, nothing consumed.
-            if ($status === EnrollmentStatus::Active->value) {
+            if ($status === EnrollmentStatus::Active->value && ! $this->isHigherEducationUnit($class)) {
                 // Row-locked BEFORE counting usage — same Organization-lock
                 // pattern as ClassService::create(), see its own comment.
                 $organization = Organization::query()
@@ -124,7 +124,7 @@ class StudentEnrollmentService
 
             // Já conta se tem outra inscrição ativa OU um acompanhamento vigente
             // (E13, D3): um aluno é uma unidade, qualquer que seja o caminho.
-            if ($status === EnrollmentStatus::Active->value) {
+            if ($status === EnrollmentStatus::Active->value && ! $this->isHigherEducationUnit($class)) {
                 $organization = Organization::query()
                     ->whereKey($this->currentOrganization->id())
                     ->lockForUpdate()
@@ -317,6 +317,10 @@ class StudentEnrollmentService
      */
     public function assertRoomToReactivate(Enrollment $enrollment): void
     {
+        if ($this->isHigherEducationUnit($enrollment->schoolClass)) {
+            return;
+        }
+
         $organization = Organization::query()
             ->whereKey($this->currentOrganization->id())
             ->lockForUpdate()
@@ -392,5 +396,14 @@ class StudentEnrollmentService
             ->exists());
 
         return $code;
+    }
+
+    /**
+     * Uma unidade curricular do ensino superior: a inscrição não consome o limite de alunos
+     * (decisão do responsável de 26/12, piloto). `Limits` aplica a mesma regra ao contar.
+     */
+    private function isHigherEducationUnit(SchoolClass $class): bool
+    {
+        return (bool) $class->academicYear?->isHigherEducation();
     }
 }
