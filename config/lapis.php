@@ -773,9 +773,10 @@ return [
     | para a experimentação numa aula real antes de qualquer exposição pública
     | — liga-se só por CLASSROOM_ENABLED=true num ambiente escolhido.
     |
-    | Não toca em planos, módulos nem limites, e não guarda nada no servidor:
-    | as preferências ficam no navegador do professor. Nunca mostra dados de
-    | alunos, não usa IA e não faz pedidos a serviços externos.
+    | Não toca em planos, módulos nem limites. As preferências e os textos do
+    | próprio professor ficam na conta (`classroom_settings` e
+    | `classroom_items`, docs/sala-de-aula.md). Nunca mostra dados de alunos,
+    | não usa IA e não faz pedidos a serviços externos.
     |
     */
 

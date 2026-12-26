@@ -172,7 +172,10 @@ export function consumeLessonsStale(): boolean {
     return stale;
 }
 
-/** Só para testes: esquece tudo, na memória e no storage. */
+/**
+ * Esquece tudo, na memória e no storage. Corre ao terminar a sessão e ao terminar o acesso
+ * técnico: o texto dos sumários não fica num computador partilhado.
+ */
 export function resetConfirmedSummaries(): void {
     for (const key of Object.keys(entries)) {
         delete entries[key];

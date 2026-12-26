@@ -69,6 +69,25 @@ export function writeSupportSessionDraft(key: string, draft: SupportSessionDraft
     }
 }
 
+/** Ao terminar a sessão: as observações sobre alunos não ficam neste separador. */
+export function forgetSupportSessionDrafts(): void {
+    try {
+        const keys: string[] = [];
+
+        for (let index = 0; index < sessionStorage.length; index++) {
+            const key = sessionStorage.key(index);
+
+            if (key?.startsWith(`${PREFIX}:`)) {
+                keys.push(key);
+            }
+        }
+
+        keys.forEach((key) => sessionStorage.removeItem(key));
+    } catch {
+        // O armazenamento do navegador é opcional.
+    }
+}
+
 export function clearSupportSessionDraft(key: string): void {
     try {
         sessionStorage.removeItem(key);

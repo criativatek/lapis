@@ -89,9 +89,16 @@ const pageDescription = computed(
         })[props.view],
 );
 
-function openYear(): void {
-    yearForm.reset();
+/* O ano que se está a corrigir; `null` num ano novo. */
+const yearEditing = ref<HigherEducationYearRow | null>(null);
+
+function openYear(year: HigherEducationYearRow | null = null): void {
+    yearEditing.value = year;
     yearForm.clearErrors();
+    yearForm.label = year?.label ?? '';
+    yearForm.starts_on = year?.starts_on ?? '';
+    yearForm.ends_on = year?.ends_on ?? '';
+    yearForm.institution_name = year?.institution_name ?? '';
     yearOpen.value = true;
 }
 
@@ -103,12 +110,18 @@ function openUnit(): void {
 }
 
 function submitYear(): void {
-    yearForm.post('/superior/anos', {
+    const options = {
         preserveScroll: true,
         onSuccess: () => {
             yearOpen.value = false;
         },
-    });
+    };
+
+    if (yearEditing.value === null) {
+        yearForm.post('/superior/anos', options);
+    } else {
+        yearForm.put(`/superior/anos/${yearEditing.value.ulid}`, options);
+    }
 }
 
 function submitUnit(): void {
@@ -142,7 +155,7 @@ function onUnitNameInput(): void {
                     variant="outline"
                     class="min-h-11"
                     data-test="new-year"
-                    @click="openYear"
+                    @click="openYear()"
                 >
                     <CalendarPlus class="size-4" /> Novo ano letivo (superior)
                 </Button>
@@ -158,7 +171,8 @@ function onUnitNameInput(): void {
         </PageHeader>
 
         <p class="text-sm text-muted-foreground" data-test="pauta-notice">
-            Documento de apoio à avaliação. Não substitui a pauta oficial da instituição.
+            Documento de apoio à avaliação. Não substitui a pauta oficial da
+            instituição.
         </p>
 
         <EmptyState
@@ -174,7 +188,7 @@ function onUnitNameInput(): void {
                         <Button
                             class="min-h-11"
                             data-test="first-year"
-                            @click="openYear"
+                            @click="openYear()"
                             >Criar o ano letivo</Button
                         >
                     </li>
@@ -192,16 +206,31 @@ function onUnitNameInput(): void {
             class="space-y-3"
             :aria-labelledby="`year-${year.ulid}`"
         >
-            <div>
-                <h3 :id="`year-${year.ulid}`" class="text-base font-semibold">
-                    {{ year.label }}
-                </h3>
-                <p class="text-xs text-muted-foreground">
-                    {{ date(year.starts_on) }} a {{ date(year.ends_on)
-                    }}<template v-if="year.institution_name">
-                        · {{ year.institution_name }}</template
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h3
+                        :id="`year-${year.ulid}`"
+                        class="text-base font-semibold"
                     >
-                </p>
+                        {{ year.label }}
+                    </h3>
+                    <p class="text-xs text-muted-foreground">
+                        {{ date(year.starts_on) }} a {{ date(year.ends_on)
+                        }}<template v-if="year.institution_name">
+                            · {{ year.institution_name }}</template
+                        >
+                    </p>
+                </div>
+                <Button
+                    v-if="canCreate && view === 'anos'"
+                    type="button"
+                    variant="outline"
+                    class="min-h-11"
+                    :data-test="`edit-year-${year.ulid}`"
+                    :aria-label="`Editar o ano letivo ${year.label}`"
+                    @click="openYear(year)"
+                    >Editar</Button
+                >
             </div>
 
             <p v-if="view === 'anos'" class="text-sm text-muted-foreground">
@@ -256,7 +285,11 @@ function onUnitNameInput(): void {
             <DialogContent>
                 <form @submit.prevent="submitYear">
                     <DialogHeader>
-                        <DialogTitle>Novo ano letivo (superior)</DialogTitle>
+                        <DialogTitle>{{
+                            yearEditing
+                                ? 'Editar ano letivo'
+                                : 'Novo ano letivo (superior)'
+                        }}</DialogTitle>
                         <DialogDescription
                             >Fica separado dos anos letivos da
                             escola.</DialogDescription
@@ -331,9 +364,9 @@ function onUnitNameInput(): void {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" :disabled="yearForm.processing"
-                            >Criar ano letivo</Button
-                        >
+                        <Button type="submit" :disabled="yearForm.processing">{{
+                            yearEditing ? 'Guardar' : 'Criar ano letivo'
+                        }}</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -345,8 +378,8 @@ function onUnitNameInput(): void {
                     <DialogHeader>
                         <DialogTitle>Nova unidade curricular</DialogTitle>
                         <DialogDescription
-                            >Bastam o nome e a edição. O código é opcional: se
-                            o deixar vazio, é gerado.</DialogDescription
+                            >Bastam o nome e a edição. O código é opcional: se o
+                            deixar vazio, é gerado.</DialogDescription
                         >
                     </DialogHeader>
                     <div class="grid gap-4 py-4">

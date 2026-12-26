@@ -144,12 +144,13 @@ class ClassroomPageTest extends TestCase
             ->where('context.class_label', $this->schoolClass->label)
             ->where('context.summary', 'Leitura orientada de um texto narrativo.')
             ->where('context.homework', 'Questões 4 a 6.')
+            ->where('context.summary_is_planned', false)
             ->where('context.lesson_url', route('lessons.show', $lesson))
             ->etc());
 
         $context = $response->viewData('page')['props']['context'];
         $this->assertSame(
-            ['class_label', 'date_label', 'ends_at', 'homework', 'lesson_number', 'lesson_ulid', 'lesson_url', 'subject', 'summary'],
+            ['class_label', 'date_label', 'ends_at', 'homework', 'lesson_number', 'lesson_ulid', 'lesson_url', 'subject', 'summary', 'summary_is_planned'],
             collect(array_keys($context))->sort()->values()->all(),
         );
 
@@ -223,6 +224,7 @@ class ClassroomPageTest extends TestCase
         $context = $this->asTeacher()->get('/sala-de-aula?aula='.$lesson->ulid)->assertOk()->viewData('page')['props']['context'];
 
         $this->assertStringContainsString('Texto argumentativo', (string) $context['summary']);
+        $this->assertTrue($context['summary_is_planned']);
         $this->assertStringNotContainsString('Notas privadas', (string) $context['summary']);
         $this->assertStringNotContainsString('família', (string) $context['summary']);
     }

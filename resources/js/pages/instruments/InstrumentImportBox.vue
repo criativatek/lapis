@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useId } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 
@@ -17,13 +18,16 @@ defineProps<{
 const selected = defineModel<string | null>({ default: null });
 
 defineEmits<{ import: [] }>();
+
+const selectId = useId();
 </script>
 
 <template>
     <div class="flex flex-wrap items-end gap-3 rounded-lg border border-dashed border-border p-3" data-testid="import-box">
         <div class="grid gap-1.5">
-            <Label class="text-xs">Importar de outro elemento de avaliação</Label>
+            <Label :for="selectId" class="text-xs">Importar de outro elemento de avaliação</Label>
             <select
+                :id="selectId"
                 v-model="selected"
                 class="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
                 data-testid="import-select"

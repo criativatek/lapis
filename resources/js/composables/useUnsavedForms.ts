@@ -29,8 +29,10 @@ export type UnsavedSource = {
     save?: () => Promise<boolean>;
     /** «Sair sem guardar»: deixa o formulário como estava. */
     discard: () => void;
-    /** O nome do formulário, para o diálogo («Em Novo objetivo.»). */
-    label?: string | (() => string);
+    /** O nome do formulário, para o diálogo («Em Novo objetivo.»). Recebe o destino da saída. */
+    label?: string | ((exitPath: string | null) => string);
+    /** A gravação em curso, até ao fim do pedido: quem quer sair espera por ela. */
+    inFlight?: () => Promise<unknown> | null;
 };
 
 const sources = shallowReactive(new Set<UnsavedSource>());
@@ -39,8 +41,8 @@ type Host = { request: (source: UnsavedSource, action: () => void) => void };
 
 let host: Host | null = null;
 
-function labelOf(source: UnsavedSource): string | null {
-    const label = typeof source.label === 'function' ? source.label() : source.label;
+function labelOf(source: UnsavedSource, exitPath: string | null): string | null {
+    const label = typeof source.label === 'function' ? source.label(exitPath) : source.label;
 
     return label === undefined || label === '' ? null : label;
 }
@@ -202,6 +204,11 @@ export function useUnsavedFormsHost() {
         history: true,
         isDirty: () => dirty().length > 0,
         isSubmitting: () => [...sources].some((source) => source.isSubmitting()),
+        inFlight: () => {
+            const flights = [...sources].map((source) => source.inFlight?.() ?? null).filter((flight) => flight !== null);
+
+            return flights.length === 0 ? null : Promise.all(flights);
+        },
         async save(): Promise<boolean> {
             for (const source of concerned()) {
                 if (source.save === undefined || !(await source.save())) {
@@ -251,10 +258,13 @@ export function useUnsavedFormsHost() {
         const list = concerned();
 
         if (list.length === 1) {
-            return labelOf(list[0]);
+            return labelOf(list[0], guard.exitPath.value);
         }
 
-        return list.length > 1 ? `${list.length} formulários desta página` : null;
+        // Num computador partilhado, a sessão nunca pode ficar aberta sem o professor saber.
+        const stayed = guard.exitPath.value === '/logout' ? ' (a sessão não terminou)' : '';
+
+        return list.length > 1 ? `${list.length} formulários desta página${stayed}` : null;
     });
     const canSave = computed(() => open.value && concerned().every((source) => source.save !== undefined));
 

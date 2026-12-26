@@ -260,9 +260,15 @@ function domainActionLabel(student: EvaluationSheetStudent, domain: EvaluationSh
     return `Alterar a apreciação de ${who} — ${cell.description}`;
 }
 
-/** Fundo muito suave na cor do domínio — identidade visual, nunca desempenho. */
+/**
+ * Fundo muito suave na cor do domínio — identidade visual, nunca desempenho. A opacidade
+ * está nas classes (DOMAIN_HEADER_CLASS): no tema escuro tem de ser menor, para o texto
+ * claro cumprir o contraste AA sobre as cores pastel.
+ */
+const DOMAIN_HEADER_CLASS = 'bg-(--domain-color)/40 dark:bg-(--domain-color)/25';
+
 function domainHeaderStyle(color: string): Record<string, string> {
-    return { backgroundColor: `${color}66` };
+    return { '--domain-color': color };
 }
 
 function domainCellStyle(color: string): Record<string, string> {
@@ -403,6 +409,7 @@ const compactLegend = computed(() => {
                             :key="domain.domain_id"
                             :colspan="showQuantitative ? 2 : 1"
                             class="border-b border-l border-border px-3 py-1.5 text-center font-semibold"
+                            :class="DOMAIN_HEADER_CLASS"
                             :style="domainHeaderStyle(domain.color)"
                         >
                             {{ domain.name }}
@@ -761,6 +768,7 @@ const compactLegend = computed(() => {
                         v-for="domain in domains"
                         :key="`compact-head-${domain.domain_id}`"
                         class="border-b border-l border-border px-[2pt] py-[1pt] text-center font-semibold"
+                        :class="DOMAIN_HEADER_CLASS"
                         :style="domainHeaderStyle(domain.color)"
                         :title="domain.name"
                         :abbr="domain.name"

@@ -1,0 +1,8 @@
+{
+    "port": 8090,
+    "password": "so-para-testes-e2e",
+    "teacher": "ana.martins@lapis.test",
+    "colleague": "rui.colega@lapis.test",
+    "newcomer": "nova.professora@lapis.test",
+    "frozenNow": "2026-11-16T10:00:00+00:00"
+}

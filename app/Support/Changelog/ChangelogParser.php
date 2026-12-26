@@ -18,7 +18,13 @@ namespace App\Support\Changelog;
  *   `### Infraestrutura (CI)`, `### Notas técnicas`, …);
  * - bullets that open by labelling themselves internal (`Interno: …`,
  *   `**Testes:** …`) inside an otherwise teacher-facing section;
+ * - bullets that name a switch of the environment or a configuration key (a
+ *   nested sub-bullet that does so is dropped on its own);
  * - a section left with no bullet, and a release left with no section.
+ *
+ * Internal references — pull requests, decision numbers and backticked
+ * identifiers such as `table.column` — are cut out of what is shown, never the
+ * bullet around them; the file keeps them.
  *
  * `parse()` can stop after the most recent releases (the file is newest
  * first): the page shows only those, not the whole history.
@@ -51,6 +57,25 @@ class ChangelogParser
      * `**Testes:** …` —, compared case-insensitively.
      */
     protected const INTERNAL_ITEM_LABELS = ['interno', 'testes', 'tests'];
+
+    /**
+     * A bullet carrying one of these talks to whoever runs the server, not to
+     * the teacher. Only the shapes of a switch: `LAPIS_GRID`, a name the
+     * teacher sees inside the spreadsheet, is not one.
+     */
+    protected const TECHNICAL_MARKERS = '/\bLAPIS_[A-Z0-9_]*_(?:ENABLED|DATE|FROM)\b|[A-Z]_ENABLED\b|\bconfig\(|[a-z]_enabled\b/u';
+
+    /**
+     * A pull request or a decision number. `D1` and `13.5` are not here: they
+     * can be a domain code or a real number. `#1` neither: it takes two digits.
+     */
+    protected const REFERENCE = '(?<![\w-])(?:#\d{2,}|DT?-\d+|DEC-RESP-[\w-]*\w)(?![\w-])';
+
+    /**
+     * A backticked `snake_case` or `dotted.name`: a column, a key, a file in the
+     * code. All capitals is a name the teacher reads (`LAPIS_GRID`).
+     */
+    protected const IDENTIFIER = '`(?=[^`]*[a-z])[A-Za-z][A-Za-z0-9]*(?:[._][A-Za-z0-9]+)+`';
 
     /**
      * At most `$limit` releases with something to show, counted from the top
@@ -121,10 +146,10 @@ class ChangelogParser
             $start = $headings[0][$index][1] + strlen($headings[0][$index][0]);
             $end = $index + 1 < $count ? $headings[0][$index + 1][1] : strlen($body);
 
-            $items = array_values(array_filter(
+            $items = array_values(array_map($this->withoutReferences(...), array_filter(
                 $this->parseItems(substr($body, $start, $end - $start)),
                 fn (string $item): bool => ! $this->isInternalItem($item),
-            ));
+            )));
 
             if ($items === []) {
                 continue;
@@ -150,15 +175,13 @@ class ChangelogParser
     protected function parseItems(string $sectionBody): array
     {
         $items = [];
-        $current = null;
+        // The open bullet, cut at each nested sub-bullet.
+        $current = [];
 
         foreach (explode("\n", $sectionBody) as $line) {
             if (preg_match('/^- (.*)$/u', $line, $match) === 1) {
-                if ($current !== null) {
-                    $items[] = $current;
-                }
-
-                $current = trim($match[1]);
+                $items[] = $this->joinSegments($current);
+                $current = [trim($match[1])];
 
                 continue;
             }
@@ -167,27 +190,44 @@ class ChangelogParser
                 continue;
             }
 
-            if ($current !== null && preg_match('/^\s+(?:[-*] )?(.*)$/u', $line, $match) === 1) {
-                $continuation = trim($match[1]);
+            if ($current !== [] && preg_match('/^\s+([-*] )?(.*)$/u', $line, $match) === 1) {
+                $continuation = trim($match[2]);
 
-                if ($continuation !== '') {
-                    $current = $current === '' ? $continuation : $current.' '.$continuation;
+                if ($match[1] !== '') {
+                    $current[] = $continuation;
+                } elseif ($continuation !== '') {
+                    $last = array_key_last($current);
+                    $current[$last] = trim($current[$last].' '.$continuation);
                 }
 
                 continue;
             }
 
-            if ($current !== null) {
-                $items[] = $current;
-                $current = null;
-            }
+            $items[] = $this->joinSegments($current);
+            $current = [];
         }
 
-        if ($current !== null) {
-            $items[] = $current;
-        }
+        $items[] = $this->joinSegments($current);
 
         return array_values(array_filter($items, fn (string $item): bool => $item !== ''));
+    }
+
+    /**
+     * The bullet and its sub-bullets as one text, without the sub-bullets that
+     * talk about the server. The bullet's own text is judged by the caller.
+     *
+     * @param  list<string>  $segments
+     */
+    protected function joinSegments(array $segments): string
+    {
+        $shown = array_filter(
+            $segments,
+            fn (string $segment, int $index): bool => $segment !== ''
+                && ($index === 0 || preg_match(self::TECHNICAL_MARKERS, $segment) !== 1),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        return implode(' ', $shown);
     }
 
     protected function isInternalSection(string $category): bool
@@ -210,6 +250,44 @@ class ChangelogParser
             self::INTERNAL_ITEM_LABELS,
         ));
 
-        return preg_match('/^(?:\*\*)?(?:'.$labels.')(?:\*\*)?\s*[:.]/iu', $item) === 1;
+        return preg_match('/^(?:\*\*)?(?:'.$labels.')(?:\*\*)?\s*[:.]/iu', $item) === 1
+            || preg_match(self::TECHNICAL_MARKERS, $item) === 1;
+    }
+
+    /**
+     * Cuts the internal fragments out of a bullet: identifiers that stand apart
+     * (alone in brackets, or closing a clause after a comma — in the middle of a
+     * sentence they stay, or the sentence would break), the clauses of a
+     * parenthesis (split at `;`) that carry a reference, and a trailing
+     * «; seguimento da #404» outside one.
+     */
+    protected function withoutReferences(string $item): string
+    {
+        $item = (string) preg_replace('/ ?\\('.self::IDENTIFIER.'(?:(?:, | e )'.self::IDENTIFIER.')*\\)/u', '', $item);
+        $item = (string) preg_replace('/, '.self::IDENTIFIER.'(?=[.;:)]|$)/u', '', $item);
+
+        $item = (string) preg_replace_callback(
+            '/ ?\(([^()]*)\)/u',
+            function (array $match): string {
+                $clauses = explode(';', $match[1]);
+                $kept = array_filter(
+                    $clauses,
+                    fn (string $clause): bool => preg_match('/'.self::REFERENCE.'/u', $clause) !== 1,
+                );
+
+                if (count($kept) === count($clauses)) {
+                    return $match[0];
+                }
+
+                return $kept === [] ? '' : ' ('.trim(implode(';', $kept)).')';
+            },
+            $item,
+        );
+
+        return (string) preg_replace(
+            '/[;,]? (?:(?:seguimento|continuação) d[ao] )?'.self::REFERENCE.'(?=[.;,]|$)/u',
+            '',
+            $item,
+        );
     }
 }
