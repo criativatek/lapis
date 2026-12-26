@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { remainingStorageKeys, seedTeacherStorage } from '@/testing/teacherStorage';
 import AdminLayout from './AdminLayout.vue';
 
 const auth = vi.hoisted(() => ({ user: { name: 'Nelson Matias' }, can_view_usage_insights: false }));
@@ -101,5 +102,17 @@ describe('AdminLayout — saída de sessão', () => {
         await logoutButton.trigger('click');
 
         expect(window.sessionStorage.getItem('lapis:comment-draft:/instruments/i/students/e/comment')).toBeNull();
+    });
+});
+
+describe('AdminLayout — saída de sessão apaga todo o trabalho do separador', () => {
+    it('incluindo a última pesquisa nos sumários', async () => {
+        window.sessionStorage.clear();
+        seedTeacherStorage();
+
+        await mountLayout().findAll('button').find((button) => button.text().includes('Terminar sessão'))!.trigger('click');
+
+        expect(remainingStorageKeys()).toEqual(['outra-coisa']);
+        window.sessionStorage.clear();
     });
 });

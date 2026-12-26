@@ -13,7 +13,8 @@ O ecrã que o professor projeta na aula: temporizador, leitura individual, ambie
 
 Só o que o professor escolhe em **«Mostrar no ecrã»** (sumário, TPC, mensagem, relógio, cortina) ou ao iniciar uma atividade. Nada volta ao ecrã sozinho:
 
-- depois de recarregar, a atividade em curso fica à espera de «Retomar» (com a cortina posta, volta tapado);
+- o botão «Sumário» diz, antes de se carregar, o que vai ao ecrã: com TPC, o TPC vai junto; sem sumário escrito, projeta-se o planeado (sem notas privadas);
+- depois de recarregar ou de voltar à Sala, a atividade em curso fica à espera de «Retomar» (com a cortina posta, volta tapado);
 - quando o tempo acaba, o ecrã mantém a mensagem de fim ou passa a ecrã neutro; **o sumário nunca se mostra sozinho** (a antiga preferência «mostrar o sumário» passa a ecrã neutro);
 - a lista das atividades guardadas (texto escrito pelo professor) fica fechada no ecrã de escolha até se pedir; com ela fechada, «A minha atividade inicial» diz só «Uma atividade minha»;
 - no palco, «Outra atividade» não mostra o nome da leitura nem os das atividades guardadas até se abrir «As minhas atividades».

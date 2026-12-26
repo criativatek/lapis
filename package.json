@@ -10,13 +10,22 @@
         "format:check": "prettier --check resources/",
         "lint": "eslint . --fix",
         "lint:check": "eslint .",
+        "test:e2e": "playwright test",
+        "test:e2e:a11y": "playwright test --project=a11y",
+        "test:e2e:a11y:update": "playwright test --project=a11y --update-snapshots",
+        "test:e2e:ui": "playwright test --ui",
+        "test:e2e:update-snapshots": "playwright test --project=visual --update-snapshots",
+        "test:e2e:visual": "playwright test --project=visual",
         "test:unit": "vitest run",
         "test:unit:watch": "vitest",
-        "types:check": "vue-tsc --noEmit"
+        "types:check": "vue-tsc --noEmit",
+        "types:check:e2e": "tsc --noEmit -p tests/e2e/tsconfig.json"
     },
     "devDependencies": {
+        "@axe-core/playwright": "4.14.1",
         "@eslint/js": "^9.19.0",
         "@laravel/vite-plugin-wayfinder": "^0.1.3",
+        "@playwright/test": "1.66.1",
         "@stylistic/eslint-plugin": "^5.10.0",
         "@tailwindcss/vite": "^4.1.11",
         "@tesseract.js-data/por": "^1.0.0",

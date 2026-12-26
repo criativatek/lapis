@@ -15,6 +15,8 @@ export type ClassroomContext = {
     date_label: string;
     ends_at: string | null;
     summary: string | null;
+    /** `summary` é o planeado, por ainda não haver sumário escrito. */
+    summary_is_planned?: boolean;
     homework: string | null;
     lesson_url: string;
 } | null;

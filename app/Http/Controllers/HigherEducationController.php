@@ -32,6 +32,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -88,6 +89,7 @@ class HigherEducationController extends Controller
             ->where('ulid', $request->validated('academic_year'))
             ->where('education_level', EducationLevel::Higher)
             ->firstOrFail();
+        $this->refuseRepeatedUnit($year, $request);
         $subject = $this->findOrCreateSubject($request, $codes);
 
         $class = $classes->create([
@@ -258,6 +260,35 @@ class HigherEducationController extends Controller
             'name' => $request->validated('name'),
             'code' => $assigned,
         ]);
+    }
+
+    /**
+     * A mesma UC, com a mesma edição, no mesmo ano: diz-se junto do campo, antes de criar seja o
+     * que for. Com o mesmo código chegava à restrição da base de dados (erro 500); sem código,
+     * criava em silêncio uma segunda disciplina e uma unidade igual. Códigos diferentes são
+     * unidades diferentes. As consultas ficam na organização atual (âmbito global).
+     */
+    private function refuseRepeatedUnit(AcademicYear $year, StoreUnitRequest $request): void
+    {
+        // Códigos e nomes comparam-se sem distinguir maiúsculas nem acentos: a collation da base de
+        // dados (utf8mb4_unicode_ci) também não distingue, e «uf01» ou «ÚF01» reaproveitariam a
+        // disciplina «UF01» até à restrição (erro 500).
+        $folded = fn (?string $value): string => Str::lower(Str::ascii(trim((string) $value)));
+        $code = filled($request->validated('code')) ? $folded($request->validated('code')) : null;
+        $name = $folded($request->validated('name'));
+
+        $repeated = SchoolClass::query()
+            ->where('academic_year_id', $year->id)
+            ->where('label', $request->validated('label'))
+            ->with('subject')
+            ->get()
+            ->contains(fn (SchoolClass $unit): bool => filled($code)
+                ? $folded($unit->subject?->code) === $code
+                : $folded($unit->subject?->name) === $name);
+
+        if ($repeated) {
+            throw ValidationException::withMessages(['label' => __('Já existe esta unidade curricular com essa edição / turma neste ano letivo. Indique outra edição / turma.')]);
+        }
     }
 
     private function authorizeHigherClass(SchoolClass $class, string $ability): void

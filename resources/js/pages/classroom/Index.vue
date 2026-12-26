@@ -412,6 +412,22 @@ function onHubKeydown(event: KeyboardEvent): void {
     }
 }
 
+// O que o botão «Sumário» vai pôr no ecrã, dito antes de carregar: o TPC vai
+// junto, e sem sumário escrito o que se projeta é o que está planeado.
+const summaryHint = computed(() => {
+    if (!props.context?.summary) {
+        return props.context?.homework
+            ? 'Ainda sem sumário; o TPC também aparece'
+            : 'Ainda sem sumário';
+    }
+
+    const base = props.context.summary_is_planned
+        ? 'O que está planeado (sem sumário escrito)'
+        : 'O sumário já escrito';
+
+    return props.context.homework ? `${base}, com o TPC` : base;
+});
+
 const contextLine = computed(() =>
     [contextLabel(props.context), lessonLabel(props.context)]
         .filter(Boolean)
@@ -789,14 +805,18 @@ function previewAmbient(ambient: string): void {
             data-test="classroom-restore"
         >
             <p v-if="restorableWithoutText" class="text-sm">
-                A página foi recarregada a meio de
-                <strong>«{{ restorableLabel }}»</strong>. Por privacidade, o
-                texto não ficou guardado.
+                Ficou a meio: <strong>«{{ restorableLabel }}»</strong>. Por
+                privacidade, o texto não ficou guardado.
             </p>
             <p v-else class="text-sm">
-                A página foi recarregada a meio de
-                <strong>«{{ restorableLabel }}»</strong>. Nada volta ao ecrã sem
-                o seu gesto; a contagem continuou.
+                Ficou a meio: <strong>«{{ restorableLabel }}»</strong>. Nada
+                volta ao ecrã sem o seu gesto{{
+                    restorable.kind === 'timer' &&
+                    restorable.state === 'running' &&
+                    restorable.endAt > Date.now()
+                        ? '; a contagem continuou'
+                        : ''
+                }}.
             </p>
             <div class="flex flex-wrap gap-2">
                 <Button
@@ -1258,11 +1278,8 @@ function previewAmbient(ambient: string): void {
                         <span class="font-semibold">Sumário</span>
                         <span
                             class="text-xs font-normal text-muted-foreground"
-                            >{{
-                                context.summary
-                                    ? 'O sumário já escrito'
-                                    : 'Ainda sem sumário'
-                            }}</span
+                            data-test="classroom-project-summary-hint"
+                            >{{ summaryHint }}</span
                         >
                     </Button>
                     <Button

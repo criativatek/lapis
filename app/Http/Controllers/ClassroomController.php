@@ -167,6 +167,8 @@ class ClassroomController extends Controller
             'date_label' => $lesson->starts_at->timezone('Europe/Lisbon')->format('d/m'),
             'ends_at' => $lesson->ends_at?->toIso8601String(),
             'summary' => $content !== '' ? $content : ($planned ?: null),
+            // Sem sumário escrito, o que vai é o planeado: a página di-lo antes de projetar.
+            'summary_is_planned' => $content === '' && $planned !== '',
             'homework' => $homework !== '' ? $homework : null,
             'lesson_url' => route('lessons.show', $lesson),
         ];

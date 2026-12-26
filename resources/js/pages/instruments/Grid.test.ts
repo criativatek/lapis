@@ -415,3 +415,14 @@ describe('instruments/Grid — eliminar elemento de avaliação', () => {
         expect(mount(Grid, { props: props() }).find('[data-testid="delete-instrument"]').exists()).toBe(false);
     });
 });
+
+describe('instruments/Grid — a etiqueta «Por avaliar»', () => {
+    it('tem 12 px e texto claro no tema escuro (axe color-contrast)', () => {
+        const badge = mount(Grid, { props: props() })
+            .findAll('span')
+            .find((candidate) => candidate.text() === 'Por avaliar' && candidate.classes().includes('rounded'))!;
+
+        expect(badge.classes()).toEqual(expect.arrayContaining(['text-xs', 'dark:text-amber-300']));
+        expect(badge.classes()).not.toContain('text-[10px]');
+    });
+});

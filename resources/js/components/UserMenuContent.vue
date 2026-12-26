@@ -11,7 +11,6 @@ import {
     University,
 } from '@lucide/vue';
 import { computed } from 'vue';
-import { forgetClassroomBrowserData } from '@/classroom/browserData';
 import {
     DropdownMenuGroup,
     DropdownMenuItem,
@@ -20,10 +19,8 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
-import { forgetSummarySearch } from '@/composables/useSummarySearch';
+import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
-import { forgetProfileTasks } from '@/lib/profileRequirement';
-import { forgetRosterImportDrafts } from '@/lib/rosterImportDraft';
 import { whenExitStarts } from '@/lib/whenExitStarts';
 import { logout } from '@/routes';
 import { index as platformBackoffice } from '@/routes/admin/accounts';
@@ -75,25 +72,11 @@ function switchTo(ulid: string): void {
     });
 }
 
-function forgetBrowserData(): void {
-    // Os últimos resultados da pesquisa nos sumários ficam na sessão do
-    // browser; num computador partilhado, não podem sobreviver à saída.
-    forgetSummarySearch();
-    // E a tarefa em espera do perfil de avaliação, com o seu rascunho (F1).
-    forgetProfileTasks();
-    // E a atividade em curso da Sala de Aula deste separador (opção C: só a
-    // referência sem texto, mas não fica para quem vier a seguir).
-    forgetClassroomBrowserData();
-    // E as correções de uma revisão de importação de alunos por confirmar (N7).
-    forgetRosterImportDrafts();
-    // E os rascunhos dos comentários sobre alunos, em claro neste separador.
-    forgetCommentDrafts();
-}
-
 const handleLogout = () => {
     router.flushAll();
     // Só quando a sessão termina mesmo: uma grelha com notas por guardar pode ainda perguntar.
-    whenExitStarts(logout().url, forgetBrowserData);
+    // Ligado em `click.capture`: tem de se registar ANTES de o `Link` iniciar a visita.
+    whenExitStarts(logout().url, forgetTeacherWorkOnExit);
 };
 </script>
 
@@ -204,7 +187,7 @@ const handleLogout = () => {
         <Link
             class="block w-full cursor-pointer"
             :href="logout()"
-            @click="handleLogout"
+            @click.capture="handleLogout"
             as="button"
             data-test="logout-button"
         >

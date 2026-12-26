@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { remainingStorageKeys, seedTeacherStorage } from '@/testing/teacherStorage';
 import InvitationMismatch from './InvitationMismatch.vue';
 import VerifyEmail from './VerifyEmail.vue';
 
@@ -47,5 +48,23 @@ describe('saídas de sessão fora do menu', () => {
         await wrapper.find('[data-test="verify-email-logout"]').trigger('click');
 
         expect(window.sessionStorage.getItem(draftKey)).toBeNull();
+    });
+
+    it('«Convite para outra conta» apaga todo o trabalho do separador', async () => {
+        seedTeacherStorage();
+
+        const wrapper = mount(InvitationMismatch, { props: { organizationName: 'Escola', invitedEmail: 'a@exemplo.pt', currentEmail: 'b@exemplo.pt' } });
+
+        await wrapper.findAll('button').find((candidate) => candidate.text().includes('sessão'))!.trigger('click');
+
+        expect(remainingStorageKeys()).toEqual(['outra-coisa']);
+    });
+
+    it('«Verificação de e-mail» apaga todo o trabalho do separador', async () => {
+        seedTeacherStorage();
+
+        await mount(VerifyEmail).find('[data-test="verify-email-logout"]').trigger('click');
+
+        expect(remainingStorageKeys()).toEqual(['outra-coisa']);
     });
 });
