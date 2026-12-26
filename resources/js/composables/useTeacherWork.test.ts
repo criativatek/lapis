@@ -371,6 +371,23 @@ describe('a ordem das escritas', () => {
 });
 
 describe('useUnsavedForm', () => {
+    it('«Guardar e continuar» não fica preso quando a gravação fica pendurada', async () => {
+        vi.useFakeTimers();
+        const page = mountWith(TextPage);
+        page.draft = 'texto';
+        await vi.advanceTimersByTimeAsync(0);
+        fake().router.visit('/outra');
+        await vi.advanceTimersByTimeAsync(0);
+        document.body.querySelector<HTMLButtonElement>('[data-testid="unsaved-save"]')!.click();
+
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+
+        expect(dialog()).toBeNull();
+        expect(gets()).toHaveLength(0);
+        expect(page.draft).toBe('texto');
+        vi.useRealTimers();
+    });
+
     it('com o envio do formulário pendurado, sair deixa de esperar e pergunta', async () => {
         vi.useFakeTimers();
         const page = mountWith(FormPage);

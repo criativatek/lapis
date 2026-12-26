@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
-import { isAdopting, isStalled, whenStalled } from '@/composables/teacherWrites';
+import { isAdopting, isQueueBusy, isStalled, whenStalled } from '@/composables/teacherWrites';
 import { onPopstateFirst } from '@/lib/popstateGate';
 import { useUnsavedCheck } from '@/lib/unsavedWork';
 
@@ -146,7 +146,8 @@ export function useUnsavedChangesGuard(options: {
 
         try {
             // Uma gravação que fica pendurada não deixa o diálogo preso em «A guardar…».
-            const saved = isStalled() ? false : await Promise.race([options.save(), whenStalled().then(() => false)]);
+            const result = isStalled() ? Promise.resolve(false) : options.save();
+            const saved = await (isQueueBusy() ? Promise.race([result, whenStalled().then(() => false)]) : result);
             const action = pending.value;
             pending.value = null;
 
