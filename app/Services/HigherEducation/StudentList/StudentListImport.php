@@ -120,6 +120,32 @@ final class StudentListImport
         });
     }
 
+    /**
+     * Inscrever um só estudante à mão segue as MESMAS regras da lista colada: a mesma classificação,
+     * com uma única linha. `$resolution` é a escolha do docente: `same` (é a mesma pessoa que a ficha
+     * existente) ou `other` (é outra pessoa). Devolve a ficha a associar, quando for o caso.
+     *
+     * @return array{row: ClassifiedRow, existing: Student|null}
+     */
+    public function classifyOne(SchoolClass $class, User $teacher, string $name, ?string $number, ?string $resolution): array
+    {
+        $parsed = new ParsedStudentList(
+            ListDelimiter::Tab, false, null, 2, [ColumnRole::Name, ColumnRole::Number], false,
+            [new ParsedStudentRow(1, [$name, (string) $number])],
+        );
+        $decisions = match ($resolution) {
+            'same' => [1 => ['confirm_association' => true]],
+            'other' => [1 => ['is_other_person' => true]],
+            default => [],
+        };
+        $row = $this->classify($class, $teacher, $parsed, $decisions)->rows[0];
+        $existing = $row->action === EnrollmentAction::AssociateExisting && $row->match?->reference !== null
+            ? ($this->recordStudents($class, $teacher)[$row->match->reference] ?? null)
+            : null;
+
+        return ['row' => $row, 'existing' => $existing];
+    }
+
     /** @param  array<int|string, array<string, mixed>>  $decisions */
     private function classify(SchoolClass $class, User $teacher, ParsedStudentList $parsed, array $decisions): ClassificationResult
     {

@@ -42,6 +42,7 @@ class StoreStudentRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:'.StudentListClassifier::MAX_NAME_LENGTH],
             'number' => ['nullable', 'string', 'max:'.StudentListClassifier::MAX_NUMBER_LENGTH],
+            'resolution' => ['nullable', 'in:same,other'],
         ];
     }
 }

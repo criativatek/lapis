@@ -6,6 +6,7 @@ use App\Domain\HigherEducation\StudentResult;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
+use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
@@ -59,6 +60,7 @@ class HigherEducationUnitView
                 'name' => $this->studentName($enrollment),
                 'number' => $enrollment->student->identity?->school_number,
             ]),
+            'corrections' => (object) $this->correctionProps($class, $enrollments),
             'scores' => (object) $enrollments
                 ->mapWithKeys(fn (Enrollment $enrollment) => [$enrollment->ulid => (object) ($scoresByEnrollment[$enrollment->id] ?? [])])
                 ->all(),
@@ -173,6 +175,34 @@ class HigherEducationUnitView
             });
 
         return ['scores' => (object) $scores, 'improvements' => (object) $improvements];
+    }
+
+    /**
+     * As retificações de cada estudante, da mais recente para a mais antiga, com o valor anterior.
+     *
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @return array<string, list<array<string, mixed>>>
+     */
+    private function correctionProps(SchoolClass $class, Collection $enrollments): array
+    {
+        $enrollmentUlids = $enrollments->pluck('ulid', 'id');
+        $byEnrollment = [];
+        HigherEducationCorrection::query()->where('class_id', $class->id)->where('kind', HigherEducationCorrection::KIND_STUDENT)
+            ->with('recorder:id,name')->orderByDesc('id')->get()
+            ->each(function (HigherEducationCorrection $correction) use ($enrollmentUlids, &$byEnrollment): void {
+                $enrollment = $enrollmentUlids->get($correction->enrollment_id);
+                if ($enrollment === null) {
+                    return;
+                }
+                $byEnrollment[$enrollment][] = [
+                    'previous' => $correction->previous,
+                    'new' => $correction->new,
+                    'by' => $correction->recorder?->name,
+                    'at' => $correction->created_at->toIso8601String(),
+                ];
+            });
+
+        return $byEnrollment;
     }
 
     private function canEdit(SchoolClass $class): bool

@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Classes\StudentAlreadyEnrolled;
+use App\Services\StudentEnrollmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,6 +81,15 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->heAct()->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Outra Unidade '.$yearLabel, 'code' => 'UX'.random_int(10, 99), 'label' => 'Turma B'])->assertSessionHasNoErrors();
 
         return $this->inTenant($this->heOrganization, fn () => $year->classes()->sole()->ulid);
+    }
+
+    /** Uma segunda ficha com os mesmos dados, como a que a inscrição à mão criava antes de propor a existente. */
+    private function addSeparateRecord(string $classUlid, string $name, string $number): void
+    {
+        $this->inTenant($this->heOrganization, fn () => app(StudentEnrollmentService::class)->enrollNew(
+            SchoolClass::query()->where('ulid', $classUlid)->sole(),
+            ['name' => $name, 'school_number' => $number],
+        ));
     }
 
     /** @return array<string, array{int}> */
@@ -214,7 +224,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->previewAndConfirm("Número\tNome\nM001\tMaria Repetida\nM002\tMaria Única")->assertOk()->assertJsonPath('created', 2);
         // Na 2.ª UC da mesma instituição, outra ficha com os mesmos dados (inscrição individual).
         $secondUnit = $this->secondUnit('Instituição Fictícia');
-        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Maria Repetida', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $this->addSeparateRecord($secondUnit, 'Maria Repetida', 'M001');
         $this->assertSame(3, $this->counts()['students']);
 
         $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
@@ -235,7 +245,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->higherUnit(0);
         $this->previewAndConfirm("Número\tNome\nM001\tMaria Sonda")->assertOk()->assertJsonPath('created', 1);
         $secondUnit = $this->secondUnit('Instituição Fictícia');
-        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Joana Outra', 'number' => 'M001']);
+        $this->addSeparateRecord($secondUnit, 'Joana Outra', 'M001');
         $this->assertSame(2, $this->counts()['students']);
 
         $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
@@ -258,7 +268,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $preview = $this->preview($text, $decisions, $thirdUnit)->assertOk()->assertJsonPath('rows.0.unambiguous_association', true);
 
         // Outra janela cria uma segunda ficha com o mesmo número e nome.
-        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Maria Sonda', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $this->addSeparateRecord($secondUnit, 'Maria Sonda', 'M001');
         $before = $this->counts();
 
         $this->confirm($text, $preview->json('fingerprint'), null, $decisions, $thirdUnit)->assertStatus(409)
@@ -499,7 +509,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $this->higherUnit(0);
         $this->previewAndConfirm("Número\tNome\nM001\tMaria Sonda")->assertOk();
         $secondUnit = $this->secondUnit('Instituição Fictícia');
-        $this->heAct()->post("/superior/unidades/{$secondUnit}/estudantes", ['name' => 'Joana Outra', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $this->addSeparateRecord($secondUnit, 'Joana Outra', 'M001');
         $thirdUnit = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
 
         $matching = implode(' ', $this->preview("Número\tNome\nM001\tMaria Sonda", [], $thirdUnit)->assertOk()->json('rows.0.warnings'));
@@ -560,7 +570,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $owned = $this->secondUnit('Instituição Fictícia');
         $this->heAct()->post("/superior/unidades/{$owned}/estudantes", ['name' => 'Maria Sonda', 'number' => 'M001'])->assertSessionHasNoErrors();
         $observed = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
-        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Joana Reservada', 'number' => 'M001'])->assertSessionHasNoErrors();
+        $this->addSeparateRecord($observed, 'Joana Reservada', 'M001');
         $this->observeOnly($observed);
 
         foreach (["Número\tNome\nM001\tMaria Sonda", "Número\tNome\nM001\tOutro Nome", "Número\tNome\nM0001\tOutro Nome"] as $text) {
@@ -585,7 +595,7 @@ class HigherEducationStudentListImportTest extends TestCase
         $owned = $this->secondUnit('Instituição Fictícia');
         $this->heAct()->post("/superior/unidades/{$owned}/estudantes", ['name' => 'Ana Própria', 'number' => 'F001'])->assertSessionHasNoErrors();
         $observed = $this->secondUnit('Instituição Fictícia', '2028/2029 Fictício');
-        $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Ana Própria', 'number' => 'F001'])->assertSessionHasNoErrors();
+        $this->addSeparateRecord($observed, 'Ana Própria', 'F001');
         $this->heAct()->post("/superior/unidades/{$observed}/estudantes", ['name' => 'Rui Observado', 'number' => 'F002'])->assertSessionHasNoErrors();
         $this->observeOnly($observed);
 

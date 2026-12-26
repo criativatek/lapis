@@ -12,6 +12,8 @@ import {
 } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import StudentEditDialog from '@/components/higher-education/StudentEditDialog.vue';
+import type { StudentCorrection } from '@/components/higher-education/StudentEditDialog.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -193,6 +195,7 @@ export type Props = {
         improvements: Record<string, HistoryEntry[]>;
     };
     canEdit: boolean;
+    corrections?: Record<string, StudentCorrection[]>;
 };
 
 const props = defineProps<Props>();
@@ -248,8 +251,38 @@ function stayOnPage(request: () => void): void {
 
 /* ------------------------------------------------------------------ Estudantes */
 
-const studentForm = useForm({ name: '', number: '' });
+const studentForm = useForm({ name: '', number: '', resolution: '' });
 
+/*
+ * O servidor propõe a ficha existente (as regras da lista colada). As escolhas valem para o que está
+ * escrito: se o nome ou o número mudarem, o aviso sai.
+ */
+const duplicate = computed(() => {
+    const errors = studentForm.errors as Record<string, string | undefined>;
+
+    return errors.duplicate
+        ? {
+              message: errors.duplicate,
+              options: (errors.duplicate_options ?? '').split(','),
+          }
+        : null;
+});
+
+watch(
+    () => [studentForm.name, studentForm.number],
+    () => studentForm.clearErrors(),
+);
+
+function resolveDuplicate(resolution: 'same' | 'other'): void {
+    studentForm.resolution = resolution;
+    addStudent();
+}
+
+const editingStudent = ref<{
+    enrollment: string;
+    name: string;
+    number: string | null;
+} | null>(null);
 const importOpen = ref(false);
 
 function onStudentsImported(): void {
@@ -261,6 +294,7 @@ function addStudent(): void {
         studentForm.post(`${base.value}/estudantes`, {
             preserveScroll: true,
             onSuccess: () => studentForm.reset(),
+            onFinish: () => (studentForm.resolution = ''),
         }),
     );
 }
@@ -1804,6 +1838,9 @@ function printPage(): void {
                     <tr>
                         <th class="px-4 py-2.5 font-medium">Número</th>
                         <th class="px-4 py-2.5 font-medium">Nome</th>
+                        <th v-if="canEdit" class="px-4 py-2.5">
+                            <span class="sr-only">Ações</span>
+                        </th>
                     </tr>
                 </template>
                 <template #body>
@@ -1813,6 +1850,18 @@ function printPage(): void {
                         </td>
                         <td class="px-4 py-3 font-medium">
                             {{ student.name }}
+                        </td>
+                        <td v-if="canEdit" class="px-4 py-1 text-right">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11"
+                                :aria-label="`Corrigir ${student.name}`"
+                                :data-test="`edit-student-${student.enrollment}`"
+                                @click="editingStudent = student"
+                                >Corrigir</Button
+                            >
                         </td>
                     </tr>
                 </template>
@@ -1885,7 +1934,48 @@ function printPage(): void {
                     :disabled="studentForm.processing"
                     ><Plus class="size-4" /> Adicionar estudante</Button
                 >
+                <div
+                    v-if="duplicate"
+                    class="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-3"
+                    role="alert"
+                    data-test="student-duplicate"
+                >
+                    <p>{{ duplicate.message }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="duplicate.options.includes('same')"
+                            type="button"
+                            class="min-h-11"
+                            data-test="duplicate-same"
+                            :disabled="studentForm.processing"
+                            @click="resolveDuplicate('same')"
+                            >É a mesma pessoa: inscrever essa ficha</Button
+                        >
+                        <Button
+                            v-if="duplicate.options.includes('other')"
+                            type="button"
+                            variant="outline"
+                            class="min-h-11"
+                            data-test="duplicate-other"
+                            :disabled="studentForm.processing"
+                            @click="resolveDuplicate('other')"
+                            >É outra pessoa: criar ficha nova</Button
+                        >
+                    </div>
+                </div>
             </form>
+
+            <StudentEditDialog
+                :base="base"
+                :student="editingStudent"
+                :history="
+                    editingStudent
+                        ? (corrections?.[editingStudent.enrollment] ?? [])
+                        : []
+                "
+                @close="editingStudent = null"
+                @submit="stayOnPage"
+            />
         </section>
 
         <!-- Regime -->

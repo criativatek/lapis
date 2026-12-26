@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\HigherEducation\ConcludeImprovementRecords;
+use App\Actions\HigherEducation\CorrectHigherEducationStudent;
 use App\Actions\HigherEducation\RecordConsideredExamAttempt;
 use App\Actions\HigherEducation\SaveHigherEducationClassifications;
 use App\Actions\HigherEducation\SaveHigherEducationExamAttempt;
@@ -24,6 +25,10 @@ use App\Models\Subject;
 use App\Services\ClassService;
 use App\Services\HigherEducation\HigherEducationUnitView;
 use App\Services\HigherEducation\HigherEducationYearsOverview;
+use App\Services\HigherEducation\StudentList\ClassifiedRow;
+use App\Services\HigherEducation\StudentList\EnrollmentAction;
+use App\Services\HigherEducation\StudentList\RowCategory;
+use App\Services\HigherEducation\StudentList\StudentListImport;
 use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
@@ -138,7 +143,7 @@ class HigherEducationController extends Controller
         return back();
     }
 
-    public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service, StudentListNormalizer $normalizer): RedirectResponse
+    public function storeStudent(StoreStudentRequest $request, SchoolClass $class, StudentEnrollmentService $service, StudentListNormalizer $normalizer, StudentListImport $import): RedirectResponse
     {
         $this->authorizeHigherClass($class, 'manageAssessmentMoments');
         // A mesma normalização da importação por lista (espaços, NBSP e BOM nas pontas; sem distinguir maiúsculas).
@@ -147,7 +152,7 @@ class HigherEducationController extends Controller
 
         // A verificação e a inscrição correm sob o mesmo bloqueio da UC que a importação por lista usa (regime e
         // depois turma, pela mesma ordem): duas inscrições simultâneas, ou uma durante um lote, nunca duplicam o número.
-        DB::transaction(function () use ($class, $service, $normalizer, $number, $numberKey, $request): void {
+        DB::transaction(function () use ($class, $service, $normalizer, $number, $numberKey, $request, $import): void {
             HigherEducationRegime::lockForClassIfPresent($class);
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
@@ -156,12 +161,62 @@ class HigherEducationController extends Controller
                 $taken = $class->enrollments()->with('student.identity')->get()
                     ->contains(fn ($enrollment): bool => $normalizer->numberKey($enrollment->student?->identity?->school_number) === $numberKey);
                 if ($taken) {
-                    throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use a ficha do estudante.', ['number' => $number])]);
+                    throw ValidationException::withMessages(['number' => __('Já está inscrito nesta unidade um estudante com o número :number. Para corrigir os dados, use «Corrigir» na linha desse estudante.', ['number' => $number])]);
                 }
             }
 
-            $service->enrollNew($class, ['name' => $normalizer->trim((string) $request->validated('name')), 'school_number' => $number === '' ? null : $number]);
+            $name = $normalizer->trim((string) $request->validated('name'));
+            ['row' => $row, 'existing' => $existing] = $import->classifyOne($class, $request->user(), $name, $number === '' ? null : $number, $request->validated('resolution'));
+
+            if ($row->action === EnrollmentAction::CreateStudent) {
+                $service->enrollNew($class, ['name' => $name, 'school_number' => $number === '' ? null : $number]);
+
+                return;
+            }
+            if ($existing !== null) {
+                $service->enrollExisting($class, $existing);
+                Inertia::flash('toast', ['type' => 'success', 'message' => __('Inscrito com a ficha que já existia.')]);
+
+                return;
+            }
+            throw $this->duplicateStudent($row);
         });
+
+        return back();
+    }
+
+    /**
+     * Já há quem pareça ser este estudante: diz-se quem, e que escolhas há. Nada é criado. As escolhas
+     * são as da lista colada: a mesma pessoa (quando há ficha que se pode usar) ou outra pessoa.
+     */
+    private function duplicateStudent(ClassifiedRow $row): ValidationException
+    {
+        $isRecord = $row->match?->isRecord() === true;
+        $options = match (true) {
+            $row->category === RowCategory::AssociationPending => ['same'],
+            $row->category === RowCategory::PossibleDuplicate && $isRecord => ['same', 'other'],
+            $row->category === RowCategory::PossibleDuplicate, $row->requiresNewRecordChoice => ['other'],
+            default => [],
+        };
+        if ($options === []) {
+            return ValidationException::withMessages(['number' => $row->reason]);
+        }
+        $message = match (true) {
+            $row->match === null => $row->reason,
+            $isRecord => __('Já existe a ficha «:name» (:number).', ['name' => $row->match->name, 'number' => $row->match->number ?? __('sem número')]),
+            default => __('Já está inscrito nesta unidade «:name» (:number).', ['name' => $row->match->name, 'number' => $row->match->number ?? __('sem número')]),
+        };
+
+        return ValidationException::withMessages(['duplicate' => $message, 'duplicate_options' => implode(',', $options)]);
+    }
+
+    public function updateStudent(StoreStudentRequest $request, SchoolClass $class, string $enrollment, CorrectHigherEducationStudent $correct): RedirectResponse
+    {
+        $this->authorizeHigherClass($class, 'manageAssessmentMoments');
+        // Pela relação da unidade: a inscrição de outra unidade (ou de outra conta) responde 404.
+        $target = $class->enrollments()->where('ulid', $enrollment)->firstOrFail();
+        $correct->execute($class, $target, (string) $request->validated('name'), $request->validated('number'), $request->user());
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Dados do estudante corrigidos.')]);
 
         return back();
     }

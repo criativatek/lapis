@@ -868,6 +868,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
         Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::put('unidades/{class}/estudantes/{enrollment}', [HigherEducationController::class, 'updateStudent'])->name('students.update');
         // 120/min, não 30: cada decisão da docente numa linha («É a mesma pessoa…») pede de novo a
         // pré-visualização. Uma lista de 60 estudantes que já têm ficha noutra UC são 60 pedidos
         // seguidos, mais o colar e as colunas; com 30/min a 30.ª decisão dava 429. A pré-visualização
