@@ -1,4 +1,4 @@
-import { reactive } from 'vue';
+import { reactive, ref } from 'vue';
 
 /**
  * UM INERTIA A FINGIR, PARA OS TESTES DA GUARDA DE ALTERAÇÕES POR GUARDAR.
@@ -151,6 +151,8 @@ export function createInertiaFake() {
         let pending: SubmitOptions | null = null;
         const keys = Object.keys(initial);
         let defaultsCalled = false;
+        // Os valores por omissão não são reativos: isto avisa os `computed` de que mudaram.
+        const rebased = ref(0);
 
         const form: FakeForm = reactive({
             ...clone(initial),
@@ -163,7 +165,7 @@ export function createInertiaFake() {
                 return Object.keys(form.errors).length > 0;
             },
             get isDirty(): boolean {
-                return JSON.stringify(form.data()) !== JSON.stringify(defaults);
+                return rebased.value >= 0 && JSON.stringify(form.data()) !== JSON.stringify(defaults);
             },
             defaults(values: Record<string, unknown>) {
                 defaultsCalled = true;
@@ -238,6 +240,7 @@ export function createInertiaFake() {
 
                 if (!defaultsCalled) {
                     defaults = clone(form.data()) as T;
+                    rebased.value++;
                 }
 
                 form.processing = false;
