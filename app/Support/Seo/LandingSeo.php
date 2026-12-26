@@ -122,7 +122,7 @@ class LandingSeo
             'Planeamento e sequências de aulas',
             'Agenda do ano letivo',
             'Análise da Avaliação: comparação de períodos e momentos, tendências e documento da análise',
-            'IA pedagógica de apoio à decisão do professor',
+            'IA pedagógica de apoio à decisão do professor (temporariamente indisponível)',
             'Gestão pedagógica para escolas e agrupamentos',
             'Educação Especial e Inclusão: acompanhamento, medidas, objetivos e apoios',
             'Colaboração entre professores',

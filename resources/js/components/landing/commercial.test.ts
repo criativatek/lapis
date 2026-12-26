@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import seeder from '../../../../database/seeders/EntitlementsSeeder.php?raw';
 import { featureFor } from '../marketing/features';
 import {
+    AI_UNAVAILABLE_TAG,
     ANALYSIS_ROWS,
     availability,
     BOUNDARIES,
@@ -350,7 +351,10 @@ describe('the comparison table', () => {
             row.label.startsWith('IA '),
         ).map((row) => row.label);
 
-        expect(aiRows).toEqual(['IA pedagógica', 'IA aplicada a relatórios']);
+        expect(aiRows).toEqual([
+            `IA pedagógica ${AI_UNAVAILABLE_TAG}`,
+            `IA aplicada a relatórios ${AI_UNAVAILABLE_TAG}`,
+        ]);
         expect(aiRows).not.toContain('IA aplicada à avaliação');
 
         // And the page says out loud where the AI stops.
@@ -874,5 +878,21 @@ describe('the voucher field', () => {
         );
 
         vi.unstubAllGlobals();
+    });
+});
+
+/**
+ * A IA está suspensa: enquanto estiver, nenhuma linha que a venda sai sem o aviso.
+ * Na reativação, este bloco sai com a constante.
+ */
+describe('AI is not offered as available while it is suspended', () => {
+    it('tags every plan feature and comparison row that sells it', () => {
+        const sold = [
+            ...PLAN_COPY.pro.features,
+            ...COMPARE_ROWS.map((row) => row.label),
+        ].filter((text) => /^IA\b/.test(text));
+
+        expect(sold).toHaveLength(3);
+        sold.forEach((text) => expect(text).toContain(AI_UNAVAILABLE_TAG));
     });
 });
