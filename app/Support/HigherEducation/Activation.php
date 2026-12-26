@@ -4,6 +4,7 @@ namespace App\Support\HigherEducation;
 
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\User;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
@@ -25,6 +26,9 @@ final class Activation
 
     public const UNAVAILABLE = 'unavailable';
 
+    /** Ativou-se sozinha e o período oficial terminou: os dados mantêm-se. */
+    public const ENDED = 'ended';
+
     public function __construct(private Entitlements $entitlements) {}
 
     public function status(Organization $organization, User $user): string
@@ -37,7 +41,15 @@ final class Activation
             return self::INSTITUTION;
         }
 
+        if (ExperimentalPeriod::endsAt($organization->timezone) === null
+            && self::selfActivated($organization) && ! $this->wasRevoked($organization)) {
+            return self::ENDED;
+        }
+
+        // Um bloqueio posto pela administração da plataforma não se contorna, nem deixa uma
+        // concessão latente à espera de ele sair.
         if (! SelfService::enabled()
+            || $this->disabledByAdministration($organization)
             || ! $user->owns($organization)
             || $this->entitlements->accessStateFor($organization, 'higher_education') !== AccessState::Locked
             || ExperimentalPeriod::endsAt($organization->timezone) === null
@@ -46,6 +58,17 @@ final class Activation
         }
 
         return self::AVAILABLE;
+    }
+
+    private function disabledByAdministration(Organization $organization): bool
+    {
+        return OrganizationModuleOverride::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('enabled', false)
+            ->whereHas('module', fn ($query) => $query->where('key', 'higher_education'))
+            ->get()
+            ->contains(fn (OrganizationModuleOverride $override): bool => $override->isInForce());
     }
 
     public function wasRevoked(Organization $organization): bool

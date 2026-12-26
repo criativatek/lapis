@@ -4,6 +4,7 @@ import type {
     ClassAccess,
     SelectableAcademicYear,
     SharedHigherEducation,
+    SharedHigherExperiment,
     SharedNav,
     SharedTeachingLevels,
     WorkScope,
@@ -58,6 +59,8 @@ declare module '@inertiajs/core' {
             higherEducation?: SharedHigherEducation;
             /** Só com a disponibilização do superior ligada. */
             teachingLevels?: SharedTeachingLevels;
+            /** Só com uma ativação autónoma em curso. */
+            higherExperiment?: SharedHigherExperiment;
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
             supportAwaitingReply: number;
             /**

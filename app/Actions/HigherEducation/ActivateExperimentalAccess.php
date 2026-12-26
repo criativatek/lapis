@@ -69,7 +69,7 @@ class ActivateExperimentalAccess
 
         $properties = [
             'capability_grant_id' => $grant->getKey(),
-            'conditions_version' => ExperimentalPeriod::CONDITIONS_VERSION,
+            'conditions_version' => config('higher_education_conditions.version'),
             'expires_at' => $grant->expires_at->toIso8601String(),
         ];
 

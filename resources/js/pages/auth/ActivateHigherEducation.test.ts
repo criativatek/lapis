@@ -20,7 +20,17 @@ vi.mock('@inertiajs/vue3', () => ({
 describe('ActivateHigherEducation', () => {
     it('só deixa ativar depois de aceitar as condições', async () => {
         const wrapper = mount(ActivateHigherEducation, {
-            props: { until: '31/08/2027' },
+            props: {
+                conditions: {
+                    items: [
+                        {
+                            title: 'Use apenas dados fictícios.',
+                            body: 'Até 31/08/2027.',
+                        },
+                    ],
+                    acceptance: 'Li e aceito.',
+                },
+            },
         });
         const button = wrapper.find('[data-test="activate-higher"]');
 

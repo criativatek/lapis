@@ -6,6 +6,7 @@ use App\Models\CapabilityGrant;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Activation;
 
 /**
  * REVOGAR = terminar já. A atribuição fica marcada (nunca se apaga, ADR-0015) e,
@@ -31,6 +32,12 @@ class RevokeCapabilityGrant
                 $this->revoke($renewal, $operator);
             }
 
+            // Os prolongamentos da ativação autónoma sobrepõem-se ao original: revogar uma
+            // termina-as todas, senão o acesso continuava pela outra.
+            foreach ($this->otherSelfActivationsOf($grant) as $other) {
+                $this->revoke($other, $operator);
+            }
+
             $this->entitlements->flush();
         }
 
@@ -41,6 +48,25 @@ class RevokeCapabilityGrant
     {
         $grant->forceFill(['revoked_at' => now(), 'revoked_by' => $operator->getKey()])->save();
         $this->audit->recordPlatform('capability.grant_revoked', $operator, 'Atribuição temporária revogada.', ['organization_id' => $grant->organization_id, 'capability_grant_id' => $grant->getKey()]);
+    }
+
+    /**
+     * @return list<CapabilityGrant>
+     */
+    private function otherSelfActivationsOf(CapabilityGrant $grant): array
+    {
+        if ($grant->reason !== Activation::GRANT_REASON) {
+            return [];
+        }
+
+        return array_values(CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $grant->organization_id)
+            ->where('reason', Activation::GRANT_REASON)
+            ->whereKeyNot($grant->getKey())
+            ->whereNull('revoked_at')
+            ->get()
+            ->all());
     }
 
     /**

@@ -2,14 +2,19 @@
 
 namespace Tests\Feature\TeachingLevels;
 
+use App\Actions\Entitlements\RevokeCapabilityGrant;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
+use App\Models\Module;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationType;
 use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\ExperimentalPeriod;
+use App\Support\Limits\LimitKey;
+use App\Support\Limits\Limits;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -83,7 +88,7 @@ class SelfActivationTest extends TestCase
         $this->account();
 
         $this->get('/ensino-superior/ativar')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/ActivateHigherEducation')->where('until', '31/08/2027'));
+            ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/ActivateHigherEducation')->where('conditions.items.1.body', '(prevista até 31/08/2027). Não há cobrança automática no fim.'));
         $this->post('/ensino-superior/ativar', [])->assertSessionHasErrors('accept');
         $this->assertFalse($this->hasAccess());
 
@@ -95,14 +100,14 @@ class SelfActivationTest extends TestCase
         $this->assertSame($this->teacher->getKey(), $grant->granted_by);
         $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'higher_education.self_activated')->sole();
         $this->assertSame($this->teacher->getKey(), $event->causer_id);
-        $this->assertSame(ExperimentalPeriod::CONDITIONS_VERSION, $event->properties['conditions_version']);
+        $this->assertSame(config('higher_education_conditions.version'), $event->properties['conditions_version']);
 
         // Um segundo clique não cria outra concessão.
         $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
         $this->assertSame(1, $this->grants());
 
         $this->get('/superior')->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('teachingLevels.syntheticDataOnly', true));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.syntheticDataOnly', true));
     }
 
     public function test_in_an_institution_the_administration_decides(): void
@@ -178,8 +183,100 @@ class SelfActivationTest extends TestCase
 
         $third()->assertSessionHasErrors('limit');
 
-        // Sem a chave, este limite não existe.
+        // O limite anda com a exclusão do limite do plano: desligar a chave não o retira.
         config(['lapis.higher_education.self_service_enabled' => false]);
+        $third()->assertSessionHasErrors('limit');
+
+        config(['lapis.higher_education.experimental_student_limit' => 0]);
         $third()->assertSessionHasNoErrors();
+        $this->assertSame(0, app(Limits::class)->usageFor($this->heOrganization, LimitKey::ActiveStudents));
+    }
+
+    public function test_a_pasted_list_that_does_not_fit_is_said_so_in_the_preview(): void
+    {
+        config(['lapis.higher_education.experimental_student_limit' => 2]);
+        $this->higherUnit(1);
+        $preview = fn (string $text) => $this->heAct()->postJson("/superior/unidades/{$this->heClass->ulid}/estudantes/lista/pre-visualizar", ['text' => $text]);
+
+        $preview("Número;Nome\nF02;Ana Fictícia\nF03;Bruno Fictício")->assertOk()
+            ->assertJsonPath('can_confirm', false)
+            ->assertJsonPath('limit_message', fn (?string $message) => str_contains((string) $message, 'só há lugar para 1'));
+        $preview("Número;Nome\nF02;Ana Fictícia")->assertOk()->assertJsonPath('can_confirm', true)->assertJsonMissingPath('limit_message');
+    }
+
+    public function test_revoking_ends_every_self_activation_in_force(): void
+    {
+        $this->account();
+        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        config(['lapis.higher_education.experimental_until' => '2028-01-31']);
+        $this->artisan('lapis:higher-education-extend')->assertSuccessful();
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        $newest = CapabilityGrant::query()->withoutGlobalScope('organization')->where('organization_id', $this->organization->getKey())->orderByDesc('expires_at')->firstOrFail();
+
+        app(RevokeCapabilityGrant::class)->handle($newest, $admin);
+
+        $this->assertFalse($this->hasAccess());
+        $this->assertSame(0, CapabilityGrant::query()->withoutGlobalScope('organization')->whereNull('revoked_at')->count());
+    }
+
+    public function test_an_administration_block_leaves_no_screen_and_no_latent_grant(): void
+    {
+        $this->account();
+        (new OrganizationModuleOverride)->forceFill([
+            'organization_id' => $this->organization->getKey(),
+            'module_id' => Module::query()->where('key', 'higher_education')->firstOrFail()->getKey(),
+            'enabled' => false,
+        ])->save();
+
+        $this->get('/ensino-superior/ativar')->assertRedirect(route('settings.education-levels'));
+        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->assertSame(0, $this->grants());
+    }
+
+    public function test_dead_or_converted_accounts_are_not_extended(): void
+    {
+        $this->account();
+        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        config(['lapis.higher_education.experimental_until' => '2028-01-31']);
+
+        foreach (['closure_requested_at', 'deactivated_at', 'anonymized_at'] as $column) {
+            $this->teacher->forceFill([$column => now()])->save();
+            $this->artisan('lapis:higher-education-extend')->assertSuccessful();
+            $this->teacher->forceFill([$column => null])->save();
+        }
+        $this->organization->forceFill(['type' => OrganizationType::Institutional])->save();
+        $this->artisan('lapis:higher-education-extend')->assertSuccessful();
+
+        $this->assertSame(1, $this->grants());
+    }
+
+    public function test_the_safeguards_follow_the_grant_and_the_end_is_announced_and_explained(): void
+    {
+        $this->account(until: now()->addDays(10)->toDateString());
+        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        config(['lapis.higher_education.self_service_enabled' => false]);
+
+        $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('higherExperiment.syntheticDataOnly', true)
+            ->where('higherExperiment.endsOn', now()->addDays(10)->setTimezone('Europe/Lisbon')->format('d/m/Y')));
+
+        config(['lapis.higher_education.real_data_allowed' => true]);
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.syntheticDataOnly', false));
+
+        config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2020-01-01']);
+        $this->travel(20)->days();
+        app(Entitlements::class)->flush();
+        $this->get('/settings/education-levels')->assertInertia(fn (AssertableInertia $page) => $page->where('higherAccess', 'ended'));
+    }
+
+    public function test_the_dashboard_offers_activation_and_both_choose_where_to_start(): void
+    {
+        $this->account();
+        $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('teachingLevels.activationAvailable', true));
+
+        $this->teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
+        $this->post('/ensino-superior/ativar', ['accept' => true])->assertRedirect(route('teaching-levels.start'));
+        $this->get('/primeiro-acesso/onde-comecar')->assertOk();
     }
 }

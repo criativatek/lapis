@@ -250,6 +250,10 @@ function stayOnPage(request: () => void): void {
 /* ------------------------------------------------------------------ Estudantes */
 
 const studentForm = useForm({ name: '', number: '' });
+/* O limite experimental de estudantes vem numa chave que não é um campo do formulário. */
+const studentLimitError = computed(
+    () => (studentForm.errors as Record<string, string | undefined>).limit,
+);
 
 const importOpen = ref(false);
 
@@ -1888,6 +1892,14 @@ function printPage(): void {
                     :disabled="studentForm.processing"
                     ><Plus class="size-4" /> Adicionar estudante</Button
                 >
+                <p
+                    v-if="studentLimitError"
+                    role="alert"
+                    class="text-sm text-destructive sm:col-span-3"
+                    data-test="student-limit-error"
+                >
+                    {{ studentLimitError }}
+                </p>
             </form>
         </section>
 

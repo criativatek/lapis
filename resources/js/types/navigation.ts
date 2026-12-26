@@ -153,6 +153,13 @@ export type SharedTeachingLevels = {
     preference: TeachingLevels | null;
     /** O alternador «Escola | Ensino Superior» (quem leciona nos dois, com acesso). */
     switcher?: boolean;
-    /** Conta que se ativou sozinha na fase experimental: só dados fictícios. */
-    syntheticDataOnly?: boolean;
+    /** Pode ativar o superior e leciona lá: o cartão do Painel. */
+    activationAvailable?: boolean;
+};
+
+/** Só para contas que se ativaram sozinhas na fase experimental do superior. */
+export type SharedHigherExperiment = {
+    syntheticDataOnly: boolean;
+    /** `dd/mm/aaaa`, só quando o fim está próximo. */
+    endsOn: string | null;
 };

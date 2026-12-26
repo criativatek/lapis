@@ -4,18 +4,22 @@ import { computed } from 'vue';
 
 /** A salvaguarda informativa da fase experimental: não deteta nem impede dados reais. */
 const page = usePage();
-const shown = computed(
-    () => page.props.teachingLevels?.syntheticDataOnly === true,
-);
+const experiment = computed(() => page.props.higherExperiment ?? null);
 </script>
 
 <template>
-    <p
-        v-if="shown"
+    <div
+        v-if="experiment"
         role="note"
         class="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
         data-test="synthetic-data-notice"
     >
-        <strong>Experimental</strong> · use apenas dados fictícios.
-    </p>
+        <p v-if="experiment.syntheticDataOnly">
+            <strong>Experimental</strong> · use apenas dados fictícios.
+        </p>
+        <p v-if="experiment.endsOn" data-test="experiment-ending">
+            A fase experimental termina a {{ experiment.endsOn }}. Os dados
+            mantêm-se e pode exportá-los em Configurações › Perfil.
+        </p>
+    </div>
 </template>
