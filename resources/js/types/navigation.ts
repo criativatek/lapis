@@ -151,4 +151,6 @@ export type TeachingLevels = 'school' | 'higher' | 'both';
 /** Partilhado SÓ com a disponibilização do superior ligada; sem ela, a chave não existe. */
 export type SharedTeachingLevels = {
     preference: TeachingLevels | null;
+    /** O alternador «Escola | Ensino Superior» (quem leciona nos dois, com acesso). */
+    switcher?: boolean;
 };

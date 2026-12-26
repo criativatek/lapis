@@ -148,11 +148,13 @@ use App\Http\Controllers\SubjectParticipationController;
 use App\Http\Controllers\SupportClassStudentController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TeacherTimetableController;
+use App\Http\Controllers\TeachingStartController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TimetableActivityController;
 use App\Http\Controllers\TimetableImportController;
 use App\Http\Controllers\VoucherValidationController;
 use App\Http\Middleware\AskTeachingLevelsOnFirstAccess;
+use App\Http\Middleware\EnterTeachingContext;
 use App\Http\Middleware\KeepOutOfCaches;
 use Illuminate\Support\Facades\Route;
 
@@ -306,13 +308,14 @@ Route::middleware('throttle:60,1')->get('invitations/{token}', [InvitationAccept
 // organization must be resolved before the request reaches a controller.
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::get('dashboard', DashboardController::class)
-        ->middleware(AskTeachingLevelsOnFirstAccess::class)
+        ->middleware([AskTeachingLevelsOnFirstAccess::class, EnterTeachingContext::class])
         ->name('dashboard');
 
     // A pergunta do primeiro acesso, só para contas novas com a disponibilização ligada.
     Route::get('primeiro-acesso/niveis', [FirstAccessController::class, 'show'])->name('first-access.teaching-levels');
     Route::post('primeiro-acesso/niveis', [FirstAccessController::class, 'store'])->name('first-access.teaching-levels.store');
     Route::post('primeiro-acesso/niveis/depois', [FirstAccessController::class, 'skip'])->name('first-access.teaching-levels.skip');
+    Route::get('primeiro-acesso/onde-comecar', TeachingStartController::class)->name('teaching-levels.start');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,

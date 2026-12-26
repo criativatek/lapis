@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavProfessor from '@/components/NavProfessor.vue';
 import NavUser from '@/components/NavUser.vue';
+import ContextSwitcher from '@/components/teaching-levels/ContextSwitcher.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -81,8 +82,13 @@ const badges = computed<Record<string, number>>(() => ({
                             <AppLogo variant="sidebar" />
                         </Link>
                     </SidebarMenuButton>
+                    <ContextSwitcher
+                        v-if="page.props.teachingLevels?.switcher"
+                        class="mt-2"
+                        :active="higherEducation ? 'higher' : 'school'"
+                    />
                     <p
-                        v-if="higherEducation"
+                        v-else-if="higherEducation"
                         class="px-2 pt-1 text-xs font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
                         data-testid="regime-tag"
                     >

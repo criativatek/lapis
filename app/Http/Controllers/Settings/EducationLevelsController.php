@@ -39,7 +39,14 @@ class EducationLevelsController extends Controller
 
         /** @var User $user */
         $user = $request->user();
-        $user->forceFill(['teaching_levels' => $validated['teaching_levels']])->save();
+        $user->forceFill(['teaching_levels' => $validated['teaching_levels']]);
+
+        // Passar a «ambos» volta a perguntar por onde começar.
+        if ($user->isDirty('teaching_levels')) {
+            $user->forceFill(['last_teaching_context' => null]);
+        }
+
+        $user->save();
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Níveis de ensino guardados.')]);
 
