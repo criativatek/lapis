@@ -68,7 +68,7 @@ class ClassPhotoImportTest extends TestCase
 
         $props = [];
         $this->actingAs($this->user)
-            ->post("/classes/{$class->ulid}/photos", ['photos' => $photos])
+            ->followingRedirects()->post("/classes/{$class->ulid}/photos", ['photos' => $photos])
             ->assertInertia(function ($page) use (&$props) {
                 $props = $page->toArray()['props'];
 

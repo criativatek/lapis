@@ -78,7 +78,7 @@ class RosterReimportTest extends TestCase
         );
 
         return $this->readPreview(
-            $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports", ['roster' => $excel])
+            $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/roster-imports", ['roster' => $excel])
         );
     }
 
@@ -90,7 +90,7 @@ class RosterReimportTest extends TestCase
         $photos = UploadedFile::fake()->createWithContent('photos.docx', file_get_contents($docxPath));
 
         return $this->readPreview(
-            $this->actingAs($this->user)->post("/classes/{$class->ulid}/photos", ['photos' => $photos])
+            $this->actingAs($this->user)->followingRedirects()->post("/classes/{$class->ulid}/photos", ['photos' => $photos])
         );
     }
 
@@ -103,7 +103,7 @@ class RosterReimportTest extends TestCase
         $photos = UploadedFile::fake()->createWithContent('photos.docx', file_get_contents($docxPath));
 
         return $this->readPreview(
-            $this->actingAs($this->user)->post(
+            $this->actingAs($this->user)->followingRedirects()->post(
                 "/classes/{$class->ulid}/roster-imports/{$token}/photos",
                 ['photos' => $photos, 'rows' => $rows],
             )

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, UserRound } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { describeOrigins } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
+import { rosterImportDraftKey } from '@/lib/rosterImportDraft';
 import { formatDate } from '@/lib/usageFormat';
 
 /** One of the students already on the roll that a row could be about. */
@@ -132,6 +133,75 @@ function toFormRow(row: PreviewRow): FormRow {
 
 const form = useForm<{ rows: FormRow[] }>({
     rows: props.rows.map(toFormRow),
+});
+
+/**
+ * AS CORREÇÕES SOBREVIVEM A UM F5 (N7, revisão crítica de 25/12/2026).
+ *
+ * A revisão vive agora num endereço GET, e o servidor repõe a pré-visualização que
+ * construiu. O que o professor já corrigiu (nomes, números, escolhas) só existe aqui:
+ * fica no `sessionStorage` deste separador — nunca sai do browser e desaparece quando o
+ * separador fecha, quando se confirma ou quando se desiste. Só é reposto sobre a MESMA
+ * pré-visualização (a assinatura das linhas do servidor): depois de juntar fotografias, as
+ * linhas que o servidor devolve já trazem as correções, e um rascunho anterior não as apaga.
+ */
+const draftKey = rosterImportDraftKey(props.token);
+
+function signatureOf(value: unknown): string {
+    const text = JSON.stringify(value);
+    let hash = 5381;
+
+    for (let index = 0; index < text.length; index++) {
+        hash = ((hash << 5) + hash + text.charCodeAt(index)) | 0;
+    }
+
+    return `${text.length}:${hash}`;
+}
+
+function readDraft(): FormRow[] | null {
+    try {
+        const raw = window.sessionStorage.getItem(draftKey);
+
+        if (raw === null) {
+            return null;
+        }
+
+        const saved = JSON.parse(raw) as { signature?: unknown; rows?: unknown };
+
+        if (saved.signature !== signatureOf(props.rows) || !Array.isArray(saved.rows) || saved.rows.length !== props.rows.length) {
+            return null;
+        }
+
+        return saved.rows as FormRow[];
+    } catch {
+        return null;
+    }
+}
+
+function writeDraft(): void {
+    try {
+        window.sessionStorage.setItem(draftKey, JSON.stringify({ signature: signatureOf(props.rows), rows: form.rows }));
+    } catch {
+        // Sem espaço ou sem armazenamento: a revisão continua, só não sobrevive a um F5.
+    }
+}
+
+function clearDraft(): void {
+    try {
+        window.sessionStorage.removeItem(draftKey);
+    } catch {
+        // Nada a limpar.
+    }
+}
+
+onMounted(() => {
+    const saved = readDraft();
+
+    if (saved !== null) {
+        form.rows = saved;
+    }
+
+    watch(() => form.rows, writeDraft, { deep: true });
 });
 
 // Auto-matching by name (see attachPhotos() server-side) is the normal case —
@@ -382,6 +452,7 @@ const unassignedPhotoCount = computed(
 function submit(): void {
     form.post(
         `/classes/${props.schoolClassUlid}/roster-imports/${props.token}/confirm`,
+        { onSuccess: clearDraft },
     );
 }
 
@@ -940,6 +1011,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                             method="delete"
                             as="button"
                             type="button"
+                            @click="clearDraft"
                         >
                             <ArrowLeft class="size-4" /> Escolher outro ficheiro
                         </Link>
