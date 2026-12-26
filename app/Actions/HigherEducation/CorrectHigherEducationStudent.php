@@ -46,7 +46,9 @@ class CorrectHigherEducationStudent
 
             $previous = ['name' => $identity->display_name, 'number' => $identity->school_number];
             $new = ['name' => $name, 'number' => $number];
-            if ($previous !== $new && $previous !== $seen) {
+            // O pedido chega aparado (TrimStrings); um nome guardado com espaços nas pontas também se compara aparado.
+            $trimmed = fn (array $data): array => array_map(fn (?string $value): string => $this->normalizer->trim($value ?? ''), $data);
+            if ($previous !== $new && $trimmed($previous) !== $trimmed($seen)) {
                 throw ValidationException::withMessages(['name' => __('Os dados deste estudante foram alterados noutra janela. Feche e volte a abrir a correção.')]);
             }
             if ($previous === $new) {

@@ -11,10 +11,13 @@ use Normalizer;
  */
 final class StudentListNormalizer
 {
-    /** Apara espaços (incluindo o espaço não separável) nas pontas. */
+    /**
+     * Apara espaços e caracteres invisíveis nas pontas (NBSP, BOM, U+200B…): a mesma regra com que o
+     * pedido já chega aparado (`TrimStrings`), para o guardado e o enviado se compararem por igual.
+     */
     public function trim(string $value): string
     {
-        return (string) preg_replace('/^[\s\x{00A0}\x{FEFF}]+|[\s\x{00A0}\x{FEFF}]+$/u', '', $value);
+        return Str::trim($value);
     }
 
     /**

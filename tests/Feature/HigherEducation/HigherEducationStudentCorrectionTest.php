@@ -100,6 +100,18 @@ class HigherEducationStudentCorrectionTest extends TestCase
     }
 
     #[Test]
+    public function a_name_stored_with_an_invisible_character_can_still_be_corrected(): void
+    {
+        $this->higherUnit(1);
+        $enrollment = $this->heEnrollments[0];
+        $stored = "\u{200B}Nome Invisível\u{200B}";
+        $this->inTenant($this->heOrganization, fn () => $enrollment->student->identity()->sole()->update(['display_name' => $stored]));
+
+        // O TrimStrings apara o `seen_name` que o navegador devolve.
+        $this->heAct()->put($this->url("/{$enrollment->ulid}"), ['name' => 'Nome Certo', 'number' => 'F01', 'seen_name' => $stored, 'seen_number' => 'F01'])->assertSessionHasNoErrors();
+    }
+
+    #[Test]
     public function adding_by_hand_a_student_that_already_has_a_record_proposes_it_and_creates_nothing(): void
     {
         $this->higherUnit(1);
