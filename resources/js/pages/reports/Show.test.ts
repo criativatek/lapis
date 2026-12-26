@@ -10,7 +10,7 @@ vi.mock('@inertiajs/vue3', () => ({
         inheritAttrs: false,
         setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
     }),
-    router: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn() },
+    router: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn(), on: vi.fn(() => () => {}) },
     useForm: (data: Record<string, unknown>) =>
         reactive({
             ...data,
@@ -388,7 +388,7 @@ describe('reports/Show — o momento em que o relatório se apoia mudou (M5)', (
 
         await wrapper.get('[data-testid="report-moment-update"]').trigger('click');
         const { router } = await import('@inertiajs/vue3');
-        expect(router.post).toHaveBeenCalledWith('/reports/report-1/momento', {}, { preserveScroll: true });
+        expect(router.post).toHaveBeenCalledWith('/reports/report-1/momento', {}, expect.objectContaining({ preserveScroll: true }));
     });
 
     it('um anulado só avisa: não há ação, e o rascunho não finaliza', () => {
