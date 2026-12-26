@@ -2109,6 +2109,8 @@ const heldBack = ref<string | null>(null);
 
 function holdForConflict(exit: Exit): void {
     completeDialogOpen.value = false;
+    workflowBusy.value = false;
+    savingBeforeSend.value = false;
     heldBack.value = exit.words.title;
     blockedExit.value = exit;
 }
@@ -2146,6 +2148,8 @@ function askBeforeLeaving(exit: Exit): void {
     askingToLeave = true;
     askedExit = exit;
     completeDialogOpen.value = false;
+    workflowBusy.value = false;
+    savingBeforeSend.value = false;
     guardLabel = exit.words === STAYED_WORDS ? 'Grelha de correção' : `Grelha de correção (${exit.words.title.charAt(0).toLowerCase()}${exit.words.title.slice(1)})`;
 
     try {
@@ -3057,7 +3061,15 @@ const cancelDialogOpen = ref(false);
  * retornos (fechar o diálogo, mostrar os erros) — repetir a visita intercetada perdia-os.
  */
 function afterSaving(path: string, send: () => void): void {
-    const proceed = (): void => passingTheGuard(send);
+    // Ocupado desde a confirmação: enquanto as notas vão primeiro (rede lenta) os botões do
+    // diálogo não podem prometer um «Cancelar» que já não cancela (#500, R3). Se a saída ficar
+    // retida (holdForConflict, askBeforeLeaving), volta a ficar livre.
+    workflowBusy.value = true;
+
+    const proceed = (): void => {
+        savingBeforeSend.value = false;
+        passingTheGuard(send);
+    };
 
     if (!hasUnsavedWork()) {
         proceed();
@@ -3065,6 +3077,7 @@ function afterSaving(path: string, send: () => void): void {
         return;
     }
 
+    savingBeforeSend.value = true;
     saveThenLeave({ words: exitWords(path), proceed });
 }
 const cancelForm = useForm<{ reason: string }>({ reason: '' });
@@ -3083,6 +3096,9 @@ function submitCancel(): void {
         onSuccess: () => {
             cancelDialogOpen.value = false;
         },
+        onFinish: () => {
+            workflowBusy.value = false;
+        },
     }));
 }
 
@@ -3091,6 +3107,8 @@ function submitCancel(): void {
 const completeDialogOpen = ref(false);
 const reopenDialogOpen = ref(false);
 const workflowBusy = ref(false);
+/** As notas por gravar vão à frente do pedido confirmado: o diálogo diz-o. */
+const savingBeforeSend = ref(false);
 
 /**
  * Why «Concluir correção» is refused, in a sentence.
@@ -3815,7 +3833,7 @@ function revertCancellation(): void {
                                      is never read as an absence. -->
                                 <span
                                     v-else-if="!isReadOnly && !isRowLocked(student) && isUnresolved(student)"
-                                    class="rounded border border-amber-300 px-1.5 py-0.5 text-[10px] text-amber-800"
+                                    class="rounded border border-amber-300 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-700 dark:text-amber-300"
                                     :title="onlyBonusMissing(student) ? 'As questões obrigatórias estão decididas; só falta o bónus.' : 'Ainda sem classificação nem estado — não é zero nem falta.'"
                                 >{{ onlyBonusMissing(student) ? 'Falta o bónus' : 'Por avaliar' }}</span>
 
@@ -3982,7 +4000,7 @@ function revertCancellation(): void {
                                         // Wider and dashed only while undecided: the word has to
                                         // fit, and a cell nobody has ruled on should not look settled.
                                         isPendingCell(student, item) && !isReadOnly
-                                            ? 'w-24 border-dashed border-amber-400 text-amber-800'
+                                            ? 'w-24 border-dashed border-amber-400 text-amber-800 dark:text-amber-300'
                                             : 'w-14 border-input text-muted-foreground',
                                         isReadOnly ? 'cursor-default border-transparent' : 'cursor-pointer',
                                     ]"
@@ -4202,8 +4220,9 @@ function revertCancellation(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog v-model:open="completeDialogOpen">
-            <DialogContent v-if="bonusOnly" data-testid="bonus-completion-dialog">
+        <!-- Depois de confirmar, também o Esc, o clicar fora e o × ficam sem efeito. -->
+        <Dialog :open="completeDialogOpen" @update:open="(open: boolean) => { if (!workflowBusy) completeDialogOpen = open }">
+            <DialogContent v-if="bonusOnly" :show-close-button="!workflowBusy" data-testid="bonus-completion-dialog">
                 <DialogHeader>
                     <DialogTitle>Concluir sem atribuir bónus?</DialogTitle>
                     <DialogDescription>{{ bonusDialogQuestion }}</DialogDescription>
@@ -4219,8 +4238,9 @@ function revertCancellation(): void {
                     bónus se aplica: as de quem faltou a tudo ou não está abrangido por este elemento ficam vazias.
                     As restantes pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
                 </p>
+                <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="backToCorrection">
+                    <Button type="button" variant="outline" :disabled="workflowBusy" @click="backToCorrection">
                         Voltar à correção
                     </Button>
                     <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
@@ -4228,7 +4248,7 @@ function revertCancellation(): void {
                     </Button>
                 </DialogFooter>
             </DialogContent>
-            <DialogContent v-else>
+            <DialogContent v-else :show-close-button="!workflowBusy">
                 <DialogHeader>
                     <DialogTitle>Concluir a correção deste elemento de avaliação?</DialogTitle>
                     <DialogDescription>
@@ -4236,8 +4256,9 @@ function revertCancellation(): void {
                         voltar a alterá-la, será necessário reabrir a correção.
                     </DialogDescription>
                 </DialogHeader>
+                <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="completeDialogOpen = false">
+                    <Button type="button" variant="outline" :disabled="workflowBusy" @click="completeDialogOpen = false">
                         Cancelar
                     </Button>
                     <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
@@ -4296,8 +4317,8 @@ function revertCancellation(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog v-model:open="cancelDialogOpen">
-            <DialogContent>
+        <Dialog :open="cancelDialogOpen" @update:open="(open: boolean) => { if (!workflowBusy) cancelDialogOpen = open }">
+            <DialogContent :show-close-button="!workflowBusy">
                 <form @submit.prevent="submitCancel">
                     <DialogHeader>
                         <DialogTitle>Anular elemento de avaliação</DialogTitle>
@@ -4317,8 +4338,9 @@ function revertCancellation(): void {
                             <InputError :message="cancelForm.errors.reason" />
                         </div>
                     </div>
+                    <p v-if="savingBeforeSend" role="status" class="text-sm text-muted-foreground" data-testid="saving-before-send">A guardar as notas…</p>
                     <DialogFooter>
-                        <Button type="submit" variant="destructive" :disabled="cancelForm.processing">Anular elemento de avaliação</Button>
+                        <Button type="submit" variant="destructive" :disabled="cancelForm.processing || workflowBusy">Anular elemento de avaliação</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

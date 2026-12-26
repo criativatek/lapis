@@ -28,6 +28,7 @@ const inertia = vi.hoisted(() => ({
     fake: null as unknown,
     posts: [] as PostCall[],
     puts: [] as Array<{ url: string; data: unknown; options: PostOptions }>,
+    formPosts: [] as Array<{ url: string; options: PostOptions }>,
     page: {
         props: {
             auth: {
@@ -62,7 +63,18 @@ vi.mock('@inertiajs/vue3', async () => {
                 }
             },
         },
-        useForm: () => ({ reason: '', errors: {}, processing: false, reset: vi.fn(), clearErrors: vi.fn(), post: vi.fn() }),
+        useForm: () => ({
+            reason: '',
+            errors: {},
+            processing: false,
+            reset: vi.fn(),
+            clearErrors: vi.fn(),
+            post: (url: string, options: PostOptions) => {
+                if (fake.fireBefore('post', url, {})) {
+                    inertia.formPosts.push({ url, options });
+                }
+            },
+        }),
         usePage: () => inertia.page,
     };
 });
@@ -209,6 +221,7 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         fake().reset();
         inertia.posts.length = 0;
         inertia.puts.length = 0;
+        inertia.formPosts.length = 0;
         instrumentOverride = {};
         localStorage.clear();
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
@@ -615,6 +628,21 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         await settle();
         expect(inertia.posts).toHaveLength(0);
 
+        // Confirmado: nada no diálogo promete um «Cancelar» que já não cancela (R3).
+        const dialog = document.body.querySelector('[role="dialog"]')!;
+        const buttons = [...dialog.querySelectorAll('button')];
+
+        expect(buttons.map((candidate) => [candidate.textContent?.trim(), candidate.disabled])).toEqual([
+            ['Cancelar', true],
+            ['Concluir correção', true],
+        ]);
+
+        expect(dialog.textContent).toContain('A guardar as notas…');
+
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+
         inertia.puts[0].options.onFinish();
         await vi.advanceTimersByTimeAsync(200);
 
@@ -628,6 +656,131 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         await settle();
         await vi.advanceTimersByTimeAsync(500);
 
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('concluir com a gravação das notas recusada: o diálogo de conclusão volta a ficar utilizável', async () => {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        instrumentOverride = { can_complete: true, pending_count: 0 };
+        wrapper = mount(Shell, { attachTo: document.body });
+
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+
+        const open = async (): Promise<HTMLButtonElement> => {
+            await wrapper.findAll('button').find((candidate) => candidate.text() === 'Concluir correção')!.trigger('click');
+            await settle();
+
+            return [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((candidate) => candidate.textContent?.trim() === 'Concluir correção')!;
+        };
+
+        (await open()).click();
+        await settle();
+        // Sem ligação a meio da espera: as notas escritas entretanto não vão, e a guarda pergunta.
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new Event('offline'));
+        await typePoints('13');
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+        await settle();
+        expect(dialogText()).toContain('a correção não foi concluída');
+
+        button('unsaved-stay')!.click();
+        await settle();
+        expect(inertia.posts).toHaveLength(0);
+
+        // «Ficar» não deixa o ecrã preso em «ocupado».
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(5000);
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+        expect((await open()).disabled).toBe(false);
+    });
+
+    function dialogButton(text: string): HTMLButtonElement {
+        return [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((candidate) => candidate.textContent?.trim() === text)!;
+    }
+
+    async function openFromPage(text: string): Promise<void> {
+        await wrapper.findAll('button').find((candidate) => candidate.text() === text)!.trigger('click');
+        await settle();
+    }
+
+    function remount(override: Record<string, unknown>): void {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        instrumentOverride = override;
+        wrapper = mount(Shell, { attachTo: document.body });
+    }
+
+    async function pressEscape(): Promise<void> {
+        document.body.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+    }
+
+    it('um conflito durante a espera de «Concluir correção» não deixa o diálogo preso em «ocupado»', async () => {
+        remount({ can_complete: true, pending_count: 0 });
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        await openFromPage('Concluir correção');
+        dialogButton('Concluir correção').click();
+        await settle();
+        await typePoints('13');
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+        resolveStale(inertia.posts[0]);
+        await settle();
+        expect(blockedText()).toContain('A correção não foi concluída');
+
+        button('blocked-exit-stay')!.click();
+        await settle();
+        await openFromPage('Concluir correção');
+
+        expect(dialogButton('Concluir correção').disabled).toBe(false);
+        expect(dialogButton('Cancelar').disabled).toBe(false);
+        expect(button('saving-before-send')).toBeNull();
+    });
+
+    it('«Anular elemento»: ocupado desde a confirmação e livre quando o pedido acaba', async () => {
+        remount({ can_cancel: true });
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+        await openFromPage('Anular elemento de avaliação');
+
+        const submit = (): HTMLButtonElement => document.body.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!;
+
+        submit().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        await settle();
+
+        // À espera das notas: nada parte, o botão e o Esc ficam sem efeito.
+        expect(inertia.formPosts).toHaveLength(0);
+        expect(submit().disabled).toBe(true);
+        expect(button('saving-before-send')).not.toBeNull();
+        await pressEscape();
+        expect(submit()).not.toBeNull();
+
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+        await settle();
+
+        expect(inertia.formPosts.map((call) => call.url)).toEqual(['/instruments/instrument-a/cancel']);
+        expect(submit().disabled).toBe(true);
+        expect(button('saving-before-send')).toBeNull();
+
+        // O pedido falhou (sem onSuccess): o diálogo continua aberto e volta a ficar utilizável.
+        inertia.formPosts[0].options.onFinish();
+        await settle();
+
+        expect(submit().disabled).toBe(false);
+        await pressEscape();
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
     });
 
