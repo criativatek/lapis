@@ -2109,6 +2109,7 @@ const heldBack = ref<string | null>(null);
 
 function holdForConflict(exit: Exit): void {
     completeDialogOpen.value = false;
+    workflowBusy.value = false;
     heldBack.value = exit.words.title;
     blockedExit.value = exit;
 }
@@ -2146,6 +2147,7 @@ function askBeforeLeaving(exit: Exit): void {
     askingToLeave = true;
     askedExit = exit;
     completeDialogOpen.value = false;
+    workflowBusy.value = false;
     guardLabel = exit.words === STAYED_WORDS ? 'Grelha de correção' : `Grelha de correção (${exit.words.title.charAt(0).toLowerCase()}${exit.words.title.slice(1)})`;
 
     try {
@@ -3057,6 +3059,11 @@ const cancelDialogOpen = ref(false);
  * retornos (fechar o diálogo, mostrar os erros) — repetir a visita intercetada perdia-os.
  */
 function afterSaving(path: string, send: () => void): void {
+    // Ocupado desde a confirmação: enquanto as notas vão primeiro (rede lenta) os botões do
+    // diálogo não podem prometer um «Cancelar» que já não cancela (#500, R3). Se a saída ficar
+    // retida (holdForConflict, askBeforeLeaving), volta a ficar livre.
+    workflowBusy.value = true;
+
     const proceed = (): void => passingTheGuard(send);
 
     if (!hasUnsavedWork()) {
@@ -3082,6 +3089,9 @@ function submitCancel(): void {
         preserveScroll: true,
         onSuccess: () => {
             cancelDialogOpen.value = false;
+        },
+        onFinish: () => {
+            workflowBusy.value = false;
         },
     }));
 }
@@ -4202,8 +4212,9 @@ function revertCancellation(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog v-model:open="completeDialogOpen">
-            <DialogContent v-if="bonusOnly" data-testid="bonus-completion-dialog">
+        <!-- Depois de confirmar, também o Esc, o clicar fora e o × ficam sem efeito. -->
+        <Dialog :open="completeDialogOpen" @update:open="(open: boolean) => { if (!workflowBusy) completeDialogOpen = open }">
+            <DialogContent v-if="bonusOnly" :show-close-button="!workflowBusy" data-testid="bonus-completion-dialog">
                 <DialogHeader>
                     <DialogTitle>Concluir sem atribuir bónus?</DialogTitle>
                     <DialogDescription>{{ bonusDialogQuestion }}</DialogDescription>
@@ -4220,7 +4231,7 @@ function revertCancellation(): void {
                     As restantes pontuações não mudam. Ao reabrir a correção, essas células voltam a ficar por preencher.
                 </p>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="backToCorrection">
+                    <Button type="button" variant="outline" :disabled="workflowBusy" @click="backToCorrection">
                         Voltar à correção
                     </Button>
                     <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
@@ -4228,7 +4239,7 @@ function revertCancellation(): void {
                     </Button>
                 </DialogFooter>
             </DialogContent>
-            <DialogContent v-else>
+            <DialogContent v-else :show-close-button="!workflowBusy">
                 <DialogHeader>
                     <DialogTitle>Concluir a correção deste elemento de avaliação?</DialogTitle>
                     <DialogDescription>
@@ -4237,7 +4248,7 @@ function revertCancellation(): void {
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                    <Button type="button" variant="outline" @click="completeDialogOpen = false">
+                    <Button type="button" variant="outline" :disabled="workflowBusy" @click="completeDialogOpen = false">
                         Cancelar
                     </Button>
                     <Button type="button" :disabled="workflowBusy" @click="completeCorrection">
@@ -4296,8 +4307,8 @@ function revertCancellation(): void {
             </DialogContent>
         </Dialog>
 
-        <Dialog v-model:open="cancelDialogOpen">
-            <DialogContent>
+        <Dialog :open="cancelDialogOpen" @update:open="(open: boolean) => { if (!workflowBusy) cancelDialogOpen = open }">
+            <DialogContent :show-close-button="!workflowBusy">
                 <form @submit.prevent="submitCancel">
                     <DialogHeader>
                         <DialogTitle>Anular elemento de avaliação</DialogTitle>
@@ -4318,7 +4329,7 @@ function revertCancellation(): void {
                         </div>
                     </div>
                     <DialogFooter>
-                        <Button type="submit" variant="destructive" :disabled="cancelForm.processing">Anular elemento de avaliação</Button>
+                        <Button type="submit" variant="destructive" :disabled="cancelForm.processing || workflowBusy">Anular elemento de avaliação</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

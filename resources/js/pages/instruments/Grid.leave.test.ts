@@ -615,6 +615,19 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         await settle();
         expect(inertia.posts).toHaveLength(0);
 
+        // Confirmado: nada no diálogo promete um «Cancelar» que já não cancela (R3).
+        const dialog = document.body.querySelector('[role="dialog"]')!;
+        const buttons = [...dialog.querySelectorAll('button')];
+
+        expect(buttons.map((candidate) => [candidate.textContent?.trim(), candidate.disabled])).toEqual([
+            ['Cancelar', true],
+            ['Concluir correção', true],
+        ]);
+
+        dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await settle();
+        expect(document.body.querySelector('[role="dialog"]')).not.toBeNull();
+
         inertia.puts[0].options.onFinish();
         await vi.advanceTimersByTimeAsync(200);
 
@@ -629,6 +642,48 @@ describe('instruments/Grid — sair sem perder notas (N1)', () => {
         await vi.advanceTimersByTimeAsync(500);
 
         expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+    });
+
+    it('concluir com a gravação das notas recusada: o diálogo de conclusão volta a ficar utilizável', async () => {
+        wrapper.unmount();
+        document.body.innerHTML = '';
+        instrumentOverride = { can_complete: true, pending_count: 0 };
+        wrapper = mount(Shell, { attachTo: document.body });
+
+        const content = wrapper.get('[data-testid="content-input"]');
+
+        await content.setValue('Inferências');
+        await content.trigger('blur');
+
+        const open = async (): Promise<HTMLButtonElement> => {
+            await wrapper.findAll('button').find((candidate) => candidate.text() === 'Concluir correção')!.trigger('click');
+            await settle();
+
+            return [...document.body.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((candidate) => candidate.textContent?.trim() === 'Concluir correção')!;
+        };
+
+        (await open()).click();
+        await settle();
+        // Sem ligação a meio da espera: as notas escritas entretanto não vão, e a guarda pergunta.
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: false });
+        window.dispatchEvent(new Event('offline'));
+        await typePoints('13');
+        inertia.puts[0].options.onFinish();
+        await vi.advanceTimersByTimeAsync(200);
+        await settle();
+        expect(dialogText()).toContain('a correção não foi concluída');
+
+        button('unsaved-stay')!.click();
+        await settle();
+        expect(inertia.posts).toHaveLength(0);
+
+        // «Ficar» não deixa o ecrã preso em «ocupado».
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+        await vi.advanceTimersByTimeAsync(5000);
+        resolveSaved(inertia.posts[0], 8);
+        await settle();
+        expect((await open()).disabled).toBe(false);
     });
 
     /**
