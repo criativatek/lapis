@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.334.17] — 2026-12-26
+
+> **A grelha de correção já não perde notas ao sair** (PR #500, prioridade máxima). Integrado na main; não
+> publicado.
+
+### Corrigido
+- **Sair da grelha grava primeiro.** Sair por uma ligação, pelo «Atrás» ou «Avançar» do browser, terminar sessão,
+  mudar de organização ou concluir a correção grava as notas escritas antes de sair. Se não for possível gravar
+  (nota acima da cotação, texto inválido, sem ligação), pergunta antes de sair.
+- **Conflito à saída.** Se outra pessoa alterou a mesma célula entretanto, a saída não acontece em silêncio: um
+  diálogo diz o que não foi feito (por exemplo, «A sessão não terminou»), mostra o que escreveu e o que ficou, e
+  deixa ficar a rever ou sair mesmo assim. O aviso de conflito vem à vista e cada linha desaparece quando a célula
+  volta a ser gravada.
+- **Foco ao abrir a grelha.** O cursor vai para a primeira célula vazia que está à vista, com o texto selecionado;
+  nunca para uma coluna de bónus, para um aluno que entrou depois do elemento nem para uma célula fora do ecrã.
+- **«Guardar e continuar»** com texto inválido fica na grelha em vez de sair sem guardar. «Concluir correção» fica
+  desativado enquanto houver classificações inválidas e diz porquê.
+- **Gravações em fila.** O «Conteúdo», as notas dos critérios e os comentários do aluno esperam pela gravação das
+  notas, e vice-versa, para que um pedido não cancele o outro.
+- **Importação de alunos.** A pré-visualização, as fotografias, a confirmação e a desistência só são acessíveis a
+  quem carregou o ficheiro. Os rascunhos da importação e dos comentários limpam-se ao terminar sessão, e só quando a
+  saída acontece de facto.
+
 ## [0.334.16] — 2026-12-25
 
 > **Princípios do projeto numa fonte única, com a simplicidade de utilização como critério formal de aceitação**
