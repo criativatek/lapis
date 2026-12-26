@@ -38,16 +38,24 @@ const baseNavItems: NavItem[] = [
     },
 ];
 
-// «Níveis de ensino» só existe para quem tem a capacidade do Ensino Superior: sem ela a chave
-// `higherEducation` não é partilhada e o menu é o de sempre.
-const sidebarNavItems = computed<NavItem[]>(() =>
-    page.props.higherEducation
-        ? [
-              ...baseNavItems,
-              { title: 'Níveis de ensino', href: '/settings/education-levels' },
-          ]
-        : baseNavItems,
-);
+const educationLevelsItem: NavItem = {
+    title: 'Níveis de ensino',
+    href: '/settings/education-levels',
+};
+
+// Com a disponibilização ligada (`teachingLevels`), «Níveis de ensino» é de todos e fica logo a
+// seguir ao Perfil. Sem ela, só existe para quem tem a capacidade do Ensino Superior.
+const sidebarNavItems = computed<NavItem[]>(() => {
+    if (page.props.teachingLevels) {
+        const [profile, ...rest] = baseNavItems;
+
+        return [profile, educationLevelsItem, ...rest];
+    }
+
+    return page.props.higherEducation
+        ? [...baseNavItems, educationLevelsItem]
+        : baseNavItems;
+});
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>

@@ -144,3 +144,11 @@ export type ClassSubstitutionNotice = {
     } | null;
     team: { name: string | null; role: string; self: boolean }[];
 };
+
+/** «Níveis em que leciono»: preferência pessoal, só de interface. */
+export type TeachingLevels = 'school' | 'higher' | 'both';
+
+/** Partilhado SÓ com a disponibilização do superior ligada; sem ela, a chave não existe. */
+export type SharedTeachingLevels = {
+    preference: TeachingLevels | null;
+};

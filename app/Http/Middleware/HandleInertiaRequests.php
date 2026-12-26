@@ -12,6 +12,7 @@ use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Navigation\ClassSwitcher;
@@ -294,6 +295,12 @@ class HandleInertiaRequests extends Middleware
                     'active' => $context()['inHigher'],
                     'common' => $higherEducation->isCommonPage($request),
                     'href' => route('higher-education.index'),
+                ],
+            ]),
+            // «Níveis em que leciono»: a chave só existe com a disponibilização ligada.
+            ...($user === null || ! SelfService::enabled() ? [] : [
+                'teachingLevels' => fn (): array => [
+                    'preference' => $user->teaching_levels?->value,
                 ],
             ]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):

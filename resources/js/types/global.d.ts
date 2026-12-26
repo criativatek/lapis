@@ -5,6 +5,7 @@ import type {
     SelectableAcademicYear,
     SharedHigherEducation,
     SharedNav,
+    SharedTeachingLevels,
     WorkScope,
 } from '@/types/navigation';
 
@@ -55,6 +56,8 @@ declare module '@inertiajs/core' {
             selectableAcademicYears: SelectableAcademicYear[];
             /** Só com a capacidade do ensino superior; sem ela, a chave não existe. */
             higherEducation?: SharedHigherEducation;
+            /** Só com a disponibilização do superior ligada. */
+            teachingLevels?: SharedTeachingLevels;
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
             supportAwaitingReply: number;
             /**
