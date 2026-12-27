@@ -38,6 +38,12 @@
                                 @endif
                             </table>
 
+                            @if ($founderTerms)
+                            <p style="font-size:13px; line-height:1.6; color:#71717a; margin:0 0 8px;">
+                                {{ $founderTerms }}
+                            </p>
+                            @endif
+
                             <p style="font-size:13px; line-height:1.6; color:#71717a; margin:0 0 8px;">
                                 {{ __('O plano é ativado depois de confirmarmos a entrada do pagamento. Até lá a sua conta mantém o plano atual e nada se perde.') }}
                             </p>

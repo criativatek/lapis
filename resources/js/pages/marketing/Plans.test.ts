@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import LandingProHighlights from '@/components/landing/LandingProHighlights.vue';
+import { testOffer } from '@/components/landing/offer.test.fixture';
 import PageHero from '@/components/marketing/PageHero.vue';
 import Plans from './Plans.vue';
 
@@ -34,7 +35,7 @@ function hero(open: boolean) {
         },
         props: {
             plans,
-            founder: { open },
+            offer: testOffer(open),
             seoTitle: 'Planos e preços para professores | Lapispro',
             contactEmail: null,
         },
@@ -57,7 +58,7 @@ function heroProps(open: boolean) {
         },
         props: {
             plans,
-            founder: { open },
+            offer: testOffer(open),
             seoTitle: 'Planos e preços para professores | Lapispro',
             contactEmail: null,
         },
@@ -84,7 +85,7 @@ describe('the /planos sections', () => {
             },
             props: {
                 plans,
-                founder: { open: true },
+                offer: testOffer(),
                 seoTitle: 'Planos e preços para professores | Lapispro',
                 contactEmail: null,
             },
@@ -123,7 +124,7 @@ describe('the /planos hero', () => {
 
         expect(copy).not.toContain('Fundador');
         expect(copy).not.toContain('29,90');
-        expect(copy).toContain('44,90');
+        expect(copy).toContain('49,90');
     });
 
     it('says the subscription does not renew by itself once the Fundador condition has closed', () => {

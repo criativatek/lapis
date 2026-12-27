@@ -41,10 +41,10 @@ class BankTransferCheckoutTest extends TestCase
             'billing.bank_transfer.enabled' => true,
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
             'billing.bank_transfer.beneficiary' => 'Criativatek',
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
         ]);
 
         $this->travelTo(Carbon::parse('2026-06-01 10:00'));
@@ -69,6 +69,7 @@ class BankTransferCheckoutTest extends TestCase
             'city' => 'Lisboa',
             'country' => 'PT',
             'email' => 'faturacao@exemplo.pt',
+            'quoted_price_cents' => 4990,
         ], $overrides);
     }
 
@@ -284,7 +285,7 @@ class BankTransferCheckoutTest extends TestCase
 
         $payment = $this->paymentOf($organization);
 
-        $this->assertSame(4490, $payment->amount_cents);
+        $this->assertSame(4990, $payment->amount_cents);
         $this->assertSame(CommercialCondition::Standard, $payment->commercial_condition);
     }
 
@@ -293,12 +294,12 @@ class BankTransferCheckoutTest extends TestCase
     public function the_deadline_closes_the_founder_condition(): void
     {
         Mail::fake();
-        $this->travelTo(Carbon::parse('2027-01-01 00:01'));
+        $this->travelTo(Carbon::parse('2027-04-01 00:01'));
 
         [$user, $organization] = $this->owner();
         $this->actingAs($user)->post('/settings/plan/checkout', $this->billingData());
 
-        $this->assertSame(4490, $this->paymentOf($organization)->amount_cents);
+        $this->assertSame(4990, $this->paymentOf($organization)->amount_cents);
     }
 
     // ------------------------------------------------- a intenção sobrevive

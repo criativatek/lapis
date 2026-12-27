@@ -3,7 +3,7 @@ import { Head, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
+import type { Offer } from '@/components/landing/offer';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -35,9 +35,17 @@ type SubscribeOffer = {
     price: string;
     standardPrice: string;
     isFounder: boolean;
+    isRenewal: boolean;
     seatsRemaining: number;
     pendingUlid: string | null;
     pendingReference: string | null;
+};
+
+type FounderMembership = {
+    discountActive: boolean;
+    coveredUntil: string | null;
+    renewalPrice: string;
+    discountPercent: number;
 };
 
 type ActiveCapabilityBenefit = {
@@ -56,6 +64,8 @@ defineProps<{
     usedTrialBefore: boolean | null;
     canRedeemCode: boolean;
     activeCapabilityBenefits: ActiveCapabilityBenefit[];
+    founderMembership: FounderMembership | null;
+    offer: Offer;
     /** Null quando não há quota ou não há IA disponível. */
     aiUsagePercent?: number | null;
 }>();
@@ -102,6 +112,37 @@ function formatDate(iso: string): string {
             title="Plano"
             description="Consulte e faça a gestão do plano da sua organização."
         />
+
+        <!-- Identificação discreta: quem aderiu como fundador e o que mantém. -->
+        <div
+            v-if="founderMembership"
+            class="space-y-1 rounded-lg border border-border p-4"
+            data-test="founder-membership"
+        >
+            <h3 class="text-sm font-medium">Membro Fundador</h3>
+            <p
+                v-if="
+                    founderMembership.discountActive &&
+                    founderMembership.coveredUntil
+                "
+                class="text-sm text-muted-foreground"
+            >
+                Se renovar até
+                {{ formatDate(founderMembership.coveredUntil) }}, tem
+                {{ founderMembership.discountPercent }} % de desconto sobre o
+                preço regular em vigor (hoje
+                {{ founderMembership.renewalPrice }}). A renovação não é
+                automática.
+            </p>
+            <p
+                v-else-if="founderMembership.coveredUntil"
+                class="text-sm text-muted-foreground"
+            >
+                O desconto de renovação aplica-se a renovações anuais
+                consecutivas e não está ativo: o período pago terminou ou houve
+                uma interrupção.
+            </p>
+        </div>
 
         <!-- eligible: the offer. -->
         <div
@@ -243,16 +284,30 @@ function formatDate(iso: string): string {
             class="space-y-3 rounded-lg border border-border p-4"
         >
             <div class="space-y-1">
-                <h3 class="text-sm font-medium">Subscrever o plano Pro</h3>
+                <h3 class="text-sm font-medium">
+                    {{
+                        subscribe.isRenewal || state === 'pro_active'
+                            ? 'Renovar o plano Pro'
+                            : 'Subscrever o plano Pro'
+                    }}
+                </h3>
                 <p class="text-sm text-muted-foreground">
-                    <strong>{{ subscribe.price }}</strong> por ano, por
-                    transferência bancária.
+                    <strong>{{ subscribe.price }}</strong> por 12 meses, preço
+                    final, por transferência bancária.
                     <template v-if="subscribe.isFounder">
-                        Condição Membro Fundador, em vez de
+                        Condição Membro Fundador nos primeiros 12 meses, em vez
+                        de
                         <span class="line-through">{{
                             subscribe.standardPrice
                         }}</span>
                         — restam {{ subscribe.seatsRemaining }} lugares.
+                    </template>
+                    <template v-else-if="subscribe.isRenewal">
+                        Renovação Membro Fundador, em vez de
+                        <span class="line-through">{{
+                            subscribe.standardPrice
+                        }}</span
+                        >.
                     </template>
                 </p>
                 <p class="text-sm text-muted-foreground">
@@ -261,7 +316,7 @@ function formatDate(iso: string): string {
                     entrada do pagamento.
                 </p>
                 <p class="text-sm font-medium" data-test="ai-unavailable">
-                    {{ AI_UNAVAILABLE_NOTE }}
+                    {{ offer.aiNotice }}
                 </p>
             </div>
 
@@ -285,7 +340,9 @@ function formatDate(iso: string): string {
                     {{
                         subscribe.pendingReference
                             ? 'Ver os dados para pagamento'
-                            : 'Subscrever o Pro'
+                            : state === 'pro_active'
+                              ? 'Pedir a renovação'
+                              : 'Subscrever o Pro'
                     }}
                 </a>
             </Button>

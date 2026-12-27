@@ -62,7 +62,8 @@ class FounderAvailability
     /** Inclusivo: um pedido feito nesse dia ainda conta. */
     public function deadline(): Carbon
     {
-        return Carbon::parse((string) config('billing.founder.deadline'))->endOfDay();
+        // Sempre Lisboa, mesmo que o fuso da instalação mude.
+        return Carbon::parse((string) config('billing.founder.deadline'), 'Europe/Lisbon')->endOfDay();
     }
 
     /**

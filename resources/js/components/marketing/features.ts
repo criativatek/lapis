@@ -18,7 +18,6 @@ import {
     Wand2,
 } from '@lucide/vue';
 import type { Component } from 'vue';
-import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import { CAPTURES } from './captures';
 import type { Capture } from './captures';
 
@@ -35,7 +34,13 @@ import type { Capture } from './captures';
  * server (App\Support\Seo\PublicPages), next to the route.
  */
 
-export type FeatureBenefit = { icon: Component; title: string; body: string };
+export type FeatureBenefit = {
+    icon: Component;
+    title: string;
+    body: string;
+    /** About AI: followed by the server's notice about its availability. */
+    ai?: boolean;
+};
 export type FeatureStep = { title: string; body: string };
 
 export type Feature = {
@@ -203,7 +208,8 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'IA que lê, não que decide',
-                body: `No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota. ${AI_UNAVAILABLE_NOTE}`,
+                body: 'No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota.',
+                ai: true,
             },
         ],
         steps: [
@@ -313,7 +319,8 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'Redação apoiada por IA',
-                body: `No plano Pro, a IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado. ${AI_UNAVAILABLE_NOTE}`,
+                body: 'No plano Pro, a IA aperfeiçoa a redação do que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
+                ai: true,
             },
         ],
         steps: [

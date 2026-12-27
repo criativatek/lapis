@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, Sparkles } from '@lucide/vue';
-import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
+import type { Offer } from '@/components/landing/offer';
 import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
@@ -11,6 +11,7 @@ import PageHero from '@/components/marketing/PageHero.vue';
 defineProps<{
     seoTitle: string;
     contactEmail: string | null;
+    offer: Offer;
 }>();
 
 const areas = [
@@ -118,7 +119,7 @@ const areas = [
                         calculou. O professor decide sempre.
                     </p>
                     <p class="mt-2 font-medium text-slate-900">
-                        {{ AI_UNAVAILABLE_NOTE }}
+                        {{ offer.aiNotice }}
                     </p>
                     <Link
                         href="/#ia"

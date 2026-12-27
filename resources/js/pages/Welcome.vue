@@ -12,6 +12,7 @@ import {
 } from '@lucide/vue';
 import LandingAi from '@/components/landing/LandingAi.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
+import type { Offer } from '@/components/landing/offer';
 import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
@@ -45,6 +46,7 @@ import { Button } from '@/components/ui/button';
 
 defineProps<{
     contactEmail: string | null;
+    offer: Offer;
 }>();
 
 const areas = [
@@ -216,7 +218,7 @@ const guides = [
             </Link>
         </ColorBand>
 
-        <LandingAi />
+        <LandingAi :offer="offer" />
 
         <ColorBand
             eyebrow="Configuração"

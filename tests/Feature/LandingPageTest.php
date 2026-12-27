@@ -165,7 +165,7 @@ class LandingPageTest extends TestCase
 
         $this->assertNotNull($page);
         $this->assertLessThanOrEqual(160, mb_strlen($page['description']));
-        $this->assertStringContainsString('44,90 €', $page['description']);
+        $this->assertStringContainsString('49,90 €', $page['description']);
         $this->assertStringContainsString('analisar a evolução', $page['description']);
         $this->assertStringNotContainsString('IA', $page['description']);
 
@@ -180,7 +180,7 @@ class LandingPageTest extends TestCase
         $this->assertDoesNotMatchRegularExpression('/\bIA\b|diagnóstic|previs/iu', $analysis);
 
         // O preço do JSON-LD não mexeu.
-        $this->assertSame('44.90', LandingSeo::offers()[1]['price']);
+        $this->assertSame('49.90', LandingSeo::offers()[1]['price']);
         $this->assertSame('0', LandingSeo::offers()[0]['price']);
     }
 

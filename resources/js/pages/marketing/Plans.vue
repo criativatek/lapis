@@ -7,6 +7,7 @@ import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import LandingPricing from '@/components/landing/LandingPricing.vue';
 import LandingProHighlights from '@/components/landing/LandingProHighlights.vue';
 import LandingVoucher from '@/components/landing/LandingVoucher.vue';
+import type { Offer } from '@/components/landing/offer';
 import type { LandingPlan } from '@/components/landing/types';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
@@ -21,7 +22,7 @@ import PageHero from '@/components/marketing/PageHero.vue';
  */
 const props = defineProps<{
     plans: LandingPlan[];
-    founder: { open: boolean };
+    offer: Offer;
     seoTitle: string;
     contactEmail: string | null;
 }>();
@@ -29,20 +30,27 @@ const props = defineProps<{
 /**
  * THE FIRST SCREEN MAY NOT PROMISE WHAT THE REST OF THE PAGE RETRACTS. The
  * badge, the Fundador band and the FAQ answer are gated on `founder.open`
- * (the product lineage's fix: offering 29,90 € to somebody who can no longer
- * have it was the one materially false sentence this page could say). The
- * hero has to be gated on the same flag, or the promise survives above the
- * fold after the seats or the deadline run out.
+ * (offering the launch price to somebody who can no longer have it was the
+ * one materially false sentence this page could say). The hero has to be gated
+ * on the same flag, or the promise survives above the fold after the seats or
+ * the deadline run out.
  */
-const lead = computed(() =>
-    props.founder.open
-        ? 'O plano Base é gratuito e fica ativo sem cartão. O Pro custa 44,90 € por ano — menos de 3,75 € por mês — e os primeiros 250 professores têm a condição Membro Fundador. Escolas e agrupamentos falam connosco.'
-        : 'O plano Base é gratuito e fica ativo sem cartão. O Pro custa 44,90 € por ano — menos de 3,75 € por mês, em subscrição anual. Escolas e agrupamentos falam connosco.',
-);
+const lead = computed(() => {
+    const { founder, regularPrice } = props.offer;
+    const base = `O plano Base é gratuito e fica ativo sem cartão. O Pro custa ${regularPrice} por 12 meses, sem renovação automática`;
+
+    return founder.open
+        ? `${base}; até ${founder.deadline}, os Membros Fundadores pagam ${founder.price} nos primeiros 12 meses. Escolas e agrupamentos falam connosco.`
+        : `${base}. Escolas e agrupamentos falam connosco.`;
+});
 
 const chips = computed(() =>
-    props.founder.open
-        ? ['Sem cartão', 'Sem pagamento mensal', 'Membro Fundador até 250']
+    props.offer.founder.open
+        ? [
+              'Sem cartão',
+              'Sem pagamento mensal',
+              `Membro Fundador até ${props.offer.founder.seats}`,
+          ]
         : ['Sem cartão', 'Sem pagamento mensal', 'Sem renovação automática'],
 );
 </script>
@@ -70,13 +78,13 @@ const chips = computed(() =>
             :plans="plans"
             :authenticated="authenticated"
             :contact-email="contactEmail"
-            :founder-open="founder.open"
+            :offer="offer"
             headless
         />
         <LandingProHighlights />
-        <LandingCompare :plans="plans" />
+        <LandingCompare :plans="plans" :offer="offer" />
         <LandingVoucher />
-        <LandingFaq :founder-open="founder.open" />
+        <LandingFaq :offer="offer" />
         <LandingFinalCta :authenticated="authenticated" />
     </MarketingShell>
 </template>

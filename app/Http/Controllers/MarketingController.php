@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PlatformSetting;
-use App\Support\Commercial\FounderAvailability;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Landing\PlanCards;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Seo\PublicPages;
@@ -21,7 +21,7 @@ use Inertia\Response;
  */
 class MarketingController extends Controller
 {
-    public function __construct(protected FounderAvailability $founder) {}
+    public function __construct(protected CommercialOffer $offer) {}
 
     public function feature(string $slug): Response
     {
@@ -30,6 +30,7 @@ class MarketingController extends Controller
         return Inertia::render('marketing/Feature', [
             'slug' => $slug,
             'seoTitle' => $this->seoTitle('marketing/Feature', '/funcionalidades/'.$slug),
+            'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
         ]);
     }
@@ -38,6 +39,7 @@ class MarketingController extends Controller
     {
         return Inertia::render('marketing/Features', [
             'seoTitle' => $this->seoTitle('marketing/Features', '/funcionalidades'),
+            'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
         ]);
     }
@@ -66,9 +68,9 @@ class MarketingController extends Controller
         return Inertia::render('marketing/Plans', [
             'seoTitle' => $this->seoTitle('marketing/Plans', '/planos'),
             'plans' => fn (): array => PlanCards::all(),
-            // Whether the launch condition is still open — see HomeController's
-            // note in the product lineage: a boolean, never a count.
-            'founder' => fn (): array => ['open' => $this->founder->isOpen()],
+            // A oferta inteira, decidida no servidor. «Aberta» é um booleano,
+            // nunca uma contagem de lugares.
+            'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
         ]);
     }
@@ -77,6 +79,7 @@ class MarketingController extends Controller
     {
         return Inertia::render('marketing/Security', [
             'seoTitle' => $this->seoTitle('marketing/Security', '/seguranca'),
+            'offer' => fn (): array => $this->offer->publicPayload(),
             'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
         ]);
     }

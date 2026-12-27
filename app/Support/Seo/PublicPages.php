@@ -2,6 +2,8 @@
 
 namespace App\Support\Seo;
 
+use App\Services\Ai\AiExternalCommunication;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Legal\LegalDocuments;
 
 /**
@@ -83,7 +85,7 @@ class PublicPages
             self::page('/', 'Welcome', LandingSeo::TITLE, LandingSeo::DESCRIPTION, 'weekly', '1.0'),
 
             self::page('/funcionalidades', 'marketing/Features', 'Funcionalidades para professores | Lapispro',
-                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão, colaboração e IA: o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
+                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão'.(app(AiExternalCommunication::class)->allowed() ? ', colaboração e IA' : ' e colaboração').': o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
 
             self::feature('avaliacao', 'Avaliação de alunos com critérios próprios | Lapispro',
                 'Domínios, ponderações, instrumentos e escala da sua escola. O Lapispro calcula a média ponderada e propõe a classificação; o professor decide sempre.'),
@@ -103,7 +105,7 @@ class PublicPages
                 'Traga as correções de testes do Intuitivo, preencha a grelha de avaliação do INOVAR, importe listas de turma e exporte todos os seus dados.'),
 
             self::page('/planos', 'marketing/Plans', 'Planos e preços para professores | Lapispro',
-                'Base gratuito, sem cartão. Pro por 44,90 € por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
+                'Base gratuito, sem cartão. Pro por '.CommercialOffer::money(CommercialOffer::regularCents()).' por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
             self::page('/recursos', 'marketing/Resources', 'Recursos e guias para professores | Lapispro',
                 'Guias práticos para professores: calcular classificações com ponderações, tratar avaliações em falta e montar uma grelha de avaliação por domínios.', 'monthly', '0.7'),
             self::guide('calcular-classificacao-com-ponderacoes', 'Como calcular a classificação com critérios e ponderações',

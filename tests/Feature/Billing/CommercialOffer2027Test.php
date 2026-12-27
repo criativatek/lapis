@@ -1,0 +1,446 @@
+<?php
+
+namespace Tests\Feature\Billing;
+
+use App\Actions\Commercial\ConfirmBankTransferRequest;
+use App\Mail\BankTransferInstructionsMail;
+use App\Models\CommercialCondition;
+use App\Models\FounderSeat;
+use App\Models\Organization;
+use App\Models\SubscriptionPayment;
+use App\Models\User;
+use App\Services\Ai\AiExternalCommunication;
+use App\Support\Commercial\CommercialOffer;
+use App\Support\Commercial\FounderAvailability;
+use App\Support\Commercial\FounderSeats;
+use App\Support\Commercial\FounderStanding;
+use App\Support\Seo\LandingSeo;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Mockery\MockInterface;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use Tests\TestCase;
+
+/**
+ * A oferta comercial de 2027 (ADR-0022), com os valores que estão mesmo em
+ * `config/billing.php`: este teste não os substitui, para que mudá-los seja
+ * visível aqui.
+ */
+class CommercialOffer2027Test extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Mail::fake();
+
+        config([
+            'billing.bank_transfer.enabled' => true,
+            'billing.bank_transfer.iban' => 'PT50000000000000000000000',
+            'billing.bank_transfer.window_days' => 14,
+        ]);
+
+        $this->travelTo(Carbon::parse('2027-02-01 10:00', 'Europe/Lisbon'));
+    }
+
+    // ------------------------------------------------------------ a campanha
+
+    #[Test]
+    public function the_offer_is_the_approved_one(): void
+    {
+        $offer = app(CommercialOffer::class)->publicPayload();
+
+        $this->assertSame('49,90 €', $offer['regularPrice']);
+        $this->assertSame('29,90 €', $offer['founder']['price']);
+        $this->assertSame(250, $offer['founder']['seats']);
+        $this->assertSame('31 de março de 2027', $offer['founder']['deadline']);
+        $this->assertSame(20, $offer['founder']['renewalDiscountPercent']);
+        $this->assertSame('39,92 €', $offer['founder']['renewalPrice']);
+        $this->assertTrue($offer['founder']['open']);
+    }
+
+    #[Test]
+    public function the_last_minute_of_31_march_in_lisbon_still_buys_the_founder_condition(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-31 23:59:59', 'Europe/Lisbon'));
+        [$user, $organization] = $this->owner();
+
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+
+        $this->assertSame(2990, $this->paymentOf($organization)->amount_cents);
+        $this->assertSame(CommercialCondition::Founder, $this->paymentOf($organization)->commercial_condition);
+    }
+
+    #[Test]
+    public function after_31_march_the_regular_price_applies(): void
+    {
+        $this->travelTo(Carbon::parse('2027-04-01 00:00:01', 'Europe/Lisbon'));
+        [$user, $organization] = $this->owner();
+
+        $this->assertFalse(app(CommercialOffer::class)->publicPayload()['founder']['open']);
+
+        $this->subscribe($user, 4990)->assertSessionHasNoErrors();
+
+        $this->assertSame(4990, $this->paymentOf($organization)->amount_cents);
+        $this->assertSame(CommercialCondition::Standard, $this->paymentOf($organization)->commercial_condition);
+        $this->assertSame(0, FounderSeat::query()->count());
+    }
+
+    #[Test]
+    public function seats_249_and_250_are_founders_and_251_is_not(): void
+    {
+        $this->occupySeats(248);
+
+        foreach ([249 => 2990, 250 => 2990] as $number => $price) {
+            [$user, $organization] = $this->owner();
+            $this->subscribe($user, $price)->assertSessionHasNoErrors();
+
+            $this->assertSame($price, $this->paymentOf($organization)->amount_cents);
+            $this->assertSame($number, app(FounderSeats::class)->seatOf($organization)?->seat_number);
+        }
+
+        $this->assertFalse(app(FounderAvailability::class)->isOpen());
+
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 4990)->assertSessionHasNoErrors();
+
+        $this->assertSame(4990, $this->paymentOf($organization)->amount_cents);
+        $this->assertNull(app(FounderSeats::class)->seatOf($organization));
+        $this->assertSame(250, FounderSeat::query()->count());
+    }
+
+    // ------------------------------------------ apresentado = pedido
+
+    #[Test]
+    public function the_price_on_the_checkout_screen_is_the_price_of_the_request(): void
+    {
+        [$user, $organization] = $this->owner();
+        $shown = null;
+
+        $this->actingAs($user)->get('/settings/plan/checkout')
+            ->assertInertia(function ($page) use (&$shown): void {
+                $shown = $page->toArray()['props']['priceCents'];
+            });
+
+        $this->subscribe($user, $shown)->assertSessionHasNoErrors();
+
+        $this->assertSame($shown, $this->paymentOf($organization)->amount_cents);
+    }
+
+    #[Test]
+    public function when_the_offer_changes_before_confirming_nothing_is_created_until_accepted(): void
+    {
+        [$user, $organization] = $this->owner();
+        $this->travelTo(Carbon::parse('2027-04-01 09:00', 'Europe/Lisbon'));
+
+        // O ecrã foi aberto na véspera, a 29,90 €.
+        $this->subscribe($user, 2990)->assertSessionHasErrors('checkout');
+
+        $this->assertNull($this->paymentOf($organization));
+        $this->assertSame(0, FounderSeat::query()->count());
+
+        $this->subscribe($user, 4990)->assertSessionHasNoErrors();
+        $this->assertSame(4990, $this->paymentOf($organization)->amount_cents);
+    }
+
+    #[Test]
+    public function a_seat_is_not_consumed_by_a_refused_request(): void
+    {
+        $this->occupySeats(3);
+        [$user] = $this->owner();
+
+        $this->subscribe($user, 1000)->assertSessionHasErrors('checkout');
+
+        $this->assertSame(3, FounderSeat::query()->count());
+    }
+
+    #[Test]
+    public function a_frozen_request_keeps_its_amount_after_the_campaign_ends(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-30 10:00', 'Europe/Lisbon'));
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 2990);
+        $reference = $this->paymentOf($organization)->provider_reference;
+
+        $this->travelTo(Carbon::parse('2027-04-05 10:00', 'Europe/Lisbon'));
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+
+        $this->assertSame($reference, $this->paymentOf($organization)->provider_reference);
+        $this->assertSame(2990, $this->paymentOf($organization)->amount_cents);
+    }
+
+    #[Test]
+    public function a_request_without_the_shown_price_is_refused(): void
+    {
+        [$user, $organization] = $this->owner();
+
+        $this->actingAs($user)->post('/settings/plan/checkout', $this->billingData())
+            ->assertSessionHasErrors('quoted_price_cents');
+
+        $this->assertNull($this->paymentOf($organization));
+    }
+
+    // ------------------------------------------------------------ renovações
+
+    #[Test]
+    public function consecutive_renewals_get_20_percent_off_the_regular_price_without_a_new_seat(): void
+    {
+        [$user, $organization] = $this->founder();
+
+        foreach ([1, 2] as $renewal) {
+            $covered = app(FounderStanding::class)->for($organization)->coveredUntil;
+            $this->travelTo(Carbon::instance($covered)->subDays(3));
+
+            $this->subscribe($user, 3992)->assertSessionHasNoErrors();
+            $request = $this->paymentOf($organization);
+
+            $this->assertSame(3992, $request->amount_cents, "renovação {$renewal}");
+            $this->assertSame(CommercialCondition::Founder, $request->commercial_condition);
+
+            $paid = $this->confirm($request, $organization, Carbon::instance($covered)->addDays(5));
+
+            // Confirmado depois do fim: começa na data do pagamento, e continua
+            // consecutivo porque o pedido foi feito a tempo.
+            $this->assertSame(Carbon::instance($covered)->addDays(5)->toDateString(), $paid->period_starts_at->toDateString());
+            $this->assertTrue(app(FounderStanding::class)->for($organization)->hasRenewalDiscount);
+        }
+
+        $this->assertSame(1, FounderSeat::query()->count());
+    }
+
+    #[Test]
+    public function the_discount_follows_the_regular_price_in_force(): void
+    {
+        [$user, $organization] = $this->founder();
+        config(['billing.prices.pro' => 6000]);
+
+        $this->assertSame(4800, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function an_interrupted_renewal_pays_the_regular_price_and_keeps_the_identification(): void
+    {
+        [$user, $organization] = $this->founder();
+        $covered = app(FounderStanding::class)->for($organization)->coveredUntil;
+
+        $this->travelTo(Carbon::instance($covered)->endOfDay());
+        $this->assertTrue(app(FounderStanding::class)->for($organization)->hasRenewalDiscount);
+
+        $this->travelTo(Carbon::instance($covered)->addDay()->startOfDay());
+        $standing = app(FounderStanding::class)->for($organization);
+
+        $this->assertTrue($standing->isMember);
+        $this->assertFalse($standing->hasRenewalDiscount);
+
+        $this->subscribe($user, 4990)->assertSessionHasNoErrors();
+        $request = $this->paymentOf($organization);
+        $this->assertSame(4990, $request->amount_cents);
+        $this->assertSame(CommercialCondition::Standard, $request->commercial_condition);
+
+        // Reativar não devolve o desconto: houve um intervalo.
+        $this->confirm($request, $organization, Carbon::now());
+        $standing = app(FounderStanding::class)->for($organization);
+
+        $this->assertTrue($standing->isMember);
+        $this->assertFalse($standing->hasRenewalDiscount);
+        $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    /** Antes disto, o lugar devolvia 29,90 € a cada novo pedido, para sempre. */
+    #[Test]
+    public function a_founder_never_gets_the_first_year_price_twice(): void
+    {
+        [, $organization] = $this->founder();
+
+        $this->assertSame(3992, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function the_plan_page_identifies_the_founder_and_offers_renewal_near_the_end(): void
+    {
+        [$user, $organization] = $this->founder();
+        $this->provisionPro($organization);
+
+        $this->actingAs($user)->get('/settings/plan')
+            ->assertInertia(fn ($page) => $page
+                ->where('founderMembership.discountActive', true)
+                ->where('founderMembership.renewalPrice', '39,92 €')
+                ->where('subscribe', null));
+
+        $covered = app(FounderStanding::class)->for($organization)->coveredUntil;
+        $this->travelTo(Carbon::instance($covered)->subDays(10));
+
+        $this->actingAs($user)->get('/settings/plan')
+            ->assertInertia(fn ($page) => $page
+                ->where('subscribe.price', '39,92 €')
+                ->where('subscribe.isRenewal', true));
+    }
+
+    // ------------------------------------------------------- email e IA
+
+    #[Test]
+    public function the_payment_email_states_what_the_founder_price_covers(): void
+    {
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 2990);
+
+        $html = (new BankTransferInstructionsMail($this->paymentOf($organization), 'Lapispro Pro'))->render();
+
+        $this->assertStringContainsString('29,90', $html);
+        $this->assertStringContainsString('primeiros 12 meses', $html);
+        $this->assertStringContainsString('20 % de desconto', $html);
+    }
+
+    #[Test]
+    #[DataProvider('aiStates')]
+    public function the_ai_notice_follows_the_server_suspension(bool $allowed, string $notice): void
+    {
+        $this->mock(AiExternalCommunication::class, fn (MockInterface $mock) => $mock->shouldReceive('allowed')->andReturn($allowed));
+
+        $offer = app(CommercialOffer::class)->publicPayload();
+        $listed = collect(LandingSeo::featureList())->first(fn (string $line): bool => str_starts_with($line, 'IA '));
+
+        $this->assertSame($notice, $offer['aiNotice']);
+        $this->assertSame(! $allowed, str_contains((string) $listed, 'temporariamente indisponível'));
+    }
+
+    /** @return array<string, array{bool, string}> */
+    public static function aiStates(): array
+    {
+        return [
+            'suspensa' => [false, CommercialOffer::AI_SUSPENDED_NOTICE],
+            'ativa' => [true, CommercialOffer::AI_EXPERIMENTAL_NOTICE],
+        ];
+    }
+
+    // ------------------------------------------------------- fonte única
+
+    /**
+     * Um preço, um prazo ou o número de lugares escritos fora de
+     * `config/billing.php` são uma segunda fonte, que um dia vai discordar.
+     */
+    #[Test]
+    public function no_price_or_campaign_date_is_written_outside_the_billing_config(): void
+    {
+        $forbidden = '/(?:29|39|44|49)[,.](?:90|92) ?€|\b(?:2990|3990|3992|4490|4990)\b|\'(?:29|39|44|49)\.90\'|31 de (?:dezembro|março) de 20(?:26|27)|\b31\/(?:12\/2026|03\/2027)|FOUNDER_(?:PRICE|DEADLINE|SEATS)|primeiros 250/u';
+        $roots = [
+            'app/Support/Commercial', 'app/Support/Seo', 'app/Actions/Commercial', 'app/Http', 'app/Mail',
+            'resources/js/components', 'resources/js/pages', 'resources/js/layouts', 'resources/views',
+        ];
+        $offenders = [];
+
+        foreach ($roots as $root) {
+            foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path($root), RecursiveDirectoryIterator::SKIP_DOTS)) as $file) {
+                if (str_contains($file->getFilename(), '.test.')) {
+                    continue;
+                }
+
+                // Os comentários contam a história; o que se mede é o que corre.
+                $code = preg_replace(['#/\*.*?\*/#s', '#<!--.*?-->#s', '#\{\{--.*?--\}\}#s', '#^\s*//.*$#m'], '', (string) file_get_contents($file->getPathname()));
+
+                if (preg_match($forbidden, (string) $code, $match) === 1) {
+                    $offenders[] = str_replace(base_path().DIRECTORY_SEPARATOR, '', $file->getPathname()).': '.$match[0];
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders);
+    }
+
+    #[Test]
+    public function public_pages_never_announce_the_old_deadline(): void
+    {
+        foreach (['/', '/planos', '/funcionalidades', '/seguranca', '/termos'] as $path) {
+            $html = $this->get($path)->assertOk()->getContent();
+
+            $this->assertStringNotContainsString('31 de dezembro de 2026', (string) $html, $path);
+            $this->assertStringNotContainsString('44,90', (string) $html, $path);
+        }
+    }
+
+    // ------------------------------------------------------------ helpers
+
+    /** @return array{User, Organization} */
+    private function owner(): array
+    {
+        $user = User::factory()->create();
+
+        return [$user, $user->personalOrganization()->fresh()];
+    }
+
+    /**
+     * Um fundador com o primeiro ano pago.
+     *
+     * @return array{User, Organization}
+     */
+    private function founder(): array
+    {
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+        $this->confirm($this->paymentOf($organization), $organization, Carbon::now());
+
+        return [$user, $organization];
+    }
+
+    private function confirm(SubscriptionPayment $request, Organization $organization, Carbon $paidAt): SubscriptionPayment
+    {
+        $operator = User::factory()->create();
+        $operator->forceFill(['is_platform_admin' => true])->save();
+
+        return app(ConfirmBankTransferRequest::class)->confirm($request, $organization, $operator, $request->amount_cents, $paidAt);
+    }
+
+    private function provisionPro(Organization $organization): void
+    {
+        $operator = User::factory()->create();
+        $operator->forceFill(['is_platform_admin' => true])->save();
+
+        $this->actingAs($operator)->post("/admin/accounts/{$organization->ulid}/plan", ['plan_key' => 'pro'])->assertSessionHasNoErrors();
+    }
+
+    private function occupySeats(int $count): void
+    {
+        $seats = app(FounderSeats::class);
+
+        DB::transaction(function () use ($seats, $count): void {
+            foreach (range(1, $count) as $ignored) {
+                $organization = User::factory()->create()->personalOrganization()->fresh();
+                $seats->claim($organization);
+                $seats->confirm($organization);
+            }
+        });
+    }
+
+    private function subscribe(User $user, ?int $quoted): \Illuminate\Testing\TestResponse
+    {
+        return $this->actingAs($user)->post('/settings/plan/checkout', $this->billingData() + ['quoted_price_cents' => $quoted]);
+    }
+
+    /** @return array<string, string> */
+    private function billingData(): array
+    {
+        return [
+            'name' => 'Professora Exemplo',
+            'address_line1' => 'Rua das Escolas, 12',
+            'postal_code' => '1700-001',
+            'city' => 'Lisboa',
+            'country' => 'PT',
+            'email' => 'faturacao@exemplo.pt',
+        ];
+    }
+
+    private function paymentOf(Organization $organization): ?SubscriptionPayment
+    {
+        return SubscriptionPayment::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->latest('id')
+            ->first();
+    }
+}

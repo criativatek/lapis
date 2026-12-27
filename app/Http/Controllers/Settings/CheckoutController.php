@@ -12,6 +12,7 @@ use App\Models\Plan;
 use App\Models\SubscriptionPayment;
 use App\Models\VoucherBenefitType;
 use App\Support\Commercial\CheckoutUnavailable;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\Vouchers;
 use App\Support\Commercial\VoucherUnavailable;
@@ -43,6 +44,7 @@ class CheckoutController extends Controller
         private readonly FounderAvailability $founder,
         private readonly CurrentOrganization $currentOrganization,
         private readonly Vouchers $vouchers,
+        private readonly CommercialOffer $offer,
     ) {}
 
     public function create(): Response
@@ -53,7 +55,7 @@ class CheckoutController extends Controller
         $plan = $this->proPlan();
 
         try {
-            $cents = $this->requests->priceFor($plan);
+            $quote = $this->requests->quoteFor($organization, $plan);
         } catch (CheckoutUnavailable $exception) {
             abort(404, $exception->getMessage());
         }
@@ -66,10 +68,12 @@ class CheckoutController extends Controller
 
         return Inertia::render('settings/Checkout', [
             'plan' => ['key' => $plan->key, 'name' => $plan->name],
-            'price' => $this->money($cents),
-            'standardPrice' => $this->money((int) config('billing.prices.'.$plan->key)),
-            'isFounderPrice' => $this->founder->isOpen(),
+            'price' => $this->money($quote->cents),
+            'priceCents' => $quote->cents,
+            'priceKind' => $quote->kind,
+            'standardPrice' => $this->money($quote->regularCents),
             'founderSeatsRemaining' => $this->founder->remaining(),
+            'offer' => $this->offer->publicPayload(),
             // Repreenchido a partir do que já se sabe, para ninguém reescrever a
             // morada a cada renovação.
             'billing' => $this->existingBilling(),
@@ -115,8 +119,8 @@ class CheckoutController extends Controller
 
         try {
             /** @var array{name: string, tax_number: ?string, address_line1: string, address_line2: ?string, postal_code: string, city: string, country: string, email: string} $dados */
-            $dados = $request->safe()->except(['voucher_code']);
-            $payment = $this->requests->request($organization, $request->user(), $plan, $dados, $voucher);
+            $dados = $request->safe()->except(['voucher_code', 'quoted_price_cents']);
+            $payment = $this->requests->request($organization, $request->user(), $plan, $dados, $voucher, (int) $request->validated('quoted_price_cents'));
         } catch (CheckoutUnavailable $exception) {
             return back()->withErrors(['checkout' => $exception->getMessage()]);
         } catch (VoucherUnavailable $exception) {

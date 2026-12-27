@@ -55,10 +55,10 @@ class CommercialConditionsTest extends TestCase
             'billing.bank_transfer.enabled' => true,
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
             'billing.bank_transfer.window_days' => 14,
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
             'billing.promotions.free_base.enabled' => true,
             'billing.promotions.free_base.ends_at' => '2027-08-31',
         ]);
@@ -356,7 +356,7 @@ class CommercialConditionsTest extends TestCase
 
         [$tarde, $payment] = $this->boughtPro();
 
-        $this->assertSame(4490, $payment->amount_cents, 'o 2.º de 1 paga tabela');
+        $this->assertSame(4990, $payment->amount_cents, 'o 2.º de 1 paga tabela');
         $this->assertSame(CommercialCondition::Standard, $this->currentOf($tarde)->commercial_condition);
         $this->assertNull(app(FounderSeats::class)->seatOf($tarde));
     }

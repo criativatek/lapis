@@ -7,10 +7,11 @@ import { edit as planSettings } from '@/routes/settings/plan';
 import { LANDING_PRIMARY } from './chrome';
 import {
     FOUNDER,
-    FOUNDER_MONTHLY_EQUIVALENT,
-    FOUNDER_PRICE,
-    PRO_PRICE_PER_YEAR,
+    founderEligibility,
+    founderRenewal,
+    founderTitle,
 } from './commercial';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 
 /**
@@ -34,7 +35,7 @@ import RevealOnScroll from './RevealOnScroll.vue';
  * account is the real first step, and the condition is settled from there.
  */
 
-const props = defineProps<{ authenticated: boolean }>();
+const props = defineProps<{ authenticated: boolean; offer: Offer }>();
 
 const href = () => (props.authenticated ? planSettings() : register());
 </script>
@@ -60,7 +61,7 @@ const href = () => (props.authenticated ? planSettings() : register());
                         id="fundadores-title"
                         class="mt-4 text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
                     >
-                        {{ FOUNDER.title }}
+                        {{ founderTitle(offer) }}
                     </h3>
 
                     <p class="mt-3 leading-relaxed text-pretty">
@@ -85,6 +86,17 @@ const href = () => (props.authenticated ? planSettings() : register());
                             />
                             <span class="text-pretty">{{ benefit }}</span>
                         </li>
+                        <li class="flex gap-2.5">
+                            <Check
+                                aria-hidden="true"
+                                class="mt-0.5 size-3.5 shrink-0 text-primary dark:text-(--brand-amber)"
+                            />
+                            <span class="text-pretty"
+                                >{{ offer.founder.renewalDiscountPercent }} % de
+                                desconto nas renovações anuais
+                                consecutivas</span
+                            >
+                        </li>
                     </ul>
 
                     <p
@@ -108,26 +120,28 @@ const href = () => (props.authenticated ? planSettings() : register());
                     >
                         <span
                             class="text-4xl font-semibold tracking-tight text-primary dark:text-(--brand-amber)"
-                            >{{ FOUNDER_PRICE }}</span
+                            >{{ offer.founder.price }}</span
                         >
-                        <span class="text-sm text-muted-foreground">/ ano</span>
+                        <span class="text-sm text-muted-foreground"
+                            >nos primeiros 12 meses</span
+                        >
                     </p>
 
                     <p class="mt-1.5 text-sm text-muted-foreground">
                         em vez de
-                        <s class="decoration-muted-foreground/60">{{
-                            PRO_PRICE_PER_YEAR
-                        }}</s>
+                        <s class="decoration-muted-foreground/60"
+                            >{{ offer.regularPrice }} / ano</s
+                        >
                     </p>
 
                     <p class="mt-1 text-[13px] text-muted-foreground italic">
-                        {{ FOUNDER_MONTHLY_EQUIVALENT }}
+                        {{ offer.founder.monthly }}
                     </p>
 
                     <p
                         class="mt-4 border-t border-border/70 pt-4 text-[13px] leading-relaxed text-pretty text-muted-foreground"
                     >
-                        {{ FOUNDER.eligibility }}
+                        {{ founderEligibility(offer) }}
                     </p>
 
                     <Button
@@ -144,8 +158,10 @@ const href = () => (props.authenticated ? planSettings() : register());
                         </Link>
                     </Button>
 
-                    <p class="mt-3 text-[13px] text-muted-foreground">
-                        Subscrição anual. Não existe pagamento mensal.
+                    <p
+                        class="mt-3 text-[13px] text-pretty text-muted-foreground"
+                    >
+                        {{ founderRenewal(offer) }} Não existe pagamento mensal.
                     </p>
                 </div>
             </div>

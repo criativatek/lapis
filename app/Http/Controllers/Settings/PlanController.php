@@ -25,8 +25,11 @@ use App\Models\Voucher;
 use App\Models\VoucherBenefitType;
 use App\Services\Ai\Gateway\AiMonthlyAllowance;
 use App\Services\Organizations\ChangeOrganizationPlan;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\ContractedTerms;
 use App\Support\Commercial\FounderAvailability;
+use App\Support\Commercial\FounderStanding;
+use App\Support\Commercial\Quote;
 use App\Support\Commercial\Vouchers;
 use App\Support\Commercial\VoucherUnavailable;
 use App\Support\Entitlements\CapabilityVoucherUnavailable;
@@ -72,6 +75,8 @@ class PlanController extends Controller
         protected ActivateProTrial $activateProTrial,
         protected RequestBankTransferPayment $transferRequests,
         protected FounderAvailability $founder,
+        protected FounderStanding $founderStanding,
+        protected CommercialOffer $offer,
         protected Vouchers $vouchers,
         protected RedeemVoucher $voucherRedemptions,
         protected RedeemCapabilityVoucher $capabilityVoucherRedemptions,
@@ -99,6 +104,8 @@ class PlanController extends Controller
             // mostrar o botão, teria de saber o preço, a condição Fundador e
             // quem é dono da conta — três coisas que ela não tem como verificar.
             'subscribe' => $this->subscribeOffer($organization, $request->user(), $state),
+            'founderMembership' => $this->founderMembership($organization),
+            'offer' => $this->offer->publicPayload(),
             'proDays' => $this->trialPolicy->proDays(),
             'currentPlanName' => $inForce?->plan?->name,
             'trial' => $state === 'trial_active' ? $this->trialPayload($inForce) : null,
@@ -370,11 +377,14 @@ class PlanController extends Controller
      * é dono da conta não compra em nome dela; e sem IBAN configurado um botão
      * levaria a um ecrã com o campo em branco.
      *
-     * @return array{price: string, standardPrice: string, isFounder: bool, seatsRemaining: int, pendingUlid: ?string, pendingReference: ?string}|null
+     * @return array{price: string, standardPrice: string, isFounder: bool, isRenewal: bool, seatsRemaining: int, pendingUlid: ?string, pendingReference: ?string}|null
      */
     protected function subscribeOffer(Organization $organization, ?User $user, string $state): ?array
     {
-        if (! in_array($state, ['eligible', 'trial_active', 'trial_expired', 'unavailable'], true)) {
+        // Um Pro pago não tem o que comprar, excepto um fundador a renovar.
+        $renewable = $state === 'pro_active' && $this->renewalIsDue($organization);
+
+        if (! $renewable && ! in_array($state, ['eligible', 'trial_active', 'trial_expired', 'unavailable'], true)) {
             return null;
         }
 
@@ -387,22 +397,53 @@ class PlanController extends Controller
         }
 
         $plan = Plan::where('key', 'pro')->first();
-        $standard = config('billing.prices.pro');
 
-        if ($plan === null || $standard === null) {
+        if ($plan === null || config('billing.prices.pro') === null) {
             return null;
         }
 
         $pendente = $this->transferRequests->validPendingFor($organization);
-        $cents = $this->transferRequests->priceFor($plan);
+        $quote = $this->transferRequests->quoteFor($organization, $plan);
 
         return [
-            'price' => $this->money($cents),
-            'standardPrice' => $this->money((int) $standard),
-            'isFounder' => $this->founder->isOpen(),
+            'price' => $this->money($quote->cents),
+            'standardPrice' => $this->money($quote->regularCents),
+            'isFounder' => $quote->kind === Quote::FOUNDER,
+            'isRenewal' => $quote->kind === Quote::FOUNDER_RENEWAL,
             'seatsRemaining' => $this->founder->remaining(),
             'pendingUlid' => $pendente?->ulid,
             'pendingReference' => $pendente?->provider_reference,
+        ];
+    }
+
+    protected function renewalIsDue(Organization $organization): bool
+    {
+        $standing = $this->founderStanding->for($organization);
+
+        return $standing->coveredUntil !== null
+            && Carbon::now()->greaterThanOrEqualTo(
+                $standing->coveredUntil->copy()->subDays((int) config('billing.founder.renewal_notice_days')),
+            );
+    }
+
+    /**
+     * A identificação discreta «Membro Fundador», com o estado do desconto.
+     *
+     * @return array{discountActive: bool, coveredUntil: ?string, renewalPrice: string, discountPercent: int}|null
+     */
+    protected function founderMembership(Organization $organization): ?array
+    {
+        $standing = $this->founderStanding->for($organization);
+
+        if (! $standing->isMember) {
+            return null;
+        }
+
+        return [
+            'discountActive' => $standing->hasRenewalDiscount,
+            'coveredUntil' => $standing->coveredUntil?->toIso8601String(),
+            'renewalPrice' => $this->money(CommercialOffer::renewalCents()),
+            'discountPercent' => (int) config('billing.founder.renewal_discount_percent'),
         ];
     }
 

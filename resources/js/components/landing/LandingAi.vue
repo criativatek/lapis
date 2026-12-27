@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { Check, Sparkles } from '@lucide/vue';
-import { AI_UNAVAILABLE_NOTE } from './commercial';
 import LandingSection from './LandingSection.vue';
+import type { Offer } from './offer';
 import RevealOnScroll from './RevealOnScroll.vue';
 
 /**
@@ -52,6 +52,8 @@ const uses = [
         body: 'Reescreve o que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
     },
 ] as const;
+
+defineProps<{ offer: Offer }>();
 </script>
 
 <template>
@@ -65,7 +67,7 @@ const uses = [
             class="mb-8 rounded-lg border border-border bg-muted px-4 py-3 text-sm font-medium"
             data-test="ai-unavailable"
         >
-            {{ AI_UNAVAILABLE_NOTE }}
+            {{ offer.aiNotice }}
         </p>
 
         <div

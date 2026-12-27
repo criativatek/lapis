@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
+import { testOffer } from '@/components/landing/offer.test.fixture';
 import Plan from './Plan.vue';
 
 type MockForm = Record<string, unknown> & {
@@ -67,6 +68,7 @@ type Props = {
         price: string;
         standardPrice: string;
         isFounder: boolean;
+        isRenewal: boolean;
         seatsRemaining: number;
         pendingUlid: string | null;
         pendingReference: string | null;
@@ -92,6 +94,8 @@ function mountPage(props: Partial<Props> = {}) {
             subscribe: null,
             canRedeemCode: true,
             activeCapabilityBenefits: [],
+            founderMembership: null,
+            offer: testOffer(),
             ...props,
         },
     });
@@ -277,6 +281,7 @@ describe('subscrever o Pro', () => {
                 price: '29,90 €',
                 standardPrice: '44,90 €',
                 isFounder: true,
+                isRenewal: false,
                 seatsRemaining: 214,
                 pendingUlid: null,
                 pendingReference: null,
@@ -300,6 +305,7 @@ describe('subscrever o Pro', () => {
                 price: '44,90 €',
                 standardPrice: '44,90 €',
                 isFounder: false,
+                isRenewal: false,
                 seatsRemaining: 0,
                 pendingUlid: '01JABCDEF',
                 pendingReference: 'LPRO-K7M2QX',

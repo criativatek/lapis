@@ -50,7 +50,7 @@ class FounderSeatsTest extends TestCase
         config([
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
             'billing.bank_transfer.window_days' => 14,
         ]);
 
@@ -254,7 +254,7 @@ class FounderSeatsTest extends TestCase
     #[Test]
     public function the_deadline_closes_the_condition_even_with_seats_left(): void
     {
-        $this->travelTo(Carbon::parse('2027-01-01 00:01'));
+        $this->travelTo(Carbon::parse('2027-04-01 00:01'));
 
         $this->assertNull(app(FounderSeats::class)->claim($this->organization()));
         $this->assertSame(250, app(FounderAvailability::class)->remaining(), 'os lugares sobram; é o prazo que fecha');
@@ -263,7 +263,7 @@ class FounderSeatsTest extends TestCase
     #[Test]
     public function a_request_on_the_final_day_still_counts(): void
     {
-        $this->travelTo(Carbon::parse('2026-12-31 23:59'));
+        $this->travelTo(Carbon::parse('2027-03-31 23:59'));
 
         $this->assertNotNull(app(FounderSeats::class)->claim($this->organization()));
     }

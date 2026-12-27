@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\VoucherRedemption;
 use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\FounderSeats;
+use App\Support\Commercial\FounderStanding;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -41,6 +42,7 @@ class ConfirmBankTransferRequest
         protected CorrectSubscriptionPayment $corrections,
         protected FounderSeats $seats,
         protected RedeemVoucher $redemptions,
+        protected FounderStanding $standing,
     ) {}
 
     /**
@@ -80,6 +82,19 @@ class ConfirmBankTransferRequest
                 $this->seats->confirm($organization, $operator, $paidAt);
             }
 
+            // Uma renovação começa onde o período pago acaba, e não no dia da
+            // confirmação: quem renova antes do fim não perde dias.
+            $renewal = ($request->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true;
+            $periodStartsAt = $paidAt;
+
+            if ($renewal) {
+                $coveredUntil = $this->standing->for($organization)->coveredUntil;
+
+                if ($coveredUntil !== null && $coveredUntil->greaterThan($paidAt)) {
+                    $periodStartsAt = Carbon::instance($coveredUntil);
+                }
+            }
+
             $paid = $this->records->record(
                 organization: $organization,
                 operator: $operator,
@@ -93,9 +108,10 @@ class ConfirmBankTransferRequest
                 // `record()` copia-a, e quem confirma pode corrigi-la depois no
                 // ecrã da condição comercial se não for essa.
                 commercialCondition: $request->commercial_condition,
-                periodStartsAt: $paidAt,
-                periodEndsAt: $paidAt->copy()->addYear(),
-                metadata: ['confirmed_request_ulid' => $request->ulid],
+                periodStartsAt: $periodStartsAt,
+                periodEndsAt: $periodStartsAt->copy()->addYear(),
+                metadata: ['confirmed_request_ulid' => $request->ulid]
+                    + ($renewal ? [FounderStanding::RENEWAL_FLAG => true] : []),
             );
 
             // A RESERVA DO VOUCHER TORNA-SE DEFINITIVA pelo mesmo motivo que o

@@ -20,13 +20,22 @@ return [
     |
     */
 
+    /*
+    | Os preços e as condições comerciais públicas NÃO vêm do .env: são decisões
+    | comerciais, revistas e versionadas com o código. Um .env antigo não pode
+    | reverter uma campanha ou um preço sem ninguém o ver.
+    */
+
     'prices' => [
-        'pro' => (int) env('BILLING_PRO_PRICE_CENTS', 4490),
+        // Pro regular: preço final por 12 meses, sem renovação automática.
+        'pro' => 4990,
     ],
 
     /*
-    | A condição Membro Fundador, como a landing a promete: «os primeiros 250»
-    | e «até 31 de dezembro de 2026», o que ocorrer primeiro.
+    | A condição Membro Fundador: até 31 de março de 2027 (fim do dia, Lisboa,
+    | inclusive) ou até 250 adesões elegíveis, o que ocorrer primeiro. O preço é
+    | o dos primeiros 12 meses; nas renovações anuais consecutivas há um desconto
+    | percentual sobre o preço regular então em vigor (ADR-0022).
     |
     | O SERVIDOR TEM DE SABER CONTAR. O número vivia só em `commercial.ts`, que
     | não conta nada — o 251.º comprador veria o preço de fundador numa página
@@ -34,10 +43,15 @@ return [
     */
 
     'founder' => [
-        'price_cents' => (int) env('BILLING_FOUNDER_PRICE_CENTS', 2990),
-        'seats' => (int) env('BILLING_FOUNDER_SEATS', 250),
+        // Primeiros 12 meses, preço final.
+        'price_cents' => 2990,
+        'seats' => 250,
         // Inclusivo: um pedido feito nesse dia ainda conta.
-        'deadline' => env('BILLING_FOUNDER_DEADLINE', '2026-12-31'),
+        'deadline' => '2027-03-31',
+        'renewal_discount_percent' => 20,
+        // A partir de quantos dias antes do fim do período pago se oferece a
+        // renovação na página do plano.
+        'renewal_notice_days' => 30,
     ],
 
     /*

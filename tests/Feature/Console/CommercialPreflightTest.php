@@ -34,7 +34,7 @@ class CommercialPreflightTest extends TestCase
             'billing.promotions.free_base.ends_at' => '2027-08-31',
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
         ]);
 
         $this->travelTo(Carbon::parse('2026-06-01 10:00'));

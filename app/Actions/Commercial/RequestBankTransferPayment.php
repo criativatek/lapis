@@ -16,8 +16,11 @@ use App\Models\VoucherRedemption;
 use App\Services\Audit\AuditLog;
 use App\Support\Commercial\BankTransferReference;
 use App\Support\Commercial\CheckoutUnavailable;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\FounderSeats;
+use App\Support\Commercial\FounderStanding;
+use App\Support\Commercial\Quote;
 use App\Support\Commercial\Vouchers;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
@@ -72,6 +75,7 @@ class RequestBankTransferPayment
         protected CurrentOrganization $currentOrganization,
         protected FounderAvailability $founder,
         protected FounderSeats $seats,
+        protected CommercialOffer $offer,
         protected BankTransferReference $references,
         // Para ANULAR um pedido que deixou de poder ser honrado. O mesmo
         // mecanismo que o `ConfirmBankTransferRequest` usa, e pela mesma razão:
@@ -88,10 +92,11 @@ class RequestBankTransferPayment
     /**
      * @param  array{name: string, tax_number: ?string, address_line1: string, address_line2: ?string, postal_code: string, city: string, country: string, email: string}  $billing
      * @param  Voucher|null  $voucher  um código com preço, já resolvido como válido pelo chamador — a decisão final é tomada aqui, sob a transação
+     * @param  int|null  $quotedCents  o preço que o ecrã mostrou a quem compra: nunca se emite um pedido acima dele
      *
      * @throws CheckoutUnavailable
      */
-    public function request(Organization $organization, User $buyer, Plan $plan, array $billing, ?Voucher $voucher = null): SubscriptionPayment
+    public function request(Organization $organization, User $buyer, Plan $plan, array $billing, ?Voucher $voucher = null, ?int $quotedCents = null): SubscriptionPayment
     {
         $this->assertAvailable();
 
@@ -101,7 +106,7 @@ class RequestBankTransferPayment
         // lá dentro, a partir do lugar — se houver.
         $listPrice = $this->listPriceFor($plan);
 
-        return DB::transaction(function () use ($organization, $buyer, $plan, $billing, $listPrice, $voucher): SubscriptionPayment {
+        return DB::transaction(function () use ($organization, $buyer, $plan, $billing, $listPrice, $voucher, $quotedCents): SubscriptionPayment {
             $profile = $this->storeBillingProfile($organization, $billing);
 
             // Um segundo clique não gera uma segunda referência: quem voltar ao
@@ -121,6 +126,8 @@ class RequestBankTransferPayment
                 $valido = $this->revalidate($existing, $organization, $buyer);
 
                 if ($valido !== null) {
+                    $this->assertNotAboveQuote($valido->amount_cents, $quotedCents);
+
                     return $valido;
                 }
 
@@ -139,9 +146,9 @@ class RequestBankTransferPayment
             //  - ganha o preço mais baixo; NO EMPATE ganha a oferta normal, que
             //    não consome o código — o cliente paga o mesmo e fica com o
             //    voucher na mão.
+            $quote = $this->offer->quoteFor($organization);
             $voucherPrice = $voucher === null ? null : $this->vouchers->resultPriceFor($voucher, $listPrice);
-            $useVoucher = $voucherPrice !== null
-                && $voucherPrice < ($this->founder->isOpen() ? $this->founder->priceCents() : $listPrice);
+            $useVoucher = $voucherPrice !== null && $voucherPrice < $quote->cents;
 
             // O LUGAR DECIDE, E NÃO A CONFIG. Se houver lugar, este pedido leva
             // o número e o preço que o lugar congelou; se não houver, leva o
@@ -151,7 +158,12 @@ class RequestBankTransferPayment
             // Um contrato que vai ser de voucher NUNCA chega ao `claim()`: é a
             // exclusão estrutural entre as duas condições, no fluxo e não num
             // `if` tardio.
-            $seat = $useVoucher ? null : $this->seats->claim($organization, null, $buyer);
+            // Só uma adesão nova toma um lugar. Uma renovação, ou o regresso de
+            // quem já foi fundador, não gasta lugar nem recupera o preço do
+            // primeiro ano.
+            $seat = $useVoucher || $quote->kind !== Quote::FOUNDER
+                ? null
+                : $this->seats->claim($organization, null, $buyer);
 
             // A corrida honesta: a oferta de fundador fechou entre o `isOpen()`
             // e o `claim()` — o último lugar foi de outra pessoa. A comparação
@@ -183,13 +195,18 @@ class RequestBankTransferPayment
             // semântica de isset — e um `?->` redundante lê-se como se
             // estivesse a fazer alguma coisa. A mesma disciplina que o
             // `SubscriptionCondition` já documenta.
-            $cents = $seat === null ? $listPrice : $seat->price_cents;
+            $renewal = ! $useVoucher && $quote->kind === Quote::FOUNDER_RENEWAL;
+
+            $cents = $renewal ? $quote->cents : ($seat === null ? $listPrice : $seat->price_cents);
             $currency = $seat === null ? (string) config('billing.currency') : $seat->currency;
 
             if ($redemption !== null) {
                 $cents = (int) $redemption->result_price_cents;
                 $currency = (string) $redemption->result_currency;
             }
+
+            // Dentro da transação: recusar aqui desfaz também o lugar tomado.
+            $this->assertNotAboveQuote($cents, $quotedCents);
 
             $payment = SubscriptionPayment::withoutGlobalScope('organization')->create([
                 'organization_id' => $organization->getKey(),
@@ -205,7 +222,7 @@ class RequestBankTransferPayment
                 'provider_reference' => $this->references->generate(),
                 'commercial_condition' => match (true) {
                     $redemption !== null => CommercialCondition::Voucher,
-                    $seat !== null => CommercialCondition::Founder,
+                    $seat !== null, $renewal => CommercialCondition::Founder,
                     default => CommercialCondition::Standard,
                 },
                 // O CÓDIGO VALIDADO fica também na coluna de texto histórica —
@@ -221,6 +238,7 @@ class RequestBankTransferPayment
                     // O ordinal prometido, guardado com o pedido que o tomou.
                     'founder_seat_number' => $seat?->seat_number,
                     'voucher_redemption_ulid' => $redemption?->ulid,
+                    FounderStanding::RENEWAL_FLAG => $renewal,
                 ],
             ]);
 
@@ -315,6 +333,12 @@ class RequestBankTransferPayment
         }
 
         if ($payment->commercial_condition !== CommercialCondition::Founder) {
+            return true;
+        }
+
+        // Uma renovação não assenta num lugar novo: o direito foi verificado
+        // quando o pedido nasceu, e o valor fica congelado durante a janela.
+        if (($payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true) {
             return true;
         }
 
@@ -447,22 +471,45 @@ class RequestBankTransferPayment
     }
 
     /**
-     * O que se PEDIRIA a quem chegasse ao checkout agora, em cêntimos.
+     * O que se PEDIRIA a esta organização se chegasse ao checkout agora.
      *
-     * PARA MOSTRAR, NÃO PARA CONTRATAR. Continua a responder o preço de
-     * fundador enquanto a condição estiver aberta, porque é isso que o ecrã
-     * tem de escrever — mas quem contrata leva o preço do LUGAR que tomou, que
-     * é o que `request()` grava e o que fica congelado. Entre esta leitura e o
-     * clique seguinte, o último lugar pode ter sido tomado por outra pessoa; é
-     * o lugar que decide, e não este número.
+     * PARA MOSTRAR, NÃO PARA CONTRATAR. Um pedido ainda válido mostra o valor
+     * que congelou. Sem pedido, é a oferta aplicável — e quem contrata leva o
+     * preço do LUGAR que tomou. Entre esta leitura e o clique seguinte o último
+     * lugar pode ter ido para outra pessoa: `request()` recusa então emitir um
+     * pedido acima do valor mostrado.
      *
      * @throws CheckoutUnavailable
      */
-    public function priceFor(Plan $plan): int
+    public function quoteFor(Organization $organization, Plan $plan): Quote
     {
-        $tabelado = $this->listPriceFor($plan);
+        $this->listPriceFor($plan);
 
-        return $this->founder->isOpen() ? $this->founder->priceCents() : $tabelado;
+        $pending = $this->validPendingFor($organization);
+        $quote = $this->offer->quoteFor($organization);
+
+        if ($pending === null) {
+            return $quote;
+        }
+
+        $kind = match (true) {
+            $pending->commercial_condition !== CommercialCondition::Founder => Quote::STANDARD,
+            ($pending->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true => Quote::FOUNDER_RENEWAL,
+            default => Quote::FOUNDER,
+        };
+
+        return new Quote($pending->amount_cents, $kind, $quote->regularCents);
+    }
+
+    /** @throws CheckoutUnavailable */
+    protected function assertNotAboveQuote(int $cents, ?int $quotedCents): void
+    {
+        if ($quotedCents !== null && $cents > $quotedCents) {
+            throw new CheckoutUnavailable(__(
+                'A oferta mudou desde que abriu esta página: o valor é agora :price. Confira-o e volte a confirmar.',
+                ['price' => CommercialOffer::money($cents)],
+            ));
+        }
     }
 
     /**

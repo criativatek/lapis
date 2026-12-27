@@ -276,12 +276,12 @@ class MarketingPagesTest extends TestCase
     public function the_plans_page_tells_the_client_when_the_founder_condition_has_closed(): void
     {
         $this->get('/planos')->assertOk()
-            ->assertInertia(fn ($page) => $page->where('founder.open', true));
+            ->assertInertia(fn ($page) => $page->where('offer.founder.open', true));
 
         config(['billing.founder.deadline' => '2020-01-01']);
 
         $this->get('/planos')->assertOk()
-            ->assertInertia(fn ($page) => $page->where('founder.open', false));
+            ->assertInertia(fn ($page) => $page->where('offer.founder.open', false));
     }
 
     #[Test]

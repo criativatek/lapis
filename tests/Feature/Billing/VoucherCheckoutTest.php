@@ -42,11 +42,11 @@ class VoucherCheckoutTest extends TestCase
             'billing.bank_transfer.iban' => 'PT50000000000000000000000',
             'billing.bank_transfer.beneficiary' => 'Criativatek',
             'billing.bank_transfer.window_days' => 10,
-            'billing.prices.pro' => 4490,
+            'billing.prices.pro' => 4990,
             'billing.currency' => 'EUR',
             'billing.founder.price_cents' => 2990,
             'billing.founder.seats' => 250,
-            'billing.founder.deadline' => '2026-12-31',
+            'billing.founder.deadline' => '2027-03-31',
         ]);
 
         $this->travelTo(Carbon::parse('2026-06-01 10:00'));
@@ -71,6 +71,7 @@ class VoucherCheckoutTest extends TestCase
             'city' => 'Lisboa',
             'country' => 'PT',
             'email' => 'faturacao@exemplo.pt',
+            'quoted_price_cents' => 4990,
         ], $overrides);
     }
 
@@ -105,13 +106,13 @@ class VoucherCheckoutTest extends TestCase
     public function a_voucher_that_beats_the_founder_price_wins_and_takes_no_seat(): void
     {
         [$user, $organization] = $this->owner();
-        // 50 % de 44,90 € = 22,45 € < 29,90 € de fundador: o voucher ganha.
+        // 50 % de 49,90 € = 24,95 € < 29,90 € de fundador: o voucher ganha.
         $this->voucher();
 
         $this->checkout($user, ['voucher_code' => 'lpro boas 2026'])->assertRedirect();
 
         $payment = $this->paymentOf($organization);
-        $this->assertSame(2245, $payment->amount_cents);
+        $this->assertSame(2495, $payment->amount_cents);
         $this->assertSame(CommercialCondition::Voucher, $payment->commercial_condition);
         $this->assertSame('LPRO-BOAS-2026', $payment->voucher_code);
 
@@ -122,14 +123,14 @@ class VoucherCheckoutTest extends TestCase
         $redemption = VoucherRedemption::query()->sole();
         $this->assertTrue($redemption->isHolding());
         $this->assertSame($payment->getKey(), $redemption->subscription_payment_id);
-        $this->assertSame(2245, $redemption->result_price_cents);
+        $this->assertSame(2495, $redemption->result_price_cents);
     }
 
     #[Test]
     public function the_founder_price_wins_over_a_weaker_voucher_and_the_code_is_not_consumed(): void
     {
         [$user, $organization] = $this->owner();
-        // 10 % de 44,90 € = 40,41 € > 29,90 € de fundador: fundador ganha.
+        // 10 % de 49,90 € = 44,91 € > 29,90 € de fundador: fundador ganha.
         $this->voucher(['benefit_percent' => 10]);
 
         $this->checkout($user, ['voucher_code' => 'LPRO-BOAS-2026'])->assertRedirect();
@@ -168,7 +169,7 @@ class VoucherCheckoutTest extends TestCase
         [$user, $organization] = $this->owner();
         // Fundador fechado: a oferta normal é o preço de tabela.
         config(['billing.founder.seats' => 0]);
-        // «Benefício» de 50,00 € sobre uma tabela de 44,90 €: pioraria a oferta.
+        // «Benefício» de 50,00 € sobre uma tabela de 49,90 €: pioraria a oferta.
         $this->voucher([
             'benefit_type' => VoucherBenefitType::FixedPrice,
             'benefit_percent' => null,
@@ -179,7 +180,7 @@ class VoucherCheckoutTest extends TestCase
         $this->checkout($user, ['voucher_code' => 'LPRO-BOAS-2026'])->assertRedirect();
 
         $payment = $this->paymentOf($organization);
-        $this->assertSame(4490, $payment->amount_cents);
+        $this->assertSame(4990, $payment->amount_cents);
         $this->assertSame(CommercialCondition::Standard, $payment->commercial_condition);
         $this->assertSame(0, VoucherRedemption::query()->count());
     }
@@ -225,7 +226,7 @@ class VoucherCheckoutTest extends TestCase
 
         $this->checkout($user, ['voucher_code' => 'LPRO-BOAS-2026'])->assertRedirect();
         $primeiro = $this->paymentOf($organization);
-        $this->assertSame(2245, $primeiro->amount_cents);
+        $this->assertSame(2495, $primeiro->amount_cents);
 
         // A janela de 10 dias passa; o voucher, entretanto, também expirou.
         $this->travel(20)->days();
@@ -296,7 +297,7 @@ class VoucherCheckoutTest extends TestCase
         );
 
         $this->assertSame(CommercialCondition::Voucher, $subscription->commercial_condition);
-        $this->assertSame(2245, $subscription->contracted_price_cents);
+        $this->assertSame(2495, $subscription->contracted_price_cents);
         $this->assertSame('EUR', $subscription->contracted_currency);
     }
 }

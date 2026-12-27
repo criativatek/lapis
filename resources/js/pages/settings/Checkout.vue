@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
-import { AI_UNAVAILABLE_NOTE } from '@/components/landing/commercial';
+import type { Offer } from '@/components/landing/offer';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -34,8 +34,10 @@ type Billing = {
 const props = defineProps<{
     plan: { key: string; name: string };
     price: string;
+    priceCents: number;
+    priceKind: 'founder' | 'founder_renewal' | 'standard';
     standardPrice: string;
-    isFounderPrice: boolean;
+    offer: Offer;
     founderSeatsRemaining: number;
     billing: Billing | null;
     pendingReference: string | null;
@@ -66,7 +68,17 @@ const form = useForm({
     // referência que sai já vem com a quantia certa, e se não beneficiar face
     // à oferta em vigor o servidor não o consome.
     voucher_code: '',
+    // O preço que este ecrã mostra. O servidor nunca emite um pedido acima
+    // dele sem o voltar a mostrar.
+    quoted_price_cents: props.priceCents,
 });
+
+// Depois de uma recusa por a oferta ter mudado, a página chega com o preço
+// novo: é esse que o clique seguinte aceita.
+watch(
+    () => props.priceCents,
+    (cents) => (form.quoted_price_cents = cents),
+);
 
 // Erro que vem do domínio (App\Support\Commercial\CheckoutUnavailable) e não de
 // um campo — lido pelo índice, como o Plan.vue faz com `trial`.
@@ -126,24 +138,42 @@ function submit(): void {
                 <h2 class="text-sm font-medium">{{ plan.name }}</h2>
                 <p class="text-2xl font-semibold tracking-tight">
                     {{ price }}
-                    <span class="text-sm font-normal text-muted-foreground"
-                        >/ ano</span
-                    >
+                    <span class="text-sm font-normal text-muted-foreground">{{
+                        priceKind === 'founder'
+                            ? 'nos primeiros 12 meses'
+                            : 'por 12 meses'
+                    }}</span>
                 </p>
             </div>
 
-            <p v-if="isFounderPrice" class="mt-2 text-sm text-muted-foreground">
+            <p
+                v-if="priceKind === 'founder'"
+                class="mt-2 text-sm text-muted-foreground"
+            >
                 Condição Membro Fundador aplicada — em vez de
                 <span class="line-through">{{ standardPrice }}</span
-                >. Restam {{ founderSeatsRemaining }} lugares.
+                >. Nas renovações anuais consecutivas,
+                {{ offer.founder.renewalDiscountPercent }} % de desconto sobre o
+                preço regular em vigor. Restam {{ founderSeatsRemaining }}
+                lugares.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder_renewal'"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Renovação Membro Fundador:
+                {{ offer.founder.renewalDiscountPercent }} % de desconto sobre
+                <span class="line-through">{{ standardPrice }}</span
+                >.
             </p>
 
             <p class="mt-2 text-xs text-muted-foreground">
-                Subscrição anual. O plano é ativado depois de confirmarmos a
-                entrada do pagamento; até lá a sua conta mantém o plano atual.
+                Preço final, sem renovação automática. O plano é ativado depois
+                de confirmarmos a entrada do pagamento; até lá a sua conta
+                mantém o plano atual.
             </p>
             <p class="mt-2 text-xs font-medium" data-test="ai-unavailable">
-                {{ AI_UNAVAILABLE_NOTE }}
+                {{ offer.aiNotice }}
             </p>
         </div>
 
@@ -281,6 +311,7 @@ function submit(): void {
             </label>
 
             <InputError :message="checkoutError" />
+            <InputError :message="form.errors.quoted_price_cents" />
 
             <Button
                 type="submit"
