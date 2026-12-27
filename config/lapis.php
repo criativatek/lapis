@@ -757,9 +757,15 @@ return [
         'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
 
         // Modalidade «dados reais» das condições (App\Support\HigherEducation\Conditions). DESLIGADA por omissão:
-        // ligar é a autorização do responsável. Mesmo ligada, só se aplica com os textos legais do ensino superior
-        // em vigor e a acessos que NÃO venham da ativação autónoma (essa continua com dados fictícios).
+        // ligar é a autorização do responsável, para todas as contas (`real_data_enabled`) ou só para as
+        // organizações listadas (ids separados por vírgulas — a Fase 1). Em ambos os casos só se aplica com os
+        // textos legais do ensino superior em vigor, a acessos que NÃO venham da ativação autónoma (essa continua
+        // com dados fictícios) e a quem tenha a autenticação em dois passos ativa.
         'real_data_enabled' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED', false),
+        'real_data_organizations' => array_values(array_filter(array_map(
+            'intval',
+            explode(',', (string) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS', '')),
+        ))),
 
         // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
         // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou

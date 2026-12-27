@@ -783,11 +783,16 @@ inserir os textos aprovados (F1–F4, CT), inserir também as substituições de
 condicionadas a `LegalDocuments::describesHigherEducation()` e auditar aqui cada frase.
 
 **Condições no ecrã.** `config/higher_education_conditions.php` tem duas modalidades, `synthetic` e `real_data`
-(esta por aprovar). Cada aceitação fica em `higher_education_condition_acceptances` (só acrescenta) e no registo de
-atividade. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã; consulta e
-exportação continuam. «Dados reais» exige, ao mesmo tempo, `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED=true`, os
-textos do superior em vigor e um acesso que não venha da ativação autónoma. O restauro de uma cópia de segurança
-não passa por este portão (é recuperação de trabalho próprio).
+(esta por aprovar), com UMA só caixa de aceitação; os deveres de quem usa explicam-se nos documentos, sem segunda
+declaração. Cada aceitação (versão e data) fica em `higher_education_condition_acceptances` (só acrescenta) e no
+registo de atividade. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
+consulta e exportação continuam, e a faixa limita aos dados fictícios.
+
+«Dados reais» exige, ao mesmo tempo: autorização da conta (`LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS`, ids
+separados por vírgulas, ou a chave global `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED`), os textos do superior em
+vigor, um acesso que não venha da ativação autónoma e autenticação em dois passos ativa. Quem já aceitou dados
+reais e desativa a 2FA fica sem escrita até a reativar. A IA continua excluída do superior. O restauro de uma
+cópia de segurança não passa por este portão (é recuperação de trabalho próprio).
 
 ## Pontos que continuam a exigir validação jurídica
 

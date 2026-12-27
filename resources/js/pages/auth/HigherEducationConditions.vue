@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
@@ -20,21 +19,14 @@ const props = defineProps<{
         version: string;
         items: { title: string; body: string }[];
         acceptance: string;
-        declaration: string | null;
     };
+    twoFactorRequired: boolean;
 }>();
 
 const form = useForm({
     version: props.conditions.version,
     accept: false,
-    declare: false,
 });
-
-const incomplete = computed(
-    () =>
-        !form.accept ||
-        (props.conditions.declaration !== null && !form.declare),
-);
 
 function submit(): void {
     form.post('/superior/condicoes');
@@ -45,6 +37,21 @@ function submit(): void {
     <Head title="Condições do ensino superior" />
 
     <form class="space-y-4" @submit.prevent="submit">
+        <p
+            v-if="twoFactorRequired"
+            role="note"
+            class="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
+            data-test="two-factor-required"
+        >
+            Para registar dados de estudantes reais é preciso ter a autenticação
+            em dois passos ativa. Ative-a em
+            <Link href="/settings/security" class="font-medium underline"
+                >Configurações › Segurança</Link
+            >
+            e volte a esta área. Sem ela, valem as condições para dados
+            fictícios.
+        </p>
+
         <ul
             class="list-disc space-y-2 pl-5 text-sm"
             data-test="experimental-conditions"
@@ -77,23 +84,10 @@ function submit(): void {
         </label>
         <InputError :message="form.errors.accept" />
 
-        <template v-if="conditions.declaration">
-            <label class="flex min-h-11 items-start gap-3 text-sm">
-                <input
-                    v-model="form.declare"
-                    type="checkbox"
-                    class="mt-1 size-4 shrink-0 accent-primary"
-                    data-test="declare-legitimacy"
-                />
-                <span>{{ conditions.declaration }}</span>
-            </label>
-            <InputError :message="form.errors.declare" />
-        </template>
-
         <Button
             type="submit"
             class="min-h-11 w-full"
-            :disabled="incomplete || form.processing"
+            :disabled="!form.accept || form.processing"
             data-test="accept-higher-conditions"
             >Aceitar e continuar</Button
         >

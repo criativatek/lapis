@@ -19,7 +19,6 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('mode', 16);
             $table->string('version', 100);
-            $table->boolean('declared_legitimacy')->default(false);
             $table->timestamp('accepted_at')->useCurrent();
 
             $table->index(['organization_id', 'user_id', 'version'], 'he_condition_acceptances_lookup');

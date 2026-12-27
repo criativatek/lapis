@@ -30,8 +30,12 @@ class HigherEducationConditionsController extends Controller
             return to_route('higher-education.index');
         }
 
+        $user = $this->actor($request);
+
         return Inertia::render('auth/HigherEducationConditions', [
-            'conditions' => Conditions::text(Conditions::mode($organization), ExperimentNotice::untilDate($organization)),
+            'conditions' => Conditions::text(Conditions::mode($organization, $user), ExperimentNotice::untilDate($organization)),
+            // Autorizada para dados reais mas sem autenticação em dois passos: o ecrã diz como a ativar.
+            'twoFactorRequired' => Conditions::needsTwoFactor($organization, $user),
         ]);
     }
 
@@ -40,15 +44,14 @@ class HigherEducationConditionsController extends Controller
         abort_if($request->session()->has('impersonator_id'), 403);
 
         $organization = $this->currentOrganization->get();
-        $mode = Conditions::mode($organization);
+        $user = $this->actor($request);
+        $mode = Conditions::mode($organization, $user);
 
         $request->validate([
             'version' => ['required', 'string'],
             'accept' => ['accepted'],
-            ...($mode === Conditions::REAL_DATA ? ['declare' => ['accepted']] : []),
         ], [
             'accept.accepted' => __('Para continuar, é preciso aceitar as condições.'),
-            'declare.accepted' => __('Para registar dados de estudantes, é preciso fazer esta declaração.'),
         ]);
 
         // Aceita-se o que se leu: se as condições mudaram entretanto, mostram-se as novas.
@@ -56,7 +59,7 @@ class HigherEducationConditionsController extends Controller
             throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
         }
 
-        $accept->handle($organization, $this->actor($request), $mode);
+        $accept->handle($organization, $user, $mode);
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Condições aceites.')]);
 
         return to_route('higher-education.index');

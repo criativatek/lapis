@@ -19,7 +19,8 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
             não é possível alterar.
         </p>
         <p v-if="experiment.syntheticDataOnly">
-            <strong>Experimental</strong> · use apenas dados fictícios.
+            <strong>Experimental</strong> · por agora, use apenas dados
+            fictícios.
         </p>
         <p v-else-if="!experiment.ended && !experiment.endsOn">
             <strong>Experimental</strong
@@ -37,6 +38,14 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
                 class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
                 >Ler e aceitar</Link
             >
+        </p>
+        <p v-if="experiment.twoFactorRequired" data-test="two-factor-required">
+            Para registar dados reais,
+            <Link
+                href="/settings/security"
+                class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
+                >ative a autenticação em dois passos</Link
+            >.
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">
             A fase experimental termina a {{ experiment.endsOn }}. Os dados

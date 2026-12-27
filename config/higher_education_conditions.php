@@ -9,8 +9,9 @@
 | das aceitações e a auditoria guardam a `version` que cada pessoa aceitou. Mudar o texto obriga a
 | mudar a `version` — e volta a pedir a aceitação a todos. `:until` é o fim previsto.
 |
-| Duas modalidades: `synthetic` (só dados fictícios, a atual) e `real_data` (com declaração de
-| legitimidade), inacessível enquanto `lapis.higher_education.real_data_enabled` estiver desligada.
+| Duas modalidades: `synthetic` (só dados fictícios, a atual) e `real_data`, inacessível enquanto a
+| conta não estiver autorizada (`lapis.higher_education.real_data_*`) e sem autenticação em dois
+| passos. Há UMA só caixa de aceitação: os deveres de quem usa explicam-se nos documentos.
 | A de dados reais é a PROPOSTA de textos-legais (TEXTOS-F1-F4.md §8.1), por aprovar.
 |
 | Origem: textos-legais-F1-F4-20261226/AVISO-FASE-EXPERIMENTAL.
@@ -19,7 +20,7 @@
 
 return [
     'synthetic' => [
-        'version' => 'experimental-2026-12-26-a-aprovar',
+        'version' => 'experimental-2026-12-27-a-aprovar',
 
         'items' => [
             ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados antes de os usar; a pauta oficial é a da sua instituição.'],
@@ -30,7 +31,7 @@ return [
             ['title' => 'Se as condições mudarem ou a experimentação terminar', 'body' => ', os seus dados não são apagados automaticamente por esse motivo, e pode sempre exportá-los em Configurações › Perfil, «Exportar os meus dados».'],
         ],
 
-        'acceptance' => 'Li e aceito. Vou usar apenas dados fictícios até ser informado de que os textos aplicáveis estão em vigor.',
+        'acceptance' => 'Li e aceito os Termos e Condições e o Acordo de Tratamento de Dados e tomei conhecimento da Política de Privacidade.',
     ],
 
     'real_data' => [
@@ -46,7 +47,6 @@ return [
             ['title' => 'O seu trabalho fica preservado.', 'body' => 'No fim da fase experimental nada é apagado por esse motivo, e pode sempre exportar tudo em Configurações › Perfil, «Exportar os meus dados», com uma folha por unidade curricular.'],
         ],
 
-        'acceptance' => 'Li e aceito as condições da fase experimental do ensino superior.',
-        'declaration' => 'Declaro que introduzo dados de estudantes enquanto responsável pelo tratamento ou devidamente autorizado pelo responsável competente, e que as regras da minha instituição o permitem.',
+        'acceptance' => 'Li e aceito os Termos e Condições e o Acordo de Tratamento de Dados e tomei conhecimento da Política de Privacidade.',
     ],
 ];

@@ -18,23 +18,26 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 describe('HigherEducationConditions', () => {
-    it('com dados reais só avança com a aceitação e a declaração', async () => {
+    it('só avança com a única caixa, e explica a autenticação em dois passos', async () => {
         const wrapper = mount(HigherEducationConditions, {
             props: {
                 conditions: {
-                    mode: 'real_data',
+                    mode: 'synthetic',
                     version: 'versao-ensaio',
                     items: [{ title: 'É experimental.', body: 'Ensaio.' }],
                     acceptance: 'Li e aceito.',
-                    declaration: 'Declaro.',
                 },
+                twoFactorRequired: true,
             },
         });
         const button = wrapper.find('[data-test="accept-higher-conditions"]');
 
-        await wrapper.find('[data-test="accept-conditions"]').setValue(true);
+        expect(wrapper.find('[data-test="two-factor-required"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
         expect(button.attributes('disabled')).toBeDefined();
-        await wrapper.find('[data-test="declare-legitimacy"]').setValue(true);
+        await wrapper.find('[data-test="accept-conditions"]').setValue(true);
         expect(button.attributes('disabled')).toBeUndefined();
 
         await wrapper.find('form').trigger('submit');

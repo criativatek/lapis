@@ -5,6 +5,7 @@ namespace Tests\Feature\HigherEducation;
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Models\AcademicYear;
 use App\Models\AuditEvent;
+use App\Models\CapabilityGrant;
 use App\Models\HigherEducationConditionAcceptance;
 use App\Models\Module;
 use App\Models\Organization;
@@ -12,6 +13,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationType;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Activation;
 use App\Support\Legal\HigherEducationLegalTexts;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -79,6 +81,11 @@ class HigherEducationConditionsTest extends TestCase
         config(['lapis.legal.higher_education_effective_from' => now()->subDay()->toDateString(), 'lapis.higher_education.real_data_enabled' => true]);
     }
 
+    private function enableTwoFactor(User $user): void
+    {
+        $user->forceFill(['two_factor_secret' => encrypt('segredo-ficticio'), 'two_factor_confirmed_at' => now()])->save();
+    }
+
     public function test_an_administrative_grant_reads_but_does_not_write_until_the_conditions_are_accepted(): void
     {
         $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -92,7 +99,8 @@ class HigherEducationConditionsTest extends TestCase
         $this->get('/superior/condicoes')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
             ->component('auth/HigherEducationConditions')
             ->where('conditions.mode', 'synthetic')
-            ->where('conditions.declaration', null));
+            ->where('conditions.acceptance', 'Li e aceito os Termos e Condições e o Acordo de Tratamento de Dados e tomei conhecimento da Política de Privacidade.')
+            ->where('twoFactorRequired', false));
         $this->accept(['accept' => false])->assertSessionHasErrors('accept');
         $this->accept(['version' => 'outra'])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->acceptances());
@@ -101,7 +109,6 @@ class HigherEducationConditionsTest extends TestCase
 
         $row = DB::table('higher_education_condition_acceptances')->sole();
         $this->assertSame([$this->organization->id, $this->teacher->id, 'synthetic', config('higher_education_conditions.synthetic.version')], [(int) $row->organization_id, (int) $row->user_id, $row->mode, $row->version]);
-        $this->assertFalse((bool) $row->declared_legitimacy);
         $this->assertNotNull($row->accepted_at);
         $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'higher_education.conditions_accepted')->sole();
         $this->assertSame($this->teacher->id, $event->causer_id);
@@ -179,6 +186,7 @@ class HigherEducationConditionsTest extends TestCase
 
     public function test_real_data_stays_out_of_reach_without_the_key_or_the_texts(): void
     {
+        $this->enableTwoFactor($this->teacher);
         $this->enableRealData();
         config(['lapis.higher_education.real_data_enabled' => false]);
         $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
@@ -190,29 +198,62 @@ class HigherEducationConditionsTest extends TestCase
         config(['lapis.legal.higher_education_effective_from' => now()->subDay()->toDateString()]);
         $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
 
-        $this->accept(['version' => config('higher_education_conditions.real_data.version'), 'declare' => true])->assertSessionHasErrors('accept');
+        $this->accept(['version' => config('higher_education_conditions.real_data.version')])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->acceptances());
     }
 
-    public function test_real_data_needs_its_own_acceptance_with_the_declaration(): void
+    public function test_real_data_needs_two_factor_authentication_and_its_own_acceptance(): void
     {
         $this->accept();
         $this->enableRealData();
         $version = config('higher_education_conditions.real_data.version');
 
-        $this->post('/superior/anos', self::YEAR)->assertRedirect(route('higher-education.conditions'));
-        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('conditions.mode', 'real_data')
-            ->where('conditions.declaration', config('higher_education_conditions.real_data.declaration')));
-        $this->accept(['version' => $version])->assertSessionHasErrors('declare');
-        $this->accept(['version' => $version, 'declare' => true])->assertSessionHasNoErrors();
+        // Autorizada mas sem 2FA: continuam os fictícios, e o ecrã e a faixa dizem como ativar.
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('higherExperiment.twoFactorRequired', true)
+            ->where('higherExperiment.syntheticDataOnly', true)
+            ->where('higherExperiment.conditionsPending', false));
+        $this->accept(['version' => $version])->assertSessionHasErrors('accept');
 
-        $row = DB::table('higher_education_condition_acceptances')->where('mode', 'real_data')->sole();
-        $this->assertTrue((bool) $row->declared_legitimacy);
+        $this->enableTwoFactor($this->teacher);
+        $this->post('/superior/anos', self::YEAR)->assertRedirect(route('higher-education.conditions'));
+        // Até aceitar as condições dos dados reais, a faixa continua a limitar aos fictícios.
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('higherExperiment.syntheticDataOnly', true)
+            ->where('higherExperiment.conditionsPending', true)
+            ->where('higherExperiment.twoFactorRequired', false));
+        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'real_data'));
+        $this->accept(['version' => $version])->assertSessionHasNoErrors();
+
+        $this->assertSame(1, DB::table('higher_education_condition_acceptances')->where('mode', 'real_data')->where('version', $version)->count());
         $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
         $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('higherExperiment.syntheticDataOnly', false)
             ->where('higherExperiment.experimentalUntil', now()->addDays(90)->setTimezone('Europe/Lisbon')->format('d/m/Y')));
+
+        // Sem 2FA depois de dados reais: não passa para os fictícios, a escrita para.
+        $this->teacher->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
+        $year = AcademicYear::query()->withoutGlobalScopes()->sole();
+        $this->put("/superior/anos/{$year->ulid}", [...self::YEAR, 'label' => 'Outro'])->assertRedirect(route('higher-education.conditions'));
+        $this->assertSame('2026/2027 Fictício', $year->refresh()->label);
+    }
+
+    public function test_real_data_can_be_authorised_for_one_organization_only(): void
+    {
+        [$other, $otherOrganization] = $this->personalAccount('Outra Docente Fictícia');
+        $this->grant($other, $otherOrganization);
+        $this->enableTwoFactor($this->teacher);
+        $this->enableTwoFactor($other);
+        $this->enableRealData();
+        config(['lapis.higher_education.real_data_enabled' => false, 'lapis.higher_education.real_data_organizations' => [$this->organization->id]]);
+
+        $this->actAs($this->teacher, $this->organization)->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'real_data'));
+        $this->actAs($other, $otherOrganization)->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
+
+        // Nem listada a ativação autónoma passa a dados reais.
+        CapabilityGrant::query()->withoutGlobalScope('organization')->toBase()->where('organization_id', $this->organization->id)->update(['reason' => Activation::GRANT_REASON]);
+        app(Entitlements::class)->flush();
+        $this->actAs($this->teacher, $this->organization)->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'synthetic'));
     }
 
     public function test_the_end_of_an_administrative_grant_is_announced_in_its_last_days(): void

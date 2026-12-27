@@ -40,6 +40,17 @@ function submit(): void {
             </li>
         </ul>
 
+        <p class="text-sm">
+            <a href="/termos" target="_blank" class="underline">Termos</a> ·
+            <a href="/privacidade" target="_blank" class="underline"
+                >Política de Privacidade</a
+            >
+            ·
+            <a href="/tratamento-de-dados" target="_blank" class="underline"
+                >Acordo de Tratamento de Dados</a
+            >
+        </p>
+
         <label class="flex min-h-11 items-start gap-3 text-sm">
             <input
                 v-model="form.accept"

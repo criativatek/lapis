@@ -16,10 +16,9 @@ use LogicException;
  * @property int|null $user_id
  * @property string $mode
  * @property string $version
- * @property bool $declared_legitimacy
  * @property Carbon $accepted_at
  */
-#[Fillable(['user_id', 'mode', 'version', 'declared_legitimacy', 'accepted_at'])]
+#[Fillable(['user_id', 'mode', 'version', 'accepted_at'])]
 class HigherEducationConditionAcceptance extends Model
 {
     use BelongsToOrganization;
@@ -35,6 +34,6 @@ class HigherEducationConditionAcceptance extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['declared_legitimacy' => 'boolean', 'accepted_at' => 'datetime'];
+        return ['accepted_at' => 'datetime'];
     }
 }
