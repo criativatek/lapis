@@ -2,11 +2,13 @@
 
 namespace App\Support\Commercial;
 
+use App\Models\AuditEvent;
 use App\Models\CommercialCondition;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -17,12 +19,16 @@ use Illuminate\Support\Collection;
  * QUATRO COISAS DIFERENTES, que não se podem confundir:
  *
  *  - **Identificação** (`isMember`): aderiu como fundador. Não se perde.
- *  - **Direito ao desconto** (`hasRenewalDiscount`): 20 % sobre o preço regular
- *    em vigor, enquanto as renovações forem consecutivas.
+ *  - **Direito ao desconto** (`hasRenewalDiscount`): enquanto as renovações
+ *    forem consecutivas.
  *  - **Validade** (`coveredUntil`): até quando vai o período já pago. A renovação
- *    é consecutiva se for pedida até esse dia, inclusive.
- *  - **Interrupção**: um período que começa depois de o anterior ter acabado, ou
- *    um período que acabou sem renovação. A reativação paga o preço regular.
+ *    é consecutiva se for pedida (ou paga) até esse dia, inclusive.
+ *  - **Interrupção**: um período que começa depois de o anterior ter acabado, um
+ *    período que acabou sem renovação, ou um reembolso. A reativação paga o
+ *    preço regular.
+ *
+ * O PRIMEIRO PERÍODO PROVA-SE COM UM PAGAMENTO. Um lugar confirmado sem
+ * dinheiro, ou reembolsado, não é um primeiro ano pago.
  *
  * Só LÊ. Não atribui lugares nem altera pagamentos.
  */
@@ -33,73 +39,93 @@ class FounderStanding
     /** A marca que um pedido de renovação leva, e que o pagamento confirmado herda. */
     public const RENEWAL_FLAG = 'founder_renewal';
 
+    /** Quando foi feito o pedido que o pagamento confirmou: a data que conta para o regime. */
+    public const JOINED_AT_FLAG = 'founder_joined_at';
+
     /**
-     * Aderiu quando a página anunciava «29,90 € / ano» sem limite? Conta a data
-     * do lugar ou de um pagamento Fundador já feito; sem nenhum, a de agora.
+     * O instante que separa os dois regimes, ou null sem valor configurado.
+     * Uma data sem hora vale o dia inteiro.
+     */
+    public static function legacyUntil(): ?CarbonImmutable
+    {
+        $configured = trim((string) config('billing.founder.legacy_until'));
+
+        if (preg_match('/^\d{4}-\d{2}-\d{2}([ T]\d{2}:\d{2}(:\d{2})?)?$/', $configured) !== 1) {
+            return null;
+        }
+
+        $instant = CarbonImmutable::parse($configured, 'Europe/Lisbon');
+
+        return strlen($configured) === 10 ? $instant->addDay()->startOfDay() : $instant;
+    }
+
+    /**
+     * Mantém o valor anunciado antes da alteração comercial? Conta a data em que
+     * o lugar foi reservado, em que um pagamento Fundador foi feito ou em que o
+     * operador marcou a conta. Sem instante configurado, quem já tem alguma
+     * destas provas fica no regime mais favorável.
      */
     public function keepsFounderPrice(Organization $organization): bool
     {
-        $first = $this->paidPayments($organization)->first(
-            fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
-        );
+        $joinedAt = $this->joinedAt($organization);
+        $until = self::legacyUntil();
 
-        $joinedAt = collect([$this->seats->seatOf($organization)?->claimed_at, $first?->paid_at, $first?->created_at])
-            ->filter()
-            ->min() ?? Carbon::now();
+        if ($until === null) {
+            return $joinedAt !== null;
+        }
 
-        return $joinedAt->lessThanOrEqualTo(Carbon::parse((string) config('billing.founder.legacy_until'), 'Europe/Lisbon')->endOfDay());
+        return ($joinedAt ?? CarbonImmutable::now())->lessThan($until);
     }
 
     public function for(Organization $organization, ?CarbonInterface $at = null): FounderStandingResult
     {
         $at ??= Carbon::now();
-        $seat = $this->seats->seatOf($organization);
-        $payments = $this->paidPayments($organization);
-
-        $first = $payments->first(
-            fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
+        $payments = $this->payments($organization);
+        $paid = $payments->where('status', PaymentStatus::Paid)->values();
+        $refunded = $payments->contains(
+            fn (SubscriptionPayment $payment): bool => $payment->status === PaymentStatus::Refunded
+                && $payment->commercial_condition === CommercialCondition::Founder,
         );
+        $seat = $this->seats->seatOf($organization);
 
-        $hasEvidence = $first !== null || ($seat !== null && $seat->isConfirmed());
+        $first = $paid->first(
+            fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
+        ) ?? ($seat?->isConfirmed() === true ? $paid->first() : null);
 
-        if (! $hasEvidence) {
-            // Contas anteriores aos lugares, marcadas à mão pelo operador: têm a
-            // identificação, mas sem prova de um primeiro período pago não há
-            // renovação a calcular.
-            return new FounderStandingResult(
-                isMember: $this->markedByOperator($organization),
-                hasPaidFirstPeriod: false,
-                coveredUntil: null,
-                hasRenewalDiscount: false,
-            );
+        if ($first === null) {
+            return $this->withoutPayment($organization, $seat?->isConfirmed() === true, $refunded, $at);
         }
 
         $coveredUntil = $first->period_ends_at
-            ?? $seat?->confirmed_at?->copy()->addYear()
-            ?? $first?->paid_at?->copy()->addYear();
+            ?? ($first->period_starts_at ?? $first->paid_at ?? $first->created_at)?->copy()->addYear();
 
-        $interrupted = false;
+        $interrupted = $refunded;
 
-        foreach ($payments as $payment) {
-            if ($first !== null && $payment->getKey() === $first->getKey()) {
+        foreach ($paid as $payment) {
+            if ($payment->getKey() === $first->getKey() || $coveredUntil === null) {
                 continue;
             }
 
-            if ($payment->period_starts_at === null || $payment->period_ends_at === null) {
+            // Sem datas de período (registo manual), o período infere-se: uma
+            // renovação paga a tempo continua o anterior, e nunca se perde o
+            // benefício só por faltarem datas.
+            $paidAt = $payment->paid_at ?? $payment->created_at;
+            $onTime = ($payment->metadata[self::RENEWAL_FLAG] ?? false) === true
+                || ($paidAt !== null && $paidAt->lessThanOrEqualTo($coveredUntil->copy()->endOfDay()));
+            $starts = $payment->period_starts_at
+                ?? ($onTime || $paidAt === null ? $coveredUntil : $paidAt);
+            $ends = $payment->period_ends_at ?? $starts->copy()->addYear();
+
+            if ($ends->lessThanOrEqualTo($coveredUntil)) {
                 continue;
             }
 
-            if ($coveredUntil === null || $payment->period_ends_at->lessThanOrEqualTo($coveredUntil)) {
-                continue;
-            }
-
-            $renewal = ($payment->metadata[self::RENEWAL_FLAG] ?? false) === true;
-
-            if (! $renewal && $payment->period_starts_at->greaterThan($coveredUntil->copy()->endOfDay())) {
+            if (($payment->metadata[self::RENEWAL_FLAG] ?? false) !== true
+                && $starts->greaterThan($coveredUntil->copy()->endOfDay())) {
                 $interrupted = true;
             }
 
-            $coveredUntil = $payment->period_ends_at;
+            $coveredUntil = $ends;
         }
 
         return new FounderStandingResult(
@@ -112,24 +138,92 @@ class FounderStanding
         );
     }
 
+    /**
+     * Sem um período pago. Três casos: reembolsado (perdeu o benefício); marcado
+     * pelo operador antes do instante de corte (tem a condição anterior, sem
+     * gastar um lugar novo); ou só identificado.
+     */
+    protected function withoutPayment(Organization $organization, bool $seatConfirmed, bool $refunded, CarbonInterface $at): FounderStandingResult
+    {
+        if ($refunded) {
+            return new FounderStandingResult(true, false, null, false, forfeited: true);
+        }
+
+        $marked = $this->operatorMark($organization);
+        $until = self::legacyUntil();
+
+        if ($marked !== null && $this->seats->seatOf($organization) === null
+            && ($until === null || $marked['at']->lessThan($until))) {
+            $termEndsAt = $marked['termEndsAt'];
+
+            return new FounderStandingResult(
+                isMember: true,
+                hasPaidFirstPeriod: true,
+                coveredUntil: $termEndsAt,
+                hasRenewalDiscount: $termEndsAt === null || $at->lessThanOrEqualTo($termEndsAt->copy()->endOfDay()),
+            );
+        }
+
+        return new FounderStandingResult($marked !== null || $seatConfirmed, false, null, false);
+    }
+
+    protected function joinedAt(Organization $organization): ?CarbonInterface
+    {
+        $dates = [$this->seats->seatOf($organization)?->claimed_at, $this->operatorMark($organization)['at'] ?? null];
+
+        foreach ($this->payments($organization) as $payment) {
+            if ($payment->status !== PaymentStatus::Paid || $payment->commercial_condition !== CommercialCondition::Founder) {
+                continue;
+            }
+
+            $requestedAt = $payment->metadata[self::JOINED_AT_FLAG] ?? null;
+            array_push($dates, $payment->paid_at, $payment->created_at, is_string($requestedAt) ? Carbon::parse($requestedAt) : null);
+        }
+
+        return collect($dates)->filter()->min();
+    }
+
     /** @return Collection<int, SubscriptionPayment> */
-    protected function paidPayments(Organization $organization): Collection
+    protected function payments(Organization $organization): Collection
     {
         return SubscriptionPayment::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
-            ->where('status', PaymentStatus::Paid)
-            ->orderBy('period_starts_at')
+            ->orderBy('paid_at')
             ->orderBy('id')
             ->get();
     }
 
-    protected function markedByOperator(Organization $organization): bool
+    /**
+     * A marca de Fundador posta por uma pessoa (ou herdada numa subscrição): quando
+     * foi posta, e até quando vai o termo comercial, se houver.
+     *
+     * @return array{at: CarbonInterface, termEndsAt: ?CarbonInterface}|null
+     */
+    protected function operatorMark(Organization $organization): ?array
     {
-        return OrganizationSubscription::query()
+        $subscription = OrganizationSubscription::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
             ->where('commercial_condition', CommercialCondition::Founder)
-            ->exists();
+            ->orderBy('id')
+            ->first();
+
+        if ($subscription === null) {
+            return null;
+        }
+
+        $recorded = AuditEvent::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('event', 'commercial.condition_set')
+            ->where('properties->condition', CommercialCondition::Founder->value)
+            ->orderBy('id')
+            ->first();
+
+        return [
+            'at' => $recorded->created_at ?? $subscription->created_at ?? $subscription->starts_at,
+            'termEndsAt' => $subscription->commercial_term_ends_at,
+        ];
     }
 }

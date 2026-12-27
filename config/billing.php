@@ -54,13 +54,16 @@ return [
         'renewal_notice_days' => 30,
 
         /*
-        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). Quem adquiriu o lugar antes
-        | da alteração comercial renova a 29,90 €. Este é o dia da publicação da
-        | alteração, inclusive (hora de Lisboa), e é UMA SÓ data: serve o preço,
-        | o texto dos Termos e a data dessa versão dos Termos. Se a publicação
-        | for noutro dia, definir BILLING_FOUNDER_LEGACY_UNTIL (AAAA-MM-DD).
+        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). Quem reservou o lugar ANTES
+        | deste instante (data e hora de Lisboa) renova a 29,90 €. O guião de
+        | publicação define BILLING_FOUNDER_LEGACY_UNTIL com o instante do
+        | deploy; o mesmo valor data a versão dos Termos que o descreve.
+        |
+        | SEM VALOR EM PRODUÇÃO, quem já tem lugar fica no regime antigo (o mais
+        | favorável), e os Termos não descrevem os dois regimes. O valor por
+        | omissão fora de produção é só para desenvolvimento e testes.
         */
-        'legacy_until' => env('BILLING_FOUNDER_LEGACY_UNTIL', '2026-12-28'),
+        'legacy_until' => env('BILLING_FOUNDER_LEGACY_UNTIL', env('APP_ENV', 'production') === 'production' ? null : '2026-12-28 00:00:00'),
         'legacy_renewal_price_cents' => 2990,
     ],
 

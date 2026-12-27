@@ -50,6 +50,12 @@ class CommercialOffer
             : self::renewalCents();
     }
 
+    /** O dia do instante que separa os dois regimes, por extenso; null sem valor configurado. */
+    public static function legacyUntilLabel(): ?string
+    {
+        return FounderStanding::legacyUntil()?->settings(['locale' => 'pt_PT'])->isoFormat('D [de] MMMM [de] YYYY');
+    }
+
     public static function money(int $cents): string
     {
         return number_format($cents / 100, 2, ',', ' ').' €';
@@ -107,6 +113,10 @@ class CommercialOffer
         $regular = self::regularCents();
         $standing = $this->standing->for($organization);
         $keeps = $this->standing->keepsFounderPrice($organization);
+
+        if ($standing->forfeited) {
+            return new Quote($regular, Quote::STANDARD, $regular);
+        }
 
         if ($standing->hasPaidFirstPeriod) {
             return $standing->hasRenewalDiscount

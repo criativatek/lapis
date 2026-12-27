@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Database;
 
+use App\Support\Commercial\FounderSeats;
 use Illuminate\Database\Connection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
@@ -9,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\Test;
+use ReflectionMethod;
 use Tests\Concerns\AssertsMysqlRejection;
 use Tests\Concerns\KeepsScratchSchemaCurrent;
 use Tests\TestCase;
@@ -151,6 +153,43 @@ class FounderSeatsMysqlGuaranteesTest extends TestCase
         $b->beginTransaction();
         $this->assertNotNull($b->table('plans')->where('key', 'pro')->lockForUpdate()->first());
         $b->rollBack();
+    }
+
+    /**
+     * A âncora faz fila, mas quem esperou tem de VER o que o outro gravou: em
+     * REPEATABLE READ uma leitura simples devolve o retrato anterior.
+     */
+    #[Test]
+    public function the_next_seat_number_sees_seats_committed_after_the_transaction_began(): void
+    {
+        $previous = DB::getDefaultConnection();
+        DB::setDefaultConnection('founder_scratch');
+
+        try {
+            $connection = $this->scratch();
+            $connection->beginTransaction();
+
+            try {
+                // Fixa o retrato desta transação.
+                $this->assertSame(0, (int) $connection->table('founder_seats')->count());
+
+                $this->scratchB()->table('founder_seats')->insert([
+                    'seat_number' => 1,
+                    'organization_id' => $this->organizationId(1),
+                    'price_cents' => 2990,
+                    'currency' => 'EUR',
+                    'claimed_at' => '2026-06-01 10:00:00',
+                ]);
+
+                $next = new ReflectionMethod(FounderSeats::class, 'nextSeatNumber');
+
+                $this->assertSame(2, $next->invoke(app(FounderSeats::class)));
+            } finally {
+                $connection->rollBack();
+            }
+        } finally {
+            DB::setDefaultConnection($previous);
+        }
     }
 
     // ------------------------------------------------------------ fixtures

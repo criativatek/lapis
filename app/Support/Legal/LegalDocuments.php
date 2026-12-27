@@ -93,20 +93,21 @@ class LegalDocuments
      */
     private static function founderRenewalParagraphs(): array
     {
-        if (PrivacyVersion::founderRenewalAt() === null) {
+        $until = PrivacyVersion::founderRenewalAt();
+
+        if ($until === null) {
             return [];
         }
 
-        $until = CarbonImmutable::parse((string) config('billing.founder.legacy_until'), 'Europe/Lisbon');
-        $date = fn (CarbonImmutable $day): string => $day->settings(['locale' => 'pt_PT'])->isoFormat('D [de] MMMM [de] YYYY');
+        $instant = $until->format('H:i').' de '.CommercialOffer::legacyUntilLabel().' (hora de Lisboa)';
         $legacyPrice = CommercialOffer::money((int) config('billing.founder.legacy_renewal_price_cents'));
         $firstPrice = CommercialOffer::money((int) config('billing.founder.price_cents'));
         $discount = (int) config('billing.founder.renewal_discount_percent');
 
         return [
-            'Membro Fundador é uma condição de adesão ao plano Pro, e não um plano diferente. O benefício na renovação depende da data em que o lugar de Membro Fundador foi adquirido.',
-            'Lugares adquiridos até '.$date($until).', inclusive: a renovação anual mantém o valor de '.$legacyPrice.', desde que as renovações sejam consecutivas.',
-            'Lugares adquiridos a partir de '.$date($until->addDay()).': '.$firstPrice.' nos primeiros 12 meses; em cada renovação anual consecutiva, '.$discount.' % de desconto sobre o preço regular em vigor no momento do pedido de renovação.',
+            'Membro Fundador é uma condição de adesão ao plano Pro, e não um plano diferente. O benefício na renovação depende do momento em que o lugar de Membro Fundador foi adquirido, isto é, reservado no pedido de subscrição.',
+            'Lugares adquiridos antes das '.$instant.': a renovação anual mantém o valor de '.$legacyPrice.', desde que as renovações sejam consecutivas.',
+            'Lugares adquiridos a partir desse momento: '.$firstPrice.' nos primeiros 12 meses; em cada renovação anual consecutiva, '.$discount.' % de desconto sobre o preço regular em vigor no momento do pedido de renovação.',
             'Em nenhum dos casos a renovação é automática: é pedida por si e paga como a subscrição. É consecutiva quando o pedido é feito até ao último dia do período já pago, inclusive, e o pagamento é feito dentro do prazo indicado no pedido.',
             'Se o período pago terminar sem uma renovação pedida e paga nesses prazos, ou se de outra forma houver uma interrupção, o benefício de renovação perde-se, e uma subscrição posterior é feita ao preço regular em vigor.',
         ];

@@ -37,6 +37,9 @@ const props = defineProps<{
     priceCents: number;
     priceKind: 'founder' | 'founder_renewal' | 'standard';
     keepsFounderPrice: boolean;
+    paidUntil: string | null;
+    renewalNoticeDays: number;
+    legacyUntil: string | null;
     renewalPrice: string;
     standardPrice: string;
     offer: Offer;
@@ -135,7 +138,7 @@ function submit(): void {
             </p>
         </div>
 
-        <div class="rounded-lg border border-border p-4">
+        <div v-if="!paidUntil" class="rounded-lg border border-border p-4">
             <div class="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 class="text-sm font-medium">{{ plan.name }}</h2>
                 <p class="text-2xl font-semibold tracking-tight">
@@ -152,8 +155,12 @@ function submit(): void {
                 v-if="priceKind === 'founder' && keepsFounderPrice"
                 class="mt-2 text-sm text-muted-foreground"
             >
-                Condição Membro Fundador. Aderiu antes das condições atuais, por
-                isso nas renovações anuais consecutivas paga
+                Condição Membro Fundador. O seu lugar foi adquirido
+                {{
+                    legacyUntil
+                        ? `antes de ${legacyUntil}`
+                        : 'antes da alteração das condições'
+                }}, por isso nas renovações anuais consecutivas paga
                 {{ renewalPrice }}.
             </p>
             <p
@@ -194,7 +201,23 @@ function submit(): void {
             </p>
         </div>
 
-        <form class="space-y-4" @submit.prevent="submit">
+        <div
+            v-if="paidUntil"
+            class="space-y-3 rounded-lg border border-border p-4 text-sm"
+            data-test="already-paid"
+        >
+            <p class="font-medium">O seu plano Pro já está pago.</p>
+            <p class="text-muted-foreground">
+                Está pago até {{ paidUntil }}. Não precisa de pagar outra vez:
+                pode pedir a renovação nos {{ renewalNoticeDays }} dias antes
+                dessa data.
+            </p>
+            <Button as-child variant="outline" size="sm">
+                <a href="/settings/plan">Ver o meu plano</a>
+            </Button>
+        </div>
+
+        <form v-else class="space-y-4" @submit.prevent="submit">
             <p class="text-sm font-medium">Dados de faturação</p>
 
             <div class="grid gap-4 sm:grid-cols-2">

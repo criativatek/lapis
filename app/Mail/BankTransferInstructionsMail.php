@@ -63,9 +63,14 @@ class BankTransferInstructionsMail extends Mailable
         if (app(FounderStanding::class)->keepsFounderPrice($organization)) {
             $price = CommercialOffer::money(app(CommercialOffer::class)->renewalCentsFor($organization));
 
+            $date = CommercialOffer::legacyUntilLabel();
+            $why = $date === null
+                ? __('O seu lugar foi adquirido antes da alteração das condições')
+                : __('O seu lugar foi adquirido antes de :date', ['date' => $date]);
+
             return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true
-                ? __('Renovação Membro Fundador ao valor que mantém por ter aderido antes das novas condições.')
-                : __('Condição Membro Fundador: aderiu antes das novas condições, por isso nas renovações anuais consecutivas paga :price.', ['price' => $price]);
+                ? __('Renovação Membro Fundador. :why, por isso mantém este valor nas renovações consecutivas.', ['why' => $why])
+                : __('Condição Membro Fundador. :why, por isso nas renovações anuais consecutivas paga :price.', ['why' => $why, 'price' => $price]);
         }
 
         return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true

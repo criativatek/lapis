@@ -23,6 +23,7 @@ use App\Support\Commercial\FounderStanding;
 use App\Support\Commercial\Quote;
 use App\Support\Commercial\Vouchers;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -76,6 +77,7 @@ class RequestBankTransferPayment
         protected FounderAvailability $founder,
         protected FounderSeats $seats,
         protected CommercialOffer $offer,
+        protected FounderStanding $standing,
         protected BankTransferReference $references,
         // Para ANULAR um pedido que deixou de poder ser honrado. O mesmo
         // mecanismo que o `ConfirmBankTransferRequest` usa, e pela mesma razão:
@@ -134,6 +136,10 @@ class RequestBankTransferPayment
                 // Caiu: o pedido antigo foi anulado ali dentro e segue-se para
                 // baixo, para emitir um novo com a condição que vale HOJE.
             }
+
+            // Sem pedido a meio: quem já tem o período pago e ainda não chegou à
+            // janela de renovação não recebe outra referência.
+            $this->assertNotAlreadyPaid($organization);
 
             // UM VOUCHER É UM BENEFÍCIO, E SÓ SE CONSOME SE BENEFICIAR. A
             // decisão acontece ANTES de tomar um lugar de fundador, porque as
@@ -238,7 +244,9 @@ class RequestBankTransferPayment
                     // O ordinal prometido, guardado com o pedido que o tomou.
                     'founder_seat_number' => $seat?->seat_number,
                     'voucher_redemption_ulid' => $redemption?->ulid,
-                    FounderStanding::RENEWAL_FLAG => $renewal,
+                    // Também quando um voucher bate o preço de renovação: o
+                    // período continua a ser a renovação consecutiva.
+                    FounderStanding::RENEWAL_FLAG => $quote->kind === Quote::FOUNDER_RENEWAL,
                 ],
             ]);
 
@@ -499,6 +507,43 @@ class RequestBankTransferPayment
         };
 
         return new Quote($pending->amount_cents, $kind, $quote->regularCents, $quote->keepsFounderPrice);
+    }
+
+    /**
+     * Até quando vai o período pago, quando ainda é cedo para pagar outro. Null
+     * quando se pode pedir: nunca pagou, já acabou, ou está na janela de
+     * renovação.
+     */
+    public function paidBeyondRenewalWindow(Organization $organization): ?CarbonInterface
+    {
+        $coveredUntil = $this->standing->for($organization)->coveredUntil
+            ?? SubscriptionPayment::query()
+                ->withoutGlobalScope('organization')
+                ->where('organization_id', $organization->getKey())
+                ->where('status', PaymentStatus::Paid)
+                ->orderByDesc('period_ends_at')
+                ->first()?->period_ends_at;
+
+        if ($coveredUntil === null) {
+            return null;
+        }
+
+        $opensAt = $coveredUntil->copy()->subDays((int) config('billing.founder.renewal_notice_days'));
+
+        return Carbon::now()->lessThan($opensAt) ? $coveredUntil : null;
+    }
+
+    /** @throws CheckoutUnavailable */
+    protected function assertNotAlreadyPaid(Organization $organization): void
+    {
+        $coveredUntil = $this->paidBeyondRenewalWindow($organization);
+
+        if ($coveredUntil !== null) {
+            throw new CheckoutUnavailable(__(
+                'O seu plano Pro já está pago até :date. Pode pedir a renovação nos :days dias antes dessa data.',
+                ['date' => $coveredUntil->format('d/m/Y'), 'days' => (int) config('billing.founder.renewal_notice_days')],
+            ));
+        }
     }
 
     /** @throws CheckoutUnavailable */

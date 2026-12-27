@@ -23,7 +23,7 @@ class FounderRenewalLegalVersionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        config(['billing.founder.legacy_until' => self::DATE]);
+        config(['billing.founder.legacy_until' => self::DATE.' 07:00:00']);
         $this->travelTo(CarbonImmutable::parse('2026-12-29 10:00:00', (string) config('app.timezone')));
     }
 
@@ -35,7 +35,7 @@ class FounderRenewalLegalVersionTest extends TestCase
     #[Test]
     public function before_the_date_the_terms_are_the_previous_ones(): void
     {
-        $this->travelTo(CarbonImmutable::parse('2026-12-27 23:59:59', (string) config('app.timezone')));
+        $this->travelTo(CarbonImmutable::parse('2026-12-28 06:59:59', (string) config('app.timezone')));
 
         $this->assertStringNotContainsString('Membro Fundador', $this->terms());
         $this->assertNotSame(self::DATE, LegalDocuments::termsVersion());
@@ -48,8 +48,8 @@ class FounderRenewalLegalVersionTest extends TestCase
         $terms = $this->terms();
 
         foreach ([
-            'Lugares adquiridos até 28 de dezembro de 2026, inclusive: a renovação anual mantém o valor de 29,90 €',
-            'Lugares adquiridos a partir de 29 de dezembro de 2026: 29,90 € nos primeiros 12 meses',
+            'Lugares adquiridos antes das 07:00 de 28 de dezembro de 2026 (hora de Lisboa): a renovação anual mantém o valor de 29,90 €',
+            'Lugares adquiridos a partir desse momento: 29,90 € nos primeiros 12 meses',
             '20 % de desconto sobre o preço regular em vigor',
             'Em nenhum dos casos a renovação é automática',
             'o benefício de renovação perde-se',

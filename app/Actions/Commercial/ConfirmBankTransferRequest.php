@@ -12,6 +12,7 @@ use App\Models\VoucherRedemption;
 use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\FounderStanding;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -78,21 +79,30 @@ class ConfirmBankTransferRequest
             // transferência; o dinheiro que acabou de entrar é o que o torna
             // definitivo. Não faz nada quando esta organização não tem lugar,
             // que é o caso de toda a gente depois dos 250.
-            if ($request->commercial_condition === CommercialCondition::Founder) {
+            $renewal = ($request->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true;
+            $founderAdhesion = $request->commercial_condition === CommercialCondition::Founder && ! $renewal;
+
+            if ($founderAdhesion) {
+                $expiresAt = $request->metadata['expires_at'] ?? null;
+                $paidInTime = ! is_string($expiresAt) || $paidAt->lessThanOrEqualTo(Carbon::parse($expiresAt)->endOfDay());
+
+                // Recusar aqui desfaz também a anulação do pedido.
+                if ($this->seats->claimForConfirmation($organization, $paidInTime, $operator) === null) {
+                    throw new CheckoutUnavailable(__(
+                        'Este pedido de Membro Fundador já não tem lugar disponível. Não o confirme: anule-o e combine com o cliente o preço em vigor ou a devolução.',
+                    ));
+                }
+
                 $this->seats->confirm($organization, $operator, $paidAt);
             }
 
             // Uma renovação começa onde o período pago acaba, e não no dia da
             // confirmação: quem renova antes do fim não perde dias.
-            $renewal = ($request->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true;
             $periodStartsAt = $paidAt;
+            $coveredUntil = $this->coveredUntil($organization);
 
-            if ($renewal) {
-                $coveredUntil = $this->standing->for($organization)->coveredUntil;
-
-                if ($coveredUntil !== null && $coveredUntil->greaterThan($paidAt)) {
-                    $periodStartsAt = Carbon::instance($coveredUntil);
-                }
+            if ($coveredUntil !== null && $coveredUntil->greaterThan($paidAt)) {
+                $periodStartsAt = Carbon::instance($coveredUntil);
             }
 
             $paid = $this->records->record(
@@ -111,7 +121,8 @@ class ConfirmBankTransferRequest
                 periodStartsAt: $periodStartsAt,
                 periodEndsAt: $periodStartsAt->copy()->addYear(),
                 metadata: ['confirmed_request_ulid' => $request->ulid]
-                    + ($renewal ? [FounderStanding::RENEWAL_FLAG => true] : []),
+                    + ($renewal ? [FounderStanding::RENEWAL_FLAG => true] : [])
+                    + ($founderAdhesion ? [FounderStanding::JOINED_AT_FLAG => $request->created_at?->toDateTimeString()] : []),
             );
 
             // A RESERVA DO VOUCHER TORNA-SE DEFINITIVA pelo mesmo motivo que o
@@ -132,5 +143,17 @@ class ConfirmBankTransferRequest
 
             return $paid;
         });
+    }
+
+    /** Até quando vai o que já foi pago: quem renova antes do fim não perde dias. */
+    private function coveredUntil(Organization $organization): ?CarbonInterface
+    {
+        return $this->standing->for($organization)->coveredUntil
+            ?? SubscriptionPayment::query()
+                ->withoutGlobalScope('organization')
+                ->where('organization_id', $organization->getKey())
+                ->where('status', PaymentStatus::Paid)
+                ->orderByDesc('period_ends_at')
+                ->first()?->period_ends_at;
     }
 }

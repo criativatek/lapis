@@ -3,17 +3,25 @@
 namespace Tests\Feature\Billing;
 
 use App\Actions\Commercial\ConfirmBankTransferRequest;
+use App\Actions\Commercial\CorrectSubscriptionPayment;
+use App\Actions\Commercial\SetCommercialCondition;
 use App\Mail\BankTransferInstructionsMail;
 use App\Models\CommercialCondition;
 use App\Models\FounderSeat;
 use App\Models\Organization;
+use App\Models\OrganizationSubscription;
+use App\Models\PaymentStatus;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
+use App\Models\Voucher;
+use App\Models\VoucherBenefitType;
 use App\Services\Ai\AiExternalCommunication;
+use App\Support\Commercial\CheckoutUnavailable;
 use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\FounderStanding;
+use App\Support\Commercial\Quote;
 use App\Support\Seo\LandingSeo;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -255,14 +263,14 @@ class CommercialOffer2027Test extends TestCase
     }
 
     #[Test]
-    public function a_seat_acquired_up_to_the_publication_day_renews_at_29_90_and_a_later_one_at_39_92(): void
+    public function a_seat_reserved_before_the_publication_instant_renews_at_29_90_and_a_later_one_at_39_92(): void
     {
-        config(['billing.founder.legacy_until' => '2027-01-15']);
+        config(['billing.founder.legacy_until' => '2027-01-15 12:00:00']);
 
-        $this->travelTo(Carbon::parse('2027-01-15 23:59', 'Europe/Lisbon'));
+        $this->travelTo(Carbon::parse('2027-01-15 11:59', 'Europe/Lisbon'));
         [$oldUser, $old] = $this->founder();
 
-        $this->travelTo(Carbon::parse('2027-01-16 00:01', 'Europe/Lisbon'));
+        $this->travelTo(Carbon::parse('2027-01-15 12:01', 'Europe/Lisbon'));
         [, $new] = $this->founder();
 
         $offer = app(CommercialOffer::class);
@@ -328,6 +336,189 @@ class CommercialOffer2027Test extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->where('subscribe.price', '39,92 €')
                 ->where('subscribe.isRenewal', true));
+    }
+
+    // ------------------------------------------------- correções da revisão
+
+    #[Test]
+    public function a_new_buyer_after_the_instant_is_never_told_about_the_old_condition(): void
+    {
+        config(['billing.founder.legacy_until' => '2027-02-01 09:00:00']);
+        [$user, $organization] = $this->owner();
+
+        $this->actingAs($user)->get('/settings/plan/checkout')
+            ->assertInertia(fn ($page) => $page->where('keepsFounderPrice', false));
+
+        $this->subscribe($user, 2990);
+        $html = (new BankTransferInstructionsMail($this->paymentOf($organization), 'Lapispro Pro'))->render();
+
+        $this->assertStringNotContainsString('antes de', $html);
+        $this->assertStringContainsString('20 % de desconto', $html);
+    }
+
+    #[Test]
+    public function without_a_configured_instant_whoever_already_has_a_seat_keeps_the_old_price(): void
+    {
+        [, $organization] = $this->founder();
+        config(['billing.founder.legacy_until' => null]);
+
+        $this->assertSame(2990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+        $this->assertNull(CommercialOffer::legacyUntilLabel());
+    }
+
+    #[Test]
+    public function a_confirmed_seat_without_money_is_not_a_paid_first_year(): void
+    {
+        [, $organization] = $this->owner();
+        app(FounderSeats::class)->claim($organization);
+        app(FounderSeats::class)->confirm($organization);
+
+        $this->assertFalse(app(FounderStanding::class)->for($organization)->hasPaidFirstPeriod);
+        $this->assertSame(2990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function a_refund_is_an_interruption(): void
+    {
+        [, $organization] = $this->founder();
+        $operator = $this->operator();
+
+        app(CorrectSubscriptionPayment::class)->refund($this->paymentOf($organization), $organization, $operator, 'Devolvido ao cliente.');
+
+        $standing = app(FounderStanding::class)->for($organization);
+        $this->assertTrue($standing->isMember);
+        $this->assertFalse($standing->hasRenewalDiscount);
+        $this->assertNull($standing->coveredUntil);
+        $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
+    }
+
+    #[Test]
+    public function a_manual_renewal_without_period_dates_never_loses_the_benefit(): void
+    {
+        [, $organization] = $this->founder();
+        $covered = Carbon::instance(app(FounderStanding::class)->for($organization)->coveredUntil);
+        $this->travelTo($covered->copy()->subDays(2));
+
+        $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", [
+            'amount' => '39,92', 'currency' => 'EUR', 'status' => 'paid', 'paid_at' => now()->toDateString(),
+        ])->assertSessionHasNoErrors();
+
+        $standing = app(FounderStanding::class)->for($organization);
+        $this->assertTrue($standing->hasRenewalDiscount);
+        $this->assertSame($covered->copy()->addYear()->toDateString(), $standing->coveredUntil?->toDateString());
+    }
+
+    #[Test]
+    public function outside_the_renewal_window_no_second_reference_is_issued(): void
+    {
+        [$user, $organization] = $this->founder();
+        $requests = SubscriptionPayment::withoutGlobalScope('organization')->count();
+
+        $this->subscribe($user, 3992)->assertSessionHasErrors('checkout');
+        $this->assertSame($requests, SubscriptionPayment::withoutGlobalScope('organization')->count());
+
+        $this->actingAs($user)->get('/settings/plan/checkout')
+            ->assertInertia(fn ($page) => $page->whereNot('paidUntil', null));
+        $this->actingAs($user)->get('/settings/plan')
+            ->assertInertia(fn ($page) => $page->where('subscribe', null));
+
+        // Na janela pede-se uma, e só uma, mesmo carregando duas vezes.
+        $covered = Carbon::instance(app(FounderStanding::class)->for($organization)->coveredUntil);
+        $this->travelTo($covered->copy()->subDays(20));
+        $this->subscribe($user, 3992)->assertSessionHasNoErrors();
+        $this->subscribe($user, 3992)->assertSessionHasNoErrors();
+        $this->assertSame($requests + 1, SubscriptionPayment::withoutGlobalScope('organization')->count());
+
+        $this->confirm($this->paymentOf($organization), $organization, Carbon::now());
+        $this->subscribe($user, 3992)->assertSessionHasErrors('checkout');
+    }
+
+    #[Test]
+    public function an_expired_reservation_that_returns_gets_a_live_seat_and_one_reference(): void
+    {
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 2990);
+
+        $this->travelTo(Carbon::now()->addDays(20));
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+        $second = $this->paymentOf($organization);
+        $this->assertTrue(app(FounderSeats::class)->seatOf($organization)?->isHolding());
+
+        $this->subscribe($user, 2990)->assertSessionHasNoErrors();
+        $this->assertSame($second->provider_reference, $this->paymentOf($organization)->provider_reference);
+    }
+
+    #[Test]
+    public function an_expired_reservation_returning_to_a_full_campaign_is_not_offered_the_founder_price(): void
+    {
+        config(['billing.founder.seats' => 1]);
+        [$user] = $this->owner();
+        $this->subscribe($user, 2990);
+
+        $this->travelTo(Carbon::now()->addDays(20));
+        $this->occupySeats(1);
+
+        $this->subscribe($user, 4990)->assertSessionHasNoErrors();
+        $this->assertSame(4990, $this->paymentOf($user->personalOrganization()->fresh())->amount_cents);
+    }
+
+    #[Test]
+    public function confirming_an_old_request_never_creates_a_251st_founder(): void
+    {
+        config(['billing.founder.seats' => 1]);
+        [$user, $organization] = $this->owner();
+        $this->subscribe($user, 2990);
+        $request = $this->paymentOf($organization);
+
+        $this->travelTo(Carbon::now()->addDays(20));
+        $this->occupySeats(1);
+
+        try {
+            $this->confirm($request, $organization, Carbon::now()->subDays(19));
+            $this->fail('confirmou um fundador sem lugar');
+        } catch (CheckoutUnavailable) {
+        }
+
+        $this->assertSame(1, FounderSeat::query()->count());
+        $this->assertSame(PaymentStatus::Pending, $request->fresh()->status);
+    }
+
+    #[Test]
+    public function an_account_marked_by_the_operator_before_the_instant_keeps_the_old_condition(): void
+    {
+        config(['billing.founder.legacy_until' => '2027-02-15 00:00:00']);
+        [, $organization] = $this->owner();
+        $this->provisionPro($organization);
+        $subscription = OrganizationSubscription::withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())->latest('id')->firstOrFail();
+        app(SetCommercialCondition::class)->set($subscription, $organization, $this->operator(), CommercialCondition::Founder);
+
+        $this->travelTo(Carbon::parse('2027-03-01 10:00', 'Europe/Lisbon'));
+        $quote = app(CommercialOffer::class)->quoteFor($organization);
+
+        $this->assertSame(2990, $quote->cents);
+        $this->assertSame(Quote::FOUNDER_RENEWAL, $quote->kind);
+        $this->assertSame(0, FounderSeat::query()->count());
+    }
+
+    #[Test]
+    public function a_renewal_paid_with_a_voucher_is_still_a_consecutive_renewal(): void
+    {
+        [$user, $organization] = $this->founder();
+        $covered = Carbon::instance(app(FounderStanding::class)->for($organization)->coveredUntil);
+        $this->travelTo($covered->copy()->subDays(5));
+        $voucher = Voucher::create([
+            'code' => 'LPRO-RENO-2027', 'label' => 'Exemplo', 'benefit_type' => VoucherBenefitType::PercentDiscount,
+            'benefit_percent' => 50,
+        ]);
+
+        $this->actingAs($user)->post('/settings/plan/checkout', $this->billingData() + [
+            'quoted_price_cents' => 3992, 'voucher_code' => $voucher->code,
+        ])->assertSessionHasNoErrors();
+
+        $request = $this->paymentOf($organization);
+        $this->assertSame(2495, $request->amount_cents);
+        $this->assertTrue($request->metadata[FounderStanding::RENEWAL_FLAG]);
     }
 
     // ------------------------------------------------------- email e IA
@@ -450,6 +641,14 @@ class CommercialOffer2027Test extends TestCase
         $operator->forceFill(['is_platform_admin' => true])->save();
 
         $this->actingAs($operator)->post("/admin/accounts/{$organization->ulid}/plan", ['plan_key' => 'pro'])->assertSessionHasNoErrors();
+    }
+
+    private function operator(): User
+    {
+        $operator = User::factory()->create();
+        $operator->forceFill(['is_platform_admin' => true])->save();
+
+        return $operator;
     }
 
     private function occupySeats(int $count): void

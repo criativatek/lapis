@@ -65,11 +65,15 @@ class CheckoutController extends Controller
         // pedido antigo deixa de ser uma compra a meio e passa a ser um preço
         // que ninguém pode honrar. Ver `validPendingFor()`.
         $pendente = $this->requests->validPendingFor($organization);
+        $paidUntil = $pendente === null ? $this->requests->paidBeyondRenewalWindow($organization) : null;
 
         return Inertia::render('settings/Checkout', [
             'plan' => ['key' => $plan->key, 'name' => $plan->name],
             'price' => $this->money($quote->cents),
             'priceCents' => $quote->cents,
+            'paidUntil' => $paidUntil?->format('d/m/Y'),
+            'renewalNoticeDays' => (int) config('billing.founder.renewal_notice_days'),
+            'legacyUntil' => CommercialOffer::legacyUntilLabel(),
             'priceKind' => $quote->kind,
             'keepsFounderPrice' => $quote->keepsFounderPrice,
             'renewalPrice' => $this->money($this->offer->renewalCentsFor($organization)),

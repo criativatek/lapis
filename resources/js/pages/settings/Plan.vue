@@ -48,6 +48,10 @@ type FounderMembership = {
     coveredUntil: string | null;
     renewalPrice: string;
     discountPercent: number;
+    /** O dia que separa os dois regimes, por extenso. */
+    legacyUntil: string | null;
+    noticeDays: number;
+    pendingRenewal: boolean;
 };
 
 type ActiveCapabilityBenefit = {
@@ -123,33 +127,46 @@ function formatDate(iso: string): string {
         >
             <h3 class="text-sm font-medium">Membro Fundador</h3>
             <p
-                v-if="
-                    founderMembership.keepsPrice &&
-                    founderMembership.discountActive &&
-                    founderMembership.coveredUntil
-                "
+                v-if="founderMembership.pendingRenewal"
                 class="text-sm text-muted-foreground"
             >
-                Aderiu antes das condições atuais, por isso mantém uma condição
-                mais favorável: se renovar até
-                {{ formatDate(founderMembership.coveredUntil) }}, paga
-                {{ founderMembership.renewalPrice }} por mais 12 meses. A
-                renovação não é automática.
+                Tem um pedido de renovação em curso. A condição de Membro
+                Fundador fica assegurada com o pagamento desse pedido dentro do
+                prazo indicado.
             </p>
-            <p
+            <template
                 v-else-if="
                     founderMembership.discountActive &&
                     founderMembership.coveredUntil
                 "
-                class="text-sm text-muted-foreground"
             >
-                Se renovar até
-                {{ formatDate(founderMembership.coveredUntil) }}, tem
-                {{ founderMembership.discountPercent }} % de desconto sobre o
-                preço regular em vigor (hoje
-                {{ founderMembership.renewalPrice }}). A renovação não é
-                automática.
-            </p>
+                <p
+                    v-if="founderMembership.keepsPrice"
+                    class="text-sm text-muted-foreground"
+                >
+                    O seu lugar foi adquirido
+                    {{
+                        founderMembership.legacyUntil
+                            ? `antes de ${founderMembership.legacyUntil}`
+                            : 'antes da alteração das condições'
+                    }}, por isso mantém uma condição mais favorável: se renovar
+                    até {{ formatDate(founderMembership.coveredUntil) }}, paga
+                    {{ founderMembership.renewalPrice }} por mais 12 meses. A
+                    renovação não é automática.
+                </p>
+                <p v-else class="text-sm text-muted-foreground">
+                    Se renovar até
+                    {{ formatDate(founderMembership.coveredUntil) }}, tem
+                    {{ founderMembership.discountPercent }} % de desconto sobre
+                    o preço regular em vigor (hoje
+                    {{ founderMembership.renewalPrice }}). A renovação não é
+                    automática.
+                </p>
+                <p class="text-sm text-muted-foreground">
+                    O botão para pedir a renovação aparece
+                    {{ founderMembership.noticeDays }} dias antes dessa data.
+                </p>
+            </template>
             <p
                 v-else-if="founderMembership.coveredUntil"
                 class="text-sm text-muted-foreground"

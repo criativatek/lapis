@@ -2,6 +2,7 @@
 
 namespace App\Support\Legal;
 
+use App\Support\Commercial\FounderStanding;
 use App\Support\Usage\UsageCoverage;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -391,7 +392,7 @@ final class PrivacyVersion
      */
     public static function founderRenewalAt(): ?CarbonImmutable
     {
-        $at = self::configuredDate('billing.founder.legacy_until');
+        $at = FounderStanding::legacyUntil();
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
     }

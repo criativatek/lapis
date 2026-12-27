@@ -388,6 +388,12 @@ class PlanController extends Controller
             return null;
         }
 
+        // Já pago e ainda fora da janela: não há nada a pedir.
+        if ($this->transferRequests->validPendingFor($organization) === null
+            && $this->transferRequests->paidBeyondRenewalWindow($organization) !== null) {
+            return null;
+        }
+
         if ($user === null || ! $user->owns($organization)) {
             return null;
         }
@@ -429,7 +435,7 @@ class PlanController extends Controller
     /**
      * A identificação discreta «Membro Fundador», com o estado do desconto.
      *
-     * @return array{discountActive: bool, keepsPrice: bool, coveredUntil: ?string, renewalPrice: string, discountPercent: int}|null
+     * @return array{discountActive: bool, keepsPrice: bool, coveredUntil: ?string, renewalPrice: string, discountPercent: int, legacyUntil: ?string, noticeDays: int, pendingRenewal: bool}|null
      */
     protected function founderMembership(Organization $organization): ?array
     {
@@ -445,6 +451,9 @@ class PlanController extends Controller
             'keepsPrice' => $this->founderStanding->keepsFounderPrice($organization),
             'renewalPrice' => $this->money($this->offer->renewalCentsFor($organization)),
             'discountPercent' => (int) config('billing.founder.renewal_discount_percent'),
+            'legacyUntil' => CommercialOffer::legacyUntilLabel(),
+            'noticeDays' => (int) config('billing.founder.renewal_notice_days'),
+            'pendingRenewal' => ($this->transferRequests->validPendingFor($organization)?->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true,
         ];
     }
 
