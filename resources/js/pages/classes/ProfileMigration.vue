@@ -30,6 +30,7 @@ type Preview = {
     to: Version;
     comparison: Comparison;
     periods: string[];
+    unit_count?: number;
     rows: ImpactRow[];
     affected_enrollment_count: number;
     recalculated_result_count: number;
@@ -203,7 +204,7 @@ function submit(): void {
             confirmadas ou publicadas mantêm-se como estão, na versão que as produziu — o histórico não é recalculado.
         </p>
 
-        <ProposalImpactTable :periods="preview.periods" :rows="preview.rows" :show-result="preview.comparison.scale_changes" />
+        <ProposalImpactTable :periods="preview.periods" :unit-count="preview.unit_count" :rows="preview.rows" :show-result="preview.comparison.scale_changes" />
 
         <form class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
             <label class="block text-sm">
