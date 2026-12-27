@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { RotateCcw } from '@lucide/vue';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 import { compareSheets, demoHref } from '@/lib/demo';
 import type { DemoPage, DemoSheet, DemoVariation, DemoVariationSummary } from '@/lib/demo';
 import DemoComparison from './DemoComparison.vue';
@@ -84,15 +85,16 @@ const comparison = computed(() => (props.variation === null ? [] : compareSheets
 
             <DemoComparison :comparison="comparison" caption="Resultado global de cada aluno antes e depois do exemplo" />
 
-            <Link
-                :href="demoHref(page, null)"
-                preserve-scroll
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-                data-testid="demo-reset"
-            >
-                <RotateCcw class="size-4" aria-hidden="true" />
-                Repor o exemplo
-            </Link>
+            <Button as-child variant="outline" class="min-h-11">
+                <Link
+                    :href="demoHref(page, null)"
+                    preserve-scroll
+                    data-testid="demo-reset"
+                >
+                    <RotateCcw class="size-4" aria-hidden="true" />
+                    Repor o exemplo
+                </Link>
+            </Button>
         </div>
     </section>
 </template>

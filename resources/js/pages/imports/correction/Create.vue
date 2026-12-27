@@ -2,6 +2,7 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 
 type ClassOption = { id: number; ulid: string; label: string; subject: string };
 type SourceOption = {
@@ -245,13 +246,12 @@ function submit(): void {
             </div>
 
             <div class="flex items-center gap-3 border-t border-border pt-5">
-                <button
+                <Button
                     type="submit"
-                    class="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     :disabled="form.processing || form.file === null"
                 >
                     {{ form.processing ? 'A analisar…' : 'Analisar' }}
-                </button>
+                </Button>
                 <span
                     v-if="form.file === null"
                     class="text-xs text-muted-foreground"

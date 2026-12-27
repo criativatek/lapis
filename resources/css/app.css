@@ -421,6 +421,27 @@
     --pencil: hsl(221.5 11.5% 44.3%);
     /* O easing único dos três gestos (DESIGN.md §Movimento). */
     --ease-relief: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /*
+     * BOTÕES («Tinta e lápis», components/ui/button). Derivam de --primary e --card, para
+     * acompanharem a paleta sem uma segunda lista de cores: a secundária é o papel tingido de
+     * azul-tinta, o único âmbar é o ícone da ação principal.
+     */
+    --btn-primary: var(--primary);
+    --btn-primary-foreground: var(--primary-foreground);
+    --btn-mark: hsl(38 100% 78%);
+    --btn-tint: color-mix(in srgb, var(--primary) 8%, var(--card));
+    --btn-tint-hover: color-mix(in srgb, var(--primary) 15%, var(--card));
+    --btn-tint-line: color-mix(in srgb, var(--primary) 24%, var(--card));
+    --btn-tint-line-hover: color-mix(in srgb, var(--primary) 45%, var(--card));
+    --btn-tint-foreground: color-mix(in srgb, var(--primary) 58%, var(--foreground));
+    --btn-danger: hsl(4 74% 40%);
+    --btn-danger-text: hsl(4 74% 38%);
+    --btn-danger-tint: color-mix(in srgb, var(--btn-danger) 7%, var(--card));
+    --btn-danger-line: color-mix(in srgb, var(--btn-danger) 32%, var(--card));
+    --btn-disabled: color-mix(in srgb, var(--foreground) 7%, var(--card));
+    --btn-disabled-line: color-mix(in srgb, var(--foreground) 12%, var(--card));
+    --btn-disabled-foreground: var(--muted-foreground);
 }
 
 /*
@@ -478,6 +499,23 @@
     /* Lápis no escuro: #8B93A6. */
     --pencil: hsl(220 12% 60%);
     --ease-relief: cubic-bezier(0.22, 1, 0.36, 1);
+
+    /* Botões: a principal fica tinta funda com texto branco, para o âmbar do ícone se ver. */
+    --btn-primary: hsl(219 62% 47%);
+    --btn-primary-foreground: hsl(0 0% 100%);
+    --btn-mark: hsl(38 100% 78%);
+    --btn-tint: color-mix(in srgb, var(--primary) 11%, var(--card));
+    --btn-tint-hover: color-mix(in srgb, var(--primary) 19%, var(--card));
+    --btn-tint-line: color-mix(in srgb, var(--primary) 24%, var(--card));
+    --btn-tint-line-hover: color-mix(in srgb, var(--primary) 45%, var(--card));
+    --btn-tint-foreground: color-mix(in srgb, var(--primary) 46%, var(--foreground));
+    --btn-danger: hsl(4 64% 46%);
+    --btn-danger-text: hsl(4 90% 76%);
+    --btn-danger-tint: color-mix(in srgb, var(--btn-danger) 7%, var(--card));
+    --btn-danger-line: color-mix(in srgb, var(--btn-danger) 32%, var(--card));
+    --btn-disabled: color-mix(in srgb, var(--foreground) 7%, var(--card));
+    --btn-disabled-line: color-mix(in srgb, var(--foreground) 12%, var(--card));
+    --btn-disabled-foreground: var(--muted-foreground);
 }
 
 /*

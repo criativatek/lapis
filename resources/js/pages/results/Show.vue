@@ -13,6 +13,7 @@ import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
@@ -432,18 +433,20 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                 </button>
                 <!-- After the real periods, and never one of them: the whole
                      year read at once, on the same numbers (§2). -->
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                >
-                    Quadro Síntese
-                </Link>
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/results/estatistica`"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                >
-                    Estatística
-                </Link>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
+                    >
+                        Quadro Síntese
+                    </Link>
+                </Button>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/estatistica`"
+                    >
+                        Estatística
+                    </Link>
+                </Button>
             </div>
         </div>
 

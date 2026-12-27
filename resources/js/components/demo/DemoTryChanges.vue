@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Calculator, RotateCcw } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import { compareSheets } from '@/lib/demo';
 import type { DemoDomain, DemoSheet, DemoStudent } from '@/lib/demo';
 import {
@@ -418,25 +419,25 @@ const weightsSummary = computed(() =>
         </fieldset>
 
         <div class="flex flex-wrap items-center gap-2">
-            <button
+            <Button
                 type="button"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="min-h-11"
                 data-testid="demo-try-apply"
                 @click="applyNow"
             >
                 <Calculator class="size-4" aria-hidden="true" />
                 Aplicar
-            </button>
-            <button
+            </Button>
+            <Button variant="outline"
                 type="button"
-                class="inline-flex min-h-11 items-center gap-2 rounded-md border border-border bg-background px-3 text-sm font-medium hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                class="min-h-11"
                 data-testid="demo-try-reset"
                 :disabled="!hasChanges && result === null"
                 @click="reset"
             >
                 <RotateCcw class="size-4" aria-hidden="true" />
                 Repor o exemplo
-            </button>
+            </Button>
             <p class="text-sm text-muted-foreground" data-testid="demo-try-count">
                 {{ changeList.length }} {{ changeList.length === 1 ? 'alteração' : 'alterações' }} de {{ editor.maxChanges }} possíveis
             </p>

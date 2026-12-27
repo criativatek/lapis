@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
 import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 
 type Version = {
     version: number;
@@ -218,19 +219,19 @@ function submit(): void {
             </label>
             <p v-if="form.errors.reason" id="migration-reason-error" class="text-xs text-red-600">{{ form.errors.reason }}</p>
             <div class="flex gap-2">
-                <Link
-                    :href="`/classes/${schoolClass.ulid}`"
-                    class="rounded-md border border-border px-4 py-3 text-sm hover:bg-muted/40"
-                >
-                    Cancelar
-                </Link>
-                <button
+                <Button as-child variant="outline">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}`"
+                    >
+                        Cancelar
+                    </Link>
+                </Button>
+                <Button
                     type="submit"
-                    class="rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                     :disabled="form.processing"
                 >
                     Confirmar migração
-                </button>
+                </Button>
             </div>
         </form>
     </div>

@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { AlertTriangle, Lightbulb, RotateCcw, Sparkles, TrendingUp } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
+import { Button } from '@/components/ui/button';
 import { analyse } from '@/routes/results/statistics';
 
 /**
@@ -128,16 +129,16 @@ function run(): void {
                 </p>
             </div>
 
-            <button
+            <Button variant="outline"
                 v-if="ai.available && enoughEvidence"
                 type="button"
                 :disabled="analysing"
-                class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50"
+                class="shrink-0"
                 @click="run"
             >
                 <Sparkles aria-hidden="true" class="size-3.5" />
                 {{ analysing ? 'A analisar…' : hasAnalysis ? 'Analisar de novo' : 'Analisar com IA' }}
-            </button>
+            </Button>
         </div>
 
         <p

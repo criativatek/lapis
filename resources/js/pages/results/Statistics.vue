@@ -24,6 +24,7 @@ import StudentSpectrum from '@/components/infographic/StudentSpectrum.vue';
 import type { SpectrumPoint } from '@/components/infographic/StudentSpectrum.vue';
 import ReportLetterhead from '@/components/reports/ReportLetterhead.vue';
 import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
+import { Button } from '@/components/ui/button';
 import {
     areaGradient,
     categoryAxis,
@@ -1568,27 +1569,27 @@ const studentRows = computed(() => {
                 >
                     {{ period.label }}
                 </Link>
-                <Link
-                    :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted/40"
-                >
-                    Quadro Síntese
-                </Link>
+                <Button as-child variant="outline" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
+                    >
+                        Quadro Síntese
+                    </Link>
+                </Button>
                 <span class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm text-primary-foreground">Estatística</span>
             </div>
             <!-- IMPRIMIR / PDF imprime a própria página, tal como está. Em «PDF»,
                  escolha «Guardar como PDF» no diálogo do browser. -->
-            <button
+            <Button variant="outline" size="sm"
                 v-if="schoolClass.has_profile && hasAnyResult"
                 type="button"
                 data-test="print-button"
-                class="inline-flex items-center gap-1.5 rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted/40"
                 title="Imprime esta página tal como está no ecrã. Para um PDF, escolha «Guardar como PDF» no diálogo de impressão."
                 @click="printStatistics"
             >
                 <Printer class="size-3.5" />
                 Imprimir / PDF
-            </button>
+            </Button>
         </div>
 
         <p
@@ -1613,12 +1614,13 @@ const studentRows = computed(() => {
                 Assim que houver avaliações registadas neste período, esta página mostra a distribuição pela escala,
                 a evolução da turma e as médias de cada domínio.
             </p>
-            <Link
-                :href="`/classes/${schoolClass.ulid}/results`"
-                class="mt-5 inline-flex items-center gap-1 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted/40"
-            >
-                Ir para Resultados →
-            </Link>
+            <Button as-child variant="outline" class="mt-5">
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/results`"
+                >
+                    Ir para Resultados →
+                </Link>
+            </Button>
         </div>
 
         <template v-else>
@@ -1642,26 +1644,25 @@ const studentRows = computed(() => {
                     <p class="text-sm font-medium text-sky-900 dark:text-sky-200" role="status">
                         A visualizar dados até {{ cutoff.label }}
                     </p>
-                    <button
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="ml-auto rounded-md border border-border bg-background px-3 py-1 text-sm transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="ml-auto"
                         @click="chosenDate = ''; applyCutoff('')"
                     >
                         Voltar a hoje
-                    </button>
+                    </Button>
                 </template>
                 <p v-else class="text-sm text-muted-foreground">
                     A visualizar tudo o que existe hoje.
                 </p>
 
-                <button
+                <Button size="sm"
                     v-if="!cutoff.is_open && canManageMoments !== false"
                     type="button"
-                    class="rounded-md border border-primary bg-primary px-3 py-1 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     @click="openInterimForm"
                 >
                     Guardar como avaliação intercalar
-                </button>
+                </Button>
             </div>
 
             <!-- ================================= «Universo da análise» (req 8) -->
@@ -1742,20 +1743,18 @@ const studentRows = computed(() => {
                 </p>
 
                 <div class="flex gap-2">
-                    <button
+                    <Button
                         type="submit"
-                        class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
                         :disabled="interimForm.processing"
                     >
                         {{ interimForm.processing ? 'A guardar…' : 'Guardar' }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline"
                         type="button"
-                        class="rounded-md border border-border px-4 py-2 text-sm transition-colors hover:bg-muted/40"
                         @click="savingInterim = false"
                     >
                         Cancelar
-                    </button>
+                    </Button>
                 </div>
             </form>
 
@@ -1772,12 +1771,13 @@ const studentRows = computed(() => {
                                 {{ interim.period_label }} · {{ interim.reference_date_label }}
                             </p>
                         </div>
-                        <Link
-                            :href="`/classes/${schoolClass.ulid}/avaliacoes-intercalares/${interim.ulid}`"
-                            class="ml-auto rounded-md border border-border px-3 py-1 text-sm transition-colors hover:bg-background"
-                        >
-                            Ver
-                        </Link>
+                        <Button as-child variant="outline" size="sm" class="ml-auto">
+                            <Link
+                                :href="`/classes/${schoolClass.ulid}/avaliacoes-intercalares/${interim.ulid}`"
+                            >
+                                Ver
+                            </Link>
+                        </Button>
                     </li>
                 </ul>
             </section>

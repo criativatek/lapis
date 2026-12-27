@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted } from 'vue';
+import { Button } from '@/components/ui/button';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import { consumeRedraw } from '@/lib/historyRestoration';
 
@@ -81,13 +82,13 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', useCodeFromAddres
                 :aria-describedby="form.errors.code ? 'code-error' : undefined"
             />
             <p v-if="form.errors.code" id="code-error" role="alert" class="text-sm text-destructive">{{ form.errors.code }}</p>
-            <button
+            <Button
                 type="submit"
-                class="min-h-11 w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                class="min-h-11 w-full"
                 :disabled="form.processing"
             >
                 Entrar
-            </button>
+            </Button>
         </form>
     </div>
 </template>

@@ -268,13 +268,14 @@ function date(value: string): string {
                          e continuam-se na página própria, com o formulário das «Estratégias e
                          Medidas». -->
                     <div class="flex flex-wrap gap-2">
-                        <Link
-                            :href="`/acompanhamento/alunos/${student.ulid}/medidas`"
-                            class="inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
-                            data-testid="new-measure"
-                        >
-                            Nova medida
-                        </Link>
+                        <Button as-child variant="outline" class="min-h-11">
+                            <Link
+                                :href="`/acompanhamento/alunos/${student.ulid}/medidas`"
+                                data-testid="new-measure"
+                            >
+                                Nova medida
+                            </Link>
+                        </Button>
                         <Link
                             :href="`/acompanhamento/alunos/${student.ulid}/medidas`"
                             class="inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4"
@@ -357,13 +358,14 @@ function date(value: string): string {
                     </ul>
                     <!-- «Marcar apoio» (contributo 2): abre o apoio novo em «Horários e apoios», já com
                          este aluno escolhido — não é preciso que tenha turma com quem o acompanha. -->
-                    <Link
-                        :href="`/acompanhamento/horarios?aluno=${student.ulid}`"
-                        class="mt-2 inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
-                        data-testid="schedule-support"
-                    >
-                        Marcar apoio
-                    </Link>
+                    <Button as-child variant="outline" class="mt-2 min-h-11">
+                        <Link
+                            :href="`/acompanhamento/horarios?aluno=${student.ulid}`"
+                            data-testid="schedule-support"
+                        >
+                            Marcar apoio
+                        </Link>
+                    </Button>
                 </div>
             </details>
 

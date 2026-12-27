@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from '@/components/ui/dialog';
 import { recordCommunicationUrl } from './recordCommunication';
 import type { RecordCommunicationDraft, RecordCommunicationRecipientKey } from './recordCommunication';
@@ -175,7 +176,7 @@ function onCloseAutoFocus(event: Event): void {
 
             <div v-else-if="failed && draft === null" class="space-y-2" role="alert">
                 <p class="text-sm text-red-600">Não foi possível preparar o rascunho.</p>
-                <button type="button" class="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted/40" @click="start">Tentar novamente</button>
+                <Button variant="outline" type="button" class="min-h-11" @click="start">Tentar novamente</Button>
             </div>
 
             <template v-else-if="draft !== null">
@@ -237,22 +238,22 @@ function onCloseAutoFocus(event: Event): void {
                 <div class="flex flex-wrap items-center justify-end gap-3">
                     <p class="mr-auto text-xs text-muted-foreground">Copiar não envia nada. A comunicação é feita por si, na plataforma que usar.</p>
                     <span v-if="copyFeedback" class="text-xs text-muted-foreground" role="status" data-test="communication-copy-feedback">{{ copyFeedback }}</span>
-                    <button
+                    <Button variant="outline"
                         type="button"
-                        class="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted/40"
+                        class="min-h-11"
                         @click="close"
                     >
                         Fechar
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                         type="button"
-                        class="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                        class="min-h-11"
                         :disabled="text.trim() === ''"
                         data-test="communication-copy"
                         @click="copy"
                     >
                         Copiar texto
-                    </button>
+                    </Button>
                 </div>
             </template>
         </DialogScrollContent>
