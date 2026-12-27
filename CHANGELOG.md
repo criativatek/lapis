@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.3] — 2026-12-28
+
+> **Associar um perfil de avaliação a uma turma sem surpresas.** Sem migrações; nenhum dado existente é alterado.
+
+### Corrigido
+- **Um ecrã aberto há algum tempo já não substitui, sem aviso, o perfil que entretanto foi associado à turma** noutro
+  separador ou por outra pessoa. A aplicação diz o que mudou e deixa escolher o que fazer.
+- **Perfil de outro ano de escolaridade:** ao associar a uma turma um perfil definido para outro ano, aparece um aviso
+  antes de confirmar («Associar na mesma» ou não associar). Vale na ficha da turma, em «Nova turma» e ao criar um
+  elemento de avaliação.
+- Associar o perfil a meio da criação de um elemento de avaliação já não pergunta «Sair sem guardar?»: o que escreveu
+  fica.
+- Uma turma arquivada ao mesmo tempo deixa de receber a associação.
+
+### Interno
+- Associação do perfil com verificação da versão vista e releitura da turma com bloqueio curto; auditoria depois da
+  gravação; teste de downgrade comercial deixa de ver tabelas de outras bases de dados em MySQL.
+
 ## [0.335.2] — 2026-12-28
 
 > **Novos registos do professor e uma turma de demonstração para conhecer o Lapispro.** Sem migrações; nenhum dado
