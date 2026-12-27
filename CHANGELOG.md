@@ -25,19 +25,41 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.334.19] — 2026-12-26
+## [0.334.19] — 2026-12-27
 
-> **Seguimento dos rascunhos da grelha e das «Novidades».** Integrado na main. Sem migrações. Não publicado.
+> **Proteção do trabalho do professor e Ensino Superior mais autónomo.** Quatro migrações que só acrescentam colunas
+> e uma tabela; nenhum dado existente é alterado.
 
 ### Corrigido
-- **Rascunhos da grelha de correção.** Uma nota em que o professor volta a mexer, ou que recupera, fica com a data de agora,
-  para não ser tomada por antiga. O bónus por atribuir passa a ler-se em palavras («sem bónus atribuído»).
-- **«Novidades».** As referências internas saem sem partir a frase em que estavam, e as notas destinadas à equipa técnica
-  deixam de aparecer.
+- **O trabalho escrito deixa de se perder sem aviso.** Relatórios, sumários, registos, construtor de elementos,
+  caracterização, perfis, comentários e lembretes perguntam antes de sair com alterações por guardar, esperam pela
+  gravação em curso e mantêm o texto quando a sessão expira, a ligação falha ou o servidor está indisponível.
+- **«Marcar como lecionada» já não apaga o sumário por guardar.** O texto fica, marcado «Por guardar». Se outro aparelho
+  tiver gravado entretanto, aparece o conflito em vez de uma versão sobrepor a outra.
+- **Gravações demoradas.** Um aviso discreto diz que a gravação está a demorar e permite recarregar a página. O que não
+  chegou a ser guardado é dito, em vez de se perder em silêncio. «Reportar problema» funciona mesmo nessa situação.
+- **Registos.** A primeira escolha numa lista (tipo, gravidade, domínio…) e a caixa do aluno já não são ignoradas.
+- **Rascunhos da grelha de correção.** Uma nota em que o professor volta a mexer, ou que recupera, fica com a data de
+  agora, para não ser tomada por antiga. O bónus por atribuir lê-se em palavras («sem bónus atribuído»).
+- **«Novidades».** As referências internas saem sem partir a frase, e as notas destinadas à equipa técnica deixam de
+  aparecer.
+
+### Ensino Superior (experimental)
+- **Corrigir enganos sem pedir ajuda:** nome e número do estudante, inscrições anuladas por engano (com «Repor»),
+  dados da unidade curricular e tentativas de exame, tudo com registo de quem corrigiu e quando. Uma inscrição ou uma
+  tentativa anulada deixa de contar nos resultados e não volta a contar ao restaurar uma cópia de segurança.
+- **Acrescentar à mão um estudante que já existe** propõe a ficha existente em vez de criar outra.
+- **«Níveis em que leciono»** nas Configurações. Quem se inscrever escolhe, no primeiro acesso, ensino básico e
+  secundário, ensino superior ou ambos (ou decide depois); quem já usa o Lapispro não vê esta pergunta. Com «Ambos»,
+  um alternador na barra lateral muda entre «Escola» e «Ensino Superior».
+- Os estudantes do Ensino Superior deixam de contar para o limite de alunos do plano Base durante a fase experimental.
+- A ativação do Ensino Superior pelo próprio professor está preparada mas **desligada**.
 
 ### Interno
-- Testes da grelha: nota apagada sem registo no servidor e «Ignorar rascunho» sem reescrever o que foi digitado.
-- Backoffice › Capacidades: o número de resgates de cada código conta todas as contas, não só a de quem consulta.
+- Testes da grelha (nota apagada, «Ignorar rascunho») e da proteção do trabalho com o router real.
+- Backoffice › Capacidades: o número de resgates de cada código conta todas as contas.
+- Reativar e inscrever alunos bloqueia a organização antes de contar o limite (sem corridas em MySQL).
+- Cópia de segurança no esquema 58 (retificações do Ensino Superior).
 
 ## [0.334.18] — 2026-12-26
 
