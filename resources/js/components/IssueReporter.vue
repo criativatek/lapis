@@ -26,6 +26,12 @@ import { capture } from '@/lib/screenshot';
 import type { Screenshot } from '@/lib/screenshot';
 import { hasUnsavedWork } from '@/lib/unsavedWork';
 
+// Com o «Lápis» o botão flutuante sai de cena e o painel de ajuda chama
+// `openReporter()`. Por omissão o botão existe, como sempre.
+const props = withDefaults(defineProps<{ launcher?: boolean }>(), { launcher: true });
+defineExpose({ openReporter: () => openReporter() });
+const emit = defineEmits<{ closed: [] }>();
+
 /**
  * Reportar um problema sem sair de onde se está.
  *
@@ -99,6 +105,13 @@ async function placeLauncher(): Promise<void> {
 
 onMounted(placeLauncher);
 watch(() => page.url, placeLauncher, { flush: 'post' });
+// O «Lápis» ligado ou desligado sem mudar de página tira e repõe o lugar na barra.
+watch(() => props.launcher, placeLauncher, { flush: 'post' });
+watch(open, (isOpen) => {
+    if (!isOpen) {
+        emit('closed');
+    }
+});
 const screenshot = ref<Screenshot | null>(null);
 const certified = ref(false);
 const zoomed = ref(false);
@@ -251,7 +264,9 @@ async function openReporter(): Promise<void> {
 
     try {
         const hide = Array.from(
-            document.querySelectorAll<HTMLElement>('[data-issue-launcher]'),
+            document.querySelectorAll<HTMLElement>(
+                '[data-issue-launcher], [data-lapis-overlay]',
+            ),
         );
 
         screenshot.value = await capture(hide, { silent: true });
@@ -277,7 +292,7 @@ async function takeScreenshot(): Promise<void> {
         // escurecido a 50% — o defeito reportado no SUP-2B5T3J.
         const hide = Array.from(
             document.querySelectorAll<HTMLElement>(
-                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher]',
+                '[role="dialog"], [data-slot="dialog-overlay"], [data-issue-launcher], [data-lapis-overlay]',
             ),
         );
 
@@ -345,6 +360,7 @@ function submit(): void {
     <div v-if="authenticated">
         <Teleport :to="headerSlot ?? 'body'" :disabled="headerSlot === null">
             <Button
+                v-if="launcher"
                 type="button"
                 :variant="headerSlot ? 'ghost' : 'secondary'"
                 size="sm"

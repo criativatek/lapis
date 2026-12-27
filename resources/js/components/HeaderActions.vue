@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { Bell, Search } from '@lucide/vue';
+import { Bell, Flag, Search } from '@lucide/vue';
 import { computed } from 'vue';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserMenuContent from '@/components/UserMenuContent.vue';
 import { useInitials } from '@/composables/useInitials';
+import { useLapisHelp } from '@/composables/useLapisHelp';
 
 /**
  * A ponta direita da barra: pesquisar nos sumários, o suporte e a conta.
@@ -21,6 +22,8 @@ import { useInitials } from '@/composables/useInitials';
  * quando a sidebar está recolhida ou fechada num telemóvel.
  */
 const page = usePage();
+// Com o «Lápis» (experimental) não há botão flutuante: «Reportar problema» vive aqui.
+const { active: lapisActive, requestReport } = useLapisHelp();
 const user = computed(() => page.props.auth.user);
 
 // No contexto do ensino superior não há sumários: a pesquisa não aparece (decisão de 23/12, M8).
@@ -69,8 +72,19 @@ const iconButton =
             ></span>
         </Link>
 
-        <!-- «Reportar problema» vem para aqui (IssueReporter). -->
-        <span class="contents" data-header-report-slot></span>
+        <button
+            v-if="lapisActive"
+            type="button"
+            :class="[iconButton, 'cursor-pointer']"
+            aria-label="Reportar problema"
+            title="Reportar problema"
+            data-testid="header-report"
+            @click="requestReport"
+        >
+            <Flag class="size-[18px]" aria-hidden="true" />
+        </button>
+        <!-- Com o «Lápis» desligado, «Reportar problema» vem para aqui (IssueReporter). -->
+        <span v-else class="contents" data-header-report-slot></span>
 
         <DropdownMenu v-if="user">
             <DropdownMenuTrigger as-child>

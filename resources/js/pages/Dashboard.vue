@@ -16,10 +16,12 @@ import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
 import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
+import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import HigherActivationCard from '@/components/teaching-levels/HigherActivationCard.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
+import type { LapisProps } from '@/composables/useLapisHelp';
 import { useReadinessDismissal } from '@/composables/useReadinessDismissal';
 import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
@@ -59,6 +61,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+const lapisProps = computed(() => page.props.lapisCharacter as LapisProps | undefined);
 
 // «Como começar»: o artigo do Centro de Ajuda que explica a mesma sequência.
 const gettingStartedHref = '/help/getting-started';
@@ -250,6 +253,10 @@ function restoreReadiness(): void {
         <AccompanimentGlance :glance="data.accompaniment" />
 
         <!-- Os três percursos de entrada: só numa conta nova, nunca um modal. -->
+        <!-- «Lápis»: acolhimento de uma conta nova. Sem o interruptor, não desenha nada. -->
+        <LapisMoment v-if="noClass && lapisProps?.newAccount" title="Boas-vindas ao Lapispro" class="mx-auto w-full max-w-3xl">
+            A preparação do ano faz-se por passos, ao seu ritmo.
+        </LapisMoment>
         <EntryPaths :readiness="readiness" :first-steps="firstSteps" />
 
         <!-- "Primeiros passos" (A1a) — a separate, dismissible adoption
