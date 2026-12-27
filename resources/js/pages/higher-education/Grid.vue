@@ -227,6 +227,13 @@ function onKey(
     }
 }
 
+/*
+ * Turmas grandes: cada linha é uma grelha CSS que o browser só desenha quando está à vista
+ * (`content-visibility`). Sem isto, cada célula escrita numa turma de 250 voltava a calcular o
+ * estilo de seis mil elementos (≈300 ms contra ≈100 ms, medidos).
+ */
+const large = computed(() => props.students.length > 60);
+
 /* ─── Pesquisa, ordenação e filtro ─── */
 const search = ref('');
 const group = ref('');
@@ -568,10 +575,13 @@ async function openReview(): Promise<void> {
                 class="max-h-[70vh] overflow-auto rounded-lg border border-border"
             >
                 <table
+                    role="table"
                     class="w-max min-w-full border-separate border-spacing-0 text-sm"
+                    :class="{ 'large-grid': large }"
+                    :style="{ '--grid-items': items.length }"
                 >
-                    <thead class="sticky top-0 z-20 bg-muted">
-                        <tr v-if="groupHeaders.length > 0">
+                    <thead role="rowgroup" class="sticky top-0 z-20 bg-muted">
+                        <tr v-if="groupHeaders.length > 0" role="row">
                             <th
                                 class="sticky left-0 z-30 border-r border-border bg-muted"
                                 colspan="1"
@@ -580,14 +590,19 @@ async function openReview(): Promise<void> {
                                 v-for="(header, index) in groupHeaders"
                                 :key="index"
                                 :colspan="header.span"
+                                :style="{ gridColumn: `span ${header.span}` }"
                                 scope="colgroup"
                                 class="border-b border-l border-border bg-muted px-2 py-1 text-center"
                             >
                                 {{ header.label }}
                             </th>
-                            <th class="bg-muted" colspan="3"></th>
+                            <th
+                                class="bg-muted"
+                                colspan="3"
+                                style="grid-column: span 3"
+                            ></th>
                         </tr>
-                        <tr>
+                        <tr role="row">
                             <th
                                 scope="col"
                                 class="sticky left-0 z-30 border-r border-b border-border bg-muted px-2 py-1.5 text-left"
@@ -626,7 +641,7 @@ async function openReview(): Promise<void> {
                             </th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody role="rowgroup">
                         <GridRow
                             v-for="(student, index) in visible"
                             :key="student.enrollment"
@@ -708,3 +723,32 @@ async function openReview(): Promise<void> {
         </template>
     </div>
 </template>
+
+<style scoped>
+.large-grid,
+.large-grid thead,
+.large-grid :deep(tbody) {
+    display: block;
+}
+
+.large-grid :deep(tr) {
+    --name-column: 7rem;
+    display: grid;
+    grid-template-columns: var(--name-column) repeat(
+            var(--grid-items),
+            5rem
+        ) 9rem 13rem 8rem;
+    width: max-content;
+}
+
+@media (min-width: 640px) {
+    .large-grid :deep(tr) {
+        --name-column: 15rem;
+    }
+}
+
+.large-grid :deep(tbody tr) {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 3.25rem;
+}
+</style>

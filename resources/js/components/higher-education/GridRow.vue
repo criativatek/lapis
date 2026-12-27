@@ -80,7 +80,7 @@ function problem(key: string): string | undefined {
 </script>
 
 <template>
-    <tr :data-test="`grid-row-${student.enrollment}`">
+    <tr role="row" :data-test="`grid-row-${student.enrollment}`">
         <th
             scope="row"
             class="sticky left-0 z-10 w-28 max-w-28 border-r border-b border-border bg-card px-2 py-1 text-left font-medium sm:w-60 sm:max-w-60"
