@@ -192,4 +192,52 @@ describe('lessons/Show — proteção do sumário', () => {
         expect(paths()).toEqual([]);
         expect(wrapper.find('[data-testid="unsaved-changes-dialog"]').exists()).toBe(true);
     });
+
+    const summaryOf = (content: string) => ({ content, resources: null, homework: null, reviewed_at: null });
+
+    it('se outro aparelho gravou entretanto, «lecionada» não adota a versão nova: o conflito aparece', async () => {
+        const wrapper = mountPage();
+        const summary = fake().forms[0];
+        summary.content = 'Escrito na v4';
+
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), ...taught, summary_version: 5, summary: summaryOf('Gravado noutro aparelho') } } as never);
+        await flushPromises();
+
+        expect(summary.content).toBe('Escrito na v4');
+        expect(summary.summary_version).toBe(4);
+    });
+
+    it('sem nada escrito, «lecionada» repõe o que o servidor tem, com a versão nova', async () => {
+        const wrapper = mountPage();
+        const summary = fake().forms[0];
+
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), ...taught, summary_version: 5, summary: summaryOf('Gravado noutro aparelho') } } as never);
+        await flushPromises();
+
+        expect(summary.content).toBe('Gravado noutro aparelho');
+        expect(summary.summary_version).toBe(5);
+    });
+
+    it('um número de lição por guardar não se repõe ao marcar como lecionada', async () => {
+        const wrapper = mountPage();
+        const number = () => wrapper.get('input[inputmode="numeric"], input[type="number"]');
+        await number().setValue('12');
+
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), ...taught, summary_version: 5 } } as never);
+        await flushPromises();
+
+        expect((number().element as HTMLInputElement).value).toBe('12');
+    });
+
+    it('com só o lembrete por guardar, o diálogo fala do lembrete', async () => {
+        const wrapper = mountPage();
+        await wrapper.setProps({ lesson: { ...lessonProps(wrapper), can_update: false } } as never);
+        await flushPromises();
+        await wrapper.get('#lesson-reminder-only').setValue('Lembrete');
+
+        fake().router.visit('/classes');
+        await flushPromises();
+
+        expect(wrapper.get('[data-testid="unsaved-changes-dialog"]').element.parentElement!.textContent).toContain('No lembrete de');
+    });
 });

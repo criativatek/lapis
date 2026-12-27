@@ -33,7 +33,7 @@ import SaveState from '@/components/SaveState.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { queueWrite, writing } from '@/composables/teacherWrites';
+import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useTeacherWork } from '@/composables/useTeacherWork';
 import { requestLeaving, useUnsavedForm } from '@/composables/useUnsavedForms';
@@ -438,6 +438,7 @@ function saveSection(section: SectionPayload): Promise<boolean> {
                 },
             }),
         ),
+        `section:${section.ulid}`,
     );
 }
 
@@ -448,19 +449,20 @@ function toggleIncluded(section: SectionPayload) {
             { included: !section.included },
             track({ preserveScroll: true }),
         ),
+        { key: `section:${section.ulid}` },
     );
 }
 
 function regenerateSection(section: SectionPayload) {
-    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/gerar`, {}, track({ preserveScroll: true })));
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/gerar`, {}, track({ preserveScroll: true })), { key: `section:${section.ulid}` });
 }
 
 function restoreSection(section: SectionPayload) {
-    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/restaurar`, {}, track({ preserveScroll: true })));
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/restaurar`, {}, track({ preserveScroll: true })), { key: `section:${section.ulid}` });
 }
 
 function regenerateAll() {
-    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/gerar`, {}, track({ preserveScroll: true })));
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/gerar`, {}, track({ preserveScroll: true })), { key: 'report' });
 }
 
 // ------------------------------------------------------- aperfeiçoar redação
@@ -694,7 +696,7 @@ function derive() {
 
 // M5: «Atualizar para a versão em vigor» troca a versão do momento e mantém o texto escrito.
 function updateMoment() {
-    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/momento`, {}, track({ preserveScroll: true })));
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/momento`, {}, track({ preserveScroll: true })), { key: 'moment' });
 }
 
 // M5: um relatório novo sobre a versão em vigor, pela derivação que já existe.
@@ -831,7 +833,7 @@ function print(): void {
         >
             <p>{{ momentState.message }}</p>
             <p v-if="momentState.reason" class="mt-1 text-muted-foreground">Motivo: {{ momentState.reason }}</p>
-            <Button v-if="momentState.can_update && can.update" size="sm" variant="outline" class="mt-3" data-testid="report-moment-update" :disabled="writing" @click="updateMoment">
+            <Button v-if="momentState.can_update && can.update" size="sm" variant="outline" class="mt-3" data-testid="report-moment-update" :disabled="isPending('moment')" @click="updateMoment">
                 Atualizar para a versão em vigor
             </Button>
             <Button v-if="momentState.can_derive && can.derive" size="sm" variant="outline" class="mt-3" data-testid="report-moment-derive" @click="deriveOnCurrentMoment">
@@ -1172,7 +1174,7 @@ function print(): void {
                             <ArrowUpDown class="size-3.5" />
                             Reordenar
                         </Button>
-                        <Button v-if="can.update" variant="outline" size="sm" :disabled="writing" @click="regenerateAll">
+                        <Button v-if="can.update" variant="outline" size="sm" :disabled="isPending('report')" @click="regenerateAll">
                             <RefreshCw class="size-3.5" />
                             Regenerar tudo
                         </Button>
@@ -1238,7 +1240,7 @@ function print(): void {
                                 :busy="rewritingSection === section.ulid"
                                 @request="(mode) => requestRewrite(section, mode)"
                             />
-                            <Button variant="ghost" size="sm" :disabled="writing" @click="toggleIncluded(section)">
+                            <Button variant="ghost" size="sm" :disabled="isPending(`section:${section.ulid}`)" @click="toggleIncluded(section)">
                                 {{ section.included ? 'Excluir' : 'Incluir' }}
                             </Button>
                             <Button
@@ -1246,11 +1248,11 @@ function print(): void {
                                 variant="ghost"
                                 size="sm"
                                 title="Restaurar o texto automático"
-                                :disabled="writing" @click="restoreSection(section)"
+                                :disabled="isPending(`section:${section.ulid}`)" @click="restoreSection(section)"
                             >
                                 <RotateCcw class="size-3.5" />
                             </Button>
-                            <Button variant="ghost" size="sm" title="Regenerar a partir dos dados atuais" :disabled="writing" @click="regenerateSection(section)">
+                            <Button variant="ghost" size="sm" title="Regenerar a partir dos dados atuais" :disabled="isPending(`section:${section.ulid}`)" @click="regenerateSection(section)">
                                 <RefreshCw class="size-3.5" />
                             </Button>
                             <Button v-if="editing !== section.ulid" variant="ghost" size="sm" @click="startEditing(section)">
@@ -1278,7 +1280,7 @@ function print(): void {
                             class="w-full rounded-md border border-border bg-background p-3 text-sm leading-relaxed"
                         ></textarea>
                         <div class="flex gap-2">
-                            <Button size="sm" :disabled="writing" @click="saveSection(section)">
+                            <Button size="sm" :disabled="isPending(`section:${section.ulid}`)" @click="saveSection(section)">
                                 <Check class="size-3.5" />
                                 Guardar
                             </Button>

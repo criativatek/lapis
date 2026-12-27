@@ -10,7 +10,7 @@ import RecordCommunicationDialog from '@/components/records/RecordCommunicationD
 import { warningFactUrl } from '@/components/records/warningFacts';
 import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
-import { queueWrite, writing } from '@/composables/teacherWrites';
+import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
@@ -771,12 +771,13 @@ function resolveConflict(choice: ConflictChoice, recreate = false): void {
 function undo(record: EvidenceRecordRow): void {
     void queueWrite((track) =>
         router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, track({ preserveScroll: true })),
+        { key: `record:${record.ulid}` },
     );
 }
 
 function remove(record: EvidenceRecordRow): void {
     if (confirm('Eliminar este registo?')) {
-        void queueWrite((track) => router.delete(`/records/${record.ulid}`, track({ preserveScroll: true })));
+        void queueWrite((track) => router.delete(`/records/${record.ulid}`, track({ preserveScroll: true })), { key: `record:${record.ulid}` });
     }
 }
 
@@ -1695,7 +1696,7 @@ watch(
                         type="button"
                         class="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-muted/40"
                         data-test="record-undo"
-                        :disabled="writing" @click="undo(record)"
+                        :disabled="isPending(`record:${record.ulid}`)" @click="undo(record)"
                     >
                         Desfazer
                     </button>
@@ -1712,7 +1713,7 @@ watch(
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600"
                         :aria-label="`Remover registo de ${recordSubjectInSentence(record)}`"
-                        :disabled="writing" @click="remove(record)"
+                        :disabled="isPending(`record:${record.ulid}`)" @click="remove(record)"
                     >
                         <Trash2 class="size-4" />
                     </button>

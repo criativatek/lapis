@@ -33,7 +33,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
-import { dropWrites, isDispatching, isQueueBusy, pendingWrites, queueWrite, writing } from '@/composables/teacherWrites';
+import { dropWrites, isDispatching, isPending, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import type { WorkStatus } from '@/composables/useTeacherWork';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { markLessonsStale, recordConfirmedSummary } from '@/lib/confirmedSummaries';
@@ -229,6 +229,16 @@ const summaryForm = useForm({
 
 // O que se escrever enquanto o sumário grava continua por guardar.
 keepLaterEdits(summaryForm);
+
+/** O texto que o servidor tinha na versão que o formulário leva (`summary_version`). */
+const TEXT_FIELDS = ['content', 'private_notes', 'resources', 'homework'] as const;
+const serverTexts = () => ({
+    content: props.lesson.summary?.content ?? '',
+    private_notes: props.lesson.personal_reminder ?? '',
+    resources: props.lesson.summary?.resources ?? '',
+    homework: props.lesson.summary?.homework ?? '',
+});
+let base = serverTexts();
 const summarySavedAt = ref<Date | null>(null);
 
 // ------------------------------------------------- o número da lição (0.169.0)
@@ -295,7 +305,7 @@ const reminderForm = useForm({ private_notes: props.lesson.personal_reminder ?? 
 keepLaterEdits(reminderForm);
 const reminderDirty = computed(() => reminderForm.isDirty || hasLaterEdits(reminderForm));
 function saveReminder(): Promise<boolean> {
-    return queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })), { owner: summaryForm });
+    return queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })), { owner: summaryForm, key: 'reminder' });
 }
 
 /** «Guardar e continuar»: o que estiver por guardar, lembrete incluído. */
@@ -346,6 +356,7 @@ function clearSummary(): void {
             clearDialogOpen.value = false;
             summaryForm.content = '';
             summaryForm.summary_version = props.lesson.summary_version ?? 0;
+            base = { ...base, content: '' };
             summaryForm.defaults({ ...summaryForm.data(), content: '' });
         },
         onFinish: releaseSubmission,
@@ -369,24 +380,32 @@ watch(
             return;
         }
 
+        const server = serverTexts();
         const fresh = {
-            content: props.lesson.summary?.content ?? '',
-            private_notes: props.lesson.personal_reminder ?? '',
-            resources: props.lesson.summary?.resources ?? '',
-            homework: props.lesson.summary?.homework ?? '',
+            ...server,
             absent: [] as string[],
             summary_version: props.lesson.summary_version ?? 0,
         };
+        // Vê-se ANTES de mexer nos valores por omissão: há texto escrito por cima da base?
+        const typed = TEXT_FIELDS.some((field) => summaryForm[field] !== base[field]);
+        const unchangedOnServer = TEXT_FIELDS.every((field) => server[field] === base[field]);
+        const numberTyped = numberDirty.value;
 
         summaryForm.defaults(fresh);
 
-        // «Marcar como lecionada» não mexe no texto: o que estava escrito por guardar fica no
-        // ecrã, agora comparado com o que o servidor tem.
-        if (outcome === 'taught') {
+        // «Marcar como lecionada» não mexe no texto escrito. A versão nova só se adota se o
+        // servidor ainda tiver o texto de onde se partiu; senão fica a antiga, o servidor
+        // recusa a gravação e o conflito aparece — nunca se apaga o que outro aparelho gravou.
+        if (outcome === 'taught' && typed) {
             summaryForm.absent = [];
-            summaryForm.summary_version = fresh.summary_version;
+
+            if (unchangedOnServer) {
+                summaryForm.summary_version = fresh.summary_version;
+                base = server;
+            }
         } else {
             summaryForm.reset();
+            base = server;
         }
 
         summaryForm.clearErrors();
@@ -396,7 +415,12 @@ watch(
         conflictNotice.value = null;
         saveFailure.value = null;
         numberOriginal.value = numberDraftFromLesson(props.lesson);
-        numberDraft.value = numberDraftFromLesson(props.lesson);
+
+        // Um número de lição alterado e por guardar também não se repõe.
+        if (!(outcome === 'taught' && numberTyped)) {
+            numberDraft.value = numberDraftFromLesson(props.lesson);
+        }
+
         numberLocalErrors.value = NO_NUMBER_ERRORS;
         numberPreview.value = null;
     },
@@ -542,6 +566,7 @@ function resolveConflict(choice: 'combine' | 'keep-mine' | 'use-stored'): void {
     }
 
     summaryForm.summary_version = current.version;
+    base = serverTexts();
     summaryForm.clearErrors('summary_version');
     summaryTextarea.value?.focus();
 }
@@ -685,6 +710,7 @@ function sendSummary(preview: LessonNumberPreview | null): Promise<boolean> {
                     // Antes de o formulário se dar por limpo, para a versão nova
                     // ficar também no ponto de partida.
                     summaryForm.summary_version = props.lesson.summary_version ?? 0;
+                    base = serverTexts();
                     // Gravação CONFIRMADA: a semana mostra este texto mesmo que o
                     // histórico a reponha com as props de antes.
                     recordConfirmedSummary(
@@ -712,7 +738,7 @@ function sendSummary(preview: LessonNumberPreview | null): Promise<boolean> {
                     resolve(saved);
                 },
             })),
-            { owner: summaryForm },
+            { owner: summaryForm, key: 'summary' },
         );
     });
 }
@@ -725,7 +751,9 @@ function markTaught(): void {
         onSuccess: markLessonsStale,
         onFinish: releaseSubmission,
     }),
-    ));
+    ),
+    { key: 'taught' },
+    );
 }
 
 // Leaving with a sumário half-written loses it silently: nothing on this page
@@ -986,7 +1014,7 @@ function goBack(event: MouseEvent): void {
                 <p class="text-sm text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>
                 <textarea id="lesson-reminder-only" v-model="reminderForm.private_notes" name="private_notes" rows="4" maxlength="16000" class="min-h-28 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 leading-relaxed" :disabled="reminderForm.processing" />
                 <InputError :message="reminderForm.errors.private_notes" />
-                <Button type="submit" class="min-h-11 sm:w-fit" :disabled="reminderForm.processing || writing">
+                <Button type="submit" class="min-h-11 sm:w-fit" :disabled="reminderForm.processing || isPending('reminder')">
                     <Save class="size-4" /> Guardar lembrete
                 </Button>
             </form>
@@ -1101,12 +1129,12 @@ function goBack(event: MouseEvent): void {
             </details>
 
             <div class="flex flex-col gap-3 sm:flex-row">
-                <Button type="submit" size="lg" class="min-h-12 flex-1 text-base" :disabled="summaryForm.processing || numberChecking || writing">
+                <Button type="submit" size="lg" class="min-h-12 flex-1 text-base" :disabled="summaryForm.processing || numberChecking || isPending('summary')">
                     <Spinner v-if="summaryForm.processing || numberChecking" />
                     <Save v-else class="size-5" />
                     {{ summaryForm.processing || numberChecking ? 'A guardar…' : 'Guardar' }}
                 </Button>
-                <Button v-if="lesson.status !== 'taught' && lesson.outcome === null" type="button" size="lg" variant="secondary" class="min-h-12" :disabled="taughtForm.processing || writing" @click="markTaught">
+                <Button v-if="lesson.status !== 'taught' && lesson.outcome === null" type="button" size="lg" variant="secondary" class="min-h-12" :disabled="taughtForm.processing || isPending('taught')" @click="markTaught">
                     <Spinner v-if="taughtForm.processing" />
                     <Check v-else class="size-5" />
                     Marcar como lecionada
@@ -1229,8 +1257,8 @@ function goBack(event: MouseEvent): void {
         <UnsavedChangesDialog
             :open="guard.pending.value !== null"
             :context="`${lesson.context_label} (${lessonDate}, ${lessonTime})`"
-            lead="No sumário de"
-            saving-text="A guardar o sumário…"
+            :lead="reminderDirty && !summaryDirty ? 'No lembrete de' : 'No sumário de'"
+            :saving-text="reminderDirty && !summaryDirty ? 'A guardar o lembrete…' : 'A guardar o sumário…'"
             :saving="guard.saving.value"
             @stay="guard.stay"
             @leave="guard.leaveWithoutSaving"
