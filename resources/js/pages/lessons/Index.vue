@@ -91,7 +91,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
-import { isDispatching, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
+import { dropWrites, isDispatching, isQueueBusy, pendingWrites, queueWrite } from '@/composables/teacherWrites';
 import { useSummarySearch } from '@/composables/useSummarySearch';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { compareActivitySessions } from '@/lib/activitySessions';
@@ -1117,6 +1117,9 @@ function cancelNumberConfirmation(): void {
     }
 }
 
+/** O dono das gravações do sumário na fila da página. */
+const summaryWrites = {};
+
 /**
  * O pedido de gravação propriamente dito. `preview` só vem quando o número
  * mudou: então as chaves da numeração (e a confirmação) seguem no mesmo PATCH,
@@ -1256,6 +1259,7 @@ function persistSummary(
                     },
                 }),
             ),
+            { owner: summaryWrites },
         );
     });
 }
@@ -1355,6 +1359,8 @@ const guard = useUnsavedChangesGuard({
     inFlight: pendingWrites,
     save: saveSummary,
     discard: () => {
+        // O que ainda esperava por vez também se descarta.
+        dropWrites(summaryWrites);
         editor.value = null;
     },
 });

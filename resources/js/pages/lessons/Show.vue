@@ -295,7 +295,7 @@ const reminderForm = useForm({ private_notes: props.lesson.personal_reminder ?? 
 keepLaterEdits(reminderForm);
 const reminderDirty = computed(() => reminderForm.isDirty || hasLaterEdits(reminderForm));
 function saveReminder(): Promise<boolean> {
-    return queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })));
+    return queueWrite((track) => reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, track({ preserveScroll: true })), { owner: summaryForm });
 }
 
 /** «Guardar e continuar»: o que estiver por guardar, lembrete incluído. */
