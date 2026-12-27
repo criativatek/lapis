@@ -8,7 +8,6 @@ import { computed, reactive, ref, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
-import { formatDecimal } from '@/lib/higherEducation';
 import {
     cents,
     formatCents,
@@ -162,7 +161,9 @@ function currentText(row: ReviewRow): string {
 
     return row.current.status === 'absent'
         ? 'Falta'
-        : formatDecimal(row.current.value);
+        : row.current.value === null
+          ? '—'
+          : formatCents(cents(row.current.value));
 }
 
 function origin(row: ReviewRow): string {
@@ -205,7 +206,8 @@ const ACTIONS: Record<string, string> = {
         <p class="text-sm" data-test="review-summary">
             {{ counts.complete }} corrigidos · {{ counts.incomplete }} em curso
             · {{ counts.notStarted }} por corrigir ·
-            {{ counts.absent }} faltaram · {{ counts.excused }} dispensados
+            {{ counts.absent }} com falta ·
+            {{ counts.excused }} com dispensa
         </p>
         <p
             v-if="closed"

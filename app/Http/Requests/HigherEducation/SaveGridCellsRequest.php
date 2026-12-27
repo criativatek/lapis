@@ -25,7 +25,7 @@ class SaveGridCellsRequest extends FormRequest
             'cells.*.enrollment' => ['required', 'string', 'max:26'],
             'cells.*.item' => ['required', 'string', 'max:26'],
             'cells.*.state' => ['required', Rule::in(HigherEducationGridCell::STATES)],
-            'cells.*.points' => ['nullable', 'max:12'],
+            'cells.*.points' => ['nullable', 'string', 'max:12'],
             'cells.*.version' => ['nullable', 'integer', 'min:0'],
             'students' => ['present', 'array', 'max:2000'],
             'students.*.enrollment' => ['required', 'string', 'max:26'],
