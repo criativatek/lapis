@@ -9,7 +9,7 @@ const name = useId();
 const options = [
     { value: 'completo', label: 'Completa', hint: 'No canto (em ecrãs largos), no painel de ajuda e no acolhimento.' },
     { value: 'discreto', label: 'Discreta', hint: 'Só dentro do painel de ajuda.' },
-    { value: 'desligado', label: 'Desligada', hint: 'Sem figura. «Ajuda» continua na barra de topo.' },
+    { value: 'desligado', label: 'Desligada', hint: 'Sem figura: a aplicação fica como é sem o Lápis.' },
 ] as const;
 </script>
 
