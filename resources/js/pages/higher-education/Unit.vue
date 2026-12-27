@@ -12,7 +12,11 @@ import {
 } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import StudentEditDialog from '@/components/higher-education/StudentEditDialog.vue';
+import type { StudentCorrection } from '@/components/higher-education/StudentEditDialog.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
+import UnitEditDialog from '@/components/higher-education/UnitEditDialog.vue';
+import type { UnitCorrection } from '@/components/higher-education/UnitEditDialog.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
@@ -193,6 +197,17 @@ export type Props = {
         improvements: Record<string, HistoryEntry[]>;
     };
     canEdit: boolean;
+    corrections?: Record<string, StudentCorrection[]>;
+    annulled?: {
+        enrollment: string;
+        name: string;
+        number: string | null;
+        at?: string | null;
+        by?: string | null;
+    }[];
+    otherUnits?: { ulid: string; name: string }[];
+    annulledExams?: Record<string, ExamAttempt[]>;
+    unitHistory?: UnitCorrection[];
 };
 
 const props = defineProps<Props>();
@@ -248,9 +263,161 @@ function stayOnPage(request: () => void): void {
 
 /* ------------------------------------------------------------------ Estudantes */
 
-const studentForm = useForm({ name: '', number: '' });
+const studentForm = useForm({ name: '', number: '', resolution: '' });
 
+/*
+ * O servidor propõe a ficha existente (as regras da lista colada). As escolhas valem para o que está
+ * escrito: se o nome ou o número mudarem, o aviso sai.
+ */
+const duplicate = computed(() => {
+    const errors = studentForm.errors as Record<string, string | undefined>;
+
+    return errors.duplicate
+        ? {
+              message: errors.duplicate,
+              options: (errors.duplicate_options ?? '').split(','),
+              enrollment: errors.duplicate_enrollment,
+          }
+        : null;
+});
+
+watch(
+    () => [studentForm.name, studentForm.number],
+    () => studentForm.clearErrors(),
+);
+
+function resolveDuplicate(resolution: 'same' | 'other'): void {
+    studentForm.resolution = resolution;
+    addStudent();
+}
+
+const editingStudent = ref<{
+    enrollment: string;
+    name: string;
+    number: string | null;
+} | null>(null);
 const importOpen = ref(false);
+
+const editingUnit = ref(false);
+
+/* Uma tentativa registada por engano: anula-se (com confirmação) e pode repor-se. */
+const annullingExam = ref<{ name: string; attempt: ExamAttempt } | null>(null);
+const examStatusForm = useForm({ revision: null as number | null });
+
+function changeExamStatus(
+    attempt: ExamAttempt,
+    action: 'anular' | 'repor',
+): void {
+    examStatusForm.revision = props.revisions.exams[attempt.ulid] ?? null;
+    stayOnPage(() =>
+        examStatusForm.post(`/superior/exames/${attempt.ulid}/${action}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                annullingExam.value = null;
+                // O botão usado desapareceu: o foco vai para o que o desfaz.
+                const next = action === 'repor' ? 'annul-exam' : 'restore-exam';
+                focusSoon(`[data-test="${next}-${attempt.ulid}"]`);
+            },
+            // Recusado: a página trouxe a tentativa como está agora, por isso o diálogo, aberto
+            // sobre a anterior, fecha e a razão fica junto da lista.
+            onError: () => {
+                annullingExam.value = null;
+                focusSoon('[data-test="exam-status-error"]');
+            },
+        }),
+    );
+}
+
+// Um diálogo novo não herda a recusa do anterior.
+watch(annullingExam, (opened) => {
+    if (opened !== null) {
+        examStatusForm.clearErrors();
+    }
+});
+
+const examStatusError = computed(
+    () => Object.values(examStatusForm.errors as Record<string, string>)[0],
+);
+
+/* Anular não é apagar: a inscrição volta, com tudo o que tinha. */
+const restoreForm = useForm({});
+
+const studentImport = ref<InstanceType<typeof StudentListImport> | null>(null);
+const restoreErrorRegion = ref<HTMLElement | null>(null);
+
+/*
+ * O botão usado desaparece com a gravação, e o diálogo, ao fechar, ainda tenta devolver o foco a
+ * quem o abriu: insiste-se até o foco chegar onde faz sentido.
+ */
+function focusSoon(selector: string, attempts = 20): void {
+    setTimeout(() => {
+        const target = document.querySelector<HTMLElement>(selector);
+        target?.focus();
+
+        if ((!target || document.activeElement !== target) && attempts > 0) {
+            focusSoon(selector, attempts - 1);
+        }
+    }, 50);
+}
+
+function restoreEnrollment(enrollment: string): void {
+    // Lido agora: depois da resposta, o aviso de duplicado já não existe.
+    const fromForm = duplicate.value?.enrollment === enrollment;
+
+    stayOnPage(() =>
+        restoreForm.post(`${base.value}/estudantes/${enrollment}/repor`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                if (fromForm) {
+                    studentForm.reset();
+                }
+
+                // A lista colada fica como está (texto e decisões) e é lida outra vez.
+                const restored = `[data-test="edit-student-${enrollment}"]`;
+                const list = importOpen.value ? studentImport.value : null;
+
+                if (list === null) {
+                    focusSoon(restored);
+                } else {
+                    void list.refresh().then((refreshed) => {
+                        if (!refreshed) {
+                            focusSoon(restored);
+                        }
+                    });
+                }
+            },
+            onError: () =>
+                void nextTick(() => restoreErrorRegion.value?.focus()),
+        }),
+    );
+}
+
+const restoreError = computed(
+    () => Object.values(restoreForm.errors as Record<string, string>)[0],
+);
+
+/** O que está lançado para um estudante, para a confirmação dizer o que fica guardado. */
+function recordSummary(enrollment: string): string {
+    const scores = Object.keys(props.scores[enrollment] ?? {}).length;
+    const exams = (props.exams[enrollment] ?? []).length;
+    const parts = [];
+
+    if (scores > 0) {
+        parts.push(
+            scores === 1 ? '1 classificação' : `${scores} classificações`,
+        );
+    }
+
+    if (props.improvements[enrollment]) {
+        parts.push('acréscimo de melhoria');
+    }
+
+    if (exams > 0) {
+        parts.push(exams === 1 ? '1 exame' : `${exams} exames`);
+    }
+
+    return parts.join(', ');
+}
 
 function onStudentsImported(): void {
     stayOnPage(() => router.reload());
@@ -261,6 +428,7 @@ function addStudent(): void {
         studentForm.post(`${base.value}/estudantes`, {
             preserveScroll: true,
             onSuccess: () => studentForm.reset(),
+            onFinish: () => (studentForm.resolution = ''),
         }),
     );
 }
@@ -1373,6 +1541,8 @@ function examRelevant(enrollment: string): boolean {
 
     return (
         (props.exams[enrollment] ?? []).length > 0 ||
+        // Uma tentativa anulada tem de continuar à vista, para se poder repor.
+        (props.annulledExams?.[enrollment] ?? []).length > 0 ||
         result?.periodic_state === 'exam_required'
     );
 }
@@ -1507,7 +1677,7 @@ function saveExam(): void {
 
 /*
  * Dois avisos no diálogo, sem impedir nada: o que o regime em vigor não vai usar e o que já está
- * registado. Uma tentativa corrige-se, não se apaga — um duplicado ficaria para sempre.
+ * registado. Uma tentativa corrige-se ou anula-se, nunca se apaga.
  */
 const examAlreadyApproved = computed(
     () =>
@@ -1764,6 +1934,67 @@ function printPage(): void {
             :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`"
         />
 
+        <div v-if="canEdit" class="-mt-2 print:hidden">
+            <Button
+                type="button"
+                variant="link"
+                class="min-h-11 px-0"
+                data-test="edit-unit"
+                @click="editingUnit = true"
+                >Corrigir nome, código ou edição</Button
+            >
+        </div>
+        <UnitEditDialog
+            :base="base"
+            :unit="unit"
+            :open="editingUnit"
+            :history="unitHistory ?? []"
+            @close="editingUnit = false"
+            @submit="stayOnPage"
+        />
+        <Dialog
+            :open="annullingExam !== null"
+            @update:open="!$event && (annullingExam = null)"
+        >
+            <DialogContent v-if="annullingExam">
+                <DialogHeader>
+                    <DialogTitle>Anular tentativa de exame</DialogTitle>
+                    <DialogDescription>
+                        {{ annullingExam.name }} ·
+                        {{ SEASON_LABELS[annullingExam.attempt.season] }}:
+                        {{
+                            annullingExam.attempt.status === 'absent'
+                                ? 'faltou'
+                                : formatDecimal(annullingExam.attempt.score)
+                        }}. Deixa de contar e sai da pauta. Fica guardada e pode
+                        repô-la. Se tinha escolhido qual tentativa conta, essa
+                        escolha fica suspensa enquanto estiver anulada.
+                    </DialogDescription>
+                </DialogHeader>
+                <InputError :message="examStatusError" />
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11"
+                        @click="annullingExam = null"
+                        >Manter</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        class="min-h-11"
+                        data-test="confirm-annul-exam"
+                        :disabled="examStatusForm.processing"
+                        @click="
+                            changeExamStatus(annullingExam.attempt, 'anular')
+                        "
+                        >Anular tentativa</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
         <div
             class="flex flex-wrap gap-2 print:hidden"
             role="tablist"
@@ -1804,6 +2035,9 @@ function printPage(): void {
                     <tr>
                         <th class="px-4 py-2.5 font-medium">Número</th>
                         <th class="px-4 py-2.5 font-medium">Nome</th>
+                        <th v-if="canEdit" class="px-4 py-2.5">
+                            <span class="sr-only">Ações</span>
+                        </th>
                     </tr>
                 </template>
                 <template #body>
@@ -1813,6 +2047,18 @@ function printPage(): void {
                         </td>
                         <td class="px-4 py-3 font-medium">
                             {{ student.name }}
+                        </td>
+                        <td v-if="canEdit" class="px-4 py-1 text-right">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="min-h-11"
+                                :aria-label="`Corrigir ${student.name}`"
+                                :data-test="`edit-student-${student.enrollment}`"
+                                @click="editingStudent = student"
+                                >Corrigir</Button
+                            >
                         </td>
                     </tr>
                 </template>
@@ -1849,8 +2095,10 @@ function printPage(): void {
                 </div>
                 <StudentListImport
                     v-if="importOpen"
+                    ref="studentImport"
                     :class-ulid="unit.ulid"
                     @imported="onStudentsImported"
+                    @restore="restoreEnrollment"
                     @cancel="importOpen = false"
                 />
             </section>
@@ -1885,7 +2133,138 @@ function printPage(): void {
                     :disabled="studentForm.processing"
                     ><Plus class="size-4" /> Adicionar estudante</Button
                 >
+                <div
+                    v-if="duplicate"
+                    class="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-3"
+                    role="alert"
+                    data-test="student-duplicate"
+                >
+                    <p>{{ duplicate.message }}</p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="
+                                duplicate.options.includes('restore') &&
+                                duplicate.enrollment
+                            "
+                            type="button"
+                            class="min-h-11"
+                            data-test="duplicate-restore"
+                            :disabled="restoreForm.processing"
+                            @click="restoreEnrollment(duplicate.enrollment)"
+                            >Repor essa inscrição</Button
+                        >
+                        <Button
+                            v-if="duplicate.options.includes('same')"
+                            type="button"
+                            class="min-h-11"
+                            data-test="duplicate-same"
+                            :disabled="studentForm.processing"
+                            @click="resolveDuplicate('same')"
+                            >É a mesma pessoa: inscrever essa ficha</Button
+                        >
+                        <Button
+                            v-if="duplicate.options.includes('other')"
+                            type="button"
+                            variant="outline"
+                            class="min-h-11"
+                            data-test="duplicate-other"
+                            :disabled="studentForm.processing"
+                            @click="resolveDuplicate('other')"
+                            >É outra pessoa: criar ficha nova</Button
+                        >
+                    </div>
+                </div>
             </form>
+
+            <div
+                v-if="(annulled ?? []).length > 0"
+                class="rounded-md border p-3 text-sm"
+                data-test="annulled-enrollments"
+            >
+                <h3 class="font-medium">
+                    Inscrições anuladas ({{ annulled?.length }})
+                </h3>
+                <p class="text-muted-foreground">
+                    Não aparecem na pauta nem contam. Nada foi apagado.
+                </p>
+                <ul class="mt-2 divide-y">
+                    <li
+                        v-for="student in annulled"
+                        :key="student.enrollment"
+                        class="flex flex-wrap items-center justify-between gap-2 py-1"
+                    >
+                        <span>
+                            {{ student.name }} ·
+                            {{ student.number ?? 'sem número' }}
+                            <span
+                                v-if="student.at"
+                                class="block text-xs text-muted-foreground"
+                                >Anulada em {{ formatWhen(student.at)
+                                }}<template v-if="student.by"
+                                    >, por {{ student.by }}</template
+                                ></span
+                            >
+                        </span>
+                        <span class="flex gap-2">
+                            <Button
+                                v-if="canEdit"
+                                type="button"
+                                variant="ghost"
+                                class="min-h-11"
+                                :aria-label="`Corrigir ${student.name}`"
+                                :data-test="`edit-annulled-${student.enrollment}`"
+                                @click="editingStudent = student"
+                                >Corrigir</Button
+                            >
+                            <Button
+                                v-if="canEdit"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11"
+                                :disabled="restoreForm.processing"
+                                :aria-label="`Repor ${student.name}`"
+                                :data-test="`restore-${student.enrollment}`"
+                                @click="restoreEnrollment(student.enrollment)"
+                                >Repor</Button
+                            >
+                        </span>
+                    </li>
+                </ul>
+                <div
+                    ref="restoreErrorRegion"
+                    tabindex="-1"
+                    data-test="restore-error"
+                >
+                    <InputError :message="restoreError" />
+                </div>
+            </div>
+
+            <StudentEditDialog
+                :base="base"
+                :student="editingStudent"
+                :history="
+                    editingStudent
+                        ? (corrections?.[editingStudent.enrollment] ?? [])
+                        : []
+                "
+                :records="
+                    editingStudent
+                        ? recordSummary(editingStudent.enrollment)
+                        : ''
+                "
+                :other-units="otherUnits ?? []"
+                :annulled="
+                    (annulled ?? []).some(
+                        (item) =>
+                            item.enrollment === editingStudent?.enrollment,
+                    )
+                "
+                @close="editingStudent = null"
+                @annulled="
+                    focusSoon(`[data-test=&quot;restore-${$event}&quot;]`)
+                "
+                @submit="stayOnPage"
+            />
         </section>
 
         <!-- Regime -->
@@ -3175,9 +3554,12 @@ function printPage(): void {
                                 Exames
                             </h3>
                             <p class="text-sm text-muted-foreground">
-                                Cada tentativa fica registada; corrige-se, não
-                                se apaga.
+                                Cada tentativa fica registada; corrige-se ou
+                                anula-se, não se apaga.
                             </p>
+                            <div tabindex="-1" data-test="exam-status-error">
+                                <InputError :message="examStatusError" />
+                            </div>
                         </div>
                         <div class="flex flex-wrap items-end gap-2">
                             <div class="grid gap-1">
@@ -3265,7 +3647,8 @@ function printPage(): void {
                                     <span
                                         v-if="
                                             (exams[student.enrollment] ?? [])
-                                                .length === 0
+                                                .length === 0 &&
+                                            !annulledExams?.[student.enrollment]
                                         "
                                         class="text-muted-foreground"
                                         >Sem tentativas</span
@@ -3287,7 +3670,7 @@ function printPage(): void {
                                             v-if="canEdit"
                                             type="button"
                                             variant="link"
-                                            class="h-auto p-0 text-xs"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs sm:min-h-6 sm:min-w-6"
                                             :aria-label="`Corrigir a tentativa de ${student.name}`"
                                             @click="
                                                 openExam(
@@ -3296,6 +3679,60 @@ function printPage(): void {
                                                 )
                                             "
                                             >corrigir</Button
+                                        >
+                                        <Button
+                                            v-if="canEdit"
+                                            type="button"
+                                            variant="link"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs text-destructive sm:min-h-6 sm:min-w-6"
+                                            :aria-label="`Anular a tentativa de ${student.name}`"
+                                            :data-test="`annul-exam-${attempt.ulid}`"
+                                            @click="
+                                                annullingExam = {
+                                                    name: student.name,
+                                                    attempt,
+                                                }
+                                            "
+                                            >anular</Button
+                                        >
+                                    </span>
+                                    <span
+                                        v-for="attempt in annulledExams?.[
+                                            student.enrollment
+                                        ] ?? []"
+                                        :key="attempt.ulid"
+                                        class="mr-3 inline-flex items-center gap-1 text-muted-foreground"
+                                    >
+                                        <s
+                                            >{{
+                                                SEASON_LABELS[attempt.season]
+                                            }}:
+                                            {{
+                                                attempt.score === null
+                                                    ? 'faltou'
+                                                    : formatDecimal(
+                                                          attempt.score,
+                                                      )
+                                            }}</s
+                                        >
+                                        (anulada)
+                                        <Button
+                                            v-if="canEdit"
+                                            type="button"
+                                            variant="link"
+                                            class="h-auto min-h-11 min-w-11 px-1 py-0 text-xs sm:min-h-6 sm:min-w-6"
+                                            :aria-label="`Repor a tentativa anulada de ${student.name}`"
+                                            :data-test="`restore-exam-${attempt.ulid}`"
+                                            :disabled="
+                                                examStatusForm.processing
+                                            "
+                                            @click="
+                                                changeExamStatus(
+                                                    attempt,
+                                                    'repor',
+                                                )
+                                            "
+                                            >repor</Button
                                         >
                                     </span>
                                 </td>
@@ -3924,7 +4361,8 @@ function printPage(): void {
                                     )
                                     .join('; ')
                             }}). Para mudar essa nota, use «corrigir»: guardar
-                            aqui cria outra tentativa, que não se apaga.
+                            aqui cria outra tentativa (um engano pode ser
+                            anulado depois).
                         </p>
                         <p
                             v-if="!examEditing && examAlreadyApproved"

@@ -71,7 +71,7 @@ class HigherEducationScoreEvent extends Model
     public const ACTIONS = [
         'recorded', 'corrected', 'cleared', 'marked_absent', 'absence_cancelled',
         'improvement_recorded', 'improvement_corrected', 'improvement_cleared', self::ACTION_IMPROVEMENT_BULK_ZERO,
-        'exam_recorded', 'exam_corrected', 'exam_considered',
+        'exam_recorded', 'exam_corrected', 'exam_considered', 'exam_annulled', 'exam_restored',
         // A linha que o restauro de uma cópia ≤55 grava para uma célula sem histórico (não altera valores).
         'imported',
     ];

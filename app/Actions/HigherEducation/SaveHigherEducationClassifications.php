@@ -51,7 +51,7 @@ class SaveHigherEducationClassifications
                 return;
             }
 
-            $enrollments = $class->enrollments()->with('student.identity')->get()->keyBy('ulid');
+            $enrollments = $class->enrollments()->notAnnulled()->with('student.identity')->get()->keyBy('ulid');
             $plannedScores = $this->planScores($class, $regime, $enrollments->all(), $scores);
             $plannedImprovements = $this->planImprovements($class, $regime, $enrollments->all(), $improvements);
 

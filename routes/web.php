@@ -865,9 +865,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('anos/{year}/exportar', [HigherEducationExportController::class, 'year'])->name('exports.year');
         Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store');
         Route::get('unidades/{class}', [HigherEducationController::class, 'show'])->name('units.show');
+        Route::put('unidades/{class}', [HigherEducationController::class, 'update'])->name('units.update');
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
         Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::put('unidades/{class}/estudantes/{enrollment}', [HigherEducationController::class, 'updateStudent'])->name('students.update');
+        Route::post('unidades/{class}/estudantes/{enrollment}/anular', [HigherEducationController::class, 'annulEnrollment'])->name('students.annul');
+        Route::post('unidades/{class}/estudantes/{enrollment}/repor', [HigherEducationController::class, 'restoreEnrollment'])->name('students.restore');
         // 120/min, não 30: cada decisão da docente numa linha («É a mesma pessoa…») pede de novo a
         // pré-visualização. Uma lista de 60 estudantes que já têm ficha noutra UC são 60 pedidos
         // seguidos, mais o colar e as colunas; com 30/min a 30.ª decisão dava 429. A pré-visualização
@@ -880,6 +884,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
+        Route::post('exames/{attempt}/anular', [HigherEducationController::class, 'annulExam'])->name('exams.annul');
+        Route::post('exames/{attempt}/repor', [HigherEducationController::class, 'restoreExam'])->name('exams.restore');
         Route::post('unidades/{class}/exames/decisao', [HigherEducationController::class, 'considerExamAttempt'])->name('exams.consider');
         Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });

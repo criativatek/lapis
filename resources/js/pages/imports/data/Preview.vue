@@ -253,6 +253,10 @@ const domainGroups: {
                 key: 'higher_education_score_events',
                 label: 'Histórico das classificações',
             },
+            {
+                key: 'higher_education_corrections',
+                label: 'Histórico das retificações',
+            },
         ],
     },
 ];
@@ -419,6 +423,10 @@ const summaryGroups: {
             {
                 key: 'higher_education_score_events_created',
                 label: 'Histórico das classificações',
+            },
+            {
+                key: 'higher_education_corrections_created',
+                label: 'Histórico das retificações',
             },
         ],
     },
