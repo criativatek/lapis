@@ -5,9 +5,16 @@ namespace Tests\Feature\Assessment;
 use App\Models\AcademicPeriod;
 use App\Models\Domain;
 use App\Models\Enrollment;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
 use App\Models\InstrumentItem;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
@@ -143,7 +150,7 @@ class InstrumentClassificationTest extends TestCase
                 $this->assertContains($band, $texts, $name);
 
                 $this->assertEqualsWithDelta((float) $exact / 100, (float) $book[$name][WriteInstrumentResults::ELEMENT_HEADING], 0.0000001, $name);
-                $this->assertSame($band, $book[$name]['Apreciação — oficial'], $name);
+                $this->assertSame($band, $book[$name]['Apreciação do elemento — correção concluída'], $name);
 
                 $recent = collect(app(BuildStudentProgress::class)->for($class, $enrollment)['recentInstruments'])->firstWhere('ulid', $fresh->ulid);
                 $this->assertSame(substr($exact, 0, 4), $recent['result'], $name);
@@ -286,14 +293,201 @@ class InstrumentClassificationTest extends TestCase
     #[Test]
     public function since_a_measure_started_reads_the_classification_of_the_element(): void
     {
-        // The reader takes the grid cell's «global» (BuildResultsAnalysis::officialCells): the element's
-        // classification, not the weighted average. Checked at the source it reads.
         [$instrument, $ids] = $this->referenceInstrument();
-        $cells = $this->asTenant(fn (): array => app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id))['students']);
 
-        $this->assertSame('69.0', $cells[$ids['Carolina Nunes']]['global']['value']);
-        $this->assertSame('Suficiente', $cells[$ids['Carolina Nunes']]['global']['band']['label']);
-        $this->assertTrue(class_exists(SinceMeasureStarted::class));
+        foreach (['Carolina Nunes' => ['69.0', 'Suficiente', 'Avaliado'], 'Eva Salgado' => [null, null, 'Faltou']] as $name => [$value, $band, $label]) {
+            $result = $this->sinceMeasure($instrument, $ids[$name]);
+
+            $this->assertSame($value, $result['value'], $name);
+            $this->assertSame($band, $result['band'], $name);
+            $this->assertSame($label, $result['status_label'], $name);
+        }
+    }
+
+    /**
+     * Um elemento SEM DOMÍNIOS: o estado lê-se das células de todas as questões, como em «Avaliações».
+     * Antes, com faltas a zero, saía «Avaliado · 0 % · Fraco» sem «Faltou»; com faltas excluídas, «Por
+     * avaliar»; e a dispensa perdia-se.
+     *
+     * @return array<string, array{string, list<array{string, float|int|null}>, string, string, string|null, string|null}>
+     */
+    public static function elementsWithoutDomains(): array
+    {
+        return [
+            'faltou a tudo, faltas a zero: «Faltou · 0 %»' => ['zero_all', [['absent', null], ['absent', null]], 'classified', 'Faltou', '0.000000', 'absent'],
+            'faltou a tudo, faltas excluídas: «Faltou», sem número' => ['exclude_all', [['absent', null], ['absent', null]], 'absent', 'Faltou', null, 'absent'],
+            'dispensado de tudo: «Dispensado», sem número' => ['exclude_all', [['exempt', null], ['exempt', null]], 'exempt', 'Dispensado', null, null],
+            'uma corrigida e uma dispensada: classificação sobre a corrigida' => ['exclude_all', [['assessed', 6], ['exempt', null]], 'classified', 'Avaliado', '60.000000', null],
+        ];
+    }
+
+    /** @param list<array{string, float|int|null}> $cells */
+    #[Test]
+    #[DataProvider('elementsWithoutDomains')]
+    public function an_element_without_domains_keeps_faltou_and_dispensado(string $absenceMode, array $cells, string $status, string $label, ?string $exact, ?string $fullAbsence): void
+    {
+        [$instrument, $ids] = $this->asTenant(fn (): array => $this->build($absenceMode, ['Leitura' => 100], [[10, [], false], [10, [], false]], ['Carolina Nunes' => $cells], 'completed'));
+        $id = $ids['Carolina Nunes'];
+
+        $results = $this->asTenant(fn (): array => app(BuildResultsAnalysis::class)->forInstrument(Instrument::findOrFail($instrument->id), false));
+        $student = collect($results['students'])->firstWhere('enrollment_id', $id);
+
+        $this->assertSame($status, $student['status']);
+        $this->assertSame($label, $student['status_label']);
+        $this->assertSame($exact, $student['global']['exact']);
+        $this->assertSame($fullAbsence, $student['full_absence'] ?? null);
+
+        // Os indicadores contam-no onde ele está, e não «por avaliar» (os outros quatro alunos não têm notas).
+        $analysis = collect($results['dimensions'])->firstWhere('key', 'global')['analysis'];
+        $this->assertSame(4, $analysis['missing']['pending']);
+        if ($status === 'classified') {
+            $this->assertSame(1, $analysis['classified']);
+        } else {
+            $this->assertSame(1, $analysis['missing'][$status]);
+        }
+
+        // O Excel («Participação») e «Desde o início desta medida» dizem o mesmo.
+        $book = $this->asTenant(fn (): array => $this->workbookRows(Instrument::findOrFail($instrument->id)));
+        $this->assertSame($fullAbsence === null ? null : 'Faltou', $book['Carolina Nunes']['Participação'] ?? null);
+        $this->assertSame($label, $this->sinceMeasure($instrument, $id)['status_label']);
+    }
+
+    #[Test]
+    public function with_one_question_of_a_domain_and_one_without_the_state_is_the_one_avaliacoes_shows(): void
+    {
+        // Q1 de Leitura dispensada, Q2 sem domínio ainda por avaliar (sem célula).
+        [$instrument, $ids] = $this->asTenant(fn (): array => $this->build('exclude_all', ['Leitura' => 100], [[10, ['Leitura' => 100], false], [10, [], false]], ['Carolina Nunes' => [['exempt', null], null]], 'in_correction'));
+        $id = $ids['Carolina Nunes'];
+
+        [$results, $summary] = $this->asTenant(fn (): array => [
+            app(BuildResultsAnalysis::class)->officialCells(Instrument::findOrFail($instrument->id))['students'][$id],
+            collect(app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id))['students'])->firstWhere('enrollment_id', $id),
+        ]);
+
+        $this->assertSame('pending', $summary['state_key']);
+        $this->assertSame('pending', $results['status']);
+        $this->assertSame('Por avaliar', $results['status_label']);
+    }
+
+    /**
+     * Domínio retirado da versão do perfil (9.6): as suas questões ficam FORA da classificação do elemento
+     * (decisão provisória da coordenação, InstrumentPointsSummary::removedDomainsCount()). A grelha por
+     * pontos e «Avaliações» continuam a somá-las, como já faziam antes deste ramo (incoerência anterior,
+     * registada para o responsável).
+     */
+    #[Test]
+    public function the_questions_of_a_removed_domain_stay_out_of_the_classification_of_the_element(): void
+    {
+        [$instrument, $ids] = $this->asTenant(function (): array {
+            $built = $this->build('exclude_all', ['Leitura' => 100], [[10, ['Leitura' => 100], false], [10, ['Escrita' => 100], false]], ['Carolina Nunes' => [['assessed', 5], ['assessed', 10]]], 'completed');
+            $class = SchoolClass::findOrFail($built[0]->class_id);
+            // Escrita sai da versão do perfil da turma: um domínio retirado.
+            DB::table('profile_version_domains')->where('assessment_profile_version_id', $class->assessment_profile_version_id)
+                ->where('domain_id', Domain::where('name', 'Escrita')->firstOrFail()->id)->delete();
+
+            return $built;
+        });
+        $id = $ids['Carolina Nunes'];
+
+        $this->assertFalse(InstrumentPointsSummary::removedDomainsCount());
+
+        $this->asTenant(function () use ($instrument, $id): void {
+            $fresh = Instrument::findOrFail($instrument->id);
+            $class = SchoolClass::findOrFail($fresh->class_id);
+
+            // Resultados (e, pela mesma fonte, o PDF, o Excel e «Desde o início desta medida»): 5/10.
+            $global = app(BuildResultsAnalysis::class)->officialCells($fresh)['students'][$id]['global'];
+            $this->assertSame('50.000000', $global['exact']);
+
+            // O Quadro Síntese, o acompanhamento e «Neste elemento»: o mesmo.
+            $row = collect(app(BuildClassElements::class)->for($class, AcademicPeriod::whereKey($fresh->academic_period_id)->get())['by_student'][$id])->firstWhere('instrument_id', $fresh->id);
+            $this->assertSame('50.000000', $row['normalized_value']);
+            $recent = collect(app(BuildStudentProgress::class)->for($class, Enrollment::findOrFail($id))['recentInstruments'])->firstWhere('ulid', $fresh->ulid);
+            $this->assertSame('50.0', $recent['result']);
+            $this->assertSame('50.000000', app(InstrumentChangeImpact::class)->readings($fresh)[InstrumentChangeImpact::READING_ELEMENT][$id]['value']);
+
+            // A grelha por pontos e «Avaliações» somam as duas questões (15/20), como antes.
+            $summary = collect(app(AssessmentSummaryQuery::class)->summaryFor($fresh)['students'])->firstWhere('enrollment_id', $id);
+            $this->assertSame('75.000000', $summary['points']['percent_exact']);
+        });
+    }
+
+    /**
+     * Fronteiras com decimais não exatos: 69,495 % e 49,495 % ficam do lado de baixo em TODAS as superfícies,
+     * cortadas e nunca arredondadas (domain-model §6). Antes, o acompanhamento, «Desde o início desta medida»
+     * e «Neste elemento» arredondavam: «69,5 % · Suficiente».
+     *
+     * @return array<string, array{float, int, string, string, string, string, string}>
+     */
+    public static function decimalBoundaries(): array
+    {
+        return [
+            '69,495 % (68,99 + 70 em 200)' => [68.99, 70, '69.495000', 'Suficiente', '69.4', '69,4%', '69,49 %'],
+            '49,495 % (48,99 + 50 em 200)' => [48.99, 50, '49.495000', 'Insuficiente', '49.4', '49,4%', '49,49 %'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('decimalBoundaries')]
+    public function a_decimal_just_under_a_boundary_is_cut_on_every_surface(float $leitura, int $literaria, string $exact, string $band, string $shown, string $impactText, string $pdfText): void
+    {
+        [$instrument, $ids] = $this->asTenant(fn (): array => $this->build('exclude_all', ['Leitura' => 50, 'Educação Literária' => 50], [[100, ['Leitura' => 100], false], [100, ['Educação Literária' => 100], false]], ['Carolina Nunes' => [['assessed', $leitura], ['assessed', $literaria]]], 'completed'));
+        $id = $ids['Carolina Nunes'];
+
+        $this->asTenant(function () use ($instrument, $id, $exact, $band, $shown, $impactText, $pdfText): void {
+            $fresh = Instrument::findOrFail($instrument->id);
+            $class = SchoolClass::findOrFail($fresh->class_id);
+
+            $global = app(BuildResultsAnalysis::class)->officialCells($fresh)['students'][$id]['global'];
+            $this->assertSame($exact, $global['exact']);
+            $this->assertSame($band, $global['band']['label']);
+            $this->assertSame(substr($exact, 0, 5), $global['value_precise'], 'Resultados mostra as duas casas cortadas');
+
+            $recent = collect(app(BuildStudentProgress::class)->for($class, Enrollment::findOrFail($id))['recentInstruments'])->firstWhere('ulid', $fresh->ulid);
+            $this->assertSame($shown, $recent['result']);
+            $this->assertSame($band, $recent['scale_label']);
+
+            $row = collect(app(BuildClassElements::class)->for($class, AcademicPeriod::whereKey($fresh->academic_period_id)->get())['by_student'][$id])->firstWhere('instrument_id', $fresh->id);
+            $this->assertSame($exact, $row['normalized_value']);
+            $this->assertSame($band, $row['level']['label']);
+
+            $this->assertSame($impactText, app(InstrumentChangeImpact::class)->readings($fresh)[InstrumentChangeImpact::READING_ELEMENT][$id]['text']);
+
+            $document = app(InstrumentGrid::class)->build($fresh, InstrumentGridOptions::fromQuery([]));
+            $texts = collect($document['blocks'])->flatMap(fn (array $block): array => $block['rows'])->firstWhere('name', 'Carolina Nunes')['cells'];
+            $this->assertContains($pdfText, array_column($texts, 'text'));
+        });
+
+        $since = $this->sinceMeasure($instrument, $id);
+        $this->assertSame($shown, $since['value']);
+        $this->assertSame($band, $since['band']);
+    }
+
+    /**
+     * «Desde o início desta medida» para um aluno: uma adaptação (tempo extra) da turma, desde 25/09, que
+     * abrange o elemento de 20/10.
+     *
+     * @return array<string, mixed>
+     */
+    private function sinceMeasure(Instrument $instrument, int $enrollmentId): array
+    {
+        return $this->asTenant(function () use ($instrument, $enrollmentId): array {
+            $class = SchoolClass::findOrFail($instrument->class_id);
+            $measure = new Intervention;
+            $measure->forceFill([
+                'class_id' => $class->id, 'enrollment_id' => $enrollmentId,
+                'target_type' => InterventionTargetType::Student, 'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => InterventionType::ExtraTime, 'evaluation_adaptation_code' => EvaluationAdaptationCode::ExtraTime,
+                'title' => 'Medida fictícia', 'description_source' => InterventionDescriptionSource::Manual,
+                'status' => InterventionStatus::InProgress, 'started_on' => '2026-09-25', 'created_by' => $this->teacher->id,
+            ])->save();
+
+            $reading = app(SinceMeasureStarted::class)->forClassMeasure($measure->fresh() ?? $measure, $class);
+            $element = collect($reading['elements'])->firstWhere('title', 'Teste fictício');
+            $this->assertNotNull($element, 'o elemento está sob a medida');
+
+            return $element['results'][0];
+        });
     }
 
     /**

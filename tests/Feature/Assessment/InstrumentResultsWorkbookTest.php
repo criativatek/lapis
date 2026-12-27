@@ -443,7 +443,8 @@ class InstrumentResultsWorkbookTest extends TestCase
         ));
 
         $done = $this->workbook()->getActiveSheet();
-        $this->assertStringContainsString('oficial', $this->headingOf($done, 'Apreciação'));
+        $this->assertStringContainsString('correção concluída', $this->headingOf($done, 'Apreciação'));
+        $this->assertStringNotContainsString('oficial', $this->headingOf($done, 'Apreciação'));
     }
 
     private function headingOf($sheet, string $needle): string

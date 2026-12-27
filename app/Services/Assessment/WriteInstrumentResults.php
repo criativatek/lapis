@@ -87,7 +87,9 @@ class WriteInstrumentResults
         ]);
 
         $official = $this->analysis->officialCells($instrument);
-        $label = $instrument->status->isConcluded() ? 'Apreciação — oficial' : 'Apreciação — provisória';
+        // A apreciação DO ELEMENTO (a da sua classificação), nunca «oficial»: não é a do período e não entra
+        // na pauta por si — e um elemento sem domínios nem sequer chega à pauta.
+        $label = $instrument->status->isConcluded() ? 'Apreciação do elemento — correção concluída' : 'Apreciação do elemento — provisória';
 
         $enrollments = Enrollment::query()
             ->where('class_id', $instrument->class_id)

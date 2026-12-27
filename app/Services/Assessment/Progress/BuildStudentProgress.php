@@ -27,6 +27,7 @@ use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Support\Assessment\DecisionScale;
+use App\Support\Assessment\PercentageDisplay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -1120,6 +1121,8 @@ class BuildStudentProgress
             ->get()
             ->keyBy('instrument_item_id');
         $absenceMode = $class->profileVersion->absence_mode ?? 'exclude_all_warn';
+        // As questões de domínios retirados ficam fora da classificação do elemento (countsForElement).
+        $profileDomainIds = $class->profileVersion === null ? null : array_values($class->profileVersion->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all());
         $windows = ClassCohort::windowsFor(collect([(int) $enrollment->getKey()]));
         $chronological = $instruments->sortBy([
             ['applied_on', 'asc'],
@@ -1139,11 +1142,13 @@ class BuildStudentProgress
                     $states->toBase()->only($instrument->items->modelKeys())->all(),
                     $absenceMode,
                     InstrumentPointsSummary::bonusAdjustment($outcome),
+                    $profileDomainIds,
                 )['percent_exact']
                 : null;
             $value = $exact === null
                 ? null
-                : Bc::round(Bc::of($exact), BuildResultsProgression::PRECISION, 'half_up');
+                // Cortada, nunca arredondada (domain-model §6): 69,495 é 69,4 e não 69,5 ao lado de «Suficiente».
+                : PercentageDisplay::truncate($exact, BuildResultsProgression::PRECISION);
             $level = $this->proposals->bandFor($class->profileVersion?->scale, $exact);
 
             $normalStates = array_values($instrument->items

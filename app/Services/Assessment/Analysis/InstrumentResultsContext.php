@@ -23,6 +23,7 @@ use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\InstrumentPointsSummary;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Context A (design spec §2/§4): one instrument's results.
@@ -68,6 +69,9 @@ class InstrumentResultsContext implements ResultsContext
 
     /** @var EloquentCollection<int, StudentItemScore>|null */
     private ?EloquentCollection $scoresCache = null;
+
+    /** @var list<int>|null */
+    private ?array $profileDomainIds = null;
 
     private ?int $itemsWithoutDomain = null;
 
@@ -264,13 +268,20 @@ class InstrumentResultsContext implements ResultsContext
             return $this->outcomesCache = [];
         }
 
-        // The whole cohort in one pass: the per-student loader paid about four
-        // queries for each of them.
-        return $this->outcomesCache = app(ClassResultsCalculator::class)->forInstrumentCohort(
-            $this->instrument->schoolClass,
-            $this->instrument,
-            ClassCohort::enrollmentsFor($this->instrument->schoolClass)->values(),
-        );
+        // The engine's reading and the cells this context reads itself (the element's classification, the
+        // states) come from ONE read: inside one transaction, so that on MySQL (REPEATABLE READ) a mark saved
+        // in between cannot make the classification and the domains describe two different grids.
+        // The whole cohort in one pass: the per-student loader paid about four queries for each of them.
+        [$this->outcomesCache, $this->scoresCache] = DB::transaction(fn (): array => [
+            app(ClassResultsCalculator::class)->forInstrumentCohort(
+                $this->instrument->schoolClass,
+                $this->instrument,
+                ClassCohort::enrollmentsFor($this->instrument->schoolClass)->values(),
+            ),
+            $this->scoresCache ?? StudentItemScore::query()->where('instrument_id', $this->instrument->getKey())->get(),
+        ]);
+
+        return $this->outcomesCache;
     }
 
     /**
@@ -294,6 +305,7 @@ class InstrumentResultsContext implements ResultsContext
             ClassCohort::enrollmentsFor($this->instrument->schoolClass)->values(),
             $this->scores(),
             $this,
+            $this->profileDomainIds(),
         );
     }
 
@@ -444,10 +456,45 @@ class InstrumentResultsContext implements ResultsContext
             );
         }
 
-        // No points figure: the engine has nothing either (its denominator is a subset of this one).
-        return $weighted->status === ObservationStatus::Classified
-            ? new Observation($key, ObservationStatus::Pending, null, false)
-            : $weighted;
+        // No classification: the state is read from the cells of EVERY question that counts for the element
+        // (with or without a domain), as «Avaliações» reads it — never from the engine's explanation, which
+        // only sees the questions of the profile's domains (an element without domains lost «Faltou» and
+        // «Dispensado» there).
+        return new Observation($key, $this->elementStatus((int) $key), null, false);
+    }
+
+    /**
+     * The state of a student with no classification in this element, from the cells of the questions that
+     * count for it (InstrumentPointsSummary::elementItems), normal questions only (a blank bonus decides
+     * nothing): the highest of pending > under_review > absent > absent_justified > exempt > not_applicable >
+     * annulled; a question without a cell is pending.
+     */
+    private function elementStatus(int $enrollmentId): ObservationStatus
+    {
+        $cells = $this->scores()->where('enrollment_id', $enrollmentId)->keyBy('instrument_item_id');
+        $reasons = [];
+
+        foreach (InstrumentPointsSummary::elementItems($this->instrument->items, $this->profileDomainIds()) as $item) {
+            if ($item->is_bonus) {
+                continue;
+            }
+
+            $state = $cells->get($item->getKey())->result_state ?? ResultState::Pending;
+
+            if ($state !== ResultState::Assessed) {
+                $reasons[] = ['item' => (string) $item->code, 'reason' => $state->value];
+            }
+        }
+
+        [$status] = $this->deriveStatus($reasons);
+
+        return $status;
+    }
+
+    /** @return list<int>|null */
+    private function profileDomainIds(): ?array
+    {
+        return $this->profileDomainIds ??= InstrumentPointsSummary::profileDomainIdsOf($this->instrument);
     }
 
     private function weightedObservation(string $key, CalculationOutcome $outcome): Observation
@@ -575,8 +622,9 @@ class InstrumentResultsContext implements ResultsContext
     }
 
     /**
-     * As células só se leem quando há o que procurar: o elemento tem questões de bónus, ou o motor
-     * viu alguma falta. Sem isso ninguém faltou a tudo e não há consulta nenhuma.
+     * A participação lê-se das células de TODAS as questões normais do elemento (já lidas para a
+     * classificação; nenhuma consulta a mais) — nunca da explicação do motor, que não vê as questões sem
+     * domínio: um elemento sem domínios perdia «Faltou».
      */
     private function loadParticipation(): void
     {
@@ -584,16 +632,10 @@ class InstrumentResultsContext implements ResultsContext
             return;
         }
 
-        // As leituras do motor (engineSawAbsence) primeiro.
+        // A mesma leitura das células que o motor usou (outcomes()).
         $this->outcomes();
         $this->fullAbsences = [];
         $this->blankBonusOnly = [];
-
-        $hasBonus = $this->instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus);
-
-        if (! $hasBonus && ! $this->engineSawAbsence()) {
-            return;
-        }
 
         $byEnrollment = $this->scores()->groupBy('enrollment_id');
 
@@ -628,32 +670,12 @@ class InstrumentResultsContext implements ResultsContext
      */
     private function scores(): EloquentCollection
     {
+        // Lidas com as do motor, na mesma transação (outcomes()); sem perfil, sozinhas.
+        $this->outcomes();
+
         return $this->scoresCache ??= StudentItemScore::query()
             ->where('instrument_id', $this->instrument->getKey())
             ->get();
-    }
-
-    private function engineSawAbsence(): bool
-    {
-        $absences = [ResultState::Absent->value, ResultState::AbsentJustified->value];
-
-        foreach ($this->outcomes() as $outcome) {
-            foreach ($outcome->explanation['domains'] ?? [] as $domain) {
-                foreach ($domain['included'] ?? [] as $entry) {
-                    if (in_array($entry['state'], $absences, true)) {
-                        return true;
-                    }
-                }
-
-                foreach ($domain['excluded'] ?? [] as $entry) {
-                    if (in_array($entry['reason'], $absences, true)) {
-                        return true;
-                    }
-                }
-            }
-        }
-
-        return false;
     }
 
     /**

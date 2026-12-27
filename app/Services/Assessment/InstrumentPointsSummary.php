@@ -54,15 +54,19 @@ class InstrumentPointsSummary
      * @param  iterable<int, Enrollment>  $enrollments  as inscrições que a página mostra
      * @param  iterable<int, StudentItemScore>  $scores  as células do elemento
      * @param  InstrumentResultsContext|null  $results  só faz falta quando há questões de bónus
+     * @param  list<int>|null  $profileDomainIds  os domínios da versão do perfil da turma, para deixar de fora as
+     *                                            questões de domínios retirados (`countsForElement`); null: todas
+     *                                            as questões (a grelha e «Avaliações», como sempre somaram)
      * @return array<int, array<string, mixed>> por inscrição; abrangida e sem células, sem entrada
      */
-    public function forInstrument(Instrument $instrument, iterable $enrollments, iterable $scores, ?InstrumentResultsContext $results = null): array
+    public function forInstrument(Instrument $instrument, iterable $enrollments, iterable $scores, ?InstrumentResultsContext $results = null, ?array $profileDomainIds = null): array
     {
         return $this->summaries(
             $instrument,
             $enrollments,
             $scores,
             fn (int $enrollmentId): string => Bc::of((string) ($results?->bonusSummaryFor($enrollmentId)['adjustment'] ?? '0')),
+            $profileDomainIds,
         );
     }
 
@@ -73,16 +77,80 @@ class InstrumentPointsSummary
      * @param  iterable<int, Enrollment>  $enrollments
      * @param  iterable<int, StudentItemScore>  $scores
      * @param  array<int, CalculationOutcome>  $outcomes  por inscrição
+     * @param  list<int>|null  $profileDomainIds  ver forInstrument()
      * @return array<int, array<string, mixed>>
      */
-    public function forInstrumentWithOutcomes(Instrument $instrument, iterable $enrollments, iterable $scores, array $outcomes): array
+    public function forInstrumentWithOutcomes(Instrument $instrument, iterable $enrollments, iterable $scores, array $outcomes, ?array $profileDomainIds = null): array
     {
         return $this->summaries(
             $instrument,
             $enrollments,
             $scores,
             fn (int $enrollmentId): string => self::bonusAdjustment($outcomes[$enrollmentId] ?? null),
+            $profileDomainIds,
         );
+    }
+
+    /**
+     * SE AS QUESTÕES DE UM DOMÍNIO RETIRADO DA VERSÃO DO PERFIL CONTAM PARA A CLASSIFICAÇÃO DO ELEMENTO.
+     *
+     * Decisão provisória e conservadora da coordenação (27/12/2026), até o responsável decidir: NÃO
+     * contam. Mantém a decisão 9.6 do domain-model («um domínio retirado nunca regressa ao cálculo
+     * atual»). Se o responsável decidir o contrário, muda-se o `return` DESTE método e mais nada.
+     */
+    public static function removedDomainsCount(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Uma questão conta para a classificação do elemento se não tem domínio, ou se pelo menos um dos seus
+     * domínios está na versão do perfil da turma; uma questão só de domínios retirados conta segundo
+     * removedDomainsCount(). Sem lista de domínios (null), todas contam.
+     *
+     * @param  list<int>|null  $profileDomainIds
+     */
+    public static function countsForElement(InstrumentItem $item, ?array $profileDomainIds): bool
+    {
+        if ($profileDomainIds === null || self::removedDomainsCount()) {
+            return true;
+        }
+
+        $allocated = $item->domainAllocations->pluck('domain_id')->map(fn ($id): int => (int) $id)->all();
+
+        return $allocated === [] || array_intersect($allocated, $profileDomainIds) !== [];
+    }
+
+    /**
+     * As questões que contam para a classificação do elemento (countsForElement), pela ordem dada.
+     *
+     * @param  iterable<int, InstrumentItem>  $items
+     * @param  list<int>|null  $profileDomainIds
+     * @return list<InstrumentItem>
+     */
+    public static function elementItems(iterable $items, ?array $profileDomainIds): array
+    {
+        $kept = [];
+
+        foreach ($items as $item) {
+            if (self::countsForElement($item, $profileDomainIds)) {
+                $kept[] = $item;
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * Os domínios da versão do perfil da turma (com ou sem peso), para countsForElement(); null sem perfil.
+     *
+     * @return list<int>|null
+     */
+    public static function profileDomainIdsOf(Instrument $instrument): ?array
+    {
+        $version = $instrument->schoolClass->profileVersion;
+
+        return $version === null ? null : array_values($version->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all());
     }
 
     /**
@@ -107,15 +175,16 @@ class InstrumentPointsSummary
      * @param  iterable<int, InstrumentItem>  $items
      * @param  array<int, StudentItemScore>  $scoresByItemId  as células deste aluno, por questão
      * @param  numeric-string  $bonusAdjustment  BonusSummary::adjustment, ou '0'
+     * @param  list<int>|null  $profileDomainIds  ver forInstrument()
      * @return array{absent: bool, absence_justified: bool, partial: bool, counted: float|null, possible: float, counted_exact: numeric-string|null, possible_exact: numeric-string, percent_exact: numeric-string|null}
      */
-    public function figureFor(iterable $items, array $scoresByItemId, string $absenceMode, string $bonusAdjustment = '0'): array
+    public function figureFor(iterable $items, array $scoresByItemId, string $absenceMode, string $bonusAdjustment = '0', ?array $profileDomainIds = null): array
     {
         $engine = new CalculationEngine;
         $sum = $this->emptySum();
         $normalStates = [];
 
-        foreach ($items as $item) {
+        foreach (self::elementItems($items, $profileDomainIds) as $item) {
             $score = $scoresByItemId[(int) $item->getKey()] ?? null;
             // Uma célula que não existe está «por avaliar», como no motor.
             $state = $score !== null ? $score->result_state : ResultState::Pending;
@@ -159,13 +228,14 @@ class InstrumentPointsSummary
      * @param  iterable<int, Enrollment>  $enrollments
      * @param  iterable<int, StudentItemScore>  $scores
      * @param  callable(int): numeric-string  $adjustmentFor
+     * @param  list<int>|null  $profileDomainIds
      * @return array<int, array<string, mixed>>
      */
-    private function summaries(Instrument $instrument, iterable $enrollments, iterable $scores, callable $adjustmentFor): array
+    private function summaries(Instrument $instrument, iterable $enrollments, iterable $scores, callable $adjustmentFor, ?array $profileDomainIds = null): array
     {
-        $instrument->loadMissing(['items', 'schoolClass.profileVersion']);
+        $instrument->loadMissing(['items.domainAllocations', 'schoolClass.profileVersion']);
 
-        $items = $instrument->items->keyBy('id');
+        $items = collect(self::elementItems($instrument->items, $profileDomainIds))->keyBy('id');
         $absenceMode = $instrument->schoolClass->profileVersion->absence_mode ?? 'exclude_all_warn';
         $engine = new CalculationEngine;
 

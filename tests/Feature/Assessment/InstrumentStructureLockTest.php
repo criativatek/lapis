@@ -2,12 +2,12 @@
 
 namespace Tests\Feature\Assessment;
 
-use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentOrigin;
 use App\Models\AuditEvent;
 use App\Models\ClassificationScope;
+use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
@@ -25,6 +25,7 @@ use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\ProfileVersionComparison;
 use App\Services\Assessment\RecordScores;
 use App\Support\Assessment\CorrectionWorkflowException;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -437,7 +438,18 @@ class InstrumentStructureLockTest extends TestCase
         // Passar um ponto de cotação de Q2 para Q1 mantém a cotação total: a classificação do elemento
         // (pontos obtidos / cotação aplicável, ADR-0022) só muda a quem uma dessas questões ficou fora da
         // cotação. O que muda sempre é o desempenho por domínio, neste elemento e nos períodos.
-        $this->assertLessThanOrEqual(count($elementBefore), $changed);
+        // Aqui todos os alunos com as duas questões classificadas (nenhuma fica fora da cotação): para eles a
+        // classificação do elemento não muda, e «Neste elemento» não a mostra como alterada.
+        $bothAssessed = $this->asTenant(fn (): array => StudentItemScore::query()
+            ->whereIn('instrument_item_id', Instrument::findOrFail($instrument->id)->items()->orderBy('sequence')->limit(2)->pluck('id'))
+            ->get()->groupBy('enrollment_id')
+            ->filter(fn ($cells): bool => $cells->count() === 2 && $cells->every(fn ($cell): bool => $cell->result_state === ResultState::Assessed))
+            ->keys()->map(fn ($id): int => (int) $id)->all());
+        $this->assertNotEmpty($bothAssessed);
+        foreach ($this->asTenant(fn (): array => Enrollment::query()->whereIn('id', $bothAssessed)->pluck('class_number')->all()) as $number) {
+            $this->assertSame($elementBefore[(int) $number], $elementAfter[(int) $number], "Aluno n.º {$number}: a cotação total não mudou.");
+            $this->assertNull($shown->get((int) $number), "Aluno n.º {$number}: «Neste elemento» não mudou.");
+        }
         $domainCells = collect($impact['rows'])->flatMap(fn (array $row): array => $row['cells'])
             ->filter(fn (array $cell): bool => $cell['reading'] === 'Neste elemento' && $cell['domain'] !== null);
         $this->assertNotEmpty($domainCells);
@@ -611,14 +623,14 @@ class InstrumentStructureLockTest extends TestCase
             $enrollments = ClassCohort::enrollmentsFor($fresh->schoolClass);
             $outcomes = app(ClassResultsCalculator::class)->forInstrumentCohort($fresh->schoolClass, $fresh, $enrollments);
             // «Neste elemento» é a classificação do elemento (ADR-0022): pontos obtidos / cotação aplicável.
-            $points = app(InstrumentPointsSummary::class)->forInstrumentWithOutcomes($fresh, $enrollments, StudentItemScore::query()->where('instrument_id', $fresh->id)->get(), $outcomes);
+            $points = app(InstrumentPointsSummary::class)->forInstrumentWithOutcomes($fresh, $enrollments, StudentItemScore::query()->where('instrument_id', $fresh->id)->get(), $outcomes, InstrumentPointsSummary::profileDomainIdsOf($fresh));
             $byNumber = [];
 
             foreach ($enrollments as $enrollmentId => $enrollment) {
                 $value = isset($outcomes[$enrollmentId]) && ($points[$enrollmentId]['applies'] ?? true) ? ($points[$enrollmentId]['percent_exact'] ?? null) : null;
                 $byNumber[(int) $enrollment->class_number] = $value === null
                     ? '—'
-                    : str_replace('.', ',', ProfileVersionComparison::trimZeros(Bc::round($value, 1, 'half_up'))).'%';
+                    : str_replace('.', ',', ProfileVersionComparison::trimZeros((string) PercentageDisplay::truncate($value))).'%';
             }
 
             return $byNumber;

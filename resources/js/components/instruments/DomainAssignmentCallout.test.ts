@@ -38,6 +38,16 @@ describe('DomainAssignmentCallout', () => {
         expect(wrapper.find('[data-testid="domain-assignment-open"]').exists()).toBe(false);
     });
 
+    it('ADR-0022: diz que a questão sem domínio conta para a classificação do elemento e não para a pauta nem para o período', () => {
+        const text = mount(DomainAssignmentCallout, { props: { postUrl: '/x', canEdit: false, assignment: { ...assignment, locked_reason: null } } }).text();
+
+        expect(text).toContain('contam para a classificação do elemento');
+        expect(text).toContain('na pauta nem na avaliação do período');
+        // Já não é verdade que «não há classificação»: o elemento tem a sua.
+        expect(text).not.toContain('não entram no cálculo');
+        expect(text).not.toContain('não há classificação');
+    });
+
     it('sem fecho, continua a oferecer o passo', () => {
         const wrapper = mount(DomainAssignmentCallout, { props: { postUrl: '/x', canEdit: true, assignment: { ...assignment, locked_reason: null } } });
 

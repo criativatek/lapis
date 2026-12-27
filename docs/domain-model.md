@@ -415,8 +415,8 @@ avaliação». São a mesma coisa.
   pontos lançados mais o `adjustment`, com até 2 casas no «Bónus atribuído ·
   Aplicado». Com células por guardar, o total espera pela gravação. Os
   subtotais de grupo com bónus são só descritivos (sem menção). No PDF, a
-  pontuação bruta continua a ser a soma das células, com uma nota quando o
-  resultado aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
+  pontuação obtida continua a ser a soma das células, com uma nota quando a
+  classificação aplica o limite; o painel do acumulado mostra o «Ajuste do bónus»
   de cada elemento.
 - **`item_domain_allocations`** (§4.3): que percentagem de cada questão conta
   para cada domínio.
@@ -482,6 +482,13 @@ apreciação qualitativa e as cores derivam dela e da escala configurada.
   anuladas, por avaliar e em revisão; uma falta conta como zero ou fica fora
   conforme a regra de faltas do perfil. Cada questão conta uma vez, seja qual for
   o número de domínios a que está associada. O bónus segue a regra do motor.
+- As questões de um **domínio retirado** da versão (§9.6) ficam fora da classificação do
+  elemento (decisão provisória da coordenação, ponto único
+  `InstrumentPointsSummary::removedDomainsCount()`); a grelha por pontos e «Avaliações»
+  ainda as somam (incoerência anterior, por decidir).
+- Sem classificação, o **estado** lê-se das células de todas as questões que contam
+  (como em «Avaliações»), e não da explicação do motor: um elemento sem domínios
+  continua a dizer «Faltou» ou «Dispensado».
 - O **desempenho por domínio** é o do motor, domínio a domínio.
 - A **média ponderada dos domínios** depende dos pesos do perfil: é a regra do
   período e do acumulado (§6.3, ADR-0004), aparece na grelha como indicador

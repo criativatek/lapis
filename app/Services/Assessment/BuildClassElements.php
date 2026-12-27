@@ -266,7 +266,7 @@ class BuildClassElements
         // aplicável, de que a percentagem é a razão. Um elemento que não se aplica não
         // tem classificação (§11.4), e não é um zero.
         $figure = $applicable
-            ? $this->points->figureFor($instrument->items, $byItem, $rule->absenceMode, InstrumentPointsSummary::bonusAdjustment($outcome))
+            ? $this->points->figureFor($instrument->items, $byItem, $rule->absenceMode, InstrumentPointsSummary::bonusAdjustment($outcome), array_map('intval', array_keys($domainWeights)))
             : null;
         $classification = $figure['percent_exact'] ?? null;
         $level = $this->proposals->bandFor($scale, $classification);

@@ -9894,7 +9894,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "10.8"
+                            "points": "10.9"
                         }
                     },
                     {
@@ -9914,11 +9914,11 @@
                         "applied_on": "2026-11-26",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "61.7",
+                        "result": "61.6",
                         "scale_label": "Suficiente",
                         "evolution": {
                             "direction": "down",
-                            "points": "-5.3"
+                            "points": "-5.4"
                         }
                     },
                     {
@@ -10371,7 +10371,7 @@
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "0.8"
+                            "points": "0.9"
                         }
                     },
                     {
@@ -10380,11 +10380,11 @@
                         "applied_on": "2026-11-26",
                         "status": "Concluído",
                         "counts_toward_classification": true,
-                        "result": "81.7",
+                        "result": "81.6",
                         "scale_label": "Bom",
                         "evolution": {
                             "direction": "up",
-                            "points": "6.7"
+                            "points": "6.6"
                         }
                     },
                     {

@@ -17,6 +17,7 @@ use App\Models\ItemDomainAllocation;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Support\Assessment\InstrumentImpactConfirmationRequired;
+use App\Support\Assessment\PercentageDisplay;
 use Illuminate\Support\Collection;
 
 /**
@@ -168,12 +169,13 @@ class InstrumentChangeImpact
             $cohort,
             StudentItemScore::query()->where('instrument_id', $fresh->getKey())->get(),
             $outcomes,
+            InstrumentPointsSummary::profileDomainIdsOf($fresh),
         );
 
         foreach ($outcomes as $enrollmentId => $outcome) {
             $figure = $points[(int) $enrollmentId] ?? null;
             $value = ($figure['applies'] ?? true) === true ? ($figure['percent_exact'] ?? null) : null;
-            $percent = self::percentText($value);
+            $percent = self::elementPercentText($value);
             $readings[self::READING_ELEMENT][(int) $enrollmentId] = ['value' => $value, 'text' => $percent, 'percent' => $percent, 'domains' => self::domainReadings($outcome)];
         }
 
@@ -414,6 +416,17 @@ class InstrumentChangeImpact
         return str_starts_with($key, ClassificationScope::Accumulated->value.':')
             ? "{$label} — desempenho acumulado"
             : "{$label} — período";
+    }
+
+    /**
+     * A classificação do elemento como as outras superfícies a mostram: CORTADA à casa mostrada (domain-model
+     * §6, PercentageDisplay), para 69,495 não aparecer «69,5 %» ao lado de «Suficiente».
+     */
+    protected static function elementPercentText(?string $value): string
+    {
+        $truncated = PercentageDisplay::truncate($value);
+
+        return $truncated === null ? '—' : str_replace('.', ',', ProfileVersionComparison::trimZeros($truncated)).'%';
     }
 
     protected static function percentText(?string $normalizedValue): string
