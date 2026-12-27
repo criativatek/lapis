@@ -221,6 +221,23 @@
     color: var(--bar-label);
     font-weight: 600;
 }
+/* Portáteis (até 960px de altura): linhas de 28px sem folga, para o menu caber a 900px. */
+@media (min-width: 768px) and (max-height: 960px) {
+    :root[data-exp-bar]:not([data-exp-bar='a'])
+        [data-slot='sidebar']
+        [data-sidebar='menu-button']:not([data-size='lg']) {
+        height: 1.75rem;
+    }
+    :root[data-exp-bar]:not([data-exp-bar='a'])
+        [data-slot='sidebar']
+        [data-slot='sidebar-menu'] {
+        gap: 0;
+    }
+    :root[data-exp-bar]:not([data-exp-bar='a'])
+        [data-slot='sidebar-group-label'] {
+        margin-top: 0;
+    }
+}
 /* Há mais menu por baixo: a sombra no fundo desaparece quando se chega ao fim. */
 :root[data-exp-bar]:not([data-exp-bar='a']) [data-slot='sidebar-content'] {
     background:
@@ -370,7 +387,7 @@
     --secondary: #222834;
     --secondary-foreground: #e9edf3;
     --muted: #1e232d;
-    --muted-foreground: #a3adbc;
+    --muted-foreground: #abb5c3;
     --accent: #202735;
     --accent-foreground: #e9edf3;
     --border: #2a303c;
