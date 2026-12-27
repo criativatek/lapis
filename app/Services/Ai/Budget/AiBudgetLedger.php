@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Services\Ai\AiTextProvider;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Audit\AuditLog;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -44,7 +43,7 @@ class AiBudgetLedger
     public function __construct(
         protected AiBudgetSettings $settings,
         protected AiBudgetPriceBook $prices,
-        protected AuditLog $audit,
+        protected AiBudgetAlerts $alerts,
     ) {}
 
     /**
@@ -215,7 +214,7 @@ class AiBudgetLedger
     {
         DB::transaction(function () use ($operation, $status, $basis, $amount, $attributes): void {
             $ledger = $this->locked($operation->month);
-            $live = AiBudgetOperation::query()->lockForUpdate()->find($operation->getKey());
+            $live = AiBudgetOperation::query()->whereKey($operation->getKey())->lockForUpdate()->first();
 
             if ($live === null || $live->status !== AiBudgetOperation::RESERVED) {
                 return;
@@ -344,11 +343,7 @@ class AiBudgetLedger
 
             $ledger->alert_level = $threshold;
 
-            $this->audit->recordPlatformWithoutCauser(
-                'ai.budget_alert',
-                summary: "Orçamento global de IA: atingidos {$threshold} % da capacidade do mês.",
-                properties: ['month' => $ledger->month, 'threshold' => $threshold],
-            );
+            $this->alerts->thresholdReached($ledger->month, $threshold);
         }
     }
 
@@ -359,13 +354,9 @@ class AiBudgetLedger
             return;
         }
 
-        $ledger->exhausted_at = now();
+        $ledger->exhausted_at = Carbon::now();
         $ledger->save();
 
-        $this->audit->recordPlatformWithoutCauser(
-            'ai.budget_refusing',
-            summary: 'Orçamento global de IA: há pedidos a ser recusados por falta de saldo.',
-            properties: ['month' => $ledger->month],
-        );
+        $this->alerts->refusing($ledger->month);
     }
 }

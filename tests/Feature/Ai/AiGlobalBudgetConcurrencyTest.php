@@ -20,7 +20,7 @@ class AiGlobalBudgetConcurrencyTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const MONTH = '2099-01';
+    private const MONTH = '2037-01';
 
     #[Test]
     public function simultaneous_processes_cannot_spend_the_same_balance(): void
@@ -43,7 +43,7 @@ class AiGlobalBudgetConcurrencyTest extends TestCase
             // the first-refusal note already given, so only the ledger is written.
             $outside->table('ai_budget_months')->insert([
                 'month' => self::MONTH, 'reserved_micros' => 0, 'settled_micros' => 8_900_000,
-                'alert_level' => 100, 'exhausted_at' => '2099-01-01 00:00:00',
+                'alert_level' => 100, 'exhausted_at' => '2037-01-01 00:00:00',
             ]);
 
             // Hold the month's row so that every process is queued on it before

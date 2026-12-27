@@ -21,22 +21,30 @@ const empty: AiBudget = {
 
 describe('Orçamento global da IA', () => {
     it('diz que sem orçamento nada é enviado', () => {
-        const wrapper = mount(AiBudgetPanel, { props: { budget: empty, capabilities: [] } });
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: empty, capabilities: [] },
+        });
 
-        expect(wrapper.find('[data-test="budget-unconfigured"]').text()).toContain('nenhum pedido faturável');
+        expect(
+            wrapper.find('[data-test="budget-unconfigured"]').text(),
+        ).toContain('nenhum pedido faturável');
         expect(wrapper.find('[data-test="budget-total"]').text()).toBe('—');
     });
 
     it('mostra o saldo, o consumo por utilizador interno e os pendentes', () => {
         const wrapper = mount(AiBudgetPanel, {
             props: {
-                capabilities: [{ value: 'help_assistant', label: 'Assistente' }],
+                capabilities: [
+                    { value: 'help_assistant', label: 'Assistente' },
+                ],
                 budget: {
                     ...empty,
                     configured: true,
                     budget_cents: 1000,
                     balance_cents: 900,
-                    by_capability: [{ key: 'help_assistant', calls: 2, cents: 100 }],
+                    by_capability: [
+                        { key: 'help_assistant', calls: 2, cents: 100 },
+                    ],
                     by_user: [{ key: '7', calls: 2, cents: 100 }],
                     refusals: [{ reason: 'platform_budget', count: 3 }],
                     pending: [
@@ -54,8 +62,12 @@ describe('Orçamento global da IA', () => {
         });
 
         const text = wrapper.text();
-        expect(wrapper.find('[data-test="budget-unconfigured"]').exists()).toBe(false);
-        expect(wrapper.find('[data-test="budget-balance"]').text()).toContain('9,00');
+        expect(wrapper.find('[data-test="budget-unconfigured"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-test="budget-balance"]').text()).toContain(
+            '9,00',
+        );
         expect(text).toContain('Assistente');
         expect(text).toContain('#7');
         expect(text).toContain('Saldo global insuficiente: 3');

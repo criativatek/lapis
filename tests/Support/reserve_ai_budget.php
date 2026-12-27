@@ -24,7 +24,7 @@ if (! $app->environment('testing')) {
     exit(1);
 }
 
-Carbon::setTestNow(Carbon::parse('2099-01-15 12:00', 'Europe/Lisbon'));
+Carbon::setTestNow(Carbon::parse('2037-01-15 12:00', 'Europe/Lisbon'));
 config([
     'lapis.ai.budget.monthly_cents' => '1000',
     'lapis.ai.budget.usd_to_eur' => '1',

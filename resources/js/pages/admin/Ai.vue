@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
 import AiBudgetPanel from '@/components/admin/AiBudgetPanel.vue';
 import type { AiBudget } from '@/components/admin/AiBudgetPanel.vue';
-import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
 import { Button } from '@/components/ui/button';
 
 /**

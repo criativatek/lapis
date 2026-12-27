@@ -94,7 +94,7 @@ class GeminiProvider implements AiTextProvider, DeclaresBillableAttempts
     /** One attempt is charged, and any of the fallback models may be the one. */
     public function billableAttempts(): array
     {
-        return [array_values([$this->model, ...$this->fallbackModels])];
+        return [[$this->model, ...$this->fallbackModels]];
     }
 
     public function complete(AiTextRequest $request): AiTextResponse

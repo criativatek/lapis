@@ -287,12 +287,29 @@ class AiGateway
         }
 
         $provider = $this->providers->make();
-        $request = new AiTextRequest(
-            instruction: $ask->instruction,
-            content: $ask->content->text,
-            temperature: $ask->temperature,
-            maxOutputTokens: $this->outputBudgetFor($ask),
-        );
+        $startedAt = hrtime(true);
+
+        try {
+            $request = new AiTextRequest(
+                instruction: $ask->instruction,
+                content: $ask->content->text,
+                temperature: $ask->temperature,
+                maxOutputTokens: $this->outputBudgetFor($ask),
+            );
+        } catch (AiRequestFailed $exception) {
+            // Refused here, by this application: nothing to reserve or settle.
+            $this->usage->failed(
+                $ask,
+                $organization,
+                $user,
+                provider: $provider->name(),
+                model: $provider->model(),
+                errorCategory: $exception->category(),
+                durationMilliseconds: $this->elapsed($startedAt),
+            );
+
+            throw $exception;
+        }
 
         // THE GLOBAL MONTHLY BUDGET, at the wire so that no path can skip it,
         // the operator's own tests included. No reservation, no request — and

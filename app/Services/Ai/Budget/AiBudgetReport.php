@@ -86,7 +86,7 @@ class AiBudgetReport
      */
     protected function grouped(Collection $operations, string $column): array
     {
-        return $operations
+        return array_values($operations
             ->groupBy(fn (AiBudgetOperation $operation): string => (string) ($operation->getAttribute($column) ?? ''))
             ->map(fn (Collection $group, int|string $key): array => [
                 'key' => (string) $key,
@@ -96,8 +96,7 @@ class AiBudgetReport
                 )),
             ])
             ->sortByDesc('cents')
-            ->values()
-            ->all();
+            ->all());
     }
 
     protected function cents(int $micros): int
