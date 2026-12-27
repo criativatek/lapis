@@ -401,7 +401,13 @@ class CommercialOffer2027Test extends TestCase
 
         $this->actingAs($this->operator())->post("/admin/commercial/{$organization->ulid}/payments", [
             'amount' => '39,92', 'currency' => 'EUR', 'status' => 'paid', 'paid_at' => now()->toDateString(),
-        ])->assertSessionHasNoErrors();
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // A conta ainda está no Base gratuito: a condição promocional não se copia para o pagamento.
+        $recorded = $this->paymentOf($organization);
+        $this->assertSame(PaymentStatus::Paid, $recorded->status);
+        $this->assertNull($recorded->commercial_condition);
+        $this->assertNull($recorded->period_ends_at);
 
         $standing = app(FounderStanding::class)->for($organization);
         $this->assertTrue($standing->hasRenewalDiscount);
