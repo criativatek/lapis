@@ -19,6 +19,7 @@ use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentItemAnalysis;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Documents\Abbreviations;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The printable grid of ONE instrument, as a neutral structure.
@@ -94,11 +95,25 @@ class InstrumentGrid
     ) {}
 
     /**
+     * The document, from ONE consistent read: the cells it prints and the engine's figures are read in one
+     * transaction (on MySQL, REPEATABLE READ), so that a mark saved in between cannot put two states of the
+     * grid side by side on paper.
+     *
      * @return array<string, mixed>
      *
      * @throws InstrumentGridUnavailable when the instrument is a draft or annulled
      */
     public function build(Instrument $instrument, InstrumentGridOptions $options): array
+    {
+        return DB::transaction(fn (): array => $this->compose($instrument, $options));
+    }
+
+    /**
+     * @return array<string, mixed>
+     *
+     * @throws InstrumentGridUnavailable when the instrument is a draft or annulled
+     */
+    protected function compose(Instrument $instrument, InstrumentGridOptions $options): array
     {
         if (in_array($instrument->status, [InstrumentStatus::Draft, InstrumentStatus::Cancelled], true)) {
             throw new InstrumentGridUnavailable(

@@ -651,7 +651,21 @@ class InstrumentController extends Controller
 
         // Only the cells that exist — an absent row means "por avaliar" and the
         // grid renders it empty rather than the backend inventing blanks.
-        $scoreRecords = StudentItemScore::where('instrument_id', $instrument->id)->get();
+        //
+        // ONE CONSISTENT READ: the cells, the engine's domains and the classification of the element are read
+        // in one transaction, so that (on MySQL, REPEATABLE READ) a mark saved in between cannot make the
+        // grid's columns describe two different states of the grid.
+        [$scoreRecords, $officialCells, $pointSummaries] = DB::transaction(function () use ($instrument, $enrollments): array {
+            $scoreRecords = StudentItemScore::where('instrument_id', $instrument->id)->get();
+            $resultsContext = new InstrumentResultsContext($instrument);
+            $officialCells = $this->resultsAnalysis->officialCellsFor($resultsContext);
+
+            return [
+                $scoreRecords,
+                $officialCells,
+                $this->pointsSummary->forInstrument($instrument, $enrollments, $scoreRecords, $resultsContext, InstrumentPointsSummary::profileDomainIdsOf($instrument)),
+            ];
+        });
         $scores = $scoreRecords
             ->map(fn (StudentItemScore $score) => [
                 'enrollment_id' => $score->enrollment_id,
@@ -691,8 +705,6 @@ class InstrumentController extends Controller
         // working values while correcting; "official" only labels whether the
         // correction is concluded.
         $isConcluded = $instrument->status->isConcluded();
-        $resultsContext = new InstrumentResultsContext($instrument);
-        $officialCells = $this->resultsAnalysis->officialCellsFor($resultsContext);
         // Os pontos que contam e o denominador efetivo de cada aluno: a percentagem por pontos da
         // grelha só divide um pelo outro. Os grupos vão pela POSIÇÃO, como nas questões.
         $points = array_map(function (array $summary) use ($groupIndexById): array {
@@ -702,7 +714,7 @@ class InstrumentController extends Controller
             }
 
             return ['groups' => $byIndex] + $summary;
-        }, $this->pointsSummary->forInstrument($instrument, $enrollments, $scoreRecords, $resultsContext));
+        }, $pointSummaries);
         // Só apresentação: os pesos que o perfil da turma dá a cada domínio (os do cálculo), para o ícone
         // informativo da «Média ponderada dos domínios». Lidos da versão do perfil, nunca escritos aqui.
         $domainWeights = $instrument->schoolClass->profileVersion?->domains()->pluck('weight_percent', 'domain_id') ?? collect();

@@ -30,6 +30,7 @@ use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Interventions\SinceMeasureStarted;
 use App\Services\Reporting\ClassDocuments\InstrumentGrid;
 use App\Services\Reporting\ClassDocuments\InstrumentGridOptions;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -370,18 +371,46 @@ class InstrumentClassificationTest extends TestCase
     }
 
     /**
-     * Domínio retirado da versão do perfil (9.6): as suas questões ficam FORA da classificação do elemento
-     * (decisão provisória da coordenação, InstrumentPointsSummary::removedDomainsCount()). A grelha por
-     * pontos e «Avaliações» continuam a somá-las, como já faziam antes deste ramo (incoerência anterior,
-     * registada para o responsável).
+     * Domínio retirado da versão do perfil (9.6). Decisão da coordenação (27/12/2026, a confirmar pelo
+     * responsável): as suas questões CONTAM para a classificação do elemento — todas as questões aplicáveis,
+     * como a grelha sempre somou — e não para o período. É o mesmo número e o mesmo estado em todas as
+     * superfícies. Escrita sai da versão do perfil depois de lançadas as notas; Leitura pesa 100.
+     *
+     * Cada caso: regra de faltas, questões [cotação, [domínio => %], bónus], células da Carolina,
+     * classificação exata esperada, falta a tudo esperada.
+     *
+     * @return array<string, array{string, list<array{int, array<string, int>, bool}>, list<array{string, int|null}|null>, string|null, string|null}>
+     */
+    public static function removedDomainCases(): array
+    {
+        $two = [[10, ['Leitura' => 100], false], [10, ['Escrita' => 100], false]];
+
+        return [
+            'bónus +5 num domínio retirado (não chega a domínio nenhum: sem efeito, como no motor)' => ['exclude_all', [...$two, [5, ['Escrita' => 100], true]], [['assessed', 5], ['assessed', 10], ['assessed', 5]], '75.000000', null],
+            'desconto -5 num domínio retirado (sem efeito, como no motor)' => ['exclude_all', [...$two, [5, ['Escrita' => 100], true]], [['assessed', 5], ['assessed', 10], ['assessed', -5]], '75.000000', null],
+            'falta na questão que conta, nota na retirada, faltas a zero' => ['zero_all', $two, [['absent', null], ['assessed', 10]], '50.000000', null],
+            'falta na questão que conta, nota na retirada, faltas excluídas' => ['exclude_all', $two, [['absent', null], ['assessed', 10]], '100.000000', null],
+            'faltou a tudo, faltas a zero' => ['zero_all', $two, [['absent', null], ['absent', null]], '0.000000', 'absent'],
+            'faltou a tudo, faltas excluídas' => ['exclude_all', $two, [['absent', null], ['absent', null]], null, 'absent'],
+            'elemento todo num domínio retirado' => ['exclude_all', [[10, ['Escrita' => 100], false], [10, ['Escrita' => 100], false]], [['assessed', 5], ['assessed', 10]], '75.000000', null],
+            'dispensado da questão retirada' => ['exclude_all', $two, [['assessed', 5], ['exempt', null]], '50.000000', null],
+            'questão repartida entre um domínio atual e um retirado' => ['exclude_all', [[10, ['Leitura' => 100], false], [10, ['Leitura' => 50, 'Escrita' => 50], false]], [['assessed', 5], ['assessed', 10]], '75.000000', null],
+        ];
+    }
+
+    /**
+     * @param  list<array{int, array<string, int>, bool}>  $items
+     * @param  list<array{string, int|null}|null>  $cells
      */
     #[Test]
-    public function the_questions_of_a_removed_domain_stay_out_of_the_classification_of_the_element(): void
+    #[DataProvider('removedDomainCases')]
+    public function the_questions_of_a_removed_domain_count_for_the_element_with_one_number_everywhere(string $absenceMode, array $items, array $cells, ?string $exact, ?string $fullAbsence): void
     {
-        [$instrument, $ids] = $this->asTenant(function (): array {
-            $built = $this->build('exclude_all', ['Leitura' => 100], [[10, ['Leitura' => 100], false], [10, ['Escrita' => 100], false]], ['Carolina Nunes' => [['assessed', 5], ['assessed', 10]]], 'completed');
+        $this->assertTrue(InstrumentPointsSummary::includesRemovedDomainQuestions());
+
+        [$instrument, $ids] = $this->asTenant(function () use ($absenceMode, $items, $cells): array {
+            $built = $this->build($absenceMode, ['Leitura' => 100], $items, ['Carolina Nunes' => $cells], 'completed');
             $class = SchoolClass::findOrFail($built[0]->class_id);
-            // Escrita sai da versão do perfil da turma: um domínio retirado.
             DB::table('profile_version_domains')->where('assessment_profile_version_id', $class->assessment_profile_version_id)
                 ->where('domain_id', Domain::where('name', 'Escrita')->firstOrFail()->id)->delete();
 
@@ -389,26 +418,54 @@ class InstrumentClassificationTest extends TestCase
         });
         $id = $ids['Carolina Nunes'];
 
-        $this->assertFalse(InstrumentPointsSummary::removedDomainsCount());
+        // A grelha (pontos e linha oficial).
+        $grid = [];
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")->assertOk()->assertInertia(function (AssertableInertia $page) use (&$grid, $id): void {
+            $props = $page->toArray()['props'];
+            $grid = ['points' => $props['points'][$id]['percent_exact'] ?? null, 'official' => $props['official']['students'][$id]];
+        });
 
-        $this->asTenant(function () use ($instrument, $id): void {
+        $this->asTenant(function () use ($instrument, $id, $exact, $fullAbsence, $grid): void {
             $fresh = Instrument::findOrFail($instrument->id);
             $class = SchoolClass::findOrFail($fresh->class_id);
 
-            // Resultados (e, pela mesma fonte, o PDF, o Excel e «Desde o início desta medida»): 5/10.
-            $global = app(BuildResultsAnalysis::class)->officialCells($fresh)['students'][$id]['global'];
-            $this->assertSame('50.000000', $global['exact']);
-
-            // O Quadro Síntese, o acompanhamento e «Neste elemento»: o mesmo.
-            $row = collect(app(BuildClassElements::class)->for($class, AcademicPeriod::whereKey($fresh->academic_period_id)->get())['by_student'][$id])->firstWhere('instrument_id', $fresh->id);
-            $this->assertSame('50.000000', $row['normalized_value']);
-            $recent = collect(app(BuildStudentProgress::class)->for($class, Enrollment::findOrFail($id))['recentInstruments'])->firstWhere('ulid', $fresh->ulid);
-            $this->assertSame('50.0', $recent['result']);
-            $this->assertSame('50.000000', app(InstrumentChangeImpact::class)->readings($fresh)[InstrumentChangeImpact::READING_ELEMENT][$id]['value']);
-
-            // A grelha por pontos e «Avaliações» somam as duas questões (15/20), como antes.
             $summary = collect(app(AssessmentSummaryQuery::class)->summaryFor($fresh)['students'])->firstWhere('enrollment_id', $id);
-            $this->assertSame('75.000000', $summary['points']['percent_exact']);
+            $results = collect(app(BuildResultsAnalysis::class)->forInstrument($fresh, false)['students'])->firstWhere('enrollment_id', $id);
+            $quadro = collect(app(BuildClassElements::class)->for($class, AcademicPeriod::whereKey($fresh->academic_period_id)->get())['by_student'][$id])->firstWhere('instrument_id', $fresh->id);
+            $recent = collect(app(BuildStudentProgress::class)->for($class, Enrollment::findOrFail($id))['recentInstruments'])->firstWhere('ulid', $fresh->ulid);
+            $impact = app(InstrumentChangeImpact::class)->readings($fresh)[InstrumentChangeImpact::READING_ELEMENT][$id];
+            $book = $this->workbookRows($fresh)['Carolina Nunes'];
+            $pdf = collect(collect(app(InstrumentGrid::class)->build($fresh, InstrumentGridOptions::fromQuery([]))['blocks'])->flatMap(fn (array $block): array => $block['rows'])->firstWhere('name', 'Carolina Nunes')['cells'])->pluck('text')->implode(' | ');
+
+            // O MESMO NÚMERO em todas as superfícies.
+            if ($exact !== null) {
+                $this->assertSame($exact, $grid['points'], 'grelha (pontos)');
+            }
+            $this->assertSame($exact, $grid['official']['global']['exact'], 'grelha (linha oficial)');
+            $this->assertSame($exact, $results['global']['exact'], 'Resultados');
+            $this->assertSame($exact, $quadro['normalized_value'], 'Quadro Síntese');
+            $this->assertSame($exact === null ? null : PercentageDisplay::truncate($exact), $recent['result'], 'acompanhamento');
+            $this->assertSame($exact, $impact['value'], '«Neste elemento»');
+            $this->assertSame($exact === null ? null : (float) $exact / 100, $book[WriteInstrumentResults::ELEMENT_HEADING] === null ? null : round((float) $book[WriteInstrumentResults::ELEMENT_HEADING], 8), 'Excel');
+            if ($exact !== null) {
+                $this->assertStringContainsString(str_replace('.', ',', (string) PercentageDisplay::truncate($exact)).' %', $pdf, 'PDF');
+                if ($summary['points']['counted'] !== null) {
+                    $this->assertSame($exact, $summary['points']['percent_exact'], '«Avaliações»');
+                }
+            }
+
+            // O MESMO ESTADO: quem faltou a tudo diz «Faltou» em todo o lado; os outros não.
+            $this->assertSame($fullAbsence, $results['full_absence'] ?? null, 'Resultados');
+            $this->assertSame($fullAbsence, $grid['official']['full_absence'] ?? null, 'grelha');
+            $this->assertSame($fullAbsence !== null, $summary['points']['absent'], '«Avaliações»');
+            $this->assertSame($fullAbsence, $quadro['full_absence'] ?? null, 'Quadro Síntese');
+            $this->assertSame($fullAbsence, $recent['full_absence'] ?? null, 'acompanhamento');
+            $this->assertSame($fullAbsence === null ? null : 'Faltou', $book['Participação'] ?? null, 'Excel');
+            if ($fullAbsence !== null) {
+                $this->assertSame('Faltou', $results['status_label']);
+                $this->assertSame('absent', $summary['state_key']);
+                $this->assertStringContainsString('Faltou', $pdf, 'PDF');
+            }
         });
     }
 

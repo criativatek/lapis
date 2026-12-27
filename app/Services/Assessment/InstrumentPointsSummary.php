@@ -94,25 +94,33 @@ class InstrumentPointsSummary
     /**
      * SE AS QUESTÕES DE UM DOMÍNIO RETIRADO DA VERSÃO DO PERFIL CONTAM PARA A CLASSIFICAÇÃO DO ELEMENTO.
      *
-     * Decisão provisória e conservadora da coordenação (27/12/2026), até o responsável decidir: NÃO
-     * contam. Mantém a decisão 9.6 do domain-model («um domínio retirado nunca regressa ao cálculo
-     * atual»). Se o responsável decidir o contrário, muda-se o `return` DESTE método e mais nada.
+     * Decisão da coordenação (27/12/2026), até o responsável decidir: CONTAM. A classificação do elemento
+     * soma todas as questões aplicáveis, como a grelha sempre somou, e por isso é o mesmo número em todas
+     * as superfícies. A decisão 9.6 do domain-model continua a valer, sem alteração, no cálculo do período
+     * (desempenho por domínio, pauta, acumulado): lá um domínio retirado nunca regressa.
+     *
+     * Todas as superfícies passam por aqui (grelha, «Avaliações», Resultados, PDF, Excel, Quadro Síntese,
+     * acompanhamento, «Neste elemento»): inverter a decisão muda o número em todas ao mesmo tempo.
+     * ATENÇÃO, para quem a inverter: com `false` fica por resolver (2.ª revisão, 27/12/2026) — o ajuste do
+     * bónus de um domínio retirado (BonusSummary, `bonus_without_domain`) seria descontado duas vezes; a
+     * participação («Faltou») lê todas as questões normais; e uma questão repartida entre um domínio atual e
+     * um retirado conta inteira. Cada um precisa de uma correção própria antes de mudar este valor.
      */
-    public static function removedDomainsCount(): bool
+    public static function includesRemovedDomainQuestions(): bool
     {
-        return false;
+        return true;
     }
 
     /**
      * Uma questão conta para a classificação do elemento se não tem domínio, ou se pelo menos um dos seus
      * domínios está na versão do perfil da turma; uma questão só de domínios retirados conta segundo
-     * removedDomainsCount(). Sem lista de domínios (null), todas contam.
+     * includesRemovedDomainQuestions(). Sem lista de domínios (null), todas contam.
      *
      * @param  list<int>|null  $profileDomainIds
      */
     public static function countsForElement(InstrumentItem $item, ?array $profileDomainIds): bool
     {
-        if ($profileDomainIds === null || self::removedDomainsCount()) {
+        if ($profileDomainIds === null || self::includesRemovedDomainQuestions()) {
             return true;
         }
 

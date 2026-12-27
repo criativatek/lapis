@@ -128,7 +128,7 @@ class AssessmentSummaryQuery
         $results = $instrument->items->contains(fn ($item): bool => (bool) $item->is_bonus)
             ? new InstrumentResultsContext($instrument)
             : null;
-        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results);
+        $points = app(InstrumentPointsSummary::class)->forInstrument($instrument, $enrollments, $scores, $results, InstrumentPointsSummary::profileDomainIdsOf($instrument));
         $counts = ['completed' => 0, 'pending' => 0, 'absent' => 0, 'under_review' => 0];
 
         foreach ($enrollments as $enrollment) {

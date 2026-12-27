@@ -482,10 +482,11 @@ apreciação qualitativa e as cores derivam dela e da escala configurada.
   anuladas, por avaliar e em revisão; uma falta conta como zero ou fica fora
   conforme a regra de faltas do perfil. Cada questão conta uma vez, seja qual for
   o número de domínios a que está associada. O bónus segue a regra do motor.
-- As questões de um **domínio retirado** da versão (§9.6) ficam fora da classificação do
-  elemento (decisão provisória da coordenação, ponto único
-  `InstrumentPointsSummary::removedDomainsCount()`); a grelha por pontos e «Avaliações»
-  ainda as somam (incoerência anterior, por decidir).
+- As questões de um **domínio retirado** da versão (§9.6) **contam para a classificação
+  do elemento** (todas as questões aplicáveis, como a grelha sempre somou) e **não para o
+  período**: no desempenho por domínio, na pauta e no acumulado a §9.6 mantém-se. É o
+  mesmo número em todas as superfícies. Decisão da coordenação, a confirmar pelo
+  responsável; ponto único `InstrumentPointsSummary::includesRemovedDomainQuestions()`.
 - Sem classificação, o **estado** lê-se das células de todas as questões que contam
   (como em «Avaliações»), e não da explicação do motor: um elemento sem domínios
   continua a dizer «Faltou» ou «Dispensado».
