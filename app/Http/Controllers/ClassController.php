@@ -38,6 +38,7 @@ use App\Services\EnrollmentHistory;
 use App\Services\Enrollments\FormerStudentsPayload;
 use App\Services\Students\PossibleStudents;
 use App\Services\Timetable\DefaultValidity;
+use App\Support\Assessment\GradeLevelLabel;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
@@ -355,6 +356,8 @@ class ClassController extends Controller
                 'status_label' => $class->status->label(),
                 'profile_name' => $class->profileVersion?->profile?->name,
                 'profile' => $this->profileSummary($class),
+                // B3: o perfil que a ficha mostra — volta no pedido de associação.
+                'profile_version_ulid' => $class->profileVersion?->ulid,
                 'profile_update' => $this->profileUpdateOffer($class),
                 // Só o titular aplica uma versão nova (9.5): a página diz quando há uma
                 // por rever que quem olha não pode aplicar, e esconde o resto.
@@ -667,18 +670,22 @@ class ClassController extends Controller
         // array of ids, so its return type is a model-or-collection union.
         $version = AssessmentProfileVersion::whereKey($data['assessment_profile_version_id'])->firstOrFail();
 
-        // Só quem envia o esperado (o F1) passa pelas guardas; a ficha da turma
-        // continua a mudar de perfil como sempre. A turma fica bloqueada até ao
-        // fim: dois pedidos com o mesmo esperado não ganham os dois (B3).
+        // Os ecrãs que associam (o F1 e a ficha da turma) enviam o esperado e
+        // passam pelas guardas B3/B2; um pedido sem ele comporta-se como antes.
         $guarded = $request->exists('expected_profile_version');
 
+        // Transação curta, com a turma bloqueada: dois pedidos com o mesmo
+        // esperado não ganham os dois (B3), e um arquivo feito depois de a
+        // policy acima ter passado é visto aqui (R3).
         return DB::transaction(function () use ($request, $class, $version, $guard, $guarded, $data): RedirectResponse {
-            $currentVersionId = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->value('assessment_profile_version_id');
-            $class->setAttribute('assessment_profile_version_id', $currentVersionId === null ? null : (int) $currentVersionId);
-            $class->syncOriginalAttribute('assessment_profile_version_id');
+            $locked = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->firstOrFail();
 
-            return $this->assignProfileVersion($class, $version, $guarded
-                ? $guard->refusal($class, $class->assessment_profile_version_id, $version, $data['expected_profile_version'] ?? null, $request->boolean('grade_level_confirmed'))
+            if ($locked->isArchived()) {
+                return back()->withErrors(['assessment_profile_version_id' => 'Entretanto, esta turma foi arquivada. Nada foi alterado.']);
+            }
+
+            return $this->assignProfileVersion($locked, $version, $guarded
+                ? $guard->refusal($locked, $locked->assessment_profile_version_id, $version, $data['expected_profile_version'] ?? null, $request->boolean('grade_level_confirmed'))
                 : null);
         });
     }
@@ -914,7 +921,7 @@ class ClassController extends Controller
             // Only activated profiles can be assigned — a class is assessed by an
             // active (frozen) version, never a draft.
             'profiles' => AssessmentProfile::suggestible()
-                ->with(['subject', 'academicYear:id,label'])
+                ->with(['subject', 'academicYear:id,label', 'gradeLevels'])
                 ->orderBy('name')
                 ->get()
                 ->map(fn (AssessmentProfile $profile) => [
@@ -925,6 +932,8 @@ class ClassController extends Controller
                     // chosen year's profiles first and names the other years.
                     'academic_year_id' => $profile->academic_year_id,
                     'academic_year' => $profile->academicYear?->label,
+                    // B2: para avisar, ao criar a turma, de um perfil de outro ano de escolaridade.
+                    'grade_levels' => $profile->gradeLevels->pluck('grade_level')->values()->all(),
                 ]),
         ];
     }
@@ -1036,14 +1045,14 @@ class ClassController extends Controller
      * entram. Dentro de cada grupo, por nome. Só apresentação: quem decide é
      * `updateProfile` (e `AssessmentProfileVersion::assignmentRefusal`).
      *
-     * @return array<int, array{version_id: int, label: string, group: string, same_year: bool, same_subject: bool, is_current: bool}>
+     * @return array<int, array{version_id: int, label: string, group: string, same_year: bool, same_subject: bool, is_current: bool, grade_levels_label: string, grade_level_mismatch: bool}>
      */
     protected function availableProfiles(SchoolClass $class): array
     {
         $groupRank = ['same_year_subject' => 0, 'same_year_other' => 1, 'other_year_subject' => 2];
 
         return AssessmentProfile::suggestible()
-            ->with(['subject:id,name', 'academicYear:id,label', 'currentVersion.scale'])
+            ->with(['subject:id,name', 'academicYear:id,label', 'currentVersion.scale', 'gradeLevels'])
             ->where(fn (Builder $query) => $query
                 ->where('academic_year_id', $class->academic_year_id)
                 ->orWhere('subject_id', $class->subject_id))
@@ -1052,6 +1061,7 @@ class ClassController extends Controller
                 $version = $profile->currentVersion;
                 $sameYear = $profile->academic_year_id === $class->academic_year_id;
                 $sameSubject = $profile->subject_id === $class->subject_id;
+                $gradeLevels = array_values($profile->gradeLevels->pluck('grade_level')->all());
                 $group = match (true) {
                     $sameYear && $sameSubject => 'same_year_subject',
                     $sameYear => 'same_year_other',
@@ -1074,6 +1084,9 @@ class ClassController extends Controller
                         'same_year' => $sameYear,
                         'same_subject' => $sameSubject,
                         'is_current' => (int) $profile->current_version_id === (int) $class->assessment_profile_version_id,
+                        // B2: o ano de escolaridade, para avisar antes de confirmar.
+                        'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
+                        'grade_level_mismatch' => GuardProfileAssociation::gradeLevelMismatch($class->grade_level, $gradeLevels),
                     ],
                 ];
             })

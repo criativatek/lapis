@@ -3,10 +3,29 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import ProfileMigration from './ProfileMigration.vue';
 
+const forms = vi.hoisted(() => [] as { sent: () => Record<string, unknown> }[]);
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
-    useForm: (data: Record<string, unknown>) => reactive({ ...data, errors: {}, processing: false, post: vi.fn() }),
+    useForm: (data: Record<string, unknown>) => {
+        let transform = (value: Record<string, unknown>) => value;
+        const form = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            post: vi.fn(),
+            transform: (callback: typeof transform) => {
+                transform = callback;
+
+                return form;
+            },
+            sent: () => transform({ ...data }),
+        });
+        forms.push(form);
+
+        return form;
+    },
 }));
 
 /**
@@ -242,5 +261,23 @@ describe('classes/ProfileMigration — as células e o cabeçalho', () => {
         expect(text).toContain('20 alunos com a proposta alterada');
         expect(text).toContain('20 propostas recalculadas');
         expect(text).toContain('0 decisões mantidas');
+    });
+});
+
+describe('classes/ProfileMigration — a origem que a página mostrou', () => {
+    it('envia a versão de origem desta pré-visualização com a confirmação', async () => {
+        forms.length = 0;
+        const wrapper = mount(ProfileMigration, {
+            props: {
+                schoolClass: { ulid: 'cls-1', label: '7.º A', subject: 'Português' },
+                toVersionUlid: 'ver-6',
+                fromVersionUlid: 'ver-3',
+                preview: previewOf(),
+            },
+        });
+
+        await wrapper.get('form').trigger('submit');
+
+        expect(forms[0].sent()).toMatchObject({ expected_from_version: 'ver-3' });
     });
 });

@@ -1177,3 +1177,69 @@ describe('classes/Show — turma ainda sem alunos', () => {
         expect(activate?.attributes('data-variant')).toBe('outline');
     });
 });
+
+describe('classes/Show — associação segura do perfil', () => {
+    const eighth = {
+        version_id: 11,
+        label: 'Matemática 8.º',
+        group: 'same_year_subject' as const,
+        same_year: true,
+        same_subject: true,
+        is_current: false,
+        grade_levels_label: '8.º',
+        grade_level_mismatch: true,
+    };
+
+    function mountProfile(schoolClass: Record<string, unknown> = {}) {
+        mocks.forms.length = 0;
+        const base = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...base,
+                schoolClass: { ...base.schoolClass, profile_name: null, can_apply_profile: true, ...schoolClass },
+                availableProfiles: [eighth],
+            },
+        });
+        wrappers.push(wrapper);
+        // O formulário do perfil é o que tem a versão escolhida.
+        const form = mocks.forms.find((candidate) => 'assessment_profile_version_id' in candidate)!;
+        let payload: Record<string, unknown> = {};
+        form.transform = vi.fn((callback: (data: Record<string, unknown>) => Record<string, unknown>) => {
+            payload = callback({ assessment_profile_version_id: form.assessment_profile_version_id });
+
+            return form;
+        });
+
+        return { wrapper, form, sent: () => payload };
+    }
+
+    it('avisa do ano de escolaridade antes de confirmar e envia a escolha explícita e o esperado', async () => {
+        const { wrapper, sent } = mountProfile();
+
+        // O único perfil da disciplina vem escolhido: o aviso está à vista antes de «Associar».
+        expect(wrapper.get('[data-testid="grade-level-note"]').text()).toContain('8.º');
+        const submit = wrapper.findAll('button').find((button) => button.text() === 'Associar na mesma')!;
+        await submit.element.closest('form')!.dispatchEvent(new Event('submit'));
+
+        expect(sent()).toMatchObject({ expected_profile_version: null, grade_level_confirmed: true });
+    });
+
+    it('envia o perfil que a ficha mostra como esperado', async () => {
+        const { wrapper, form, sent } = mountProfile({ profile_name: 'Matemática A', profile_version_ulid: 'ver-a' });
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+        form.assessment_profile_version_id = 11;
+        await wrapper.get('[data-testid="change-profile"] form').trigger('submit');
+
+        expect(sent()).toMatchObject({ expected_profile_version: 'ver-a' });
+    });
+
+    it('mostra a recusa mesmo quando a página já recarregou com o outro perfil', async () => {
+        const { wrapper, form } = mountProfile({ profile_name: 'Outro', profile_version_ulid: 'ver-b' });
+
+        form.errors.expected_profile_version = 'Entretanto, esta turma passou a usar o perfil «Outro». Nada foi alterado.';
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.get('[data-testid="profile-refusal"]').text()).toContain('Nada foi alterado');
+    });
+});

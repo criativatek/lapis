@@ -312,3 +312,24 @@ describe('classes/Create — só existem anos fechados', () => {
         expect(wrapper.find('[data-testid="only-closed-years"]').exists()).toBe(false);
     });
 });
+
+describe('classes/Create — perfil de outro ano de escolaridade', () => {
+    const profiles = [{ version_id: 9, label: 'Matemática 8.º', subject_id: 1, academic_year_id: 1, grade_levels: ['8.º'] }];
+
+    it('avisa antes de criar, sem bloquear, e deixa de avisar quando o ano de escolaridade bate certo', async () => {
+        const wrapper = mountPage({ academicYears: [{ id: 1, label: '2026/2027' }], subjects: [{ id: 1, label: 'Matemática' }], profiles });
+        const note = () => wrapper.find('[data-test="grade-level-note"]');
+
+        // Sem ano de escolaridade na turma não há nada a comparar.
+        expect(note().exists()).toBe(false);
+
+        await wrapper.get('#grade_level').setValue('7.º');
+
+        expect(note().text()).toContain('é do 8.º ano de escolaridade, e esta turma é do 7.º ano');
+        expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
+
+        await wrapper.get('#grade_level').setValue('8.º');
+
+        expect(note().exists()).toBe(false);
+    });
+});

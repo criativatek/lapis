@@ -16,8 +16,12 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\TestCase;
@@ -392,6 +396,138 @@ class GuardedProfileAssociationTest extends TestCase
         $this->assertStringContainsString('arquivada', session('errors')->first('assessment_profile_version_id'));
         $this->assertSame($current->id, $this->currentVersionId());
         $this->assertSame($allAuditBefore, $this->allAuditCount());
+    }
+
+    /**
+     * Uma escrita concorrente, feita depois de a policy ter passado e antes de o
+     * pedido bloquear a turma: corre uma vez, quando a transação abre. O SQLite
+     * não tem `FOR UPDATE`, por isso o que aqui se prova é a releitura dentro da
+     * transação — é ela que o bloqueio torna segura em MySQL.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    private function meanwhile(array $values): void
+    {
+        $done = false;
+
+        Event::listen(TransactionBeginning::class, function () use (&$done, $values): void {
+            if ($done) {
+                return;
+            }
+
+            $done = true;
+            DB::table('classes')->where('id', $this->class->id)->update($values);
+        });
+    }
+
+    #[Test]
+    public function a_class_archived_while_the_profile_is_being_associated_gets_nothing(): void
+    {
+        $version = $this->activeProfile('Matemática 7.º');
+        $allAuditBefore = $this->allAuditCount();
+
+        foreach ([['expected_profile_version' => null], []] as $screen) {
+            $this->inTenant(fn () => DB::table('classes')->where('id', $this->class->id)->update(['archived_at' => null]));
+            $this->meanwhile(['archived_at' => now()]);
+
+            $this->associate(['assessment_profile_version_id' => $version->id, ...$screen])
+                ->assertSessionHasErrors('assessment_profile_version_id');
+
+            $this->assertStringContainsString('arquivada', session('errors')->first('assessment_profile_version_id'));
+            $this->assertNull($this->currentVersionId());
+            Event::forget(TransactionBeginning::class);
+        }
+
+        $this->assertSame($allAuditBefore, $this->allAuditCount());
+    }
+
+    #[Test]
+    public function a_profile_associated_between_the_authorisation_and_the_lock_is_not_replaced(): void
+    {
+        $otherTab = $this->activeProfile('Matemática — outro separador');
+        $wanted = $this->activeProfile('Matemática 7.º');
+        $this->meanwhile(['assessment_profile_version_id' => $otherTab->id]);
+
+        $this->associate(['assessment_profile_version_id' => $wanted->id, 'expected_profile_version' => null])
+            ->assertSessionHasErrors('expected_profile_version');
+
+        $this->assertSame($otherTab->id, $this->currentVersionId());
+        $this->assertSame(0, $this->auditCount());
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return TestResponse<Response>
+     */
+    private function migrate(AssessmentProfileVersion $to, array $payload = []): TestResponse
+    {
+        return $this->actingAs($this->teacher)
+            ->withSession(['organization_id' => $this->organization->id])
+            ->from("/classes/{$this->class->ulid}/profile-migration?to={$to->ulid}")
+            ->post("/classes/{$this->class->ulid}/profile-migration", ['to_version' => $to->ulid, 'reason' => 'Ponderação revista', ...$payload]);
+    }
+
+    private function migrationCount(): int
+    {
+        return $this->inTenant(fn () => DB::table('class_profile_migrations')->where('class_id', $this->class->id)->count());
+    }
+
+    #[Test]
+    public function a_migration_confirmed_over_a_stale_preview_changes_nothing(): void
+    {
+        $seen = $this->activeProfile('Matemática A');
+        $otherTab = $this->activeProfile('Matemática — outro separador');
+        $wanted = $this->activeProfile('Matemática B');
+        $this->giveTheClass($otherTab);
+        $this->giveTheClassADecision($otherTab);
+
+        $this->migrate($wanted, ['expected_from_version' => $seen->ulid])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertStringContainsString('Nada foi alterado', session('errors')->first('reason'));
+        $this->assertSame($otherTab->id, $this->currentVersionId());
+        $this->assertSame(0, $this->migrationCount());
+
+        // Depois de rever o impacto atual, a confirmação segue.
+        $this->migrate($wanted, ['expected_from_version' => $otherTab->ulid])->assertSessionHasNoErrors();
+
+        $this->assertSame($wanted->id, $this->currentVersionId());
+        $this->assertSame(1, $this->migrationCount());
+    }
+
+    #[Test]
+    public function a_class_archived_while_the_migration_is_being_confirmed_is_not_migrated(): void
+    {
+        $current = $this->activeProfile('Matemática A');
+        $wanted = $this->activeProfile('Matemática B');
+        $this->giveTheClass($current);
+        $this->giveTheClassADecision($current);
+        $this->meanwhile(['archived_at' => now()]);
+
+        $this->migrate($wanted, ['expected_from_version' => $current->ulid])
+            ->assertSessionHasErrors('reason');
+
+        $this->assertSame($current->id, $this->currentVersionId());
+        $this->assertSame(0, $this->migrationCount());
+    }
+
+    #[Test]
+    public function the_class_page_and_the_new_class_form_carry_what_the_warnings_need(): void
+    {
+        $current = $this->activeProfile('Matemática 8.º', ['8.º']);
+        $this->giveTheClass($current);
+        $session = ['organization_id' => $this->organization->id];
+
+        $this->actingAs($this->teacher)->withSession($session)
+            ->get("/classes/{$this->class->ulid}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('schoolClass.profile_version_ulid', $current->ulid)
+                ->where('availableProfiles.0.grade_levels_label', '8.º')
+                ->where('availableProfiles.0.grade_level_mismatch', true));
+
+        $this->actingAs($this->teacher)->withSession($session)
+            ->get('/classes/create')
+            ->assertInertia(fn (Assert $page) => $page->where('profiles.0.grade_levels', ['8.º']));
     }
 
     #[Test]
