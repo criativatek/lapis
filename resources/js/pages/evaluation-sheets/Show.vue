@@ -712,7 +712,6 @@ function submitSave(): void {
                 v-if="canSave && unitStarted"
                 type="button"
                 data-testid="open-consolidate"
-                data-emphasis="tonal"
                 @click="showSaveForm = !showSaveForm"
             >
                 Consolidar este momento…
@@ -743,14 +742,13 @@ function submitSave(): void {
                 :aria-expanded="showReadiness"
                 :aria-label="readinessLabel"
                 aria-controls="preparacao-do-fecho"
-                data-emphasis="primary"
                 @click="showReadiness = !showReadiness"
             >
                 <ListChecks class="size-4" />
                 Preparar fecho
                 <span
                     v-if="readiness.summary.attention_count > 0"
-                    class="rounded-full bg-amber-100 px-1.5 text-xs font-medium whitespace-nowrap text-amber-800"
+                    class="rounded-full bg-card px-1.5 text-xs font-medium whitespace-nowrap text-foreground"
                 >
                     · {{ readiness.summary.attention_count }}
                     {{ readiness.summary.attention_count === 1 ? 'ponto' : 'pontos' }}

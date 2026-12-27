@@ -106,59 +106,6 @@
     color: #cfe8fb;
 }
 
-/* ═══ BOTÕES (início) — a reconciliar com `components/ui/button` (ramo dos botões) ═══ */
-:root[data-app]
-    :is([data-slot='button'], button, a).bg-primary:not(
-        [aria-current='page'],
-        [aria-selected='true'],
-        [aria-pressed='true']
-    ):hover {
-    opacity: 1;
-    background-color: color-mix(in srgb, var(--primary) 86%, #000);
-}
-:root[data-app] [data-slot='button'][data-variant='outline'] {
-    background-color: var(--card);
-    border-color: var(--input);
-    color: var(--foreground);
-}
-:root[data-app]
-    [data-slot='button']:is(
-        [data-variant='outline'],
-        [data-variant='ghost']
-    ):hover {
-    background-color: var(--accent);
-    color: var(--accent-foreground);
-}
-/* Desativado: cinzento e legível, nunca um azul esbatido que parece ativo. */
-:root[data-app]
-    :is(
-        [data-slot='button']:not([data-variant='ghost'], [data-variant='link']),
-        button.bg-primary
-    ):disabled {
-    opacity: 1;
-    background-color: var(--disabled);
-    border: 1px solid var(--disabled-border);
-    color: var(--disabled-foreground);
-    cursor: not-allowed;
-}
-
-/* Pauta: «Preparar fecho» é a ação da página; consolidar fica secundário. */
-:root[data-app] [data-emphasis='primary'] {
-    background-color: var(--primary);
-    border-color: var(--primary);
-    color: var(--primary-foreground);
-    font-weight: 600;
-}
-:root[data-app] [data-emphasis='primary']:hover {
-    background-color: color-mix(in srgb, var(--primary) 86%, #000);
-}
-:root[data-app] [data-emphasis='tonal'] {
-    border-color: var(--input);
-    color: var(--foreground);
-}
-
-/* ═══ BOTÕES (fim) ═══ */
-
 /* ─── Selecionar não é agir ─── */
 :root[data-app]
     :is(button, a):is(
@@ -265,7 +212,6 @@
         background-color: var(--muted);
     }
     :root[data-app] main table td.text-right:last-child [data-slot='button'] {
-        min-width: 2rem;
         padding-inline: 0.375rem;
     }
     :root[data-app] main table td.text-right:last-child > div {
@@ -280,12 +226,6 @@
 :root[data-app] main td.min-w-80 [data-slot='badge'] {
     padding-block: 0;
     line-height: 1rem;
-}
-/* Ações raras e destrutivas: sem contorno, para não competirem com «Guardar». */
-:root[data-app] [data-slot='button'][data-emphasis='quiet'] {
-    border-color: transparent;
-    background: transparent;
-    color: var(--muted-foreground);
 }
 /* No telemóvel a coluna do nome não pode comer o ecrã. */
 @media (max-width: 767px) {
@@ -316,14 +256,9 @@
 :root[data-app]
     main:has([data-slot='button'].bg-primary:not([data-emphasis]))
     [data-emphasis='when-another'] {
-    background-color: var(--card);
-    border: 1px solid var(--input);
-    color: var(--primary);
-}
-/* Pauta: a contagem dentro da ação principal não traz outra cor. */
-:root[data-app] [data-emphasis='primary'] > span {
-    background-color: var(--card);
-    color: var(--foreground);
+    background-color: var(--btn-tint);
+    border: 1px solid var(--btn-tint-line);
+    color: var(--btn-tint-foreground);
 }
 :root[data-app] main div:has(> [data-test='link-classifications']) {
     align-items: center;
