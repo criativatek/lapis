@@ -14,6 +14,11 @@ export type GridItem = {
     max_points: string;
 };
 
+/** A designação com o grupo: «Grupo I · 1» e «Grupo II · 1» são questões diferentes. */
+export function itemName(item: GridItem): string {
+    return item.group ? `${item.group} · ${item.label}` : item.label;
+}
+
 export const PENDING: CellValue = { state: 'pending', points: null };
 
 /** «14.50» → 1450. */

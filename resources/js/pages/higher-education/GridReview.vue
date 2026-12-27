@@ -34,7 +34,7 @@ type ReviewRow = {
         at: string | null;
     } | null;
     revision: number | null;
-    action: 'create' | 'update' | 'replace' | 'same' | 'none';
+    action: 'create' | 'update' | 'replace' | 'relaunch' | 'same' | 'none';
     reason: string | null;
 };
 
@@ -55,6 +55,8 @@ const props = defineProps<{
 const base = `/superior/grelhas/${props.grid.ulid}`;
 const results = `/superior/unidades/${props.unit.ulid}?separador=resultados`;
 
+const CHANGES = ['create', 'update', 'replace', 'relaunch'];
+
 /** Marcadas por omissão: as novas e as atualizações desta grelha. Nunca as substituições. */
 const chosen = reactive<Record<string, boolean>>({});
 
@@ -70,11 +72,10 @@ watch(
 );
 
 const selectable = (row: ReviewRow) =>
-    props.canEdit &&
-    !props.closed &&
-    ['create', 'update', 'replace'].includes(row.action);
+    props.canEdit && !props.closed && CHANGES.includes(row.action);
+/** Só o que está à vista se confirma: nunca uma linha escondida pelo filtro. */
 const selected = computed(() =>
-    props.rows.filter((row) => selectable(row) && chosen[row.enrollment]),
+    shown.value.filter((row) => selectable(row) && chosen[row.enrollment]),
 );
 
 const counts = computed(() => ({
@@ -85,19 +86,32 @@ const counts = computed(() => ({
     excused: props.rows.filter((row) => row.status === 'excused').length,
 }));
 
-const onlyPending = ref(false);
+/** Por omissão só o que muda (ou precisa de atenção para poder mudar). */
+const view = ref<'changes' | 'pending' | 'all'>('changes');
 const shown = computed(() =>
-    onlyPending.value
-        ? props.rows.filter(
-              (row) => row.action !== 'same' && row.status !== 'complete',
-          )
-        : props.rows,
+    props.rows.filter((row) => {
+        if (view.value === 'all') {
+            return true;
+        }
+
+        const graded = row.status === 'complete' || row.status === 'absent';
+
+        return view.value === 'pending'
+            ? row.status !== 'complete'
+            : CHANGES.includes(row.action) || (row.action === 'none' && graded);
+    }),
+);
+const unchanged = computed(
+    () => props.rows.filter((row) => row.action === 'same').length,
 );
 
 const page = usePage();
-const error = computed(
-    () => (page.props.errors as Record<string, string> | undefined)?.confirm,
-);
+/** Todos os erros da confirmação, também os que a gravação das classificações dá por célula. */
+const errors = computed(() => [
+    ...new Set(
+        Object.values((page.props.errors ?? {}) as Record<string, string>),
+    ),
+]);
 const confirming = ref(false);
 
 function confirm(): void {
@@ -108,7 +122,7 @@ function confirm(): void {
                 enrollment: row.enrollment,
                 key: row.key,
                 revision: row.revision,
-                replace: row.action === 'replace',
+                replace: ['replace', 'relaunch'].includes(row.action),
             })),
         },
         {
@@ -182,6 +196,7 @@ const ACTIONS: Record<string, string> = {
     create: 'Lançar',
     update: 'Atualizar',
     replace: 'Substituir o valor lançado à mão',
+    relaunch: 'Voltar a lançar (foi apagada à mão)',
     same: 'Já coincide',
 };
 </script>
@@ -205,9 +220,8 @@ const ACTIONS: Record<string, string> = {
 
         <p class="text-sm" data-test="review-summary">
             {{ counts.complete }} corrigidos · {{ counts.incomplete }} em curso
-            · {{ counts.notStarted }} por corrigir ·
-            {{ counts.absent }} com falta ·
-            {{ counts.excused }} com dispensa
+            · {{ counts.notStarted }} por corrigir · {{ counts.absent }} com
+            falta · {{ counts.excused }} com dispensa
         </p>
         <p
             v-if="closed"
@@ -217,19 +231,39 @@ const ACTIONS: Record<string, string> = {
         >
             {{ closed }} Em baixo vê o impacto proposto, sem nada ser aplicado.
         </p>
-        <p
-            v-if="error"
-            class="rounded-lg border border-destructive p-3 text-sm"
+        <ul
+            v-if="errors.length > 0"
+            class="space-y-1 rounded-lg border border-destructive p-3 text-sm"
             role="alert"
             data-test="review-error"
         >
-            {{ error }}
-        </p>
-        <label class="flex min-h-11 items-center gap-2 text-sm">
-            <input v-model="onlyPending" type="checkbox" class="size-4" />
-            Mostrar só os incompletos e os estados
-        </label>
+            <li v-for="message in errors" :key="message">{{ message }}</li>
+        </ul>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <label class="flex min-h-11 items-center gap-2">
+                Mostrar
+                <select
+                    v-model="view"
+                    class="h-9 rounded-md border border-input bg-background px-2 pointer-coarse:h-11"
+                    data-test="review-view"
+                >
+                    <option value="changes">O que muda</option>
+                    <option value="pending">Incompletos e estados</option>
+                    <option value="all">Todos os estudantes</option>
+                </select>
+            </label>
+            <p class="text-muted-foreground" data-test="review-hidden">
+                {{ counts.incomplete + counts.notStarted }} por corrigir ·
+                {{ unchanged }} já coincidem
+            </p>
+        </div>
 
+        <p
+            v-if="shown.length === 0"
+            class="rounded-lg border border-border p-4 text-sm"
+        >
+            Nada a mostrar nesta vista.
+        </p>
         <div class="overflow-x-auto rounded-lg border border-border">
             <table class="w-full min-w-[36rem] text-sm">
                 <thead class="bg-muted text-left">
@@ -281,7 +315,10 @@ const ACTIONS: Record<string, string> = {
                                 />
                                 <span
                                     :class="{
-                                        'font-medium': row.action === 'replace',
+                                        'font-medium': [
+                                            'replace',
+                                            'relaunch',
+                                        ].includes(row.action),
                                     }"
                                     >{{ ACTIONS[row.action] }}</span
                                 >

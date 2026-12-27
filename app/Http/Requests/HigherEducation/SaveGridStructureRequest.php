@@ -46,7 +46,7 @@ class SaveGridStructureRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:100'],
             'items.*.ulid' => ['nullable', 'string', 'max:26', 'distinct'],
             'items.*.group' => ['nullable', 'string', 'max:60'],
-            'items.*.label' => ['required', 'string', 'max:60', 'distinct:ignore_case'],
+            'items.*.label' => ['required', 'string', 'max:60'],
             'items.*.max_points' => $this->gradeDecimal('9999.99', required: true, min: '0.01'),
         ];
     }
@@ -57,6 +57,19 @@ class SaveGridStructureRequest extends FormRequest
     public function after(): array
     {
         return [function (Validator $validator): void {
+            // A designação repete-se entre grupos («Grupo I · 1» e «Grupo II · 1»), nunca no mesmo.
+            $seen = [];
+            foreach ((array) $this->input('items') as $index => $item) {
+                if (! is_array($item) || ! is_string($item['label'] ?? null)) {
+                    continue;
+                }
+                $name = mb_strtolower(trim((string) ($item['group'] ?? '')).'|'.trim($item['label']));
+                if (isset($seen[$name])) {
+                    $validator->errors()->add("items.{$index}.label", __('Há duas questões com a mesma designação no mesmo grupo.'));
+                }
+                $seen[$name] = true;
+            }
+        }, function (Validator $validator): void {
             $expected = $this->input('expected_total');
             if ($validator->errors()->isNotEmpty() || $expected === null || $expected === '') {
                 return;
@@ -82,7 +95,6 @@ class SaveGridStructureRequest extends FormRequest
             ...$this->gradeDecimalMessages(),
             'items.required' => __('Junte pelo menos uma questão.'),
             'items.*.label.required' => __('Indique a designação da questão.'),
-            'items.*.label.distinct' => __('Há duas questões com a mesma designação.'),
             'items.*.max_points.required' => __('Indique a cotação.'),
             'items.*.max_points.min' => __('A cotação tem de ser maior do que zero.'),
         ];

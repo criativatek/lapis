@@ -69,8 +69,8 @@ class ConfirmGrid
                 if ($row['key'] !== $request['key'] || $row['revision'] !== (isset($request['revision']) ? (int) $request['revision'] : null)) {
                     throw ValidationException::withMessages(['confirm' => __(':name: a grelha ou a pauta mudaram depois desta conferência. Nada foi gravado; confira de novo.', ['name' => $row['name']])]);
                 }
-                if ($row['action'] === 'replace' && ! ($request['replace'] ?? false)) {
-                    throw ValidationException::withMessages(['confirm' => __(':name: já tem uma classificação lançada à mão. Confirme expressamente a substituição.', ['name' => $row['name']])]);
+                if (in_array($row['action'], ['replace', 'relaunch'], true) && ! ($request['replace'] ?? false)) {
+                    throw ValidationException::withMessages(['confirm' => __(':name: a classificação foi lançada ou apagada à mão. Confirme expressamente.', ['name' => $row['name']])]);
                 }
                 $planned[] = $row;
             }
@@ -117,9 +117,11 @@ class ConfirmGrid
         $this->saveClassifications->execute($grid->schoolClass, $scores, [], $actor, (string) Str::ulid(), $sources);
 
         $revisions = $this->history->scoreRevisions($grid->schoolClass);
-        foreach ($planned as $row) {
-            $this->remember($grid, $row['enrollment_id'], ['transferred_event_id' => $revisions[ScoreHistory::scoreKey($row['enrollment_id'], $component->id)] ?? null]);
-        }
+        $this->remember($grid, array_map(fn (array $row): array => [
+            'enrollment_id' => $row['enrollment_id'],
+            'transferred_event_id' => $revisions[ScoreHistory::scoreKey($row['enrollment_id'], $component->id)] ?? null,
+            'transferred_attempt_id' => null,
+        ], $planned));
     }
 
     /**
@@ -129,6 +131,10 @@ class ConfirmGrid
      */
     private function transferExam(HigherEducationGrid $grid, array $planned, User $actor): void
     {
+        $new = [];
+        $attemptIds = [];
+        $enrollments = Enrollment::query()->whereKey(array_column($planned, 'enrollment_id'))->get()->keyBy('id');
+
         foreach ($planned as $row) {
             $absent = $row['status'] === HigherEducationGridStudent::STATUS_ABSENT;
             $data = ['season' => $grid->season, 'score' => $row['value'], 'status' => $absent ? 'absent' : 'recorded'];
@@ -136,24 +142,49 @@ class ConfirmGrid
                 $data['taken_on'] = $grid->applied_on->toDateString();
             }
             $source = ['raw_points' => $absent ? null : $row['obtained'], 'raw_max' => $absent ? null : $row['applicable']];
-            $enrollment = Enrollment::query()->whereKey($row['enrollment_id'])->sole();
 
             if ($row['attempt_id'] === null) {
-                $attempt = $this->saveExam->create($grid->schoolClass, $enrollment, $data, $actor, $source);
-            } else {
-                $attempt = HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)->whereKey($row['attempt_id'])->sole();
-                $this->saveExam->update($grid->schoolClass, $attempt, [...$data, 'revision' => $row['revision']], $actor, $source);
+                $new[] = ['enrollment' => $enrollments->get($row['enrollment_id']) ?? throw new \LogicException('Inscrição em falta.'), 'data' => $data, 'source' => $source];
+
+                continue;
             }
 
-            $this->remember($grid, $row['enrollment_id'], ['transferred_attempt_id' => $attempt->id]);
+            $attempt = HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)->whereKey($row['attempt_id'])->sole();
+            $this->saveExam->update($grid->schoolClass, $attempt, [...$data, 'revision' => $row['revision']], $actor, $source);
+            $attemptIds[$row['enrollment_id']] = $attempt->id;
         }
+
+        $attemptIds += $this->saveExam->createMany($grid->schoolClass, $new, $actor);
+
+        $revisions = $this->history->examRevisions($grid->schoolClass);
+        $this->remember($grid, array_map(fn (array $row): array => [
+            'enrollment_id' => $row['enrollment_id'],
+            'transferred_event_id' => $revisions[$attemptIds[$row['enrollment_id']]] ?? null,
+            'transferred_attempt_id' => $attemptIds[$row['enrollment_id']],
+        ], $planned));
     }
 
     /**
-     * @param  array<string, int|null>  $attributes
+     * De uma vez: a transação não retém o regime e a grelha um pedido por estudante.
+     *
+     * @param  list<array{enrollment_id: int, transferred_event_id: int|null, transferred_attempt_id: int|null}>  $rows
      */
-    private function remember(HigherEducationGrid $grid, int $enrollmentId, array $attributes): void
+    private function remember(HigherEducationGrid $grid, array $rows): void
     {
-        HigherEducationGridStudent::query()->updateOrCreate(['grid_id' => $grid->id, 'enrollment_id' => $enrollmentId], $attributes);
+        $now = now();
+        HigherEducationGridStudent::query()->upsert(
+            array_map(fn (array $row): array => [
+                ...$row,
+                'organization_id' => $grid->organization_id,
+                'grid_id' => $grid->id,
+                'status' => HigherEducationGridStudent::STATUS_PENDING,
+                'version' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $rows),
+            ['grid_id', 'enrollment_id'],
+            // O estado (faltou, dispensado) e a sua versão de uma linha que já existe não se tocam.
+            ['transferred_event_id', 'transferred_attempt_id', 'updated_at'],
+        );
     }
 }

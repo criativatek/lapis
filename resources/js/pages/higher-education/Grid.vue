@@ -20,6 +20,7 @@ import type { Stored } from '@/composables/useHigherEducationGridSync';
 import {
     cellText,
     formatPoints,
+    itemName,
     parseCell,
     searchKey,
     tally,
@@ -215,7 +216,12 @@ function onKey(
         if (focusCell(row, column - 1)) {
             event.preventDefault();
         }
-    } else if (event.key === 'f' || event.key === 'F') {
+    } else if (
+        (event.key === 'f' || event.key === 'F') &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+    ) {
         event.preventDefault();
         delete texts[cellKey(enrollment, props.items[column].ulid)];
         setStatus(enrollment, 'absent');
@@ -344,8 +350,9 @@ const conflictList = computed(() =>
         const label =
             item === 's'
                 ? 'estado'
-                : (props.items.find((candidate) => candidate.ulid === item)
-                      ?.label ?? '');
+                : itemName(
+                      props.items.find((candidate) => candidate.ulid === item)!,
+                  );
         const show = (value: { state: string; points: string | null }) =>
             item === 's'
                 ? ({ pending: '—', absent: 'Faltou', excused: 'Dispensado' }[
@@ -381,9 +388,42 @@ function keepStored(key: string): void {
     sync.keepStored(key);
 }
 
-/** Grava o que falta antes de conferir; se algo não passar, a guarda de sempre pergunta. */
+/** Porque é que ainda não se pode conferir: nada avança com o valor anterior em silêncio. */
+const blocked = ref<string | null>(null);
+
+/** Grava o que falta antes de conferir; com células assinaladas ou por guardar, fica-se aqui. */
 async function openReview(): Promise<void> {
-    await sync.flush();
+    blocked.value = null;
+
+    for (const key of Object.keys(texts)) {
+        const item = props.items.find(
+            (candidate) => candidate.ulid === key.split(':')[1],
+        );
+        commit(key, item?.max_points ?? '0');
+    }
+
+    const bad = new Set([...Object.keys(invalid), ...Object.keys(sync.errors)])
+        .size;
+
+    if (bad > 0) {
+        blocked.value = `Há ${bad} ${bad === 1 ? 'célula assinalada' : 'células assinaladas'}: corrija ou apague antes de conferir.`;
+        search.value = '';
+        group.value = '';
+        await nextTick();
+        table.value
+            ?.querySelector<HTMLInputElement>('input[aria-invalid="true"]')
+            ?.focus();
+
+        return;
+    }
+
+    if (!(await sync.flush())) {
+        blocked.value =
+            'Ainda há alterações por guardar (sem ligação ou em conflito). Resolva-as antes de conferir.';
+
+        return;
+    }
+
     router.visit(`${base}/conferencia`);
 }
 </script>
@@ -506,6 +546,14 @@ async function openReview(): Promise<void> {
                 seguinte.
             </p>
 
+            <p
+                v-if="blocked"
+                class="rounded-lg border border-destructive p-3 text-sm"
+                role="alert"
+                data-test="review-blocked"
+            >
+                {{ blocked }}
+            </p>
             <p
                 v-if="sync.failure.value"
                 class="rounded-lg border border-destructive p-3 text-sm"
@@ -734,10 +782,9 @@ async function openReview(): Promise<void> {
 .large-grid :deep(tr) {
     --name-column: 7rem;
     display: grid;
-    grid-template-columns: var(--name-column) repeat(
-            var(--grid-items),
-            5rem
-        ) 9rem 13rem 8rem;
+    grid-template-columns:
+        var(--name-column) repeat(var(--grid-items), 5rem)
+        9rem 13rem 8rem;
     width: max-content;
 }
 

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -168,12 +169,26 @@ class EnrollmentHistory
                 continue;
             }
 
-            if (DB::table($table)->where('enrollment_id', $enrollment->getKey())->exists()) {
+            if ($this->rows($table)->where('enrollment_id', $enrollment->getKey())->exists()) {
                 $found[] = $label;
             }
         }
 
         return $found;
+    }
+
+    /**
+     * As linhas de uma tabela que contam como história. Na grelha do Ensino Superior uma célula
+     * limpa continua a existir (por causa da versão) e não é correção nenhuma.
+     */
+    private function rows(string $table): Builder
+    {
+        return match ($table) {
+            'higher_education_grid_cells' => DB::table($table)->where('state', '!=', 'pending'),
+            'higher_education_grid_students' => DB::table($table)->where(fn (Builder $query) => $query->where('status', '!=', 'pending')
+                ->orWhereNotNull('transferred_event_id')->orWhereNotNull('transferred_attempt_id')),
+            default => DB::table($table),
+        };
     }
 
     /**
@@ -190,6 +205,10 @@ class EnrollmentHistory
     public function clearAccompanying(Enrollment $enrollment): void
     {
         foreach (array_keys(self::CLEARED_WITH_ENROLLMENT) as $table) {
+            DB::table($table)->where('enrollment_id', $enrollment->getKey())->delete();
+        }
+        // Linhas vazias da grelha do superior (células limpas): `blocking()` não as conta.
+        foreach (['higher_education_grid_cells', 'higher_education_grid_students'] as $table) {
             DB::table($table)->where('enrollment_id', $enrollment->getKey())->delete();
         }
     }
@@ -314,7 +333,7 @@ class EnrollmentHistory
                 break;
             }
 
-            $withHistory = array_merge($withHistory, DB::table($table)
+            $withHistory = array_merge($withHistory, $this->rows($table)
                 ->whereIn('enrollment_id', $remaining)
                 ->distinct()
                 ->pluck('enrollment_id')

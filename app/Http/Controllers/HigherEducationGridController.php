@@ -81,8 +81,8 @@ class HigherEducationGridController extends Controller
         $this->authorizeClass($grid->schoolClass, 'manageAssessmentMoments');
         $validated = $request->validate([
             'rows' => ['required', 'array', 'max:2000'],
-            'rows.*.enrollment' => ['required', 'string', 'max:26'],
-            'rows.*.key' => ['required', 'string', 'max:60'],
+            'rows.*.enrollment' => ['required', 'string', 'max:26', 'distinct'],
+            'rows.*.key' => ['required', 'string', 'max:80'],
             'rows.*.revision' => ['nullable', 'integer', 'min:1'],
             'rows.*.replace' => ['sometimes', 'boolean'],
         ]);

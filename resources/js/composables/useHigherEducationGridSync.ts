@@ -38,6 +38,29 @@ export const studentKey = (enrollment: string): string => `${enrollment}:s`;
 export const cellKey = (enrollment: string, item: string): string =>
     `${enrollment}:${item}`;
 
+const TAB_KEY = 'lapis.he-grid.tab';
+const LOCK_PREFIX = 'lapis:he-grid-tab:';
+
+function newTab(): string {
+    const id = Math.random().toString(36).slice(2, 10);
+
+    try {
+        sessionStorage.setItem(TAB_KEY, id);
+    } catch {
+        // Sem sessionStorage o rascunho fica com o identificador desta página.
+    }
+
+    return id;
+}
+
+function currentTab(): string {
+    try {
+        return sessionStorage.getItem(TAB_KEY) ?? newTab();
+    } catch {
+        return newTab();
+    }
+}
+
 const EMPTY: Stored = { state: 'pending', points: null, version: 0 };
 
 export function useHigherEducationGridSync(options: {
@@ -55,7 +78,22 @@ export function useHigherEducationGridSync(options: {
     const saving = ref(false);
     const failure = ref<string | null>(null);
     const restored = ref(0);
-    const draft = useGridDraft(options.scope, options.fingerprint);
+    /** O que vai a caminho: enquanto lá está, o que se vê nunca se dá por guardado. */
+    const inFlight = new Map<string, CellValue>();
+
+    // Um rascunho por separador: o de um nunca apaga nem substitui o de outro aberto ao lado.
+    let tab = currentTab();
+    const draftFor = (id: string) =>
+        useGridDraft(
+            {
+                ...options.scope,
+                instrumentUlid: `${options.scope.instrumentUlid}~${id}`,
+            },
+            options.fingerprint,
+        );
+    let draft = draftFor(tab);
+    const own = draft.readDraft();
+    let release: (() => void) | null = null;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
     let flight: Promise<void> | null = null;
@@ -116,7 +154,9 @@ export function useHigherEducationGridSync(options: {
     function set(key: string, value: CellValue): void {
         delete errors[key];
 
-        if (sameValue(value, storedOf(key))) {
+        // Repor o valor de antes enquanto outro vai a caminho é uma alteração como as outras: segue
+        // no lote seguinte. Só se esquece quando não há nada em voo para esta célula.
+        if (sameValue(value, storedOf(key)) && !inFlight.has(key)) {
             delete local[key];
             delete conflicts[key];
         } else {
@@ -161,6 +201,7 @@ export function useHigherEducationGridSync(options: {
         const sent = new Map<string, CellValue>(
             keys.map((key) => [key, { ...local[key] }]),
         );
+        sent.forEach((value, key) => inFlight.set(key, value));
         const cells = [];
         const students = [];
 
@@ -241,6 +282,7 @@ export function useHigherEducationGridSync(options: {
                 'Sem ligação. O que escreveu fica neste dispositivo e voltamos a tentar.';
             retry();
         } finally {
+            inFlight.clear();
             saving.value = false;
         }
     }
@@ -250,8 +292,17 @@ export function useHigherEducationGridSync(options: {
         result: CellResult,
         sent: Map<string, CellValue>,
     ): void {
+        const value = sent.get(key);
+        const changedSince =
+            local[key] !== undefined &&
+            value !== undefined &&
+            !sameValue(local[key], value);
+
         if (result.result === 'error') {
-            errors[key] = result.message ?? 'Não foi possível guardar.';
+            // O erro é do valor enviado: se entretanto se escreveu outro, é esse que segue.
+            if (!changedSince) {
+                errors[key] = result.message ?? 'Não foi possível guardar.';
+            }
 
             return;
         }
@@ -263,17 +314,10 @@ export function useHigherEducationGridSync(options: {
         };
         stored[key] = server;
 
-        if (result.result === 'conflict') {
-            conflicts[key] = true;
-
-            return;
-        }
-
-        const value = sent.get(key);
-
-        // O que se escreveu entretanto continua por guardar.
-        if (local[key] && value && sameValue(local[key], value)) {
+        if (local[key] !== undefined && sameValue(local[key], server)) {
             delete local[key];
+        } else if (result.result === 'conflict') {
+            conflicts[key] = true;
         }
     }
 
@@ -327,19 +371,18 @@ export function useHigherEducationGridSync(options: {
         draft.clearDraft();
     }
 
-    function restoreDraft(): void {
-        const saved = draft.readDraft();
-
-        if (saved === null) {
-            return;
-        }
-
+    function restore(cells: Record<string, DraftCell>): void {
         const keys = options.keys();
 
-        for (const [key, cell] of Object.entries(saved.cells)) {
+        for (const [key, cell] of Object.entries(cells)) {
             const value = fromDraft(cell);
 
-            if (!keys.has(key) || sameValue(value, storedOf(key))) {
+            // O que já se escreveu nesta página é mais novo do que qualquer rascunho.
+            if (
+                local[key] !== undefined ||
+                !keys.has(key) ||
+                sameValue(value, storedOf(key))
+            ) {
                 continue;
             }
 
@@ -358,6 +401,93 @@ export function useHigherEducationGridSync(options: {
         }
     }
 
+    /** Os rascunhos de separadores já fechados passam para este; os dos abertos não se tocam. */
+    function adopt(alive: Set<string>): Record<string, DraftCell> {
+        const base = `lapis:grid-draft:${options.scope.organizationUlid}:${options.scope.userId}:${options.scope.instrumentUlid}~`;
+        const cells: Record<string, DraftCell> = {};
+        const others: string[] = [];
+
+        try {
+            for (let index = 0; index < localStorage.length; index++) {
+                const key = localStorage.key(index);
+
+                if (key?.startsWith(base)) {
+                    const id = key.slice(base.length);
+
+                    if (id !== tab && !alive.has(id)) {
+                        others.push(id);
+                    }
+                }
+            }
+        } catch {
+            return cells;
+        }
+
+        for (const id of others) {
+            const other = draftFor(id);
+            const saved = other.readDraft();
+
+            for (const [key, cell] of Object.entries(saved?.cells ?? {})) {
+                if (
+                    !cells[key] ||
+                    (cell.savedAt ?? '') > (cells[key].savedAt ?? '')
+                ) {
+                    cells[key] = cell;
+                }
+            }
+
+            other.clearDraft();
+        }
+
+        return cells;
+    }
+
+    /** Fica com o trinco do separador enquanto a página estiver aberta. `false` se já o tem outro. */
+    function hold(locks: LockManager, id: string): Promise<boolean> {
+        return new Promise((answer) => {
+            void locks.request(
+                `${LOCK_PREFIX}${id}`,
+                { ifAvailable: true },
+                (lock) => {
+                    answer(lock !== null);
+
+                    return lock === null
+                        ? undefined
+                        : new Promise<void>((done) => (release = done));
+                },
+            );
+        });
+    }
+
+    async function restoreDraft(): Promise<void> {
+        const locks = typeof navigator === 'undefined' ? null : navigator.locks;
+
+        if (!locks) {
+            restore({ ...adopt(new Set()), ...(own?.cells ?? {}) });
+
+            return;
+        }
+
+        // Um separador duplicado nasce com o mesmo identificador: passa a ter o seu.
+        const mine = await hold(locks, tab);
+
+        if (!mine) {
+            tab = newTab();
+            draft = draftFor(tab);
+            await hold(locks, tab);
+        }
+
+        const held = (await locks.query()).held ?? [];
+        const alive = new Set(
+            held
+                .map((lock) => lock.name ?? '')
+                .filter((name) => name.startsWith(LOCK_PREFIX))
+                .map((name) => name.slice(LOCK_PREFIX.length)),
+        );
+
+        restore({ ...adopt(alive), ...(mine ? (own?.cells ?? {}) : {}) });
+    }
+
     const persist = () => draft.flush();
     const reconnect = () => schedule(0);
 
@@ -370,7 +500,7 @@ export function useHigherEducationGridSync(options: {
     });
 
     onMounted(() => {
-        restoreDraft();
+        void restoreDraft();
         window.addEventListener('pagehide', persist);
         window.addEventListener('online', reconnect);
     });
@@ -383,6 +513,7 @@ export function useHigherEducationGridSync(options: {
             void send();
         }
 
+        release?.();
         window.removeEventListener('pagehide', persist);
         window.removeEventListener('online', reconnect);
     });

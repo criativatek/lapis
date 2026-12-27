@@ -9,6 +9,7 @@ import type { useHigherEducationGridSync } from '@/composables/useHigherEducatio
 import {
     cellText,
     formatCents,
+    itemName,
     onScale,
     partialText,
     tally,
@@ -102,7 +103,7 @@ function problem(key: string): string | undefined {
         >
             <input
                 :value="shown(item)"
-                :aria-label="`${item.label} de ${student.name}`"
+                :aria-label="`${itemName(item)} de ${student.name}`"
                 :aria-invalid="problem(keyOf(item)) ? 'true' : undefined"
                 :title="problem(keyOf(item))"
                 :disabled="!canEdit || out"
@@ -135,7 +136,7 @@ function problem(key: string): string | undefined {
                         'focused',
                         keyOf(item),
                         item.max_points,
-                        `${item.label} · ${student.name}`,
+                        `${itemName(item)} · ${student.name}`,
                     );
                 "
                 @keydown="

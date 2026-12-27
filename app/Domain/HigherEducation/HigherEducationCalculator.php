@@ -36,7 +36,7 @@ final class HigherEducationCalculator
             if ($effectiveScore !== null) {
                 // Uma classificação de uma grelha traz a fração exata (obtido ÷ aplicável): é essa que
                 // entra nas contas, para nada ser arredondado antes da média.
-                [$value, $base] = $input->rawPoints !== null && $input->rawMax !== null
+                [$value, $base] = GridFraction::applies($effectiveScore, $input->rawPoints, $input->rawMax, $component->maxScore)
                     ? [$input->rawPoints, $input->rawMax]
                     : [$effectiveScore, $component->maxScore];
                 $normalized = bcdiv(bcmul($value, '20', self::SCALE), $base, self::SCALE);
@@ -105,7 +105,7 @@ final class HigherEducationCalculator
         foreach ($student->examAttempts as $attempt) {
             $normalized = $attempt->status === 'absent' || $attempt->score === null
                 ? null
-                : ($attempt->rawPoints !== null && $attempt->rawMax !== null
+                : (GridFraction::applies($attempt->score, $attempt->rawPoints, $attempt->rawMax, $regime->examMaxScore)
                     ? bcdiv(bcmul($attempt->rawPoints, '20', self::SCALE), $attempt->rawMax, self::SCALE)
                     : bcdiv(bcmul($attempt->score, '20', self::SCALE), $regime->examMaxScore, self::SCALE));
             $meets = $normalized !== null && bccomp($normalized, $regime->examMinimum, self::SCALE) >= 0;

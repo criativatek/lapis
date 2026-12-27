@@ -1074,6 +1074,20 @@ Depois de as alterar, `php artisan config:cache`. A release traz duas tabelas no
 
 Reservas por reconciliar: `php artisan lapis:ai-budget-reconcile` (sem argumentos lista-as).
 
+## Grelhas de correção do Ensino Superior
+
+**Reverter esta versão é só de código.** Nunca correr `migrate:rollback`: as tabelas `higher_education_grid*` e as
+colunas `raw_points`/`raw_max` são aditivas, e o código anterior ignora-as. O `down()` das duas migrações recusa
+quando há grelhas, antes de alterar o que quer que seja.
+
+Enquanto durar a reversão, nas unidades que já têm grelha:
+
+- o código anterior não sabe das chaves estrangeiras das grelhas: remover do regime uma prova com grelha (ou
+  aplicar um modelo por cima), ou apagar uma inscrição ou uma unidade com células, responde com erro 500 e nada se
+  altera. Não fazer essas operações; voltar à versão com grelhas resolve.
+- uma nota alterada à mão pelo código anterior deixa a fração antiga na linha. O código atual só usa a fração
+  quando ela coincide com a nota registada, por isso ao republicar vale a nota alterada.
+
 ## Cloudflare / TLS
 
 - Cloudflare já está à frente do domínio. Emitir certificado no CloudPanel

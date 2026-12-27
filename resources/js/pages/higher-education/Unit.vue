@@ -4163,6 +4163,14 @@ function printPage(): void {
                     (9,5 passa a 10). «Provisório»: ainda pode mudar por uma
                     decisão pendente do docente.
                 </p>
+                <p
+                    v-if="(grids ?? []).length > 0"
+                    class="text-xs text-muted-foreground"
+                >
+                    Uma nota vinda de uma grelha guarda a fração exata (pontos
+                    obtidos sobre a cotação aplicável): aparece a duas casas,
+                    sem arredondar para cima, e é a fração que entra na média.
+                </p>
             </template>
 
             <Dialog v-model:open="concludeOpen">

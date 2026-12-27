@@ -27,6 +27,14 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Verifica tudo ANTES de alterar seja o que for. O rollback desfaz esta migração primeiro: se
+        // as grelhas (a migração anterior) recusassem depois, a base ficava a meio.
+        foreach (['higher_education_grid_cells', 'higher_education_grid_students', 'higher_education_grid_items', 'higher_education_grids'] as $name) {
+            if (Schema::hasTable($name) && DB::table($name)->exists()) {
+                throw new RuntimeException("Cannot roll back the grid migrations: {$name} contains records.");
+            }
+        }
+
         foreach (self::TABLES as $name) {
             if (Schema::hasColumn($name, 'raw_points') && DB::table($name)->whereNotNull('raw_points')->exists()) {
                 throw new RuntimeException("Cannot drop the exact points of {$name}: they are in use.");

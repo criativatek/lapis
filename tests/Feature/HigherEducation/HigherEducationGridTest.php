@@ -5,8 +5,13 @@ namespace Tests\Feature\HigherEducation;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridCell;
+use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
+use App\Services\Classes\SchoolClassHistory;
+use App\Services\EnrollmentHistory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -190,7 +195,12 @@ class HigherEducationGridTest extends TestCase
         $grid = $this->grid(0, ['20']);
         $this->cells($grid, [0 => ['11']]);
 
-        $this->confirm($grid)->assertSessionHasNoErrors();
+        // Apagada à mão: não volta a entrar sem ser marcada.
+        $row = $this->reviewRows($grid)[0];
+        $this->assertSame('relaunch', $row['action']);
+        $request = ['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']];
+        $this->confirm($grid, [$request])->assertSessionHasErrors('confirm');
+        $this->confirm($grid, [[...$request, 'replace' => true]])->assertSessionHasNoErrors();
         $this->assertSame('11.00', $this->componentScore(0)->score);
     }
 
@@ -319,5 +329,218 @@ class HigherEducationGridTest extends TestCase
         $this->heOrganization->members()->attach($colleague, ['joined_at' => now()]);
         $this->actAs($colleague, $this->heOrganization)->get("/superior/grelhas/{$grid->ulid}")->assertForbidden();
         $this->actAs($colleague, $this->heOrganization)->put("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])->assertForbidden();
+    }
+
+    #[Test]
+    public function an_absence_marked_by_hand_over_an_exam_grid_is_manual(): void
+    {
+        $this->higherUnit();
+        $grid = $this->failedPeriodicExamGrid();
+        $this->cells($grid, [0 => ['11']]);
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->editAttempt(null, 'absent');
+
+        $row = $this->reviewRows($grid)[0];
+        $this->assertSame(['replace', 'manual', 'absent'], [$row['action'], $row['current']['origin'], $row['current']['status']]);
+        // Sem marca expressa não a leva: a falta fica.
+        $this->confirm($grid, [['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']]])->assertSessionHasErrors('confirm');
+        $this->assertSame(['absent', null], $this->attempt());
+    }
+
+    #[Test]
+    public function a_grade_typed_by_hand_over_an_absence_from_the_grid_is_manual(): void
+    {
+        $this->higherUnit();
+        $grid = $this->failedPeriodicExamGrid();
+        $this->statuses($grid, [0 => 'absent']);
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->assertSame('same', $this->reviewRows($grid)[0]['action']);
+        $this->editAttempt('13', 'recorded');
+
+        $row = $this->reviewRows($grid)[0];
+        $this->assertSame(['replace', 'manual'], [$row['action'], $row['current']['origin']]);
+        $this->confirm($grid, [['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']]])->assertSessionHasErrors('confirm');
+        $this->assertSame(['recorded', '13.00'], $this->attempt());
+    }
+
+    #[Test]
+    public function changing_the_scale_after_the_conference_refuses_the_confirmation(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['16']]);
+        $row = $this->reviewRows($grid)[0];
+        $this->saveRegime(['components' => array_map(fn ($component, int $index): array => [
+            'ulid' => $component->ulid, 'label' => $component->label, 'weight' => '50.00', 'minimum_value' => '8.00', 'minimum_base' => '20.00',
+            'max_score' => $index === 0 ? '10.00' : '20.00', 'allows_portfolio' => true,
+        ], $this->heComponents, array_keys($this->heComponents))])->assertSessionHasNoErrors();
+
+        $this->confirm($grid, [['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']]])->assertSessionHasErrors('confirm');
+        $this->assertNull($this->componentScore(0));
+    }
+
+    #[Test]
+    public function changing_the_exam_scale_after_the_conference_refuses_the_confirmation(): void
+    {
+        $this->higherUnit();
+        $grid = $this->failedPeriodicExamGrid();
+        $this->cells($grid, [0 => ['16']]);
+        $row = $this->reviewRows($grid)[0];
+        $this->inTenant($this->heOrganization, fn () => HigherEducationRegime::query()->sole()->update(['exam_max_score' => '10.00']));
+
+        $this->confirm($grid, [['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']]])->assertSessionHasErrors('confirm');
+        $this->assertSame(0, $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->count()));
+    }
+
+    #[Test]
+    public function portfolio_points_above_the_grid_grade_block_only_that_student(): void
+    {
+        $this->higherUnit(2);
+        $this->heAct()->put("/superior/unidades/{$this->heClass->ulid}/classificacoes", ['scores' => [
+            ['enrollment' => $this->heEnrollments[0]->ulid, 'component' => $this->heComponents[0]->ulid, 'score' => '6', 'status' => 'recorded', 'portfolio_points' => '4', 'revision' => null],
+        ], 'improvements' => []])->assertSessionHasNoErrors();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['3'], 1 => ['15']]);
+
+        $rows = $this->reviewRows($grid);
+        $this->assertSame(['none', 'create'], [$rows[0]['action'], $rows[1]['action']]);
+        $this->assertStringContainsString('carteira', $rows[0]['reason']);
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->assertSame('15.00', $this->componentScore(1)->score);
+    }
+
+    #[Test]
+    public function a_stale_exact_fraction_is_ignored(): void
+    {
+        $this->higherUnit();
+        $first = $this->grid(0, ['30']);
+        $second = $this->grid(1, ['30']);
+        $this->cells($first, [0 => ['14']]);
+        $this->cells($second, [0 => ['14,5']]);
+        $this->confirm($first);
+        $this->confirm($second);
+        // O que uma versão anterior da aplicação faz numa alteração à mão: não toca na fração.
+        DB::table('higher_education_component_scores')->where('component_id', $this->heComponents[0]->id)->update(['score' => '18.00']);
+
+        $result = $this->resultFor();
+        $this->assertSame(['18.00', '18.00'], [$result['components'][0]['score'], $result['components'][0]['normalized']]);
+        $this->assertSame('13.833', $result['average']);
+    }
+
+    #[Test]
+    public function a_dispensation_after_the_transfer_says_the_grade_stays(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['16']]);
+        $this->confirm($grid);
+        $this->statuses($grid, [0 => 'excused']);
+
+        $row = $this->reviewRows($grid)[0];
+        $this->assertSame('none', $row['action']);
+        $this->assertStringContainsString('mantém-se', $row['reason']);
+    }
+
+    #[Test]
+    public function a_repeated_row_in_the_confirmation_is_refused(): void
+    {
+        $this->higherUnit();
+        $grid = $this->failedPeriodicExamGrid();
+        $this->cells($grid, [0 => ['11']]);
+        $row = $this->reviewRows($grid)[0];
+        $request = ['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']];
+
+        $this->confirm($grid, [$request, $request])->assertSessionHasErrors('rows.0.enrollment');
+        $this->assertSame(0, $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->count()));
+    }
+
+    #[Test]
+    public function question_names_repeat_across_groups_but_not_within_one(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        $put = fn (string $second) => $this->heAct()->put("/superior/grelhas/{$grid->ulid}/questoes", [
+            'revision' => $this->inTenant($this->heOrganization, fn () => $grid->fresh()->revision),
+            'items' => [['ulid' => null, 'group' => 'Grupo I', 'label' => '1', 'max_points' => '10'], ['ulid' => null, 'group' => $second, 'label' => '1', 'max_points' => '10']],
+        ]);
+
+        $put('grupo i')->assertSessionHasErrors('items.1.label');
+        $put('Grupo II')->assertSessionHasNoErrors();
+    }
+
+    #[Test]
+    public function rolling_back_refuses_before_altering_anything(): void
+    {
+        $this->higherUnit();
+        $this->grid(0, ['20']);
+        $migration = require database_path('migrations/2027_03_17_000200_add_exact_points_to_higher_education_scores.php');
+
+        try {
+            $migration->down();
+            $this->fail('O rollback devia recusar.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('grid', $exception->getMessage());
+        }
+        $this->assertTrue(Schema::hasColumn('higher_education_component_scores', 'raw_points'));
+        $this->assertTrue(Schema::hasColumn('higher_education_exam_attempts', 'raw_max'));
+    }
+
+    #[Test]
+    public function a_cleared_cell_does_not_hold_the_enrollment_but_a_correction_does(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['8']]);
+        $blocking = fn () => $this->inTenant($this->heOrganization, fn () => app(EnrollmentHistory::class)->blocking($this->heEnrollments[0]));
+        $this->assertSame(['correção por questões'], $blocking());
+
+        $this->cells($grid, [0 => ['']]);
+        $this->assertSame([], $blocking());
+        $this->inTenant($this->heOrganization, function (): void {
+            app(EnrollmentHistory::class)->clearAccompanying($this->heEnrollments[0]);
+            $this->heEnrollments[0]->delete();
+        });
+        $this->assertSame(0, DB::table('higher_education_grid_cells')->count());
+    }
+
+    #[Test]
+    public function removing_a_unit_or_an_enrollment_with_cells_never_hits_a_foreign_key(): void
+    {
+        $this->higherUnit();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['8']]);
+
+        // A unidade do superior não tem estas rotas (404) e o histórico da turma diz porque fica.
+        $this->heAct()->delete("/classes/{$this->heClass->ulid}")->assertNotFound();
+        $this->heAct()->delete("/classes/{$this->heClass->ulid}/students/{$this->heEnrollments[0]->ulid}")->assertNotFound();
+        $this->assertContains('grelhas de correção', $this->inTenant($this->heOrganization, fn () => app(SchoolClassHistory::class)->blocking($this->heClass)));
+        // Anular a inscrição (o que o superior faz) continua a funcionar e guarda a correção.
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes/{$this->heEnrollments[0]->ulid}/anular")->assertSessionHasNoErrors();
+        $this->assertSame(1, DB::table('higher_education_grid_cells')->count());
+    }
+
+    private function failedPeriodicExamGrid(): HigherEducationGrid
+    {
+        $this->grade('5', '5', ['value' => '0', 'justification' => 'Sem acréscimo']);
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/grelhas", ['season' => 'normal'])->assertSessionHasNoErrors();
+        $grid = $this->inTenant($this->heOrganization, fn () => HigherEducationGrid::query()->where('season', 'normal')->sole());
+        $this->structure($grid, ['20'])->assertSessionHasNoErrors();
+
+        return $grid;
+    }
+
+    private function editAttempt(?string $score, string $status): void
+    {
+        $attempt = $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->sole());
+        $revision = (int) DB::table('higher_education_score_events')->where('exam_attempt_id', $attempt->id)->max('id');
+        $this->heAct()->put("/superior/exames/{$attempt->ulid}", ['season' => 'normal', 'score' => $score, 'status' => $status, 'revision' => $revision])->assertSessionHasNoErrors();
+    }
+
+    /** @return array{0: string, 1: string|null} */
+    private function attempt(): array
+    {
+        $attempt = $this->inTenant($this->heOrganization, fn () => HigherEducationExamAttempt::query()->sole());
+
+        return [$attempt->status, $attempt->score];
     }
 }

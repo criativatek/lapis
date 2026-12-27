@@ -35,6 +35,6 @@ class HigherEducationGridStudent extends Model
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['version' => 'integer'];
+        return ['version' => 'integer', 'transferred_event_id' => 'integer', 'transferred_attempt_id' => 'integer'];
     }
 }

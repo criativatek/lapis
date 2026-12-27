@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
 import Grid from './Grid.vue';
+import { router } from '@inertiajs/vue3';
 
 /** A correção por questões: teclado, assinalar o inválido, gravar sozinha, rascunho e conflito. */
 vi.mock('@inertiajs/vue3', () => ({
@@ -95,6 +96,8 @@ beforeEach(() => {
     vi.useFakeTimers();
     sent = [];
     localStorage.clear();
+    sessionStorage.clear();
+    vi.mocked(router.visit).mockClear();
     reply(saved);
 });
 
@@ -217,5 +220,170 @@ describe('grelha de correção do Ensino Superior', () => {
         expect(wrapper!.get('[data-test="grid-conflicts"]').text()).toContain(
             'Manter o guardado (2)',
         );
+    });
+
+    /** O primeiro pedido fica em voo até se chamar `release`. */
+    function hold() {
+        let release!: () => void;
+        const gate = new Promise<void>((done) => (release = done));
+        let first = true;
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(async (_: string, init: RequestInit) => {
+                const body = JSON.parse(String(init.body));
+                sent.push(body);
+
+                if (first) {
+                    first = false;
+                    await gate;
+                }
+
+                return {
+                    ok: true,
+                    json: async () => ({
+                        cells: body.cells.map(saved),
+                        students: body.students.map(saved),
+                    }),
+                };
+            }),
+        );
+
+        return async () => {
+            release();
+            await flushPromises();
+            await settle();
+        };
+    }
+
+    const stored = (points: string) => ({
+        cells: { 'e1:q2': { state: 'scored', points, version: 1 } },
+    });
+
+    it('repor o valor enquanto outro vai a caminho não se perde', async () => {
+        const release = hold();
+        open(stored('6.00'));
+        await type('e1', 'q2', '3');
+        await vi.advanceTimersByTimeAsync(700);
+        await type('e1', 'q2', '6');
+        expect(wrapper!.get('[data-test="save-status"]').text()).not.toBe(
+            'Guardado',
+        );
+        await release();
+
+        expect(sent.at(-1)!.cells[0]).toMatchObject({
+            points: '6.00',
+            version: 2,
+        });
+        expect((input('e1', 'q2').element as HTMLInputElement).value).toBe('6');
+        expect(wrapper!.get('[data-test="save-status"]').text()).toBe(
+            'Guardado',
+        );
+    });
+
+    it('limpar uma célula cujo valor vai a caminho limpa mesmo', async () => {
+        const release = hold();
+        open();
+        await type('e1', 'q1', '5');
+        await vi.advanceTimersByTimeAsync(700);
+        await type('e1', 'q1', '');
+        await release();
+
+        expect(sent.at(-1)!.cells[0]).toMatchObject({
+            state: 'pending',
+            version: 1,
+        });
+        expect((input('e1', 'q1').element as HTMLInputElement).value).toBe('');
+    });
+
+    it('F e logo a seguir «—» não deixa a falta gravada', async () => {
+        const release = hold();
+        open();
+        await input('e1', 'q1').trigger('keydown', { key: 'f' });
+        await vi.advanceTimersByTimeAsync(700);
+        await wrapper!.get('[data-test="grid-status-e1"]').setValue('pending');
+        await release();
+
+        expect(sent.at(-1)).toMatchObject({
+            students: [{ status: 'pending', version: 1 }],
+        });
+    });
+
+    it('Ctrl+F, Cmd+F e Alt+F não marcam falta', async () => {
+        open();
+
+        for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+            await input('e1', 'q1').trigger('keydown', {
+                key: 'f',
+                [modifier]: true,
+            });
+        }
+
+        await settle();
+
+        expect(sent).toHaveLength(0);
+    });
+
+    it('uma célula inválida não deixa avançar para a conferência', async () => {
+        open();
+        await type('e1', 'q1', '8');
+        await type('e1', 'q2', '99');
+        await wrapper!.get('[data-test="open-review"]').trigger('click');
+        await settle();
+
+        expect(wrapper!.get('[data-test="review-blocked"]').text()).toContain(
+            '1 célula assinalada',
+        );
+        expect(router.visit).not.toHaveBeenCalled();
+    });
+
+    it('o rascunho de outro separador aberto não se toca; o de um fechado recupera-se', async () => {
+        const draft = (points: number) =>
+            JSON.stringify({
+                savedAt: new Date().toISOString(),
+                structuralFingerprint: 'x',
+                cells: {
+                    'e1:q1': {
+                        state: 'scored',
+                        points,
+                        reason: null,
+                        base: {
+                            state: 'pending',
+                            points: null,
+                            reason: null,
+                        },
+                    },
+                },
+            });
+        localStorage.setItem('lapis:grid-draft:o1:1:g1~aberto', draft(4));
+        vi.stubGlobal('navigator', {
+            locks: {
+                request: async (
+                    _: string,
+                    __: unknown,
+                    callback: (lock: unknown) => unknown,
+                ) => void callback({}),
+                query: async () => ({
+                    held: [{ name: 'lapis:he-grid-tab:aberto' }],
+                }),
+            },
+        });
+        open();
+        await settle();
+
+        expect(sent).toHaveLength(0);
+        expect(
+            localStorage.getItem('lapis:grid-draft:o1:1:g1~aberto'),
+        ).not.toBeNull();
+        wrapper!.unmount();
+        resetUnsavedFormsForTests();
+
+        localStorage.setItem('lapis:grid-draft:o1:1:g1~fechado', draft(7));
+        open();
+        await settle();
+
+        expect(sent.at(-1)!.cells[0]).toMatchObject({ points: '7.00' });
+        expect(
+            localStorage.getItem('lapis:grid-draft:o1:1:g1~fechado'),
+        ).toBeNull();
     });
 });

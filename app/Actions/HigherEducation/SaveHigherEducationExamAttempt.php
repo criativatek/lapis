@@ -58,6 +58,61 @@ class SaveHigherEducationExamAttempt
     }
 
     /**
+     * As tentativas novas de uma grelha, de uma vez: as mesmas regras e a mesma linha de histórico
+     * de `create()`, com um número fixo de consultas.
+     *
+     * @param  list<array{enrollment: Enrollment, data: array<string, mixed>, source: array{raw_points: numeric-string|null, raw_max: numeric-string|null}}>  $rows
+     * @return array<int, int> Id da tentativa por enrollment_id.
+     */
+    public function createMany(SchoolClass $class, array $rows, User $recorder): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+
+        return DB::transaction(function () use ($class, $rows, $recorder): array {
+            $regime = $this->lockRegime($class);
+            $ids = array_map(fn (array $row): int => $row['enrollment']->id, $rows);
+            foreach (Enrollment::query()->whereKey($ids)->lockForUpdate()->get() as $enrollment) {
+                if ($enrollment->isAnnulled()) {
+                    throw ValidationException::withMessages(['enrollment' => __('Esta inscrição foi anulada. Reponha-a antes de mexer nos exames.')]);
+                }
+            }
+
+            $now = now();
+            $attempts = [];
+            foreach ($rows as $row) {
+                $attempt = new HigherEducationExamAttempt([
+                    ...$this->attributes($regime, $row['data']),
+                    ...$row['source'],
+                    'enrollment_id' => $row['enrollment']->id,
+                    'class_id' => $class->id,
+                    'recorded_by' => $recorder->id,
+                ]);
+                $attempt->forceFill(['ulid' => $attempt->newUniqueId(), 'organization_id' => $class->organization_id, 'created_at' => $now, 'updated_at' => $now]);
+                $attempts[] = $attempt;
+            }
+            foreach (array_chunk($attempts, 200) as $chunk) {
+                HigherEducationExamAttempt::query()->insert(array_map(fn (HigherEducationExamAttempt $attempt): array => $attempt->getAttributes(), $chunk));
+            }
+
+            $written = HigherEducationExamAttempt::query()->whereIn('ulid', array_map(fn (HigherEducationExamAttempt $attempt): string => $attempt->ulid, $attempts))->get();
+            $this->history->recordMany($class, $recorder, null, array_values($written->map(fn (HigherEducationExamAttempt $attempt): array => [
+                'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,
+                'enrollment_id' => $attempt->enrollment_id,
+                'exam_attempt_id' => $attempt->id,
+                'action' => 'exam_recorded',
+                'new_status' => $attempt->status,
+                'new_value' => $attempt->score,
+                'max_score' => $regime->exam_max_score,
+                'reason' => $attempt->season,
+            ])->all()));
+
+            return $written->mapWithKeys(fn (HigherEducationExamAttempt $attempt): array => [$attempt->enrollment_id => $attempt->id])->all();
+        });
+    }
+
+    /**
      * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
      * @param  array{raw_points: numeric-string|null, raw_max: numeric-string|null}|null  $source  Só a confirmação de uma grelha: a fração exata.
      */

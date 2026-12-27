@@ -2,6 +2,7 @@
 
 namespace App\Services\HigherEducation\Grid;
 
+use App\Domain\HigherEducation\GridFraction;
 use App\Domain\HigherEducation\GridTally;
 use App\Models\Enrollment;
 use App\Models\HigherEducationComponent;
@@ -19,7 +20,7 @@ use Illuminate\Support\Collection;
  * que a confirmação faria. É também o que a confirmação volta a calcular antes de gravar.
  *
  * Ações: `create` (não há classificação), `update` (a que lá está veio desta grelha), `replace` (foi
- * lançada à mão: só com confirmação expressa), `same` (já coincidem) e `none` (nada a transferir).
+ * lançada à mão) e `relaunch` (foi apagada à mão) — estas duas só com confirmação expressa —, `same` (já coincidem) e `none` (nada a transferir).
  */
 class GridReview
 {
@@ -62,7 +63,14 @@ class GridReview
             $grade = $this->grade($status, $tally, $scale);
             $records = collect($current[$enrollment->id] ?? []);
             $record = $this->recordFor($grid, $student, $records);
+            $revision = $record === null
+                ? ($grid->isExam() ? null : $revisions[ScoreHistory::scoreKey($enrollment->id, (int) $grid->component_id)] ?? null)
+                : $record['revision'];
             [$action, $reason] = $this->action($grid, $grade, $tally, $record, $records, $student, $scale);
+            // Sem classificação mas com histórico: alguém a apagou. Não volta a entrar sem ser marcada.
+            if ($action === 'create' && $revision !== null) {
+                $action = 'relaunch';
+            }
 
             return [
                 'enrollment' => $enrollment->ulid,
@@ -76,7 +84,8 @@ class GridReview
                 'pending' => $tally->pending(),
                 'percent' => $tally->provisionalPercent(),
                 'value' => $grade['value'],
-                'key' => "{$grade['status']}:{$tally->obtained}/{$tally->applicable}",
+                // Tudo o que o docente viu: se o valor ou a escala mudarem, a confirmação é recusada.
+                'key' => "{$grade['status']}:{$tally->obtained}/{$tally->applicable}:{$grade['value']}:{$scale}",
                 'current' => $record === null ? null : [
                     'status' => $record['status'],
                     'value' => $record['score'],
@@ -84,9 +93,7 @@ class GridReview
                     'by' => $names->get($record['recorded_by']),
                     'at' => $record['at'],
                 ],
-                'revision' => $record === null
-                    ? ($grid->isExam() ? null : $revisions[ScoreHistory::scoreKey($enrollment->id, (int) $grid->component_id)] ?? null)
-                    : $record['revision'],
+                'revision' => $revision,
                 'attempt_id' => $record['attempt_id'] ?? null,
                 'portfolio_points' => $record['portfolio_points'] ?? null,
                 'action' => $action,
@@ -134,7 +141,9 @@ class GridReview
     private function action(HigherEducationGrid $grid, array $grade, GridTally $tally, ?array $record, Collection $records, ?HigherEducationGridStudent $student, string $scale): array
     {
         if ($grade['status'] === HigherEducationGridStudent::STATUS_EXCUSED) {
-            return ['none', __('Dispensado: o regime não define dispensa numa prova. Nada é transferido.')];
+            return ['none', $record === null
+                ? __('Dispensado: o regime não define dispensa numa prova. Nada é transferido.')
+                : __('Dispensado: a classificação que já está na pauta mantém-se. Se não deve contar, altere-a na unidade.')];
         }
         if ($grade['status'] === 'incomplete' || $grade['status'] === 'not_started') {
             return ['none', $record === null
@@ -154,6 +163,13 @@ class GridReview
         if ($this->matches($grade, $tally, $record, $scale)) {
             return ['same', null];
         }
+        // Os pontos de carteira já lançados não podem passar da classificação: a gravação recusaria o lote.
+        $portfolio = $record['portfolio_points'];
+        if ($grade['value'] !== null && $portfolio !== null && bccomp($portfolio, $grade['value'], 2) > 0) {
+            return ['none', __('Tem :points pontos de carteira, mais do que a classificação da grelha (:value). Ajuste a carteira na unidade antes de confirmar.', [
+                'points' => str_replace('.', ',', $portfolio), 'value' => str_replace('.', ',', $grade['value']),
+            ])];
+        }
 
         return [$record['from_grid'] ? 'update' : 'replace', null];
     }
@@ -171,7 +187,7 @@ class GridReview
         if ($record['status'] !== 'recorded' || $record['score'] === null) {
             return false;
         }
-        if ($record['raw_points'] !== null && $record['raw_max'] !== null) {
+        if (GridFraction::applies($record['score'], $record['raw_points'], $record['raw_max'], $scale)) {
             // Mesma fração: obtido × base registada = registado × aplicável.
             return bccomp(bcmul($tally->obtained, $record['raw_max'], 4), bcmul($record['raw_points'], $tally->applicable, 4), 4) === 0;
         }
@@ -218,7 +234,7 @@ class GridReview
     private function examRecords(HigherEducationGrid $grid): array
     {
         $revisions = $this->history->examRevisions($grid->schoolClass);
-        $transferred = $grid->students()->whereNotNull('transferred_attempt_id')->pluck('transferred_attempt_id', 'enrollment_id');
+        $transferred = $grid->students()->whereNotNull('transferred_attempt_id')->get()->keyBy('enrollment_id');
 
         return HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)->where('season', $grid->season)
             ->where('status', '!=', HigherEducationExamAttempt::STATUS_ANNULLED)->orderBy('id')->get()
@@ -233,9 +249,11 @@ class GridReview
                 'at' => $attempt->updated_at?->toIso8601String(),
                 'revision' => $revisions[$attempt->id] ?? null,
                 'attempt_id' => $attempt->id,
-                // Só conta como «da grelha» enquanto o valor for o que a grelha escreveu (tem a fração).
-                'from_grid' => (int) $transferred->get($attempt->enrollment_id) === $attempt->id
-                    && ($attempt->raw_points !== null || $attempt->status === 'absent'),
+                // «Da grelha» só enquanto a última linha do histórico for a que a confirmação escreveu,
+                // tal como na prova: uma falta marcada à mão também é manual.
+                'from_grid' => $transferred->get($attempt->enrollment_id)?->transferred_attempt_id === $attempt->id
+                    && isset($revisions[$attempt->id])
+                    && $transferred->get($attempt->enrollment_id)->transferred_event_id === $revisions[$attempt->id],
             ])->all()))->all();
     }
 }

@@ -110,11 +110,39 @@ class HigherEducationGridBackupAndScaleTest extends TestCase
         }
         $time('abrir a grelha', fn () => $this->heAct()->get("/superior/grelhas/{$grid->ulid}")->assertOk());
         $time('conferência', fn () => $this->heAct()->get("/superior/grelhas/{$grid->ulid}/conferencia")->assertOk());
-        $rows = array_map(fn ($enrollment) => ['enrollment' => $enrollment->ulid, 'key' => 'complete:15.00/20.00', 'revision' => null], $enrollments);
+        $rows = array_map(fn ($enrollment) => ['enrollment' => $enrollment->ulid, 'key' => 'complete:15.00/20.00:15.00:20.00', 'revision' => null], $enrollments);
         $time('confirmar 250', fn () => $this->heAct()->post("/superior/grelhas/{$grid->ulid}/confirmar", ['rows' => $rows])->assertSessionHasNoErrors());
+
+        // Em lote: um número fixo de consultas, não várias por estudante.
+        $this->assertLessThan(80, $timings['confirmar 250'][1]);
 
         fwrite(STDERR, "\n[grelha 250x10] ".json_encode($timings, JSON_UNESCAPED_UNICODE)." (ms, consultas)\n");
         $this->assertSame(250, $this->inTenant($this->heOrganization, fn () => HigherEducationComponentScore::query()->count()));
         $this->assertSame(1, $this->inTenant($this->heOrganization, fn () => HigherEducationGrid::query()->count()));
+    }
+
+    #[Test]
+    public function confirming_a_whole_exam_is_batched_too(): void
+    {
+        $this->higherUnit();
+        for ($index = 2; $index <= 40; $index++) {
+            $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/estudantes", ['name' => "Estudante Fictício {$index}", 'number' => "F{$index}x"]);
+        }
+        $this->heEnrollments = $this->inTenant($this->heOrganization, fn () => $this->heClass->enrollments()->orderBy('id')->get()->all());
+        $this->heAct()->post("/superior/unidades/{$this->heClass->ulid}/grelhas", ['season' => 'normal']);
+        $grid = $this->inTenant($this->heOrganization, fn () => HigherEducationGrid::query()->sole());
+        $this->structure($grid, ['20']);
+        $this->cells($grid, array_fill(0, 40, ['12']));
+        $rows = array_map(fn (array $row): array => ['enrollment' => $row['enrollment'], 'key' => $row['key'], 'revision' => $row['revision']], $this->reviewRows($grid));
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->confirm($grid, $rows)->assertSessionHasNoErrors();
+        $queries = count(DB::getQueryLog());
+        DB::disableQueryLog();
+
+        $this->assertLessThan(60, $queries);
+        $this->assertSame(['same'], array_values(array_unique(array_column($this->reviewRows($grid), 'action'))));
+        $this->assertSame(40, DB::table('higher_education_score_events')->where('action', 'exam_recorded')->count());
     }
 }

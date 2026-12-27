@@ -58,9 +58,21 @@ class SaveHigherEducationClassifications
             $plannedScores = $this->planScores($class, $regime, $enrollments->all(), $scores, $sources);
             $plannedImprovements = $this->planImprovements($class, $regime, $enrollments->all(), $improvements);
 
+            $events = [];
+            $writes = [];
             foreach ($plannedScores as $change) {
-                $this->applyScore($class, $change, $recorder, $operation);
+                ['event' => $events[], 'row' => $row] = $this->applyScore($change, $recorder);
+                if ($row !== null) {
+                    $writes[] = [...$row, 'organization_id' => $class->organization_id];
+                }
             }
+            // Uma só inserção/atualização por lote: a prova e a inscrição identificam a linha.
+            foreach (array_chunk($writes, 200) as $chunk) {
+                HigherEducationComponentScore::query()->upsert($chunk, ['component_id', 'enrollment_id'], [
+                    'score', 'status', 'portfolio_points', 'recorded_by', 'raw_points', 'raw_max', 'updated_at',
+                ]);
+            }
+            $this->history->recordMany($class, $recorder, $operation, $events);
             foreach ($plannedImprovements as $change) {
                 $this->applyImprovement($class, $change, $recorder, $operation);
             }
@@ -86,6 +98,9 @@ class SaveHigherEducationClassifications
         $messages = [];
         $changes = [];
         $seen = [];
+        // Uma só consulta para o lote inteiro.
+        $stored = HigherEducationComponentScore::query()->whereIn('component_id', $components->pluck('id'))->get()
+            ->keyBy(fn (HigherEducationComponentScore $score): string => ScoreHistory::scoreKey($score->enrollment_id, $score->component_id));
 
         foreach ($rows as $row) {
             $enrollment = $enrollments[$row['enrollment']] ?? null;
@@ -114,10 +129,7 @@ class SaveHigherEducationClassifications
                 continue;
             }
 
-            $current = HigherEducationComponentScore::query()
-                ->where('component_id', $component->id)
-                ->where('enrollment_id', $enrollment->id)
-                ->first();
+            $current = $stored->get($key);
             $cleared = $status === 'recorded' && $score === null;
 
             $source = $sources["{$enrollment->ulid}|{$component->ulid}"] ?? null;
@@ -188,8 +200,9 @@ class SaveHigherEducationClassifications
 
     /**
      * @param  array<string, mixed>  $change
+     * @return array{event: array<string, mixed>, row: array<string, mixed>|null} A linha do histórico e a classificação a gravar.
      */
-    private function applyScore(SchoolClass $class, array $change, User $recorder, ?string $operation): void
+    private function applyScore(array $change, User $recorder): array
     {
         /** @var Enrollment $enrollment */
         $enrollment = $change['enrollment'];
@@ -210,9 +223,8 @@ class SaveHigherEducationClassifications
 
         if ($change['cleared']) {
             $current?->delete();
-            $this->history->record($class, $recorder, $operation, [...$event, 'action' => 'cleared']);
 
-            return;
+            return ['event' => [...$event, 'action' => 'cleared'], 'row' => null];
         }
 
         /** @var array{raw_points: numeric-string|null, raw_max: numeric-string|null, reason: string}|null $source */
@@ -220,24 +232,25 @@ class SaveHigherEducationClassifications
         // Sem grelha, a fração só sobrevive se a classificação não mudar (ex.: só a carteira).
         $keepsExact = $source === null && $current !== null && $current->status === $change['status']
             && $this->sameDecimal($current->score, $change['score']);
+        $now = now();
 
-        HigherEducationComponentScore::updateOrCreate(
-            ['component_id' => $component->id, 'enrollment_id' => $enrollment->id],
-            [
+        return [
+            'event' => [
+                ...$event,
+                'action' => $this->scoreAction($current, $change['status']),
+                'new_status' => $change['status'],
+                'new_value' => $change['score'],
+                'new_portfolio_points' => $change['portfolio'],
+                'reason' => $source['reason'] ?? null,
+            ],
+            'row' => [
+                'component_id' => $component->id, 'enrollment_id' => $enrollment->id,
                 'score' => $change['score'], 'status' => $change['status'], 'portfolio_points' => $change['portfolio'], 'recorded_by' => $recorder->id,
                 'raw_points' => $source['raw_points'] ?? ($keepsExact ? $current->raw_points : null),
                 'raw_max' => $source['raw_max'] ?? ($keepsExact ? $current->raw_max : null),
+                'created_at' => $now, 'updated_at' => $now,
             ],
-        );
-
-        $this->history->record($class, $recorder, $operation, [
-            ...$event,
-            'action' => $this->scoreAction($current, $change['status']),
-            'new_status' => $change['status'],
-            'new_value' => $change['score'],
-            'new_portfolio_points' => $change['portfolio'],
-            'reason' => $source['reason'] ?? null,
-        ]);
+        ];
     }
 
     private function scoreAction(?HigherEducationComponentScore $current, string $status): string
