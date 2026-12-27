@@ -2,8 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import { BookOpen, RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import AiNotice from '@/components/ai/AiNotice.vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import { Button } from '@/components/ui/button';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';

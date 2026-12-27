@@ -2,8 +2,8 @@
 import { router } from '@inertiajs/vue3';
 import { AlertTriangle, Lightbulb, RotateCcw, Sparkles, TrendingUp } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import AiNotice from '@/components/ai/AiNotice.vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import { Button } from '@/components/ui/button';
 import { analyse } from '@/routes/results/statistics';
 
