@@ -52,6 +52,17 @@ return [
         // A partir de quantos dias antes do fim do período pago se oferece a
         // renovação na página do plano.
         'renewal_notice_days' => 30,
+
+        /*
+        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). A página anterior anunciava
+        | «29,90 € / ano» sem o limitar ao primeiro ano. Quem tomou lugar antes
+        | deste instante (hora de Lisboa) renova ao mais baixo entre este valor
+        | e o desconto em vigor. No servidor, definir
+        | BILLING_FOUNDER_LEGACY_CUTOFF com a data e hora da publicação; por
+        | omissão é o fim da campanha anterior, que não deixa ninguém de fora.
+        */
+        'legacy_cutoff' => env('BILLING_FOUNDER_LEGACY_CUTOFF', '2026-12-31 23:59:59'),
+        'legacy_renewal_price_cents' => 2990,
     ],
 
     /*

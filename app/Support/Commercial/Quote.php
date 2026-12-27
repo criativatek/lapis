@@ -15,6 +15,7 @@ class Quote
         public readonly int $cents,
         public readonly string $kind,
         public readonly int $regularCents,
+        public readonly bool $keepsFounderPrice = false,
     ) {}
 
     public function isFounder(): bool

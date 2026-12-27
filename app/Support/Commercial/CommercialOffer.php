@@ -42,6 +42,14 @@ class CommercialOffer
         return intdiv(self::regularCents() * (100 - $discount), 100);
     }
 
+    /** O valor de renovação desta organização, com o compromisso anterior preservado. */
+    public function renewalCentsFor(Organization $organization): int
+    {
+        return $this->standing->keepsFounderPrice($organization)
+            ? min((int) config('billing.founder.legacy_renewal_price_cents'), self::renewalCents())
+            : self::renewalCents();
+    }
+
     public static function money(int $cents): string
     {
         return number_format($cents / 100, 2, ',', ' ').' €';
@@ -98,21 +106,22 @@ class CommercialOffer
     {
         $regular = self::regularCents();
         $standing = $this->standing->for($organization);
+        $keeps = $this->standing->keepsFounderPrice($organization);
 
         if ($standing->hasPaidFirstPeriod) {
             return $standing->hasRenewalDiscount
-                ? new Quote(self::renewalCents(), Quote::FOUNDER_RENEWAL, $regular)
+                ? new Quote($this->renewalCentsFor($organization), Quote::FOUNDER_RENEWAL, $regular, $keeps)
                 : new Quote($regular, Quote::STANDARD, $regular);
         }
 
         $seat = $this->seats->seatOf($organization);
 
         if ($seat !== null && $seat->isHolding(Carbon::now())) {
-            return new Quote($seat->price_cents, Quote::FOUNDER, $regular);
+            return new Quote($seat->price_cents, Quote::FOUNDER, $regular, $keeps);
         }
 
         return $this->founder->isOpen()
-            ? new Quote($this->founder->priceCents(), Quote::FOUNDER, $regular)
+            ? new Quote($this->founder->priceCents(), Quote::FOUNDER, $regular, $keeps)
             : new Quote($regular, Quote::STANDARD, $regular);
     }
 }

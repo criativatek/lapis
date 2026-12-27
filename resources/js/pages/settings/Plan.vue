@@ -43,6 +43,8 @@ type SubscribeOffer = {
 
 type FounderMembership = {
     discountActive: boolean;
+    /** Aderiu antes das condições atuais e mantém o valor anunciado então. */
+    keepsPrice: boolean;
     coveredUntil: string | null;
     renewalPrice: string;
     discountPercent: number;
@@ -122,6 +124,20 @@ function formatDate(iso: string): string {
             <h3 class="text-sm font-medium">Membro Fundador</h3>
             <p
                 v-if="
+                    founderMembership.keepsPrice &&
+                    founderMembership.discountActive &&
+                    founderMembership.coveredUntil
+                "
+                class="text-sm text-muted-foreground"
+            >
+                Aderiu antes das condições atuais, por isso mantém uma condição
+                mais favorável: se renovar até
+                {{ formatDate(founderMembership.coveredUntil) }}, paga
+                {{ founderMembership.renewalPrice }} por mais 12 meses. A
+                renovação não é automática.
+            </p>
+            <p
+                v-else-if="
                     founderMembership.discountActive &&
                     founderMembership.coveredUntil
                 "
@@ -138,8 +154,8 @@ function formatDate(iso: string): string {
                 v-else-if="founderMembership.coveredUntil"
                 class="text-sm text-muted-foreground"
             >
-                O desconto de renovação aplica-se a renovações anuais
-                consecutivas e não está ativo: o período pago terminou ou houve
+                A condição de renovação aplica-se a renovações anuais
+                consecutivas e não está ativa: o período pago terminou ou houve
                 uma interrupção.
             </p>
         </div>

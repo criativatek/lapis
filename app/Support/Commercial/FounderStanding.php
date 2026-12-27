@@ -33,6 +33,23 @@ class FounderStanding
     /** A marca que um pedido de renovação leva, e que o pagamento confirmado herda. */
     public const RENEWAL_FLAG = 'founder_renewal';
 
+    /**
+     * Aderiu quando a página anunciava «29,90 € / ano» sem limite? Conta a data
+     * do lugar ou de um pagamento Fundador já feito; sem nenhum, a de agora.
+     */
+    public function keepsFounderPrice(Organization $organization): bool
+    {
+        $first = $this->paidPayments($organization)->first(
+            fn (SubscriptionPayment $payment): bool => $payment->commercial_condition === CommercialCondition::Founder,
+        );
+
+        $joinedAt = collect([$this->seats->seatOf($organization)?->claimed_at, $first?->paid_at, $first?->created_at])
+            ->filter()
+            ->min() ?? Carbon::now();
+
+        return $joinedAt->lessThan(Carbon::parse((string) config('billing.founder.legacy_cutoff'), 'Europe/Lisbon'));
+    }
+
     public function for(Organization $organization, ?CarbonInterface $at = null): FounderStandingResult
     {
         $at ??= Carbon::now();

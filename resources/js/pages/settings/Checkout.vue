@@ -36,6 +36,8 @@ const props = defineProps<{
     price: string;
     priceCents: number;
     priceKind: 'founder' | 'founder_renewal' | 'standard';
+    keepsFounderPrice: boolean;
+    renewalPrice: string;
     standardPrice: string;
     offer: Offer;
     founderSeatsRemaining: number;
@@ -147,7 +149,15 @@ function submit(): void {
             </div>
 
             <p
-                v-if="priceKind === 'founder'"
+                v-if="priceKind === 'founder' && keepsFounderPrice"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Condição Membro Fundador. Aderiu antes das condições atuais, por
+                isso nas renovações anuais consecutivas paga
+                {{ renewalPrice }}.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder'"
                 class="mt-2 text-sm text-muted-foreground"
             >
                 Condição Membro Fundador aplicada — em vez de
@@ -156,6 +166,13 @@ function submit(): void {
                 {{ offer.founder.renewalDiscountPercent }} % de desconto sobre o
                 preço regular em vigor. Restam {{ founderSeatsRemaining }}
                 lugares.
+            </p>
+            <p
+                v-else-if="priceKind === 'founder_renewal' && keepsFounderPrice"
+                class="mt-2 text-sm text-muted-foreground"
+            >
+                Renovação Membro Fundador: mantém a condição mais favorável de
+                quando aderiu.
             </p>
             <p
                 v-else-if="priceKind === 'founder_renewal'"

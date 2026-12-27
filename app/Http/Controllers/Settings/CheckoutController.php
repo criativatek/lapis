@@ -71,6 +71,8 @@ class CheckoutController extends Controller
             'price' => $this->money($quote->cents),
             'priceCents' => $quote->cents,
             'priceKind' => $quote->kind,
+            'keepsFounderPrice' => $quote->keepsFounderPrice,
+            'renewalPrice' => $this->money($this->offer->renewalCentsFor($organization)),
             'standardPrice' => $this->money($quote->regularCents),
             'founderSeatsRemaining' => $this->founder->remaining(),
             'offer' => $this->offer->publicPayload(),

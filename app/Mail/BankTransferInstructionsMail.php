@@ -3,7 +3,9 @@
 namespace App\Mail;
 
 use App\Models\CommercialCondition;
+use App\Models\Organization;
 use App\Models\SubscriptionPayment;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Commercial\FounderStanding;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -56,6 +58,15 @@ class BankTransferInstructionsMail extends Mailable
         }
 
         $discount = (int) config('billing.founder.renewal_discount_percent');
+        $organization = Organization::withoutGlobalScopes()->findOrFail($this->payment->organization_id);
+
+        if (app(FounderStanding::class)->keepsFounderPrice($organization)) {
+            $price = CommercialOffer::money(app(CommercialOffer::class)->renewalCentsFor($organization));
+
+            return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true
+                ? __('Renovação Membro Fundador ao valor que mantém por ter aderido antes das novas condições.')
+                : __('Condição Membro Fundador: aderiu antes das novas condições, por isso nas renovações anuais consecutivas paga :price.', ['price' => $price]);
+        }
 
         return ($this->payment->metadata[FounderStanding::RENEWAL_FLAG] ?? false) === true
             ? __('Renovação Membro Fundador, com :discount % de desconto sobre o preço regular em vigor.', ['discount' => $discount])

@@ -498,7 +498,7 @@ class RequestBankTransferPayment
             default => Quote::FOUNDER,
         };
 
-        return new Quote($pending->amount_cents, $kind, $quote->regularCents);
+        return new Quote($pending->amount_cents, $kind, $quote->regularCents, $quote->keepsFounderPrice);
     }
 
     /** @throws CheckoutUnavailable */

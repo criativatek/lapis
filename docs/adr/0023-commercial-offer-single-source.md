@@ -27,6 +27,24 @@
 
 Não há período de tolerância. Se vier a ser decidido um, é uma regra em `FounderStanding`.
 
+## Preservação do compromisso anterior
+
+A página anterior anunciava «29,90 € / ano» sem o limitar ao primeiro ano. Para não retirar
+uma condição prometida:
+
+- os lugares tomados (reservados ou confirmados) antes do marco renovam ao **mais baixo entre
+  29,90 € e o desconto de 20 % sobre o regular em vigor**;
+- os lugares posteriores seguem a regra geral dos 20 %;
+- como os outros, perdem a condição se interromperem as renovações anuais consecutivas.
+
+O marco é `billing.founder.legacy_cutoff` (hora de Lisboa). No servidor define-se
+`BILLING_FOUNDER_LEGACY_CUTOFF` com a data e hora da publicação; por omissão é
+`2026-12-31 23:59:59`, o fim da campanha anterior. Compara-se com a data do lugar ou do
+primeiro pagamento Fundador; não há coluna nova.
+
+É uma preservação de compromisso, **reversível por decisão do responsável antes das primeiras
+renovações**.
+
 ## O preço mostrado é o preço pedido
 
 O checkout envia `quoted_price_cents`. Se, ao confirmar, o valor a pedir for superior, nada

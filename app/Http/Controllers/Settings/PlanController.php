@@ -429,7 +429,7 @@ class PlanController extends Controller
     /**
      * A identificação discreta «Membro Fundador», com o estado do desconto.
      *
-     * @return array{discountActive: bool, coveredUntil: ?string, renewalPrice: string, discountPercent: int}|null
+     * @return array{discountActive: bool, keepsPrice: bool, coveredUntil: ?string, renewalPrice: string, discountPercent: int}|null
      */
     protected function founderMembership(Organization $organization): ?array
     {
@@ -442,7 +442,8 @@ class PlanController extends Controller
         return [
             'discountActive' => $standing->hasRenewalDiscount,
             'coveredUntil' => $standing->coveredUntil?->toIso8601String(),
-            'renewalPrice' => $this->money(CommercialOffer::renewalCents()),
+            'keepsPrice' => $this->founderStanding->keepsFounderPrice($organization),
+            'renewalPrice' => $this->money($this->offer->renewalCentsFor($organization)),
             'discountPercent' => (int) config('billing.founder.renewal_discount_percent'),
         ];
     }
