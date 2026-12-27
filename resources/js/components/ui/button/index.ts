@@ -10,7 +10,8 @@ export { default as Button } from "./Button.vue"
  *                ícone, o ícone em âmbar — o único âmbar do botão, a marca do lápis.
  *   outline      secundária: papel tingido de azul-tinta com um fio da mesma tinta. O nome
  *   secondary    vem do shadcn; as duas são o mesmo botão.
- *   ghost, link  discretas: sem superfície em repouso.
+ *   ghost, link  discretas: sem superfície em repouso. Desativadas esbatem-se (sem superfície,
+ *                o cinzento sozinho confunde-se com uma ação ativa).
  *   destructive  confirmar o que apaga ou anula; vermelho cheio.
  *   destructive-soft  a mesma intenção numa linha ou secção, sem gritar.
  *
@@ -45,8 +46,8 @@ export const buttonVariants = cva(
         outline: tonal,
         secondary: tonal,
         ghost:
-          "hover:bg-(--btn-tint-hover) hover:text-(--btn-tint-foreground) [&:disabled]:bg-transparent! [&:disabled]:border-transparent!",
-        link: "text-primary underline-offset-4 hover:underline active:translate-y-0 [&:disabled]:bg-transparent! [&:disabled]:border-transparent!",
+          "hover:bg-(--btn-tint-hover) hover:text-(--btn-tint-foreground) [&:disabled]:bg-transparent! [&:disabled]:border-transparent! [&:disabled:not([aria-busy=true])]:opacity-50",
+        link: "text-primary underline-offset-4 hover:underline active:translate-y-0 [&:disabled]:bg-transparent! [&:disabled]:border-transparent! [&:disabled:not([aria-busy=true])]:opacity-50",
       },
       size: {
         "default": "h-10 px-4 py-2 has-[>svg]:pl-3.5",

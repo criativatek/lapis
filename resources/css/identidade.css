@@ -255,10 +255,33 @@
 /* Um só botão cheio: o segundo passa a secundário quando já há outro no ecrã. */
 :root[data-app]
     main:has([data-slot='button'].bg-primary:not([data-emphasis]))
-    [data-emphasis='when-another'] {
+    [data-emphasis='when-another']:not(:disabled) {
     background-color: var(--btn-tint);
     border: 1px solid var(--btn-tint-line);
     color: var(--btn-tint-foreground);
+    box-shadow: inset 0 -1px 0 var(--btn-tint-line);
+}
+:root[data-app]
+    main:has([data-slot='button'].bg-primary:not([data-emphasis]))
+    [data-emphasis='when-another']:hover {
+    background-color: var(--btn-tint-hover);
+    filter: none;
+}
+/* O ícone âmbar é do botão cheio: num botão que deixou de o ser (secundário ou apenas
+   selecionado) o ícone tem a cor do texto, senão não se vê sobre o fundo claro. */
+:root[data-app]
+    main:has([data-slot='button'].bg-primary:not([data-emphasis]))
+    [data-emphasis='when-another']:not(:disabled)
+    svg,
+:root[data-app]
+    [data-slot='button']:is(
+        [aria-current='page'],
+        [aria-pressed='true'],
+        [aria-selected='true'],
+        [data-state='active']
+    ).bg-primary
+    svg {
+    color: inherit;
 }
 :root[data-app] main div:has(> [data-test='link-classifications']) {
     align-items: center;
