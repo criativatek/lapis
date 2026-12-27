@@ -863,6 +863,7 @@ class StudentProgressController extends Controller
         }
 
         return back()->with('aiSuggestion', [
+            'ai_generated' => true,
             'domain_id' => (int) $domain['domain_id'],
             'domain' => $domain['name'],
             'purpose' => $purpose->value,
@@ -1023,6 +1024,7 @@ class StudentProgressController extends Controller
         }
 
         return back()->with('aiSynthesis', [
+            'ai_generated' => true,
             'enrollment_ulid' => $enrollment->ulid,
             // Which period the panel was showing, so a synthesis left on screen
             // while the reading toggle moves cannot be read as the new one's.
@@ -1060,7 +1062,7 @@ class StudentProgressController extends Controller
         return match ($reason) {
             'plan' => 'A síntese de acompanhamento com IA não está incluída no plano desta organização.',
             'off' => 'A síntese de acompanhamento com IA não está ativada nesta instalação.',
-            'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta turma.',
+            'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta fase.',
             default => 'A síntese de acompanhamento com IA não está configurada nesta instalação.',
         };
     }

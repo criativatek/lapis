@@ -26,6 +26,7 @@ import type {
 import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
 import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
@@ -857,7 +858,7 @@ const synthesisUnavailableMessage = computed(() => {
     }
 
     if (props.aiSynthesis.reason === 'excluded') {
-        return 'A síntese de acompanhamento com IA não está disponível nesta turma.';
+        return 'A síntese de acompanhamento com IA não está disponível nesta fase.';
     }
 
     return 'A síntese de acompanhamento com IA não está configurada nesta instalação.';
@@ -2007,6 +2008,8 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     </div>
                 </div>
 
+                <AiNotice v-if="ai.available" class="mt-2" />
+
                 <p v-if="!ai.available" class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">
                     {{
                         ai.reason === 'plan'
@@ -2095,7 +2098,7 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     {{ suggestionError.message }}
                 </p>
 
-                <div v-if="suggestion" class="mt-4 space-y-3 border-t border-border/60 pt-4">
+                <div v-if="suggestion" class="mt-4 space-y-3 border-t border-border/60 pt-4" data-ai-generated="true">
                     <p class="text-xs text-muted-foreground">
                         {{ suggestion.purpose_label }} · Domínio:
                         <span class="font-medium text-foreground">{{ suggestion.domain }}</span>

@@ -17,6 +17,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
 /**
@@ -26,6 +27,7 @@ use Tests\TestCase;
  */
 class AdminAiModelSelectionTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
     use RefreshDatabase;
 
     private const KEY = 'FICTITIOUS-KEY-FOR-TESTS-1234ABCD';
@@ -51,6 +53,7 @@ class AdminAiModelSelectionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->approveEveryAiVendor();
 
         // An engine is named, as at boot with the switch on: the model list is only
         // consulted while the global switch lets anything leave (see GlobalAiSwitchContainmentTest).

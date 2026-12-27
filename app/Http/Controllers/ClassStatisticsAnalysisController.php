@@ -90,6 +90,7 @@ class ClassStatisticsAnalysisController extends Controller
         }
 
         return back()->with('aiAnalysis', [
+            'ai_generated' => true,
             // Which reading this is OF, so a panel left open while the period
             // selector moves cannot present an old analysis as the new
             // period's.

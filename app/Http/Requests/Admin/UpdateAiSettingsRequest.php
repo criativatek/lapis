@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\PlatformSetting;
 use App\Services\Ai\AiModelCatalog;
+use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiQuota;
@@ -239,7 +240,7 @@ class UpdateAiSettingsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'ai_provider.in' => 'O fornecedor indicado não existe nesta instalação.',
+            'ai_provider.in' => 'O fornecedor indicado não está aprovado para utilização.',
         ];
     }
 
@@ -248,10 +249,17 @@ class UpdateAiSettingsRequest extends FormRequest
      */
     protected function availableProviders(): array
     {
-        $providers = ['gemini', 'anthropic', 'chat-completions'];
+        $approved = app(AiTextProviders::class);
+        $providers = array_values(array_filter(
+            ['gemini', 'anthropic', 'chat-completions', 'fake'],
+            fn (string $provider): bool => $approved->isApproved($provider),
+        ));
 
-        if (! app()->isProduction()) {
-            $providers[] = 'fake';
+        // Um fornecedor já guardado e entretanto não aprovado não impede DESLIGAR a IA.
+        $stored = PlatformSetting::query()->first()?->ai_provider;
+
+        if ($stored !== null && ! $this->boolean('ai_enabled')) {
+            $providers[] = $stored;
         }
 
         return $providers;

@@ -22,6 +22,7 @@ use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -42,6 +43,14 @@ use Tests\TestCase;
  */
 class AiFollowupSynthesisFailureTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->liftAiUseCaseLock();
+    }
+
     use RefreshDatabase;
 
     /** A complete, well-formed answer in the shape the prompt asks for. */

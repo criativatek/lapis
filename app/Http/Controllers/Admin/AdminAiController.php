@@ -707,6 +707,7 @@ class AdminAiController extends Controller
             $options[] = ['value' => 'fake', 'label' => 'Simulado (apenas desenvolvimento)'];
         }
 
-        return $options;
+        // Só os aprovados se podem escolher (`lapis.ai.approved_providers`).
+        return array_values(array_filter($options, fn (array $option): bool => $this->providers->isApproved($option['value'])));
     }
 }

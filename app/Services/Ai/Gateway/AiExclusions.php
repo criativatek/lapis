@@ -13,7 +13,8 @@ use App\Support\Navigation\HigherEducationContext;
  * alteração de código revista.
  *
  *   - casos de uso fechados (`AiUseCase::exclusion()`): a reescrita de
- *     ocorrências, cujo texto livre não se consegue proteger;
+ *     ocorrências, cujo texto livre não se consegue proteger, e a síntese de
+ *     acompanhamento, à espera de validação jurídica;
  *   - qualquer dado do Ensino Superior (turma de um ano do superior, ou pedido
  *     feito no contexto do superior);
  *   - turmas de apoio (acompanhamento especializado da Educação Especial);

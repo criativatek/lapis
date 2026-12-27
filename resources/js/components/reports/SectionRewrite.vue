@@ -76,7 +76,7 @@ const unavailableText: Record<string, string> = {
             <DropdownMenuLabel>Aperfeiçoar como</DropdownMenuLabel>
 
             <p class="px-2 pb-1 text-xs text-muted-foreground">
-                O texto é reescrito por inteligência artificial. Os números e as datas escritos com algarismos seguem substituídos por
+                O texto é reescrito por inteligência artificial e pode conter erros. Os números e as datas escritos com algarismos seguem substituídos por
                 marcadores e voltam iguais. Antes do envio, o texto é verificado: se contiver termos de saúde ou de outra natureza
                 sensível que a aplicação reconheça, o pedido é recusado. A verificação não reconhece todas as formulações — reveja o
                 texto antes de pedir.

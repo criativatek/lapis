@@ -156,6 +156,7 @@ class ResultsController extends Controller
         }
 
         return back()->with('resultsAiAnalysis', [
+            'ai_generated' => true,
             // Which period this reading is OF, so a panel left open while the
             // period selector moves cannot present an old analysis as the new
             // period's.

@@ -705,12 +705,17 @@ desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin
 
 **Exclusões no código** (`AiExclusions`), que nenhum ecrã, variável ou coluna levanta:
 
-- reescrita da descrição de ocorrências (`AiUseCase::exclusion()`);
+- reescrita da descrição de ocorrências e síntese de acompanhamento (`AiUseCase::exclusion()`);
 - qualquer turma ou pedido do Ensino Superior;
 - turmas de apoio e acompanhamento especializado.
 
 **Quem acrescentar um serviço que lê uma turma passa `class:` no `AiAsk`** — é o que a exclusão lê.
 Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.
+
+**Fornecedores:** só os de `lapis.ai.approved_providers` (hoje, a Anthropic) recebem pedidos ou o catálogo;
+os outros dão `provider_not_approved` e não se podem escolher no backoffice. As exclusões acima não dependem
+do fornecedor, do modelo nem da configuração. O conteúdo clínico é recusado por `FreeTextGuard` e as medidas
+reservadas ficam fora dos contextos (`MeasureDisclosure`), antes de qualquer fornecedor.
 
 Recusas registadas como `blocked` com `excluded` ou `feature_off`. O modelo Anthropic escolhido no backoffice
 tem de ter preço em `lapis.ai.prices`; um nome sem preço não se grava.

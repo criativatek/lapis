@@ -9,9 +9,10 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Support\Navigation\HigherEducationContext;
 
 /**
- * A reescrita de ocorrências está fechada no código. Os testes do que ela faz ao
- * texto (pseudónimos, recusas, guarda) continuam a correr, para quando voltar a
- * ser decidida — só eles usam isto. O fecho é testado em `AiFeatureActivationTest`.
+ * A reescrita de ocorrências e a síntese de acompanhamento estão fechadas no
+ * código. Os testes do que elas fazem ao texto (pseudónimos, medidas reservadas,
+ * recusas, guarda) continuam a correr, para quando voltarem a ser decididas — só
+ * eles usam isto. O fecho é testado em `AiFeatureActivationTest`.
  */
 trait LiftsAiUseCaseLock
 {
@@ -21,7 +22,16 @@ trait LiftsAiUseCaseLock
         {
             public function reasonFor(AiUseCase $useCase, ?SchoolClass $class = null): ?string
             {
-                return $useCase === AiUseCase::EvidenceDescriptionRewrite ? null : parent::reasonFor($useCase, $class);
+                // Só o fecho do caso de uso é levantado: turma de apoio, Superior e falta de turma ficam.
+                if (in_array($useCase, [AiUseCase::EvidenceDescriptionRewrite, AiUseCase::FollowupSynthesis], strict: true)) {
+                    if ($class?->is_support_class || $class === null) {
+                        return parent::reasonFor($useCase, $class);
+                    }
+
+                    return null;
+                }
+
+                return parent::reasonFor($useCase, $class);
             }
         });
 
@@ -29,7 +39,7 @@ trait LiftsAiUseCaseLock
         {
             public function isOn(AiUseCase $useCase): bool
             {
-                return $useCase === AiUseCase::EvidenceDescriptionRewrite || parent::isOn($useCase);
+                return in_array($useCase, [AiUseCase::EvidenceDescriptionRewrite, AiUseCase::FollowupSynthesis], strict: true) || parent::isOn($useCase);
             }
         });
     }

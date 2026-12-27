@@ -249,6 +249,7 @@ const reasons: Record<string, string> = {
     endpoint_missing: 'Falta indicar o endpoint.',
     unknown_driver: 'O fornecedor configurado não existe nesta instalação.',
     fake_in_production: 'O fornecedor simulado não pode ser usado em produção.',
+    provider_not_approved: 'O fornecedor configurado não está aprovado: nenhum pedido é enviado.',
 };
 
 const stateMessage = computed(() =>

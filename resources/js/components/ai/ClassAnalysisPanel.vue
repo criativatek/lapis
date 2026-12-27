@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { AlertTriangle, Lightbulb, RotateCcw, Sparkles, TrendingUp } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import { Button } from '@/components/ui/button';
 import { analyse } from '@/routes/results/statistics';
@@ -145,6 +146,8 @@ function run(): void {
             </Button>
         </div>
 
+        <AiNotice v-if="ai.available" class="mt-2" />
+
         <p
             v-if="!ai.available"
             class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"
@@ -187,7 +190,11 @@ function run(): void {
                 </button>
             </div>
 
-            <div v-else-if="analysis" class="mt-4 space-y-4 border-t border-border/60 pt-4">
+            <div
+                v-else-if="analysis"
+                class="mt-4 space-y-4 border-t border-border/60 pt-4"
+                data-ai-generated="true"
+            >
                 <p v-if="analysis.period_label" class="text-xs text-muted-foreground">
                     Leitura de {{ analysis.period_label }}
                 </p>

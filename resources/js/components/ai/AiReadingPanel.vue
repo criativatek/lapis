@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import { Button } from '@/components/ui/button';
 
@@ -170,6 +171,7 @@ function run(): void {
                     {{ title }}
                 </h2>
                 <p class="mt-0.5 text-xs text-muted-foreground">{{ description }}</p>
+                <AiNotice v-if="available" class="mt-0.5" />
             </div>
 
             <Button variant="outline"
@@ -219,7 +221,11 @@ function run(): void {
                 </button>
             </div>
 
-            <div v-else-if="hasReading" class="mt-4 space-y-4 border-t border-border/60 pt-4">
+            <div
+                v-else-if="hasReading"
+                class="mt-4 space-y-4 border-t border-border/60 pt-4"
+                data-ai-generated="true"
+            >
                 <p v-if="caption" class="text-xs text-muted-foreground">{{ caption }}</p>
 
                 <div v-for="section in sections" :key="section.title">

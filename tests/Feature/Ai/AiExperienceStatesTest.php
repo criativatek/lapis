@@ -20,6 +20,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -39,6 +40,7 @@ use Tests\TestCase;
  */
 class AiExperienceStatesTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -48,6 +50,7 @@ class AiExperienceStatesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);

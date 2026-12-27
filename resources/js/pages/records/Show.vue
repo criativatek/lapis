@@ -1481,7 +1481,7 @@ watch(
 
                 <p v-if="incidentRewriteErrorMessage" class="text-xs text-red-600">{{ incidentRewriteErrorMessage }}</p>
 
-                <div v-if="incidentRewriteSuggestion" class="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
+                <div v-if="incidentRewriteSuggestion" class="space-y-3 rounded-lg border border-primary/40 bg-primary/5 p-3" data-ai-generated="true">
                     <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <p class="text-sm font-medium">Sugestão de redação</p>
                         <p class="text-xs text-muted-foreground">

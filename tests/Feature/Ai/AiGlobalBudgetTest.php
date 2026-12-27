@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\TestCase;
 
 /**
@@ -44,6 +45,7 @@ use Tests\TestCase;
  */
 class AiGlobalBudgetTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
     use RefreshDatabase;
 
     private const ONE = 1_000_000;
@@ -53,6 +55,7 @@ class AiGlobalBudgetTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->approveEveryAiVendor();
 
         // The real price book: an unlisted model has no price.
         $this->app->bind(AiBudgetPriceBook::class);

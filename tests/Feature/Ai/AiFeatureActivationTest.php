@@ -13,6 +13,7 @@ use App\Models\PlatformSetting;
 use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
+use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
@@ -31,6 +32,8 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionClass;
@@ -100,13 +103,13 @@ class AiFeatureActivationTest extends TestCase
     public function a_screen_is_not_offered_a_feature_that_is_off_or_limited_to_zero(): void
     {
         $gateway = $this->gateway();
-        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
+        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::AssessmentAnalysis, $this->schoolClass()));
 
-        app(AiFeatureSwitches::class)->set(AiUseCase::FollowupSynthesis, true);
-        $this->assertNull($gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
+        app(AiFeatureSwitches::class)->set(AiUseCase::AssessmentAnalysis, true);
+        $this->assertNull($gateway->unavailableReasonFor(AiUseCase::AssessmentAnalysis, $this->schoolClass()));
 
-        config(['lapis.ai.quotas.ai_followup.user_daily' => 0]);
-        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
+        config(['lapis.ai.quotas.ai_assessment.user_daily' => 0]);
+        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::AssessmentAnalysis, $this->schoolClass()));
     }
 
     // --------------------------------------------------------------- exclusões
@@ -116,6 +119,7 @@ class AiFeatureActivationTest extends TestCase
     {
         return [
             'ocorrências' => [AiUseCase::EvidenceDescriptionRewrite],
+            'síntese de acompanhamento' => [AiUseCase::FollowupSynthesis],
             'sem funcionalidade' => [AiUseCase::HelpArticleSuggestion],
         ];
     }
@@ -270,6 +274,84 @@ class AiFeatureActivationTest extends TestCase
         $this->assertTrue($concurrent, 'the write must happen inside a transaction');
         $this->assertFalse($switches->isOn(AiUseCase::HelpAnswer));
         $this->assertTrue($switches->isOn(AiUseCase::PedagogicalAnalysis));
+    }
+
+    // ------------------------------------------------------------ fornecedores
+
+    #[Test]
+    public function only_anthropic_is_approved_and_any_other_vendor_fails_closed(): void
+    {
+        $this->assertSame(['anthropic'], config('lapis.ai.approved_providers'));
+
+        $this->switchEverythingOn();
+
+        foreach (['gemini', 'chat-completions'] as $provider) {
+            config(['lapis.ai.driver' => $provider, 'lapis.ai.key' => 'CHAVE-FICTICIA', 'lapis.ai.model' => 'modelo', 'lapis.ai.endpoint' => 'https://exemplo.test']);
+
+            $this->assertSame('provider_not_approved', app(AiTextProviders::class)->unavailableReason(), $provider);
+            $this->assertRefused(AiUseCase::PedagogicalAnalysis, $this->schoolClass(), 'provider');
+        }
+    }
+
+    #[Test]
+    public function a_vendor_that_is_not_approved_cannot_be_chosen_in_the_backoffice(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/ai')->assertInertia(fn (Assert $page) => $page
+            ->where('providers', fn ($providers): bool => collect($providers)->pluck('value')->all() === ['anthropic', 'fake']));
+
+        foreach (['gemini', 'chat-completions'] as $provider) {
+            $this->actingAs($admin)
+                ->put('/admin/ai', ['ai_enabled' => false, 'ai_provider' => $provider, 'ai_model' => 'claude-sonnet-5-5'])
+                ->assertSessionHasErrors('ai_provider');
+        }
+
+        // Um valor antigo guardado não impede desligar.
+        PlatformSetting::current()->update(['ai_enabled' => true, 'ai_provider' => 'gemini']);
+        $this->actingAs($admin)
+            ->put('/admin/ai', ['ai_enabled' => false, 'ai_provider' => 'gemini'])
+            ->assertSessionHasNoErrors();
+    }
+
+    #[Test]
+    public function no_vendor_model_or_setting_lifts_an_exclusion(): void
+    {
+        $this->switchEverythingOn();
+        $support = $this->schoolClass();
+        $support->forceFill(['is_support_class' => true])->save();
+        $higher = SchoolClass::query()->whereKeyNot($support->getKey())->first() ?? $support;
+
+        // Tudo o que a configuração permite mudar, incluindo aprovar outro fornecedor
+        // (o que uma ligação pessoal futura teria de fazer).
+        config([
+            'lapis.ai.approved_providers' => ['anthropic', 'gemini', 'chat-completions'],
+            'lapis.ai.model' => 'outro-modelo',
+        ]);
+        PlatformSetting::current()->forceFill(['ai_enabled_features' => array_column(AiUseCase::cases(), 'value')])->save();
+
+        foreach ([AiUseCase::EvidenceDescriptionRewrite, AiUseCase::FollowupSynthesis] as $locked) {
+            $this->assertRefused($locked, $higher, 'excluded');
+        }
+
+        $this->assertRefused(AiUseCase::PedagogicalStrategySuggestion, $support->fresh(), 'excluded');
+
+        $higher->academicYear->forceFill(['education_level' => EducationLevel::Higher])->save();
+        $this->assertRefused(AiUseCase::PedagogicalAnalysis, $higher->fresh(), 'excluded');
+    }
+
+    #[Test]
+    public function only_the_gateway_sends_a_request_to_a_vendor(): void
+    {
+        $senders = [];
+
+        foreach (File::allFiles(app_path()) as $file) {
+            if (preg_match('/->complete\(\s*(new AiTextRequest|\$request\b)/', $file->getContents()) === 1) {
+                $senders[] = $file->getFilename();
+            }
+        }
+
+        $this->assertSame(['AiGateway.php'], $senders);
     }
 
     // ------------------------------------------------------------- minimização

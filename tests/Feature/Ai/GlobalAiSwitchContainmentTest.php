@@ -43,6 +43,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\Test;
 use ReflectionMethod;
+use Tests\Support\ApprovesEveryAiVendor;
 use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
@@ -73,6 +74,7 @@ use Tests\TestCase;
  */
 class GlobalAiSwitchContainmentTest extends TestCase
 {
+    use ApprovesEveryAiVendor;
     use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
@@ -92,6 +94,7 @@ class GlobalAiSwitchContainmentTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->approveEveryAiVendor();
         // As sete rotas continuam cobertas, incluindo a das ocorrências (fechada no código).
         $this->liftAiUseCaseLock();
 

@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { BookOpen, RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import AiNotice from '@/components/ai/AiNotice.vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import { Button } from '@/components/ui/button';
@@ -157,6 +158,8 @@ function send(): void {
             Centro de Ajuda — e só deles.
         </p>
 
+        <AiNotice v-if="ai.available" class="mt-1" />
+
         <p
             v-if="!ai.available"
             class="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground"
@@ -234,7 +237,7 @@ function send(): void {
                     {{ answer.text }}
                 </p>
 
-                <div v-else class="mt-2 space-y-2 text-sm">
+                <div v-else class="mt-2 space-y-2 text-sm" data-ai-generated="true">
                     <p v-for="(paragraph, index) in paragraphs" :key="index">{{ paragraph }}</p>
                 </div>
 
