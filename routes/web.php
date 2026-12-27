@@ -790,8 +790,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // nenhum curinga.
     Route::get('alunos-duplicados', [StudentMergeController::class, 'index'])->name('students.duplicates.index');
     Route::get('alunos-duplicados/rever', [StudentMergeController::class, 'review'])->name('students.duplicates.review');
-    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge');
-    Route::post('alunos-duplicados/regularizar', [StudentMergeController::class, 'regularize'])->name('students.duplicates.regularize');
+    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge')
+        ->middleware('higher-education-conditions:students');
+    Route::post('alunos-duplicados/regularizar', [StudentMergeController::class, 'regularize'])->name('students.duplicates.regularize')
+        ->middleware('higher-education-conditions:students');
     Route::post('alunos-duplicados/diferentes', [StudentMergeController::class, 'distinct'])->name('students.duplicates.distinct');
 
     // «Alunos» — the directory. Its own module gate, `students`, which is the

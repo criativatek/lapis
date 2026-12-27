@@ -6,12 +6,15 @@ use App\Actions\DataImports\ExecuteDataImport;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
+use App\Models\EducationLevel;
+use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Import\Backup\ValidateBackupPayload;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
+use App\Support\HigherEducation\Conditions;
 use App\Support\Import\Backup\BackupValidationException;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Import\DataImportTempStorage;
@@ -201,7 +204,7 @@ class DataImportController extends Controller
         ]);
     }
 
-    public function confirm(Request $request, DataImport $dataImport, UsageRecorder $usage): RedirectResponse
+    public function confirm(Request $request, DataImport $dataImport, UsageRecorder $usage, CurrentOrganization $currentOrganization): RedirectResponse
     {
         Gate::authorize('confirm', $dataImport);
         $this->refuseDuringImpersonation($request);
@@ -212,6 +215,15 @@ class DataImportController extends Controller
         // its upload kept — rather than being recorded as a failure below.
         if (SelfAssessmentWrites::readOnly()) {
             return back()->withErrors(['import' => SelfAssessmentWrites::restoreRefusal()]);
+        }
+
+        // O restauro é recuperação do próprio trabalho e não pede a aceitação das condições do superior.
+        // Numa organização autorizada a dados reais, repor dados do superior exige a 2FA ativa.
+        /** @var User $actor */
+        $actor = $request->user();
+
+        if (Conditions::needsTwoFactor($currentOrganization->get(), $actor) && $this->carriesHigherEducation($dataImport)) {
+            return back()->withErrors(['import' => Conditions::refusal($currentOrganization->get(), $actor)]);
         }
 
         $validated = $request->validate([
@@ -392,5 +404,14 @@ class DataImportController extends Controller
         }
 
         return $issues;
+    }
+
+    /** Se a cópia traz anos ou registos do ensino superior. */
+    private function carriesHigherEducation(DataImport $dataImport): bool
+    {
+        $snapshot = (array) $dataImport->canonical_snapshot;
+
+        return collect($snapshot)->contains(fn (mixed $rows, string $domain): bool => str_starts_with($domain, 'higher_education_') && ! empty($rows))
+            || collect((array) ($snapshot['academic_years'] ?? []))->contains(fn (mixed $year): bool => (((array) $year)['education_level'] ?? null) === EducationLevel::Higher->value);
     }
 }

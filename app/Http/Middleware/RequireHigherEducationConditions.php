@@ -3,6 +3,8 @@
 namespace App\Http\Middleware;
 
 use App\Http\Middleware\Concerns\ChecksSafeHttpMethod;
+use App\Models\EducationLevel;
+use App\Models\Enrollment;
 use App\Models\User;
 use App\Support\HigherEducation\Conditions;
 use App\Support\Tenancy\CurrentOrganization;
@@ -21,9 +23,13 @@ class RequireHigherEducationConditions
 
     public function __construct(private CurrentOrganization $tenancy) {}
 
-    public function handle(Request $request, Closure $next): Response
+    /**
+     * @param  string|null  $scope  `students`: a rota serve também a escola, e o portão só se aplica
+     *                              quando os alunos do pedido têm inscrições no ensino superior.
+     */
+    public function handle(Request $request, Closure $next, ?string $scope = null): Response
     {
-        if ($this->requestIsSafe($request)) {
+        if ($this->requestIsSafe($request) || ($scope === 'students' && ! $this->touchesHigherEducation($request))) {
             return $next($request);
         }
 
@@ -57,5 +63,19 @@ class RequireHigherEducationConditions
         }
 
         return redirect()->route('higher-education.conditions');
+    }
+
+    /** Os alunos nomeados pelo pedido de união (`keep`/`absorb` ou `students`), na organização em vista. */
+    private function touchesHigherEducation(Request $request): bool
+    {
+        $ulids = array_filter(
+            [$request->input('keep'), $request->input('absorb'), ...array_values((array) $request->input('students'))],
+            'is_string',
+        );
+
+        return $ulids !== [] && Enrollment::query()
+            ->whereHas('student', fn ($query) => $query->whereIn('ulid', $ulids))
+            ->whereHas('schoolClass.academicYear', fn ($query) => $query->where('education_level', EducationLevel::Higher))
+            ->exists();
     }
 }

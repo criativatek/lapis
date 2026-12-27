@@ -792,7 +792,9 @@ consulta e exportação continuam, e a faixa limita aos dados fictícios.
 separados por vírgulas, ou a chave global `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED`), os textos do superior em
 vigor, um acesso que não venha da ativação autónoma e autenticação em dois passos ativa. Quem já aceitou dados
 reais e desativa a 2FA fica sem escrita até a reativar. A IA continua excluída do superior. O restauro de uma
-cópia de segurança não passa por este portão (é recuperação de trabalho próprio).
+cópia de segurança não passa por este portão (é recuperação de trabalho próprio), mas numa organização autorizada a
+dados reais uma cópia com dados do superior exige 2FA ativa. Unir ou regularizar fichas de alunos repetidas passa
+pelo portão quando algum deles tem inscrições no superior.
 
 ## Pontos que continuam a exigir validação jurídica
 

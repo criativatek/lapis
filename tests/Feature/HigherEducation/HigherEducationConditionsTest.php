@@ -11,6 +11,8 @@ use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationType;
+use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
@@ -19,9 +21,11 @@ use App\Support\Legal\LegalDocuments;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia;
 use LogicException;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\RestoresHigherEducationBackups;
 use Tests\TestCase;
 
 /** As condições versionadas: sem aceitar a versão em vigor, o superior é só de consulta e exportação. */
@@ -29,6 +33,7 @@ class HigherEducationConditionsTest extends TestCase
 {
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
+    use RestoresHigherEducationBackups;
 
     private User $teacher;
 
@@ -165,6 +170,43 @@ class HigherEducationConditionsTest extends TestCase
 
             $this->post('/superior/anos', [...self::YEAR, 'label' => "Outro {$index}"])->assertRedirect(route('higher-education.conditions'));
         }
+    }
+
+    public function test_merging_student_records_passes_the_gate_only_when_higher_education_is_involved(): void
+    {
+        $this->accept();
+        $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
+        $year = AcademicYear::query()->withoutGlobalScopes()->sole();
+        $this->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => 'UF01', 'label' => 'Turma Fictícia'])->assertSessionHasNoErrors();
+        $class = SchoolClass::query()->withoutGlobalScopes()->sole();
+        $this->post("/superior/unidades/{$class->ulid}/estudantes", ['name' => 'Estudante Fictício', 'number' => 'F01'])->assertSessionHasNoErrors();
+        $higher = Student::query()->withoutGlobalScopes()->sole();
+        $other = $this->inTenant($this->organization, fn () => Student::factory()->create(['organization_id' => $this->organization->id]));
+        $third = $this->inTenant($this->organization, fn () => Student::factory()->create(['organization_id' => $this->organization->id]));
+        config(['higher_education_conditions.synthetic.version' => 'ficticios-seguinte']);
+        $merge = fn (Student $keep, Student $absorb) => $this->post('/alunos-duplicados/unir', ['keep' => $keep->ulid, 'absorb' => $absorb->ulid, 'name_from' => 'kept', 'signature' => str_repeat('a', 64), 'confirmed' => true]);
+
+        $merge($higher, $other)->assertRedirect(route('higher-education.conditions'));
+        $this->post('/alunos-duplicados/regularizar', ['students' => [$higher->ulid], 'confirmed' => true])->assertRedirect(route('higher-education.conditions'));
+        // Só alunos da escola: o portão do superior não se mete.
+        $this->assertNotSame(route('higher-education.conditions'), $merge($other, $third)->headers->get('Location'));
+    }
+
+    public function test_restoring_higher_education_data_needs_two_factor_in_a_real_data_account(): void
+    {
+        Storage::fake('local');
+        $this->accept();
+        $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
+        $year = AcademicYear::query()->withoutGlobalScopes()->sole();
+        $this->post('/superior/unidades', ['academic_year' => $year->ulid, 'name' => 'Unidade Fictícia', 'code' => 'UF01', 'label' => 'Turma Fictícia'])->assertSessionHasNoErrors();
+        $file = $this->backupUpload($this->teacher, $this->organization);
+        $import = $this->uploadBackup($file, $this->teacher, $this->organization);
+        $this->enableRealData();
+
+        $this->actAs($this->teacher, $this->organization)->post("/data-imports/{$import->ulid}/confirm")->assertSessionHasErrors('import');
+
+        $this->enableTwoFactor($this->teacher);
+        $this->confirmImport($import, $this->teacher, $this->organization);
     }
 
     public function test_nobody_accepts_under_technical_access(): void
