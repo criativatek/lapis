@@ -265,6 +265,9 @@ class BasePagesCharacterizationTest extends TestCase
         // fila de coerência (fix/coerencia-2): o verbo «Ver» do «Preparar fecho» (`verb`) e «Faltou» em «Ao
         // longo do ano» (`from_full_absence`, `to_full_absence`, `result_full_absence`); na revisão, «sem resultado
         // para propor» (`no_proposal_basis`).
+        // DEC-RESP-20261227-S (ADR-0022): as «Últimas avaliações» da página do aluno passam a mostrar a
+        // classificação do elemento (pontos sobre a cotação) e não a média ponderada dos domínios; os hashes
+        // `student-*` foram regravados por isso, e só por isso (diff das superfícies Base no relatório da frente).
         foreach (['full_absence', 'accumulated_full_absence', 'primary_full_absence', 'absent_counted_count', 'absent_without_result_count', 'absent_period_only_counted_count', 'absent_period_only_without_count', 'absent_period_without_result_count', 'not_applicable_reason', 'not_enrolled_reason', 'unassessed', 'verb', 'from_full_absence', 'to_full_absence', 'result_full_absence', 'no_proposal_basis'] as $added) {
             $props = $this->withoutKey($props, $added);
         }

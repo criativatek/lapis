@@ -196,7 +196,7 @@ class ClassDomainReassociationTest extends TestCase
     public function a_domain_from_another_profile_says_which_profile_and_version_it_came_from_and_falls_back_to_the_plain_note(): void
     {
         $profile = $this->inTenant(fn (): string => $this->percentageVersion->profile->name);
-        $expected = $profile.', versão '.$this->percentageVersion->version_number.' · fora do cálculo atual';
+        $expected = $profile.', versão '.$this->percentageVersion->version_number.' · fora do cálculo do período';
 
         $state = $this->inTenant(fn (): array => $this->service()->state($this->klass()));
         foreach ($state['sources'] as $source) {
@@ -208,7 +208,7 @@ class ClassDomainReassociationTest extends TestCase
         DB::table('class_profile_migrations')->delete();
         $state = $this->inTenant(fn (): array => $this->service()->state($this->klass()));
         foreach ($state['sources'] as $source) {
-            $this->assertSame('fora do cálculo atual', $source['note']);
+            $this->assertSame('fora do cálculo do período', $source['note']);
             $this->assertNull($source['last_version_number']);
         }
     }

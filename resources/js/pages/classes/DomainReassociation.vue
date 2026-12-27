@@ -107,18 +107,18 @@ function counted(count: number, one: string, many: string): string {
         <template v-else>
             <p class="text-sm text-muted-foreground">
                 Perfil atual da turma: <span class="font-medium text-foreground">{{ profileName }}</span>, versão {{ profileVersionNumber }}.
-                Os domínios abaixo foram <strong>removidos</strong> da versão atual: as perguntas dos elementos continuam associadas a eles, mas fora do cálculo.
+                Os domínios abaixo foram <strong>removidos</strong> da versão atual: as perguntas dos elementos continuam associadas a eles, mas fora do cálculo do período.
                 Diga a que domínio atual passa cada um.
             </p>
 
             <div class="overflow-x-auto rounded-lg border border-border">
                 <table class="w-full text-sm" data-testid="sources-table">
                     <caption class="sr-only">
-                        Domínios fora do cálculo atual e o domínio do perfil atual a que passam
+                        Domínios fora do cálculo do período e o domínio do perfil atual a que passam
                     </caption>
                     <thead class="bg-muted/50 text-left">
                         <tr>
-                            <th class="px-3 py-2 font-medium">Domínio fora do cálculo</th>
+                            <th class="px-3 py-2 font-medium">Domínio fora do cálculo do período</th>
                             <th class="px-3 py-2 font-medium">Elementos e perguntas</th>
                             <th class="px-3 py-2 font-medium">Domínio do perfil atual</th>
                         </tr>
@@ -143,7 +143,7 @@ function counted(count: number, one: string, many: string): string {
                                     v-model="choices[source.ulid]"
                                     class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 sm:min-h-0"
                                 >
-                                    <option value="">Manter fora do cálculo</option>
+                                    <option value="">Manter fora do cálculo do período</option>
                                     <option v-for="target in state.targets" :key="target.ulid" :value="target.ulid">
                                         {{ target.name }} ({{ statusLabels[target.status] }})
                                     </option>

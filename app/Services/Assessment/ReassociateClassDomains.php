@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Quando a turma muda para um perfil de outra disciplina — ou para uma versão
  * que retira domínios —, as perguntas dos elementos continuam alocadas aos
- * domínios antigos: ficam guardadas, mas «fora do cálculo atual», e os elementos
+ * domínios antigos: ficam guardadas, mas «fora do cálculo do período», e os elementos
  * deixam de contar. Aqui diz-se, uma vez por domínio antigo, a que domínio
  * atual passa o que lá estava — em vez de elemento a elemento.
  *
@@ -48,7 +48,7 @@ class ReassociateClassDomains
     ) {}
 
     /**
-     * Os domínios fora do cálculo atual que os elementos da turma ainda usam,
+     * Os domínios fora do cálculo do período que os elementos da turma ainda usam,
      * os destinos possíveis e uma sugestão por nome igual.
      *
      * @return array{
@@ -264,7 +264,7 @@ class ReassociateClassDomains
             $target = $target === null || $target === '' ? null : (int) $target;
 
             if (! in_array($origin, $outside, true)) {
-                throw ValidationException::withMessages(['mapping' => __('O domínio de origem não está fora do cálculo atual desta turma.')]);
+                throw ValidationException::withMessages(['mapping' => __('O domínio de origem não está fora do cálculo do período desta turma.')]);
             }
 
             if ($target !== null && ! in_array($target, $currentIds, true)) {

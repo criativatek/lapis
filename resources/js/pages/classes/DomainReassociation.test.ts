@@ -26,7 +26,7 @@ const SOURCES = [
         name: 'Leitura',
         subject: 'Português',
         last_version_number: 2,
-        note: 'versão 2 do perfil; fora do cálculo atual',
+        note: 'versão 2 do perfil; fora do cálculo do período',
         status: 'removed' as const,
         element_count: 2,
         item_count: 5,

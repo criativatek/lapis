@@ -359,7 +359,7 @@ class ClassController extends Controller
                 // por rever que quem olha não pode aplicar, e esconde o resto.
                 'profile_update_blocked' => $this->profileUpdateOffer->blockedFor($class),
                 'can_apply_profile' => Gate::allows('applyProfileVersion', $class),
-                // Só para quem pode aplicar o perfil: quantos domínios fora do cálculo atual os
+                // Só para quem pode aplicar o perfil: quantos domínios fora do cálculo do período os
                 // elementos da turma ainda usam — a ligação para os associar de uma só vez (9.6).
                 'domains_outside_count' => Gate::allows('applyProfileVersion', $class) ? app(ReassociateClassDomains::class)->outsideCount($class) : 0,
                 'subject_id' => $class->subject_id,

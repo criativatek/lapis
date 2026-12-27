@@ -199,7 +199,7 @@ nem de medidas (testado).
 
 A grelha de um elemento de avaliação (teste, ficha, trabalho…) como documento
 para ver, imprimir e guardar em PDF: um aluno por linha, uma coluna por questão,
-e a pontuação bruta, o resultado, o nível e os domínios no fim. Gerada na hora,
+e a pontuação obtida, a classificação do elemento, o nível e os domínios no fim. Gerada na hora,
 nunca guardada.
 
 ### Rotas, acessos e quem pode abrir
@@ -255,25 +255,24 @@ compostos no servidor. Peças, em `App\Services\Reporting\ClassDocuments`:
 |---|---|
 | Nº, Nome | Número na turma (sem número: «—») e nome; só dos alunos a quem o elemento se aplica |
 | Uma por questão | Pontos, ou o estado; no cabeçalho o código, a cotação («Cotação») e, se houver grupos com nome, o grupo — o mesmo código em dois grupos distingue-se |
-| Pontuação bruta | Soma dos pontos das questões **avaliadas** sobre a cotação total |
-| Resultado, Nível | O resultado do motor e a banda da escala (sem bandas, sem coluna «Nível») |
+| Pontuação obtida | Soma dos pontos das questões **avaliadas** sobre a cotação total (antes de 27/12/2026: «Pontuação bruta») |
+| Classificação, Nível | A classificação do elemento — pontuação obtida sobre a cotação aplicável, × 100 (`InstrumentPointsSummary`, ADR-0022) — e a banda da escala (sem bandas, sem coluna «Nível»). Antes de 27/12/2026 era «Resultado» e mostrava a média ponderada dos domínios |
 | Um por domínio | Só quando o elemento toca dois ou mais domínios (com um, é igual ao global) |
 
 - **Estados** compactos, compostos no servidor: «—» = por avaliar (**não é
   zero**), `Aus`, `AusJ`, `Disp`, `N/A`, `Anul`, `Rev`; a legenda só lista os que
   aparecem. Uma linha parcialmente avaliada leva `*`, explicado numa nota.
-- **A pontuação bruta é a única grandeza nova** e é calculada no servidor, em
-  aritmética decimal (`Bc`): sem nada avaliado é «—», nunca zero; não há
-  percentagem dela (seria uma segunda percentagem a divergir do motor). **Não é o
-  resultado:** com dois ou mais domínios, ou com questões sem domínio, o valor do
-  motor difere de pontos ÷ cotação de propósito, e o documento di-lo numa nota.
-- **Resultado, nível e domínios** são as células do motor
-  (`BuildResultsAnalysis::officialCellsFor`) — as mesmas da grelha de correção e
+- **A pontuação obtida** é a soma das células lançadas, calculada no servidor em
+  aritmética decimal (`Bc`): sem nada avaliado é «—», nunca zero. Com bónus pode
+  passar a cotação; a classificação aplica o limite do bónus, e uma nota di-lo.
+- **Classificação, nível e domínios** são as células de
+  `BuildResultsAnalysis::officialCellsFor` — as mesmas da grelha de correção e
   de Resultados, formatadas como o ecrã as formata (uma casa decimal, ou as duas
-  truncadas quando o arredondamento mudaria o nível). Nada se recalcula. O
-  rótulo no papel é **«Resultado»**, com a nota «não é a classificação do
-  período» (a grelha de correção diz «Desempenho por domínio»;
-  proposta e classificação final não existem por instrumento e não se mostram).
+  truncadas quando o arredondamento mudaria o nível). A classificação é a do
+  elemento (ADR-0022); os domínios são os do motor. O rótulo no papel é
+  **«Classificação»**, com a nota «não é a classificação do período» (proposta e
+  classificação final não existem por instrumento e não se mostram). A média
+  ponderada dos domínios não sai no papel: é o indicador secundário da grelha.
 - **Quem aparece.** Os alunos a quem o instrumento se aplica; os que o motor dá
   como `out_of_scope` (entraram depois, saíram antes, não frequentavam a
   disciplina) ficam de fora **e são contados** («N alunos não abrangidos…»).
@@ -287,8 +286,8 @@ número; só escolhem o que se desenha. As questões estão sempre presentes.
 
 | Parâmetro | Opção | Omissão |
 |---|---|---|
-| `bruta` | Pontuação bruta | ligada |
-| `resultado` | Resultado e nível | ligada |
+| `bruta` | Pontuação obtida | ligada |
+| `resultado` | Classificação e nível | ligada |
 | `dominios` | Resultados por domínio (só com ≥ 2 domínios) | ligada |
 | `legenda` | Legenda das questões | ligada |
 | `graficos` | Gráficos (só com a correção concluída) | **desligada** |

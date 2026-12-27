@@ -85,8 +85,8 @@ class AbbreviationsTest extends TestCase
     #[Test]
     public function the_summary_columns_have_fixed_shorts(): void
     {
-        $this->assertSame('Bruta', Abbreviations::summaryShort('raw'));
-        $this->assertSame('Res.', Abbreviations::summaryShort('result'));
+        $this->assertSame('Obtida', Abbreviations::summaryShort('raw'));
+        $this->assertSame('Class.', Abbreviations::summaryShort('result'));
         $this->assertSame('Nív.', Abbreviations::summaryShort('level'));
         $this->assertSame('Média', Abbreviations::summaryShort('weighted_average'));
         $this->assertSame('Nível', Abbreviations::summaryShort('assigned_level'));

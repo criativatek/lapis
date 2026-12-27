@@ -497,7 +497,9 @@ class IntuitivoSingleColumnGroupRosterTest extends IntuitivoPartialRosterTest
         $this->assertSame($profile['Leitura'], $props()['domainAssignment']['groups'][1]['suggested_domain_id']);
 
         foreach ($before['official']['students'] as $cell) {
-            $this->assertSame('pending', $cell['status'], 'Sem domínios, toda a gente está «Por classificar».');
+            // ADR-0022: sem domínios, a média ponderada e os domínios ficam «Por classificar»; a classificação do
+            // elemento (pontos sobre a cotação) não depende deles.
+            $this->assertSame('pending', $cell['weighted_status'], 'Sem domínios, a média ponderada está «Por classificar».');
         }
 
         // Um domínio fora do perfil é recusado antes de tocar em seja o que for.
