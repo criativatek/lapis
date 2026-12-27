@@ -27,6 +27,37 @@
     outline-offset: -2px;
 }
 
+/*
+ * Títulos de grupo da barra lateral: peso 600 e um traço curto no amarelo do logótipo (A1).
+ * O traço é absoluto e conta-se a partir do centro, por isso não altera alturas e serve
+ * qualquer título, de qualquer altura. Recolhida em ícones, desaparece com o título.
+ */
+:root[data-app] [data-sidebar='group-label'] {
+    position: relative;
+    font-weight: 600;
+}
+:root[data-app] [data-sidebar='group-label']::after {
+    content: '';
+    position: absolute;
+    top: calc(50% + 0.4375rem);
+    left: 0.5rem;
+    width: 20px;
+    height: 2px;
+    border-radius: 1px;
+    background-color: var(--brand-yellow);
+    pointer-events: none;
+}
+/* Ecrãs baixos (`shorter`): o título tem só a altura da letra. O texto sobe 1px dentro
+   dele, para o traço caber sem tocar nas descidas nem na opção seguinte. */
+@media (min-width: 48rem) and (max-height: 800px) {
+    :root[data-app] [data-sidebar='group-label'] {
+        padding-bottom: 0.125rem;
+    }
+    :root[data-app] [data-sidebar='group-label']::after {
+        top: calc(50% + 0.375rem);
+    }
+}
+
 /* ─── Tipografia: 12 · 14 · 16 · 20 · 24 · 32; pesos 400/500/600 ─── */
 :root[data-app]
     :is(
