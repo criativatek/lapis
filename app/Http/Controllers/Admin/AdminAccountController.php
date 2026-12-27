@@ -29,6 +29,7 @@ use App\Services\Organizations\ChangeOrganizationPlan;
 use App\Support\Commercial\CommercialTerms;
 use App\Support\Commercial\FounderSeats;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\FirstAccess;
 use App\Support\Retention\ClosureStatusPresenter;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageClassification;
@@ -150,6 +151,7 @@ class AdminAccountController extends Controller
             $user,
             Plan::where('key', $validated['plan_key'])->firstOrFail(),
         );
+        FirstAccess::markNewAccount($user);
 
         $this->entitlements->flush();
 

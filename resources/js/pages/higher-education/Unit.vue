@@ -20,6 +20,7 @@ import type { UnitCorrection } from '@/components/higher-education/UnitEditDialo
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
+import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -264,6 +265,10 @@ function stayOnPage(request: () => void): void {
 /* ------------------------------------------------------------------ Estudantes */
 
 const studentForm = useForm({ name: '', number: '', resolution: '' });
+/* O limite experimental de estudantes vem numa chave que não é um campo do formulário. */
+const studentLimitError = computed(
+    () => (studentForm.errors as Record<string, string | undefined>).limit,
+);
 
 /*
  * O servidor propõe a ficha existente (as regras da lista colada). As escolhas valem para o que está
@@ -1929,6 +1934,8 @@ function printPage(): void {
             >
         </p>
 
+        <SyntheticDataNotice />
+
         <PageHeader
             :title="unit.name"
             :description="`${unit.code} · ${unit.label} · ${unit.year_label}${unit.institution_name ? ' · ' + unit.institution_name : ''}`"
@@ -2133,6 +2140,14 @@ function printPage(): void {
                     :disabled="studentForm.processing"
                     ><Plus class="size-4" /> Adicionar estudante</Button
                 >
+                <p
+                    v-if="studentLimitError"
+                    role="alert"
+                    class="text-sm text-destructive sm:col-span-3"
+                    data-test="student-limit-error"
+                >
+                    {{ studentLimitError }}
+                </p>
                 <div
                     v-if="duplicate"
                     class="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-3"

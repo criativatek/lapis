@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
 use App\Models\SchoolClass;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\TeachingEntry;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -142,7 +143,9 @@ class HigherEducationContext
             return $header;
         }
 
-        $last = $request->hasSession() ? $request->session()->get(self::LAST_CONTEXT_SESSION_KEY) : null;
+        // Sem nada na sessão, vale a preferência de quem leciona no superior (só com a chave).
+        $last = ($request->hasSession() ? $request->session()->get(self::LAST_CONTEXT_SESSION_KEY) : null)
+            ?? TeachingEntry::preferredContext($request->user());
 
         return $last === self::HIGHER ? self::HIGHER : self::SCHOOL;
     }
@@ -182,6 +185,12 @@ class HigherEducationContext
             $this->rememberContext($request, self::HIGHER);
 
             return ['active' => true, 'year' => $year];
+        }
+
+        // Os ecrãs de entrada («em que nível leciona», «por onde começar») não são de nenhum
+        // nível: vê-los não conta como ter estado na escola.
+        if ($request->routeIs('first-access.*', 'teaching-levels.*')) {
+            return ['active' => false, 'year' => null];
         }
 
         if ($this->isCommonPage($request)) {
@@ -225,6 +234,11 @@ class HigherEducationContext
 
     private function rememberContext(Request $request, string $context): void
     {
+        // No acesso técnico não se escreve a preferência de quem está a ser representado.
+        if (! ($request->hasSession() && $request->session()->has('impersonator_id'))) {
+            TeachingEntry::remember($request->user(), $context);
+        }
+
         if ($request->hasSession() && $request->session()->get(self::LAST_CONTEXT_SESSION_KEY) !== $context) {
             $request->session()->put(self::LAST_CONTEXT_SESSION_KEY, $context);
         }

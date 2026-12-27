@@ -45,6 +45,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property string|null $terms_version
  * @property Carbon|null $terms_accepted_at
  * @property Carbon|null $onboarding_dismissed_at
+ * @property TeachingLevels|null $teaching_levels «Níveis em que leciono»; null = por definir
+ * @property string|null $last_teaching_context `school` | `higher`, de quem leciona nos dois
+ * @property bool $teaching_levels_prompt Pergunta do primeiro acesso por fazer (só contas novas)
  * @property Carbon|null $privacy_notice_dismissed_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -52,7 +55,9 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 // Platform capability flags and deactivated_at are intentionally absent: none
 // of them is ever mass-assigned.
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
+// «Níveis em que leciono» não segue com `auth.user`: onde faz falta, vai por props próprias (e só
+// com a disponibilização ligada).
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'teaching_levels', 'teaching_levels_prompt', 'last_teaching_context'])]
 class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -81,6 +86,8 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
             'anonymized_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'onboarding_dismissed_at' => 'datetime',
+            'teaching_levels' => TeachingLevels::class,
+            'teaching_levels_prompt' => 'boolean',
             'privacy_notice_dismissed_at' => 'datetime',
         ];
     }

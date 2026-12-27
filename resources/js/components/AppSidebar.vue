@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavProfessor from '@/components/NavProfessor.vue';
 import NavUser from '@/components/NavUser.vue';
+import ContextSwitcher from '@/components/teaching-levels/ContextSwitcher.vue';
 import {
     Sidebar,
     SidebarContent,
@@ -20,7 +21,25 @@ import { dashboard } from '@/routes';
 // and shared via Inertia, so the sidebar only renders what this organization
 // is allowed to see. A footer section (Configurações) is styled like any other.
 const page = usePage();
-const nav = computed(() => page.props.nav);
+// Com o alternador à vista, a entrada «Ensino Superior» do menu da escola diria o mesmo duas
+// vezes: sai só nesse caso.
+const nav = computed(() => {
+    const shared = page.props.nav;
+
+    if (!page.props.teachingLevels?.switcher) {
+        return shared;
+    }
+
+    return {
+        ...shared,
+        sections: shared.sections.map((section) => ({
+            ...section,
+            items: section.items.filter(
+                (item) => item.key !== 'higher-education',
+            ),
+        })),
+    };
+});
 // O contexto do ensino superior (D10): identidade própria nas páginas do superior e nas comuns
 // abertas a partir dele (decisão de 23/12, ver HigherEducationContext). Para quem não tem a capacidade, a chave nem existe e o cabeçalho é o de sempre.
 const higherEducation = computed(
@@ -81,8 +100,13 @@ const badges = computed<Record<string, number>>(() => ({
                             <AppLogo variant="sidebar" />
                         </Link>
                     </SidebarMenuButton>
+                    <ContextSwitcher
+                        v-if="page.props.teachingLevels?.switcher"
+                        class="mt-2"
+                        :active="higherEducation ? 'higher' : 'school'"
+                    />
                     <p
-                        v-if="higherEducation"
+                        v-else-if="higherEducation"
                         class="px-2 pt-1 text-xs font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
                         data-testid="regime-tag"
                     >

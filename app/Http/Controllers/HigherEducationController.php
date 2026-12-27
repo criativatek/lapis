@@ -36,6 +36,7 @@ use App\Services\HigherEducation\StudentList\StudentListNormalizer;
 use App\Services\HigherEducation\UnitIdentity;
 use App\Services\StudentEnrollmentService;
 use App\Services\SubjectCodeGenerator;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Navigation\HigherEducationContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -64,7 +65,8 @@ class HigherEducationController extends Controller
         return Inertia::render('higher-education/Index', [
             'years' => $years,
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
-            'canCreate' => Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
+            'canCreate' => app(Entitlements::class)->allows('higher_education')
+                && Gate::allows('create', AcademicYear::class) && Gate::allows('create', SchoolClass::class),
             // O painel (`/superior`) e as duas vistas do menu: «Unidades curriculares» e «Anos letivos».
             'view' => match ($request->query('vista')) {
                 'unidades' => 'unidades',

@@ -166,3 +166,10 @@ Schedule::command('self-assessment-codes:prune')
     ->dailyAt('03:20')
     ->withoutOverlapping()
     ->onFailure($reportFailure('self-assessment-codes:prune'));
+
+// Ensino superior em fase experimental: quando o fim oficial avança, prolonga quem se ativou
+// sozinho. Com a disponibilização desligada não faz nada.
+Schedule::command('lapis:higher-education-extend')
+    ->dailyAt('03:50')
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('lapis:higher-education-extend'));

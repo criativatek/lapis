@@ -144,3 +144,24 @@ export type ClassSubstitutionNotice = {
     } | null;
     team: { name: string | null; role: string; self: boolean }[];
 };
+
+/** «Níveis em que leciono»: preferência pessoal, só de interface. */
+export type TeachingLevels = 'school' | 'higher' | 'both';
+
+/** Partilhado SÓ com a disponibilização do superior ligada; sem ela, a chave não existe. */
+export type SharedTeachingLevels = {
+    preference: TeachingLevels | null;
+    /** O alternador «Escola | Ensino Superior» (quem leciona nos dois, com acesso). */
+    switcher?: boolean;
+    /** Pode ativar o superior e leciona lá: o cartão do Painel. */
+    activationAvailable?: boolean;
+};
+
+/** Só para contas que se ativaram sozinhas na fase experimental do superior. */
+export type SharedHigherExperiment = {
+    syntheticDataOnly: boolean;
+    /** `dd/mm/aaaa`, só quando o fim está próximo. */
+    endsOn: string | null;
+    /** O período terminou: a área está só para consulta. */
+    ended: boolean;
+};

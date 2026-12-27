@@ -61,6 +61,7 @@ use App\Models\Student;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\TeacherAbsenceReason;
+use App\Models\TeachingLevels;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
@@ -776,6 +777,11 @@ class GenerateDataExport
 
         $rows = [
             ['Utilizador', $user->name],
+            ...($user->teaching_levels === null ? [] : [['Níveis em que leciono', match ($user->teaching_levels) {
+                TeachingLevels::School => 'Ensino básico e secundário',
+                TeachingLevels::Higher => 'Ensino superior',
+                TeachingLevels::Both => 'Ambos',
+            }]]),
             ['Organização', $organization->name],
             ['Tipo de organização', $organization->type->value === 'institutional' ? 'Institucional' : 'Pessoal'],
             ['Data da exportação', Carbon::now()],

@@ -7,11 +7,15 @@ use App\Models\SchoolClass;
 use App\Models\SupportCategory;
 use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
+use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\ExperimentNotice;
+use App\Support\HigherEducation\SelfService;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Navigation\ClassSwitcher;
@@ -296,6 +300,22 @@ class HandleInertiaRequests extends Middleware
                     'href' => route('higher-education.index'),
                 ],
             ]),
+            // «Níveis em que leciono»: a chave só existe com a disponibilização ligada.
+            ...($user === null || ! SelfService::enabled() ? [] : [
+                'teachingLevels' => fn (): array => [
+                    'preference' => $user->teaching_levels?->value,
+                    // O alternador «Escola | Ensino Superior», para quem leciona nos dois.
+                    'switcher' => $higherEducationAvailable && $user->teaching_levels === TeachingLevels::Both,
+                    // O cartão «Ativar o Ensino Superior» do Painel.
+                    'activationAvailable' => $hasOrganization && ($user->teaching_levels?->includesHigher() ?? false)
+                        && app(Activation::class)->status($currentOrganization->get(), $user) === Activation::AVAILABLE,
+                ],
+            ]),
+            // Quem se ativou sozinho: o aviso de dados fictícios e o do fim próximo. Depende da
+            // concessão e não da chave — desligá-la não retira as salvaguardas a quem já entrou.
+            ...(! $higherEducationAvailable || ($experiment = ExperimentNotice::for($currentOrganization->get())) === null
+                ? []
+                : ['higherExperiment' => $experiment]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):
             // a interface esconde o que o servidor recusaria. Só apresentação.
             // Só existe numa página de uma turma: as outras não ganham uma chave nova.

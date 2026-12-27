@@ -106,6 +106,31 @@ describe('StudentListImport', () => {
         },
     );
 
+    it('says when the list does not fit the experimental limit and does not offer to enrol', async () => {
+        fetchMock.mockResolvedValueOnce(
+            response(
+                200,
+                preview({
+                    can_confirm: false,
+                    limit_message: 'Só há lugar para 0.',
+                }),
+            ),
+        );
+        const wrapper = mount(StudentListImport, {
+            props: { classUlid: 'U1' },
+        });
+
+        await paste(wrapper);
+
+        expect(wrapper.find('[data-test="student-list-limit"]').text()).toBe(
+            'Só há lugar para 0.',
+        );
+        const confirm = wrapper.find('[data-test="student-list-confirm"]');
+        expect(
+            !confirm.exists() || confirm.attributes('disabled') !== undefined,
+        ).toBe(true);
+    });
+
     it('requires the columns to be confirmed before anything can be confirmed', async () => {
         fetchMock.mockResolvedValueOnce(
             response(

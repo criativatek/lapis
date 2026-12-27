@@ -10,6 +10,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Classes\StudentAlreadyEnrolled;
 use App\Services\StudentEnrollmentService;
+use App\Support\HigherEducation\ExperimentalStudentLimit;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -44,6 +45,7 @@ final class StudentListImport
         private readonly StudentListClassifier $classifier,
         private readonly StudentListNormalizer $normalizer,
         private readonly StudentEnrollmentService $enrollments,
+        private readonly ExperimentalStudentLimit $limit = new ExperimentalStudentLimit,
     ) {}
 
     /**
@@ -59,7 +61,47 @@ final class StudentListImport
         $parsed = $this->parser->parse($text, $columnRoles, $firstRowIsHeader);
         $classification = $this->classify($class, $teacher, $parsed, $decisions);
 
-        return $this->payload($parsed, $classification, $columnRoles !== null);
+        return $this->limitedPayload($class, $teacher, $parsed, $classification, $columnRoles !== null);
+    }
+
+    /**
+     * O que o ecrã recebe, na pré-visualização e no conflito (409): a confirmação é atómica, por
+     * isso uma lista que não cabe no limite experimental não se promete.
+     *
+     * @return array<string, mixed>
+     */
+    private function limitedPayload(SchoolClass $class, User $teacher, ParsedStudentList $parsed, ClassificationResult $classification, bool $rolesConfirmed): array
+    {
+        $payload = $this->payload($parsed, $classification, $rolesConfirmed);
+        $shortage = $this->shortage($class, $teacher, $classification);
+
+        if ($shortage !== null) {
+            $payload['can_confirm'] = false;
+            $payload['limit_message'] = $shortage;
+        }
+
+        return $payload;
+    }
+
+    private function shortage(SchoolClass $class, User $teacher, ClassificationResult $classification): ?string
+    {
+        $new = 0;
+        $existing = [];
+        $records = null;
+
+        foreach ($classification->rows as $row) {
+            if ($row->action === EnrollmentAction::CreateStudent) {
+                $new++;
+            } elseif ($row->action === EnrollmentAction::AssociateExisting && $row->match?->reference !== null) {
+                $records ??= $this->recordStudents($class, $teacher);
+                $student = $records[$row->match->reference] ?? null;
+                if ($student !== null) {
+                    $existing[] = (int) $student->getKey();
+                }
+            }
+        }
+
+        return $this->limit->shortage($class, $new, $existing);
     }
 
     /**
@@ -90,7 +132,7 @@ final class StudentListImport
 
             $classification = $this->classify($class, $teacher, $parsed, $decisions);
             if (! hash_equals($this->fingerprint($classification), $fingerprint)) {
-                throw new StudentListImportStale($this->payload($parsed, $classification, $columnRoles !== null));
+                throw new StudentListImportStale($this->limitedPayload($class, $teacher, $parsed, $classification, $columnRoles !== null));
             }
 
             $created = 0;
@@ -105,7 +147,7 @@ final class StudentListImport
                         $recordsByReference ??= $this->recordStudents($class, $teacher);
                         $student = $recordsByReference[$row->match->reference] ?? null;
                         if ($student === null) {
-                            throw new StudentListImportStale($this->payload($parsed, $classification, $columnRoles !== null));
+                            throw new StudentListImportStale($this->limitedPayload($class, $teacher, $parsed, $classification, $columnRoles !== null));
                         }
                         $enrollment = $this->enrollments->enrollExisting($class, $student);
                         $enrollment->update(['import_note' => $marker]);
@@ -113,7 +155,7 @@ final class StudentListImport
                     }
                 }
             } catch (StudentAlreadyEnrolled) {
-                throw new StudentListImportStale($this->payload($parsed, $classification, $columnRoles !== null));
+                throw new StudentListImportStale($this->limitedPayload($class, $teacher, $parsed, $classification, $columnRoles !== null));
             }
 
             return ['enrolled' => $created + $associated, 'created' => $created, 'associated' => $associated, 'already_applied' => false];

@@ -30,6 +30,7 @@ use App\Support\Commercial\FounderAvailability;
 use App\Support\Commercial\Vouchers;
 use App\Support\Commercial\VoucherUnavailable;
 use App\Support\Entitlements\CapabilityVoucherUnavailable;
+use App\Support\HigherEducation\Activation;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Trial\TrialEligibility;
 use App\Support\Trial\TrialException;
@@ -157,6 +158,7 @@ class PlanController extends Controller
 
             $origin = match (true) {
                 $grant->source === CapabilityGrantSource::Voucher && $grant->capabilityVoucher !== null => $grant->capabilityVoucher->code,
+                $grant->reason === Activation::GRANT_REASON => (string) __('Ativação própria (fase experimental)'),
                 $grant->source === CapabilityGrantSource::Direct => (string) __('Atribuição direta'),
                 default => null,
             };

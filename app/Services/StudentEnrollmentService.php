@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Services\Classes\StudentAlreadyEnrolled;
+use App\Support\HigherEducation\ExperimentalStudentLimit;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
@@ -25,6 +26,7 @@ class StudentEnrollmentService
     public function __construct(
         protected CurrentOrganization $currentOrganization,
         protected Limits $limits,
+        protected ExperimentalStudentLimit $experimentalLimit = new ExperimentalStudentLimit,
     ) {}
 
     /**
@@ -43,14 +45,16 @@ class StudentEnrollmentService
             // that student was never "active" for even one instant — nothing
             // to guard, nothing consumed.
             if ($status === EnrollmentStatus::Active->value) {
-                // Row-locked BEFORE counting usage — same Organization-lock
-                // pattern as ClassService::create(), see its own comment.
-                $organization = Organization::query()
-                    ->whereKey($this->currentOrganization->id())
-                    ->lockForUpdate()
-                    ->firstOrFail();
+                // Row-locked BEFORE counting usage — and before ANY other read: in MySQL the
+                // first plain read fixes the transaction's snapshot, and a count taken after
+                // that would not see what a concurrent request had just written.
+                $organization = $this->lockOrganization();
 
-                $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                if ($this->isHigherEducationUnit($class)) {
+                    $this->experimentalLimit->assertRoom($class);
+                } else {
+                    $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                }
             }
 
             $student = Student::create(['pseudonym_code' => $this->uniquePseudonym()]);
@@ -124,7 +128,9 @@ class StudentEnrollmentService
 
             // Já conta se tem outra inscrição ativa OU um acompanhamento vigente
             // (E13, D3): um aluno é uma unidade, qualquer que seja o caminho.
-            if ($status === EnrollmentStatus::Active->value) {
+            if ($status === EnrollmentStatus::Active->value && $this->isHigherEducationUnit($class)) {
+                $this->experimentalLimit->assertRoom($class, (int) $student->getKey());
+            } elseif ($status === EnrollmentStatus::Active->value) {
                 $organization = Organization::query()
                     ->whereKey($this->currentOrganization->id())
                     ->lockForUpdate()
@@ -317,10 +323,14 @@ class StudentEnrollmentService
      */
     public function assertRoomToReactivate(Enrollment $enrollment): void
     {
-        $organization = Organization::query()
-            ->whereKey($this->currentOrganization->id())
-            ->lockForUpdate()
-            ->firstOrFail();
+        // Primeiro o bloqueio: saber se a turma é do superior já é uma leitura.
+        $organization = $this->lockOrganization();
+
+        if ($this->isHigherEducationUnit($enrollment->schoolClass)) {
+            $this->experimentalLimit->assertRoom($enrollment->schoolClass, (int) $enrollment->student_id);
+
+            return;
+        }
 
         // Já conta por outra inscrição ativa ou por um acompanhamento vigente
         // (E13, D3) — esta mesma inscrição não conta contra si própria.
@@ -392,5 +402,24 @@ class StudentEnrollmentService
             ->exists());
 
         return $code;
+    }
+
+    private function lockOrganization(): Organization
+    {
+        return Organization::query()
+            ->whereKey($this->currentOrganization->id())
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    /**
+     * Uma unidade curricular do ensino superior: a inscrição não consome o limite de alunos
+     * (decisão do responsável de 26/12, piloto). `Limits` aplica a mesma regra ao contar, e em troca
+     * há o limite experimental próprio (`ExperimentalStudentLimit`): exclusão sempre; limite
+     * próprio só na ativação autónoma.
+     */
+    private function isHigherEducationUnit(SchoolClass $class): bool
+    {
+        return (bool) $class->academicYear?->isHigherEducation();
     }
 }
