@@ -1,0 +1,401 @@
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { useGridDraft } from '@/composables/useGridDraft';
+import type { DraftCell, GridDraftScope } from '@/composables/useGridDraft';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
+import { sameValue } from '@/lib/higherEducationGrid';
+import type { CellValue } from '@/lib/higherEducationGrid';
+
+/**
+ * A GRAVAÇÃO AUTOMÁTICA DA GRELHA DO ENSINO SUPERIOR.
+ *
+ * Cada célula (`inscrição:questão`) e cada estado de estudante (`inscrição:s`) tem o que o servidor
+ * tem (`stored`, com a versão) e o que se vê (`local`). O que difere está por guardar e vai em
+ * lotes, um de cada vez. Um rascunho no browser (o mesmo da grelha escolar) guarda o que ainda não
+ * foi aceite; ao voltar, só se repõe sozinho sobre o mesmo valor em que foi escrito — se o servidor
+ * entretanto tiver outro, é um conflito para o docente decidir, nunca uma substituição.
+ */
+export type SyncStatus = 'saved' | 'saving' | 'unsaved' | 'conflict';
+
+export type Stored = CellValue & { version: number };
+
+type CellResult = {
+    enrollment: string;
+    item?: string;
+    result: 'saved' | 'conflict' | 'error';
+    state?: string;
+    status?: string;
+    points?: string | null;
+    version?: number;
+    message?: string;
+};
+
+const DEBOUNCE_MS = 600;
+const RETRY_MS = [2000, 5000, 15000];
+const BATCH = 1500;
+
+export const studentKey = (enrollment: string): string => `${enrollment}:s`;
+
+export const cellKey = (enrollment: string, item: string): string =>
+    `${enrollment}:${item}`;
+
+const EMPTY: Stored = { state: 'pending', points: null, version: 0 };
+
+export function useHigherEducationGridSync(options: {
+    url: string;
+    scope: GridDraftScope;
+    fingerprint: string;
+    initial: Record<string, Stored>;
+    /** As chaves que existem hoje: um rascunho de uma questão ou de um estudante que saiu ignora-se. */
+    keys: () => Set<string>;
+}) {
+    const stored = reactive<Record<string, Stored>>({ ...options.initial });
+    const local = reactive<Record<string, CellValue>>({});
+    const conflicts = reactive<Record<string, true>>({});
+    const errors = reactive<Record<string, string>>({});
+    const saving = ref(false);
+    const failure = ref<string | null>(null);
+    const restored = ref(0);
+    const draft = useGridDraft(options.scope, options.fingerprint);
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let flight: Promise<void> | null = null;
+    let attempt = 0;
+
+    const storedOf = (key: string): Stored => stored[key] ?? EMPTY;
+    const valueOf = (key: string): CellValue => local[key] ?? storedOf(key);
+    const dirtyKeys = computed(() => Object.keys(local));
+    const sendable = (): string[] =>
+        Object.keys(local).filter((key) => !conflicts[key] && !errors[key]);
+
+    const status = computed<SyncStatus>(() => {
+        if (Object.keys(conflicts).length > 0) {
+            return 'conflict';
+        }
+
+        if (saving.value) {
+            return 'saving';
+        }
+
+        return dirtyKeys.value.length > 0 ? 'unsaved' : 'saved';
+    });
+
+    const toDraft = (value: CellValue) => ({
+        state: value.state,
+        points: value.points === null ? null : Number(value.points),
+        reason: null,
+    });
+    const fromDraft = (cell: {
+        state: string;
+        points: number | null;
+    }): CellValue => ({
+        state: cell.state,
+        points: cell.points === null ? null : cell.points.toFixed(2),
+    });
+
+    function keepDraft(): void {
+        const keys = Object.keys(local);
+
+        if (keys.length === 0) {
+            draft.clearDraft();
+
+            return;
+        }
+
+        const cells: Record<string, DraftCell> = {};
+
+        for (const key of keys) {
+            cells[key] = {
+                ...toDraft(local[key]),
+                base: toDraft(storedOf(key)),
+            };
+        }
+
+        draft.writeDraft(cells);
+    }
+
+    function set(key: string, value: CellValue): void {
+        delete errors[key];
+
+        if (sameValue(value, storedOf(key))) {
+            delete local[key];
+            delete conflicts[key];
+        } else {
+            local[key] = { state: value.state, points: value.points };
+        }
+
+        draft.renewCell(key);
+        keepDraft();
+        schedule();
+    }
+
+    function schedule(delay: number = DEBOUNCE_MS): void {
+        if (timer !== null) {
+            clearTimeout(timer);
+        }
+
+        timer = setTimeout(() => {
+            timer = null;
+            void send();
+        }, delay);
+    }
+
+    function send(): Promise<void> {
+        if (flight !== null) {
+            return flight;
+        }
+
+        const keys = sendable().slice(0, BATCH);
+
+        if (keys.length === 0) {
+            return Promise.resolve();
+        }
+
+        flight = deliver(keys).finally(() => {
+            flight = null;
+        });
+
+        return flight;
+    }
+
+    async function deliver(keys: string[]): Promise<void> {
+        const sent = new Map<string, CellValue>(
+            keys.map((key) => [key, { ...local[key] }]),
+        );
+        const cells = [];
+        const students = [];
+
+        for (const [key, value] of sent) {
+            const [enrollment, item] = key.split(':');
+            const version = storedOf(key).version;
+
+            if (item === 's') {
+                students.push({ enrollment, status: value.state, version });
+            } else {
+                cells.push({
+                    enrollment,
+                    item,
+                    state: value.state,
+                    points: value.points,
+                    version,
+                });
+            }
+        }
+
+        saving.value = true;
+
+        try {
+            const response = await fetch(options.url, {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-XSRF-TOKEN': decodeURIComponent(
+                        document.cookie.match(/XSRF-TOKEN=([^;]+)/)?.[1] ?? '',
+                    ),
+                },
+                body: JSON.stringify({ cells, students }),
+            });
+
+            if (!response.ok) {
+                const expired = [401, 419].includes(response.status);
+                failure.value = expired
+                    ? 'A sessão terminou. O que escreveu fica neste dispositivo: recarregue a página e inicie sessão.'
+                    : response.status === 403
+                      ? 'Já não pode alterar esta grelha. O que escreveu fica neste dispositivo.'
+                      : 'Não foi possível guardar. O que escreveu fica neste dispositivo e voltamos a tentar.';
+
+                if (!expired && response.status !== 403) {
+                    retry();
+                }
+
+                return;
+            }
+
+            const reply = (await response.json()) as {
+                cells: CellResult[];
+                students: CellResult[];
+            };
+            failure.value = null;
+            attempt = 0;
+
+            for (const result of reply.cells) {
+                apply(cellKey(result.enrollment, result.item ?? ''), result, sent);
+            }
+
+            for (const result of reply.students) {
+                apply(studentKey(result.enrollment), result, sent);
+            }
+
+            keepDraft();
+
+            if (sendable().length > 0) {
+                schedule();
+            }
+        } catch {
+            failure.value =
+                'Sem ligação. O que escreveu fica neste dispositivo e voltamos a tentar.';
+            retry();
+        } finally {
+            saving.value = false;
+        }
+    }
+
+    function apply(
+        key: string,
+        result: CellResult,
+        sent: Map<string, CellValue>,
+    ): void {
+        if (result.result === 'error') {
+            errors[key] = result.message ?? 'Não foi possível guardar.';
+
+            return;
+        }
+
+        const server: Stored = {
+            state: result.state ?? result.status ?? 'pending',
+            points: result.points ?? null,
+            version: result.version ?? 0,
+        };
+        stored[key] = server;
+
+        if (result.result === 'conflict') {
+            conflicts[key] = true;
+
+            return;
+        }
+
+        const value = sent.get(key);
+
+        // O que se escreveu entretanto continua por guardar.
+        if (local[key] && value && sameValue(local[key], value)) {
+            delete local[key];
+        }
+    }
+
+    function retry(): void {
+        schedule(RETRY_MS[Math.min(attempt++, RETRY_MS.length - 1)]);
+    }
+
+    /** Grava já o que falta. `true` quando não sobra nada por guardar. */
+    async function flush(): Promise<boolean> {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+
+        for (let round = 0; round < 10; round++) {
+            await send();
+
+            if (failure.value !== null || sendable().length === 0) {
+                break;
+            }
+        }
+
+        return Object.keys(local).length === 0;
+    }
+
+    function keepStored(key: string): void {
+        delete local[key];
+        delete conflicts[key];
+        delete errors[key];
+        keepDraft();
+    }
+
+    function useMine(key: string): void {
+        delete conflicts[key];
+        keepDraft();
+        schedule(0);
+    }
+
+    function discard(): void {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+
+        for (const record of [local, conflicts, errors]) {
+            for (const key of Object.keys(record)) {
+                delete record[key];
+            }
+        }
+
+        draft.clearDraft();
+    }
+
+    function restoreDraft(): void {
+        const saved = draft.readDraft();
+
+        if (saved === null) {
+            return;
+        }
+
+        const keys = options.keys();
+
+        for (const [key, cell] of Object.entries(saved.cells)) {
+            const value = fromDraft(cell);
+
+            if (!keys.has(key) || sameValue(value, storedOf(key))) {
+                continue;
+            }
+
+            local[key] = value;
+            restored.value++;
+
+            if (!cell.base || !sameValue(fromDraft(cell.base), storedOf(key))) {
+                conflicts[key] = true;
+            }
+        }
+
+        keepDraft();
+
+        if (sendable().length > 0) {
+            schedule();
+        }
+    }
+
+    const persist = () => draft.flush();
+    const reconnect = () => schedule(0);
+
+    useUnsavedSource({
+        label: 'na grelha de correção',
+        isDirty: () => Object.keys(local).length > 0,
+        isSubmitting: () => false,
+        save: flush,
+        discard,
+    });
+
+    onMounted(() => {
+        restoreDraft();
+        window.addEventListener('pagehide', persist);
+        window.addEventListener('online', reconnect);
+    });
+
+    onBeforeUnmount(() => {
+        persist();
+
+        if (timer !== null) {
+            clearTimeout(timer);
+            void send();
+        }
+
+        window.removeEventListener('pagehide', persist);
+        window.removeEventListener('online', reconnect);
+    });
+
+    return {
+        status,
+        failure,
+        restored,
+        conflicts,
+        errors,
+        valueOf,
+        storedOf,
+        /** Por chave: assim só a linha que mudou volta a desenhar-se. */
+        isDirty: (key: string): boolean => local[key] !== undefined,
+        set,
+        flush,
+        keepStored,
+        useMine,
+    };
+}

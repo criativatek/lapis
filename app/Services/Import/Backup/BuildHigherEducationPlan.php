@@ -7,6 +7,7 @@ use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
@@ -65,9 +66,65 @@ class BuildHigherEducationPlan
             'higher_education_component_scores' => $this->scores($canonical['higher_education_component_scores'] ?? [], $destination, $actor, $componentsByUlid, $enrollmentsByUlid),
             'higher_education_improvements' => $this->improvements($canonical['higher_education_improvements'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
             'higher_education_exam_attempts' => $attempts,
+            'higher_education_grids' => $this->grids($canonical['higher_education_grids'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid, $componentsByUlid),
             'higher_education_score_events' => $this->events($canonical['higher_education_score_events'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid, $componentsByUlid, $attemptsByUlid),
             'higher_education_corrections' => $this->corrections($canonical['higher_education_corrections'] ?? [], $destination, $actor, $classesByUlid, $enrollmentsByUlid),
         ]];
+    }
+
+    /**
+     * Schema v59. Uma grelha entra inteira quando a prova (ou a época da unidade) ainda não tem
+     * nenhuma; havendo já uma, fica a da conta e nada se junta a ela.
+     *
+     * @param  array<int, array<string, mixed>>  $rowsIn
+     * @param  Collection<int|string, array<string, mixed>>  $classesByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $enrollmentsByUlid
+     * @param  Collection<int|string, array<string, mixed>>  $componentsByUlid
+     * @return list<array<string, mixed>>
+     */
+    private function grids(array $rowsIn, Organization $destination, User $actor, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $componentsByUlid): array
+    {
+        if ($rowsIn === []) {
+            return [];
+        }
+
+        $lookups = $this->ulidLookups(HigherEducationGrid::class, collect($rowsIn)->pluck('ulid'), $destination);
+
+        return array_values(collect($rowsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $componentsByUlid, $lookups, $destination, $actor): array {
+            $class = $classesByUlid->get($row['class_ulid']);
+            $component = $row['component_ulid'] === null ? null : $componentsByUlid->get($row['component_ulid']);
+
+            if ($this->isDeleted($class) || $this->isDeleted($component)) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
+            $enrollments = collect($row['cells'])->pluck('enrollment_ulid')->merge(collect($row['students'])->pluck('enrollment_ulid'))->unique();
+            $usable = $class !== null && in_array($class['classification'], ['new', 'existing'], true)
+                && ($row['component_ulid'] === null || ($component !== null && in_array($component['classification'], ['new', 'existing'], true)))
+                && $enrollments->every(fn (string $ulid): bool => in_array($enrollmentsByUlid->get($ulid)['classification'] ?? null, ['new', 'existing'], true));
+
+            if (! $usable) {
+                return ['ulid' => $row['ulid'], 'class_ulid' => $row['class_ulid'], 'classification' => 'invalid', 'reason' => $this->t('A unidade, a prova ou um aluno desta grelha de correção não pode ser restaurado.')];
+            }
+
+            $match = $lookups['existing']->get($row['ulid']);
+            if ($match === null && isset($class['existing_id'])) {
+                $match = HigherEducationGrid::query()->where('organization_id', $destination->getKey())->where('class_id', $class['existing_id'])
+                    ->when($row['component_ulid'] === null, fn ($query) => $query->where('season', $row['season']), fn ($query) => $query->where('component_id', $component['existing_id'] ?? 0))
+                    ->first();
+            }
+            if ($match !== null) {
+                return ['ulid' => $row['ulid'], 'class_ulid' => $row['class_ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $match->getKey()];
+            }
+
+            return [
+                ...Arr::except($row, ['confirmed_by_email']), 'classification' => 'new', 'reason' => null,
+                'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']),
+                'confirmed_by' => $this->resolveAuthor($row['confirmed_by_email'] ?? null, $actor),
+                'cells' => array_map(fn (array $cell): array => [...Arr::except($cell, ['updated_by_email']), 'updated_by' => $this->resolveAuthor($cell['updated_by_email'], $actor)], $row['cells']),
+                'students' => array_map(fn (array $student): array => [...Arr::except($student, ['updated_by_email']), 'updated_by' => $this->resolveAuthor($student['updated_by_email'], $actor)], $row['students']),
+            ];
+        })->all());
     }
 
     /**

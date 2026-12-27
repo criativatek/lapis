@@ -3285,6 +3285,7 @@ class GenerateDataExport
                 'higher_education_exam_attempts',
                 'higher_education_score_events',
                 'higher_education_corrections',
+                'higher_education_grids',
                 'record_material_preferences',
                 'evidence_record_consequences',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
@@ -3435,6 +3436,7 @@ class GenerateDataExport
             'higher_education_score_events' => $higherEducationRows['events'] ?? [],
             // Schema v58 — o histórico das retificações (nome e número, inscrições e unidade), só acrescentado.
             'higher_education_corrections' => $higherEducationRows['corrections'] ?? [],
+            'higher_education_grids' => $higherEducationRows['grids'] ?? [],
             // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],

@@ -51,9 +51,11 @@ class GridReview
         $students = $this->state->students($grid);
         $scale = $this->scale($grid);
         $current = $grid->isExam() ? $this->examRecords($grid) : $this->componentRecords($grid);
+        // Uma classificação apagada deixa revisão: a confirmação tem de partir dela.
+        $revisions = $grid->isExam() ? [] : $this->history->scoreRevisions($grid->schoolClass);
         $names = User::query()->whereIn('id', $current->flatten(1)->pluck('recorded_by')->filter()->unique())->pluck('name', 'id');
 
-        return array_values($enrollments->map(function (Enrollment $enrollment) use ($grid, $maxima, $cells, $students, $scale, $current, $names): array {
+        return array_values($enrollments->map(function (Enrollment $enrollment) use ($grid, $maxima, $cells, $students, $scale, $current, $names, $revisions): array {
             $student = $students->get($enrollment->id);
             $tally = $this->state->tally($maxima, $cells[$enrollment->id] ?? []);
             $status = $student->status ?? HigherEducationGridStudent::STATUS_PENDING;
@@ -83,7 +85,9 @@ class GridReview
                     'by' => $names->get($record['recorded_by']),
                     'at' => $record['at'],
                 ],
-                'revision' => $record['revision'] ?? null,
+                'revision' => $record === null
+                    ? ($grid->isExam() ? null : $revisions[ScoreHistory::scoreKey($enrollment->id, (int) $grid->component_id)] ?? null)
+                    : $record['revision'],
                 'attempt_id' => $record['attempt_id'] ?? null,
                 'portfolio_points' => $record['portfolio_points'] ?? null,
                 'action' => $action,

@@ -20,6 +20,8 @@ import type { UnitCorrection } from '@/components/higher-education/UnitEditDialo
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
+import GridLauncher from '@/components/higher-education/GridLauncher.vue';
+import type { GridSummary } from '@/components/higher-education/GridLauncher.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -155,6 +157,7 @@ export type HistoryEntry = {
     justification: string | null;
     by: string | null;
     at: string;
+    from_grid?: boolean;
 };
 
 export type Revisions = {
@@ -210,6 +213,7 @@ export type Props = {
     otherUnits?: { ulid: string; name: string }[];
     annulledExams?: Record<string, ExamAttempt[]>;
     unitHistory?: UnitCorrection[];
+    grids?: GridSummary[];
 };
 
 const props = defineProps<Props>();
@@ -1045,7 +1049,7 @@ function historyLine(entry: HistoryEntry): string {
         ? ` (em ${formatDecimal(entry.max_score)})`
         : '';
 
-    return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}`;
+    return `${formatWhen(entry.at)} · ${entry.by ?? '—'} · ${describeCellValue(entry.previous_status, entry.previous_value)} → ${describeCellValue(entry.new_status, entry.new_value)}${scale}${entry.from_grid ? ' · da grelha de correção' : ''}`;
 }
 
 /*
@@ -2671,6 +2675,13 @@ function printPage(): void {
             aria-labelledby="tab-classificacoes"
             class="space-y-6"
         >
+            <GridLauncher
+                v-if="regime !== null"
+                :unit="unit.ulid"
+                :components="regime.components"
+                :grids="grids ?? []"
+                :can-edit="canEdit"
+            />
             <EmptyState
                 v-if="regime === null"
                 title="Defina primeiro o regime de avaliação."

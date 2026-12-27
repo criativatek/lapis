@@ -1,0 +1,147 @@
+import type { Page } from '@playwright/test';
+import { query, settings } from './support/data';
+import { expect, signedOut, test } from './support/fixtures';
+
+/**
+ * A grelha de correção por questões do Ensino Superior, do princípio ao fim: criar, definir as
+ * questões, pontuar, interromper e retomar, conferir, confirmar e ver a pauta. Só dados fictícios.
+ */
+test.use({ storageState: signedOut });
+
+async function signIn(page: Page): Promise<void> {
+    await page.goto('/login');
+    await page.locator('input[name=email]').fill(settings.lecturer);
+    await page.locator('input[name=password]').fill(settings.password);
+    await page.locator('button[type=submit]').click();
+    await page.waitForURL((url) => url.pathname !== '/login');
+}
+
+function unitUlid(): string {
+    const [row] = query(
+        'select classes.ulid from classes join subjects on subjects.id = classes.subject_id where subjects.code = ?',
+        'UF01',
+    );
+
+    return String(row.ulid);
+}
+
+const scores = () =>
+    query(
+        `select higher_education_component_scores.score as score from higher_education_component_scores
+           join enrollments on enrollments.id = higher_education_component_scores.enrollment_id
+          order by enrollments.id`,
+    ).map((row) => Number(row.score));
+
+const row = (page: Page, name: string) =>
+    page.locator('tbody tr', { hasText: name });
+const cell = (page: Page, name: string, item: string) =>
+    page.getByLabel(`${item} de ${name}`, { exact: true });
+const saveStatus = (page: Page) => page.getByTestId('save-status');
+
+test('grelha por questões: criar, corrigir, retomar, confirmar e consultar', async ({
+    page,
+}) => {
+    await signIn(page);
+    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.getByText('Corrigir uma prova por questões').click();
+    await page.getByRole('button', { name: /Criar grelha de/ }).first().click();
+
+    for (const [index, max] of ['10', '8', '12'].entries()) {
+        await page.getByTestId(`item-max-${index}`).fill(max);
+    }
+    await expect(page.getByTestId('items-total')).toHaveText('Total: 30 pontos');
+    await page.getByTestId('save-items').click();
+    await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
+    const gridPath = new URL(page.url()).pathname;
+
+    // Acima da cotação: fica assinalado (contorno de erro visível) e não se grava.
+    await cell(page, 'Ana Exemplo', 'Q1').fill('11');
+    await cell(page, 'Ana Exemplo', 'Q1').press('Enter');
+    await expect(cell(page, 'Ana Exemplo', 'Q1')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+    );
+    const [invalid, neutral] = await Promise.all(
+        ['Ana Exemplo', 'Carla Exemplo'].map((name) =>
+            cell(page, name, 'Q1').evaluate((input) => {
+                const style = getComputedStyle(input);
+
+                return `${style.borderTopColor} ${style.borderTopWidth}`;
+            }),
+        ),
+    );
+    expect(invalid).not.toBe(neutral);
+    expect(invalid).toContain('2px');
+
+    await cell(page, 'Ana Exemplo', 'Q1').fill('8');
+    await cell(page, 'Ana Exemplo', 'Q2').fill('6');
+    await cell(page, 'Ana Exemplo', 'Q3').fill('10');
+    await cell(page, 'Bruno Exemplo', 'Q1').fill('7,5');
+    await cell(page, 'Bruno Exemplo', 'Q1').press('Enter');
+    await expect(cell(page, 'Carla Exemplo', 'Q1')).toBeFocused();
+    await page
+        .getByLabel('Estado de Diogo Exemplo')
+        .selectOption({ label: 'Faltou' });
+    await expect(saveStatus(page)).toHaveText('Guardado');
+    await expect(row(page, 'Ana Exemplo')).toContainText('24 / 30');
+    await expect(row(page, 'Bruno Exemplo')).toContainText('por corrigir');
+    // Gravar não classifica.
+    expect(scores()).toEqual([]);
+
+    // Interromper e retomar.
+    await page.goto('/superior');
+    await page.goto(gridPath);
+    await expect(cell(page, 'Ana Exemplo', 'Q3')).toHaveValue('10');
+    await expect(cell(page, 'Bruno Exemplo', 'Q1')).toHaveValue('7,5');
+
+    await page.getByTestId('open-review').click();
+    await page.getByTestId('confirm-grid').click();
+    await expect.poll(scores).toEqual([16, 0]);
+
+    // Rever e corrigir um erro: a pauta só muda quando se confirma de novo.
+    await page.goto(gridPath);
+    await cell(page, 'Ana Exemplo', 'Q3').fill('7');
+    await cell(page, 'Ana Exemplo', 'Q3').press('Tab');
+    await expect(saveStatus(page)).toHaveText('Guardado');
+    expect(scores()[0]).toBe(16);
+    await page.getByTestId('open-review').click();
+    await expect(page.locator('tbody tr', { hasText: 'Ana Exemplo' })).toContainText('Atualizar');
+    await page.getByTestId('confirm-grid').click();
+    await expect.poll(() => scores()[0]).toBe(14);
+
+    await page.getByTestId('open-results').click();
+    await expect(page.locator('tbody tr', { hasText: 'Ana Exemplo' }).first()).toContainText('14');
+
+    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.getByRole('link', { name: /Abrir a grelha de/ }).click();
+    await expect(cell(page, 'Ana Exemplo', 'Q3')).toHaveValue('7');
+});
+
+test('dois separadores: o segundo recebe um conflito, sem sobrepor', async ({
+    page,
+    context,
+}) => {
+    await signIn(page);
+    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.getByText('Corrigir uma prova por questões').click();
+    await page.getByRole('button', { name: /Criar grelha de/ }).first().click();
+    for (const index of [0, 1, 2]) {
+        await page.getByTestId(`item-max-${index}`).fill('10');
+    }
+    await page.getByTestId('save-items').click();
+    await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
+
+    const other = await context.newPage();
+    await other.goto(page.url());
+
+    await cell(page, 'Ana Exemplo', 'Q1').fill('9');
+    await cell(page, 'Ana Exemplo', 'Q1').press('Tab');
+    await expect(saveStatus(page)).toHaveText('Guardado');
+
+    await cell(other, 'Ana Exemplo', 'Q1').fill('4');
+    await cell(other, 'Ana Exemplo', 'Q1').press('Tab');
+    await expect(saveStatus(other)).toHaveText('Em conflito (1)');
+    await other.getByTestId('keep-stored').click();
+    await expect(cell(other, 'Ana Exemplo', 'Q1')).toHaveValue('9');
+    await expect(saveStatus(other)).toHaveText('Guardado');
+});

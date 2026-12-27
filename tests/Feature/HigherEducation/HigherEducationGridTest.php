@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\HigherEducation;
 
-use App\Models\HigherEducationComponentScore;
 use App\Models\HigherEducationExamAttempt;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridCell;
@@ -183,6 +182,19 @@ class HigherEducationGridTest extends TestCase
     }
 
     #[Test]
+    public function a_score_cleared_by_hand_can_still_receive_the_grid(): void
+    {
+        $this->higherUnit();
+        $this->grade('15', null);
+        $this->grade(null, null)->assertSessionHasNoErrors();
+        $grid = $this->grid(0, ['20']);
+        $this->cells($grid, [0 => ['11']]);
+
+        $this->confirm($grid)->assertSessionHasNoErrors();
+        $this->assertSame('11.00', $this->componentScore(0)->score);
+    }
+
+    #[Test]
     public function a_conference_that_is_out_of_date_writes_nothing(): void
     {
         $this->higherUnit();
@@ -303,7 +315,8 @@ class HigherEducationGridTest extends TestCase
 
         // Um colega da mesma organização que não leciona a unidade.
         [$this->heTeacher, $this->heOrganization, $this->heClass] = $owner;
-        $colleague = $this->colleagueOf($this->heOrganization);
+        $colleague = $this->plainUser('Colega Fictício');
+        $this->heOrganization->members()->attach($colleague, ['joined_at' => now()]);
         $this->actAs($colleague, $this->heOrganization)->get("/superior/grelhas/{$grid->ulid}")->assertForbidden();
         $this->actAs($colleague, $this->heOrganization)->put("/superior/grelhas/{$grid->ulid}/celulas", ['cells' => [], 'students' => []])->assertForbidden();
     }

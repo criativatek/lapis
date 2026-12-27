@@ -257,6 +257,10 @@ const domainGroups: {
                 key: 'higher_education_corrections',
                 label: 'Histórico das retificações',
             },
+            {
+                key: 'higher_education_grids',
+                label: 'Grelhas de correção por questões',
+            },
         ],
     },
 ];
@@ -427,6 +431,10 @@ const summaryGroups: {
             {
                 key: 'higher_education_corrections_created',
                 label: 'Histórico das retificações',
+            },
+            {
+                key: 'higher_education_grids_created',
+                label: 'Grelhas de correção por questões',
             },
         ],
     },
