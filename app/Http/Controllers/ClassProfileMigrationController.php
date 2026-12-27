@@ -37,6 +37,7 @@ class ClassProfileMigrationController extends Controller
         return Inertia::render('classes/ProfileMigration', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
             'toVersionUlid' => $toVersion->ulid,
+            'fromVersionUlid' => $class->profileVersion?->ulid,
             'preview' => $this->migrator->preview($class, $toVersion),
         ]);
     }
@@ -48,6 +49,8 @@ class ClassProfileMigrationController extends Controller
         $data = $request->validate([
             'to_version' => ['required', 'string'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
+            // A versão de origem que a pré-visualização mostrou (nulo = sem perfil).
+            'expected_from_version' => ['sometimes', 'nullable', 'string', 'max:26'],
         ], [], ['to_version' => 'versão', 'reason' => 'motivo']);
 
         // Resolved by ULID under the tenant scope, so a version from another
@@ -74,6 +77,7 @@ class ClassProfileMigrationController extends Controller
                 $data['reason'],
                 $impersonator ?? $representedTeacher,
                 $impersonator === null ? null : $representedTeacher,
+                array_key_exists('expected_from_version', $data) ? $data['expected_from_version'] : false,
             );
         } catch (ProfileMigrationException $exception) {
             return back()->withErrors(['reason' => $exception->getMessage()]);
