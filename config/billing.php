@@ -35,7 +35,7 @@ return [
     | A condição Membro Fundador: até 31 de março de 2027 (fim do dia, Lisboa,
     | inclusive) ou até 250 adesões elegíveis, o que ocorrer primeiro. O preço é
     | o dos primeiros 12 meses; nas renovações anuais consecutivas há um desconto
-    | percentual sobre o preço regular então em vigor (ADR-0022).
+    | percentual sobre o preço regular então em vigor (ADR-0023).
     |
     | O SERVIDOR TEM DE SABER CONTAR. O número vivia só em `commercial.ts`, que
     | não conta nada — o 251.º comprador veria o preço de fundador numa página

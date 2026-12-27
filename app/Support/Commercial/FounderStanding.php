@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Em que situação está um Membro Fundador DEPOIS da adesão (ADR-0022).
+ * Em que situação está um Membro Fundador DEPOIS da adesão (ADR-0023).
  *
  * QUATRO COISAS DIFERENTES, que não se podem confundir:
  *
@@ -57,7 +57,7 @@ class FounderStanding
             );
         }
 
-        $coveredUntil = $first?->period_ends_at
+        $coveredUntil = $first->period_ends_at
             ?? $seat?->confirmed_at?->copy()->addYear()
             ?? $first?->paid_at?->copy()->addYear();
 

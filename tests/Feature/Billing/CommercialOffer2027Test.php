@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Testing\TestResponse;
 use Mockery\MockInterface;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -27,7 +28,7 @@ use RecursiveIteratorIterator;
 use Tests\TestCase;
 
 /**
- * A oferta comercial de 2027 (ADR-0022), com os valores que estão mesmo em
+ * A oferta comercial de 2027 (ADR-0023), com os valores que estão mesmo em
  * `config/billing.php`: este teste não os substitui, para que mudá-los seja
  * visível aqui.
  */
@@ -418,7 +419,7 @@ class CommercialOffer2027Test extends TestCase
         });
     }
 
-    private function subscribe(User $user, ?int $quoted): \Illuminate\Testing\TestResponse
+    private function subscribe(User $user, ?int $quoted): TestResponse
     {
         return $this->actingAs($user)->post('/settings/plan/checkout', $this->billingData() + ['quoted_price_cents' => $quoted]);
     }

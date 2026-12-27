@@ -7,7 +7,7 @@ use App\Services\Ai\AiExternalCommunication;
 use Illuminate\Support\Carbon;
 
 /**
- * A OFERTA COMERCIAL, NUM SÓ SÍTIO (ADR-0022).
+ * A OFERTA COMERCIAL, NUM SÓ SÍTIO (ADR-0023).
  *
  * O servidor determina o preço regular, o preço Fundador, se a campanha está
  * aberta, o prazo, os lugares, o desconto de renovação e o preço aplicável a
@@ -79,7 +79,7 @@ class CommercialOffer
                 'price' => self::money($founderCents),
                 'monthly' => self::monthlyEquivalent($founderCents),
                 'seats' => $this->founder->capacity(),
-                'deadline' => $this->founder->deadline()->locale('pt_PT')->isoFormat('D [de] MMMM [de] YYYY'),
+                'deadline' => $this->founder->deadline()->settings(['locale' => 'pt_PT'])->isoFormat('D [de] MMMM [de] YYYY'),
                 'renewalDiscountPercent' => (int) config('billing.founder.renewal_discount_percent'),
                 'renewalPrice' => self::money(self::renewalCents()),
             ],

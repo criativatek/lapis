@@ -275,7 +275,7 @@ class VoucherCheckoutTest extends TestCase
 
         $this->actingAs($admin)
             ->post('/admin/commercial/payments/'.$pedido->ulid.'/confirm', [
-                'amount' => '22.45',
+                'amount' => '24.95',
                 'paid_at' => '2026-06-03',
             ])->assertRedirect();
 
