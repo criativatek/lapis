@@ -1058,7 +1058,7 @@ const shortcutGroups = computed(() =>
                 data-testid="domain-reassociation-entry"
             >
                 Há elementos de avaliação associados a domínios fora do
-                cálculo atual.
+                cálculo do período.
                 <Link
                     :href="`/classes/${schoolClass.ulid}/domain-reassociation`"
                     class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
