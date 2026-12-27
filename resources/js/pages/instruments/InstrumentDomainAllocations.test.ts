@@ -128,10 +128,10 @@ describe('leitura só da parte num domínio retirado', () => {
 });
 
 describe('frase sobre a avaliação contínua na tabela de impacto', () => {
-    const textWith = (periods: string[]) => mount(ProposalImpactTable, { props: { periods, rows: [] } }).text();
+    const textWith = (periods: string[], unitCount: number) => mount(ProposalImpactTable, { props: { periods, unitCount, rows: [] } }).text();
 
     it('só aparece com mais de um período de avaliação, sem contar a coluna acumulada', () => {
-        expect(textWith(['1.º semestre', '1.º semestre (acumulado)'])).not.toContain('avaliação contínua');
-        expect(textWith(['1.º semestre', '2.º semestre'])).toContain('avaliação contínua');
+        expect(textWith(['1.º semestre', '1.º semestre (acumulado)'], 1)).not.toContain('avaliação contínua');
+        expect(textWith(['1.º semestre', '2.º semestre'], 2)).toContain('avaliação contínua');
     });
 });

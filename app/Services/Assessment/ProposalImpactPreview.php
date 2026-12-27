@@ -46,7 +46,7 @@ class ProposalImpactPreview
     ) {}
 
     /**
-     * @return array{periods: list<string>, rows: list<array<string, mixed>>, affected_enrollment_count: int, recalculated_result_count: int, kept_result_count: int}
+     * @return array{periods: list<string>, unit_count: int, rows: list<array<string, mixed>>, affected_enrollment_count: int, recalculated_result_count: int, kept_result_count: int}
      */
     public function forClass(SchoolClass $class, ?AssessmentProfileVersion $fromVersion, AssessmentProfileVersion $toVersion): array
     {
@@ -173,6 +173,8 @@ class ProposalImpactPreview
 
         return [
             'periods' => array_column($columns, 'label'),
+            // Os períodos de avaliação, sem contar as colunas acumuladas.
+            'unit_count' => $periods->count(),
             'rows' => $rows,
             'affected_enrollment_count' => $affected,
             'recalculated_result_count' => $recalculated,

@@ -826,6 +826,10 @@ function removeQuickQuestion(domainId: number): void {
         return;
     }
 
+    if (!confirmRemovedDomainQuestion(domainId)) {
+        return;
+    }
+
     const item = rows[rows.length - 1];
     form.items.splice(form.items.indexOf(item), 1);
     expandedQuickAllocations.value.delete(item);
@@ -858,8 +862,33 @@ function confirmRemovedDomainRemoval(domainId: number): boolean {
     }
 
     return window.confirm(
-        `"${domain.name ?? domain.label}" saiu do perfil. Se o desmarcar, as questões deste domínio deixam de estar neste elemento e não o pode voltar a marcar. Continuar?`,
+        `"${domain.name ?? domain.label}" saiu do perfil: se o desmarcar, as questões só deste domínio saem do elemento, nas repartidas a parte dele passa para os outros domínios, as cotações são redistribuídas e não o pode voltar a marcar (para desfazer, saia sem guardar). Continuar?`,
     );
+}
+
+// «− Questão» num domínio retirado: a questão não se pode voltar a criar.
+function confirmRemovedDomainQuestion(domainId: number): boolean {
+    const domain = props.domains.find((candidate) => candidate.id === domainId);
+
+    if (!domain?.removed) {
+        return true;
+    }
+
+    return window.confirm(
+        `"${domain.name ?? domain.label}" saiu do perfil: se retirar esta questão, as cotações são redistribuídas e não a pode voltar a criar neste domínio (para desfazer, saia sem guardar). Continuar?`,
+    );
+}
+
+function domainHint(domain: Option): string | undefined {
+    if (!domain.removed) {
+        return undefined;
+    }
+
+    if (!selectedDomainIds.value.includes(domain.id)) {
+        return 'Este domínio saiu do perfil: não se pode voltar a marcar.';
+    }
+
+    return canToggleDomain(domain) ? undefined : 'Este domínio saiu do perfil: só se pode desmarcar quando nenhuma questão o usar.';
 }
 
 function onDomainClick(domainId: number, event: Event): void {
@@ -896,7 +925,11 @@ watch(selectedDomainIds, (domainIds) => {
     }
 
     for (const domainId of removed) {
-        form.items = form.items.filter((item) => homeDomainId(item) !== domainId);
+        // Um domínio retirado só leva as questões que são só dele: as repartidas
+        // ficam, e a parte dele passa para os outros (é o que a pergunta diz).
+        form.items = isRemovedDomain(domainId)
+            ? form.items.filter((item) => item.domains.length === 0 || item.domains.some((allocation) => allocation.domain_id !== domainId))
+            : form.items.filter((item) => homeDomainId(item) !== domainId);
 
         for (const item of form.items) {
             if (!item.domains.some((allocation) => allocation.domain_id === domainId)) {
@@ -2199,6 +2232,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                         v-for="domain in domains"
                         :key="domain.id"
                         class="flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm"
+                        :title="domainHint(domain)"
                     >
                         <input
                             v-model="selectedDomainIds"
@@ -2485,6 +2519,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                     v-for="domain in domains"
                     :key="domain.id"
                     class="flex items-center gap-2 text-sm"
+                    :title="domainHint(domain)"
                 >
                     <input
                         v-model="selectedDomainIds"

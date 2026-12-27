@@ -249,8 +249,10 @@ class InstrumentBuilder
      * O InstrumentRequest já o verificou, mas antes do bloqueio: uma
      * reassociação ou migração concorrente pode ter mudado o que então valia.
      * Sob o bloqueio do elemento só; a turma não se bloqueia (a escrita com
-     * medição de impacto pararia registos, aulas e alunos dessa turma), e fica
-     * uma janela de milissegundos com a reassociação, aceite.
+     * medição de impacto pararia registos, aulas e alunos dessa turma). A
+     * reassociação bloqueia os elementos, e fica serializada com esta escrita;
+     * a migração de perfil não, e com ela a janela vai da primeira leitura ao
+     * fim da transação (aceite).
      *
      * @param  list<array<string, mixed>>  $items
      */

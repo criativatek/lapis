@@ -151,6 +151,13 @@ class ReassociateClassDomains
             // Lock the class and re-read it inside the transaction: the version in
             // force and the allocations are validated against what is real now.
             $locked = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->firstOrFail();
+
+            // Os elementos também: a gravação de um elemento bloqueia-o a ele
+            // (InstrumentBuilder) e não a turma. Sem isto, gravar e reassociar ao
+            // mesmo tempo somava as duas repartições (questões acima de 100 %).
+            // Por ordem de id, para duas reassociações não se cruzarem.
+            Instrument::query()->where('class_id', $locked->getKey())->orderBy('id')->lockForUpdate()->pluck('id');
+
             $mapping = $this->validated($locked, $mapping);
 
             if (count(array_filter($mapping, fn ($target): bool => $target !== null)) === 0) {

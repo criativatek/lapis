@@ -98,6 +98,8 @@ class ProposalImpactPreviewParityTest extends TestCase
             $preview['periods'],
         );
 
+        $this->assertSame(2, $preview['unit_count']);
+
         $this->migrateTo($version);
 
         $this->assertStoredAsPreviewed($preview);

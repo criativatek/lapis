@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { TriangleAlert } from '@lucide/vue';
-import { computed } from 'vue';
 import { pct } from '@/lib/results';
 
 /**
@@ -21,18 +20,17 @@ export type ImpactCell = {
 };
 export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean; attending?: boolean };
 
-const props = withDefaults(
+withDefaults(
     defineProps<{
         periods: string[];
+        /** Os períodos de avaliação, sem as colunas acumuladas. */
+        unitCount?: number;
         rows: ImpactRow[];
         /** Só quando a escala muda é que o resultado em percentagem por baixo ajuda a ler a mudança. */
         showResult?: boolean;
     }>(),
-    { showResult: false },
+    { showResult: false, unitCount: 1 },
 );
-
-// As colunas acumuladas não são períodos de avaliação.
-const unitCount = computed(() => props.periods.filter((label) => !label.endsWith(' (acumulado)')).length);
 
 // What the engine holds underneath, as a percentage of the maximum. "—" for a
 // null (no computable result), never 0.

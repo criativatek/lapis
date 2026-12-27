@@ -170,6 +170,16 @@ class InstrumentRequest extends FormRequest
     }
 
     /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'items.*.ulid.distinct' => 'A questão n.º :position está repetida.',
+        ];
+    }
+
+    /**
      * Os nomes que o professor vê nas mensagens: «O campo cotação da questão…»
      * em vez de «O campo items.2.points_possible…». O formulário já diz de que
      * questão se trata; aqui diz-se só de que campo.

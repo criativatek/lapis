@@ -25,6 +25,7 @@ type Source = {
 type Target = { id: number; ulid: string; name: string; status: DomainStatus };
 type Preview = {
     periods: string[];
+    unit_count?: number;
     rows: ImpactRow[];
     affected_enrollment_count: number;
     recalculated_result_count: number;
@@ -182,7 +183,7 @@ function counted(count: number, one: string, many: string): string {
                     pontuações e cotações também não. O estado anterior das associações fica registado.
                 </p>
 
-                <ProposalImpactTable :periods="preview.periods" :rows="preview.rows" />
+                <ProposalImpactTable :periods="preview.periods" :unit-count="preview.unit_count" :rows="preview.rows" />
 
                 <form class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
                     <label class="block text-sm">

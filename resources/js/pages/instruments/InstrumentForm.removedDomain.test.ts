@@ -1,4 +1,4 @@
-import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { DOMWrapper, enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, reactive } from 'vue';
 import InstrumentForm from './InstrumentForm.vue';
@@ -73,14 +73,19 @@ function domainBox(wrapper: ReturnType<typeof mountEdit>, label: string) {
     return wrapper.findAll('label').find((candidate) => candidate.text() === label)!.get('input[type="checkbox"]');
 }
 
-const sectionOf = (wrapper: ReturnType<typeof mountEdit>, label: string) =>
-    wrapper.findAll('section').find((section) => section.find('h3').exists() && section.get('h3').text() === label);
+// A secção mais próxima do título: uma secção exterior também contém o primeiro h3.
+function sectionOf(wrapper: ReturnType<typeof mountEdit>, label: string) {
+    const heading = wrapper.findAll('h3').find((candidate) => candidate.text() === label);
+
+    return heading ? new DOMWrapper(heading.element.parentElement!.parentElement!.parentElement!) : undefined;
+}
 
 describe('InstrumentForm com um domínio retirado do perfil', () => {
     it('não oferece «+ Questão» no domínio retirado', () => {
         const wrapper = mountEdit();
         const addsQuestion = (label: string) => sectionOf(wrapper, label)!.findAll('button').some((button) => button.text() === 'Questão');
 
+        expect(sectionOf(wrapper, 'Alfa')!.findAll('h3')).toHaveLength(1);
         expect(addsQuestion('Alfa')).toBe(true);
         expect(addsQuestion(removedLabel)).toBe(false);
     });
@@ -94,7 +99,7 @@ describe('InstrumentForm com um domínio retirado do perfil', () => {
         await nextTick();
 
         expect(confirm).toHaveBeenCalledTimes(2);
-        expect(confirm.mock.calls[0][0]).toContain('"Beta" saiu do perfil.');
+        expect(confirm.mock.calls[0][0]).toContain('"Beta" saiu do perfil:');
         expect((domainBox(wrapper, removedLabel).element as HTMLInputElement).checked).toBe(true);
         expect(sectionOf(wrapper, removedLabel)).toBeDefined();
     });
@@ -126,6 +131,46 @@ describe('InstrumentForm com um domínio retirado do perfil', () => {
         await wrapper.findAll('button').find((button) => button.text().includes('Usar criação avançada'))!.trigger('click');
 
         expect(domainBox(wrapper, removedLabel).attributes('disabled')).toBeDefined();
+        expect(domainBox(wrapper, removedLabel).element.parentElement!.title).toContain('quando nenhuma questão o usar');
         expect(domainBox(wrapper, 'Alfa').attributes('disabled')).toBeUndefined();
+    });
+
+    it('ao tirar o domínio, uma questão repartida fica e passa a parte dele para os outros', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const mixed = {
+            ...item('b', 'Q2', 30, 9),
+            domains: [
+                { domain_id: 9, allocation_percent: 50 },
+                { domain_id: 7, allocation_percent: 50 },
+            ],
+        };
+        const wrapper = mountEdit([item('a', 'Q1', 70, 7), mixed]);
+
+        await domainBox(wrapper, removedLabel).trigger('click');
+        await nextTick();
+        await wrapper.get('form').trigger('submit');
+
+        expect(confirm.mock.calls[0][0]).toContain('nas repartidas a parte dele passa para os outros domínios');
+        expect(confirm.mock.calls[0][0]).toContain('para desfazer, saia sem guardar');
+        expect(inertia.payload!.items.map(({ ulid }) => ulid)).toEqual(['a', 'b']);
+        expect((inertia.payload!.items[1] as unknown as { domains: unknown }).domains).toEqual([{ domain_id: 7, allocation_percent: 100 }]);
+    });
+
+    it('«− Questão» no domínio retirado pede confirmação', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const wrapper = mountEdit([item('a', 'Q1', 50, 7), item('b', 'Q2', 30, 9), item('c', 'Q3', 20, 9)]);
+        const remove = () => sectionOf(wrapper, removedLabel)!.findAll('button').find((button) => button.text() === '− Questão')!;
+
+        await remove().trigger('click');
+        await wrapper.get('form').trigger('submit');
+
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(inertia.payload!.items).toHaveLength(3);
+
+        confirm.mockReturnValue(true);
+        await remove().trigger('click');
+        await wrapper.get('form').trigger('submit');
+
+        expect(inertia.payload!.items).toHaveLength(2);
     });
 });

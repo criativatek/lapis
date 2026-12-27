@@ -141,6 +141,7 @@ class RemovedDomainElementEditTest extends TestCase
 
         $this->assertRefused($payload, 'items.4.domains.0.domain_id');
         $this->assertRefused($payload, 'items.4.ulid');
+        $this->assertSame('A questão n.º 5 está repetida.', session('errors')->first('items.4.ulid'));
     }
 
     #[Test]
