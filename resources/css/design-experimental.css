@@ -383,43 +383,57 @@
 }
 
 /* ─── F: hierarquia do menu ───────────────────────────────────────────────── */
-:root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
+/* O seletor repetido é de propósito: tem de ganhar às regras comuns «B–F». */
+:root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+    [data-slot='sidebar-group-label'] {
     height: 1.25rem;
     margin-top: 0.75rem;
 }
-:root[data-exp-bar='f'] [data-zone='daily'] + [data-zone='setup'] {
+:root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+    [data-zone='daily']
+    + [data-zone='setup'] {
     margin-top: 0.75rem;
 }
-:root[data-exp-bar='f'] [data-zone='setup'] [data-slot='sidebar-group-label'] {
+:root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+    [data-zone='setup']
+    [data-slot='sidebar-group-label'] {
     margin-top: 0.5rem;
 }
 @media (min-width: 768px) {
-    :root[data-exp-bar='f']
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
         [data-slot='sidebar']
         [data-sidebar='menu-button']:not([data-size='lg']) {
         height: 2rem;
     }
 }
 @media (min-width: 768px) and (max-height: 960px) {
-    :root[data-exp-bar='f']
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
         [data-slot='sidebar']
         [data-sidebar='menu-button']:not([data-size='lg']) {
         height: 1.75rem;
     }
-    :root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-slot='sidebar-group-label'] {
         margin-top: 0.5rem;
     }
+}
+@media (min-width: 768px) and (max-height: 1100px) {
     /* Configuração e Ajuda recolhem-se no rodapé; o dia a dia fica sempre à vista. */
-    :root[data-exp-bar='f'] [data-zone='setup'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-zone='setup'] {
         display: none;
     }
-    :root[data-exp-bar='f'] [data-exp-setup='open'] [data-zone='setup'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-exp-setup='open']
+        [data-zone='setup'] {
         display: flex;
     }
-    :root[data-exp-bar='f'] [data-collapsible='icon'] [data-zone='setup'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-collapsible='icon']
+        [data-zone='setup'] {
         display: flex;
     }
-    :root[data-exp-bar='f'] .exp-setup-toggle {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar] .exp-setup-toggle {
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -431,27 +445,40 @@
         font-size: 0.875rem;
         color: var(--sidebar-foreground);
     }
-    :root[data-exp-bar='f'] .exp-setup-toggle[aria-expanded='true'] svg {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        .exp-setup-toggle[aria-expanded='true']
+        svg {
         transform: rotate(180deg);
     }
-    :root[data-exp-bar='f'] [data-collapsible='icon'] .exp-setup-toggle {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-collapsible='icon']
+        .exp-setup-toggle {
         display: none;
     }
 }
 @media (min-width: 768px) and (max-height: 800px) {
-    :root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
-        height: 1.125rem;
-        margin-top: 0.125rem;
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-slot='sidebar']
+        [data-sidebar='menu-button']:not([data-size='lg']) {
+        height: 1.625rem;
     }
-    :root[data-exp-bar='f'] [data-zone='daily'] + [data-zone='setup'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-slot='sidebar-group-label'] {
+        height: 1.125rem;
+        margin-top: 0;
+    }
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-zone='daily']
+        + [data-zone='setup'] {
         margin-top: 0.25rem;
     }
-    :root[data-exp-bar='f'] [data-testid='brand-slogan'] {
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
+        [data-testid='brand-slogan'] {
         display: none;
     }
 }
 @media (max-width: 767px) {
-    :root[data-exp-bar='f']
+    :root[data-exp-bar='f'][data-exp-bar='f'][data-exp-bar]
         [data-sidebar='sidebar']
         [data-sidebar='menu-button']:not([data-size='lg']) {
         height: 2.75rem;
@@ -1035,5 +1062,24 @@
     :root[data-visual='moderno'] main td.min-w-80 > .flex-col > :last-child {
         border-top: 0;
         padding-top: 0;
+    }
+}
+
+/* Telemóvel estreito: com «Reportar» no topo (e a pesquisa do Pro), os atalhos encolhem na
+   largura (40px, altura 44px) e os chips largam o ícone, para a turma continuar legível. */
+@media (max-width: 479px) {
+    :root[data-visual='moderno'] [data-header-actions] > :is(a, button),
+    :root[data-visual='moderno'] [data-exp-report-slot] [data-issue-launcher] {
+        width: 2.5rem;
+    }
+    :root[data-visual='moderno'] [data-header-actions] {
+        gap: 0;
+    }
+    :root[data-visual='moderno'] [data-context-bar] button > svg:first-child {
+        display: none;
+    }
+    :root[data-visual='moderno'] [data-app-header] {
+        padding-inline: 0.5rem;
+        gap: 0.25rem;
     }
 }
