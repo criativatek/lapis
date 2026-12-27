@@ -66,11 +66,13 @@ const availableProfiles = computed(() => {
 // Um perfil de outro ano de escolaridade pode ser legítimo: avisa-se antes de
 // criar, sem bloquear. A mesma comparação do servidor (GuardProfileAssociation).
 const gradeLevelNote = computed(() => {
+    // «7», «7º», «7.º» e «7.°» são o mesmo ano; o resto compara-se tal como está.
+    const comparable = (level: string) => level.trim().replace(/^(\d+)\s*\.?\s*[º°]?$/, '$1');
     const gradeLevel = form.grade_level.trim();
     const chosen = props.profiles.find((profile) => profile.version_id === form.assessment_profile_version_id);
     const levels = (chosen?.grade_levels ?? []).map((level) => level.trim()).filter((level) => level !== '');
 
-    if (gradeLevel === '' || levels.length === 0 || levels.includes(gradeLevel)) {
+    if (gradeLevel === '' || levels.length === 0 || levels.map(comparable).includes(comparable(gradeLevel))) {
         return null;
     }
 

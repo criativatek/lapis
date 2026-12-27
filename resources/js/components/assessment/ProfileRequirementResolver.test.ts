@@ -542,4 +542,46 @@ describe('ProfileRequirementResolver', () => {
         );
         expect(wrapper.get('a').attributes('href')).toBe('/classes/class-b');
     });
+
+    it('depois de uma recusa por arquivo, relê a turma e mantém a mensagem à vista', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            json: async () =>
+                requirement({
+                    archived: true,
+                    who_can_associate: 'Esta turma está arquivada.',
+                    return_url: null,
+                }),
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                assessment_profile_version_id:
+                    'Entretanto, esta turma foi arquivada. Nada foi alterado.',
+            });
+            options.onFinish();
+        });
+        const wrapper = mountResolver({ requirement: requirement() });
+
+        await wrapper
+            .get('[data-test="profile-requirement-associate"]')
+            .trigger('click');
+        await flushPromises();
+
+        expect(fetchMock).toHaveBeenCalledWith(
+            '/classes/class-b/profile-requirement',
+            expect.any(Object),
+        );
+        expect(
+            wrapper.get('[data-test="profile-requirement-who"]').text(),
+        ).toBe('Esta turma está arquivada.');
+        expect(
+            wrapper
+                .find('[data-test="profile-requirement-associate"]')
+                .exists(),
+        ).toBe(false);
+        expect(wrapper.get('[role="alert"]').text()).toContain(
+            'Nada foi alterado',
+        );
+    });
 });

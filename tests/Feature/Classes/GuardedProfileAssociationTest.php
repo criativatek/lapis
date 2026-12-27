@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Classes;
 
+use App\Actions\Classes\GuardProfileAssociation;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
@@ -528,6 +529,39 @@ class GuardedProfileAssociationTest extends TestCase
         $this->actingAs($this->teacher)->withSession($session)
             ->get('/classes/create')
             ->assertInertia(fn (Assert $page) => $page->where('profiles.0.grade_levels', ['8.º']));
+    }
+
+    #[Test]
+    public function the_audit_row_is_written_after_the_class_lock_is_released(): void
+    {
+        // Ordem de bloqueios organização → turma: a auditoria (FK da organização)
+        // não pode ser inserida dentro da transação que tem a turma bloqueada.
+        $version = $this->activeProfile('Matemática 7.º');
+        $outside = DB::transactionLevel();
+        $levels = [];
+        DB::listen(function ($query) use (&$levels): void {
+            if (preg_match('/^insert into .audit_events/i', $query->sql) === 1) {
+                $levels[] = DB::transactionLevel();
+            }
+        });
+
+        $this->associate(['assessment_profile_version_id' => $version->id, 'expected_profile_version' => null])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([$outside], $levels);
+    }
+
+    #[Test]
+    public function the_same_grade_level_written_differently_is_not_a_mismatch(): void
+    {
+        foreach (['7', '7º', '7.º', '7.°', ' 7 . º '] as $written) {
+            $this->assertFalse(GuardProfileAssociation::gradeLevelMismatch($written, ['7.º']), $written);
+            $this->assertFalse(GuardProfileAssociation::gradeLevelMismatch('7.º', [$written]), $written);
+        }
+
+        foreach (['8', '17.º', '7.º B', 'Licenciatura'] as $other) {
+            $this->assertTrue(GuardProfileAssociation::gradeLevelMismatch($other, ['7.º']), $other);
+        }
     }
 
     #[Test]

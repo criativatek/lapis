@@ -82,8 +82,10 @@ const loading = ref(false);
 const failed = ref(false);
 let controller: AbortController | null = null;
 
+// A descrição relida depois de uma recusa: vale até a página trazer outra.
+const refreshed = ref<ProfileRequirement | null>(null);
 const current = computed<ProfileRequirement | null>(
-    () => props.requirement ?? fetched.value,
+    () => refreshed.value ?? props.requirement ?? fetched.value,
 );
 const label = computed(
     () => current.value?.class.label ?? props.classLabel ?? 'Esta turma',
@@ -125,6 +127,42 @@ async function load(): Promise<void> {
 
 onMounted(load);
 watch(() => props.classUlid, load);
+watch(
+    () => [props.requirement, props.classUlid],
+    () => {
+        refreshed.value = null;
+    },
+);
+
+// Depois de o servidor recusar (turma ou versão arquivada entretanto), o que
+// está no ecrã já não vale. Lê-se por fora do Inertia: recarregar a página
+// daria 403 numa turma arquivada, e o que foi escrito fica como está.
+async function refreshAfterRefusal(): Promise<void> {
+    const requirement = current.value;
+
+    if (!requirement) {
+        return;
+    }
+
+    try {
+        const response = await fetch(
+            `/classes/${requirement.class.ulid}/profile-requirement`,
+            {
+                headers: { Accept: 'application/json' },
+                credentials: 'same-origin',
+            },
+        );
+
+        if (response.ok) {
+            refreshed.value = {
+                ...((await response.json()) as ProfileRequirement),
+                return_url: requirement.return_url,
+            };
+        }
+    } catch {
+        // Sem resposta, fica a mensagem da recusa.
+    }
+}
 onBeforeUnmount(() => controller?.abort());
 
 const chosenVersionId = ref<number | null>(null);
@@ -248,9 +286,14 @@ function send(gradeLevelConfirmed: boolean): void {
                     return;
                 }
 
+                confirmingGradeLevel.value = false;
                 associateError.value =
                     received.assessment_profile_version_id ??
                     'Não foi possível associar o perfil. Tente de novo.';
+
+                if (received.assessment_profile_version_id) {
+                    void refreshAfterRefusal();
+                }
             },
             onFinish: () => {
                 associating.value = false;
@@ -464,11 +507,7 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                                 :disabled="associating"
                                 @click="send(true)"
                             >
-                                {{
-                                    associating
-                                        ? 'A associar…'
-                                        : `Associar «${chosenName}» na mesma e continuar`
-                                }}
+                                {{ associating ? 'A associar…' : 'Associar na mesma' }}
                             </Button>
                             <Button
                                 type="button"
@@ -495,13 +534,6 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                             }}
                         </Button>
                     </div>
-                    <p
-                        v-if="associateError"
-                        class="text-sm text-destructive"
-                        role="alert"
-                    >
-                        {{ associateError }}
-                    </p>
                 </template>
                 <p v-else data-test="profile-requirement-who" class="text-sm">
                     {{
@@ -569,6 +601,13 @@ const draftName = computed(() => current.value?.drafts[0]?.name ?? '');
                 </p>
             </template>
         </template>
+        <p
+            v-if="associateError"
+            class="text-sm text-destructive"
+            role="alert"
+        >
+            {{ associateError }}
+        </p>
         <p
             v-if="draftNotSaved"
             role="alert"

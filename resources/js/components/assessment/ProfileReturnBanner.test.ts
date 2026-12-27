@@ -255,6 +255,26 @@ describe('ProfileReturnBanner', () => {
         expect(inertia.visit).not.toHaveBeenCalled();
     });
 
+    it('B3: depois da recusa relê a turma, mantém a mensagem e deixa de repetir o pedido', async () => {
+        rememberPendingTask(TASK, OWNER);
+        serverSays(COMPATIBLE, { ...COMPATIBLE, has_profile: true });
+        inertia.put.mockImplementation((_url, _data, options) => {
+            options.onError({
+                expected_profile_version: 'Entretanto, o perfil mudou. Nada foi alterado.',
+            });
+            options.onFinish();
+        });
+
+        const wrapper = mountBanner();
+        await flushPromises();
+        await wrapper.get('[data-test="profile-return-associate"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-test="profile-return-associate"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="profile-return-back"]').exists()).toBe(true);
+        expect(wrapper.get('[role="alert"]').text()).toContain('Nada foi alterado');
+    });
+
     it('R2: o ano de escolaridade mudou entre a descrição e o clique — mostra a razão e volta-se ao formulário', async () => {
         rememberPendingTask(TASK, OWNER);
         serverSays(COMPATIBLE);

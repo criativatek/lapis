@@ -26,22 +26,30 @@ use App\Support\Assessment\GradeLevelLabel;
 final class GuardProfileAssociation
 {
     /**
-     * O perfil não declara o ano de escolaridade da turma? Comparação exata (só
-     * sem espaços nas pontas), a mesma de PrepareYearClasses: os anos de
-     * escolaridade são texto livre e não se inventa equivalência entre grafias.
+     * O perfil não declara o ano de escolaridade da turma? Os anos de
+     * escolaridade são texto livre: só se igualam as grafias de um número de ano
+     * («7», «7º», «7.º», «7.°»), para não avisar em falso. O resto compara-se tal
+     * como está, sem espaços nas pontas.
      *
      * @param  list<string>  $profileGradeLevels
      */
     public static function gradeLevelMismatch(?string $classGradeLevel, array $profileGradeLevels): bool
     {
-        $classGradeLevel = trim((string) $classGradeLevel);
-        $profileGradeLevels = array_values(array_filter(array_map(trim(...), $profileGradeLevels), fn (string $gradeLevel): bool => $gradeLevel !== ''));
+        $classGradeLevel = self::comparable((string) $classGradeLevel);
+        $profileGradeLevels = array_values(array_filter(array_map(self::comparable(...), $profileGradeLevels), fn (string $gradeLevel): bool => $gradeLevel !== ''));
 
         if ($classGradeLevel === '' || $profileGradeLevels === []) {
             return false;
         }
 
         return ! in_array($classGradeLevel, $profileGradeLevels, true);
+    }
+
+    private static function comparable(string $gradeLevel): string
+    {
+        $gradeLevel = trim($gradeLevel);
+
+        return preg_replace('/^(\d+)\s*\.?\s*[º°]?$/u', '$1', $gradeLevel) ?? $gradeLevel;
     }
 
     /**

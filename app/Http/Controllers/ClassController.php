@@ -730,13 +730,16 @@ class ClassController extends Controller
         $class->update(['assessment_profile_version_id' => $version->id]);
 
         if ((int) $fromVersionId !== (int) $version->id) {
-            $this->audit->record(
+            // Só depois do commit: a linha de auditoria tranca a organização (FK),
+            // e a ordem de bloqueios do sistema é organização → turma. Inserida com
+            // a turma ainda bloqueada, dava deadlock com a inscrição de alunos.
+            DB::afterCommit(fn () => $this->audit->record(
                 'class.updated',
                 $class,
                 $this->user(),
                 "Perfil de avaliação da turma {$class->label} alterado.",
                 ['class_id' => $class->id, 'from_profile_version_id' => $fromVersionId, 'to_profile_version_id' => $version->id],
-            );
+            ));
         }
 
         return back();

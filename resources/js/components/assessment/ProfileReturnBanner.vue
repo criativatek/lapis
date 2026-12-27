@@ -202,9 +202,19 @@ function associateAndGoBack(): void {
                     return;
                 }
 
-                error.value =
+                const refusal =
                     received.expected_profile_version ??
-                    received.assessment_profile_version_id ??
+                    received.assessment_profile_version_id;
+
+                // O que a faixa oferecia já não vale: volta a perguntar ao
+                // servidor, para não repetir o mesmo pedido recusado.
+                if (refusal !== undefined) {
+                    void refresh();
+                }
+
+                // Depois do `refresh`, que limpa o erro anterior.
+                error.value =
+                    refusal ??
                     'Não foi possível associar o perfil. Tente de novo.';
             },
             onFinish: () => {

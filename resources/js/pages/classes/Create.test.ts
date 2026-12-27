@@ -332,4 +332,14 @@ describe('classes/Create — perfil de outro ano de escolaridade', () => {
 
         expect(note().exists()).toBe(false);
     });
+
+    it('não avisa quando o ano é o mesmo escrito de outra forma', async () => {
+        const wrapper = mountPage({ academicYears: [{ id: 1, label: '2026/2027' }], subjects: [{ id: 1, label: 'Matemática' }], profiles });
+
+        for (const written of ['8', '8º', '8.º', '8.°']) {
+            await wrapper.get('#grade_level').setValue(written);
+
+            expect(wrapper.find('[data-test="grade-level-note"]').exists(), written).toBe(false);
+        }
+    });
 });
