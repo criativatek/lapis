@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\HigherEducation\Activation;
 use App\Support\Legal\HigherEducationLegalTexts;
+use App\Support\Legal\LegalDocuments;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -110,10 +111,12 @@ class HigherEducationConditionsTest extends TestCase
         $row = DB::table('higher_education_condition_acceptances')->sole();
         $this->assertSame([$this->organization->id, $this->teacher->id, 'synthetic', config('higher_education_conditions.synthetic.version')], [(int) $row->organization_id, (int) $row->user_id, $row->mode, $row->version]);
         $this->assertNotNull($row->accepted_at);
+        $this->assertSame(array_values(LegalDocuments::documentVersions()), [$row->terms_version, $row->processing_version, $row->privacy_version]);
         $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'higher_education.conditions_accepted')->sole();
         $this->assertSame($this->teacher->id, $event->causer_id);
         $this->assertSame($row->version, $event->properties['conditions_version']);
         $this->assertSame('synthetic', $event->properties['conditions_mode']);
+        $this->assertSame($row->terms_version, $event->properties['terms_version']);
 
         $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->years());
@@ -149,6 +152,19 @@ class HigherEducationConditionsTest extends TestCase
         $this->accept()->assertSessionHasNoErrors();
         $this->assertSame(2, $this->acceptances());
         $this->assertSame(1, $this->years());
+    }
+
+    public function test_a_change_to_any_of_the_three_documents_asks_again(): void
+    {
+        foreach (['terms', 'processing', 'privacy'] as $index => $document) {
+            $this->accept()->assertSessionHasNoErrors();
+            $this->post('/superior/anos', [...self::YEAR, 'label' => "Ano {$index}", 'institution_name' => "Instituição {$index}"])->assertSessionHasNoErrors();
+
+            config(["lapis.legal.{$document}_effective_from" => now()->addDays($index)->toDateString()]);
+            $this->travel($index)->days();
+
+            $this->post('/superior/anos', [...self::YEAR, 'label' => "Outro {$index}"])->assertRedirect(route('higher-education.conditions'));
+        }
     }
 
     public function test_nobody_accepts_under_technical_access(): void

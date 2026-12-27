@@ -5,6 +5,7 @@ namespace App\Support\HigherEducation;
 use App\Models\HigherEducationConditionAcceptance;
 use App\Models\Organization;
 use App\Models\User;
+use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use App\Support\Tenancy\CurrentOrganization;
 
@@ -88,7 +89,10 @@ final class Conditions
         ];
     }
 
-    /** Se esta pessoa, nesta organização, já aceitou a versão em vigor da modalidade aplicável. */
+    /**
+     * Se esta pessoa, nesta organização, já aceitou a versão em vigor da modalidade aplicável COM os
+     * documentos em vigor: mudar os Termos, o Acordo ou a Política volta a pedir a adesão.
+     */
     public static function accepted(Organization $organization, User $user): bool
     {
         return self::currentAcceptance($organization, $user) !== null;
@@ -102,6 +106,7 @@ final class Conditions
             ->where('user_id', $user->getKey())
             ->where('mode', $mode)
             ->where('version', self::version($mode))
+            ->where(LegalDocuments::documentVersions())
             ->latest('id')
             ->first());
     }

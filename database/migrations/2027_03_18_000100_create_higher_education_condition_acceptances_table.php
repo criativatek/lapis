@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
- * Quem aceitou que versão das condições do Ensino Superior, em que modalidade e quando. Só se
+ * Quem aceitou que versão das condições do Ensino Superior, em que modalidade, com que versões dos documentos e quando. Só se
  * acrescenta. Migração aditiva: não altera nenhuma tabela existente.
  */
 return new class extends Migration
@@ -19,6 +19,10 @@ return new class extends Migration
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
             $table->string('mode', 16);
             $table->string('version', 100);
+            // A data de vigência dos documentos em vigor no momento da aceitação.
+            $table->string('terms_version', 10);
+            $table->string('processing_version', 10);
+            $table->string('privacy_version', 10);
             $table->timestamp('accepted_at')->useCurrent();
 
             $table->index(['organization_id', 'user_id', 'version'], 'he_condition_acceptances_lookup');

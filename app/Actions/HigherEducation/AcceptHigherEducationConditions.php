@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\HigherEducation\Conditions;
+use App\Support\Legal\LegalDocuments;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 
@@ -19,16 +20,19 @@ class AcceptHigherEducationConditions
     {
         return $this->tenancy->runFor($organization, fn (): HigherEducationConditionAcceptance => DB::transaction(function () use ($user, $mode): HigherEducationConditionAcceptance {
             $version = Conditions::version($mode);
+            $documents = LegalDocuments::documentVersions();
             $acceptance = HigherEducationConditionAcceptance::create([
                 'user_id' => $user->getKey(),
                 'mode' => $mode,
                 'version' => $version,
+                ...$documents,
                 'accepted_at' => now(),
             ]);
 
             $this->audit->record('higher_education.conditions_accepted', $acceptance, $user, 'Condições do ensino superior aceites.', [
                 'conditions_version' => $version,
                 'conditions_mode' => $mode,
+                ...$documents,
             ]);
 
             return $acceptance;

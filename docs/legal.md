@@ -784,8 +784,8 @@ condicionadas a `LegalDocuments::describesHigherEducation()` e auditar aqui cada
 
 **Condições no ecrã.** `config/higher_education_conditions.php` tem duas modalidades, `synthetic` e `real_data`
 (esta por aprovar), com UMA só caixa de aceitação; os deveres de quem usa explicam-se nos documentos, sem segunda
-declaração. Cada aceitação (versão e data) fica em `higher_education_condition_acceptances` (só acrescenta) e no
-registo de atividade. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
+declaração. Cada aceitação (versão das condições, data de vigência dos Termos, do Acordo e da Política, e momento) fica em `higher_education_condition_acceptances` (só acrescenta) e no
+registo de atividade. Mudar um dos três documentos volta a pedir a adesão. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã;
 consulta e exportação continuam, e a faixa limita aos dados fictícios.
 
 «Dados reais» exige, ao mesmo tempo: autorização da conta (`LAPIS_HIGHER_EDUCATION_REAL_DATA_ORGANIZATIONS`, ids

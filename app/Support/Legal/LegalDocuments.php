@@ -85,6 +85,37 @@ class LegalDocuments
     }
 
     /**
+     * A versão em vigor do Acordo: a data escrita à mão ou, se for posterior, a da versão mais recente que o
+     * altera (quando em vigor). O texto novo nunca aparece com a data antiga.
+     */
+    public static function processingEffectiveFrom(): string
+    {
+        return max(
+            (string) config('lapis.legal.processing_effective_from'),
+            PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
+            PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
+            PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
+            PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
+            PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
+            PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
+        );
+    }
+
+    /**
+     * As versões dos três documentos em vigor agora — o que uma aceitação regista que se aceitou.
+     *
+     * @return array{terms_version: string, processing_version: string, privacy_version: string}
+     */
+    public static function documentVersions(): array
+    {
+        return [
+            'terms_version' => self::termsEffectiveFrom(),
+            'processing_version' => self::processingEffectiveFrom(),
+            'privacy_version' => PrivacyVersion::effectiveDate(),
+        ];
+    }
+
+    /**
      * A identidade do responsável, e o que falta dela.
      *
      * @return array{name: ?string, vat: ?string, address: ?string, privacy_email: ?string, complete: bool}
@@ -897,17 +928,7 @@ class LegalDocuments
     {
         return [
             'title' => 'Acordo de Tratamento de Dados',
-            // A versão em vigor do Acordo: a data escrita à mão ou, se for posterior, a da versão que descreve o
-            // serviço letivo (quando em vigor). O texto novo nunca aparece com a data antiga.
-            'effective_from' => max(
-                (string) config('lapis.legal.processing_effective_from'),
-                PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
-                PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
-                PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
-                PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
-                PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
-                PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
-            ),
+            'effective_from' => self::processingEffectiveFrom(),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],

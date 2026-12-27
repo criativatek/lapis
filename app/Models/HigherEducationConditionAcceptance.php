@@ -16,9 +16,12 @@ use LogicException;
  * @property int|null $user_id
  * @property string $mode
  * @property string $version
+ * @property string $terms_version
+ * @property string $processing_version
+ * @property string $privacy_version
  * @property Carbon $accepted_at
  */
-#[Fillable(['user_id', 'mode', 'version', 'accepted_at'])]
+#[Fillable(['user_id', 'mode', 'version', 'terms_version', 'processing_version', 'privacy_version', 'accepted_at'])]
 class HigherEducationConditionAcceptance extends Model
 {
     use BelongsToOrganization;
