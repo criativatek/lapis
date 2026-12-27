@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.335.1] — 2026-12-27
+
+> **Preparação para o regresso da inteligência artificial.** Uma migração que só acrescenta duas tabelas; nenhum dado
+> existente é alterado. A inteligência artificial continua temporariamente indisponível.
+
+### Interno
+- Controlo orçamental global da IA financiada pela plataforma: cada pedido reserva o custo máximo antes de ser enviado,
+  é liquidado pelo consumo real e é recusado quando não há saldo ou informação suficiente; sem reforço automático nem
+  troca de fornecedor; alertas administrativos por limiar; painel no Backoffice da IA e comando de reconciliação.
+- Mensagens ao professor quando a capacidade é atingida ou está momentaneamente ocupada, sem referir valores.
+
 ## [0.335.0] — 2026-12-27
 
 > **Um Lapispro mais leve e uma classificação de cada teste que corresponde ao que o aluno fez.** Uma migração que só

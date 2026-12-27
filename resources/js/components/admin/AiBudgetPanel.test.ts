@@ -1,0 +1,152 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it } from 'vitest';
+import AiBudgetPanel from './AiBudgetPanel.vue';
+import type { AiBudget } from './AiBudgetPanel.vue';
+
+const empty: AiBudget = {
+    month: '2027-01',
+    configured: false,
+    budget_cents: null,
+    consumed_cents: 0,
+    reserved_cents: 0,
+    carried_over_cents: 0,
+    balance_cents: null,
+    by_capability: [],
+    by_provider: [],
+    by_user: [],
+    consumed_percent: null,
+    committed_percent: null,
+    alert_level: 0,
+    exhausted_at: null,
+    by_day: [],
+    refusals: [],
+    pending: [],
+    charged_at_maximum: [],
+};
+
+describe('Orçamento global da IA', () => {
+    it('diz que sem orçamento nada é enviado', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: empty, capabilities: [] },
+        });
+
+        expect(
+            wrapper.find('[data-test="budget-unconfigured"]').text(),
+        ).toContain('nenhum pedido faturável');
+        expect(wrapper.find('[data-test="budget-total"]').text()).toBe('—');
+    });
+
+    it('mostra o saldo, o consumo por utilizador interno e os pendentes', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [
+                    { value: 'help_assistant', label: 'Assistente' },
+                ],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    budget_cents: 1000,
+                    balance_cents: 900,
+                    by_capability: [
+                        { key: 'help_assistant', calls: 2, cents: 100 },
+                    ],
+                    by_user: [{ key: '7', calls: 2, cents: 100 }],
+                    refusals: [{ reason: 'platform_budget', count: 3 }],
+                    pending: [
+                        {
+                            operation_id: 'OP1',
+                            capability: 'help_assistant',
+                            month: '2027-01',
+                            provider: 'fake',
+                            model: 'modelo',
+                            reserved_cents: 50,
+                            created_at: '2027-01-02T10:00:00+00:00',
+                        },
+                    ],
+                },
+            },
+        });
+
+        const text = wrapper.text();
+        expect(wrapper.find('[data-test="budget-unconfigured"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-test="budget-balance"]').text()).toContain(
+            '9,00',
+        );
+        expect(text).toContain('Assistente');
+        expect(text).toContain('#7');
+        expect(text).toContain('Saldo global insuficiente: 3');
+        expect(text).toContain('OP1');
+    });
+
+    it('mostra o mês por extenso, as percentagens, o último alerta e a falta de saldo', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    budget_cents: 1000,
+                    consumed_percent: 80,
+                    committed_percent: 92,
+                    alert_level: 90,
+                    exhausted_at: '2027-01-20T10:00:00+00:00',
+                },
+            },
+        });
+
+        expect(wrapper.find('h2').text()).toContain('janeiro de 2027');
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            '80 %',
+        );
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            '92 %',
+        );
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            'Último alerta: 90 %',
+        );
+        expect(wrapper.find('[data-test="budget-exhausted"]').text()).toContain(
+            'falta de saldo',
+        );
+    });
+
+    it('não mostra consumo por utilizador a quem o servidor não o envia', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: { ...empty, by_user: null }, capabilities: [] },
+        });
+
+        expect(wrapper.text()).not.toContain('Por utilizador');
+    });
+
+    it('lista o que foi cobrado pelo máximo e como corrigir', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [
+                    { value: 'help_assistant', label: 'Assistente' },
+                ],
+                budget: {
+                    ...empty,
+                    charged_at_maximum: [
+                        {
+                            operation_id: 'OP2',
+                            month: '2027-01',
+                            capability: 'help_assistant',
+                            provider: 'fake',
+                            model: 'modelo',
+                            reserved_cents: 50,
+                            created_at: '2027-01-02T10:00:00+00:00',
+                        },
+                    ],
+                },
+            },
+        });
+
+        const text = wrapper.find('[data-test="budget-maximum"]').text();
+        expect(text).toContain('OP2');
+        expect(text).toContain('Assistente');
+        expect(text).toContain('modelo');
+        expect(text).toContain('2 de janeiro de 2027');
+        expect(text).toContain('--input=N --output=N');
+    });
+});
