@@ -24,7 +24,7 @@ defineProps<Props>();
 
 <template>
     <div class="rounded-2xl border border-dashed border-border p-10 text-center">
-        <LapisFigure v-if="lapis" :attitude="lapis" :height="96" context="empty" class="mb-3">
+        <LapisFigure v-if="lapis" :attitude="lapis" :height="72" context="empty" class="mb-3">
             <template #fallback>
                 <span
                     v-if="icon"

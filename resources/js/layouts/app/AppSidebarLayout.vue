@@ -24,16 +24,15 @@ withDefaults(defineProps<Props>(), {
 // O contexto (escola/superior) deste separador: regista-o e corrige uma página comum.
 useWorkContextSync();
 
-// Com o «Lápis» (experimental) no canto, o conteúdo cede-lhe uma calha à direita (44 px,
-// a área do botão): assim o acesso nunca fica por cima de texto nem de ações.
-const { lapis, hidden, corner } = useLapisHelp();
-// A calha tem a largura do botão: 48 px chegam até 72 px de figura; a de 96 pede 64 px.
-const gutter = computed(() => {
-    if (!lapis.value?.corner || hidden.value || corner.value.position === 'topo') {
-        return '';
+// Com o «Lápis» (experimental) não há botão flutuante nem margem à direita: só o FIM da
+// página ganha folga quando há figura no canto, para o rodapé nunca ficar por baixo dela.
+const { lapis, complete } = useLapisHelp();
+const clearance = computed(() => {
+    if (!lapis.value) {
+        return 'h-[calc(8.5rem+env(safe-area-inset-bottom))] md:h-14';
     }
 
-    return corner.value.height > 72 ? 'md:pr-16' : 'md:pr-12';
+    return ['h-[calc(4.5rem+env(safe-area-inset-bottom))]', complete.value ? 'md:h-24' : 'md:h-0'].join(' ');
 });
 </script>
 
@@ -44,17 +43,17 @@ const gutter = computed(() => {
             <AppBanners />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <ClassAccessNotice />
-            <div class="flex flex-1 flex-col" :class="gutter">
+            <div class="flex flex-1 flex-col">
                 <slot />
             </div>
-            <AppFooter :class="gutter" />
+            <AppFooter />
             <!-- Reserva para o que flutua por cima do fim da página, em TODAS
                  as larguras. Abaixo de `md`: a navegação inferior (56px + área
                  segura) e, por cima dela, o botão «Reportar problema»
                  (IssueReporter, montado em AppLayout: 44px + 16px de margem),
                  com folga. De `md` para cima só o botão: 36px + 16px (`h-14`),
                  o que liberta a ligação «Novidades» do rodapé. -->
-            <div data-issue-reporter-clearance class="h-[calc(8.5rem+env(safe-area-inset-bottom))] shrink-0 md:h-14 print:hidden" aria-hidden="true" />
+            <div data-issue-reporter-clearance class="shrink-0 print:hidden" :class="clearance" aria-hidden="true" />
         </AppContent>
         <!-- Dentro do AppShell, porque «Menu» abre a sidebar pelo contexto do
              SidebarProvider; fixa ao fundo, por isso o sítio no DOM não conta. -->

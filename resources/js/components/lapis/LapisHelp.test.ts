@@ -44,20 +44,25 @@ import LapisFigure from '@/components/lapis/LapisFigure.vue';
 import LapisHeaderHelp from '@/components/lapis/LapisHeaderHelp.vue';
 import LapisHelp from '@/components/lapis/LapisHelp.vue';
 import LapisMoment from '@/components/lapis/LapisMoment.vue';
-import { CORNER_KEY, HIDDEN_KEY, PRESENCE_KEY, useLapisHelp } from '@/composables/useLapisHelp';
+import LapisPresenceChoice from '@/components/lapis/LapisPresenceChoice.vue';
+import { HIDDEN_KEY, PRESENCE_KEY, useLapisHelp } from '@/composables/useLapisHelp';
 import { assetName, variantFor, widthFor } from '@/lib/lapis/assets';
 
 const lapisProps = (overrides: Record<string, unknown> = {}) => ({
-    lapisCharacter: { articles: [], assistant: false, corner: true, base: '/lapis-local', assets: [], ...overrides },
+    lapisCharacter: { figure: true, articles: [], newAccount: true, extended: false, base: '/lapis-local', assets: [], ...overrides },
 });
 
-const Shell = defineComponent({ setup: () => () => h('div', [h(LapisHeaderHelp), h(LapisHelp)]) });
+/** A barra de topo, o conteúdo da página (opcional) e o que flutua. */
+const shell = (content: ReturnType<typeof h>[] = []) => defineComponent({ setup: () => () => h('div', [h(LapisHeaderHelp), ...content, h(LapisHelp)]) });
+
+const welcome = () => h(LapisMoment, { id: 'welcome', attitude: 2, title: 'Boas-vindas', firstPhase: true }, () => 'Texto');
+const emptyFigure = () => h(LapisFigure, { attitude: 5, height: 72, context: 'empty' }, { fallback: () => h('i', { 'data-icon': '' }) });
 
 let wrapper: ReturnType<typeof mount> | null = null;
 
-async function render(props: Record<string, unknown> = lapisProps()) {
+async function render(props: Record<string, unknown> = lapisProps(), content: ReturnType<typeof h>[] = []) {
     page.props = props;
-    wrapper = mount(Shell, { attachTo: document.body });
+    wrapper = mount(shell(content), { attachTo: document.body });
     await flushPromises();
 
     return wrapper;
@@ -66,6 +71,8 @@ async function render(props: Record<string, unknown> = lapisProps()) {
 const access = () => document.querySelector<HTMLButtonElement>('[data-lapis-access]');
 const header = () => document.querySelector<HTMLButtonElement>('[data-lapis-header-help]');
 const panel = () => document.querySelector<HTMLElement>('[data-lapis-panel]');
+/** As figuras que se veem: as de um contentor `invisible` não contam. */
+const figures = () => [...document.querySelectorAll<HTMLElement>('[data-lapis-character]')].filter((figure) => !figure.closest('.invisible'));
 
 async function click(element: HTMLElement | null) {
     expect(element).not.toBeNull();
@@ -91,47 +98,145 @@ afterEach(async () => {
     document.body.innerHTML = '';
 });
 
-describe('chave desligada ou página de ausência (sem a prop do servidor)', () => {
+describe('chave desligada (sem a prop do servidor)', () => {
     it('não desenha nada do Lápis e deixa o «Reportar problema» como está', async () => {
-        await render({});
+        await render({}, [emptyFigure(), welcome()]);
 
-        expect(document.querySelector('[data-lapis-access], [data-lapis-header-help], [data-lapis-character], [data-lapis-panel]')).toBeNull();
+        expect(document.querySelector('[data-lapis-access], [data-lapis-header-help], [data-lapis-character], [data-lapis-panel], [data-lapis-moment]')).toBeNull();
         expect(document.querySelector('[data-original-launcher]')).not.toBeNull();
-    });
-
-    it('não mostra «Ajuda» mesmo que o professor o tenha ocultado antes', async () => {
-        localStorage.setItem(HIDDEN_KEY, '1');
-        await render({});
-
-        expect(header()).toBeNull();
-    });
-
-    it('retira o Lápis quando se navega para uma página de ausência, e fecha o painel', async () => {
-        await render();
-        await click(access());
-        page.url = '/classes/x/instruments/create';
-        page.props = {};
-        await flushPromises();
-
-        expect(access()).toBeNull();
-        expect(panel()).toBeNull();
-        expect(document.querySelector('[data-original-launcher]')).not.toBeNull();
+        expect(document.querySelector('[data-icon]')).not.toBeNull();
     });
 });
 
-describe('o acesso no canto', () => {
-    it('tem nome, estado expandido, área de 44 px e só abre por gesto', async () => {
+describe('«Ajuda» está sempre na barra de topo', () => {
+    it.each(['completo', 'discreto', 'desligado'])('na presença «%s», com texto e sem esconder por largura', async (value) => {
+        localStorage.setItem(PRESENCE_KEY, value);
+        await render();
+
+        expect(header()!.textContent?.trim()).toBe('Ajuda');
+        expect(header()!.className).not.toMatch(/md:hidden|sr-only/);
+    });
+
+    it('também numa página de ausência, onde não há figura em lado nenhum, nem no painel', async () => {
+        localStorage.setItem(PRESENCE_KEY, 'completo');
+        await render(lapisProps({ figure: false, extended: true }), [emptyFigure()]);
+
+        expect(header()!.textContent?.trim()).toBe('Ajuda');
+        await click(header());
+        expect(panel()).not.toBeNull();
+        expect(access()).toBeNull();
+        expect(document.querySelector('[data-lapis-character]')).toBeNull();
+    });
+
+    it('não há botão flutuante de reportar; o pedido da barra de topo abre o reporte', async () => {
+        await render();
+        expect(document.querySelector('[data-original-launcher]')).toBeNull();
+
+        useLapisHelp().requestReport({ currentTarget: header() } as unknown as Event);
+        await flushPromises();
+        expect(openReporter).toHaveBeenCalledOnce();
+    });
+});
+
+describe('UMA figura de cada vez', () => {
+    const atMostOne = () => expect(figures().length).toBeLessThanOrEqual(1);
+
+    it('com figura no conteúdo, o canto não existe', async () => {
+        await render(lapisProps(), [welcome()]);
+
+        expect(figures().map((figure) => figure.dataset.lapisContext)).toEqual(['moment']);
+        expect(access()).toBeNull();
+    });
+
+    it('ao dispensar o acolhimento, o canto volta', async () => {
+        await render(lapisProps(), [welcome()]);
+        await click(document.querySelector('[data-lapis-moment] button'));
+
+        expect(figures().map((figure) => figure.dataset.lapisContext)).toEqual(['corner']);
+    });
+
+    it('com o painel aberto só se vê a do painel', async () => {
+        await render(lapisProps(), [welcome()]);
+        await click(header());
+        atMostOne();
+        expect(figures()[0].dataset.lapisContext).toBe('panel');
+
+        await escape();
+        atMostOne();
+        expect(figures()[0].dataset.lapisContext).toBe('moment');
+    });
+
+    it('duas figuras de conteúdo na mesma página: só a primeira se desenha', async () => {
+        await render(lapisProps({ extended: true }), [welcome(), emptyFigure()]);
+
+        expect(figures()).toHaveLength(1);
+    });
+
+    it('a partir do canto, o painel esconde a figura do canto', async () => {
+        await render();
+        atMostOne();
+        await click(access());
+        atMostOne();
+        expect(figures()[0].dataset.lapisContext).toBe('panel');
+    });
+});
+
+describe('presença', () => {
+    it('por omissão: conta nova «completa», conta existente «discreta»', async () => {
+        await render(lapisProps({ newAccount: true }));
+        expect(access()).not.toBeNull();
+        wrapper!.unmount();
+        document.body.innerHTML = '';
+
+        await render(lapisProps({ newAccount: false }));
+        expect(access()).toBeNull();
+    });
+
+    it('discreta: sem canto e sem figura no conteúdo; a figura só dentro do painel', async () => {
+        localStorage.setItem(PRESENCE_KEY, 'discreto');
+        await render(lapisProps({ extended: true }), [emptyFigure()]);
+
+        expect(access()).toBeNull();
+        expect(figures()).toHaveLength(0);
+        await click(header());
+        expect(figures().map((figure) => figure.dataset.lapisContext)).toEqual(['panel']);
+    });
+
+    it('desligada: nem no painel; quem tinha ocultado no primeiro protótipo continua sem figura', async () => {
+        localStorage.setItem(HIDDEN_KEY, '1');
+        await render();
+        await click(header());
+
+        expect(access()).toBeNull();
+        expect(figures()).toHaveLength(0);
+    });
+
+    it('a escolha está fora do painel, e guarda-se no browser', async () => {
+        await render();
+        await click(header());
+        expect(panel()!.querySelector('[data-lapis-presence]')).toBeNull();
+        expect(panel()!.querySelector('[data-lapis-preference]')?.getAttribute('href')).toBe('/settings/appearance');
+
+        page.props = lapisProps();
+        const choice = mount(LapisPresenceChoice);
+        await flushPromises();
+        await choice.find('input[value="desligado"]').setValue();
+        expect(localStorage.getItem(PRESENCE_KEY)).toBe('desligado');
+    });
+});
+
+describe('o canto', () => {
+    it('tem nome, rótulo «Ajuda» ao passar e ao focar, e só abre por gesto', async () => {
         await render();
         const button = access()!;
 
         expect(button.tagName).toBe('BUTTON');
         expect(button.getAttribute('aria-label')).toBe('Abrir ajuda do Lápis');
-        expect(button.getAttribute('aria-expanded')).toBe('false');
-        expect(button.style.height).toBe('72px');
-        expect(button.style.width).toBe('46px');
-        expect(panel()).toBeNull();
+        const label = button.querySelector('[data-lapis-access-label]')!;
+        expect(label.textContent?.trim()).toBe('Ajuda');
+        expect(label.className).toContain('group-hover:opacity-100');
+        expect(label.className).toContain('group-focus-visible:opacity-100');
 
-        // Passar o rato e focar não abrem nada.
         button.dispatchEvent(new MouseEvent('mouseenter'));
         button.focus();
         await flushPromises();
@@ -140,212 +245,66 @@ describe('o acesso no canto', () => {
         await click(button);
         expect(panel()).not.toBeNull();
         expect(button.getAttribute('aria-expanded')).toBe('true');
+        await escape();
+        expect(document.activeElement).toBe(button);
     });
 
-    it('revela por transform, também com o foco, e sem transição com movimento reduzido', async () => {
+    it('revela por transform e sem transição com movimento reduzido', async () => {
         await render();
-        const slider = access()!.firstElementChild!.className;
+        const slider = access()!.querySelector('[data-lapis-access-figure]')!.className;
 
-        expect(slider).toContain('translate-x-1/5');
         expect(slider).toContain('group-hover:translate-x-0');
         expect(slider).toContain('group-focus-visible:translate-x-0');
         expect(slider).toContain('motion-reduce:transition-none');
     });
-
-    it('substitui o botão «Reportar problema» no mesmo canto', async () => {
-        await render();
-
-        expect(document.querySelector('[data-original-launcher]')).toBeNull();
-        // Nada do Lápis se faz passar pelo botão de reportar (as variantes visuais movem-no).
-        expect(document.querySelector('[data-issue-launcher]')).toBeNull();
-    });
 });
 
 describe('o painel', () => {
-    it('leva o foco ao Fechar, e Escape e Fechar devolvem-no ao acionador', async () => {
-        await render();
-        access()!.focus();
-        await click(access());
-        expect(document.activeElement?.getAttribute('aria-label')).toBe('Fechar');
-
-        await escape();
-        expect(panel()).toBeNull();
-        expect(document.activeElement).toBe(access());
-
-        await click(access());
-        await click(panel()!.querySelector('[aria-label="Fechar"]'));
-        expect(panel()).toBeNull();
-        expect(document.activeElement).toBe(access());
-    });
-
-    it('mostra a atitude 01 (sem artigos) com a figura provisória, decorativa', async () => {
-        await render();
-        await click(access());
-        const figure = panel()!.querySelector('[data-lapis-character="1"]')!;
-
-        expect(figure.getAttribute('aria-hidden')).toBe('true');
-        expect(figure.querySelector('[data-lapis-figure="provisório"]')).not.toBeNull();
-    });
-
-    it('sem artigos liga ao Centro de Ajuda; com artigos lista-os', async () => {
-        await render();
-        await click(access());
-        expect(panel()!.querySelector('[data-lapis-articles]')).toBeNull();
-        expect(panel()!.querySelector('[data-lapis-help-center]')?.getAttribute('href')).toBe('/help');
-        wrapper!.unmount();
-        await useLapisHelp().closePanel(false);
-        document.body.innerHTML = '';
-
+    it('só tem ajuda local: artigos, pesquisa, Centro de Ajuda e reporte; nada de IA', async () => {
         await render(lapisProps({ articles: [{ id: 'classes.create', title: 'Criar uma turma', summary: 'Como.' }] }));
-        await click(access());
+        await click(header());
+
         expect(panel()!.querySelector('[data-lapis-articles]')?.textContent).toContain('Criar uma turma');
-    });
-
-    it('sem IA não há assistente, caixa de conversa nem estados de análise', async () => {
-        await render();
-        await click(access());
-
-        expect(panel()!.querySelector('[data-lapis-assistant]')).toBeNull();
-        // A única entrada é a pesquisa no Centro de Ajuda (e a escolha de presença).
-        expect(panel()!.querySelector('textarea, input[type="text"]')).toBeNull();
         expect(panel()!.querySelector('input[type="search"]')).not.toBeNull();
-        expect(panel()!.textContent).not.toMatch(/a analisar|a preparar|assistente/i);
+        expect(panel()!.querySelector('[data-lapis-help-center]')?.getAttribute('href')).toBe('/help');
+        expect(panel()!.textContent).not.toMatch(/\bIA\b|assistente|inteligência|a analisar/i);
+        expect(panel()!.querySelector('[data-lapis-character="5"]')).not.toBeNull();
     });
 
-    it('com a IA disponível mostra uma entrada separada e identificada', async () => {
-        await render(lapisProps({ assistant: true }));
-        await click(access());
-
-        const assistant = panel()!.querySelector('[data-lapis-assistant]')!;
-        expect(assistant.textContent).toContain('Assistente com IA');
-        expect(assistant.textContent).toContain('à parte do Lápis');
-        expect(assistant.querySelector('[data-lapis-character]')).toBeNull();
-    });
-
-    it('«Reportar problema» fecha o painel e abre o reporte', async () => {
+    it('«Reportar problema» fecha o painel, abre o reporte e devolve o foco', async () => {
         await render();
-        await click(access());
+        header()!.focus();
+        await click(header());
         await click(panel()!.querySelector('[data-lapis-report]'));
 
         expect(panel()).toBeNull();
         expect(openReporter).toHaveBeenCalledOnce();
 
-        // Ao fechar o reporte, o foco volta ao acionador do Lápis.
         vi.useFakeTimers();
         closeReporter();
         await vi.advanceTimersByTimeAsync(60);
         vi.useRealTimers();
-        expect(document.activeElement).toBe(access());
-    });
-});
-
-const choose = (value: string) => click(panel()!.querySelector<HTMLInputElement>(`[data-lapis-presence] input[value="${value}"]`));
-
-describe('presença: completa, discreta, desligada', () => {
-    it('desligada guarda no browser, deixa «Ajuda» em texto e é reversível no mesmo painel', async () => {
-        await render();
-        await click(access());
-        await choose('desligado');
-
-        expect(localStorage.getItem(PRESENCE_KEY)).toBe('desligado');
-        expect(access()).toBeNull();
-        expect(document.querySelector('[data-lapis-character]')).toBeNull();
-        expect(header()!.textContent?.trim()).toBe('Ajuda');
-        expect(header()!.className).not.toContain('md:hidden');
-
-        // O acionador desapareceu: o foco vai para o acesso textual.
-        await escape();
         expect(document.activeElement).toBe(header());
-
-        await click(header());
-        expect(panel()!.querySelector('[data-lapis-character]')).toBeNull();
-        await choose('completo');
-        expect(access()).not.toBeNull();
-    });
-
-    it('discreta mantém o acesso, mais pequeno e mais recolhido', async () => {
-        localStorage.setItem(PRESENCE_KEY, 'discreto');
-        await render();
-
-        expect(access()!.style.height).toBe('48px');
-        expect(access()!.firstElementChild!.className).toContain('translate-x-2/5');
-    });
-
-    it('respeita quem tinha ocultado no primeiro protótipo, e não volta sozinho', async () => {
-        localStorage.setItem(HIDDEN_KEY, '1');
-        await render();
-        expect(access()).toBeNull();
-
-        page.url = '/classes';
-        page.props = lapisProps();
-        await flushPromises();
-        expect(access()).toBeNull();
-    });
-
-    it('em ecrã estreito o acesso está na barra de topo, mesmo visível', async () => {
-        await render();
-
-        expect(header()!.className).toContain('md:hidden');
-        expect(access()!.className).toContain('hidden');
-        expect(access()!.className).toContain('md:block');
-    });
-
-    it('a posição «topo» do protótipo leva a figura para a barra e não flutua nada', async () => {
-        localStorage.setItem(CORNER_KEY, JSON.stringify({ position: 'topo' }));
-        await render();
-
-        expect(access()).toBeNull();
-        expect(header()!.querySelector('[data-lapis-character="1"]')).not.toBeNull();
-    });
-
-    it('numa lista só com estado vazio não há acesso nem painel, e o reporte fica como está', async () => {
-        await render(lapisProps({ corner: false }));
-
-        expect(access()).toBeNull();
-        expect(header()).toBeNull();
-        expect(document.querySelector('[data-original-launcher]')).not.toBeNull();
     });
 });
 
-describe('a figura dentro das páginas', () => {
-    const figure = () => mount(LapisFigure, { props: { attitude: 5, height: 96, context: 'empty' }, slots: { fallback: '<i data-icon />' } });
-
-    it('só na presença completa; nas outras fica o ícone de sempre', async () => {
-        page.props = lapisProps();
-        const full = figure();
-        await flushPromises();
-        expect(full.find('[data-lapis-character="5"]').exists()).toBe(true);
-        expect(full.find('[data-icon]').exists()).toBe(false);
-
-        useLapisHelp().setPresence('discreto');
-        await flushPromises();
-        expect(full.find('[data-lapis-character]').exists()).toBe(false);
-        expect(full.find('[data-icon]').exists()).toBe(true);
-    });
-
-    it('sem a prop do servidor não há figura', async () => {
-        page.props = {};
-        const off = figure();
-        await flushPromises();
-        expect(off.find('[data-lapis-character]').exists()).toBe(false);
-        expect(off.find('[data-icon]').exists()).toBe(true);
-    });
-
-    it('a mensagem ocasional dispensa-se de vez, e o texto não depende da figura', async () => {
-        page.props = lapisProps();
+describe('o acolhimento', () => {
+    it('mostra-se uma vez, e o texto não depende da figura', async () => {
         localStorage.setItem(PRESENCE_KEY, 'desligado');
-        const moment = () => mount(LapisMoment, { props: { id: 'x', attitude: 6, title: 'A primeira turma está criada' }, slots: { default: 'Texto' } });
+        await render(lapisProps(), [welcome()]);
+        expect(document.querySelector('[data-lapis-moment]')?.textContent).toContain('Texto');
+        expect(figures()).toHaveLength(0);
 
-        const first = moment();
-        await flushPromises();
-        expect(first.text()).toContain('Texto');
-        expect(first.find('[data-lapis-character]').exists()).toBe(false);
-        await first.find('button').trigger('click');
-        expect(first.find('[data-lapis-moment]').exists()).toBe(false);
+        wrapper!.unmount();
+        document.body.innerHTML = '';
+        await render(lapisProps(), [welcome()]);
+        expect(document.querySelector('[data-lapis-moment]')).toBeNull();
+    });
 
-        const again = moment();
-        await flushPromises();
-        expect(again.find('[data-lapis-moment]').exists()).toBe(false);
+    it('fora da primeira fase, a figura só aparece com a opção de ensaio', async () => {
+        await render(lapisProps({ extended: false }), [emptyFigure()]);
+        expect(document.querySelector('[data-lapis-context="empty"]')).toBeNull();
+        expect(document.querySelector('[data-icon]')).not.toBeNull();
     });
 });
 

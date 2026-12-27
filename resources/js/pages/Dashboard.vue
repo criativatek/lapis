@@ -20,6 +20,7 @@ import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
+import type { LapisProps } from '@/composables/useLapisHelp';
 import { useReadinessDismissal } from '@/composables/useReadinessDismissal';
 import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
@@ -59,6 +60,7 @@ const props = defineProps<{
 }>();
 
 const page = usePage();
+const lapisProps = computed(() => page.props.lapisCharacter as LapisProps | undefined);
 
 // «Como começar»: o artigo do Centro de Ajuda que explica a mesma sequência.
 const gettingStartedHref = '/help/getting-started';
@@ -247,16 +249,22 @@ function restoreReadiness(): void {
         <AccompanimentGlance :glance="data.accompaniment" />
 
         <!-- Os três percursos de entrada: só numa conta nova, nunca um modal. -->
-        <!-- «Lápis» experimental: acolhimento de quem ainda não tem turma, e um marco de
-             configuração. Sem a chave, o LapisMoment não desenha nada. -->
-        <LapisMoment v-if="noClass" id="welcome" :attitude="2" title="Boas-vindas ao Lapispro" class="mx-auto w-full max-w-3xl">
+        <!-- «Lápis» experimental: acolhimento de uma conta nova (uma vez) e, só no ensaio, um
+             marco de configuração. Sem a chave, o LapisMoment não desenha nada. -->
+        <LapisMoment
+            v-if="noClass && lapisProps?.newAccount"
+            id="welcome"
+            first-phase
+            :attitude="2"
+            title="Boas-vindas ao Lapispro"
+            class="mx-auto w-full max-w-3xl"
+        >
             A preparação do ano faz-se por passos, ao seu ritmo.
         </LapisMoment>
         <LapisMoment
-            v-else-if="showFirstSteps && firstSteps.items.some((item) => item.id === 'class' && item.completed)"
+            v-else-if="lapisProps?.extended && showFirstSteps && firstSteps.items.some((item) => item.id === 'class' && item.completed)"
             id="first-class"
             :attitude="6"
-            :height="72"
             title="A primeira turma está criada"
             class="mx-auto w-full max-w-3xl"
         >

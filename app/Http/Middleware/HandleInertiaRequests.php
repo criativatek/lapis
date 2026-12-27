@@ -167,10 +167,10 @@ class HandleInertiaRequests extends Middleware
                 || ! app(CurrentOrganization::class)->get()->isPersonal() || ! app(PersonalCollaboration::class)->participates($user)
                 ? []
                 : ['personalCollaborationAwaiting' => fn (): int => app(PersonalCollaboration::class)->awaitingCount($user)]),
-            // A personagem «Lápis» (experimental): a chave só existe com a flag ligada, com
-            // sessão e numa página que não é de avaliação, documentos ou projeção. Fora
+            // A personagem «Lápis» (experimental): a chave só existe com a flag ligada e com
+            // sessão. Nas páginas de avaliação, documentos ou projeção vem sem figura. Fora
             // disso as props partilhadas ficam byte a byte como eram.
-            ...($user === null || ! $hasOrganization || ! LapisCharacterContext::sharesOn($request->route()?->getName())
+            ...($user === null || ! $hasOrganization || ! LapisCharacterContext::enabled()
                 ? []
                 : ['lapisCharacter' => fn (): array => app(LapisCharacterContext::class)->props($request)]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).

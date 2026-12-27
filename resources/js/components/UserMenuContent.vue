@@ -4,7 +4,6 @@ import {
     Building2,
     Check,
     CircleHelp,
-    Flag,
     LogOut,
     School,
     Settings,
@@ -20,7 +19,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import UserInfo from '@/components/UserInfo.vue';
 import { forgetCommentDrafts } from '@/composables/useCommentDraft';
-import { useLapisHelp } from '@/composables/useLapisHelp';
 import { forgetTeacherWorkOnExit } from '@/lib/forgetTeacherWorkOnExit';
 import { guardOrganizationSwitch } from '@/lib/organizationSwitchGuard';
 import { whenExitStarts } from '@/lib/whenExitStarts';
@@ -37,8 +35,6 @@ type Props = {
 defineProps<Props>();
 
 const page = usePage();
-// Com o «Lápis» (experimental) o botão flutuante sai de cena: este acesso não depende dele.
-const { lapis, requestReport } = useLapisHelp();
 const auth = computed(() => page.props.auth as Auth);
 
 // Nothing extra to show — and nothing to click — for the person who has only
@@ -164,10 +160,6 @@ const handleLogout = () => {
                 <CircleHelp class="mr-2 h-4 w-4" />
                 Central de Ajuda
             </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem v-if="lapis?.corner" class="cursor-pointer" data-test="menu-report-problem" @click="requestReport">
-            <Flag class="mr-2 h-4 w-4" />
-            Reportar problema
         </DropdownMenuItem>
     </DropdownMenuGroup>
 

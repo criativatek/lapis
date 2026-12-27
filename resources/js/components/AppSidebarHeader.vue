@@ -4,6 +4,7 @@ import HeaderActions from '@/components/HeaderActions.vue';
 import LapisHeaderHelp from '@/components/lapis/LapisHeaderHelp.vue';
 import { Separator } from '@/components/ui/separator';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { useLapisHelp } from '@/composables/useLapisHelp';
 import type { BreadcrumbItem } from '@/types';
 
 // Declared so it is consumed rather than falling through onto <header>. The
@@ -15,6 +16,10 @@ withDefaults(
     }>(),
     { breadcrumbs: () => [] },
 );
+
+// Com o «Lápis» (experimental) há «Ajuda» e «Reportar problema» na barra: em telemóvel o ano
+// e a turma passam para uma segunda linha, em vez de ficarem por baixo dos botões.
+const { lapis } = useLapisHelp();
 </script>
 
 <template>
@@ -23,12 +28,13 @@ withDefaults(
          sidebar e os atalhos têm 44px; de `md` para cima encolhem. -->
     <header
         class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 transition-[width,height] ease-linear sm:px-4"
+        :class="{ 'max-sm:h-auto max-sm:flex-wrap max-sm:gap-x-0.5 max-sm:py-1': lapis }"
         data-app-header
     >
         <SidebarTrigger class="-ml-1 h-11 w-11 md:h-7 md:w-7" />
         <Separator orientation="vertical" class="mr-1 hidden h-6 md:block" />
-        <ContextBar />
-        <!-- Só com o «Lápis» experimental: oculto, ou em ecrã estreito. -->
+        <ContextBar :class="{ 'max-sm:order-last max-sm:basis-full max-sm:pb-1': lapis }" />
+        <!-- Só com o «Lápis» experimental. -->
         <LapisHeaderHelp />
         <HeaderActions />
     </header>

@@ -6,7 +6,9 @@ produto. A regra «zero mascotes» do `DESIGN.md` continua em vigor (decisão D-
 ## Ligar e desligar
 
     LAPIS_CHARACTER_ENABLED=true
-    LAPIS_CHARACTER_ASSETS=lapis-local      # pasta dentro de public/
+    LAPIS_CHARACTER_ASSETS=lapis-local               # pasta dentro de public/
+    LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE=2027-01-01    # vazio: todas as contas são «existentes»
+    LAPIS_CHARACTER_EXTENDED=false                   # só ensaio (ver abaixo)
 
 Desligada (omissão), o servidor não partilha nada e a aplicação fica como sempre.
 
@@ -27,32 +29,36 @@ corpo com o traço azul redesenhado para continuar ascendente), gerada por um sc
 fora do repositório. As aparas e a luz ficam espelhadas. Precisa de aprovação ou de uma pose
 própria.
 
-## Onde aparece
+## Primeira fase (depois do parecer independente de 27/12)
 
-| Contexto | Atitude | Altura | Figura só com presença |
+| Contexto | Atitude | Altura | Quando |
 |---|---|---|---|
-| Acesso na margem direita | 11 (direita) | 72 (48 em «discreta») | completa ou discreta |
-| Painel de ajuda | 05 com artigos, 01 sem; 03 na pesquisa | 64 | completa ou discreta |
-| Acolhimento no Painel (sem turma) | 02 | 96 | completa (o texto fica sempre) |
-| Marco «primeira turma» | 06 | 72 | completa (o texto fica sempre) |
-| Sem elementos / sem turmas | 05 | 96 | completa |
-| Turma sem alunos | 08 | 96 | completa |
-| Novidades | 08 | 72 | completa |
+| Painel de ajuda | 01; 05 com artigos; 03 na pesquisa | 64 | presença «completa» ou «discreta» |
+| Acolhimento no Painel | 02 | 72 | conta nova sem turma, uma vez, cartão neutro; figura só em «completa» |
+| Canto | 11 (derivada, **só para ensaio**) | 72 | só «completa» |
 
-Presença (`Completa` / `Discreta` / `Desligada`): no painel e em Definições → Aparência, guardada
-em `localStorage` (**por browser**; persistir no servidor exige migração: decisão pendente).
-«Reportar problema» está no painel **e** no menu da conta. Abaixo de `md` não há figura a
-flutuar: o acesso é «Ajuda», na barra de topo.
+**Uma figura de cada vez:** painel aberto, depois conteúdo, depois canto (teste em
+`LapisHelp.test.ts`).
 
-## Onde nunca aparece
+Fora da primeira fase, só com `LAPIS_CHARACTER_EXTENDED=true`: vazios (05 sem turmas, 08 sem
+alunos; 72 px), marco «primeira turma» (06), Novidades (08) e o primeiro contacto.
+
+## Acessos
+
+Com a chave ligada, em **todas** as páginas com sessão: «Ajuda» em texto e o ícone «Reportar
+problema» na barra de topo. Não há botão flutuante nem margem reservada à direita; só o fim da
+página ganha folga quando há figura no canto. A IA não está no painel: o assistente tem entrada
+própria no Centro de Ajuda (sem figura quando disponível).
+
+## Presença
+
+`Completa` · `Discreta` (figura só dentro do painel) · `Desligada`. Escolhe-se em Definições →
+Aparência (o painel só liga para lá). Sem escolha: conta nova «completa», existente «discreta».
+Guardada em `localStorage`, **por browser** (servidor: decisão pendente).
+
+## Onde nunca há figura
 
 Lista fechada por nome de rota em `App\Support\Help\LapisCharacterContext::EXCLUDED_ROUTES`:
 grelhas e correção, resultados, pautas, quadro síntese, classificações, avaliação individual,
-relatórios, impressões/PDF/exportações, Sala de Aula e demonstração. Exceção estreita em
-`EMPTY_STATE_ONLY_ROUTES` (`instruments.index`): só o estado vazio, sem acesso nem painel.
-Ecrã novo de avaliação ou documento: acrescentar o padrão e um caso em
-`tests/Feature/Help/LapisCharacterTest.php`.
-
-## Só para comparar no protótipo
-
-`localStorage['lapis.prototype.corner'] = {"height":48|72|96,"position":"canto"|"meio"|"topo"}`.
+relatórios, impressões/PDF/exportações, Sala de Aula e demonstração. Sem exceções. Ecrã novo de
+avaliação ou documento: acrescentar o padrão e um caso em `tests/Feature/Help/LapisCharacterTest.php`.

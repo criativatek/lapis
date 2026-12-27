@@ -45,9 +45,10 @@ class LapisCharacterTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
-                ->where('lapisCharacter.assistant', false)
+                ->where('lapisCharacter.figure', true)
+                ->where('lapisCharacter.newAccount', false)
+                ->where('lapisCharacter.extended', false)
                 ->has('lapisCharacter.articles')
-                ->where('lapisCharacter.corner', true)
                 ->where('lapisCharacter.base', '/lapis-local')
                 ->has('lapisCharacter.assets'));
     }
@@ -101,16 +102,30 @@ class LapisCharacterTest extends TestCase
     }
 
     #[Test]
-    public function the_instrument_list_only_gets_the_empty_state_figure(): void
+    public function an_assessment_page_still_gets_help_but_no_figure(): void
     {
         config(['lapis.character.enabled' => true]);
 
-        $this->assertFalse(LapisCharacterContext::showsOn('instruments.index'));
-        $this->assertTrue(LapisCharacterContext::sharesOn('instruments.index'));
-        $this->assertFalse(LapisCharacterContext::sharesOn('instruments.show'));
+        $this->actingAs(User::factory()->create())
+            ->get(route('instruments.index'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('lapisCharacter.figure', false)
+                ->where('lapisCharacter.assets', []));
+    }
 
-        config(['lapis.character.enabled' => false]);
-        $this->assertFalse(LapisCharacterContext::sharesOn('instruments.index'));
+    #[Test]
+    public function only_accounts_created_after_the_configured_date_count_as_new(): void
+    {
+        config(['lapis.character.enabled' => true, 'lapis.character.new_accounts_since' => now()->subDay()->toDateString()]);
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.newAccount', true));
+
+        $this->actingAs(User::factory()->create(['created_at' => now()->subYear()]))
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.newAccount', false));
     }
 
     #[Test]

@@ -799,6 +799,12 @@ return [
         // Pasta, relativa a `public/`, dos recursos gráficos. São materiais privados e
         // NÃO estão no repositório: sem os ficheiros aparece a figura provisória.
         'assets' => env('LAPIS_CHARACTER_ASSETS', 'lapis-local'),
+        // Contas criadas a partir desta data (AAAA-MM-DD) são «novas»: presença «completa»
+        // por omissão e cartão de acolhimento. Vazio: todas contam como existentes.
+        'new_accounts_since' => env('LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE'),
+        // Só para o ensaio: estados vazios, marco, Novidades e primeiro contacto.
+        // Fora da primeira fase.
+        'extended' => (bool) env('LAPIS_CHARACTER_EXTENDED', false),
     ],
 
 ];

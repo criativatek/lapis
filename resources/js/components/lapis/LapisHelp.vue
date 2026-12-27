@@ -7,14 +7,14 @@ import LapisHelpPanel from '@/components/lapis/LapisHelpPanel.vue';
 import { useLapisHelp } from '@/composables/useLapisHelp';
 
 /**
- * O que flutua no canto (EXPERIMENTAL). Montado no AppLayout no lugar do IssueReporter.
+ * O que flutua (EXPERIMENTAL). Montado no AppLayout no lugar do IssueReporter.
  *
- * SEM A PROP DO SERVIDOR (chave desligada, ou página de ausência) sobra exatamente o que
- * havia: o `IssueReporter` com o seu botão. Com ela, o botão dele esconde-se e «Reportar
- * problema» passa a viver no painel de ajuda — o mesmo canto não leva duas coisas.
+ * SEM A PROP DO SERVIDOR (chave desligada) sobra exatamente o que havia: o `IssueReporter`
+ * com o seu botão. Com ela, não há botão flutuante: «Reportar problema» está na barra de topo
+ * e no painel de ajuda.
  */
 const page = usePage();
-const { lapis, open, presence, hidden, corner, reportRequests, syncPreference, openPanel, closePanel, focusOpener } = useLapisHelp();
+const { lapis, open, complete, cornerVisible, panelFigure, reportRequests, syncPreference, openPanel, closePanel, focusOpener } = useLapisHelp();
 const reporter = ref<InstanceType<typeof IssueReporter> | null>(null);
 const ready = ref(false);
 
@@ -43,8 +43,12 @@ function reporterClosed(): void {
     window.setTimeout(() => void focusOpener(), 50);
 }
 
-// «Reportar problema» no menu da conta: o acesso que não depende do painel nem da figura.
-watch(reportRequests, () => window.setTimeout(() => void reporter.value?.openReporter(), 150));
+// «Reportar problema» na barra de topo: o acesso que não depende do painel nem da figura.
+watch(reportRequests, async () => {
+    reporting = true;
+    await closePanel(false);
+    await reporter.value?.openReporter();
+});
 
 async function report(): Promise<void> {
     // Primeiro fecha o painel, para não entrar na captura de ecrã.
@@ -55,16 +59,9 @@ async function report(): Promise<void> {
 </script>
 
 <template>
-    <IssueReporter ref="reporter" :launcher="!lapis?.corner" @closed="reporterClosed" />
-    <template v-if="lapis?.corner && ready">
-        <LapisHelpAccess
-            v-if="!hidden && corner.position !== 'topo'"
-            :expanded="open"
-            :lapis="lapis"
-            :setup="corner"
-            :presence="presence"
-            @activate="openPanel"
-        />
-        <LapisHelpPanel v-if="open" :lapis="lapis" :hidden="hidden" @close="closePanel()" @report="report" />
+    <IssueReporter ref="reporter" :launcher="!lapis" @closed="reporterClosed" />
+    <template v-if="lapis && ready">
+        <LapisHelpAccess v-if="complete && cornerVisible" :expanded="open" :lapis="lapis" @activate="openPanel" />
+        <LapisHelpPanel v-if="open" :lapis="lapis" :figure="panelFigure" @close="closePanel()" @report="report" />
     </template>
 </template>
