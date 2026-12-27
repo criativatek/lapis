@@ -3622,7 +3622,7 @@ function revertCancellation(): void {
                 </div>
                 <div v-if="canEditGrid" class="flex flex-wrap items-center justify-end gap-3 border-l border-border pl-3">
                     <DeleteInstrumentButton v-if="can_delete" :ulid="instrument.ulid" :title="instrument.title" />
-                    <Button v-if="!instrument.is_completed" type="button" variant="outline" size="sm" @click="openCancelDialog">
+                    <Button v-if="!instrument.is_completed" type="button" variant="outline" size="sm" data-exp-emphasis="quiet" @click="openCancelDialog">
                         Anular elemento de avaliação
                     </Button>
 

@@ -33,6 +33,31 @@
             })();
         </script>
 
+        {{-- EXPERIMENTAL (ramo exp/modernizacao-visual, não integrar): seletores de conceção,
+             desligados por omissão. ?sidebar=a|b|c|d|e|f e ?visual=atual|moderno; ficam só nesta
+             sessão do navegador (sessionStorage). Inexistente em produção e nas páginas públicas. --}}
+        @if (! app()->isProduction() && ! $publicPage)
+            <script>
+                (function() {
+                    var query = new URLSearchParams(window.location.search);
+
+                    [['sidebar', 'expBar', ['a', 'b', 'c', 'd', 'e', 'f']], ['visual', 'visual', ['moderno']]].forEach(function(option) {
+                        var chosen = query.get(option[0]);
+
+                        if (chosen !== null) {
+                            window.sessionStorage.setItem('lapis:' + option[0], chosen);
+                        }
+
+                        var value = window.sessionStorage.getItem('lapis:' + option[0]);
+
+                        if (option[2].indexOf(value) !== -1) {
+                            document.documentElement.dataset[option[1]] = value;
+                        }
+                    });
+                })();
+            </script>
+        @endif
+
         @if (($page['component'] ?? null) === 'self-assessments/PublicAccess')
             {{-- A card's QR and personal link carry the code after the «#». It is taken off the
                  address bar HERE, before the bundle loads, and kept only in memory for the page

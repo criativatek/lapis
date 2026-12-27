@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { ChevronDown } from '@lucide/vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import AppLogo from '@/components/AppLogo.vue';
 import NavProfessor from '@/components/NavProfessor.vue';
 import NavUser from '@/components/NavUser.vue';
@@ -56,6 +57,22 @@ function dividerFor(index: number): 'soft' | 'strong' | undefined {
 
     return index === firstSetupIndex.value ? 'strong' : 'soft';
 }
+/*
+ * EXPERIMENTAL (barra F): em janelas baixas, «Configuração» e «Ajuda» recolhem-se num só botão
+ * fixo no rodapé (design-experimental.css); a navegação do dia a dia fica sempre visível.
+ */
+const barF = ref(false);
+const setupOpen = ref(false);
+const hasSetup = computed(() => firstSetupIndex.value !== -1);
+
+onMounted(() => {
+    barF.value = document.documentElement.dataset.expBar === 'f';
+});
+watch(
+    () => page.url,
+    () => (setupOpen.value = false),
+);
+
 const footerSection = computed(() => ({
     label: null,
     items: nav.value.footer,
@@ -110,7 +127,8 @@ const badges = computed<Record<string, number>>(() => ({
                         class="px-2 pt-1 text-xs font-semibold tracking-wide text-(--brand-amber)/80 group-data-[collapsible=icon]:hidden"
                         data-testid="regime-tag"
                     >
-                        ENSINO SUPERIOR
+                        <span class="exp-caps">ENSINO SUPERIOR</span>
+                        <span class="exp-sentence">Ensino Superior</span>
                     </p>
                 </SidebarMenuItem>
             </SidebarMenu>
@@ -119,7 +137,10 @@ const badges = computed<Record<string, number>>(() => ({
         <!-- gap-1 rather than the default gap-2: eight headings cost real
              height, and the space between groups is the cheapest place to find
              it without shrinking a touch target (§33). -->
-        <SidebarContent class="gap-1">
+        <SidebarContent
+            class="gap-1"
+            :data-exp-setup="barF && setupOpen ? 'open' : undefined"
+        >
             <NavProfessor
                 v-for="(section, index) in nav.sections"
                 :key="index"
@@ -131,6 +152,16 @@ const badges = computed<Record<string, number>>(() => ({
         </SidebarContent>
 
         <SidebarFooter>
+            <button
+                v-if="barF && hasSetup"
+                type="button"
+                class="exp-setup-toggle"
+                :aria-expanded="setupOpen"
+                @click="setupOpen = !setupOpen"
+            >
+                Configuração e ajuda
+                <ChevronDown class="size-4" aria-hidden="true" />
+            </button>
             <NavProfessor
                 v-if="footerSection.items.length"
                 :section="footerSection"

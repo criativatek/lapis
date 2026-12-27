@@ -69,6 +69,9 @@ const iconButton =
             ></span>
         </Link>
 
+        <!-- EXPERIMENTAL: com ?visual=moderno, «Reportar problema» vem para aqui (IssueReporter). -->
+        <span class="contents" data-exp-report-slot></span>
+
         <DropdownMenu v-if="user">
             <DropdownMenuTrigger as-child>
                 <button

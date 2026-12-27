@@ -465,7 +465,7 @@ function remove(slot: RecurringLessonSlot): void {
                 </p>
             </div>
             <InputError :message="form.errors.class_id" />
-            <Button type="submit" class="min-h-11" :disabled="form.processing"
+            <Button type="submit" data-exp-emphasis="when-another" class="min-h-11" :disabled="form.processing"
                 ><Plus v-if="!editingUlid" class="size-4" />{{
                     form.processing
                         ? 'A guardar…'

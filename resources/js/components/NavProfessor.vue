@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { isDemoPath } from '@/lib/demoPath';
+import { sectionKeyFor } from '@/lib/expNavSection';
 import { navIcon } from '@/lib/navIcons';
 import type { SharedNavSection } from '@/types';
 
@@ -51,6 +52,13 @@ function isActive(item: SharedNavItem): boolean {
         return false;
     }
 
+    // EXPERIMENTAL: só com um seletor ligado. As páginas profundas assinalam a sua secção.
+    const section = experimental() ? sectionKeyFor(currentUrl.value) : null;
+
+    if (section !== null) {
+        return item.key === section;
+    }
+
     if (item.href && item.href.includes('?')) {
         // Uma vista do mesmo painel (`/superior?vista=anos`): é a atual com os MESMOS parâmetros,
         // seja qual for a ordem — ou numa página que a entrada declara em `match` (uma UC).
@@ -72,9 +80,21 @@ function isActive(item: SharedNavItem): boolean {
     return item.match.some((fragment) => currentUrl.value.includes(fragment));
 }
 
+function experimental(): boolean {
+    if (typeof document === 'undefined') {
+        return false;
+    }
+
+    const { expBar, visual } = document.documentElement.dataset;
+
+    return expBar !== undefined || visual !== undefined;
+}
+
 function sameParameters(first: string, second: string): boolean {
     const normalise = (search: string) =>
         [...new URLSearchParams(search).entries()]
+            // EXPERIMENTAL: os seletores escritos no endereço não mudam a vista.
+            .filter(([key]) => key !== 'sidebar' && key !== 'visual')
             .map(([key, value]) => `${key}=${value}`)
             .sort()
             .join('&');
