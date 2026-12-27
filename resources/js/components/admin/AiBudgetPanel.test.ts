@@ -21,6 +21,7 @@ const empty: AiBudget = {
     by_day: [],
     refusals: [],
     pending: [],
+    charged_at_maximum: [],
 };
 
 describe('Orçamento global da IA', () => {
@@ -54,6 +55,7 @@ describe('Orçamento global da IA', () => {
                     pending: [
                         {
                             operation_id: 'OP1',
+                            capability: 'help_assistant',
                             month: '2027-01',
                             provider: 'fake',
                             model: 'modelo',
@@ -115,5 +117,36 @@ describe('Orçamento global da IA', () => {
         });
 
         expect(wrapper.text()).not.toContain('Por utilizador');
+    });
+
+    it('lista o que foi cobrado pelo máximo e como corrigir', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [
+                    { value: 'help_assistant', label: 'Assistente' },
+                ],
+                budget: {
+                    ...empty,
+                    charged_at_maximum: [
+                        {
+                            operation_id: 'OP2',
+                            month: '2027-01',
+                            capability: 'help_assistant',
+                            provider: 'fake',
+                            model: 'modelo',
+                            reserved_cents: 50,
+                            created_at: '2027-01-02T10:00:00+00:00',
+                        },
+                    ],
+                },
+            },
+        });
+
+        const text = wrapper.find('[data-test="budget-maximum"]').text();
+        expect(text).toContain('OP2');
+        expect(text).toContain('Assistente');
+        expect(text).toContain('modelo');
+        expect(text).toContain('2 de janeiro de 2027');
+        expect(text).toContain('--input=N --output=N');
     });
 });

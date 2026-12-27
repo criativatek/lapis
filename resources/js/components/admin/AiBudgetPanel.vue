@@ -3,6 +3,16 @@ import { computed } from 'vue';
 
 export type AiBudgetGroup = { key: string; calls: number; cents: number };
 
+export type AiBudgetListed = {
+    operation_id: string;
+    month: string;
+    capability: string;
+    provider: string;
+    model: string;
+    reserved_cents: number;
+    created_at: string;
+};
+
 export type AiBudget = {
     month: string;
     configured: boolean;
@@ -21,14 +31,8 @@ export type AiBudget = {
     exhausted_at: string | null;
     by_day: AiBudgetGroup[];
     refusals: { reason: string; count: number }[];
-    pending: {
-        operation_id: string;
-        month: string;
-        provider: string;
-        model: string;
-        reserved_cents: number;
-        created_at: string;
-    }[];
+    pending: AiBudgetListed[];
+    charged_at_maximum: AiBudgetListed[];
 };
 
 const props = defineProps<{
@@ -278,6 +282,8 @@ const tables = [
                     --charged</code
                 >
                 se foi cobrado, ou com <code>--not-charged</code> se não foi.
+                Com as contagens do fornecedor, use
+                <code>--input=N --output=N</code>.
             </p>
             <ul class="mt-2 space-y-1">
                 <li
@@ -288,6 +294,38 @@ const tables = [
                     <code>{{ row.operation_id }}</code> · {{ row.provider }} /
                     {{ row.model }} · {{ euros(row.reserved_cents) }} ·
                     {{ monthInWords(row.month) }}
+                </li>
+            </ul>
+        </div>
+
+        <div
+            v-if="budget.charged_at_maximum.length > 0"
+            class="border-border/60 mt-4 border-t pt-3"
+            data-test="budget-maximum"
+        >
+            <h3
+                class="text-muted-foreground text-xs font-medium uppercase tracking-wide"
+            >
+                Cobradas pelo máximo por incerteza
+            </h3>
+            <p class="text-muted-foreground mt-1 text-xs">
+                Contam pelo valor máximo. Depois de confirmar na consola do
+                fornecedor, corrija com
+                <code
+                    >php artisan lapis:ai-budget-reconcile {operação} --input=N
+                    --output=N</code
+                >, ou com <code>--not-charged</code> se nada foi cobrado.
+            </p>
+            <ul class="mt-2 space-y-1">
+                <li
+                    v-for="row in budget.charged_at_maximum"
+                    :key="row.operation_id"
+                    class="break-all text-sm"
+                >
+                    <code>{{ row.operation_id }}</code> ·
+                    {{ dateTime(row.created_at) }} ·
+                    {{ capabilityLabel(row.capability) }} · {{ row.model }} ·
+                    {{ euros(row.reserved_cents) }}
                 </li>
             </ul>
         </div>

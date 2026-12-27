@@ -99,8 +99,10 @@ class AiBudgetLedger
                 return AiBudgetExceeded::EXHAUSTED;
             }
 
-            if ($user !== null && $this->concentrates($user, $day, $amount, $budget - $committed)) {
-                return AiBudgetExceeded::CONCENTRATION;
+            $concentration = $user === null ? null : $this->concentration($user, $day, $amount, $budget - $committed);
+
+            if ($concentration !== null) {
+                return $concentration;
             }
 
             $operation = AiBudgetOperation::create([
@@ -165,7 +167,13 @@ class AiBudgetLedger
         $price = $this->settlementPrice($operation, $answeringModel);
 
         if ($price === null) {
-            $this->settleMaximum($operation);
+            // The maximum, but what was counted is kept: a correction made once
+            // the model has a price never goes below it.
+            $this->close($operation, AiBudgetOperation::SETTLED, AiBudgetOperation::BASIS_MAXIMUM, $operation->reserved_micros, [
+                'settled_model' => mb_substr($answeringModel, 0, 64),
+                'input_tokens' => $inputTokens,
+                'output_tokens' => $outputTokens,
+            ]);
 
             return;
         }
@@ -256,7 +264,9 @@ class AiBudgetLedger
 
         $input = max((int) $inputTokens, (int) $knownInput);
         $output = max((int) $outputTokens, (int) $knownOutput);
-        $price = $this->settlementPrice($operation, $operation->settled_model ?? $operation->model);
+        $price = $operation->settled_model === null
+            ? $this->dearestPrice($operation)
+            : $this->settlementPrice($operation, $operation->settled_model);
 
         $this->close(
             $operation,
@@ -424,32 +434,66 @@ class AiBudgetLedger
         return $price;
     }
 
+    /**
+     * The dearest of every model that could have served the call, at the price
+     * reserved or in force: for when nobody knows which one answered.
+     */
+    protected function dearestPrice(AiBudgetOperation $operation): ?AiModelPrice
+    {
+        /** @var array<string, array<string, mixed>> $reserved */
+        $reserved = $operation->pricing['models'];
+        $dearest = null;
+
+        foreach ($reserved as $model => $values) {
+            foreach ([AiModelPrice::fromArray($values), $this->prices->priceFor((string) $model)] as $price) {
+                if ($price !== null) {
+                    $dearest = $dearest === null ? $price : $dearest->max($price);
+                }
+            }
+        }
+
+        return $dearest;
+    }
+
     protected function toEuroMicros(float $microUsd, float $rate, float $surchargePercent): int
     {
         return (int) ceil($microUsd * $rate * (1 + $surchargePercent / 100));
     }
 
     /**
-     * Whether this request would take this user's day past their share of what
-     * the month still has for them.
+     * Why this request may not take more of this user's day, or null when it
+     * may. `BUSY` when only the user's own calls still in flight are in the way.
      */
-    protected function concentrates(User $user, string $day, int $amount, int $remaining): bool
+    protected function concentration(User $user, string $day, int $amount, int $remaining): ?string
     {
         $share = $this->settings->userDailySharePercent();
 
         if ($share >= 100) {
-            return false;
+            return null;
         }
 
-        $today = (int) AiBudgetOperation::query()
+        $mine = fn () => AiBudgetOperation::query()
             ->where('user_id', $user->getKey())
-            ->where('day', $day)
+            ->where('day', $day);
+
+        $today = (int) $mine()
             ->where('status', '!=', AiBudgetOperation::RELEASED)
             ->sum(DB::raw('COALESCE(settled_micros, reserved_micros)'));
 
         // The share never falls below the request itself, so the first request
         // of a user's day that fits the balance always goes through.
-        return $today + $amount > max($amount, intdiv(($remaining + $today) * $share, 100));
+        $cap = max($amount, intdiv(($remaining + $today) * $share, 100));
+
+        if ($today + $amount <= $cap) {
+            return null;
+        }
+
+        $inFlight = (int) $mine()
+            ->where('status', AiBudgetOperation::RESERVED)
+            ->where('created_at', '>', now()->subMinutes($this->settings->pendingAfterMinutes()))
+            ->sum('reserved_micros');
+
+        return $today - $inFlight + $amount <= $cap ? AiBudgetExceeded::BUSY : AiBudgetExceeded::CONCENTRATION;
     }
 
     /** Called with the month row locked, so each threshold is raised once. */

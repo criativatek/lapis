@@ -8,6 +8,7 @@ use App\Models\AiUsageEvent;
 use App\Models\AuditEvent;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
+use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Budget\AiBudgetLedger;
@@ -532,6 +533,100 @@ class AiGlobalBudgetTest extends TestCase
             ->assertInertia(fn ($page) => $page->has('budget.by_user', 1));
         $this->actingAs($viewer)->get('/admin/ai')->assertOk();
         $this->assertSame(1, $trail());
+    }
+
+    /** A call whose configured model is cheap and whose fallback is 2.5 times dearer. */
+    private function uncertainCallWithDearerFallback(AiRequestFailed $failure): AiBudgetOperation
+    {
+        config([
+            'lapis.ai.driver' => 'gemini',
+            'lapis.ai.model' => 'engine-a',
+            'lapis.ai.key' => 'test-key',
+            'lapis.ai.gemini.fallback_models' => ['engine-b'],
+        ]);
+        $this->price('engine-a', 400.0);
+        $this->price('engine-b', 1000.0);
+        Http::fake(['*' => Http::response([], 500)]);
+
+        $ledger = app(AiBudgetLedger::class);
+        $operation = $ledger->reserve(app(AiTextProviders::class)->make(), new AiTextRequest('a', 'b', maxOutputTokens: 1000), new AiAsk(
+            useCase: AiUseCase::AdminConnectionTest,
+            instruction: 'a',
+            content: app(AiPayloadSanitizer::class)->sanitise('b'),
+            promptVersion: 'teste/1',
+        ), null, null);
+        $ledger->settle($operation, $failure->answeringModel(), $failure->inputTokens(), $failure->outputTokens());
+
+        return $operation->refresh();
+    }
+
+    #[Test]
+    public function a_correction_uses_the_dearest_model_when_nobody_knows_which_answered(): void
+    {
+        $operation = $this->uncertainCallWithDearerFallback(AiRequestFailed::timedOut(1));
+
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $operation->operation_id, '--input' => '10', '--output' => '100'])
+            ->assertSuccessful();
+
+        $this->assertSame(100 * 1000, $operation->refresh()->settled_micros);
+    }
+
+    #[Test]
+    public function an_answering_model_without_a_price_keeps_its_counts(): void
+    {
+        $operation = $this->uncertainCallWithDearerFallback(
+            AiRequestFailed::unusableAnswer('x')->withUsage(10, 500, 'engine-unknown'),
+        );
+
+        $this->assertSame([AiBudgetOperation::BASIS_MAXIMUM, 10, 500, 'engine-unknown'], [
+            $operation->basis, $operation->input_tokens, $operation->output_tokens, $operation->settled_model,
+        ]);
+
+        // Still unpriced: the maximum stands. Once priced, never below the counts.
+        $ledger = app(AiBudgetLedger::class);
+        $ledger->correctMaximum($operation, null, null);
+        $this->assertSame($operation->reserved_micros, $operation->refresh()->settled_micros);
+
+        $this->price('engine-unknown', 100.0);
+        $operation->update(['basis' => AiBudgetOperation::BASIS_MAXIMUM]);
+        $ledger->correctMaximum($operation, 1, 1);
+        $this->assertSame(500 * 1000, $operation->refresh()->settled_micros);
+    }
+
+    #[Test]
+    public function a_users_own_call_in_flight_is_not_reported_as_the_days_share(): void
+    {
+        config(['lapis.ai.budget.user_daily_share_percent' => 25]);
+        $user = User::factory()->create();
+        $second = null;
+
+        $this->engine->willReturnUsing(function () use ($user, &$second): string {
+            $this->budget(300); // one maximum is now the whole share
+            $second = $this->refusal($user)->scope();
+
+            return 'OK';
+        });
+        $this->request($user);
+
+        $this->assertSame(AiBudgetExceeded::BUSY, $second);
+    }
+
+    #[Test]
+    public function maxima_charged_out_of_doubt_are_listed_for_correction(): void
+    {
+        $this->failWith(AiRequestFailed::timedOut(1));
+        $operation = AiBudgetOperation::query()->sole();
+
+        $listed = app(AiBudgetReport::class)->currentMonth()['charged_at_maximum'];
+        $this->assertSame(
+            [$operation->operation_id, 'platform', 'fake-model'],
+            [$listed[0]['operation_id'], $listed[0]['capability'], $listed[0]['model']],
+        );
+        $this->artisan('lapis:ai-budget-reconcile')->expectsOutputToContain($operation->operation_id)->assertSuccessful();
+
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $operation->operation_id, '--not-charged' => true])
+            ->assertSuccessful();
+        $this->assertSame([], app(AiBudgetReport::class)->currentMonth()['charged_at_maximum']);
     }
 
     #[Test]

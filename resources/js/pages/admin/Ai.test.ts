@@ -62,6 +62,7 @@ function props(serverPrevails: boolean, monthly: number) {
             by_day: [],
             refusals: [],
             pending: [],
+            charged_at_maximum: [],
         },
         usage: {
             since: '2026-12-01',

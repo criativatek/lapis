@@ -5,6 +5,7 @@ namespace App\Services\Ai\Budget;
 use App\Models\AiBudgetMonth;
 use App\Models\AiBudgetOperation;
 use App\Models\AiUsageEvent;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -71,22 +72,35 @@ class AiBudgetReport
                 ->get()
                 ->map(fn (object $row): array => ['reason' => (string) $row->error_category, 'count' => (int) $row->total])
                 ->all(),
-            'pending' => AiBudgetOperation::query()
+            'pending' => $this->listed(AiBudgetOperation::query()
                 ->where('status', AiBudgetOperation::RESERVED)
                 ->where('created_at', '<=', $pendingBefore)
-                ->orderBy('created_at')
-                ->limit(100)
-                ->get()
-                ->map(fn (AiBudgetOperation $operation): array => [
-                    'operation_id' => $operation->operation_id,
-                    'month' => $operation->month,
-                    'provider' => $operation->provider,
-                    'model' => $operation->model,
-                    'reserved_cents' => $this->cents($operation->reserved_micros),
-                    'created_at' => $operation->created_at->toIso8601String(),
-                ])
-                ->all(),
+                ->orderBy('created_at')),
+            // Charged at the maximum for want of better: may be corrected.
+            'charged_at_maximum' => $this->listed(AiBudgetOperation::query()
+                ->where('status', AiBudgetOperation::SETTLED)
+                ->where('basis', AiBudgetOperation::BASIS_MAXIMUM)
+                ->orderByDesc('created_at')),
         ];
+    }
+
+    /**
+     * @param  Builder<AiBudgetOperation>  $query
+     * @return list<array<string, mixed>>
+     */
+    protected function listed(Builder $query): array
+    {
+        return array_values($query->limit(100)->get()
+            ->map(fn (AiBudgetOperation $operation): array => [
+                'operation_id' => $operation->operation_id,
+                'month' => $operation->month,
+                'capability' => $operation->capability,
+                'provider' => $operation->provider,
+                'model' => $operation->model,
+                'reserved_cents' => $this->cents($operation->reserved_micros),
+                'created_at' => $operation->created_at->toIso8601String(),
+            ])
+            ->all());
     }
 
     /**

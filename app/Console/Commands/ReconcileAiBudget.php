@@ -13,8 +13,7 @@ use Illuminate\Console\Command;
  *
  * Two things: closing a reservation that was never settled (nothing releases one
  * by itself), and correcting an operation that was charged at the maximum
- * because nothing better was known. Without an argument the pending ones are
- * listed.
+ * because nothing better was known. Without an argument both kinds are listed.
  */
 class ReconcileAiBudget extends Command
 {
@@ -33,11 +32,18 @@ class ReconcileAiBudget extends Command
 
         if ($id === null) {
             $this->table(
-                ['operation', 'month', 'provider', 'model', 'created_at'],
-                AiBudgetOperation::query()->where('status', AiBudgetOperation::RESERVED)->orderBy('created_at')->get()
+                ['operation', 'state', 'created_at', 'capability', 'model'],
+                AiBudgetOperation::query()
+                    ->where('status', AiBudgetOperation::RESERVED)
+                    ->orWhere('basis', AiBudgetOperation::BASIS_MAXIMUM)
+                    ->orderBy('created_at')
+                    ->get()
                     ->map(fn (AiBudgetOperation $operation): array => [
-                        $operation->operation_id, $operation->month, $operation->provider,
-                        $operation->model, $operation->created_at->toDateTimeString(),
+                        $operation->operation_id,
+                        $operation->status === AiBudgetOperation::RESERVED ? 'pending' : 'maximum',
+                        $operation->created_at->toDateTimeString(),
+                        $operation->capability,
+                        $operation->model,
                     ])->all(),
             );
 
