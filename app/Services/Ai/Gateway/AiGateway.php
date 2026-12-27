@@ -107,8 +107,9 @@ class AiGateway
             return 'plan';
         }
 
+        // As capacidades que nunca chegam a um motor (governação, plafond) não têm interruptor.
         return $this->providers->unavailableReason()
-            ?? (app(AiFeatureSwitches::class)->anyOn($capability) ? null : 'off');
+            ?? (! $capability->isMetered() || app(AiFeatureSwitches::class)->anyOn($capability) ? null : 'off');
     }
 
     /** Se esta funcionalidade em concreto pode ser oferecida, para esta turma. */
@@ -214,17 +215,17 @@ class AiGateway
             throw AiUnavailable::notEntitled($capability->value);
         }
 
-        // Excluído no código, antes de se olhar para qualquer configuração.
-        if (app(AiExclusions::class)->reasonFor($ask->useCase, $ask->class) !== null) {
-            $this->usage->blocked($ask, $organization, $user, 'excluded');
-
-            throw AiUnavailable::excluded();
-        }
-
         if (! $this->providers->isConfigured()) {
             $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
 
             throw AiUnavailable::notConfigured();
+        }
+
+        // Excluído no código, nenhum interruptor o levanta.
+        if (app(AiExclusions::class)->reasonFor($ask->useCase, $ask->class) !== null) {
+            $this->usage->blocked($ask, $organization, $user, 'excluded');
+
+            throw AiUnavailable::excluded();
         }
 
         if (! app(AiFeatureSwitches::class)->isOn($ask->useCase)) {

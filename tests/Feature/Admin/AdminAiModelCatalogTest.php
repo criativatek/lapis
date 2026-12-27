@@ -364,6 +364,8 @@ class AdminAiModelCatalogTest extends TestCase
         $this->storeCredential();
         $this->anthropic->append($this->claudeCatalogue(), $this->claudeCatalogue());
 
+        config(['lapis.ai.prices.claude-haiku-4-5' => ['input' => 1.0, 'output' => 5.0]]);
+
         foreach (['claude-opus-5-5', 'claude-haiku-4-5'] as $model) {
             $this->save(['ai_model' => $model])->assertSessionHasNoErrors();
             $this->assertSame($model, PlatformSetting::current()->ai_model);
@@ -378,12 +380,10 @@ class AdminAiModelCatalogTest extends TestCase
             $this->claude('claude-sonnet-6', 'Claude Sonnet 6', '2026-12-01T00:00:00Z'),
         ]));
 
+        config(['lapis.ai.prices.claude-sonnet-6' => ['input' => 2.0, 'output' => 10.0]]);
+
         $this->actingAs($this->admin())->getJson('/admin/ai/models?provider=anthropic')->assertOk();
 
-        // Listado pelo fornecedor, mas sem preço conhecido: não se grava; com preço, grava-se.
-        $this->save(['ai_model' => 'claude-sonnet-6'])->assertSessionHasErrors('ai_model');
-
-        config(['lapis.ai.prices.claude-sonnet-6' => ['input' => 2.0, 'output' => 10.0]]);
         $this->save(['ai_model' => 'claude-sonnet-6'])->assertSessionHasNoErrors();
     }
 
@@ -477,6 +477,17 @@ class AdminAiModelCatalogTest extends TestCase
 
         $this->save(['ai_enabled' => false, 'ai_model' => 'claude-sonnet-5-5'])->assertSessionHasNoErrors();
         $this->assertSame('claude-sonnet-5-5', PlatformSetting::current()->ai_model);
+    }
+
+    #[Test]
+    public function a_listed_model_without_a_known_price_is_not_saved(): void
+    {
+        $this->storeCredential();
+        $this->anthropic->append($this->claudeCatalogue());
+
+        $this->save(['ai_model' => 'claude-haiku-4-5'])->assertSessionHasErrors('ai_model');
+
+        $this->assertNull(PlatformSetting::current()->ai_model);
     }
 
     #[Test]
