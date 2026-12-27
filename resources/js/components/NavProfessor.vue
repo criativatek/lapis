@@ -93,6 +93,8 @@ function experimental(): boolean {
 function sameParameters(first: string, second: string): boolean {
     const normalise = (search: string) =>
         [...new URLSearchParams(search).entries()]
+            // EXPERIMENTAL: os seletores escritos no endereço não mudam a vista.
+            .filter(([key]) => key !== 'sidebar' && key !== 'visual')
             .map(([key, value]) => `${key}=${value}`)
             .sort()
             .join('&');

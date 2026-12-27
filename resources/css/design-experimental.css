@@ -41,7 +41,6 @@
     --bar-active-ink: #173052;
     --bar-active-line: #ffffff;
     --bar-mark: #a85f06;
-    --bar-priority: #ffd48a;
 }
 :root[data-exp-bar='b'].dark {
     --sidebar-background: #233750;
@@ -71,7 +70,6 @@
     --bar-active-ink: #14489f;
     --bar-active-line: transparent;
     --bar-mark: #1e4fa8;
-    --bar-priority: #1e5ad0;
 }
 :root[data-exp-bar='c'].dark {
     --sidebar-background: #192535;
@@ -87,7 +85,6 @@
     --bar-active-ink: #e3f0ff;
     --bar-active-line: transparent;
     --bar-mark: #8fbcf5;
-    --bar-priority: #8fbcf5;
 }
 
 /* D · clara, integrada na superfície da aplicação */
@@ -105,7 +102,6 @@
     --bar-active-ink: #17325f;
     --bar-active-line: transparent;
     --bar-mark: #a86400;
-    --bar-priority: #1e5ad0;
 }
 :root[data-exp-bar='d'].dark {
     --sidebar-foreground: #c6cdd8;
@@ -120,7 +116,6 @@
     --bar-active-ink: #f2f5fa;
     --bar-active-line: transparent;
     --bar-mark: #f4bb57;
-    --bar-priority: #92bbf2;
 }
 
 /* E · separadores de dossiê: o item atual é uma aba com a cor da área de trabalho */
@@ -138,7 +133,6 @@
     --bar-active-ink: #112a5e;
     --bar-active-line: var(--background);
     --bar-mark: #985604;
-    --bar-priority: #1a4fb8;
 }
 :root[data-exp-bar='e'].dark {
     --sidebar-background: #06080c;
@@ -154,7 +148,6 @@
     --bar-active-ink: #e6f0ff;
     --bar-active-line: #58606e;
     --bar-mark: #f4bb57;
-    --bar-priority: #92bbf2;
 }
 
 /* F · «D com assinatura» (parecer independente §6): papel, ardósia no escuro, filete âmbar. */
@@ -173,7 +166,6 @@
     --bar-active-icon: #2153bd;
     --bar-active-line: transparent;
     --bar-mark: #a86400;
-    --bar-priority: #2153bd;
 }
 :root[data-exp-bar='f'].dark {
     --sidebar-background: #182131;
@@ -190,7 +182,6 @@
     --bar-active-icon: #8ab2f4;
     --bar-active-line: transparent;
     --bar-mark: #f4bb57;
-    --bar-priority: #8ab2f4;
 }
 
 /* ─── comum a B–F ─────────────────────────────────────────────────────────── */
@@ -311,11 +302,15 @@
     background-color: var(--sidebar-accent);
     color: var(--sidebar-accent-foreground);
 }
-/* «Aulas» (prioridade): peso e ícone, sem fundo nem filete — não pode parecer o item atual. */
+/*
+ * «Aulas» (prioridade): só um peso ligeiramente maior (500). Sem fundo, filete, 600 nem ícone
+ * azul — com eles lia-se como um segundo item atual (o item atual é o único que os tem).
+ */
 :root[data-exp-bar]:not([data-exp-bar='a'])
     [data-sidebar='menu-button'][data-priority='true'][data-active='false'] {
     background-color: transparent;
     color: var(--sidebar-foreground);
+    font-weight: 500;
 }
 :root[data-exp-bar]:not([data-exp-bar='a'])
     [data-sidebar='menu-button'][data-priority='true'][data-active='false']::before {
@@ -324,7 +319,7 @@
 :root[data-exp-bar]:not([data-exp-bar='a'])
     [data-sidebar='menu-button'][data-priority='true'][data-active='false']
     > svg {
-    color: var(--bar-priority);
+    color: inherit;
 }
 /* Item atual: superfície + contorno + filete de 3px + peso. Nunca só a cor. */
 :root[data-exp-bar]:not([data-exp-bar='a'])
