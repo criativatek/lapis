@@ -5,7 +5,9 @@ namespace App\Support\Help;
 use App\Enums\LapisPresence;
 use App\Services\Help\Ai\HelpAssistant;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -105,7 +107,7 @@ final class LapisCharacterContext
             ->map(fn (HelpArticle $article): array => ['id' => $article->id, 'title' => $article->title, 'summary' => $article->summary])
             ->all());
 
-        $since = (string) config('lapis.character.new_accounts_since');
+        $since = $this->newAccountsSince();
         $createdAt = $user?->created_at;
 
         return [
@@ -114,8 +116,26 @@ final class LapisCharacterContext
             'figure' => $figure,
             'presence' => $presence->value,
             'articles' => $articles,
-            'newAccount' => $since !== '' && $createdAt !== null && $createdAt->greaterThanOrEqualTo(CarbonImmutable::parse($since)),
+            'newAccount' => $since !== null && $createdAt !== null && $createdAt->greaterThanOrEqualTo($since),
             'base' => '/'.$directory,
         ];
+    }
+
+    /** Um valor mal escrito no `.env` não pode rebentar as páginas: é como não haver data. */
+    private function newAccountsSince(): ?CarbonImmutable
+    {
+        $since = trim((string) config('lapis.character.new_accounts_since'));
+
+        if ($since === '') {
+            return null;
+        }
+
+        try {
+            return CarbonImmutable::parse($since);
+        } catch (InvalidFormatException) {
+            Log::warning('LAPIS_CHARACTER_NEW_ACCOUNTS_SINCE não é uma data; nenhuma conta é tratada como nova.', ['value' => $since]);
+
+            return null;
+        }
     }
 }

@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Support\Help\LapisCharacterContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -232,6 +233,20 @@ class LapisCharacterTest extends TestCase
         $this->actingAs(User::factory()->create(['created_at' => now()->subYear()]))
             ->get(route('dashboard'))
             ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.newAccount', false));
+    }
+
+    #[Test]
+    public function a_badly_written_new_accounts_date_is_logged_and_nobody_is_new(): void
+    {
+        config(['lapis.character.enabled' => true, 'lapis.character.new_accounts_since' => '26 de dezembro']);
+        Log::spy();
+
+        $this->actingAs(User::factory()->create())
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('lapisCharacter.newAccount', false));
+
+        Log::shouldHaveReceived('warning')->once();
     }
 
     #[Test]
