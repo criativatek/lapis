@@ -76,30 +76,29 @@ class PublicPages
         'importar-e-exportar' => 'Importar e exportar',
     ];
 
-    /*
-     * `all()` também é lido sem aplicação arrancada (os data providers dos
-     * testes só querem os caminhos): aí não há configuração nem base de dados.
-     */
-    private static function proPrice(): string
-    {
-        return app()->bound('config') ? CommercialOffer::money(CommercialOffer::regularCents()) : '';
-    }
-
-    private static function aiAllowed(): bool
-    {
-        return app()->bound('config') && app(AiExternalCommunication::class)->allowed();
-    }
-
     /**
      * @return list<PublicPage>
      */
     public static function all(): array
     {
+        return array_map(self::resolve(...), self::declared());
+    }
+
+    /**
+     * As páginas como estão declaradas, com marcadores no lugar do que depende
+     * da configuração ou da base de dados. O cabeçalho de TODAS as páginas passa
+     * por aqui: resolver só a que corresponde evita uma consulta em cada pedido
+     * da aplicação.
+     *
+     * @return list<PublicPage>
+     */
+    private static function declared(): array
+    {
         return [
             self::page('/', 'Welcome', LandingSeo::TITLE, LandingSeo::DESCRIPTION, 'weekly', '1.0'),
 
             self::page('/funcionalidades', 'marketing/Features', 'Funcionalidades para professores | Lapispro',
-                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão'.(self::aiAllowed() ? ', colaboração e IA' : ' e colaboração').': o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
+                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão:areas: o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
 
             self::feature('avaliacao', 'Avaliação de alunos com critérios próprios | Lapispro',
                 'Domínios, ponderações, instrumentos e escala da sua escola. O Lapispro calcula a média ponderada e propõe a classificação; o professor decide sempre.'),
@@ -119,7 +118,7 @@ class PublicPages
                 'Traga as correções de testes do Intuitivo, preencha a grelha de avaliação do INOVAR, importe listas de turma e exporte todos os seus dados.'),
 
             self::page('/planos', 'marketing/Plans', 'Planos e preços para professores | Lapispro',
-                'Base gratuito, sem cartão. Pro por '.self::proPrice().' por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
+                'Base gratuito, sem cartão. Pro por :pro_price por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
             self::page('/recursos', 'marketing/Resources', 'Recursos e guias para professores | Lapispro',
                 'Guias práticos para professores: calcular classificações com ponderações, tratar avaliações em falta e montar uma grelha de avaliação por domínios.', 'monthly', '0.7'),
             self::guide('calcular-classificacao-com-ponderacoes', 'Como calcular a classificação com critérios e ponderações',
@@ -156,9 +155,9 @@ class PublicPages
     {
         $path = '/'.ltrim($requestPath, '/');
 
-        foreach (self::all() as $page) {
+        foreach (self::declared() as $page) {
             if ($page['component'] === $component && $page['path'] === $path) {
-                return $page;
+                return self::resolve($page);
             }
         }
 
@@ -167,13 +166,39 @@ class PublicPages
 
     public static function isPublicComponent(string $component): bool
     {
-        foreach (self::all() as $page) {
+        foreach (self::declared() as $page) {
             if ($page['component'] === $component) {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /**
+     * Sem aplicação arrancada (os data providers dos testes só querem os
+     * caminhos) não há configuração nem base de dados: os marcadores ficam.
+     *
+     * @param  PublicPage  $page
+     * @return PublicPage
+     */
+    private static function resolve(array $page): array
+    {
+        if (! app()->bound('config')) {
+            return $page;
+        }
+
+        if (str_contains($page['description'], ':pro_price')) {
+            $page['description'] = str_replace(':pro_price', CommercialOffer::money(CommercialOffer::regularCents()), $page['description']);
+        }
+
+        // A IA só é nomeada como área enquanto o servidor a der como disponível.
+        if (str_contains($page['description'], ':areas')) {
+            $areas = app(AiExternalCommunication::class)->allowed() ? ', colaboração e IA' : ' e colaboração';
+            $page['description'] = str_replace(':areas', $areas, $page['description']);
+        }
+
+        return $page;
     }
 
     /**
