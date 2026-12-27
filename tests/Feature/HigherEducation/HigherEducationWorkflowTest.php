@@ -13,10 +13,12 @@ use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\HigherEducation\Concerns\AcceptsHigherEducationConditions;
 use Tests\TestCase;
 
 class HigherEducationWorkflowTest extends TestCase
 {
+    use AcceptsHigherEducationConditions;
     use BuildsAccompanimentFixtures;
     use RefreshDatabase;
 
@@ -95,6 +97,7 @@ class HigherEducationWorkflowTest extends TestCase
         $this->inTenant($organization, fn () => $higherClass->update(['academic_year_id' => $higherYear->id]));
         $outsider = User::factory()->create(['name' => 'Docente Teste Exterior']);
         $organization->members()->attach($outsider, ['joined_at' => now()]);
+        $this->acceptHigherEducationConditions($organization);
         $this->actAs($outsider, $organization)->get("/superior/unidades/{$higherClass->ulid}")->assertForbidden();
         // E também não escreve: nem estudantes, nem regime, nem classificações.
         $this->actAs($outsider, $organization)->post("/superior/unidades/{$higherClass->ulid}/estudantes", ['name' => 'Estudante Intruso'])->assertForbidden();
@@ -125,6 +128,7 @@ class HigherEducationWorkflowTest extends TestCase
     {
         $operator->forceFill(['is_platform_admin' => true])->save();
         app(GrantCapabilitiesDirectly::class)->handle($organization, $operator, ['higher_education'], 90, 'Piloto fictício');
+        $this->acceptHigherEducationConditions($organization);
         $operator->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
     }

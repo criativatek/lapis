@@ -216,6 +216,13 @@ class HandleInertiaRequests extends Middleware
                         'in_force' => PrivacyVersion::describesLessonService(),
                     ],
                 ]),
+                // O ensino superior anuncia-se como o serviço letivo; a chave só existe com textos e data.
+                ...(PrivacyVersion::higherEducationDate() === null ? [] : [
+                    'privacy_notice_higher_education' => [
+                        'effective_from' => PrivacyVersion::higherEducationDate()->toDateString(),
+                        'in_force' => PrivacyVersion::describesHigherEducation(),
+                    ],
+                ]),
                 // Os avisos sobre a IA ainda por ler, com datas independentes entre si. Como acima, a chave só
                 // existe quando há alguma coisa a dizer.
                 ...($user === null || ($aiNotice = PrivacyVersion::pendingAiNotice($user->privacy_notice_dismissed_at)) === null
@@ -318,11 +325,11 @@ class HandleInertiaRequests extends Middleware
                         && app(Activation::class)->status($currentOrganization->get(), $user) === Activation::AVAILABLE,
                 ],
             ]),
-            // Quem se ativou sozinho: o aviso de dados fictícios e o do fim próximo. Depende da
-            // concessão e não da chave — desligá-la não retira as salvaguardas a quem já entrou.
-            ...(! $higherEducationAvailable || ($experiment = ExperimentNotice::for($currentOrganization->get())) === null
+            // A quem está no superior, seja qual for a via do acesso: fictícios ou experimental, o fim
+            // próximo e as condições por aceitar. Depende do acesso e não da chave da ativação autónoma.
+            ...(! $higherEducationAvailable
                 ? []
-                : ['higherExperiment' => $experiment]),
+                : ['higherExperiment' => ExperimentNotice::for($currentOrganization->get(), $user)]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):
             // a interface esconde o que o servidor recusaria. Só apresentação.
             // Só existe numa página de uma turma: as outras não ganham uma chave nova.

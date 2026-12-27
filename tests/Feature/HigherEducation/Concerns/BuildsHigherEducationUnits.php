@@ -3,6 +3,7 @@
 namespace Tests\Feature\HigherEducation\Concerns;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\HigherEducation\AcceptHigherEducationConditions;
 use App\Models\AcademicYear;
 use App\Models\EducationLevel;
 use App\Models\Enrollment;
@@ -12,6 +13,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use App\Support\HigherEducation\Conditions;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia;
@@ -179,5 +181,7 @@ trait BuildsHigherEducationUnits
         app(GrantCapabilitiesDirectly::class)->handle($this->heOrganization, $this->heTeacher, ['higher_education'], 90, 'Piloto fictício');
         $this->heTeacher->forceFill(['is_platform_admin' => false])->save();
         app(Entitlements::class)->flush();
+        // A docente já aceitou as condições em vigor; sem isso a área é só de consulta.
+        app(AcceptHigherEducationConditions::class)->handle($this->heOrganization, $this->heTeacher, Conditions::SYNTHETIC);
     }
 }

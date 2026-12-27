@@ -80,6 +80,7 @@ class LegalDocuments
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             PrivacyVersion::colleagueSearchAt()?->toDateString() ?? '',
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
+            PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
         );
     }
 
@@ -250,6 +251,48 @@ class LegalDocuments
         return PrivacyVersion::describesSelfAssessmentAccess();
     }
 
+    /** O texto do ensino superior: só em vigor, ou na pré-visualização anunciada (HigherEducationLegalTexts). */
+    private static function describesHigherEducation(): bool
+    {
+        return PrivacyVersion::describesHigherEducation() || self::previewReaches(PrivacyVersion::higherEducationDate());
+    }
+
+    /**
+     * Os parágrafos do ensino superior para um ponto de um documento, ou nenhum.
+     *
+     * @param  'privacySection'|'privacyRetention'|'processingCategories'|'processingSupport'|'termsSection'  $place
+     * @return list<string>
+     */
+    private static function higherEducationParagraphs(string $place): array
+    {
+        if (! self::describesHigherEducation()) {
+            return [];
+        }
+
+        $texts = app(HigherEducationLegalTexts::class);
+
+        return match ($place) {
+            'privacySection' => $texts->privacySection(),
+            'privacyRetention' => $texts->privacyRetention(),
+            'processingCategories' => $texts->processingCategories(),
+            'processingSupport' => $texts->processingSupport(),
+            'termsSection' => $texts->termsSection(),
+        };
+    }
+
+    /**
+     * Uma secção própria do ensino superior, só quando há texto para ela.
+     *
+     * @param  'privacySection'|'termsSection'  $place
+     * @return list<array{heading: string, body: list<string>}>
+     */
+    private static function higherEducationSections(string $place, string $heading): array
+    {
+        $body = self::higherEducationParagraphs($place);
+
+        return $body === [] ? [] : [['heading' => $heading, 'body' => $body]];
+    }
+
     /**
      * A secção «Colaboração entre contas» da Política (0.259.0). Os prazos dos convites leem-se de onde a rotina
      * os cumpre (`lapis.personal_collaboration`), como todos os outros prazos destes documentos.
@@ -305,12 +348,14 @@ class LegalDocuments
      * @param  \Closure(): array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}  $build
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
-    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true): array
+    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true, bool $higherEducation = true): array
     {
         // Havendo dois anúncios em curso, o que se anuncia e se pré-visualiza é o que entra primeiro.
         $dates = array_filter([
             $lessonService && PrivacyVersion::announcesLessonService() ? PrivacyVersion::lessonServiceDate()?->toDateString() : null,
             PrivacyVersion::announcesAiSecondProvider() ? PrivacyVersion::aiSecondProviderDate()?->toDateString() : null,
+            // A lista de subcontratantes não muda com o ensino superior: não o anuncia.
+            $higherEducation && PrivacyVersion::announcesHigherEducation() ? PrivacyVersion::higherEducationDate()?->toDateString() : null,
         ]);
         $announced = $dates === [] ? null : min($dates);
         $preview = $upcoming && $announced !== null;
@@ -470,6 +515,7 @@ class LegalDocuments
                         ] : []),
                     ],
                 ],
+                ...self::higherEducationSections('termsSection', 'Ensino superior em fase experimental'),
                 [
                     'heading' => 'Encerramento da conta',
                     'body' => [
@@ -709,6 +755,7 @@ class LegalDocuments
                         'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.',
                     ],
                 ],
+                ...self::higherEducationSections('privacySection', 'Estudantes do ensino superior'),
                 ...(self::describesPersonalCollaboration() ? [[
                     'heading' => 'Colaboração entre contas',
                     'body' => self::personalCollaborationParagraphs(),
@@ -723,6 +770,7 @@ class LegalDocuments
                         'Indicam-se abaixo os prazos que a aplicação cumpre efetivamente, de forma automática. Onde ainda não existe um prazo aplicado por uma rotina, esta página não afirma um.',
                         'Conta ativa: os dados da conta são conservados enquanto a conta existir.',
                         'Pedido de encerramento de conta: existe um período de recuperação de '.self::closureDays().' dias, durante o qual pode cancelar o pedido. Terminado esse período, uma rotina diária remove os dados que o identificam a si, e com eles os dados identificativos dos alunos da sua organização pessoal — é aqui, e só aqui, que há anonimização no sentido próprio: a relação com a pessoa deixa de existir e não pode ser reposta. Os dados de uma organização institucional de que seja apenas membro não são afetados: pertencem à instituição.',
+                        ...self::higherEducationParagraphs('privacyRetention'),
                         'Exportações dos seus dados: ficam disponíveis '.self::exportHours().' horas e são depois eliminadas automaticamente, por uma rotina que corre de hora a hora.',
                         'Ficheiros temporários de importações e exportações não confirmadas: eliminados automaticamente algumas horas depois do último toque, também de hora a hora.',
                         'Pedidos de suporte à espera de resposta sua: enviamos um lembrete ao fim de '.self::supportReminderDays().' dias e, se não houver resposta, o pedido é encerrado automaticamente ao fim de '.self::supportAutoResolveDays().' dias. Um pedido que esteja do nosso lado, à espera que lhe respondamos, não é encerrado por inatividade.',
@@ -858,6 +906,7 @@ class LegalDocuments
                 PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
                 PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
                 PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
+                PrivacyVersion::higherEducationAt()?->toDateString() ?? '',
             ),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
@@ -897,6 +946,7 @@ class LegalDocuments
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
                         'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
+                        ...self::higherEducationParagraphs('processingCategories'),
                         ...(self::describesSelfAssessmentAccess() ? [
                             'Quando o professor disponibiliza a autoavaliação ao aluno: o código de acesso de cada aluno (guardado cifrado, com o período a que respeita e a sua validade) e os dados técnicos da sessão temporária do aluno — endereço IP, identificador do navegador e endereço da última página visitada. O código — o valor cifrado e a respetiva impressão digital — é apagado um dia depois de expirar; fica apenas o registo de que o cartão existiu, com a sua validade. Fora do controlo do Lapispro, o histórico global do navegador do aluno pode guardar o endereço da página de entrada tal como foi aberto, incluindo o código quando o aluno entra por QR ou por ligação pessoal.',
                         ] : []),
@@ -948,6 +998,7 @@ class LegalDocuments
                     'heading' => 'Apoio ao responsável pelo tratamento',
                     'body' => [
                         'Se um aluno, ou quem o representa, exercer um direito perante o responsável pelo tratamento — acesso, retificação, apagamento, limitação, oposição ou portabilidade — prestamos a assistência razoável para lhe dar resposta. Boa parte pode ser feita diretamente na aplicação: consultar, corrigir e exportar.',
+                        ...self::higherEducationParagraphs('processingSupport'),
                         'Se recebermos um pedido desses dirigido a nós, encaminhamo-lo para o titular da conta e não respondemos em lugar do responsável pelo tratamento.',
                         'Prestamos também a assistência razoável no que respeite à segurança do tratamento, à notificação de violações de dados e a eventuais avaliações de impacto, na medida da informação de que dispomos.',
                     ],
@@ -1011,7 +1062,7 @@ class LegalDocuments
      */
     public static function subprocessors(bool $upcoming = false): array
     {
-        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false);
+        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false, higherEducation: false);
     }
 
     /**

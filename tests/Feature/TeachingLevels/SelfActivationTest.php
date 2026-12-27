@@ -101,7 +101,9 @@ class SelfActivationTest extends TestCase
         $this->assertSame($this->teacher->getKey(), $grant->granted_by);
         $event = AuditEvent::query()->withoutGlobalScopes()->where('event', 'higher_education.self_activated')->sole();
         $this->assertSame($this->teacher->getKey(), $event->causer_id);
-        $this->assertSame(config('higher_education_conditions.version'), $event->properties['conditions_version']);
+        $this->assertSame(config('higher_education_conditions.synthetic.version'), $event->properties['conditions_version']);
+        // A autoativação deixa a aceitação registada como as outras: não se pede duas vezes.
+        $this->assertDatabaseHas('higher_education_condition_acceptances', ['organization_id' => $this->organization->getKey(), 'user_id' => $this->teacher->getKey(), 'mode' => 'synthetic', 'version' => config('higher_education_conditions.synthetic.version')]);
 
         // Um segundo clique não cria outra concessão.
         $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
@@ -272,8 +274,9 @@ class SelfActivationTest extends TestCase
             ->where('higherExperiment.syntheticDataOnly', true)
             ->where('higherExperiment.endsOn', now()->addDays(10)->setTimezone('Europe/Lisbon')->format('d/m/Y')));
 
-        config(['lapis.higher_education.real_data_allowed' => true]);
-        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.syntheticDataOnly', false));
+        // A chave dos dados reais não chega à ativação autónoma, que continua com dados fictícios.
+        config(['lapis.higher_education.real_data_enabled' => true]);
+        $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.syntheticDataOnly', true));
 
         config(['lapis.higher_education.self_service_enabled' => true, 'lapis.higher_education.experimental_until' => '2020-01-01']);
         $this->travel(20)->days();

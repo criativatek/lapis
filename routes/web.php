@@ -76,6 +76,7 @@ use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HigherEducationActivationController;
+use App\Http\Controllers\HigherEducationConditionsController;
 use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\HigherEducationExportController;
 use App\Http\Controllers\HigherEducationStudentImportController;
@@ -874,7 +875,15 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::any('acompanhamento/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests');
     Route::any('acompanhamento/alunos/{studentUlid}/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests.student');
 
+    // As condições do superior: fora do portão da aceitação, que protege o grupo seguinte.
     Route::middleware('module:higher_education')->prefix('superior')->name('higher-education.')->group(function () {
+        Route::get('condicoes', [HigherEducationConditionsController::class, 'show'])->name('conditions');
+        Route::post('condicoes', [HigherEducationConditionsController::class, 'store'])
+            ->middleware('throttle:10,1,he-conditions')->name('conditions.accept');
+    });
+
+    // `higher-education-conditions`: sem aceitar a versão em vigor, só se consulta e exporta.
+    Route::middleware(['module:higher_education', 'higher-education-conditions'])->prefix('superior')->name('higher-education.')->group(function () {
         Route::get('/', [HigherEducationController::class, 'index'])->name('index');
         Route::post('anos', [HigherEducationController::class, 'storeYear'])->name('years.store');
         Route::put('anos/{year}', [HigherEducationYearController::class, 'update'])->name('years.update');

@@ -773,6 +773,22 @@ assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 
 As ligações assinadas geradas antes da 0.285.0 continuam a valer até expirarem (7 dias), mas passam a abrir a mesma autorização curta do código (45 minutos, nunca para além da validade da ligação), a que se aplica tudo o que está dito acima.
 
+## Ensino superior: vigência própria e condições aceites (infraestrutura, desligada)
+
+**Textos legais.** `lapis.legal.higher_education_effective_from` (`LAPIS_LEGAL_HIGHER_EDUCATION_DATE`, vazia) tem o
+mesmo comportamento das outras datas: anúncio 7 dias antes (faixa e `?versao=proxima` na Política e no Acordo),
+e na data as versões dos Termos, da Política e do Acordo passam a ser essa. Os parágrafos vivem em
+`App\Support\Legal\HigherEducationLegalTexts`, **hoje vazio**: sem textos aprovados a data é ignorada. Ao
+inserir os textos aprovados (F1–F4, CT), inserir também as substituições de terminologia (TERM-1 a TERM-5)
+condicionadas a `LegalDocuments::describesHigherEducation()` e auditar aqui cada frase.
+
+**Condições no ecrã.** `config/higher_education_conditions.php` tem duas modalidades, `synthetic` e `real_data`
+(esta por aprovar). Cada aceitação fica em `higher_education_condition_acceptances` (só acrescenta) e no registo de
+atividade. Sem aceitar a versão em vigor, as rotas de escrita de `/superior` redirecionam para o ecrã; consulta e
+exportação continuam. «Dados reais» exige, ao mesmo tempo, `LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED=true`, os
+textos do superior em vigor e um acesso que não venha da ativação autónoma. O restauro de uma cópia de segurança
+não passa por este portão (é recuperação de trabalho próprio).
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:

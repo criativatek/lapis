@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { usePage } from '@inertiajs/vue3';
+import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
-/** A salvaguarda informativa da fase experimental: não deteta nem impede dados reais. */
+/** A salvaguarda da fase experimental: informa; quem impede a escrita sem aceitação é o servidor. */
 const page = usePage();
 const experiment = computed(() => page.props.higherExperiment ?? null);
 </script>
@@ -20,6 +20,23 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
         </p>
         <p v-if="experiment.syntheticDataOnly">
             <strong>Experimental</strong> · use apenas dados fictícios.
+        </p>
+        <p v-else-if="!experiment.ended && !experiment.endsOn">
+            <strong>Experimental</strong
+            >{{
+                experiment.experimentalUntil
+                    ? ` até ${experiment.experimentalUntil}.`
+                    : '.'
+            }}
+        </p>
+        <p v-if="experiment.conditionsPending" data-test="conditions-pending">
+            Para alterar dados é preciso aceitar as condições; consultar e
+            exportar continua disponível.
+            <Link
+                href="/superior/condicoes"
+                class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
+                >Ler e aceitar</Link
+            >
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">
             A fase experimental termina a {{ experiment.endsOn }}. Os dados

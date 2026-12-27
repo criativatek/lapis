@@ -4,51 +4,87 @@ namespace App\Support\HigherEducation;
 
 use App\Models\CapabilityGrant;
 use App\Models\Organization;
+use App\Models\User;
+use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
+use Carbon\CarbonInterface;
 
 /**
- * O que a área do superior tem de lembrar a quem se ativou sozinho: que só valem dados
- * fictícios (até `real_data_allowed`) e, nos últimos 30 dias, que o período está a acabar.
+ * O que a área do superior tem sempre de lembrar a quem lá está, seja qual for a via do acesso: que só
+ * valem dados fictícios (ou, com dados reais, que é experimental e até quando), que falta aceitar
+ * as condições, e, nos últimos 30 dias, que o período está a acabar.
  */
 final class ExperimentNotice
 {
     private const WARN_DAYS = 30;
 
-    /** @return array{syntheticDataOnly: bool, endsOn: string|null, ended: bool}|null */
-    public static function for(Organization $organization): ?array
+    /** @return array{syntheticDataOnly: bool, experimentalUntil: string|null, endsOn: string|null, ended: bool, conditionsPending: bool} */
+    public static function for(Organization $organization, ?User $user = null): array
     {
-        $latest = CapabilityGrant::query()
-            ->withoutGlobalScope('organization')
-            ->where('organization_id', $organization->getKey())
-            ->where('reason', Activation::GRANT_REASON)
-            ->whereNull('revoked_at')
-            ->orderByDesc('expires_at')
-            ->first();
+        $end = self::end($organization);
+        $past = $end !== null && $end->isPast();
+        $entitlements = app(Entitlements::class);
+        // «Terminou» só quando o acesso fechou mesmo: a administração pode tê-lo dado por outra via.
+        $ended = $past && ! $entitlements->allowsFor($organization, 'higher_education');
+        $realData = Conditions::mode($organization) === Conditions::REAL_DATA;
+        $format = fn (CarbonInterface $date): string => $date->copy()->setTimezone($organization->timezone)->format('d/m/Y');
+        // Uma data passada nunca se anuncia como futura.
+        $endsOn = $end !== null && ! $past && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS)) ? $format($end) : null;
 
-        if ($latest === null) {
+        return [
+            'syntheticDataOnly' => ! $ended && ! $realData,
+            'experimentalUntil' => $realData && $end !== null && ! $past && $endsOn === null ? $format($end) : null,
+            'endsOn' => $endsOn,
+            'ended' => $ended,
+            // Só se pede a quem pode mesmo escrever: uma conta só de consulta não tem o que aceitar.
+            'conditionsPending' => ! $ended && $user !== null
+                && $entitlements->accessStateFor($organization, 'higher_education') === AccessState::Allowed
+                && ! Conditions::accepted($organization, $user),
+        ];
+    }
+
+    /** O fim previsto, para o texto das condições: o do acesso ou, sem ele, o oficial. */
+    public static function untilDate(Organization $organization): ?string
+    {
+        $end = self::end($organization);
+        $end = $end !== null && ! $end->isPast() ? $end : ExperimentalPeriod::endsAt($organization->timezone);
+
+        return $end?->copy()->setTimezone($organization->timezone)->format('d/m/Y');
+    }
+
+    /** Quando acaba o acesso: a concessão que mais dura. `null` = sem fim marcado (plano ou exceção). */
+    private static function end(Organization $organization): ?CarbonInterface
+    {
+        if (app(Entitlements::class)->allowsFor($organization, 'higher_education')
+            && ! CapabilityGrant::query()
+                ->withoutGlobalScope('organization')
+                ->where('organization_id', $organization->getKey())
+                ->whereNull('revoked_at')
+                ->where('starts_at', '<=', now())
+                ->where('expires_at', '>', now())
+                ->whereHas('modules', fn ($query) => $query->where('key', 'higher_education'))
+                ->exists()
+            && ! Activation::selfActivated($organization)) {
             return null;
         }
 
-        // A data oficial pode já ter avançado sem o comando ter corrido.
-        $end = $latest->expires_at;
-        $official = SelfService::enabled() && ! Activation::wasRevoked($organization)
-            ? ExperimentalPeriod::endsAt($organization->timezone)
-            : null;
-        if ($official !== null && $official->greaterThan($end)) {
-            $end = $official;
+        $grant = CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->whereNull('revoked_at')
+            ->whereHas('modules', fn ($query) => $query->where('key', 'higher_education'))
+            ->orderByDesc('expires_at')
+            ->first();
+
+        if ($grant === null) {
+            return null;
         }
 
-        $past = $end->isPast();
-        // «Terminou» só quando o acesso fechou mesmo: a administração pode tê-lo dado por outra via.
-        $ended = $past && ! app(Entitlements::class)->allowsFor($organization, 'higher_education');
-        $synthetic = ! $ended && config('lapis.higher_education.real_data_allowed') !== true;
-        // Uma data passada nunca se anuncia como futura.
-        $endsOn = ! $past && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS))
-            ? $end->copy()->setTimezone($organization->timezone)->format('d/m/Y')
+        // Numa ativação autónoma a data oficial pode já ter avançado sem o comando ter corrido.
+        $official = $grant->reason === Activation::GRANT_REASON && SelfService::enabled() && ! Activation::wasRevoked($organization)
+            ? ExperimentalPeriod::endsAt($organization->timezone)
             : null;
 
-        return $synthetic || $ended || $endsOn !== null
-            ? ['syntheticDataOnly' => $synthetic, 'endsOn' => $endsOn, 'ended' => $ended]
-            : null;
+        return $official !== null && $official->greaterThan($grant->expires_at) ? $official : $grant->expires_at;
     }
 }

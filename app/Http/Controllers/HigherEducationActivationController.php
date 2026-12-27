@@ -6,6 +6,7 @@ use App\Actions\HigherEducation\ActivateExperimentalAccess;
 use App\Models\TeachingLevels;
 use App\Models\User;
 use App\Support\HigherEducation\Activation;
+use App\Support\HigherEducation\Conditions;
 use App\Support\HigherEducation\ExperimentalPeriod;
 use App\Support\HigherEducation\SelfService;
 use App\Support\Tenancy\CurrentOrganization;
@@ -32,7 +33,7 @@ class HigherEducationActivationController extends Controller
         }
 
         return Inertia::render('auth/ActivateHigherEducation', [
-            'conditions' => $this->conditions(ExperimentalPeriod::endsAt($organization->timezone)?->setTimezone($organization->timezone)->format('d/m/Y')),
+            'conditions' => Conditions::text(Conditions::SYNTHETIC, ExperimentalPeriod::endsAt($organization->timezone)?->setTimezone($organization->timezone)->format('d/m/Y')),
         ]);
     }
 
@@ -53,25 +54,6 @@ class HigherEducationActivationController extends Controller
         return redirect()->route($user->teaching_levels === TeachingLevels::Both && $user->last_teaching_context === null
             ? 'teaching-levels.start'
             : 'higher-education.index');
-    }
-
-    /**
-     * O texto das condições, com o fim previsto no lugar de `:until`.
-     *
-     * @return array{items: list<array{title: string, body: string}>, acceptance: string}
-     */
-    private function conditions(?string $until): array
-    {
-        /** @var list<array{title: string, body: string}> $items */
-        $items = config('higher_education_conditions.items');
-
-        return [
-            'items' => array_map(fn (array $item): array => [
-                'title' => $item['title'],
-                'body' => str_replace(':until', (string) $until, $item['body']),
-            ], $items),
-            'acceptance' => (string) config('higher_education_conditions.acceptance'),
-        ];
     }
 
     private function actor(Request $request): User

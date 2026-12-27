@@ -177,6 +177,12 @@ return [
         // (PrivacyVersion).
         'self_assessment_access_effective_from' => env('LAPIS_LEGAL_SELF_ASSESSMENT_ACCESS_DATE', '2026-12-17'),
 
+        // A VERSÃO QUE DESCREVE O ENSINO SUPERIOR (estudantes, categorias de dados, fase experimental). Vazia por
+        // defeito. Só produz efeitos quando há textos aprovados em `HigherEducationLegalTexts` (hoje não há): sem
+        // eles a data é ignorada. Anuncia-se 7 dias antes (faixa e `?versao=proxima`), por isso deve ser definida com
+        // pelo menos 7 dias de antecedência. É também condição da modalidade «dados reais» (lapis.higher_education).
+        'higher_education_effective_from' => env('LAPIS_LEGAL_HIGHER_EDUCATION_DATE'),
+
     ],
 
     /*
@@ -750,9 +756,10 @@ return [
         // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
         'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
 
-        // Passa a `true` quando os textos F1–F4 estiverem aprovados: desliga o aviso «use apenas
-        // dados fictícios» nas contas que se ativaram sozinhas.
-        'real_data_allowed' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ALLOWED', false),
+        // Modalidade «dados reais» das condições (App\Support\HigherEducation\Conditions). DESLIGADA por omissão:
+        // ligar é a autorização do responsável. Mesmo ligada, só se aplica com os textos legais do ensino superior
+        // em vigor e a acessos que NÃO venham da ativação autónoma (essa continua com dados fictícios).
+        'real_data_enabled' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ENABLED', false),
 
         // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
         // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou
