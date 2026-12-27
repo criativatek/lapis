@@ -272,6 +272,11 @@ export function useUnsavedChangesGuard(options: {
                 return;
             }
 
+            // Um envio à parte (pedido de suporte, atualização de fundo) não sai da página.
+            if (event.detail.visit?.async) {
+                return;
+            }
+
             // Uma escrita que esperou pela vez é ela própria a gravação em curso: não se espera
             // por si mesma, mas pergunta-se por ela como por qualquer outra.
             const flight = isAdopting() ? null : (options.inFlight?.() ?? null);

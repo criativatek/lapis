@@ -202,7 +202,7 @@ export function useUnsavedForm(
             }
 
             if (queued) {
-                toast.info('A gravação anterior ainda está à espera: aguarde um momento.');
+                toast.info('Ainda a guardar: aguarde um momento.');
 
                 // Nada foi enviado: quem compara com o enviado mantém o que tinha.
                 return false;

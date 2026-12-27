@@ -1,7 +1,7 @@
 import { http, router } from '@inertiajs/core';
 import type { HttpRequestConfig } from '@inertiajs/core';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { installWriteOrdering, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
+import { installWriteOrdering, onDroppedWrites, queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from './teacherWrites';
 
 /**
  * Com o `router` REAL do Inertia (só o cliente HTTP é falso): é ele que interrompe o pedido em
@@ -61,5 +61,44 @@ describe('a fila com o router real', () => {
 
         expect(paths()).toEqual(['/a', '/logout']);
         expect(finished).toHaveBeenCalledOnce();
+    });
+
+    it('o que a navegação deixa por enviar é dito, com o caminho a que ia', async () => {
+        const dropped = vi.fn();
+        onDroppedWrites(dropped);
+        void write('/a');
+        router.patch('/lessons/x/attendance/y', { status: 'absent' });
+        await tick();
+
+        router.visit('/outra');
+        await tick();
+
+        expect(dropped).toHaveBeenCalledExactlyOnceWith(['/lessons/x/attendance/y']);
+    });
+
+    it('recarregar um bocado da própria página não interrompe a gravação nem descarta a fila', async () => {
+        const dropped = vi.fn();
+        onDroppedWrites(dropped);
+        let finished = false;
+        void write('/a').then(() => (finished = true));
+        void write('/b');
+        await tick();
+
+        router.get('/p', { periodo: 2 }, { only: ['recordIndicators'], preserveState: true });
+        await tick();
+
+        expect(paths()).toEqual(['/a', '/p']);
+        expect(finished).toBe(false);
+        expect(dropped).not.toHaveBeenCalled();
+    });
+
+    it('um pedido de suporte assíncrono não espera pela fila nem é descartado', async () => {
+        void write('/a');
+        await tick();
+
+        router.post('/issues', {}, { async: true });
+        await tick();
+
+        expect(paths()).toEqual(['/a', '/issues']);
     });
 });

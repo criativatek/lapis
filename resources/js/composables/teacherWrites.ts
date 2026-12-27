@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { reactive } from 'vue';
 
 /**
  * A FILA DE ESCRITAS DA PÁGINA.
@@ -29,6 +29,25 @@ type Job = {
     /** De quem é a escrita: «Sair sem guardar» retira as do formulário descartado. */
     owner?: object;
 };
+
+/** As escritas por acabar de cada botão: só esse se desativa enquanto espera. */
+const pendingKeys = reactive(new Map<string, number>());
+let clearedListener: (() => void) | null = null;
+let droppedListener: ((paths: string[]) => void) | null = null;
+
+export function isPending(key: string): boolean {
+    return (pendingKeys.get(key) ?? 0) > 0;
+}
+
+/** A escrita pendurada acabou (ou foi abandonada). */
+export function onStallCleared(listener: () => void): void {
+    clearedListener = listener;
+}
+
+/** Escritas que ficaram por enviar sem o professor o ter pedido: os caminhos a que iam. */
+export function onDroppedWrites(listener: (paths: string[]) => void): void {
+    droppedListener = listener;
+}
 
 const waiting: Job[] = [];
 let active: Job | null = null;
@@ -60,9 +79,6 @@ export function onStalledWrite(listener: () => void): void {
 export function remindStalled(): void {
     stallListener?.();
 }
-
-/** Há escritas por acabar (reativo): os botões que gravam desativam-se enquanto esperam. */
-export const writing = ref(false);
 
 export function isDispatching(): boolean {
     return dispatching;
@@ -106,6 +122,10 @@ function stopWaitingClock(): void {
         stallTimer = null;
     }
 
+    if (stalled) {
+        clearedListener?.();
+    }
+
     stalled = false;
 }
 
@@ -117,7 +137,6 @@ function next(): void {
     const job = waiting.shift();
 
     if (job === undefined) {
-        writing.value = false;
         releaseWaiters();
 
         return;
@@ -130,9 +149,14 @@ function next(): void {
  * Deita fora uma escrita que ainda não partiu: corre-a com a visita travada (nada é enviado) e
  * diz a quem a pediu que acabou sem gravar, para nenhum botão nem promessa ficar preso.
  */
-function drop(job: Job): void {
+function drop(job: Job): string | null {
     let hooks: VisitHooks = {};
-    const stop = router.on('before', () => false) as unknown;
+    let path: string | null = null;
+    const stop = router.on('before', (event) => {
+        path = (event as unknown as { detail?: { visit?: { url?: URL } } }).detail?.visit?.url?.pathname ?? '';
+
+        return false;
+    }) as unknown;
     const previous = dispatching;
     dispatching = true;
 
@@ -152,9 +176,14 @@ function drop(job: Job): void {
 
     job.settle(false);
     (hooks.onFinish as ((visit: object) => unknown) | undefined)?.({ cancelled: true, interrupted: false, completed: false });
+
+    return path;
 }
 
-/** Retira da fila o que ainda não partiu: tudo, ou só o de um dono. */
+/**
+ * Retira da fila o que ainda não partiu: tudo, ou só o de um dono. Com dono, foi o professor que
+ * mandou descartar; sem dono, ninguém pediu — e diz-se o que ficou por guardar.
+ */
 export function dropWrites(owner?: object): void {
     const doomed = waiting.filter((job) => owner === undefined || job.owner === owner);
 
@@ -162,7 +191,11 @@ export function dropWrites(owner?: object): void {
         waiting.splice(waiting.indexOf(job), 1);
     }
 
-    doomed.forEach(drop);
+    const paths = doomed.map(drop);
+
+    if (owner === undefined && doomed.length > 0) {
+        droppedListener?.(paths.map((path) => path ?? ''));
+    }
 }
 
 function release(job: Job, interrupted = false): void {
@@ -183,7 +216,6 @@ function release(job: Job, interrupted = false): void {
 
 function run(job: Job): void {
     active = job;
-    writing.value = true;
 
     // Depois de um pedido que ficou pendurado, quem sair volta a esperar pelos seguintes.
     if (resolveDrained === null) {
@@ -250,8 +282,25 @@ function run(job: Job): void {
 }
 
 /** Põe uma escrita na fila; resolve `true` só quando o servidor a aceitou. */
-export function queueWrite(send: (track: Track) => void, { adopted = false, owner }: { adopted?: boolean; owner?: object } = {}): Promise<boolean> {
-    return new Promise((settle) => {
+export function queueWrite(
+    send: (track: Track) => void,
+    { adopted = false, owner, key }: { adopted?: boolean; owner?: object; key?: string } = {},
+): Promise<boolean> {
+    return new Promise((resolve) => {
+        if (key !== undefined) {
+            pendingKeys.set(key, (pendingKeys.get(key) ?? 0) + 1);
+        }
+
+        let settled = false;
+        const settle = (saved: boolean): void => {
+            if (!settled && key !== undefined) {
+                pendingKeys.set(key, (pendingKeys.get(key) ?? 1) - 1);
+            }
+
+            settled = true;
+            resolve(saved);
+        };
+
         if (drained === null) {
             drained = new Promise<void>((done) => (resolveDrained = done));
         }
@@ -269,7 +318,7 @@ export function resetTeacherWritesForTests(): void {
     dispatching = false;
     adopting = false;
     stallWaiters = [];
-    writing.value = false;
+    pendingKeys.clear();
     releaseWaiters();
 }
 
@@ -280,6 +329,8 @@ type OrderedRouter = {
 type OrderedOptions = {
     method?: string;
     async?: boolean;
+    only?: string[];
+    except?: string[];
     onStart?: (visit: unknown) => unknown;
     onFinish?: (...args: unknown[]) => unknown;
 };
@@ -305,6 +356,12 @@ export function installWriteOrdering(router: object): void {
 
     target.visit = ((href: unknown, options?: OrderedOptions) => {
         const writes = (options?.method ?? 'get') !== 'get' && options?.async !== true;
+        const partial = (options?.only?.length ?? 0) > 0 || (options?.except?.length ?? 0) > 0;
+
+        // Recarregar um bocado desta página não sai dela: passa à frente, sem cortar o que grava.
+        if (!writes && partial && isQueueBusy() && pathOf(href) === window.location.pathname) {
+            return visit(href, { ...options, async: true });
+        }
 
         if (dispatching || !writes || !isQueueBusy()) {
             return visit(href, options);
