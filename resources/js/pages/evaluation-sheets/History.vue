@@ -7,6 +7,7 @@ import AssessmentMomentCard from '@/components/evaluation-sheets/AssessmentMomen
 import FormalMomentsList from '@/components/evaluation-sheets/FormalMomentsList.vue';
 import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import type { AssessmentMomentChain, EvaluationSheetHistoryEntry, FormalMoment } from '@/types';
 
 /**
@@ -201,14 +202,14 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                              única porta: autoriza a turma e confirma que o
                              registo é dela. -->
                         <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />
-                        <a
-                            v-if="entry.has_file"
-                            :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"
-                            class="mt-1 inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                        >
-                            <Download class="size-3.5" />
-                            Grelha do Inovar
-                        </a>
+                        <Button as-child v-if="entry.has_file" variant="outline" size="sm" class="mt-1 text-xs">
+                            <a
+                                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"
+                            >
+                                <Download class="size-3.5" />
+                                Grelha do Inovar
+                            </a>
+                        </Button>
 
                         <!-- ESTE MOMENTO, EM FICHEIRO. Gerado a partir do que
                              ficou guardado e de mais nada: alterar a pauta atual
@@ -217,14 +218,15 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                              para arquivar e para ler. -->
                         <div class="mt-1 flex items-center gap-1">
                             <span class="text-xs text-muted-foreground">Exportar:</span>
-                            <a
-                                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
-                                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                                :aria-label="`Exportar ${entry.moment_label} em CSV`"
-                            >
-                                <Download class="size-3.5" />
-                                CSV (Excel em português)
-                            </a>
+                            <Button as-child variant="outline" size="sm" class="text-xs">
+                                <a
+                                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
+                                    :aria-label="`Exportar ${entry.moment_label} em CSV`"
+                                >
+                                    <Download class="size-3.5" />
+                                    CSV (Excel em português)
+                                </a>
+                            </Button>
                             <a
                                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv?formato=convencional`"
                                 class="text-xs text-muted-foreground underline-offset-2 hover:underline"
@@ -232,22 +234,24 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                             >
                                 CSV convencional (separador vírgula)
                             </a>
-                            <a
-                                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/xlsx`"
-                                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                                :aria-label="`Exportar ${entry.moment_label} em Excel`"
-                            >
-                                <Download class="size-3.5" />
-                                Excel
-                            </a>
-                            <Link
-                                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
-                                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                                :aria-label="`Grelha para imprimir de ${entry.moment_label}`"
-                            >
-                                <Printer class="size-3.5" />
-                                Grelha para imprimir
-                            </Link>
+                            <Button as-child variant="outline" size="sm" class="text-xs">
+                                <a
+                                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/xlsx`"
+                                    :aria-label="`Exportar ${entry.moment_label} em Excel`"
+                                >
+                                    <Download class="size-3.5" />
+                                    Excel
+                                </a>
+                            </Button>
+                            <Button as-child variant="outline" size="sm" class="text-xs">
+                                <Link
+                                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
+                                    :aria-label="`Grelha para imprimir de ${entry.moment_label}`"
+                                >
+                                    <Printer class="size-3.5" />
+                                    Grelha para imprimir
+                                </Link>
+                            </Button>
                         </div>
                     </div>
                 </div>

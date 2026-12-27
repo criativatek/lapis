@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import HelpAssistantPanel from '@/components/ai/HelpAssistantPanel.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import { search, show } from '@/routes/help';
 
 type Article = {
@@ -54,12 +55,12 @@ function doSearch(): void {
                     class="h-10 w-full rounded-md border border-input bg-transparent pl-9 pr-3 text-sm"
                 />
             </div>
-            <button
+            <Button
                 type="submit"
-                class="h-10 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                class="shrink-0"
             >
                 Pesquisar
-            </button>
+            </Button>
         </form>
 
         <p v-if="query" class="text-sm text-muted-foreground">

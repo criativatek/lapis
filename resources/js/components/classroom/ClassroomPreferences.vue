@@ -184,7 +184,7 @@ function addPhrase(): void {
 // junto à lista (um aviso fora do diálogo não se alcançava: o primeiro clique
 // só fechava o diálogo, e o teclado não chegava lá).
 const removedPhrase = ref<{ undo: () => void } | null>(null);
-const undoPhraseButton = ref<HTMLButtonElement | null>(null);
+const undoPhraseButton = ref<InstanceType<typeof Button> | null>(null);
 let removedPhraseTimer: ReturnType<typeof setTimeout> | null = null;
 
 function removePhrase(id: string): void {
@@ -197,7 +197,7 @@ function removePhrase(id: string): void {
     removedPhrase.value = { undo };
     removedPhraseTimer = setTimeout(() => (removedPhrase.value = null), 8000);
     // O botão «Apagar» desapareceu com a frase: o foco vai para «Anular».
-    void nextTick(() => undoPhraseButton.value?.focus());
+    void nextTick(() => undoPhraseButton.value?.$el.focus());
 }
 
 function undoPhrase(): void {
@@ -776,15 +776,15 @@ function undoPhrase(): void {
                 data-test="pref-phrase-removed"
             >
                 <span>Frase apagada.</span>
-                <button
+                <Button variant="outline" size="sm"
                     ref="undoPhraseButton"
                     type="button"
-                    class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                    class="min-h-11"
                     data-test="pref-phrase-undo"
                     @click="undoPhrase"
                 >
                     Anular
-                </button>
+                </Button>
             </p>
             <ul
                 class="max-h-80 divide-y overflow-y-auto rounded-md border"

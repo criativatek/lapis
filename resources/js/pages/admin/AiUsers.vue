@@ -2,6 +2,7 @@
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import TableShell from '@/components/TableShell.vue';
+import { Button } from '@/components/ui/button';
 
 /**
  * Admin → Inteligência Artificial → Consumo por utilizador (ADR-0019).
@@ -114,13 +115,14 @@ const numberCell = 'px-2 py-2 text-right tabular-nums';
                     </select>
                 </label>
                 <!-- Um descarregamento, não uma visita Inertia. -->
-                <a
-                    :href="exportHref"
-                    class="inline-flex h-9 items-center rounded-md border border-border px-4 text-sm hover:bg-muted/40 max-md:h-11"
-                    data-test="export"
-                >
-                    Exportar CSV
-                </a>
+                <Button as-child variant="outline" class="max-md:h-11">
+                    <a
+                        :href="exportHref"
+                        data-test="export"
+                    >
+                        Exportar CSV
+                    </a>
+                </Button>
             </div>
         </div>
 

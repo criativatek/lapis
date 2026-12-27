@@ -340,13 +340,12 @@ function destroy(): void {
                             <span class="mt-1 block text-xs text-muted-foreground">Mudar o email obriga a nova verificação.</span>
                         </label>
                     </div>
-                    <button
+                    <Button
                         type="submit"
-                        class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                         :disabled="userForm.processing || !userForm.isDirty"
                     >
                         Guardar alterações
-                    </button>
+                    </Button>
                 </form>
             </div>
 
@@ -354,19 +353,18 @@ function destroy(): void {
                 <h3 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Ações administrativas</h3>
 
                 <div class="flex flex-wrap gap-2">
-                    <button
+                    <Button variant="outline" size="sm"
                         v-if="!account.owner.verified"
                         type="button"
-                        class="rounded-md border border-emerald-600 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                         @click="post('/verify-email')"
                     >
                         Verificar email
-                    </button>
+                    </Button>
                     <Dialog v-model:open="resetPasswordDialogOpen">
                         <DialogTrigger as-child>
-                            <button type="button" class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40">
+                            <Button variant="outline" size="sm" type="button">
                                 Repor palavra-passe
-                            </button>
+                            </Button>
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader class="space-y-3">
@@ -388,9 +386,9 @@ function destroy(): void {
                     </Dialog>
                     <Dialog v-model:open="temporaryPasswordDialogOpen">
                         <DialogTrigger as-child>
-                            <button type="button" class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40">
+                            <Button variant="outline" size="sm" type="button">
                                 Gerar palavra-passe temporária
-                            </button>
+                            </Button>
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader class="space-y-3">
@@ -407,21 +405,20 @@ function destroy(): void {
                             </DialogFooter>
                         </DialogContent>
                     </Dialog>
-                    <button type="button" class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40" @click="post('/toggle-admin')">
+                    <Button variant="outline" size="sm" type="button" @click="post('/toggle-admin')">
                         {{ account.owner.is_platform_admin ? 'Revogar admin da plataforma' : 'Tornar admin da plataforma' }}
-                    </button>
+                    </Button>
                     <Dialog
                         v-if="!account.owner.is_platform_admin && account.owner.active && page.props.auth.is_support_technician"
                         v-model:open="supportAccessDialogOpen"
                     >
                         <DialogTrigger as-child>
-                            <button
+                            <Button variant="outline" size="sm"
                                 type="button"
-                                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                                 title="Acesso técnico autorizado com o contexto deste utilizador."
                             >
                                 Iniciar acesso técnico
-                            </button>
+                            </Button>
                         </DialogTrigger>
                         <DialogContent>
                             <DialogHeader class="space-y-3">
@@ -487,24 +484,22 @@ function destroy(): void {
                         </DialogContent>
                     </Dialog>
 
-                    <button
+                    <Button variant="destructive-soft" size="sm"
                         v-if="account.owner.active"
                         type="button"
-                        class="rounded-md border border-red-600 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950"
                         :disabled="account.deactivation_refusal !== null"
                         :title="account.deactivation_refusal ?? 'Impede o acesso desta pessoa, sem tocar na subscrição da organização.'"
                         @click="post('/deactivate')"
                     >
                         Desativar utilizador
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                         v-else
                         type="button"
-                        class="rounded-md border border-emerald-600 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                         @click="post('/activate')"
                     >
                         Reativar utilizador
-                    </button>
+                    </Button>
                 </div>
 
                 <p v-if="account.deactivation_refusal" class="text-xs text-muted-foreground">{{ account.deactivation_refusal }}</p>
@@ -551,13 +546,12 @@ function destroy(): void {
                     />
                     <span v-if="memberForm.errors.email" class="mt-1 block text-xs text-red-600">{{ memberForm.errors.email }}</span>
                 </label>
-                <button
+                <Button variant="outline"
                     type="submit"
-                    class="rounded-md border border-border px-3 py-2 text-sm hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="memberForm.processing || memberForm.email === ''"
                 >
                     Adicionar
-                </button>
+                </Button>
             </form>
             <p class="text-xs text-muted-foreground">
                 Tem de já ter conta no Lapispro. Continua também na sua própria organização pessoal, se tiver uma.
@@ -610,22 +604,20 @@ function destroy(): void {
                 </button>
             </div>
             <div class="flex gap-2">
-                <button
+                <Button variant="destructive-soft" size="sm"
                     v-if="account.status !== 'suspended'"
                     type="button"
-                    class="rounded-md border border-red-600 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950"
                     @click="post('/suspend')"
                 >
                     Suspender subscrição
-                </button>
-                <button
+                </Button>
+                <Button variant="outline" size="sm"
                     v-else
                     type="button"
-                    class="rounded-md border border-emerald-600 px-3 py-1.5 text-sm text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950"
                     @click="post('/reactivate')"
                 >
                     Reativar subscrição
-                </button>
+                </Button>
             </div>
             <p class="text-xs text-muted-foreground">
                 Desativar o utilizador (acima) retira o acesso apenas a esta pessoa. Suspender a subscrição retira o acesso ao produto a toda a
@@ -765,14 +757,13 @@ function destroy(): void {
                 </ul>
             </div>
 
-            <button
+            <Button variant="destructive-soft" size="sm"
                 type="button"
-                class="rounded-md border border-red-600 px-3 py-1.5 text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:text-red-400 dark:hover:bg-red-950"
                 :disabled="!canDelete"
                 @click="destroy"
             >
                 Apagar conta
-            </button>
+            </Button>
         </section>
     </div>
 </template>

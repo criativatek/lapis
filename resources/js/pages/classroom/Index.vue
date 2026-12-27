@@ -605,7 +605,7 @@ function editActivity(activity: MyActivity): void {
 // registos), junto à lista e ao alcance do teclado: só depois o pedido vai ao
 // servidor.
 const removedActivity = ref<{ undo: () => void } | null>(null);
-const undoActivityButton = ref<HTMLButtonElement | null>(null);
+const undoActivityButton = ref<InstanceType<typeof Button> | null>(null);
 let removedActivityTimer: ReturnType<typeof setTimeout> | null = null;
 
 function removeActivity(id: string): void {
@@ -624,7 +624,7 @@ function removeActivity(id: string): void {
         () => (removedActivity.value = null),
         8000,
     );
-    void nextTick(() => undoActivityButton.value?.focus());
+    void nextTick(() => undoActivityButton.value?.$el.focus());
 }
 
 function undoActivity(): void {
@@ -1186,15 +1186,15 @@ function previewAmbient(ambient: string): void {
                 data-test="classroom-activity-removed"
             >
                 <span>Atividade apagada.</span>
-                <button
+                <Button variant="outline" size="sm"
                     ref="undoActivityButton"
                     type="button"
-                    class="inline-flex min-h-11 items-center rounded-md border px-3 text-sm font-medium hover:bg-accent"
+                    class="min-h-11"
                     data-test="classroom-activity-undo"
                     @click="undoActivity"
                 >
                     Anular
-                </button>
+                </Button>
             </p>
             <div v-if="state.minhas.length" class="space-y-2">
                 <Button

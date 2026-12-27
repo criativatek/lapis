@@ -13,6 +13,7 @@
  */
 import { ArrowLeft } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 
 export type DayNavItem = {
     /** O `id` do elemento para onde o atalho leva. */
@@ -109,15 +110,15 @@ function jump(target: string): void {
         class="sticky top-0 z-20 -mx-4 border-b bg-background/95 px-4 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-background/85 sm:-mx-6 sm:px-6 print:hidden"
     >
         <div class="flex items-center gap-1.5">
-            <button
+            <Button variant="outline"
                 v-if="backLabel"
                 type="button"
-                class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-sm font-medium outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:min-h-8"
+                class="min-h-11 shrink-0"
                 data-testid="back-to-timetable"
                 @click="emit('back')"
             >
                 <ArrowLeft class="size-4" aria-hidden="true" />{{ backLabel }}
-            </button>
+            </Button>
             <ul
                 class="grid min-w-0 flex-1 auto-cols-fr grid-flow-col gap-1 sm:flex sm:flex-wrap sm:gap-1.5"
             >

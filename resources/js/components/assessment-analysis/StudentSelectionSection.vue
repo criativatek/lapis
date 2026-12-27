@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed, ref, useId, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { percent } from '@/lib/assessmentComparison';
 import { countOf } from '@/lib/classStrengths';
@@ -163,16 +164,15 @@ function chooseMoment(event: Event): void {
                 </ul>
 
                 <div v-if="mayCreate" class="flex justify-end">
-                    <Link
-                        v-if="chosen.length > 0"
-                        :href="href"
-                        class="inline-flex min-h-11 items-center justify-center rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground hover:opacity-90"
-                        data-test="selection-create"
-                        >Criar estratégia para estes alunos</Link
-                    >
-                    <button v-else type="button" disabled class="min-h-11 rounded-md bg-primary px-4 py-2 font-medium text-primary-foreground opacity-50" data-test="selection-create-disabled">
+                    <Button as-child v-if="chosen.length > 0" class="min-h-11">
+                        <Link
+                            :href="href"
+                            data-test="selection-create"
+                            >Criar estratégia para estes alunos</Link>
+                    </Button>
+                    <Button v-else type="button" disabled class="min-h-11" data-test="selection-create-disabled">
                         Criar estratégia para estes alunos
-                    </button>
+                    </Button>
                 </div>
             </template>
         </div>

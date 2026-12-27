@@ -5,6 +5,7 @@ import { computed, reactive } from 'vue';
 import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
 import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 
 /** Removido da versão atual (só os de origem), novo (nenhum elemento o usa ainda) ou inalterado (já em uso). */
 type DomainStatus = 'new' | 'removed' | 'changed' | 'unchanged';
@@ -156,15 +157,15 @@ function counted(count: number, one: string, many: string): string {
             </div>
 
             <div class="flex flex-wrap items-center gap-3">
-                <button
+                <Button variant="outline"
                     type="button"
-                    class="min-h-11 rounded-md border border-border px-4 py-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50 sm:min-h-0"
+                    class="min-h-11 sm:min-h-0"
                     :disabled="!anyMapped"
                     data-testid="show-impact"
                     @click="showImpact"
                 >
                     Ver impacto
-                </button>
+                </Button>
                 <span v-if="!anyMapped" class="text-xs text-muted-foreground">Escolha pelo menos um domínio de destino para ver o impacto.</span>
             </div>
 
@@ -199,16 +200,18 @@ function counted(count: number, one: string, many: string): string {
                     <p v-if="form.errors.reason" id="reassociation-reason-error" class="text-xs text-red-600">{{ form.errors.reason }}</p>
                     <p v-if="form.errors.mapping" class="text-xs text-red-600">{{ form.errors.mapping }}</p>
                     <div class="flex gap-2">
-                        <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-3 text-sm hover:bg-muted/40">
-                            Cancelar
-                        </Link>
-                        <button
+                        <Button as-child variant="outline" class="min-h-11">
+                            <Link :href="`/classes/${schoolClass.ulid}`">
+                                Cancelar
+                            </Link>
+                        </Button>
+                        <Button
                             type="submit"
-                            class="min-h-11 rounded-md bg-primary px-4 py-3 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                            class="min-h-11"
                             :disabled="form.processing"
                         >
                             Confirmar
-                        </button>
+                        </Button>
                     </div>
                 </form>
             </section>

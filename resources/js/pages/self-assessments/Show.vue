@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentCriteriaPanel from '@/components/SelfAssessmentCriteriaPanel.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { Button } from '@/components/ui/button';
 import { statusToneClasses } from '@/lib/statusTone';
 import type { SelfAssessmentConfiguration, SelfAssessmentReflectionQuestion } from '@/types/self-assessment';
 
@@ -154,13 +155,13 @@ function saveReflections(): void {
                         {{ period.label }}
                     </button>
                 </div>
-                <Link
-                    v-if="canSeeLinks && selectedPeriod()"
-                    :href="`/classes/${schoolClass.ulid}/self-assessments/${selectedPeriod()?.ulid}/links`"
-                    class="inline-flex min-h-11 items-center rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted/40"
-                >
-                    Cartões para os alunos
-                </Link>
+                <Button as-child v-if="canSeeLinks && selectedPeriod()" variant="outline" size="sm" class="min-h-11">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/self-assessments/${selectedPeriod()?.ulid}/links`"
+                    >
+                        Cartões para os alunos
+                    </Link>
+                </Button>
             </div>
         </div>
 
@@ -169,15 +170,15 @@ function saveReflections(): void {
         <SelfAssessmentCriteriaPanel :configuration="configuration" context="list">
             <template #renew>
                 <div v-if="configuration.can_renew" class="pt-1">
-                    <button
+                    <Button
                         v-if="!confirmingRenew"
                         type="button"
-                        class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                        class="min-h-11"
                         data-test="renew-start"
                         @click="confirmingRenew = true"
                     >
                         Iniciar nova autoavaliação com os critérios atuais
-                    </button>
+                    </Button>
 
                     <div v-else class="space-y-3 rounded-md border border-border bg-background p-3 text-foreground" data-test="renew-confirmation">
                         <p>
@@ -187,18 +188,18 @@ function saveReflections(): void {
                         </p>
                         <p v-if="renewError" role="alert" class="text-destructive" data-test="renew-error">{{ renewError }}</p>
                         <div class="flex flex-wrap gap-2">
-                            <button
+                            <Button
                                 type="button"
-                                class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                                class="min-h-11"
                                 :disabled="renewing"
                                 data-test="renew-confirm"
                                 @click="renew"
                             >
                                 Iniciar nova autoavaliação
-                            </button>
-                            <button type="button" class="min-h-11 rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" data-test="renew-cancel" @click="confirmingRenew = false">
+                            </Button>
+                            <Button variant="outline" type="button" class="min-h-11" data-test="renew-cancel" @click="confirmingRenew = false">
                                 Cancelar
-                            </button>
+                            </Button>
                         </div>
                     </div>
                 </div>
@@ -275,14 +276,14 @@ function saveReflections(): void {
 
                 <p v-if="reflectionErrors.prompts" role="alert" class="text-xs text-destructive">{{ reflectionErrors.prompts }}</p>
 
-                <button
+                <Button
                     v-if="editableReflections.length"
                     type="submit"
-                    class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    class="min-h-11"
                     :disabled="savingReflections"
                 >
                     Guardar perguntas
-                </button>
+                </Button>
             </form>
         </details>
     </div>

@@ -4,6 +4,7 @@ import { TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import { pct } from '@/lib/results';
 
 /**
@@ -235,12 +236,12 @@ function studentName(row: StudentRow): string {
                     </div>
                 </fieldset>
 
-                <button
+                <Button
                     type="submit"
-                    class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                    class="min-h-11"
                 >
                     Comparar
-                </button>
+                </Button>
             </form>
 
             <p v-if="comparison.truncated" class="text-sm text-sky-800 dark:text-sky-300">

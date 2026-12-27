@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import { Check, ClipboardCopy, ExternalLink, RotateCcw } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from '@/components/ui/dialog';
 import type { CaseDetail } from '@/lib/recordFollowup';
 import { copyText, declarationAuthor, formatDay, formatInstant, occurrencesLabel, statusLabel, studentLabel, weekday } from '@/lib/recordFollowup';
@@ -250,14 +251,14 @@ function onOpenChange(open: boolean): void {
                     @input="copyState = 'idle'"
                 />
                 <div class="flex flex-wrap items-center gap-2">
-                    <button
+                    <Button
                         type="button"
-                        class="inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90"
+                        class="min-h-11"
                         data-test="copy-message"
                         @click="copyMessage"
                     >
                         <ClipboardCopy class="size-4" aria-hidden="true" /> Copiar mensagem para o Inovar
-                    </button>
+                    </Button>
                     <button
                         v-if="isEdited"
                         type="button"
@@ -311,30 +312,30 @@ function onOpenChange(open: boolean): void {
                             ({{ detail.confirmation.changes.added.map(formatDay).join(', ') }})</template>.
                         A aplicação não altera nem verifica o registo feito no Inovar.
                     </p>
-                    <button
+                    <Button variant="outline"
                         v-if="detail.can_confirm"
                         type="button"
-                        class="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm hover:bg-muted/40 disabled:opacity-50"
+                        class="min-h-11"
                         :disabled="submitting"
                         @click="undoRegistration"
                     >
                         Desfazer marcação
-                    </button>
+                    </Button>
                 </div>
 
                 <template v-else>
                     <p v-if="blockedReason" class="text-sm text-muted-foreground">{{ blockedReason }}</p>
 
                     <template v-else>
-                        <button
+                        <Button variant="outline"
                             v-if="!confirming"
                             type="button"
-                            class="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm font-medium hover:bg-muted/40"
+                            class="min-h-11"
                             data-test="mark-registered"
                             @click="confirming = true"
                         >
                             Marcar como registado no Inovar
-                        </button>
+                        </Button>
 
                         <div v-else class="space-y-3 rounded-lg border border-border bg-muted/20 p-3 text-sm" role="group" aria-labelledby="confirm-title">
                             <p id="confirm-title" class="font-medium">Confirma que registou esta ocorrência no Inovar?</p>
@@ -344,15 +345,15 @@ function onOpenChange(open: boolean): void {
                                 Pode desfazer depois.
                             </p>
                             <div class="flex flex-wrap gap-2">
-                                <button
+                                <Button
                                     type="button"
-                                    class="inline-flex min-h-11 items-center rounded-md bg-primary px-4 font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                                    class="min-h-11"
                                     :disabled="submitting"
                                     data-test="confirm-registered"
                                     @click="confirmRegistration"
                                 >
                                     Sim, registei no Inovar
-                                </button>
+                                </Button>
                                 <button type="button" class="inline-flex min-h-11 items-center rounded-md px-3 hover:bg-muted/40" @click="confirming = false">
                                     Cancelar
                                 </button>

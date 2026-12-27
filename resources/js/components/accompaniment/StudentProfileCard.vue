@@ -4,6 +4,7 @@ import { TriangleAlert } from '@lucide/vue';
 import { computed } from 'vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
 import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
+import { Button } from '@/components/ui/button';
 import { goalTitle, observationSummary } from '@/lib/studentGoals';
 import type { StudentGoal } from '@/lib/studentGoals';
 import { dayMonthYear, plural } from '@/lib/studentProfile';
@@ -194,13 +195,14 @@ const schedule = computed(() => props.profile.schedule);
                     <p v-if="schedule.hidden_classes > 0" class="text-xs text-muted-foreground">
                         Sem o horário de {{ plural(schedule.hidden_classes, 'turma que já não é atual', 'turmas que já não são atuais') }} para o aluno.
                     </p>
-                    <Link
-                        :href="`/acompanhamento/alunos/${studentUlid}/horario`"
-                        class="inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
-                        data-testid="open-schedule"
-                    >
-                        Abrir o horário do aluno
-                    </Link>
+                    <Button as-child variant="outline" class="min-h-11">
+                        <Link
+                            :href="`/acompanhamento/alunos/${studentUlid}/horario`"
+                            data-testid="open-schedule"
+                        >
+                            Abrir o horário do aluno
+                        </Link>
+                    </Button>
                 </dd>
             </div>
 
