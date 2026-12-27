@@ -170,7 +170,16 @@ class BrandingTest extends TestCase
                     continue;
                 }
 
-                $contents = (string) file_get_contents($file->getPathname());
+                // «Lápis» é também o nome da PERSONAGEM de ajuda (0.335.0), que não é a
+                // marca do produto. Os ficheiros que são a personagem ficam de fora; nos
+                // restantes só se admite o nome entre aspas angulares, «Lápis».
+                $path = str_replace('\\', '/', $file->getPathname());
+
+                if (preg_match('#/(components/lapis|lib/lapis)/|/composables/useLapisHelp\.ts$#', $path)) {
+                    continue;
+                }
+
+                $contents = str_replace('«Lápis»', '', (string) file_get_contents($file->getPathname()));
 
                 // `LAPIS_GRID`, `LAPIS_ITEM_*` e os nomes de variáveis de
                 // ambiente não são marca — daí o `(?!_)`.
