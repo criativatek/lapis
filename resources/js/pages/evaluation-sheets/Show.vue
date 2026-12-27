@@ -2,7 +2,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import ExpDisclosure from '@/components/experimental/ExpDisclosure.vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
@@ -11,6 +10,7 @@ import EvaluationSheetReadinessPanel from '@/components/evaluation-sheets/Evalua
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotice.vue';
+import ExpDisclosure from '@/components/experimental/ExpDisclosure.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
