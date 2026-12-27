@@ -34,6 +34,7 @@ onMounted(() => {
     >
         <LapisCharacter v-if="atTop" :attitude="1" :height="48" context="header" :assets="lapis.assets" :base="lapis.base" />
         <CircleHelp v-else aria-hidden="true" class="size-4" />
-        Ajuda
+        <!-- Em telemóvel só o ícone: o texto apertava o seletor de ano e de turma. -->
+        <span class="max-sm:sr-only">Ajuda</span>
     </button>
 </template>

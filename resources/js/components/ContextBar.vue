@@ -174,7 +174,9 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
             title="Ano letivo"
             :class="[
                 chipNeutral,
-                'shrink-0 transition-colors hover:border-primary/40 hover:text-foreground',
+                // Com o «Lápis» (experimental) há mais um botão na barra: o texto pode encurtar.
+                page.props.lapisCharacter ? 'min-w-0' : 'shrink-0',
+                'transition-colors hover:border-primary/40 hover:text-foreground',
             ]"
             data-testid="academic-year-chip"
         >
@@ -183,7 +185,7 @@ function selectAcademicYear(ulid: string, isCurrent: boolean): void {
                 aria-hidden="true"
             />
             <span class="sr-only">Ano letivo:</span>
-            <span class="whitespace-nowrap">{{ academicYearChipText }}</span>
+            <span class="truncate">{{ academicYearChipText }}</span>
         </Link>
 
         <!-- A turma em vista: só nas rotas que ligaram uma. Trocar leva à
