@@ -36,6 +36,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { withoutYearWord } from '@/lib/gradeLevel';
 import { findPossibleStudents } from '@/lib/possibleStudents';
 import type { PossibleStudent } from '@/lib/possibleStudents';
 import { statusToneClasses } from '@/lib/statusTone';
@@ -112,6 +113,9 @@ type ProfileOption = {
     same_subject: boolean;
     /** A versão que a turma já usa. */
     is_current: boolean;
+    grade_levels_label?: string;
+    /** O perfil não declara o ano de escolaridade da turma. */
+    grade_level_mismatch?: boolean;
 };
 
 const props = defineProps<{
@@ -126,6 +130,7 @@ const props = defineProps<{
         status: string;
         status_label: string;
         profile_name: string | null;
+        profile_version_ulid?: string | null;
         /** A versão DA TURMA (não a corrente do perfil): nome, versão e escala. */
         profile?: {
             name: string;
@@ -331,6 +336,29 @@ const canChangeProfile = computed(
         props.availableProfiles.some((profile) => !profile.is_current),
 );
 
+// Um perfil de outro ano de escolaridade pode ser legítimo: avisa-se antes, e o
+// botão passa a dizer «na mesma» — carregar nele é a escolha explícita.
+const gradeLevelChosen = computed(() =>
+    props.availableProfiles.find(
+        (profile) =>
+            profile.version_id === profileForm.assessment_profile_version_id &&
+            profile.grade_level_mismatch === true &&
+            !profile.is_current,
+    ),
+);
+
+// As recusas do servidor, num só sítio: depois de uma, a página recarrega com o
+// perfil atual e o formulário pode já não ser o mesmo (ou não existir).
+const profileRefusal = computed(() => {
+    const errors = profileForm.errors as Record<string, string | undefined>;
+
+    return (
+        errors.expected_profile_version ??
+        errors.grade_level_confirmed ??
+        errors.assessment_profile_version_id
+    );
+});
+
 // Um perfil de outra disciplina tem outros domínios: os elementos da turma
 // ficam associados aos domínios da disciplina da turma e só voltam a contar
 // quando forem associados aos do novo perfil (nada é apagado).
@@ -343,6 +371,15 @@ const otherSubjectChosen = computed(() => {
 });
 
 function assignProfile(): void {
+    // O perfil que a ficha mostra neste momento: se entretanto a turma ficou com
+    // outro (outro separador, outra pessoa), o servidor recusa em vez de o substituir.
+    profileForm.transform((data) => ({
+        ...data,
+        expected_profile_version:
+            props.schoolClass.profile_version_ulid ?? null,
+        grade_level_confirmed: gradeLevelChosen.value !== undefined,
+    }));
+
     profileForm.put(`/classes/${props.schoolClass.ulid}/profile`, {
         preserveScroll: true,
         onSuccess: () => {
@@ -1039,6 +1076,15 @@ const shortcutGroups = computed(() =>
             · {{ othersWorkWhen }}
         </p>
 
+        <p
+            v-if="profileRefusal"
+            role="alert"
+            data-testid="profile-refusal"
+            class="text-sm font-medium text-destructive"
+        >
+            {{ profileRefusal }}
+        </p>
+
         <div v-if="schoolClass.profile_name" class="space-y-3">
             <p class="text-sm text-muted-foreground">
                 Avaliada por:
@@ -1143,7 +1189,7 @@ const shortcutGroups = computed(() =>
                                     profileForm.processing ||
                                     profileForm.assessment_profile_version_id === null
                                 "
-                                >Mudar</Button
+                                >{{ gradeLevelChosen ? 'Mudar na mesma' : 'Mudar' }}</Button
                             >
                             <Button
                                 type="button"
@@ -1154,6 +1200,16 @@ const shortcutGroups = computed(() =>
                             >
                         </div>
                     </div>
+                    <p
+                        v-if="gradeLevelChosen"
+                        role="alert"
+                        data-testid="grade-level-note"
+                        class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                    >
+                        <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />O perfil escolhido é do
+                        {{ gradeLevelChosen.grade_levels_label }} ano de escolaridade, e esta turma é do
+                        {{ withoutYearWord(schoolClass.grade_level ?? '') }} ano. Confirme que é este o perfil que pretende.
+                    </p>
                     <p
                         v-if="otherSubjectChosen"
                         data-testid="other-subject-note"
@@ -1171,9 +1227,6 @@ const shortcutGroups = computed(() =>
                         mostra o impacto da mudança e pede um motivo antes de
                         confirmar.
                     </p>
-                    <InputError
-                        :message="profileForm.errors.assessment_profile_version_id"
-                    />
                 </form>
             </div>
         </div>
@@ -1217,8 +1270,18 @@ const shortcutGroups = computed(() =>
                     type="submit"
                     size="sm"
                     :disabled="profileForm.processing"
-                    >Associar</Button
+                    >{{ gradeLevelChosen ? 'Associar na mesma' : 'Associar' }}</Button
                 >
+                <p
+                    v-if="gradeLevelChosen"
+                    role="alert"
+                    data-testid="grade-level-note"
+                    class="basis-full text-xs font-medium"
+                >
+                    <TriangleAlert class="mr-1 inline size-3.5 align-[-3px]" aria-hidden="true" />O perfil escolhido é do
+                    {{ gradeLevelChosen.grade_levels_label }} ano de escolaridade, e esta turma é do
+                    {{ withoutYearWord(schoolClass.grade_level ?? '') }} ano. Confirme que é este o perfil que pretende.
+                </p>
                 <p
                     v-if="otherSubjectChosen"
                     data-testid="other-subject-note"
@@ -1240,9 +1303,6 @@ const shortcutGroups = computed(() =>
                 </template>
                 <template v-else>Peça ao responsável da organização que o torne disponível.</template>
             </p>
-            <InputError
-                :message="profileForm.errors.assessment_profile_version_id"
-            />
         </div>
 
         <!-- Horário, grupos e alunos num só bloco: enquanto a turma não tem alunos, a

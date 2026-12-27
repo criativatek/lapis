@@ -75,7 +75,12 @@ class MigrateClassProfile
         ];
     }
 
-    public function migrate(SchoolClass $class, AssessmentProfileVersion $toVersion, string $reason, User $actor, ?User $onBehalfOf = null): ClassProfileMigration
+    /**
+     * `$expectedFromUlid` é a versão que a pré-visualização mostrou como origem:
+     * `false` quando o pedido não a traz (nada a comparar), nulo quando a turma
+     * não tinha perfil.
+     */
+    public function migrate(SchoolClass $class, AssessmentProfileVersion $toVersion, string $reason, User $actor, ?User $onBehalfOf = null, string|false|null $expectedFromUlid = false): ClassProfileMigration
     {
         $refusal = $toVersion->assignmentRefusal();
 
@@ -83,12 +88,23 @@ class MigrateClassProfile
             throw new ProfileMigrationException($refusal);
         }
 
-        return DB::transaction(function () use ($class, $toVersion, $reason, $actor, $onBehalfOf): ClassProfileMigration {
+        return DB::transaction(function () use ($class, $toVersion, $reason, $actor, $onBehalfOf, $expectedFromUlid): ClassProfileMigration {
             // Lock the class and re-read its version inside the transaction: two
             // concurrent migrations must not both record "from V1" and race the
             // final FK — the audit chain has to reflect the real sequence.
             $locked = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->firstOrFail();
             $fromVersion = $locked->profileVersion;
+
+            // Um arquivo feito depois de a policy ter passado vê-se aqui.
+            if ($locked->isArchived()) {
+                throw ProfileMigrationException::classArchived();
+            }
+
+            // O impacto confirmado foi calculado sobre outro perfil: não se
+            // substitui em silêncio o que entretanto foi associado.
+            if ($expectedFromUlid !== false && $fromVersion?->ulid !== $expectedFromUlid) {
+                throw ProfileMigrationException::staleOrigin();
+            }
 
             if ($fromVersion !== null && $fromVersion->id === $toVersion->id) {
                 throw ProfileMigrationException::sameVersion();
