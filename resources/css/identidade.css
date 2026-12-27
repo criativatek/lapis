@@ -81,15 +81,35 @@
     :is(.card-soft, .shadow-xs, .shadow-sm, .shadow-md, [data-slot='card']) {
     box-shadow: none;
 }
+/*
+ * Só as superfícies DECORATIVAS perdem a tinta: os cartões tintados de `lib/surfaces.ts`
+ * (`card(tone)`: `rounded-2xl border shadow-sm`) e o bloco violeta da Estatística. Avisos,
+ * erros e informação (`rounded-xl` vermelho, âmbar ou céu) ficam como o componente os pinta.
+ */
 :root[data-app]
     main
-    :is(.card-soft, .rounded-2xl.border, .rounded-xl.border)[class*='-50']:not(
-        [data-tint]
-    ) {
+    .rounded-2xl.border.shadow-sm:is(
+        [class*='bg-amber-50/'],
+        [class*='bg-violet-50/'],
+        [class*='bg-emerald-50/'],
+        [class*='bg-sky-50/'],
+        [class*='bg-rose-50/']
+    ):not([data-tint]),
+:root[data-app] main .rounded-xl.border[class*='bg-violet-50/'] {
     background-color: var(--card);
     border-color: var(--border);
 }
-:root[data-app] main .border-dashed:not(input, select, textarea, button) {
+/*
+ * Só o painel de estado vazio (centrado) passa a traço cheio. Noutro sítio o tracejado diz
+ * alguma coisa («Por avaliar», dia não letivo, secção excluída, atividade) e fica.
+ */
+:root[data-app]
+    main
+    :is(
+        .rounded-xl,
+        .rounded-2xl,
+        .rounded-\[14px\]
+    ).border.border-dashed.text-center:not(button, a, label) {
     border-style: solid;
 }
 /* Âmbar nunca é aviso (DESIGN.md): o que pede atenção sem ser erro é azul-céu. */
@@ -147,6 +167,24 @@
 }
 
 /* ─── Campos e foco a 3:1 ─── */
+/*
+ * O CONTORNO NUNCA ATROPELA UM ESTADO. `border-input` já traz o `--input` a 3:1. Para os campos
+ * que só dizem `border`, a cor entra na camada base: qualquer utilitário (`border-destructive`,
+ * `border-transparent`, `aria-invalid:*`) continua a ganhar.
+ */
+@layer base {
+    :root[data-app]
+        main
+        :is(
+            input:not([type='checkbox'], [type='radio'], [type='file']),
+            select,
+            textarea,
+            [data-slot='select-trigger']
+        ).border:not([readonly], :disabled) {
+        border-color: var(--input);
+    }
+}
+/* `border-border` é o contorno neutro de divisória: num campo editável sobe para 3:1. */
 :root[data-app]
     main
     :is(
@@ -154,8 +192,23 @@
         select,
         textarea,
         [data-slot='select-trigger']
-    ).border {
+    ).border.border-border:not(
+        [aria-invalid='true'],
+        [readonly],
+        :disabled,
+        .border-destructive
+    ) {
     border-color: var(--input);
+}
+/* Campo editável em branco; o que é só de leitura ou desativado fica como o componente diz. */
+:root[data-app]
+    main
+    :is(
+        input:not([type='checkbox'], [type='radio'], [type='file']),
+        select,
+        textarea,
+        [data-slot='select-trigger']
+    ).border:is(.bg-transparent, .bg-background):not([readonly], :disabled) {
     background-color: var(--card);
 }
 :root[data-app]
