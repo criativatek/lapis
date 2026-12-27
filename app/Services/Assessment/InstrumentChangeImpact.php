@@ -29,7 +29,8 @@ use Illuminate\Support\Collection;
  * (`fingerprint`) — o padrão de ReassociateClassDomains::preview, com a mesma
  * escrita que depois se aplica.
  *
- * Três leituras por aluno: o resultado neste elemento, o de cada período e o
+ * Três leituras por aluno: a classificação deste elemento (pontuação obtida
+ * sobre a cotação aplicável, InstrumentPointsSummary), o resultado de cada período e o
  * desempenho acumulado em cada período — o acumulado reúne elementos de
  * períodos anteriores, por isso todos os períodos do ano se leem.
  *
@@ -158,9 +159,22 @@ class InstrumentChangeImpact
         $scale = $version->scale()->with('levels')->first();
         $readings = [];
 
-        foreach ($this->calculator->forInstrumentCohort($class, $fresh, ClassCohort::enrollmentsFor($class)) as $enrollmentId => $outcome) {
-            $percent = self::percentText($outcome->normalizedValue);
-            $readings[self::READING_ELEMENT][(int) $enrollmentId] = ['value' => $outcome->normalizedValue, 'text' => $percent, 'percent' => $percent, 'domains' => self::domainReadings($outcome)];
+        $cohort = ClassCohort::enrollmentsFor($class);
+        $outcomes = $this->calculator->forInstrumentCohort($class, $fresh, $cohort);
+        // «Neste elemento» é a CLASSIFICAÇÃO DO ELEMENTO (DEC-RESP-20261227-S): a pontuação obtida
+        // sobre a cotação aplicável, pela fonte única; os domínios continuam a ser os do motor.
+        $points = (new InstrumentPointsSummary)->forInstrumentWithOutcomes(
+            $fresh,
+            $cohort,
+            StudentItemScore::query()->where('instrument_id', $fresh->getKey())->get(),
+            $outcomes,
+        );
+
+        foreach ($outcomes as $enrollmentId => $outcome) {
+            $figure = $points[(int) $enrollmentId] ?? null;
+            $value = ($figure['applies'] ?? true) === true ? ($figure['percent_exact'] ?? null) : null;
+            $percent = self::percentText($value);
+            $readings[self::READING_ELEMENT][(int) $enrollmentId] = ['value' => $value, 'text' => $percent, 'percent' => $percent, 'domains' => self::domainReadings($outcome)];
         }
 
         foreach ($this->periods($class) as $period) {

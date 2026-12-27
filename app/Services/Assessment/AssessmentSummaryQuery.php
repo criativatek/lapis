@@ -232,7 +232,7 @@ class AssessmentSummaryQuery
                 'state_detail' => $state['detail'],
                 'action_label' => self::studentActionLabel($state['key']),
                 'points' => $figure !== null
-                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'absent' => $figure['absent']]
+                    ? ['counted' => $figure['counted'], 'possible' => $figure['possible'], 'percent_exact' => $figure['percent_exact'], 'absent' => $figure['absent']]
                     : null,
             ] + ($refusal === null ? [] : [
                 'locked_note' => $refusal === ScoreRefusal::NoExitDate

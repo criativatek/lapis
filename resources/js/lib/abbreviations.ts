@@ -127,8 +127,8 @@ export function uniqueMentionShorts(bands: { code: string; label: string }[]): M
 
 /** Colunas-resumo com sigla fixa, pela sua chave. */
 export const SUMMARY_SHORT: Record<string, string> = {
-    raw: 'Bruta',
-    result: 'Res.',
+    raw: 'Obtida',
+    result: 'Class.',
     level: 'Nív.',
     weighted_average: 'Média',
     assigned_level: 'Nível',

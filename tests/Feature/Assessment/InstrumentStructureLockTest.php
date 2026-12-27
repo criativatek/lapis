@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\InstrumentCompleteness;
+use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\ProfileVersionComparison;
 use App\Services\Assessment\RecordScores;
@@ -416,7 +417,7 @@ class InstrumentStructureLockTest extends TestCase
         // O antes e o depois que se mostraram são os do motor, aluno a aluno.
         $elementAfter = $this->elementPercentages($instrument);
         $shown = collect($impact['rows'])->mapWithKeys(fn (array $row): array => [
-            $row['class_number'] => collect($row['cells'])->firstWhere('reading', 'Neste elemento'),
+            $row['class_number'] => collect($row['cells'])->first(fn (array $cell): bool => $cell['reading'] === 'Neste elemento' && $cell['domain'] === null),
         ]);
         $changed = 0;
 
@@ -433,7 +434,13 @@ class InstrumentStructureLockTest extends TestCase
             $this->assertSame($was, $shown->get($classNumber)['before'] ?? null);
             $this->assertSame($now, $shown->get($classNumber)['after'] ?? null);
         }
-        $this->assertGreaterThan(0, $changed);
+        // Passar um ponto de cotação de Q2 para Q1 mantém a cotação total: a classificação do elemento
+        // (pontos obtidos / cotação aplicável, ADR-0022) só muda a quem uma dessas questões ficou fora da
+        // cotação. O que muda sempre é o desempenho por domínio, neste elemento e nos períodos.
+        $this->assertLessThanOrEqual(count($elementBefore), $changed);
+        $domainCells = collect($impact['rows'])->flatMap(fn (array $row): array => $row['cells'])
+            ->filter(fn (array $cell): bool => $cell['reading'] === 'Neste elemento' && $cell['domain'] !== null);
+        $this->assertNotEmpty($domainCells);
 
         // T4: a auditoria guarda o antes, o depois e quantos alunos mudaram.
         $event = $this->asTenant(fn () => AuditEvent::query()->where('event', 'instrument.updated')->where('subject_id', $instrument->id)->latest('id')->firstOrFail());
@@ -603,10 +610,12 @@ class InstrumentStructureLockTest extends TestCase
             $fresh = Instrument::query()->with(['items.domainAllocations', 'schoolClass'])->findOrFail($instrument->id);
             $enrollments = ClassCohort::enrollmentsFor($fresh->schoolClass);
             $outcomes = app(ClassResultsCalculator::class)->forInstrumentCohort($fresh->schoolClass, $fresh, $enrollments);
+            // «Neste elemento» é a classificação do elemento (ADR-0022): pontos obtidos / cotação aplicável.
+            $points = app(InstrumentPointsSummary::class)->forInstrumentWithOutcomes($fresh, $enrollments, StudentItemScore::query()->where('instrument_id', $fresh->id)->get(), $outcomes);
             $byNumber = [];
 
             foreach ($enrollments as $enrollmentId => $enrollment) {
-                $value = ($outcomes[$enrollmentId] ?? null)?->normalizedValue;
+                $value = isset($outcomes[$enrollmentId]) && ($points[$enrollmentId]['applies'] ?? true) ? ($points[$enrollmentId]['percent_exact'] ?? null) : null;
                 $byNumber[(int) $enrollment->class_number] = $value === null
                     ? '—'
                     : str_replace('.', ',', ProfileVersionComparison::trimZeros(Bc::round($value, 1, 'half_up'))).'%';

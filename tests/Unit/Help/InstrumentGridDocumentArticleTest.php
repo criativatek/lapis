@@ -68,11 +68,13 @@ class InstrumentGridDocumentArticleTest extends TestCase
     }
 
     #[Test]
-    public function it_keeps_the_raw_score_apart_from_the_result_and_says_empty_is_not_zero(): void
+    public function it_says_what_the_classification_of_the_element_is_and_that_empty_is_not_zero(): void
     {
         $text = $this->text();
 
-        $this->assertStringContainsString('PONTUAÇÃO BRUTA E O RESULTADO SÃO COISAS DIFERENTES', $text);
+        // ADR-0022: a classificação é a do elemento, pontuação obtida sobre a cotação aplicável.
+        $this->assertStringContainsString('A CLASSIFICAÇÃO É A DO ELEMENTO', $text);
+        $this->assertStringContainsString('pontuação obtida sobre a cotação aplicável', $text);
         $this->assertStringContainsString('não é a classificação do período', $text);
         $this->assertStringContainsString('não foi avaliado — não é zero', $text);
     }

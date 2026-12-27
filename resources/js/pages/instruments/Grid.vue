@@ -197,7 +197,7 @@ const props = withDefaults(defineProps<{
         label: string;
         threshold: string | null;
         domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
-        students: Record<string, { status: string; status_label: string; full_absence?: FullAbsenceState; global: OfficialCell; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
+        students: Record<string, { status: string; status_label: string; full_absence?: FullAbsenceState; global: OfficialCell; weighted: OfficialCell; weighted_status?: string; weighted_status_label?: string; domains: Record<string, OfficialCell | null>; bonus?: GridBonus }>;
     };
 }>(), { can_edit: undefined, contentSuggestions: () => [] });
 
@@ -1475,11 +1475,11 @@ const subtotalMeans = computed(
 // excluídas não há percentagem, e o aluno fica de fora, como no motor.
 const totalMean = computed(() => meanOf(props.students.map((student) => totalPercentExact(student))));
 
-/** Média exata da turma (só alunos com valor oficial) por «global» e por cada domínio. */
+/** Média exata da turma (só alunos com valor oficial) da média ponderada dos domínios («global») e de cada domínio. */
 const officialMeans = computed(() => {
     const exactOf = (student: Student, key: string): number | null => {
         const official = officialFor(student);
-        const cell = key === 'global' ? official?.global : official?.domains[key];
+        const cell = key === 'global' ? official?.weighted : official?.domains[key];
 
         return cell?.exact != null ? Number(cell.exact) : null;
     };
@@ -1608,7 +1608,7 @@ function bonusItemsText(student: Student): string | null {
     return bonus.items.map((entry) => `${entry.item}: +${formatBonus(entry.awarded)}`).join(' · ');
 }
 
-/** Os pesos que a «Global ponderada» usou (os do perfil, para os domínios deste elemento). */
+/** Os pesos que a «Média ponderada dos domínios» usou (os do perfil, para os domínios deste elemento). */
 const weightsUsed = computed(() => globalWeights(props.official.domains));
 const weightsDescription = computed(() => describeGlobalWeights(weightsUsed.value));
 const globalInfoOpen = ref(false);
@@ -3910,8 +3910,8 @@ function revertCancellation(): void {
                             <div class="text-xs font-normal text-muted-foreground">{{ formatPoints(section.max) }} pts</div>
                         </th>
                         <th rowspan="2" class="border-l border-border px-3 py-2 text-right font-medium">
-                            <div>Pontuação bruta</div>
-                            <div class="text-xs font-normal text-muted-foreground">pontos obtidos / cotação</div>
+                            <div>Pontuação obtida</div>
+                            <div class="text-xs font-normal text-muted-foreground">pontos / cotação</div>
                         </th>
                         <th rowspan="2" class="min-w-40 px-3 py-2 text-left font-medium">
                             <div>{{ official.label }}</div>
@@ -3946,8 +3946,8 @@ function revertCancellation(): void {
                         </template>
                         <template v-if="sections.length === 0">
                         <th class="px-3 py-2 text-right font-medium">
-                            <div>Pontuação bruta</div>
-                            <div class="text-xs font-normal text-muted-foreground">pontos obtidos / cotação</div>
+                            <div>Pontuação obtida</div>
+                            <div class="text-xs font-normal text-muted-foreground">pontos / cotação</div>
                         </th>
                         <th class="min-w-40 px-3 py-2 text-left font-medium">
                             <div>{{ official.label }}</div>
@@ -4316,16 +4316,16 @@ function revertCancellation(): void {
                                     <span v-else class="text-xs text-muted-foreground">—</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-1 text-xs whitespace-nowrap text-muted-foreground" data-testid="official-global">
-                                    <span class="w-40 shrink-0">
-                                        Global ponderada
+                                    <span class="w-48 shrink-0">
+                                        Média ponderada dos domínios
                                         <button
                                             v-if="weightsUsed.length > 0"
                                             type="button"
                                             class="ml-0.5 inline-flex align-middle text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             :aria-expanded="globalInfoOpen"
                                             aria-controls="global-weights-info"
-                                            aria-label="O que é a Global ponderada e que pesos usa"
-                                            :title="`Indicador de síntese deste elemento. Pesos usados: ${weightsDescription}.`"
+                                            aria-label="O que é a média ponderada dos domínios e que pesos usa"
+                                            :title="`Indicador complementar: não é a classificação do elemento. Pesos usados: ${weightsDescription}.`"
                                             data-testid="global-info"
                                             @click="globalInfoOpen = !globalInfoOpen"
                                         >
@@ -4333,11 +4333,11 @@ function revertCancellation(): void {
                                         </button>
                                     </span>
                                     <template v-if="officialFor(student)">
-                                        <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
-                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ withFullAbsence(officialFor(student)!.full_absence, officialCellDisplay(officialFor(student)!.global)) }}{{ toneMark(officialTone(officialFor(student)!.global, 'global')) }}</span>
-                                            <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
+                                        <template v-if="officialFor(student)!.weighted.value !== null || officialFor(student)!.weighted.value_precise !== null">
+                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.weighted, 'global'))" :title="officialTone(officialFor(student)!.weighted, 'global') ? resultToneTitle[officialTone(officialFor(student)!.weighted, 'global')!] : undefined" data-testid="official-global-value">{{ withFullAbsence(officialFor(student)!.full_absence, officialCellDisplay(officialFor(student)!.weighted)) }}{{ toneMark(officialTone(officialFor(student)!.weighted, 'global')) }}</span>
+                                            <span v-if="officialTone(officialFor(student)!.weighted, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.weighted, 'global')!] }}</span>
                                         </template>
-                                        <span v-else>{{ officialFor(student)!.status_label }}</span>
+                                        <span v-else>{{ officialFor(student)!.weighted_status_label ?? officialFor(student)!.status_label }}</span>
                                     </template>
                                     <span v-else>—</span>
                                     <span
@@ -4371,10 +4371,11 @@ function revertCancellation(): void {
             class="text-xs text-muted-foreground"
             data-testid="global-weights-info"
         >
-            <strong class="font-medium text-foreground">Global ponderada:</strong> indicador de síntese deste elemento de avaliação,
-            calculado pelo motor com os pesos dos domínios do perfil da turma. Não é a classificação do período e não
-            substitui a leitura por domínio. Pesos usados: {{ weightsDescription }}. Os pesos aplicam-se proporcionalmente:
-            um domínio sem resultado fica de fora e os restantes reajustam-se.
+            <strong class="font-medium text-foreground">Média ponderada dos domínios:</strong> indicador complementar deste
+            elemento de avaliação, calculado pelo motor com os pesos dos domínios do perfil da turma. Não é a classificação
+            do elemento, que é a pontuação obtida sobre a cotação, nem a classificação do período, e não substitui a leitura
+            por domínio. Pesos usados: {{ weightsDescription }}. Os pesos aplicam-se proporcionalmente: um domínio sem
+            resultado fica de fora e os restantes reajustam-se.
         </p>
 
         <p

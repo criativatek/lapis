@@ -354,7 +354,7 @@ class InstrumentGrid
         if ($options->rawScore) {
             $columns[] = [
                 'kind' => 'raw',
-                'label' => __('Pontuação bruta'),
+                'label' => __('Pontuação obtida'),
                 'short' => (string) Abbreviations::summaryShort('raw'),
                 'quota' => $instrument->total_points === null ? null : $this->number($instrument->total_points),
                 'domain_key' => null,
@@ -362,7 +362,7 @@ class InstrumentGrid
         }
 
         if ($options->result) {
-            $columns[] = ['kind' => 'result', 'label' => __('Resultado'), 'short' => (string) Abbreviations::summaryShort('result'), 'quota' => null, 'domain_key' => null];
+            $columns[] = ['kind' => 'result', 'label' => __('Classificação'), 'short' => (string) Abbreviations::summaryShort('result'), 'quota' => null, 'domain_key' => null];
 
             if ($hasBands) {
                 $columns[] = ['kind' => 'level', 'label' => __('Nível'), 'short' => (string) Abbreviations::summaryShort('level'), 'quota' => null, 'domain_key' => null];
@@ -488,8 +488,9 @@ class InstrumentGrid
     }
 
     /**
-     * The engine's global figure — or, when there is none, the reason, as the
-     * screen shows it («Por classificar», «Ausente»…).
+     * The classification of the element (points obtained over the applicable
+     * cotação) — or, when there is none, the reason, as the screen shows it
+     * («Por classificar», «Ausente»…).
      *
      * @param  array<string, mixed>|null  $official
      * @return array<string, mixed>
@@ -789,11 +790,11 @@ class InstrumentGrid
         // Motor v1.2: a pontuação bruta continua a ser a soma do que foi lançado (fica registada),
         // e por isso pode ficar ao lado de um resultado limitado (12/10 e 100 %). Diz-se porquê.
         if ($anyBonusAdjusted && $options->rawScore) {
-            $notes[] = __('A pontuação bruta é a soma dos pontos lançados. O resultado aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.');
+            $notes[] = __('A pontuação obtida é a soma dos pontos lançados. A classificação aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.');
         }
 
         if ($options->result) {
-            $notes[] = __('O resultado é calculado pelo motor de avaliação a partir das pontuações registadas; não é a classificação do período.');
+            $notes[] = __('A classificação do elemento não é a classificação do período.');
         }
 
         if ($options->domains && count($touched) >= 2) {
