@@ -268,7 +268,7 @@ class HigherEducationConditionsTest extends TestCase
     public function test_the_acceptance_record_only_grows_and_blocks_a_destructive_rollback(): void
     {
         $this->accept();
-        $migration = require database_path('migrations/2027_03_14_000500_create_higher_education_condition_acceptances_table.php');
+        $migration = require database_path('migrations/2027_03_18_000100_create_higher_education_condition_acceptances_table.php');
 
         try {
             $migration->down();
