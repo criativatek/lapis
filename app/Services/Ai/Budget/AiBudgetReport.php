@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Services\Ai\Budget;
+
+use App\Models\AiBudgetMonth;
+use App\Models\AiBudgetOperation;
+use App\Models\AiUsageEvent;
+use Illuminate\Support\Collection;
+
+/**
+ * The global budget of the current month, for the platform administrator only.
+ *
+ * Counts, amounts, internal ids and closed vocabularies — no names, no
+ * organization data and nothing that was written or answered. Amounts are euro
+ * cents, rounded up.
+ */
+class AiBudgetReport
+{
+    public function __construct(
+        protected AiBudgetLedger $ledger,
+        protected AiBudgetSettings $settings,
+    ) {}
+
+    /** @return array<string, mixed> */
+    public function currentMonth(): array
+    {
+        $month = $this->ledger->currentMonth();
+        $row = AiBudgetMonth::query()->where('month', $month)->first();
+        $budget = $this->settings->monthlyMicros();
+
+        $consumed = $row === null ? 0 : $row->settled_micros;
+        $carried = $this->ledger->carriedOverMicros($month);
+        $reserved = ($row === null ? 0 : $row->reserved_micros) + $carried;
+
+        /** @var Collection<int, AiBudgetOperation> $operations */
+        $operations = AiBudgetOperation::query()->where('month', $month)->get([
+            'day', 'provider', 'capability', 'user_id', 'status', 'reserved_micros', 'settled_micros',
+        ]);
+
+        $pendingBefore = now()->subMinutes($this->settings->pendingAfterMinutes());
+
+        return [
+            'month' => $month,
+            'configured' => $budget !== null,
+            'budget_cents' => $budget === null ? null : $this->cents($budget),
+            'consumed_cents' => $this->cents($consumed),
+            'reserved_cents' => $this->cents($reserved),
+            'carried_over_cents' => $this->cents($carried),
+            'balance_cents' => $budget === null ? null : intdiv(max(0, $budget - $consumed - $reserved), AiBudgetSettings::MICROS_PER_CENT),
+            'by_capability' => $this->grouped($operations, 'capability'),
+            'by_provider' => $this->grouped($operations, 'provider'),
+            'by_user' => $this->grouped($operations, 'user_id'),
+            'by_day' => collect($this->grouped($operations, 'day'))->sortBy('key')->values()->all(),
+            'refusals' => AiUsageEvent::query()
+                ->where('status', AiUsageEvent::BLOCKED)
+                ->whereIn('error_category', AiBudgetExceeded::SCOPES)
+                ->where('created_at', '>=', $this->ledger->now()->startOfMonth()->setTimezone((string) config('app.timezone')))
+                ->selectRaw('error_category, COUNT(*) as total')
+                ->groupBy('error_category')
+                ->orderBy('error_category')
+                ->toBase()
+                ->get()
+                ->map(fn (object $row): array => ['reason' => (string) $row->error_category, 'count' => (int) $row->total])
+                ->all(),
+            'pending' => AiBudgetOperation::query()
+                ->where('status', AiBudgetOperation::RESERVED)
+                ->where('created_at', '<=', $pendingBefore)
+                ->orderBy('created_at')
+                ->limit(100)
+                ->get()
+                ->map(fn (AiBudgetOperation $operation): array => [
+                    'operation_id' => $operation->operation_id,
+                    'month' => $operation->month,
+                    'provider' => $operation->provider,
+                    'model' => $operation->model,
+                    'reserved_cents' => $this->cents($operation->reserved_micros),
+                    'created_at' => $operation->created_at->toIso8601String(),
+                ])
+                ->all(),
+        ];
+    }
+
+    /**
+     * @param  Collection<int, AiBudgetOperation>  $operations
+     * @return list<array{key: string, calls: int, cents: int}>
+     */
+    protected function grouped(Collection $operations, string $column): array
+    {
+        return $operations
+            ->groupBy(fn (AiBudgetOperation $operation): string => (string) ($operation->getAttribute($column) ?? ''))
+            ->map(fn (Collection $group, int|string $key): array => [
+                'key' => (string) $key,
+                'calls' => $group->count(),
+                'cents' => $this->cents((int) $group->sum(
+                    fn (AiBudgetOperation $operation): int => $operation->settled_micros ?? $operation->reserved_micros,
+                )),
+            ])
+            ->sortByDesc('cents')
+            ->values()
+            ->all();
+    }
+
+    protected function cents(int $micros): int
+    {
+        return (int) ceil($micros / AiBudgetSettings::MICROS_PER_CENT);
+    }
+}

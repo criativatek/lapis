@@ -11,6 +11,8 @@ use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\Budget\AiBudgetExceeded;
+use App\Services\Ai\Budget\AiBudgetReport;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
@@ -65,6 +67,7 @@ class AdminAiController extends Controller
         protected AuditLog $audit,
         protected AiUsageSummary $usage,
         protected AiModelUpdater $updater,
+        protected AiBudgetReport $budget,
     ) {}
 
     public function edit(): Response
@@ -81,6 +84,8 @@ class AdminAiController extends Controller
             // counters have been written since the first day and until now
             // nothing read them.
             'usage' => $this->usage->platform(now()->startOfMonth()),
+            // The global budget. This route is the only place its amount is shown.
+            'budget' => $this->budget->currentMonth(),
         ]);
     }
 
@@ -287,6 +292,8 @@ class AdminAiController extends Controller
 
         try {
             $answer = $gateway->ask($ask, $request->user());
+        } catch (AiBudgetExceeded $exception) {
+            return $this->testFailed($request, $exception->scope(), $this->explain($exception->scope()));
         } catch (AiUnavailable $exception) {
             return $this->testFailed($request, $exception->reason(), $exception->publicMessage());
         } catch (AiRequestFailed $exception) {
@@ -356,6 +363,8 @@ class AdminAiController extends Controller
 
         try {
             $answer = $gateway->ask($ask, $request->user());
+        } catch (AiBudgetExceeded $exception) {
+            return $this->probeFailed($request, $exception->scope(), $this->explain($exception->scope()));
         } catch (AiUnavailable $exception) {
             return $this->probeFailed($request, $exception->reason(), $exception->publicMessage());
         } catch (AiRequestFailed $exception) {
@@ -442,6 +451,10 @@ class AdminAiController extends Controller
     protected function explain(string $category): string
     {
         return match ($category) {
+            AiBudgetExceeded::UNCONFIGURED => __('O orçamento global da IA não está configurado no servidor. Sem ele nenhum pedido é enviado.'),
+            AiBudgetExceeded::PRICE_UNKNOWN => __('Não há preço conhecido para este modelo, pelo que o pedido não é enviado. Acrescente o preço na configuração do servidor.'),
+            AiBudgetExceeded::EXHAUSTED => __('O saldo do orçamento global deste mês não cobre o pedido.'),
+            AiBudgetExceeded::CONCENTRATION => __('Atingiu a parte diária do saldo disponível para um só utilizador.'),
             'unauthorized' => __('O fornecedor rejeitou a credencial. Verifique a chave e as permissões do projeto.'),
             'rate_limited' => __('O fornecedor está a limitar os pedidos. Tente novamente dentro de instantes.'),
             'timeout' => __('O fornecedor não respondeu dentro do tempo configurado.'),

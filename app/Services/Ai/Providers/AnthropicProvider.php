@@ -15,6 +15,7 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProvider;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiTextResponse;
+use App\Services\Ai\Budget\DeclaresBillableAttempts;
 use Closure;
 use GuzzleHttp\Client as HttpClient;
 use RuntimeException;
@@ -58,7 +59,7 @@ use Throwable;
  * key in a header, and their message quotes the response body — so only the
  * status and the kind of failure leave this class.
  */
-class AnthropicProvider implements AiTextProvider
+class AnthropicProvider implements AiTextProvider, DeclaresBillableAttempts
 {
     /**
      * Explicit so that the SDK does not take a destination from the process
@@ -90,6 +91,9 @@ class AnthropicProvider implements AiTextProvider
 
     protected const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
+    /** Where the server-side fallback may send a declined request. */
+    protected const REFUSAL_FALLBACK_TARGETS = ['claude-sonnet-5', 'claude-opus-5', 'claude-opus-4-8'];
+
     /** Refusal categories billed even when nothing was produced. */
     protected const BILLED_REFUSAL_CATEGORIES = ['bio', 'frontier_llm', 'reasoning_extraction'];
 
@@ -119,6 +123,20 @@ class AnthropicProvider implements AiTextProvider
     public function model(): string
     {
         return $this->model;
+    }
+
+    /** The declined attempt and every model it may fall back to can all be charged. */
+    public function billableAttempts(): array
+    {
+        $attempts = [[$this->model]];
+
+        if (in_array($this->model, self::REFUSAL_FALLBACK_MODELS, strict: true)) {
+            foreach (self::REFUSAL_FALLBACK_TARGETS as $target) {
+                $attempts[] = [$target];
+            }
+        }
+
+        return $attempts;
     }
 
     public function complete(AiTextRequest $request): AiTextResponse
