@@ -47,7 +47,7 @@ class FounderStanding
             ->filter()
             ->min() ?? Carbon::now();
 
-        return $joinedAt->lessThan(Carbon::parse((string) config('billing.founder.legacy_cutoff'), 'Europe/Lisbon'));
+        return $joinedAt->lessThanOrEqualTo(Carbon::parse((string) config('billing.founder.legacy_until'), 'Europe/Lisbon')->endOfDay());
     }
 
     public function for(Organization $organization, ?CarbonInterface $at = null): FounderStandingResult

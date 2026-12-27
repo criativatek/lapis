@@ -3,6 +3,7 @@
 namespace App\Support\Legal;
 
 use App\Support\Collaboration\PersonalCollaboration;
+use App\Support\Commercial\CommercialOffer;
 use App\Support\Retention\RetentionPolicy;
 use Carbon\CarbonImmutable;
 
@@ -80,7 +81,35 @@ class LegalDocuments
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             PrivacyVersion::colleagueSearchAt()?->toDateString() ?? '',
             PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
+            PrivacyVersion::founderRenewalAt()?->toDateString() ?? '',
         );
+    }
+
+    /**
+     * A renovação dos Membros Fundadores, nos dois regimes (ADR-0023). Os valores e a data que os separa vêm de
+     * `config/billing.php`, de onde o checkout os tira.
+     *
+     * @return list<string>
+     */
+    private static function founderRenewalParagraphs(): array
+    {
+        if (PrivacyVersion::founderRenewalAt() === null) {
+            return [];
+        }
+
+        $until = CarbonImmutable::parse((string) config('billing.founder.legacy_until'), 'Europe/Lisbon');
+        $date = fn (CarbonImmutable $day): string => $day->settings(['locale' => 'pt_PT'])->isoFormat('D [de] MMMM [de] YYYY');
+        $legacyPrice = CommercialOffer::money((int) config('billing.founder.legacy_renewal_price_cents'));
+        $firstPrice = CommercialOffer::money((int) config('billing.founder.price_cents'));
+        $discount = (int) config('billing.founder.renewal_discount_percent');
+
+        return [
+            'Membro Fundador é uma condição de adesão ao plano Pro, e não um plano diferente. O benefício na renovação depende da data em que o lugar de Membro Fundador foi adquirido.',
+            'Lugares adquiridos até '.$date($until).', inclusive: a renovação anual mantém o valor de '.$legacyPrice.', desde que as renovações sejam consecutivas.',
+            'Lugares adquiridos a partir de '.$date($until->addDay()).': '.$firstPrice.' nos primeiros 12 meses; em cada renovação anual consecutiva, '.$discount.' % de desconto sobre o preço regular em vigor no momento do pedido de renovação.',
+            'Em nenhum dos casos a renovação é automática: é pedida por si e paga como a subscrição. É consecutiva quando o pedido é feito até ao último dia do período já pago, inclusive, e o pagamento é feito dentro do prazo indicado no pedido.',
+            'Se o período pago terminar sem uma renovação pedida e paga nesses prazos, ou se de outra forma houver uma interrupção, o benefício de renovação perde-se, e uma subscrição posterior é feita ao preço regular em vigor.',
+        ];
     }
 
     /**
@@ -462,6 +491,7 @@ class LegalDocuments
                             'A fatura é emitida pela '.self::entity().' com os dados de faturação que indicar no pedido de subscrição e é enviada para o email de faturação indicado.',
                             'A subscrição não é renovada automaticamente e não há cobranças recorrentes.',
                         ] : []),
+                        ...self::founderRenewalParagraphs(),
                         'Terminar um plano superior não elimina dados: as funcionalidades correspondentes deixam de estar disponíveis e a informação já registada continua a existir, nos termos da Política de Privacidade.',
                         ...(self::describesCommercialTerms() ? [
                             'Pode deixar de utilizar o serviço e pedir o encerramento da conta em qualquer momento, nos termos da secção «Encerramento da conta».',

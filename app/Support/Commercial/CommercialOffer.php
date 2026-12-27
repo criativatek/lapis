@@ -46,7 +46,7 @@ class CommercialOffer
     public function renewalCentsFor(Organization $organization): int
     {
         return $this->standing->keepsFounderPrice($organization)
-            ? min((int) config('billing.founder.legacy_renewal_price_cents'), self::renewalCents())
+            ? (int) config('billing.founder.legacy_renewal_price_cents')
             : self::renewalCents();
     }
 

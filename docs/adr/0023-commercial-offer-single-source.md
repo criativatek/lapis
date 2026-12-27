@@ -27,23 +27,21 @@
 
 Não há período de tolerância. Se vier a ser decidido um, é uma regra em `FounderStanding`.
 
-## Preservação do compromisso anterior
+## Preservação do compromisso anterior (decisão do responsável, 27/12/2026)
 
-A página anterior anunciava «29,90 € / ano» sem o limitar ao primeiro ano. Para não retirar
-uma condição prometida:
+A página anterior anunciava «29,90 € / ano» sem o limitar ao primeiro ano. Decidido:
 
-- os lugares tomados (reservados ou confirmados) antes do marco renovam ao **mais baixo entre
-  29,90 € e o desconto de 20 % sobre o regular em vigor**;
-- os lugares posteriores seguem a regra geral dos 20 %;
-- como os outros, perdem a condição se interromperem as renovações anuais consecutivas.
+- quem adquiriu o lugar **antes da alteração comercial** mantém a renovação anual a **29,90 €**,
+  enquanto renovar consecutivamente;
+- os lugares posteriores pagam 29,90 € nos primeiros 12 meses e depois têm 20 % de desconto
+  sobre o regular em vigor;
+- em ambos os casos não há renovação automática, e uma interrupção perde o benefício.
 
-O marco é `billing.founder.legacy_cutoff` (hora de Lisboa). No servidor define-se
-`BILLING_FOUNDER_LEGACY_CUTOFF` com a data e hora da publicação; por omissão é
-`2026-12-31 23:59:59`, o fim da campanha anterior. Compara-se com a data do lugar ou do
-primeiro pagamento Fundador; não há coluna nova.
-
-É uma preservação de compromisso, **reversível por decisão do responsável antes das primeiras
-renovações**.
+A separação é `billing.founder.legacy_until`: o dia da publicação, inclusive (hora de Lisboa).
+Por omissão `2026-12-28`; publicando noutro dia, definir `BILLING_FOUNDER_LEGACY_UNTIL`. A mesma
+data é a da versão dos Termos que descreve os dois regimes (`LegalDocuments`), com aviso na
+aplicação e sem nova aceitação. Compara-se com a data do lugar ou do primeiro pagamento
+Fundador; não há coluna nova.
 
 ## O preço mostrado é o preço pedido
 

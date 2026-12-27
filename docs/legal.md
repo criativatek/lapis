@@ -657,6 +657,14 @@ resolução e o que acontece no fim do período pago: os Termos só descrevem o 
 subscrição paga não é renovada nem cobrada automaticamente, e o email de confirmação deixou de prometer um
 aviso antes do fim, que nenhuma rotina enviava.
 
+## Renovação dos Membros Fundadores (ADR-0023)
+
+**Mecanismo.** A data é `billing.founder.legacy_until` (`BILLING_FOUNDER_LEGACY_UNTIL`, por omissão 2026-12-28), a
+mesma que separa os dois regimes de preço. A partir dela a secção «Planos e condições comerciais» dos Termos descreve
+os dois regimes, os Termos passam a ter essa data (é a versão que uma conta nova regista; não há nova aceitação) e a
+faixa volta a aparecer com ligação aos Termos (`privacy_notice_topic = founder_renewal`). A Política, o Acordo e as
+respetivas datas não mudam. **Requer a validação jurídica que os outros textos destes documentos pedem.**
+
 ## Colaboração entre contas (0.259.0)
 
 **Mecanismo.** `lapis.legal.personal_collaboration_effective_from` (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`),

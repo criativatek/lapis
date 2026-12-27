@@ -255,14 +255,14 @@ class CommercialOffer2027Test extends TestCase
     }
 
     #[Test]
-    public function a_seat_taken_before_the_cutoff_renews_at_29_90_and_a_later_one_at_39_92(): void
+    public function a_seat_acquired_up_to_the_publication_day_renews_at_29_90_and_a_later_one_at_39_92(): void
     {
-        config(['billing.founder.legacy_cutoff' => '2027-01-15 12:00:00']);
+        config(['billing.founder.legacy_until' => '2027-01-15']);
 
-        $this->travelTo(Carbon::parse('2027-01-15 11:59', 'Europe/Lisbon'));
+        $this->travelTo(Carbon::parse('2027-01-15 23:59', 'Europe/Lisbon'));
         [$oldUser, $old] = $this->founder();
 
-        $this->travelTo(Carbon::parse('2027-01-15 12:01', 'Europe/Lisbon'));
+        $this->travelTo(Carbon::parse('2027-01-16 00:01', 'Europe/Lisbon'));
         [, $new] = $this->founder();
 
         $offer = app(CommercialOffer::class);
@@ -274,7 +274,9 @@ class CommercialOffer2027Test extends TestCase
                 ->where('founderMembership.keepsPrice', true)
                 ->where('founderMembership.renewalPrice', '29,90 €'));
 
-        // Vale nas renovações consecutivas, e não só na primeira.
+        // Vale nas renovações consecutivas, e não só na primeira, e não segue o preço regular.
+        config(['billing.prices.pro' => 9990]);
+
         foreach ([1, 2] as $renewal) {
             $covered = app(FounderStanding::class)->for($old)->coveredUntil;
             $this->travelTo(Carbon::instance($covered)->subDays(3));
@@ -287,21 +289,15 @@ class CommercialOffer2027Test extends TestCase
     }
 
     #[Test]
-    public function the_preserved_price_never_exceeds_the_discount_and_is_lost_on_interruption(): void
+    public function the_preserved_price_is_lost_on_interruption(): void
     {
         $this->travelTo(Carbon::parse('2026-12-20 10:00', 'Europe/Lisbon'));
         [, $organization] = $this->founder();
-        $offer = app(CommercialOffer::class);
-
-        // Se o regular descer, os 20 % passam a ser o mais favorável.
-        config(['billing.prices.pro' => 3000]);
-        $this->assertSame(2400, $offer->quoteFor($organization)->cents);
-        config(['billing.prices.pro' => 4990]);
 
         $covered = app(FounderStanding::class)->for($organization)->coveredUntil;
         $this->travelTo(Carbon::instance($covered)->addDay()->startOfDay());
 
-        $this->assertSame(4990, $offer->quoteFor($organization)->cents);
+        $this->assertSame(4990, app(CommercialOffer::class)->quoteFor($organization)->cents);
     }
 
     /** Antes disto, o lugar devolvia 29,90 € a cada novo pedido, para sempre. */

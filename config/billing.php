@@ -54,14 +54,13 @@ return [
         'renewal_notice_days' => 30,
 
         /*
-        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). A página anterior anunciava
-        | «29,90 € / ano» sem o limitar ao primeiro ano. Quem tomou lugar antes
-        | deste instante (hora de Lisboa) renova ao mais baixo entre este valor
-        | e o desconto em vigor. No servidor, definir
-        | BILLING_FOUNDER_LEGACY_CUTOFF com a data e hora da publicação; por
-        | omissão é o fim da campanha anterior, que não deixa ninguém de fora.
+        | PRESERVAÇÃO DE UM COMPROMISSO (ADR-0023). Quem adquiriu o lugar antes
+        | da alteração comercial renova a 29,90 €. Este é o dia da publicação da
+        | alteração, inclusive (hora de Lisboa), e é UMA SÓ data: serve o preço,
+        | o texto dos Termos e a data dessa versão dos Termos. Se a publicação
+        | for noutro dia, definir BILLING_FOUNDER_LEGACY_UNTIL (AAAA-MM-DD).
         */
-        'legacy_cutoff' => env('BILLING_FOUNDER_LEGACY_CUTOFF', '2026-12-31 23:59:59'),
+        'legacy_until' => env('BILLING_FOUNDER_LEGACY_UNTIL', '2026-12-28'),
         'legacy_renewal_price_cents' => 2990,
     ],
 

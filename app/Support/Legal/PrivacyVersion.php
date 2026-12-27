@@ -57,7 +57,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt(), self::founderRenewalAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -75,7 +75,10 @@ final class PrivacyVersion
      * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome), `self_assessment_access` (a versão que descreve o
      * acesso do aluno à autoavaliação) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'
+     * `founder_renewal` (a versão dos Termos sobre a renovação dos Membros Fundadores) só muda os Termos: conta
+     * para o aviso, não para a data da Política.
+     *
+     * @return 'founder_renewal'|'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'
      */
     public static function latestChange(): string
     {
@@ -90,6 +93,7 @@ final class PrivacyVersion
             'personal_collaboration' => self::personalCollaborationAt(),
             'colleague_search' => self::colleagueSearchAt(),
             'self_assessment_access' => self::selfAssessmentAccessAt(),
+            'founder_renewal' => self::founderRenewalAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -376,6 +380,26 @@ final class PrivacyVersion
     public static function pendingSelfAssessmentAccessNotice(?CarbonInterface $dismissedAt): bool
     {
         $since = self::selfAssessmentAccessAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A VERSÃO DOS TERMOS QUE DESCREVE A RENOVAÇÃO DOS MEMBROS FUNDADORES (ADR-0023). A data é a mesma que separa
+     * os dois regimes (`billing.founder.legacy_until`): uma só, para o texto nunca dizer outra coisa que o preço.
+     * Vale no próprio dia, sem anúncio prévio: acrescenta direitos que já eram oferecidos.
+     */
+    public static function founderRenewalAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('billing.founder.legacy_until');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingFounderRenewalNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::founderRenewalAt();
 
         return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }

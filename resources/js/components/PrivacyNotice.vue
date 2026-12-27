@@ -34,9 +34,13 @@ type PrivacyNoticeAuth = {
         | 'personal_collaboration'
         | 'colleague_search'
         | 'self_assessment_access'
+        | 'founder_renewal'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
-    privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
+    privacy_notice_lesson_service?: {
+        effective_from: string;
+        in_force: boolean;
+    } | null;
     /** O que sobre a IA ainda é novo para esta pessoa; as duas versões têm datas independentes. */
     privacy_notice_ai?: {
         usage_records: boolean;
@@ -48,11 +52,11 @@ type PrivacyNoticeAuth = {
     privacy_notice_colleague_search?: boolean;
     /** A versão que descreve o acesso do aluno à autoavaliação, ainda por ler (idem). */
     privacy_notice_self_assessment_access?: boolean;
+    /** A versão dos Termos sobre a renovação dos Membros Fundadores, ainda por ler (idem). */
+    privacy_notice_founder_renewal?: boolean;
 };
 
-const auth = computed(
-    () => page.props.auth as PrivacyNoticeAuth | undefined,
-);
+const auth = computed(() => page.props.auth as PrivacyNoticeAuth | undefined);
 
 const visible = computed(
     () => !dismissedNow.value && auth.value?.should_see_privacy_notice === true,
@@ -103,12 +107,17 @@ const colleagueSearch = computed(
 const selfAssessmentAccess = computed(
     () => auth.value?.privacy_notice_self_assessment_access === true,
 );
+// E a renovação dos Membros Fundadores, que só muda os Termos.
+const founderRenewal = computed(
+    () => auth.value?.privacy_notice_founder_renewal === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
         auth.value?.privacy_notice_topic === 'personal_collaboration' ||
         auth.value?.privacy_notice_topic === 'colleague_search' ||
-        auth.value?.privacy_notice_topic === 'self_assessment_access',
+        auth.value?.privacy_notice_topic === 'self_assessment_access' ||
+        auth.value?.privacy_notice_topic === 'founder_renewal',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -121,7 +130,9 @@ const aboutCommercialTerms = computed(
 const lessonServiceUpcoming = computed(() => {
     const version = auth.value?.privacy_notice_lesson_service;
 
-    return aboutLessonService.value && version && !version.in_force ? version : null;
+    return aboutLessonService.value && version && !version.in_force
+        ? version
+        : null;
 });
 
 function longDate(iso: string | undefined): string {
@@ -133,7 +144,11 @@ function longDate(iso: string | undefined): string {
 
     return Number.isNaN(parsed.getTime())
         ? iso
-        : new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
+        : new Intl.DateTimeFormat('pt-PT', {
+              day: 'numeric',
+              month: 'long',
+              year: 'numeric',
+          }).format(parsed);
 }
 
 // Só há ligação para a versão atual quando há alguma coisa já em vigor para ler.
@@ -142,6 +157,7 @@ const onlyUpcoming = computed(
         !personalCollaboration.value &&
         !colleagueSearch.value &&
         !selfAssessmentAccess.value &&
+        !founderRenewal.value &&
         (lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
                 !aiUsageRecords.value &&
@@ -164,28 +180,43 @@ function dismiss(): void {
             Atualizámos a Política de Privacidade: passámos a registar métricas
             de utilização do serviço, sem o conteúdo do seu trabalho. Pode
             opor-se à recolha de métricas de utilização nas definições da sua
-            conta. Ao fazê-lo, a recolha é interrompida e as métricas
-            associadas à sua conta são eliminadas, sem afetar o acesso às
-            funcionalidades do Lapispro.
+            conta. Ao fazê-lo, a recolha é interrompida e as métricas associadas
+            à sua conta são eliminadas, sem afetar o acesso às funcionalidades
+            do Lapispro.
         </span>
-        <span v-else-if="lessonServiceUpcoming" data-test="privacy-notice-lesson-service-upcoming">
-            A partir de {{ longDate(lessonServiceUpcoming.effective_from) }}, a Política de Privacidade e o Acordo
-            de Tratamento de Dados passam a descrever o registo de aulas não
-            realizadas, as suas causas, as correções e quem pode ver o quê.
+        <span
+            v-else-if="lessonServiceUpcoming"
+            data-test="privacy-notice-lesson-service-upcoming"
+        >
+            A partir de {{ longDate(lessonServiceUpcoming.effective_from) }}, a
+            Política de Privacidade e o Acordo de Tratamento de Dados passam a
+            descrever o registo de aulas não realizadas, as suas causas, as
+            correções e quem pode ver o quê.
         </span>
-        <span v-else-if="aboutLessonService" data-test="privacy-notice-lesson-service">
+        <span
+            v-else-if="aboutLessonService"
+            data-test="privacy-notice-lesson-service"
+        >
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: passam a descrever o registo de aulas não realizadas, as suas
             causas, as correções e quem pode ver o quê.
         </span>
-        <span v-else-if="aboutAiProvider" data-test="privacy-notice-ai-provider">
+        <span
+            v-else-if="aboutAiProvider"
+            data-test="privacy-notice-ai-provider"
+        >
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: descrevem agora que informação é enviada às funcionalidades
             de inteligência artificial e como é protegida, e o prestador que as
             trata passa a constar da
-            <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>.
+            <a href="/subcontratantes" class="font-medium underline"
+                >lista de subcontratantes</a
+            >.
         </span>
-        <span v-else-if="aboutCommercialTerms" data-test="privacy-notice-commercial-terms">
+        <span
+            v-else-if="aboutCommercialTerms"
+            data-test="privacy-notice-commercial-terms"
+        >
             Atualizámos os Termos de Utilização e a Política de Privacidade: os
             Termos descrevem agora as condições de subscrição, pagamento e
             faturação e os direitos dos consumidores, e a Política passa a
@@ -202,35 +233,58 @@ function dismiss(): void {
             pessoa e com que fundamento, durante quanto tempo são conservados e
             o limite mensal por utilizador.
         </span>
-        <span v-if="aiSecondProviderUpcoming" data-test="privacy-notice-ai-second-provider-upcoming">
-            A partir de {{ longDate(aiSecondProvider?.effective_from) }}, passa a
-            haver mais um prestador de inteligência artificial: a
-            <a href="/subcontratantes?versao=proxima" class="font-medium underline">lista de subcontratantes</a>,
-            a Política de Privacidade e o Acordo de Tratamento de Dados passam a
-            descrevê-lo.
+        <span
+            v-if="aiSecondProviderUpcoming"
+            data-test="privacy-notice-ai-second-provider-upcoming"
+        >
+            A partir de {{ longDate(aiSecondProvider?.effective_from) }}, passa
+            a haver mais um prestador de inteligência artificial: a
+            <a
+                href="/subcontratantes?versao=proxima"
+                class="font-medium underline"
+                >lista de subcontratantes</a
+            >, a Política de Privacidade e o Acordo de Tratamento de Dados
+            passam a descrevê-lo.
         </span>
-        <span v-else-if="aiSecondProvider" data-test="privacy-notice-ai-second-provider">
+        <span
+            v-else-if="aiSecondProvider"
+            data-test="privacy-notice-ai-second-provider"
+        >
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: passa a haver mais um prestador de inteligência artificial na
-            <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>,
-            e a Política descreve onde esses dados podem ser tratados.
+            <a href="/subcontratantes" class="font-medium underline"
+                >lista de subcontratantes</a
+            >, e a Política descreve onde esses dados podem ser tratados.
         </span>
-        <span v-if="personalCollaboration" data-test="privacy-notice-personal-collaboration">
+        <span
+            v-if="personalCollaboration"
+            data-test="privacy-notice-personal-collaboration"
+        >
             Atualizámos os Termos de Utilização, a Política de Privacidade e o
             Acordo de Tratamento de Dados: descrevem agora a colaboração entre
             contas — os pedidos que pode trocar com outros profissionais, os
             dados de alunos que podem conter e quem responde por eles.
         </span>
-        <span v-if="colleagueSearch" data-test="privacy-notice-colleague-search">
+        <span
+            v-if="colleagueSearch"
+            data-test="privacy-notice-colleague-search"
+        >
             Atualizámos os Termos de Utilização e a Política de Privacidade:
             descrevem agora a pesquisa de colegas pelo nome. Ninguém o encontra
             sem que o permita, nas preferências da colaboração.
         </span>
-        <span v-if="selfAssessmentAccess" data-test="privacy-notice-self-assessment-access">
+        <span
+            v-if="selfAssessmentAccess"
+            data-test="privacy-notice-self-assessment-access"
+        >
             Atualizámos os Termos de Utilização, a Política de Privacidade e o
             Acordo de Tratamento de Dados: descrevem agora o acesso temporário
             do aluno à sua autoavaliação, com um código ou uma ligação que o
             professor lhe entrega.
+        </span>
+        <span v-if="founderRenewal" data-test="privacy-notice-founder-renewal">
+            Atualizámos os Termos de Utilização: descrevem agora as condições de
+            renovação dos Membros Fundadores.
         </span>
         <a
             v-if="lessonServiceUpcoming || aiSecondProviderUpcoming"
@@ -238,8 +292,27 @@ function dismiss(): void {
             class="font-medium underline"
             >Ler a nova versão</a
         >
-        <a v-if="!onlyUpcoming" href="/privacidade" class="font-medium underline">Ver a Política</a>
-        <a v-if="aboutCommercialTerms || personalCollaboration || colleagueSearch || selfAssessmentAccess" href="/termos" class="font-medium underline">Ver os Termos</a>
+        <a
+            v-if="
+                !onlyUpcoming &&
+                auth?.privacy_notice_topic !== 'founder_renewal'
+            "
+            href="/privacidade"
+            class="font-medium underline"
+            >Ver a Política</a
+        >
+        <a
+            v-if="
+                aboutCommercialTerms ||
+                personalCollaboration ||
+                colleagueSearch ||
+                selfAssessmentAccess ||
+                founderRenewal
+            "
+            href="/termos"
+            class="font-medium underline"
+            >Ver os Termos</a
+        >
         <a
             v-if="aboutUsageMetrics"
             href="/settings/profile#metricas-de-utilizacao"
