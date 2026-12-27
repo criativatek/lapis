@@ -27,7 +27,7 @@ export function useTeacherWork(options: {
 }): {
     status: ComputedRef<WorkStatus>;
     savedAt: Ref<Date | null>;
-    write: (send: (track: Track) => void) => Promise<boolean>;
+    write: (send: (track: Track) => void, key?: string) => Promise<boolean>;
     request: (action: () => void) => void;
 } {
     const inFlight = ref(0);
@@ -47,10 +47,10 @@ export function useTeacherWork(options: {
         save: options.save,
     });
 
-    function write(send: (track: Track) => void): Promise<boolean> {
+    function write(send: (track: Track) => void, key?: string): Promise<boolean> {
         inFlight.value++;
 
-        return queueWrite(send, { owner }).then((saved) => {
+        return queueWrite(send, { owner, key }).then((saved) => {
             inFlight.value--;
 
             if (saved) {
