@@ -44,7 +44,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Lápis (novo, opcional)
 - Em Configurações › Aparência pode escolher a presença do Lápis: **Completa**, **Discreta** ou **Desligada**. Começa
-  **desligado**; se não o ativar, nada muda. Nunca aparece nas grelhas, nas pautas nem no telemóvel, e a Ajuda e
+  **desligado** e, se não o ligar, a aplicação fica como está; quem se inscrever a partir de agora vê apenas um convite
+  discreto no Painel. Nunca aparece nas grelhas nem nas pautas, no telemóvel não ocupa o canto do ecrã, e a Ajuda e
   «Reportar problema» funcionam sempre, com ou sem ele.
 
 ### Corrigido

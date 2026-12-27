@@ -44,7 +44,7 @@ const mine = computed(() => contentFigures.value.includes(owner));
             <p class="text-base font-semibold">{{ title }}</p>
             <div class="mt-1 text-sm text-muted-foreground"><slot /></div>
             <p v-if="offer" class="mt-1 text-sm text-muted-foreground">
-                Se quiser, o Lápis pode acompanhar a ajuda. Está desligado e muda-se em Definições → Aparência.
+                Se quiser, o Lápis pode acompanhar a ajuda. Está desligado e muda-se em Configurações › Aparência.
                 <button
                     type="button"
                     data-lapis-enable

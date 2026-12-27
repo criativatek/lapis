@@ -11,7 +11,7 @@ import { index, search, show } from '@/routes/help';
 /**
  * O painel de ajuda, só com ajuda LOCAL: artigos da página, pesquisa no Centro de Ajuda e
  * «Reportar problema». Não é modal. Não há nada de IA aqui: o assistente tem entrada própria,
- * sem figura. A escolha de presença vive em Definições → Aparência.
+ * sem figura. A escolha de presença vive em Configurações › Aparência.
  */
 const props = defineProps<{ lapis: LapisProps; figure: boolean }>();
 const emit = defineEmits<{ close: []; report: [] }>();
