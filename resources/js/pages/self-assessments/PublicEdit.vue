@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { Button } from '@/components/ui/button';
 import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import type { SelfAssessmentCriteria, SelfAssessmentQuestion } from '@/types/self-assessment';
@@ -129,7 +130,9 @@ function leave(): void {
     <div v-if="expired" class="w-full space-y-4 text-center" data-test="expired">
         <h1 class="text-xl font-medium">O tempo para responder terminou</h1>
         <p class="text-sm text-muted-foreground">Nada foi guardado. Volta a escrever o código do teu cartão ou a abrir a tua ligação.</p>
-        <a href="/auto" class="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40">Começar de novo</a>
+        <Button as-child variant="outline" class="min-h-11">
+            <a href="/auto">Começar de novo</a>
+        </Button>
     </div>
 
     <div v-else-if="!stale" class="w-full space-y-4">
@@ -181,13 +184,13 @@ function leave(): void {
 
             <div class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p class="text-xs text-muted-foreground">A tua autoavaliação é comparada com a avaliação do professor, nunca entra no cálculo.</p>
-                <button
+                <Button
                     type="submit"
-                    class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    class="min-h-11"
                     :disabled="form.processing || readOnly"
                 >
                     Entregar autoavaliação
-                </button>
+                </Button>
             </div>
             <p class="text-xs text-muted-foreground">Confirma tudo antes de entregar: depois de entregue não podes ver nem alterar as respostas.</p>
             <p v-if="leaveUrl" class="text-xs text-muted-foreground">
@@ -197,9 +200,9 @@ function leave(): void {
         </form>
 
         <div v-if="leaveUrl" class="border-t border-border pt-4 text-center">
-            <button type="button" class="min-h-11 rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" data-test="leave" @click="leave">
+            <Button variant="outline" type="button" class="min-h-11" data-test="leave" @click="leave">
                 Terminar sem entregar
-            </button>
+            </Button>
         </div>
     </div>
 </template>

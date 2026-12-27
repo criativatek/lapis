@@ -889,13 +889,12 @@ function goBack(event: MouseEvent): void {
                 <Heading :title="lesson.context_label" :description="lesson.school_class.subject" />
                 <div class="flex items-center gap-2">
                     <!-- Q6: registar a partir da aula aproveita a turma e a data; só com o módulo dos registos. -->
-                    <Link
-                        v-if="lesson.can_register_records"
-                        :href="`/classes/${lesson.school_class.ulid}/records?aula=${lesson.ulid}&voltar=${encodeURIComponent(`/lessons/${lesson.ulid}`)}`"
-                        class="inline-flex min-h-11 items-center rounded-md border border-border px-3 text-sm hover:bg-muted"
-                        data-test="lesson-register-records"
-                        >Registar</Link
-                    >
+                    <Button as-child v-if="lesson.can_register_records" variant="outline" class="min-h-11">
+                        <Link
+                            :href="`/classes/${lesson.school_class.ulid}/records?aula=${lesson.ulid}&voltar=${encodeURIComponent(`/lessons/${lesson.ulid}`)}`"
+                            data-test="lesson-register-records"
+                            >Registar</Link>
+                    </Button>
                     <!-- Sala de Aula: o ecrã projetado desta aula (temporizador, leitura,
                          sumário). Só existe com a flag ligada; não leva dados de alunos. -->
                     <Button v-if="lesson.classroom_url" as-child size="sm" variant="outline" data-test="lesson-classroom">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import { Dialog, DialogDescription, DialogHeader, DialogScrollContent, DialogTitle } from '@/components/ui/dialog';
 import { warningFactsUrl } from './warningFacts';
 import type { WarningFact, WarningFactsResponse } from './warningFacts';
@@ -127,7 +128,7 @@ function onCloseAutoFocus(event: Event): void {
 
             <div v-else-if="failed && facts === null" class="space-y-2" role="alert">
                 <p class="text-sm text-red-600">Não foi possível carregar os registos.</p>
-                <button type="button" class="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted/40" @click="load">Tentar novamente</button>
+                <Button variant="outline" type="button" class="min-h-11" @click="load">Tentar novamente</Button>
             </div>
 
             <template v-else-if="facts !== null">
@@ -175,17 +176,17 @@ function onCloseAutoFocus(event: Event): void {
                 <p v-if="submitError" class="text-xs text-red-600" role="alert" data-test="warning-facts-error">{{ submitError }}</p>
 
                 <div class="flex flex-wrap items-center justify-end gap-2">
-                    <button type="button" class="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted/40" @click="close">Cancelar</button>
-                    <button
+                    <Button variant="outline" type="button" class="min-h-11" @click="close">Cancelar</Button>
+                    <Button
                         v-if="choosable.length > 0"
                         type="button"
-                        class="min-h-11 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                        class="min-h-11"
                         :disabled="chosen.length === 0 || submitting"
                         data-test="warning-facts-submit"
                         @click="submit"
                     >
                         Associar registos escolhidos
-                    </button>
+                    </Button>
                 </div>
             </template>
         </DialogScrollContent>

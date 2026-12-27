@@ -9,6 +9,7 @@ import NamesVisibilityToggle from '@/components/NamesVisibilityToggle.vue';
 import RecordCommunicationDialog from '@/components/records/RecordCommunicationDialog.vue';
 import { warningFactUrl } from '@/components/records/warningFacts';
 import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
@@ -1407,46 +1408,42 @@ watch(
                     <a :href="consultationHref" target="_blank" rel="noopener" class="underline" data-test="conflict-consult">Registos (abre noutro separador)</a>.
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <button
+                    <Button variant="outline" size="sm"
                         v-if="conflictOptions.includes('update')"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
                         data-test="conflict-update"
                         :disabled="form.processing || !canSubmitCreate"
                         @click="resolveConflict('update')"
                     >
                         {{ (submissionErrors.submission_conflict_uncorrectable ?? '0') === '0' ? 'Corrigir o que ficou guardado' : 'Corrigir os restantes' }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                         v-if="conflictOptions.includes('new')"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
                         data-test="conflict-new"
                         :disabled="form.processing || !canSubmitCreate"
                         @click="resolveConflict('new')"
                     >
                         Guardar como novo registo
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                         v-if="conflictOptions.includes('missing')"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
                         data-test="conflict-missing"
                         :disabled="form.processing || !canSubmitCreate"
                         @click="resolveConflict('missing')"
                     >
                         {{ submissionErrors.submission_conflict_missing === '0' ? 'Manter como está' : 'Gravar só o que falta' }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                         v-if="OFFER_RECREATE_REMOVED && conflictOptions.includes('recreate')"
                         type="button"
-                        class="rounded-md border border-border px-3 py-1.5 text-sm font-medium"
                         data-test="conflict-recreate"
                         :disabled="form.processing || !canSubmitCreate"
                         @click="resolveConflict('missing', true)"
                     >
                         Recriar também o que foi eliminado
-                    </button>
+                    </Button>
                 </div>
             </div>
 
@@ -1510,16 +1507,15 @@ watch(
                     </div>
 
                     <div class="flex flex-wrap gap-2">
-                        <button
+                        <Button size="sm"
                             v-if="incidentRewriteSuggestion.text"
                             type="button"
-                            class="inline-flex h-8 items-center gap-1 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground hover:opacity-90"
                             :disabled="isRewritingIncident"
                             @click="acceptIncidentSuggestion(incidentRewriteSuggestion.text)"
                         >
                             <Check class="size-3.5" />
                             Usar sugestão
-                        </button>
+                        </Button>
                         <button
                             type="button"
                             class="inline-flex h-8 items-center gap-1 rounded-md px-3 text-sm text-muted-foreground hover:bg-muted/40"
@@ -1571,13 +1567,13 @@ watch(
                 >
                     Limpar
                 </button>
-                <button
+                <Button
                     type="submit"
-                    class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    class="min-h-11"
                     :disabled="form.processing || (editingUlid ? !equipmentComplete : !canSubmitCreate)"
                 >
                     {{ editingUlid ? 'Guardar alterações' : 'Guardar registo' }}
-                </button>
+                </Button>
             </div>
             <p v-if="savedIndividualUlid && !editingUlid" class="flex flex-wrap items-center justify-end gap-x-2 text-sm text-muted-foreground" data-test="saved-communication">
                 Registo guardado.

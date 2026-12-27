@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { Pencil } from '@lucide/vue';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 import { activityWhen, changeSentence } from '@/lib/studentProfile';
 import type { PedagogicalProfile } from '@/lib/studentProfile';
 
@@ -37,14 +38,15 @@ const empty = computed(() => !props.profile.interests && !props.profile.strength
                 <h2 v-if="variant === 'section'" id="pedagogical-profile-heading" class="text-base font-semibold">Perfil pedagógico</h2>
                 <p class="text-xs text-muted-foreground">Do aluno na organização, não de uma turma. Lê-o e atualiza-o quem trabalha hoje com ele.</p>
             </div>
-            <Link
-                :href="profile.edit_href"
-                class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
-                data-testid="edit-pedagogical-profile"
-            >
-                <Pencil class="size-4" aria-hidden="true" />
-                {{ empty ? 'Preencher o perfil' : 'Editar o perfil' }}
-            </Link>
+            <Button as-child variant="outline" class="min-h-11">
+                <Link
+                    :href="profile.edit_href"
+                    data-testid="edit-pedagogical-profile"
+                >
+                    <Pencil class="size-4" aria-hidden="true" />
+                    {{ empty ? 'Preencher o perfil' : 'Editar o perfil' }}
+                </Link>
+            </Button>
         </div>
 
         <p v-if="empty" class="text-sm text-muted-foreground" data-testid="pedagogical-profile-empty">

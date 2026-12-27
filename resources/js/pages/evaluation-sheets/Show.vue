@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
+import Disclosure from '@/components/Disclosure.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
 import EvaluationSheetDomainDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDomainDecisionDialog.vue';
@@ -14,6 +15,7 @@ import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
 import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
+import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { SAFETY_PX, fitNotice, fitToPage, usableAreaPx } from '@/lib/printFit';
@@ -568,8 +570,8 @@ const momentsToConsolidate = computed<string[]>(() => [
     ...(companionTitle.value !== null && saveForm.consolidate_also ? [companionTitle.value] : []),
 ]);
 
-const confirmYesButton = ref<HTMLButtonElement | null>(null);
-const consolidateSubmitButton = ref<HTMLButtonElement | null>(null);
+const confirmYesButton = ref<InstanceType<typeof Button> | null>(null);
+const consolidateSubmitButton = ref<InstanceType<typeof Button> | null>(null);
 
 function requestSave(): void {
     if (alreadyConsolidated.value) {
@@ -578,12 +580,12 @@ function requestSave(): void {
 
     confirmingSave.value = true;
     // O botão que tinha o foco desaparece: o foco passa para a decisão que a confirmação pede.
-    void nextTick(() => confirmYesButton.value?.focus());
+    void nextTick(() => confirmYesButton.value?.$el.focus());
 }
 
 function cancelConfirmation(): void {
     confirmingSave.value = false;
-    void nextTick(() => consolidateSubmitButton.value?.focus());
+    void nextTick(() => consolidateSubmitButton.value?.$el.focus());
 }
 
 function confirmSave(): void {
@@ -706,15 +708,14 @@ function submitSave(): void {
             <!-- N2 (revisão crítica): o verbo diz o que acontece — CONSOLIDAR o momento, numa fotografia
                  imutável —, e não «guardar», o verbo mais banal da aplicação. Secundário: não é o passo
                  seguinte de todos os dias. A ação é a mesma. -->
-            <button
+            <Button variant="outline" size="sm"
                 v-if="canSave && unitStarted"
                 type="button"
-                class="rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"
                 data-testid="open-consolidate"
                 @click="showSaveForm = !showSaveForm"
             >
                 Consolidar este momento…
-            </button>
+            </Button>
             <p v-else-if="observerOnly" class="text-sm text-muted-foreground" data-testid="observer-cannot-consolidate">
                 <template v-if="classArchived === true">
                     Esta turma está arquivada: pode consultar e exportar, mas não guardar nem consolidar. Para isso,
@@ -735,10 +736,9 @@ function submitSave(): void {
                  aviso; a palavra «ponto» diz o que se conta, e o texto
                  acessível diz o que fazer com ele. Zero pendências não mostra
                  contador nenhum — «0» é ruído onde não há nada a verificar. -->
-            <button
+            <Button size="sm"
                 v-if="readiness"
                 type="button"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
                 :aria-expanded="showReadiness"
                 :aria-label="readinessLabel"
                 aria-controls="preparacao-do-fecho"
@@ -748,115 +748,117 @@ function submitSave(): void {
                 Preparar fecho
                 <span
                     v-if="readiness.summary.attention_count > 0"
-                    class="rounded-full bg-amber-100 px-1.5 text-xs font-medium whitespace-nowrap text-amber-800"
+                    class="rounded-full bg-card px-1.5 text-xs font-medium whitespace-nowrap text-foreground"
                 >
                     · {{ readiness.summary.attention_count }}
                     {{ readiness.summary.attention_count === 1 ? 'ponto' : 'pontos' }}
                 </span>
-            </button>
-            <!-- NÃO EXPORTA JÁ. Abre a etapa de preparação: carregar a grelha,
-                 ver o que vai ser escrito, e só depois confirmar. Uma grelha
-                 subtilmente errada seria enviada à escola sem ninguém dar por
-                 isso — a revisão é o ponto. -->
-            <Link
-                v-if="canExportToInovar && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/inovar/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                Preparar exportação para o Inovar
-            </Link>
-            <!-- UM FICHEIRO DE DADOS, não a folha impressa nem a grelha do
-                 Inovar. Leva SEMPRE tudo — todos os domínios, o quantitativo, as
-                 apreciações, o global e o nível atribuído — independentemente
-                 dos toggles «Mostrar:» aqui em baixo, que são só apresentação e
-                 nem sequer chegam ao servidor. Um `<a>`, não um `<Link>`: uma
-                 resposta de ficheiro não volta por uma visita Inertia. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Download class="size-4" /> Exportar CSV (Excel em português)
-            </a>
-            <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
-                 ferramentas que não são o Excel em português. Só a formatação
-                 muda; os valores são os mesmos. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
-                class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
-            >
-                CSV convencional (separador vírgula)
-            </a>
-            <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
-                 contexto e as cores dos domínios — e não a grelha do Inovar.
-                 Exporta a pauta de HOJE; o histórico exporta o momento que ficou
-                 guardado, e as duas origens nunca se cruzam. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/xlsx/${selectedPeriod.ulid}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Download class="size-4" /> Exportar Excel
-            </a>
-            <button
-                v-if="sheet"
-                type="button"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                @click="print"
-            >
-                <Printer class="size-4" /> Imprimir
-            </button>
-            <!-- A disposição do PAPEL, ao lado do botão que o produz. Um seletor
-                 e não uma caixa: as caixas desta página são os toggles do ecrã,
-                 e isto não muda nada no ecrã. -->
-            <label v-if="sheet" class="flex items-center gap-1.5 text-sm">
-                <span class="text-xs font-medium text-muted-foreground">Disposição</span>
-                <NativeSelect
-                    id="pauta-print-layout"
-                    class="min-h-9"
-                    :model-value="onePage ? 'one_page' : 'screen'"
-                    @update:model-value="setOnePage"
+            </Button>
+            <Disclosure label="Exportar e imprimir">
+                <!-- NÃO EXPORTA JÁ. Abre a etapa de preparação: carregar a grelha,
+                     ver o que vai ser escrito, e só depois confirmar. Uma grelha
+                     subtilmente errada seria enviada à escola sem ninguém dar por
+                     isso — a revisão é o ponto. -->
+                <Button as-child v-if="canExportToInovar && selectedPeriod" variant="ghost" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/inovar/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                    >
+                        Preparar exportação para o Inovar
+                    </Link>
+                </Button>
+                <!-- UM FICHEIRO DE DADOS, não a folha impressa nem a grelha do
+                     Inovar. Leva SEMPRE tudo — todos os domínios, o quantitativo, as
+                     apreciações, o global e o nível atribuído — independentemente
+                     dos toggles «Mostrar:» aqui em baixo, que são só apresentação e
+                     nem sequer chegam ao servidor. Um `<a>`, não um `<Link>`: uma
+                     resposta de ficheiro não volta por uma visita Inertia. -->
+                <Button as-child v-if="sheet && selectedPeriod" variant="ghost" size="sm">
+                    <a
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
+                    >
+                        <Download class="size-4" /> Exportar CSV (Excel em português)
+                    </a>
+                </Button>
+                <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
+                     ferramentas que não são o Excel em português. Só a formatação
+                     muda; os valores são os mesmos. -->
+                <a
+                    v-if="sheet && selectedPeriod"
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
+                    class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
                 >
-                    <option value="one_page">Numa página</option>
-                    <option value="screen">Como no ecrã</option>
-                </NativeSelect>
-            </label>
-            <p v-if="notice" data-fit-notice class="text-xs text-muted-foreground" role="status">{{ notice }}</p>
-            <p v-if="showElements && elementsAvailable && onePage" data-elements-print-notice class="text-xs text-muted-foreground" role="status">
-                Na disposição «Numa página» os elementos de avaliação não saem no papel; escolha «Como no ecrã» para os imprimir.
-            </p>
-            <!-- A GRELHA PARA IMPRIMIR, composta no servidor: o resultado calculado, a
-                 proposta, o nível atribuído e o seu estado, cada um na sua coluna. É
-                 outra coisa que o «Imprimir» ao lado, que sai como o ecrã está. -->
-            <Link
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/impressao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                <Printer class="size-4" /> Grelha para imprimir
-            </Link>
-            <!-- O PACOTE DE REUNIÃO: um ZIP de folhas de Excel com a Pauta deste
-                 período e dos anteriores, o Quadro Síntese e a grelha de cada
-                 elemento de avaliação do ano até aqui (a avaliação é contínua),
-                 para consultar numa reunião sem depender da rede da escola. Um `<a>`, não um `<Link>`: a resposta é um ficheiro e
-                 não volta por uma visita Inertia. Leva o período e o momento que
-                 estão no ecrã, como a grelha para imprimir; o que entra decide-o
-                 o servidor e diz-o no LEIA-ME. -->
-            <a
-                v-if="sheet && selectedPeriod"
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/pacote-reuniao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
-                class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-                title="Descarrega um ZIP, em Excel, com a Pauta deste período e dos períodos anteriores do ano letivo, o Quadro Síntese e a grelha de cada elemento de avaliação até aqui, para consultar numa reunião sem Internet. É uma cópia de hoje: não se atualiza."
-            >
-                <PackageOpen class="size-4" /> Preparar reunião
-            </a>
-            <Link
-                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`"
-                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
-            >
-                Histórico
-            </Link>
+                    CSV convencional (separador vírgula)
+                </a>
+                <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
+                     contexto e as cores dos domínios — e não a grelha do Inovar.
+                     Exporta a pauta de HOJE; o histórico exporta o momento que ficou
+                     guardado, e as duas origens nunca se cruzam. -->
+                <Button as-child v-if="sheet && selectedPeriod" variant="ghost" size="sm">
+                    <a
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/xlsx/${selectedPeriod.ulid}`"
+                    >
+                        <Download class="size-4" /> Exportar Excel
+                    </a>
+                </Button>
+                <Button variant="ghost" size="sm"
+                    v-if="sheet"
+                    type="button"
+                    @click="print"
+                >
+                    <Printer class="size-4" /> Imprimir
+                </Button>
+                <!-- A disposição do PAPEL, ao lado do botão que o produz. Um seletor
+                     e não uma caixa: as caixas desta página são os toggles do ecrã,
+                     e isto não muda nada no ecrã. -->
+                <label v-if="sheet" class="flex items-center gap-1.5 text-sm">
+                    <span class="text-xs font-medium text-muted-foreground">Disposição</span>
+                    <NativeSelect
+                        id="pauta-print-layout"
+                        class="min-h-9"
+                        :model-value="onePage ? 'one_page' : 'screen'"
+                        @update:model-value="setOnePage"
+                    >
+                        <option value="one_page">Numa página</option>
+                        <option value="screen">Como no ecrã</option>
+                    </NativeSelect>
+                </label>
+                <p v-if="notice" data-fit-notice class="text-xs text-muted-foreground" role="status">{{ notice }}</p>
+                <p v-if="showElements && elementsAvailable && onePage" data-elements-print-notice class="text-xs text-muted-foreground" role="status">
+                    Na disposição «Numa página» os elementos de avaliação não saem no papel; escolha «Como no ecrã» para os imprimir.
+                </p>
+                <!-- A GRELHA PARA IMPRIMIR, composta no servidor: o resultado calculado, a
+                     proposta, o nível atribuído e o seu estado, cada um na sua coluna. É
+                     outra coisa que o «Imprimir» ao lado, que sai como o ecrã está. -->
+                <Button as-child v-if="sheet && selectedPeriod" variant="ghost" size="sm">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/impressao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                    >
+                        <Printer class="size-4" /> Grelha para imprimir
+                    </Link>
+                </Button>
+                <!-- O PACOTE DE REUNIÃO: um ZIP de folhas de Excel com a Pauta deste
+                     período e dos anteriores, o Quadro Síntese e a grelha de cada
+                     elemento de avaliação do ano até aqui (a avaliação é contínua),
+                     para consultar numa reunião sem depender da rede da escola. Um `<a>`, não um `<Link>`: a resposta é um ficheiro e
+                     não volta por uma visita Inertia. Leva o período e o momento que
+                     estão no ecrã, como a grelha para imprimir; o que entra decide-o
+                     o servidor e diz-o no LEIA-ME. -->
+                <Button as-child v-if="sheet && selectedPeriod" variant="ghost" size="sm">
+                    <a
+                        :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/pacote-reuniao/${selectedPeriod.ulid}${momentQuery(selectedMoment)}`"
+                        title="Descarrega um ZIP, em Excel, com a Pauta deste período e dos períodos anteriores do ano letivo, o Quadro Síntese e a grelha de cada elemento de avaliação até aqui, para consultar numa reunião sem Internet. É uma cópia de hoje: não se atualiza."
+                    >
+                        <PackageOpen class="size-4" /> Preparar reunião
+                    </a>
+                </Button>
+            </Disclosure>
+            <Button as-child variant="outline" size="sm">
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`"
+                >
+                    Histórico
+                </Link>
+            </Button>
         </div>
 
         <!-- OS MOMENTOS FORMAIS por consolidar desta unidade: só informação,
@@ -1024,42 +1026,42 @@ function submitSave(): void {
                     <template v-if="closingEarly"> A unidade ainda não terminou: está a consolidar antecipadamente.</template>
                 </p>
                 <div class="flex flex-wrap gap-2">
-                    <button
+                    <Button size="sm"
                         ref="confirmYesButton"
                         type="button"
                         :disabled="saveForm.processing || alreadyConsolidated"
-                        class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         data-testid="confirm-consolidate-yes"
                         @click="confirmSave"
                     >
                         {{ saveForm.processing ? 'A consolidar…' : 'Sim, consolidar' }}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="outline" size="sm"
                         type="button"
-                        class="inline-flex min-h-11 items-center rounded-md border border-border bg-background px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                        class="min-h-11 md:min-h-9"
                         @click="cancelConfirmation"
                     >
                         Voltar
-                    </button>
+                    </Button>
                 </div>
             </div>
 
             <div v-else class="flex gap-2">
-                <button
+                <Button size="sm"
                     ref="consolidateSubmitButton"
                     type="submit"
                     :disabled="saveForm.processing || alreadyConsolidated"
-                    class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
+                    class="min-h-11 md:min-h-9"
                 >
                     Consolidar…
-                </button>
-                <button
+                </Button>
+                <Button variant="outline" size="sm"
                     type="button"
-                    class="inline-flex min-h-11 items-center rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                    class="min-h-11 md:min-h-9"
                     @click="showSaveForm = false"
                 >
                     Cancelar
-                </button>
+                </Button>
             </div>
         </form>
 
@@ -1176,29 +1178,31 @@ function submitSave(): void {
 
             <!-- Em «Numa página» este parágrafo fica no ecrã e sai do papel: a
                  legenda das siglas, dentro da grelha, diz o que a folha precisa. -->
-            <p class="pauta-screen-only text-xs text-muted-foreground print:text-black">
-                "—" significa sem elementos, nunca zero. O ícone de aviso assinala cobertura parcial ou a ausência de
-                elementos avaliados — passe o rato ou o foco por cima para ver o detalhe. A apreciação de cada
-                <strong>domínio</strong> é a proposta do Lapispro, e ela <strong>vigora</strong> enquanto o professor
-                não a alterar: não há nada a aprovar. Quando ele a altera, prevalece a <strong>decisão</strong> dele —
-                a negrito e marcada com «prof.» — e o valor quantitativo calculado não muda. Clique numa apreciação
-                para a alterar, ou para a devolver à proposta. O <strong>nível atribuído</strong> é outra coisa: é a
-                decisão formal do professor, e enquanto ela não for tomada a proposta fica em itálico com o botão
-                «Atribuir» ao lado. A decisão é sempre sua e pode ser
-                alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
-                <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
-                («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
-                da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
-                âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
-                célula.
-                <template v-if="showElements && elementsAvailable">
-                    Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por
-                    domínio visíveis), cada domínio lista os instrumentos que entraram no seu cálculo, com a percentagem
-                    obtida em cada um e, para os que não contaram, o motivo — a soma dos pontos dos elementos contados é
-                    o quantitativo do domínio. Passe o rato ou o foco por cima de um elemento para ver os pontos e o
-                    peso efetivo.
-                </template>
-            </p>
+            <Disclosure label="Como ler esta pauta" variant="note">
+                <p class="pauta-screen-only text-xs text-muted-foreground print:text-black">
+                    "—" significa sem elementos, nunca zero. O ícone de aviso assinala cobertura parcial ou a ausência de
+                    elementos avaliados — passe o rato ou o foco por cima para ver o detalhe. A apreciação de cada
+                    <strong>domínio</strong> é a proposta do Lapispro, e ela <strong>vigora</strong> enquanto o professor
+                    não a alterar: não há nada a aprovar. Quando ele a altera, prevalece a <strong>decisão</strong> dele —
+                    a negrito e marcada com «prof.» — e o valor quantitativo calculado não muda. Clique numa apreciação
+                    para a alterar, ou para a devolver à proposta. O <strong>nível atribuído</strong> é outra coisa: é a
+                    decisão formal do professor, e enquanto ela não for tomada a proposta fica em itálico com o botão
+                    «Atribuir» ao lado. A decisão é sempre sua e pode ser
+                    alterada a qualquer momento — guardar, exportar ou ter histórico não a fecham. Com os
+                    <strong>valores quantitativos</strong> desligados, as apreciações aparecem pela menção da escala
+                    («Bom») em vez do código («4»); o código continua no texto de cada célula. A <strong>cor</strong> vem
+                    da posição do nível na escala — o nível positivo mais alto é verde, os outros positivos são azuis ou
+                    âmbar e um nível negativo fica em cinzento neutro —, nunca do número que ele tem, e nunca é a única informação: o nível está escrito e a frase inteira está no texto de cada
+                    célula.
+                    <template v-if="showElements && elementsAvailable">
+                        Com <strong>Elementos de avaliação</strong> ligado (e com os valores quantitativos e o detalhe por
+                        domínio visíveis), cada domínio lista os instrumentos que entraram no seu cálculo, com a percentagem
+                        obtida em cada um e, para os que não contaram, o motivo — a soma dos pontos dos elementos contados é
+                        o quantitativo do domínio. Passe o rato ou o foco por cima de um elemento para ver os pontos e o
+                        peso efetivo.
+                    </template>
+                </p>
+            </Disclosure>
 
             <!-- A LEGENDA DO «A». Um «A4» em expoente ao lado de uma apreciação
                  é ilegível para quem nunca viu a convenção, e o `title` só chega

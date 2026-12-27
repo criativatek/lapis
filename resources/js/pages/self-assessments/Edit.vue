@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentCriteriaPanel from '@/components/SelfAssessmentCriteriaPanel.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import type { SelfAssessmentConfiguration, SelfAssessmentEarlierRound, SelfAssessmentQuestion } from '@/types/self-assessment';
 
@@ -141,14 +142,14 @@ function submittedOn(iso: string | null): string | null {
 
             <div class="flex items-center justify-between gap-3">
                 <p class="text-xs text-muted-foreground">A autoavaliação é comparada com a avaliação — nunca entra no cálculo.</p>
-                <button
+                <Button
                     v-if="!consultOnly"
                     type="submit"
-                    class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    class="min-h-11"
                     :disabled="form.processing || readOnly"
                 >
                     Guardar autoavaliação
-                </button>
+                </Button>
             </div>
         </form>
     </div>

@@ -352,7 +352,7 @@ function print(): void {
                         :model-value="document.options.raw_score"
                         @update:model-value="(value) => setOption('raw_score', value)"
                     />
-                    Pontuação bruta
+                    Pontuação obtida
                 </label>
                 <label class="flex min-h-11 items-center gap-2 text-sm">
                     <Checkbox
@@ -360,7 +360,7 @@ function print(): void {
                         :model-value="document.options.result"
                         @update:model-value="(value) => setOption('result', value)"
                     />
-                    Resultado e nível
+                    Classificação e nível
                 </label>
                 <label class="flex min-h-11 items-center gap-2 text-sm" :class="{ 'opacity-60': !hasSeveralDomains }">
                     <Checkbox

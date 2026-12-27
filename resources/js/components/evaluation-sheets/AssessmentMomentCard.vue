@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import AnnulMomentDialog from '@/components/evaluation-sheets/AnnulMomentDialog.vue';
 import EvaluationSheetEntryLinks from '@/components/evaluation-sheets/EvaluationSheetEntryLinks.vue';
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -214,24 +215,24 @@ function submit(): void {
             </div>
 
             <div v-if="canRectify && valid.is_valid" class="flex flex-wrap gap-2">
-                <button
+                <Button variant="outline" size="sm"
                     type="button"
-                    class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                    class="min-h-11 md:min-h-9"
                     data-testid="moment-rectify-button"
                     :aria-label="`Retificar ${valid.title}`"
                     @click="open = true"
                 >
                     Retificar
-                </button>
-                <button
+                </Button>
+                <Button variant="destructive-soft" size="sm"
                     type="button"
-                    class="min-h-11 rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-900 hover:bg-red-50 md:min-h-9"
+                    class="min-h-11 md:min-h-9"
                     data-testid="moment-annul-button"
                     :aria-label="`Anular ${valid.title}`"
                     @click="annulOpen = true"
                 >
                     Anular
-                </button>
+                </Button>
             </div>
         </div>
 
@@ -404,21 +405,21 @@ function submit(): void {
                     </div>
 
                     <DialogFooter>
-                        <button
+                        <Button variant="outline" size="sm"
                             type="button"
-                            class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                            class="min-h-11 md:min-h-9"
                             @click="open = false"
                         >
                             Cancelar
-                        </button>
-                        <button
+                        </Button>
+                        <Button size="sm"
                             type="submit"
-                            class="min-h-11 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 md:min-h-9"
+                            class="min-h-11 md:min-h-9"
                             :disabled="!canSubmit"
                             data-testid="moment-rectify-submit"
                         >
                             {{ submitting ? 'A retificar…' : 'Retificar' }}
-                        </button>
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

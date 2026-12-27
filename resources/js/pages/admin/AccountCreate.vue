@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { Button } from '@/components/ui/button';
 
 defineProps<{ plans: { key: string; name: string }[] }>();
 
@@ -141,14 +142,15 @@ function submit(): void {
             </label>
 
             <div class="flex justify-end gap-2">
-                <Link href="/admin" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40">Cancelar</Link>
-                <button
+                <Button as-child variant="outline">
+                    <Link href="/admin">Cancelar</Link>
+                </Button>
+                <Button
                     type="submit"
-                    class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                     :disabled="form.processing"
                 >
                     Criar conta
-                </button>
+                </Button>
             </div>
         </form>
     </div>

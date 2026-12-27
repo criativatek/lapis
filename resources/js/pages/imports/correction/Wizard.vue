@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert, CircleCheck, CircleHelp, MinusCircle } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -1112,7 +1113,7 @@ const reviewTotalPossible = computed<string>(() => {
         }
     }
 
-    return String(Number(total.toFixed(4)));
+    return String(Number(total.toFixed(4))).replace('.', ',');
 });
 
 function reviewSubtotal(
@@ -1192,20 +1193,18 @@ const typeName = computed(
                     </DialogDescription>
                 </DialogHeader>
                 <DialogFooter>
-                    <button
+                    <Button variant="outline"
                         type="button"
-                        class="rounded-md border border-border px-4 py-2 text-sm"
                         @click="cancelDialogOpen = false"
                     >
                         Manter importação
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="destructive"
                         type="button"
-                        class="rounded-md bg-destructive px-4 py-2 text-sm text-white"
                         @click="cancelImport"
                     >
                         Cancelar importação
-                    </button>
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -1949,14 +1948,13 @@ const typeName = computed(
               screen that has not done its job (§8).
             -->
             <div v-if="resultsAreRead" class="flex flex-wrap items-center gap-3">
-                <button
+                <Button
                     type="button"
-                    class="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     :disabled="undecidedStudents > 0 || form.processing"
                     @click="save(3)"
                 >
                     Guardar e continuar
-                </button>
+                </Button>
                 <span
                     v-if="undecidedStudents > 0"
                     class="text-xs text-muted-foreground"
@@ -2673,14 +2671,13 @@ const typeName = computed(
             </div>
 
             <div class="space-y-2">
-                <button
+                <Button
                     type="button"
-                    class="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     :disabled="missing.length > 0 || form.processing"
                     @click="save(4)"
                 >
                     Guardar e continuar
-                </button>
+                </Button>
                 <!-- Never a generic «falta preencher a configuração»: one line
                      per control that is actually empty (§11). -->
                 <ul
@@ -3191,14 +3188,13 @@ const typeName = computed(
             <div
                 class="flex flex-wrap items-center gap-3 border-t border-border pt-4"
             >
-                <button
+                <Button
                     type="button"
-                    class="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
                     :disabled="!preview.can_confirm || (blockedStudents.length > 0 && !skipBlocked)"
                     @click="confirmImport"
                 >
                     Confirmar importação
-                </button>
+                </Button>
                 <span
                     v-if="!preview.can_confirm"
                     class="text-xs text-muted-foreground"

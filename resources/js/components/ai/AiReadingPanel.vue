@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
+import { Button } from '@/components/ui/button';
 
 /**
  * The shape every «pedir uma leitura à IA» panel in this application has.
@@ -171,16 +172,16 @@ function run(): void {
                 <p class="mt-0.5 text-xs text-muted-foreground">{{ description }}</p>
             </div>
 
-            <button
+            <Button variant="outline"
                 v-if="canRun"
                 type="button"
                 :disabled="running"
-                class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border px-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50"
+                class="shrink-0"
                 @click="run"
             >
                 <Sparkles aria-hidden="true" class="size-3.5" />
                 {{ buttonLabel }}
-            </button>
+            </Button>
         </div>
 
         <!-- TWO UNAVAILABLE STATES, NOT ONE. «O plano não inclui» is for the

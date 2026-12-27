@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { NotebookPen } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
 import { notebookDate, scopeBadgeClass } from '@/lib/studentNotebook';
 import type { NotebookSummary } from '@/lib/studentNotebook';
 
@@ -49,15 +50,15 @@ withDefaults(
         </ul>
 
         <div class="flex flex-wrap gap-2">
-            <Link
-                v-if="notebook.can_write"
-                :href="`${notebook.href}#novo-registo`"
-                class="inline-flex min-h-11 items-center gap-1.5 rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
-                data-testid="student-notebook-new"
-            >
-                <NotebookPen class="size-4" aria-hidden="true" />
-                Novo registo
-            </Link>
+            <Button as-child v-if="notebook.can_write" variant="outline" class="min-h-11">
+                <Link
+                    :href="`${notebook.href}#novo-registo`"
+                    data-testid="student-notebook-new"
+                >
+                    <NotebookPen class="size-4" aria-hidden="true" />
+                    Novo registo
+                </Link>
+            </Button>
             <Link :href="notebook.href" class="inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4" data-testid="student-notebook-open">
                 Abrir a caderneta ({{ notebook.count }})
             </Link>

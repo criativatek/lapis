@@ -28,7 +28,9 @@ import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
-type Option = { id: number; label: string; default_purpose?: string };
+// `removed`: domínio que saiu do perfil mas que este elemento ainda usa —
+// mantém-se onde já está e não se oferece a questões novas.
+type Option = { id: number; label: string; default_purpose?: string; name?: string; removed?: boolean };
 type PeriodOption = Option & { starts_on?: string; ends_on?: string };
 
 // A sentinel, never a real id (those start at 1) — selecting it reveals the
@@ -801,6 +803,10 @@ function newQuickItem(domainId: number): ItemRow {
     };
 }
 
+function isRemovedDomain(domainId: number): boolean {
+    return props.domains.some((domain) => domain.id === domainId && domain.removed);
+}
+
 function addQuickQuestion(domainId: number): void {
     form.items.push(newQuickItem(domainId));
     renumberQuickItems();
@@ -811,8 +817,16 @@ function removeQuickQuestion(domainId: number): void {
     const rows = quickItemsByDomain.value.get(domainId) ?? [];
 
     if (rows.length <= 1) {
+        if (!confirmRemovedDomainRemoval(domainId)) {
+            return;
+        }
+
         selectedDomainIds.value = selectedDomainIds.value.filter((id) => id !== domainId);
 
+        return;
+    }
+
+    if (!confirmRemovedDomainQuestion(domainId)) {
         return;
     }
 
@@ -837,6 +851,63 @@ function toggleQuickAllocations(item: ItemRow): void {
 
 let previousSelectedDomainIds = [...selectedDomainIds.value];
 
+// Um domínio retirado não se pode voltar a marcar: no modo rápido, tirá-lo
+// leva as questões dele, e por isso pergunta-se antes. No avançado não leva
+// nada, e a caixa só se solta quando já nenhuma questão o usa.
+function confirmRemovedDomainRemoval(domainId: number): boolean {
+    const domain = props.domains.find((candidate) => candidate.id === domainId);
+
+    if (!domain?.removed || creationMode.value !== 'quick') {
+        return true;
+    }
+
+    return window.confirm(
+        `"${domain.name ?? domain.label}" saiu do perfil: se o desmarcar, as questões só deste domínio saem do elemento, nas repartidas a parte dele passa para os outros domínios, as cotações são redistribuídas e não o pode voltar a marcar (para desfazer, saia sem guardar). Continuar?`,
+    );
+}
+
+// «− Questão» num domínio retirado: a questão não se pode voltar a criar.
+function confirmRemovedDomainQuestion(domainId: number): boolean {
+    const domain = props.domains.find((candidate) => candidate.id === domainId);
+
+    if (!domain?.removed) {
+        return true;
+    }
+
+    return window.confirm(
+        `"${domain.name ?? domain.label}" saiu do perfil: se retirar esta questão, as cotações são redistribuídas e não a pode voltar a criar neste domínio (para desfazer, saia sem guardar). Continuar?`,
+    );
+}
+
+function domainHint(domain: Option): string | undefined {
+    if (!domain.removed) {
+        return undefined;
+    }
+
+    if (!selectedDomainIds.value.includes(domain.id)) {
+        return 'Este domínio saiu do perfil: não se pode voltar a marcar.';
+    }
+
+    return canToggleDomain(domain) ? undefined : 'Este domínio saiu do perfil: só se pode desmarcar quando nenhuma questão o usar.';
+}
+
+function onDomainClick(domainId: number, event: Event): void {
+    if (selectedDomainIds.value.includes(domainId) && !confirmRemovedDomainRemoval(domainId)) {
+        event.preventDefault();
+    }
+}
+
+function canToggleDomain(domain: Option): boolean {
+    if (!domain.removed) {
+        return true;
+    }
+
+    return (
+        selectedDomainIds.value.includes(domain.id) &&
+        (creationMode.value === 'quick' || !form.items.some((item) => item.domains.some((allocation) => allocation.domain_id === domain.id)))
+    );
+}
+
 watch(selectedDomainIds, (domainIds) => {
     if (creationMode.value !== 'quick') {
         previousSelectedDomainIds = [...domainIds];
@@ -854,7 +925,11 @@ watch(selectedDomainIds, (domainIds) => {
     }
 
     for (const domainId of removed) {
-        form.items = form.items.filter((item) => homeDomainId(item) !== domainId);
+        // Um domínio retirado só leva as questões que são só dele: as repartidas
+        // ficam, e a parte dele passa para os outros (é o que a pergunta diz).
+        form.items = isRemovedDomain(domainId)
+            ? form.items.filter((item) => item.domains.length === 0 || item.domains.some((allocation) => allocation.domain_id !== domainId))
+            : form.items.filter((item) => homeDomainId(item) !== domainId);
 
         for (const item of form.items) {
             if (!item.domains.some((allocation) => allocation.domain_id === domainId)) {
@@ -970,7 +1045,9 @@ watch(
             const points = Number(item.points_possible) || 0;
 
             if (item.domains.length === 0) {
-                item.domains.push({ domain_id: domainId, points });
+                if (!isRemovedDomain(domainId)) {
+                    item.domains.push({ domain_id: domainId, points });
+                }
 
                 continue;
             }
@@ -2155,8 +2232,17 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                         v-for="domain in domains"
                         :key="domain.id"
                         class="flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm"
+                        :title="domainHint(domain)"
                     >
-                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" @change="structureAttempted = true" />
+                        <input
+                            v-model="selectedDomainIds"
+                            type="checkbox"
+                            :value="domain.id"
+                            class="size-4"
+                            :disabled="!canToggleDomain(domain)"
+                            @click="onDomainClick(domain.id, $event)"
+                            @change="structureAttempted = true"
+                        />
                         {{ domain.label }}
                     </label>
                 </div>
@@ -2184,7 +2270,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                             <Button type="button" variant="outline" size="sm" @click="removeQuickQuestion(domainId)">
                                 {{ (quickItemsByDomain.get(domainId)?.length ?? 0) === 1 ? 'Remover domínio' : '− Questão' }}
                             </Button>
-                            <Button type="button" variant="outline" size="sm" @click="addQuickQuestion(domainId)">
+                            <Button v-if="!isRemovedDomain(domainId)" type="button" variant="outline" size="sm" @click="addQuickQuestion(domainId)">
                                 <Plus class="size-4" /> Questão
                             </Button>
                         </div>
@@ -2433,12 +2519,14 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                     v-for="domain in domains"
                     :key="domain.id"
                     class="flex items-center gap-2 text-sm"
+                    :title="domainHint(domain)"
                 >
                     <input
                         v-model="selectedDomainIds"
                         type="checkbox"
                         :value="domain.id"
                         class="size-4"
+                        :disabled="!canToggleDomain(domain)"
                     />
                     {{ domain.label }}
                 </label>

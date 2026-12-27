@@ -50,7 +50,20 @@ export type DomainResult = {
  * them (App\\Services\\Assessment\\InstrumentPointsSummary): the profile's absence rule and the
  * bonus rule are already applied there and are NOT redone here.
  */
-export type PointsFigure = { counted: number | null; possible: number; applies?: boolean; absent?: boolean; not_attending?: boolean; not_applicable_reason?: string };
+export type PointsFigure = {
+    counted: number | null;
+    possible: number;
+    /**
+     * THE CLASSIFICATION OF THE ELEMENT, computed by the server in DECIMAL (counted / possible × 100, the
+     * engine's canonical six places — InstrumentPointsSummary::classification). When present it is THE
+     * figure: the client never divides again, so 99/200 is 49,5 % on every surface, never 49,4999…
+     */
+    percent_exact?: string | null;
+    applies?: boolean;
+    absent?: boolean;
+    not_attending?: boolean;
+    not_applicable_reason?: string;
+};
 
 /**
  * The note for a percentage whose effective denominator differs from the marks shown beside it
@@ -64,10 +77,17 @@ export function denominatorNote(figure: PointsFigure | null | undefined, shownMa
     return `percentagem sobre ${String(Number(figure!.possible.toFixed(4))).replace('.', ',')} pts avaliados`;
 }
 
-/** counted / possible, in percent and unrounded; null when the server has nothing to divide. */
+/**
+ * The classification of the element in percent, unrounded: the server's exact value when it sent one
+ * (percent_exact), otherwise counted / possible; null when there is nothing to divide.
+ */
 export function exactPercentFor(figure: PointsFigure | null | undefined): number | null {
     if (!figure || figure.counted === null || figure.possible <= 0) {
         return null;
+    }
+
+    if (typeof figure.percent_exact === 'string') {
+        return Number(figure.percent_exact);
     }
 
     return (figure.counted / figure.possible) * 100;

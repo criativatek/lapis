@@ -24,6 +24,9 @@ use App\Services\Assessment\FullAbsence;
  */
 class BuildResultsAnalysis
 {
+    /** A cell with nothing to show (no value, no state of its own). */
+    private const EMPTY_CELL = ['value' => null, 'exact' => null, 'value_precise' => null, 'band' => null, 'below_threshold' => null, 'is_partial' => false];
+
     public function __construct(protected ResultsAnalyzer $analyzer) {}
 
     /**
@@ -151,6 +154,10 @@ class BuildResultsAnalysis
                 'status' => $student['status'],
                 'status_label' => $student['status_label'],
                 'global' => $student['global'],
+                // A média ponderada dos domínios: indicador complementar, secundário na grelha.
+                'weighted' => $student['weighted'] ?? self::EMPTY_CELL,
+                'weighted_status' => $student['weighted_status'] ?? $student['status'],
+                'weighted_status_label' => $student['weighted_status_label'] ?? $student['status_label'],
                 'domains' => $student['domains'],
             ] + FullAbsence::key($student['full_absence'] ?? null)
                 + (isset($student['not_applicable_reason']) ? ['not_applicable_reason' => $student['not_applicable_reason']] : []);
@@ -298,10 +305,12 @@ class BuildResultsAnalysis
         }
 
         $students = [];
+        $weightedByKey = $context?->weightedObservations() ?? [];
 
         foreach ($enrollments as $enrollment) {
             $key = (string) $enrollment->getKey();
             $global = $globalByKey[$key] ?? null;
+            $weighted = $weightedByKey[$key] ?? null;
 
             $domainsCell = [];
             foreach ($domainByKey as $domainKey => $observations) {
@@ -315,9 +324,10 @@ class BuildResultsAnalysis
                 'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
                 'status' => $global?->status->value ?? ObservationStatus::Pending->value,
                 'status_label' => $global?->status->label() ?? ObservationStatus::Pending->label(),
-                'global' => $global === null
-                    ? ['value' => null, 'exact' => null, 'value_precise' => null, 'band' => null, 'below_threshold' => null, 'is_partial' => false]
-                    : $this->cell($global, $bands, $threshold),
+                // A classificação do elemento (pontuação obtida / cotação aplicável).
+                'global' => $global === null ? self::EMPTY_CELL : $this->cell($global, $bands, $threshold),
+                // A média ponderada dos domínios (pesos do perfil): só a grelha a mostra, em segundo plano.
+                'weighted' => $weighted === null ? self::EMPTY_CELL : $this->cell($weighted, $bands, $threshold),
                 'domains' => $domainsCell,
             ];
 
@@ -347,6 +357,14 @@ class BuildResultsAnalysis
                 $students[array_key_last($students)]['status_label'] = FullAbsence::LABEL;
                 $students[array_key_last($students)]['full_absence'] = $absence;
             }
+
+            // O estado da média ponderada dos domínios: o mesmo do elemento, salvo quando um tem valor e o
+            // outro não (questões sem domínio: o elemento está classificado, os domínios ainda não).
+            $last = array_key_last($students);
+            $students[$last]['weighted_status'] = $weighted?->status->value ?? $students[$last]['status'];
+            $students[$last]['weighted_status_label'] = $weighted !== null && $weighted->status !== $global?->status
+                ? $weighted->status->label()
+                : $students[$last]['status_label'];
         }
 
         return $students;

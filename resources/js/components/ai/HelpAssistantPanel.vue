@@ -4,6 +4,7 @@ import { BookOpen, RotateCcw, Sparkles } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import AiDisclosure from '@/components/ai/AiDisclosure.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
+import { Button } from '@/components/ui/button';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { assistant } from '@/routes/help';
 
@@ -185,15 +186,14 @@ function send(): void {
                 @proceed="privacy.proceed()"
             />
 
-            <button
+            <Button
                 v-if="!privacy.awaitingConfirmation.value"
                 type="submit"
                 :disabled="!canAsk"
-                class="inline-flex h-9 items-center gap-1.5 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
             >
                 <Sparkles aria-hidden="true" class="size-3.5" />
                 {{ asking ? 'A procurar na documentação…' : 'Perguntar' }}
-            </button>
+            </Button>
         </form>
 
         <!-- One live region for everything that arrives after a click, so a

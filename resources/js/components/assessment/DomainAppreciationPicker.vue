@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import InputError from '@/components/InputError.vue';
+import { Button } from '@/components/ui/button';
 
 /**
  * A LISTA FECHADA DE MENÇÕES DE UMA ESCALA, e a acção de voltar à proposta.
@@ -72,15 +73,14 @@ const emit = defineEmits<{ save: [scaleLevelId: number | null] }>();
         <InputError :message="error ?? undefined" />
 
         <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
-            <button
+            <Button variant="outline" size="sm"
                 v-if="chosenId !== null"
                 type="button"
                 :disabled="saving"
-                class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 disabled:opacity-60"
                 @click="emit('save', null)"
             >
                 Usar a proposta do Lapispro
-            </button>
+            </Button>
             <span v-else class="text-xs text-muted-foreground">{{ currentSummary }}</span>
             <slot name="actions" />
         </div>

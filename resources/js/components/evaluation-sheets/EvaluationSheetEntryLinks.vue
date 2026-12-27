@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { Download, Printer } from '@lucide/vue';
 import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
+import { Button } from '@/components/ui/button';
 import type { EvaluationSheetHistoryEntry } from '@/types';
 
 /**
@@ -25,44 +26,47 @@ defineProps<{
              autoriza a turma e confirma que o registo é dela. -->
         <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />
 
-        <a
-            v-if="entry.has_file"
-            :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"
-            class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-        >
-            <Download class="size-3.5" />
-            Grelha do Inovar
-        </a>
+        <Button as-child v-if="entry.has_file" variant="outline" size="sm" class="text-xs">
+            <a
+                :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"
+            >
+                <Download class="size-3.5" />
+                Grelha do Inovar
+            </a>
+        </Button>
 
         <!-- ESTE MOMENTO, EM FICHEIRO. Gerado a partir do que ficou guardado e
              de mais nada: alterar a pauta atual depois disto não muda uma
              célula do que sai daqui. -->
         <div class="flex flex-wrap items-center justify-end gap-1">
             <span class="text-xs text-muted-foreground">Exportar:</span>
-            <a
-                :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
-                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                :aria-label="`Exportar ${entry.moment_label} (${entry.scope_label}) em CSV`"
-            >
-                <Download class="size-3.5" />
-                CSV
-            </a>
-            <a
-                :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/xlsx`"
-                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                :aria-label="`Exportar ${entry.moment_label} (${entry.scope_label}) em Excel`"
-            >
-                <Download class="size-3.5" />
-                Excel
-            </a>
-            <Link
-                :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
-                class="inline-flex items-center gap-1 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted/40"
-                :aria-label="`Grelha para imprimir de ${entry.moment_label} (${entry.scope_label})`"
-            >
-                <Printer class="size-3.5" />
-                Grelha para imprimir
-            </Link>
+            <Button as-child variant="outline" size="sm" class="text-xs">
+                <a
+                    :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/csv`"
+                    :aria-label="`Exportar ${entry.moment_label} (${entry.scope_label}) em CSV`"
+                >
+                    <Download class="size-3.5" />
+                    CSV
+                </a>
+            </Button>
+            <Button as-child variant="outline" size="sm" class="text-xs">
+                <a
+                    :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/xlsx`"
+                    :aria-label="`Exportar ${entry.moment_label} (${entry.scope_label}) em Excel`"
+                >
+                    <Download class="size-3.5" />
+                    Excel
+                </a>
+            </Button>
+            <Button as-child variant="outline" size="sm" class="text-xs">
+                <Link
+                    :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/impressao`"
+                    :aria-label="`Grelha para imprimir de ${entry.moment_label} (${entry.scope_label})`"
+                >
+                    <Printer class="size-3.5" />
+                    Grelha para imprimir
+                </Link>
+            </Button>
         </div>
     </div>
 </template>

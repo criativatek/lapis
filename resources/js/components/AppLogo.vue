@@ -26,7 +26,7 @@ withDefaults(defineProps<{ variant?: 'default' | 'sidebar' }>(), {
             class="mt-0.5 max-w-44 text-xs leading-snug text-pretty"
             :class="
                 variant === 'sidebar'
-                    ? 'text-sidebar-foreground/90'
+                    ? 'text-sidebar-foreground/90 shorter:hidden'
                     : 'text-muted-foreground'
             "
             data-testid="brand-slogan"
