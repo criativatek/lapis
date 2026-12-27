@@ -219,7 +219,7 @@ export type SynopticElementResult = {
     /**
      * O que foi registado sob domínios que a versão atual do perfil já não tem
      * (decisão 9.6): pontos e percentagem do próprio elemento, só para
-     * apresentar — fora do cálculo atual, sem nível. Só existe quando há algum.
+     * apresentar — fora do cálculo do período, sem nível. Só existe quando há algum.
      */
     removed_domains?: { domain_id: number; name: string; points_earned: string; points_possible: string; normalized_value: string | null }[];
 };

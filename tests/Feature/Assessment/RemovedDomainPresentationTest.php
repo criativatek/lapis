@@ -155,7 +155,7 @@ class RemovedDomainPresentationTest extends TestCase
         $domains = collect($elements)->firstWhere('title', 'Teste de Compreensão Leitora')['domains'];
         $names = collect($domains)->pluck('name')->all();
 
-        $this->assertContains('Gramática — versão 1 do perfil; fora do cálculo atual', $names);
+        $this->assertContains('Gramática — versão 1 do perfil; fora do cálculo do período', $names);
         $this->assertNotContains('(domínio removido)', $names);
         $this->assertTrue(collect($domains)->firstWhere('domain_id', $this->grammarId())['outside_calculation']);
         $this->assertArrayNotHasKey('outside_calculation', collect($domains)->firstWhere('name', 'Leitura'));
@@ -192,7 +192,7 @@ class RemovedDomainPresentationTest extends TestCase
             $this->assertArrayHasKey('removed_domains', $row);
             $reading = collect($row['removed_domains'])->firstWhere('domain_id', $grammarId);
             $this->assertNotNull($reading);
-            $this->assertSame('Gramática — versão 1 do perfil; fora do cálculo atual', $reading['name']);
+            $this->assertSame('Gramática — versão 1 do perfil; fora do cálculo do período', $reading['name']);
 
             $this->assertSame($rowBefore['applicable'], $row['applicable']);
 
@@ -227,7 +227,7 @@ class RemovedDomainPresentationTest extends TestCase
                     ->flatMap(fn (array $item): array => $item['domains'])
                     ->pluck('context_note', 'name');
 
-                $this->assertSame('versão 1 do perfil; fora do cálculo atual', $notes['Gramática']);
+                $this->assertSame('versão 1 do perfil; fora do cálculo do período', $notes['Gramática']);
                 $this->assertNull($notes['Leitura']);
             });
     }
@@ -239,13 +239,13 @@ class RemovedDomainPresentationTest extends TestCase
 
         // Antes de a turma mudar de versão, nenhum domínio é «fora do cálculo».
         $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}/edit")->assertOk()->assertInertia(
-            fn (Assert $page) => $page->where('domains', fn ($domains) => ! collect($domains)->pluck('label')->contains(fn (string $label): bool => str_contains($label, 'fora do cálculo atual'))),
+            fn (Assert $page) => $page->where('domains', fn ($domains) => ! collect($domains)->pluck('label')->contains(fn (string $label): bool => str_contains($label, 'fora do cálculo do período'))),
         );
 
         $this->migrateTo($this->versionWithoutGrammar());
 
         $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}/edit")->assertOk()->assertInertia(
-            fn (Assert $page) => $page->where('domains', fn ($domains) => collect($domains)->pluck('label')->contains('Gramática — versão 1 do perfil; fora do cálculo atual')),
+            fn (Assert $page) => $page->where('domains', fn ($domains) => collect($domains)->pluck('label')->contains('Gramática — versão 1 do perfil; fora do cálculo do período')),
         );
     }
 

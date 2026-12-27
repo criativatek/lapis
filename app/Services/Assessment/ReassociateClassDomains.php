@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  *
  * Quando a turma muda para um perfil de outra disciplina — ou para uma versão
  * que retira domínios —, as perguntas dos elementos continuam alocadas aos
- * domínios antigos: ficam guardadas, mas «fora do cálculo atual», e os elementos
+ * domínios antigos: ficam guardadas, mas «fora do cálculo do período», e os elementos
  * deixam de contar. Aqui diz-se, uma vez por domínio antigo, a que domínio
  * atual passa o que lá estava — em vez de elemento a elemento.
  *
@@ -48,7 +48,7 @@ class ReassociateClassDomains
     ) {}
 
     /**
-     * Os domínios fora do cálculo atual que os elementos da turma ainda usam,
+     * Os domínios fora do cálculo do período que os elementos da turma ainda usam,
      * os destinos possíveis e uma sugestão por nome igual.
      *
      * @return array{
@@ -151,6 +151,13 @@ class ReassociateClassDomains
             // Lock the class and re-read it inside the transaction: the version in
             // force and the allocations are validated against what is real now.
             $locked = SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->firstOrFail();
+
+            // Os elementos também: a gravação de um elemento bloqueia-o a ele
+            // (InstrumentBuilder) e não a turma. Sem isto, gravar e reassociar ao
+            // mesmo tempo somava as duas repartições (questões acima de 100 %).
+            // Por ordem de id, para duas reassociações não se cruzarem.
+            Instrument::query()->where('class_id', $locked->getKey())->orderBy('id')->lockForUpdate()->pluck('id');
+
             $mapping = $this->validated($locked, $mapping);
 
             if (count(array_filter($mapping, fn ($target): bool => $target !== null)) === 0) {
@@ -264,7 +271,7 @@ class ReassociateClassDomains
             $target = $target === null || $target === '' ? null : (int) $target;
 
             if (! in_array($origin, $outside, true)) {
-                throw ValidationException::withMessages(['mapping' => __('O domínio de origem não está fora do cálculo atual desta turma.')]);
+                throw ValidationException::withMessages(['mapping' => __('O domínio de origem não está fora do cálculo do período desta turma.')]);
             }
 
             if ($target !== null && ! in_array($target, $currentIds, true)) {

@@ -112,8 +112,8 @@ describe('uniqueMentionShorts', () => {
 describe('SUMMARY_SHORT', () => {
     it('as colunas-resumo fixas', () => {
         expect(SUMMARY_SHORT).toEqual({
-            raw: 'Bruta',
-            result: 'Res.',
+            raw: 'Obtida',
+            result: 'Class.',
             level: 'Nív.',
             weighted_average: 'Média',
             assigned_level: 'Nível',

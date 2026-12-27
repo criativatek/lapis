@@ -371,7 +371,8 @@ class InstrumentGridValidationTest extends TestCase
         foreach (array_values($cells) as $index => $cell) {
             $this->assertSame($this->screenPercent($cell) ?? '—', rtrim($row['cells'][$domainPositions[$index]]['text'], ' *'));
         }
-        $this->assertNotSame('75,0 %', $row['cells'][array_search('result', $kinds, true)]['text'], 'the engine weights by domain, so the global is not 15/20');
+        // ADR-0022: the classification of the element is points over the cotação — the split question counts once.
+        $this->assertSame('75,0 %', $row['cells'][array_search('result', $kinds, true)]['text'], 'the classification of the element is 15/20');
 
         // And the chart by domain is those same means.
         $this->assertCount(3, $document['charts']['means']['bars']);
@@ -433,7 +434,7 @@ class InstrumentGridValidationTest extends TestCase
 
         // And the sheet says why 12/10 sits next to 100,0 % (motor v1.2).
         $this->assertContains(
-            'A pontuação bruta é a soma dos pontos lançados. O resultado aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.',
+            'A pontuação obtida é a soma dos pontos lançados. A classificação aplica a regra do bónus: o bónus só conta até à cotação das questões normais de cada domínio, e um desconto não leva um domínio abaixo de 0.',
             $document['notes'],
         );
 
@@ -449,8 +450,8 @@ class InstrumentGridValidationTest extends TestCase
         $this->assertSame('0.000000', $official['students'][$fifth]['bonus']['adjustment']);
         $summary = $this->asTenant(fn (): array => app(AssessmentSummaryQuery::class)->summaryFor(Instrument::findOrFail($instrument->id)));
         $rows = collect($summary['students'])->keyBy('enrollment_id');
-        $this->assertSame(['counted' => 10.0, 'possible' => 10.0, 'absent' => false], $rows[$first]['points']);
-        $this->assertSame(['counted' => 10.0, 'possible' => 10.0, 'absent' => false], $rows[$fifth]['points']);
+        $this->assertSame(['counted' => 10.0, 'possible' => 10.0, 'percent_exact' => '100.000000', 'absent' => false], $rows[$first]['points']);
+        $this->assertSame(['counted' => 10.0, 'possible' => 10.0, 'percent_exact' => '100.000000', 'absent' => false], $rows[$fifth]['points']);
 
         // The chart by question: the bonus question is 3 points earned over 6 × 2 possible.
         $bonus = array_column($document['charts']['questions']['bars'], null, 'label')['B1'];

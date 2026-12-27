@@ -6,6 +6,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { plainDate } from '@/lib/plainDate';
 import { capitalizeFirst } from '@/lib/text';
 
 export type RecurringLessonSlot = {
@@ -268,8 +269,18 @@ function remove(slot: RecurringLessonSlot): void {
                         v-if="slot.starts_on || slot.ends_on"
                         class="mt-1 text-xs text-muted-foreground"
                     >
-                        Vigência: {{ slot.starts_on ?? 'início do ano' }} a
-                        {{ slot.ends_on ?? 'fim do ano' }}
+                        Vigência:
+                        {{
+                            slot.starts_on
+                                ? plainDate(slot.starts_on)
+                                : 'início do ano'
+                        }}
+                        a
+                        {{
+                            slot.ends_on
+                                ? plainDate(slot.ends_on)
+                                : 'fim do ano'
+                        }}
                     </p>
                 </div>
                 <div class="flex gap-2">
@@ -465,7 +476,11 @@ function remove(slot: RecurringLessonSlot): void {
                 </p>
             </div>
             <InputError :message="form.errors.class_id" />
-            <Button type="submit" class="min-h-11" :disabled="form.processing"
+            <Button
+                type="submit"
+                data-emphasis="when-another"
+                class="min-h-11"
+                :disabled="form.processing"
                 ><Plus v-if="!editingUlid" class="size-4" />{{
                     form.processing
                         ? 'A guardar…'

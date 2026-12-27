@@ -2,6 +2,7 @@
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import ClassPicker from '@/components/records/ClassPicker.vue';
+import { Button } from '@/components/ui/button';
 import type { ConsultationFilters, RegisterContext } from '@/lib/recordFollowup';
 import { formatDay, tabQuery, weekday } from '@/lib/recordFollowup';
 import HomeworkGrid from '@/pages/records/HomeworkGrid.vue';
@@ -76,15 +77,15 @@ function onDateChange(event: Event): void {
                         <input :value="register.date" :max="register.today" type="date" class="min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm" data-test="register-date" @change="onDateChange" />
                     </label>
                 </div>
-                <button
+                <Button variant="outline"
                     v-if="register.date !== register.today"
                     type="button"
-                    class="min-h-11 rounded-md border border-border px-3 text-sm hover:bg-muted/40"
+                    class="min-h-11"
                     data-test="register-today"
                     @click="go(register.class.ulid, register.today)"
                 >
                     Hoje
-                </button>
+                </Button>
             </div>
 
             <h2 class="text-base font-semibold" data-test="register-heading">

@@ -16,11 +16,11 @@ import {
 } from '@/components/ui/dialog';
 
 /**
- * A grid whose questions have no domain cannot produce a result: the engine
- * only reads a question through its domain, so every row says «Por
- * classificar» with every mark filled in. This says so where the teacher is
- * looking, and offers the one step that fixes it — one domain per section,
- * confirmed once — without asking for a single mark again.
+ * A question without a domain counts for the classification of the element
+ * (points over the cotação, ADR-0022) but never reaches the engine: no domain
+ * performance, no Pauta, no period. This says so where the teacher is looking,
+ * and offers the one step that fixes it — one domain per section, confirmed
+ * once — without asking for a single mark again.
  */
 export type DomainAssignment = {
     needed: boolean;
@@ -140,8 +140,8 @@ function confirmImpact(fingerprint: string): void {
                     }}
                 </p>
                 <p class="mt-1">
-                    Sem domínio, as classificações não entram no cálculo: não há classificação
-                    oficial, resultados por domínio nem acompanhamento da turma.
+                    Sem domínio, estas classificações contam para a classificação do elemento, mas não
+                    entram no desempenho por domínio, na pauta nem na avaliação do período.
                     <template v-if="assignment.locked_reason">
                         {{ assignment.locked_reason }}
                     </template>

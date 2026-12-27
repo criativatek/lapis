@@ -127,11 +127,11 @@ const note = computed(() => {
 </script>
 
 <template>
-    <section class="rounded-2xl border border-border bg-card p-4 sm:px-5" aria-labelledby="dash-day" data-testid="day-ruler">
+    <section class="rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="dash-day" data-testid="day-ruler">
         <SectionHeading id="dash-day" title="Hoje" accent :note="day.items.length > 0 ? note || null : null" />
 
         <!-- Sem nada hoje: diz-se, e diz-se o que há a seguir. -->
-        <p v-if="day.items.length === 0" class="mt-3 font-serif text-base text-muted-foreground italic">Sem aulas nem atividades marcadas para hoje.</p>
+        <p v-if="day.items.length === 0" class="mt-3 text-sm text-muted-foreground">Sem aulas nem atividades marcadas para hoje.</p>
 
         <template v-else>
             <!-- A RÉGUA (de md para cima): proporcional ao tempo, com a hora atual. -->
@@ -191,7 +191,7 @@ const note = computed(() => {
             <div class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                 <span v-for="entry in legend" :key="entry.label" class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" :class="TURMA_BAND[entry.tone]" aria-hidden="true"></span>{{ entry.label }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-(--brand-amber)" aria-hidden="true"></span>registado</span>
-                <span v-if="day.bounds" class="font-serif italic">{{ day.bounds.start }}–{{ day.bounds.end }} · limites do horário desta semana</span>
+                <span v-if="day.bounds" >{{ day.bounds.start }}–{{ day.bounds.end }} · limites do horário desta semana</span>
                 <Link v-if="day.totals.lessons > 0 || linkLabel" :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">{{ linkLabel ?? 'Abrir as aulas de hoje' }} <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
             </div>
         </template>

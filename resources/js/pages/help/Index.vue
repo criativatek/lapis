@@ -75,12 +75,12 @@ const inHigherEducation = computed(
                     class="h-11 w-full rounded-md border border-input bg-transparent pr-3 pl-9 text-sm md:h-10"
                 />
             </div>
-            <button
+            <Button
                 type="submit"
-                class="h-11 shrink-0 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:opacity-90 md:h-10"
+                class="h-11 shrink-0 md:h-10"
             >
                 Pesquisar
-            </button>
+            </Button>
         </form>
 
         <!-- Under the search box, above the articles: a question is what a

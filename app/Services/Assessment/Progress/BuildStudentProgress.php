@@ -23,9 +23,11 @@ use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\FullAbsence;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
+use App\Services\Assessment\InstrumentPointsSummary;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Support\Assessment\DecisionScale;
+use App\Support\Assessment\PercentageDisplay;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -79,6 +81,7 @@ class BuildStudentProgress
         protected ClassResultsCalculator $calculator,
         protected ScaleProposalResolver $proposals,
         protected InstrumentEligibility $eligibility = new InstrumentEligibility,
+        protected InstrumentPointsSummary $points = new InstrumentPointsSummary,
     ) {}
 
     /**
@@ -1089,11 +1092,13 @@ class BuildStudentProgress
     }
 
     /**
-     * The class's own recent avaliações, with one student's own result
-     * resolved through ClassResultsCalculator. The arithmetic stays in the
-     * same CalculationEngine and frozen profile rules used everywhere else;
-     * this method only asks for one outcome per instrument and compares the
-     * resulting normalized values in chronological order.
+     * The class's own recent avaliações, with one student's CLASSIFICATION OF
+     * THE ELEMENT in each (DEC-RESP-20261227-S): the points obtained over the
+     * applicable cotação, by InstrumentPointsSummary — the figure the grid and
+     * Resultados show — and never the weighted average of the domains. The
+     * engine (ClassResultsCalculator) is still asked once per instrument, for
+     * the bonus rule only. The classifications are compared in chronological
+     * order.
      *
      * @return list<array<string, mixed>>
      */
@@ -1108,12 +1113,16 @@ class BuildStudentProgress
             ->get();
 
         $outcomes = $this->calculator->forInstruments($class, $enrollment, $instruments);
-        // Faltou a tudo num elemento: a regra única, sobre as questões sem bónus. Uma consulta.
+        // As células do aluno nestes elementos, numa consulta: a classificação de cada elemento e a
+        // falta a tudo (a regra única, sobre as questões sem bónus) leem-se delas.
         $states = StudentItemScore::query()
             ->where('enrollment_id', $enrollment->getKey())
             ->whereIn('instrument_id', $instruments->modelKeys())
-            ->get(['instrument_item_id', 'result_state'])
+            ->get()
             ->keyBy('instrument_item_id');
+        $absenceMode = $class->profileVersion->absence_mode ?? 'exclude_all_warn';
+        // As questões de domínios retirados ficam fora da classificação do elemento (countsForElement).
+        $profileDomainIds = $class->profileVersion === null ? null : array_values($class->profileVersion->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all());
         $windows = ClassCohort::windowsFor(collect([(int) $enrollment->getKey()]));
         $chronological = $instruments->sortBy([
             ['applied_on', 'asc'],
@@ -1124,10 +1133,23 @@ class BuildStudentProgress
 
         foreach ($chronological as $instrument) {
             $outcome = $outcomes[(int) $instrument->getKey()] ?? null;
-            $value = $outcome?->normalizedValue === null
+            // A classificação do elemento — sem perfil o motor não tem leitura, e o elemento também não.
+            $applies = $outcome !== null && InstrumentCompleteness::notApplicableReason($enrollment, $instrument, $windows) === null;
+            $exact = $applies
+                ? $this->points->figureFor(
+                    $instrument->items,
+                    // toBase(): only() de uma coleção Eloquent filtra pela chave do MODELO, não pela da coleção.
+                    $states->toBase()->only($instrument->items->modelKeys())->all(),
+                    $absenceMode,
+                    InstrumentPointsSummary::bonusAdjustment($outcome),
+                    $profileDomainIds,
+                )['percent_exact']
+                : null;
+            $value = $exact === null
                 ? null
-                : Bc::round(Bc::of($outcome->normalizedValue), BuildResultsProgression::PRECISION, 'half_up');
-            $level = $this->proposals->bandFor($class->profileVersion?->scale, $outcome?->normalizedValue);
+                // Cortada, nunca arredondada (domain-model §6): 69,495 é 69,4 e não 69,5 ao lado de «Suficiente».
+                : PercentageDisplay::truncate($exact, BuildResultsProgression::PRECISION);
+            $level = $this->proposals->bandFor($class->profileVersion?->scale, $exact);
 
             $normalStates = array_values($instrument->items
                 ->reject(fn ($item): bool => (bool) $item->is_bonus)

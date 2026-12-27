@@ -16,8 +16,8 @@ final class Abbreviations
     private const PARTICLES = ['de', 'da', 'do', 'das', 'dos', 'e', 'a', 'o', 'as', 'os', 'em', 'no', 'na', 'nos', 'nas', 'com', 'para', 'por'];
 
     private const SUMMARY = [
-        'raw' => 'Bruta',
-        'result' => 'Res.',
+        'raw' => 'Obtida',
+        'result' => 'Class.',
         'level' => 'Nív.',
         'weighted_average' => 'Média',
         'assigned_level' => 'Nível',

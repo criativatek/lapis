@@ -7,6 +7,22 @@
 > O `.impeccable.md` continua a mandar no **site público**; este ficheiro manda
 > na **app autenticada** e evolui — nunca contradiz — a mesma marca.
 
+## Identidade «F» (0.335.0) — prevalece sobre o que abaixo contrariar
+
+Aprovada pelo responsável para a aplicação autenticada (`<html data-app>`; as páginas públicas
+e de entrada não mudam). Valores em `resources/css/app.css`; ajustes globais em
+`resources/css/identidade.css`.
+
+- **Barra lateral clara** integrada na página (`#F2F1EC`), no escuro **ardósia** (`#182131`).
+  Atual: fundo azul suave, filete âmbar, 600. «Configuração e ajuda» recolhível no rodapé.
+  «Aulas e Sumários» com o ícone num marcador âmbar (nunca fundo de linha nem filete).
+- **Cor:** papel `#F8F7F3`, tinta `#191E28`, uma tinta de ação `#2153BD` (escuro `#8AB2F4`);
+  contornos de campo a 3:1; selecionar não é agir (azul cheio só para agir).
+- **Tipografia:** Instrument Sans em tudo; **a saudação do Painel em Manrope 600**
+  (auto-alojada, `@fontsource-variable/manrope`), em vez de Newsreader.
+- **Painel:** «Hoje» azul, «Sumários» verde e «Pendentes» âmbar (só quando há o que tratar),
+  muito suaves, sempre com outro sinal além da cor.
+
 ## Contexto de produto
 
 - **O que é:** avaliação para professores portugueses do básico/secundário —

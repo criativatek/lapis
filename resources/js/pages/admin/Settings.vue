@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import { Button } from '@/components/ui/button';
 
 type Settings = {
     mail_host: string | null;
@@ -100,13 +101,13 @@ function sendTest(): void {
                         <span class="mb-1 block text-xs text-muted-foreground">Enviar teste para</span>
                         <input v-model="testTo" type="email" placeholder="Ex.: o-teu-email@exemplo.com" class="w-56 rounded-md border border-border bg-background px-3 py-2" />
                     </label>
-                    <button type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="sendTest">
+                    <Button variant="outline" type="button" @click="sendTest">
                         Enviar email de teste
-                    </button>
+                    </Button>
                 </div>
-                <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing">
+                <Button type="submit" :disabled="form.processing">
                     Guardar
-                </button>
+                </Button>
             </div>
         </form>
     </div>

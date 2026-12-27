@@ -53,7 +53,7 @@ const twoPanes = computed(() => Boolean(props.wide) && !props.prominent && relev
 </script>
 
 <template>
-    <section class="@container rounded-2xl border border-border bg-card p-4 sm:px-5" aria-labelledby="dash-period" data-testid="period-ruler">
+    <section class="@container rounded-2xl border border-border bg-card p-5 sm:p-6" aria-labelledby="dash-period" data-testid="period-ruler">
         <!-- Em linha inteira (`wide`) e com largura: barra e datas à esquerda, elementos por fechar à direita — metade da altura. -->
         <div :class="twoPanes ? '@min-[52rem]:grid @min-[52rem]:grid-cols-2 @min-[52rem]:gap-x-8' : ''">
             <SectionHeading id="dash-period" :title="prominent ? 'Hoje e o período' : ruler.period.label" :accent="prominent" :note="prominent ? `${ruler.period.label} · ${dayLabel}` : dayLabel" />
@@ -69,7 +69,7 @@ const twoPanes = computed(() => Boolean(props.wide) && !props.prominent && relev
                     </Link>
                 </li>
             </ol>
-            <p v-else-if="prominent" class="mt-2 mb-4 font-serif text-base text-muted-foreground italic">Nada marcado no calendário para hoje.</p>
+            <p v-else-if="prominent" class="mt-3 mb-4 text-sm text-muted-foreground">Nada marcado no calendário para hoje.</p>
 
             <div class="relative mt-3 h-2.5 rounded-full bg-muted" role="img" :aria-label="`${ruler.period.label}: ${dayLabel}${marksSummary}`">
                 <span class="absolute inset-y-0 left-0 rounded-full bg-primary/85" :style="{ width: `${Math.round(ruler.period.progress * 100)}%` }"></span>

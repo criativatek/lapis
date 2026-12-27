@@ -670,6 +670,7 @@ class AnonymiseClosedAccount
             'teaching_levels' => null,
             'teaching_levels_prompt' => false,
             'last_teaching_context' => null,
+            'lapis_presence' => null,
         ])->save();
     }
 
