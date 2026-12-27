@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
-import { onStalledWrite } from '@/composables/teacherWrites';
+import { onDroppedWrites, onStallCleared, onStalledWrite } from '@/composables/teacherWrites';
 import { deferWhileProjecting, reportProjectionNotice } from '@/lib/projection';
 import { hasUnsavedWork } from '@/lib/unsavedWork';
 
@@ -150,16 +150,60 @@ const UNAVAILABLE: HttpError = {
 };
 
 /**
- * Uma gravação que não responde diz-se num aviso que NÃO bloqueia: a pergunta «Tens alterações
- * por guardar» pode estar aberta por baixo, e duas janelas modais prendiam-se uma à outra.
+ * Uma gravação que não responde diz-se num aviso que NÃO bloqueia e que fica enquanto o problema
+ * durar: a pergunta «Tens alterações por guardar» pode estar aberta por baixo, e duas janelas
+ * modais prendiam-se uma à outra. Em cima, para não tapar «Reportar problema».
  */
+const STALLED_TOAST = 'stalled-write';
+
 function announceStalled(): void {
     const show = () =>
-        toast.warning('A gravação está a demorar', {
-            description: `O servidor ainda não respondeu. O que escreveu continua nesta página. Um formulário por guardar é perguntado antes de sair; as ações ainda à espera de vez não chegam a ser enviadas. ${MAYBE_SAVED}`,
-            duration: 60_000,
-            // Recarregar é a única forma de desistir do pedido; havendo texto, o browser pergunta.
-            action: { label: 'Cancelar e recarregar', onClick: () => window.location.reload() },
+        toast.warning('A gravação está a demorar.', {
+            id: STALLED_TOAST,
+            description: 'Pode já ter ficado feita: confirme antes de repetir. Até lá, nada mais é guardado.',
+            duration: Number.POSITIVE_INFINITY,
+            dismissible: false,
+            position: 'top-center',
+            action: {
+                label: 'Recarregar a página',
+                // Se o browser perguntar e o professor ficar, o aviso continua à vista.
+                onClick: (event: MouseEvent) => {
+                    event.preventDefault();
+                    window.location.reload();
+                },
+            },
+        });
+
+    if (!deferWhileProjecting(show, 'error')) {
+        show();
+    }
+}
+
+/** O que cada caminho gravava, em palavras do professor. */
+function describeWrite(path: string): string {
+    const names: Array<[RegExp, string]> = [
+        [/attendance/, 'presenças'],
+        [/summary/, 'sumário'],
+        [/reminder/, 'lembrete'],
+        [/mark-taught|outcome/, 'estado da aula'],
+        [/records/, 'registos'],
+        [/reports/, 'relatório'],
+        [/characterisation/, 'caracterização'],
+        [/scores|instruments/, 'elemento de avaliação'],
+        [/interventions|intervencoes|acompanhamento/, 'medidas e acompanhamento'],
+    ];
+
+    return names.find(([pattern]) => pattern.test(path))?.[1] ?? 'outra alteração';
+}
+
+function announceDropped(paths: string[]): void {
+    const what = [...new Set(paths.map(describeWrite))].join(', ');
+    const show = () =>
+        toast.warning(paths.length === 1 ? '1 alteração não foi guardada' : `${paths.length} alterações não foram guardadas`, {
+            description: `Faltou guardar: ${what}. Confirme e repita.`,
+            duration: Number.POSITIVE_INFINITY,
+            position: 'top-center',
+            action: { label: 'Percebi', onClick: () => undefined },
         });
 
     if (!deferWhileProjecting(show, 'error')) {
@@ -208,6 +252,8 @@ export function initializeHttpErrorDialog(): void {
     });
 
     onStalledWrite(announceStalled);
+    onStallCleared(() => toast.dismiss(STALLED_TOAST));
+    onDroppedWrites(announceDropped);
 
     router.on('networkError', (event) => {
         // O Inertia também passa aqui um erro de JavaScript ao tratar a resposta: esse não é

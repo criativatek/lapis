@@ -14,11 +14,19 @@ const listeners = vi.hoisted(() => ({
     location: undefined as Listener | undefined,
 }));
 
-vi.mock('vue-sonner', () => ({ toast: { info: vi.fn(), warning: vi.fn() } }));
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }));
 
-const stall = vi.hoisted(() => ({ listener: undefined as (() => void) | undefined }));
+const stall = vi.hoisted(() => ({
+    listener: undefined as (() => void) | undefined,
+    cleared: undefined as (() => void) | undefined,
+    dropped: undefined as ((paths: string[]) => void) | undefined,
+}));
 
-vi.mock('@/composables/teacherWrites', () => ({ onStalledWrite: (listener: () => void) => (stall.listener = listener) }));
+vi.mock('@/composables/teacherWrites', () => ({
+    onStalledWrite: (listener: () => void) => (stall.listener = listener),
+    onStallCleared: (listener: () => void) => (stall.cleared = listener),
+    onDroppedWrites: (listener: (paths: string[]) => void) => (stall.dropped = listener),
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
@@ -146,11 +154,30 @@ describe('httpErrorDialog — o que está escrito não se perde', () => {
         expect(dialog()).toBeNull();
     });
 
-    it('uma gravação demorada avisa sem abrir outra janela modal', () => {
+    it('uma gravação demorada avisa sem abrir outra janela modal, até o problema passar', () => {
+        vi.mocked(toast.warning).mockClear();
         stall.listener!();
 
-        expect(toast.warning).toHaveBeenCalledOnce();
+        const [title, options] = vi.mocked(toast.warning).mock.calls[0] as unknown as [string, Record<string, unknown>];
+        expect(title).toBe('A gravação está a demorar.');
+        expect(options.description).toBe('Pode já ter ficado feita: confirme antes de repetir. Até lá, nada mais é guardado.');
+        expect(options.duration).toBe(Number.POSITIVE_INFINITY);
+        expect(options.position).toBe('top-center');
+        expect((options.action as { label: string }).label).toBe('Recarregar a página');
         expect(dialog()).toBeNull();
+
+        stall.cleared!();
+        expect(toast.dismiss).toHaveBeenCalledWith('stalled-write');
+    });
+
+    it('o que ficou por enviar é dito num aviso que fica, com o nome do que era', () => {
+        vi.mocked(toast.warning).mockClear();
+        stall.dropped!(['/lessons/x/attendance/y', '/lessons/x/attendance/z', '/classes/c/records']);
+
+        const [title, options] = vi.mocked(toast.warning).mock.calls[0] as unknown as [string, Record<string, unknown>];
+        expect(title).toBe('3 alterações não foram guardadas');
+        expect(options.description).toBe('Faltou guardar: presenças, registos. Confirme e repita.');
+        expect(options.duration).toBe(Number.POSITIVE_INFINITY);
     });
 
     it('o diálogo continua clicável com outra janela aberta por baixo', () => {

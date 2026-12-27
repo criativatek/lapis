@@ -287,6 +287,8 @@ function submit(): void {
     form.screenshot_certified = certified.value;
 
     form.post('/issues', {
+        // Fora da fila de gravações: o pedido de suporte tem de sair mesmo com uma pendurada.
+        async: true,
         forceFormData: true,
         preserveScroll: true,
         onSuccess: () => {
