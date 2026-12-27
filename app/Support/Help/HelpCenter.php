@@ -110,7 +110,9 @@ final class HelpCenter
         return $this->listedIn($higherEducation)
             ->map(fn (HelpArticle $article): array => ['article' => $article, 'score' => $this->score($article, $phrase, $terms)])
             ->filter(fn (array $row): bool => $row['score'] > 0)
-            ->sortByDesc(fn (array $row): int => $row['score'])
+            // Em empate, o artigo da demonstração fica depois dos artigos sobre o
+            // trabalho real: quem procura «turma» quer criar a sua.
+            ->sortByDesc(fn (array $row): array => [$row['score'], ! $row['article']->demoEntry])
             ->map(fn (array $row): HelpArticle => $row['article'])
             ->values();
     }

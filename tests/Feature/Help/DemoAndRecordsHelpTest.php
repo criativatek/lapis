@@ -34,7 +34,8 @@ class DemoAndRecordsHelpTest extends TestCase
         config(['lapis.demo_class_enabled' => true]);
         $center = new HelpCenter;
 
-        $this->assertTrue($center->search('turma de demonstração')->contains('id', 'demo.class'));
+        $this->assertSame('demo.class', $center->search('turma de demonstração')->first()?->id);
+        $this->assertSame('classes.create', $center->search('turma')->first()?->id);
 
         foreach ($center->find('demo.class')?->related ?? [] as $related) {
             $this->assertNotNull($center->find($related), "«{$related}» não existe");
