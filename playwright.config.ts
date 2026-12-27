@@ -4,7 +4,7 @@ import { baseURL, teacherState } from './tests/e2e/support/data';
 const viewport = { width: 1366, height: 768 };
 // O `locale` do contexto não chega ao <input type="date">: o formato segue a língua do
 // próprio browser (sem isto aparece mm/dd/yyyy). Só Chromium; o WebKit não aceita o argumento.
-const launchOptions = { args: ['--lang=pt-PT'] };
+const launchOptions = { args: ['--lang=pt-PT', '--disable-partial-raster'] };
 
 /** Testes no browser (docs/testes-e2e.md). */
 export default defineConfig({
