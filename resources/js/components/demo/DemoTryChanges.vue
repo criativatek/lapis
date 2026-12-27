@@ -43,8 +43,10 @@ const props = withDefaults(
         canonical: DemoSheet;
         send?: DemoSend;
         delayMs?: number;
+        /** Onde está a pauta, quando fica acima desta caixa: depois de recalcular há um atalho para ela. */
+        sheetHref?: string;
     }>(),
-    { send: undefined, delayMs: 300 },
+    { send: undefined, delayMs: 300, sheetHref: undefined },
 );
 
 const emit = defineEmits<{ result: [result: DemoRecalculationResult | null] }>();
@@ -444,6 +446,9 @@ const weightsSummary = computed(() =>
         </div>
 
         <p role="status" aria-live="polite" class="text-sm" :class="status === 'error' ? 'text-destructive' : ''" data-testid="demo-try-status">{{ message }}</p>
+        <Button v-if="result && sheetHref" as-child variant="outline" class="min-h-11">
+            <a :href="sheetHref" data-testid="demo-jump-sheet">Ver o resultado na pauta</a>
+        </Button>
 
         <details v-if="changeList.length" class="text-sm">
             <summary class="min-h-11 cursor-pointer py-2 font-medium">Ver as alterações</summary>

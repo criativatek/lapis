@@ -110,7 +110,9 @@ final class HelpCenter
         return $this->listedIn($higherEducation)
             ->map(fn (HelpArticle $article): array => ['article' => $article, 'score' => $this->score($article, $phrase, $terms)])
             ->filter(fn (array $row): bool => $row['score'] > 0)
-            ->sortByDesc(fn (array $row): int => $row['score'])
+            // Em empate, o artigo da demonstração fica depois dos artigos sobre o
+            // trabalho real: quem procura «turma» quer criar a sua.
+            ->sortByDesc(fn (array $row): array => [$row['score'], ! $row['article']->demoEntry])
             ->map(fn (array $row): HelpArticle => $row['article'])
             ->values();
     }
@@ -163,6 +165,9 @@ final class HelpCenter
      * worth guarding against, and a stateless reader is the same trade-off
      * `RetentionPolicy`'s own docblock already makes.
      *
+     * `enabled => false` (um artigo de uma funcionalidade com a chave desligada)
+     * faz o artigo não existir: nem na lista, nem na pesquisa, nem por URL (404).
+     *
      * @return Collection<string, HelpArticle>
      */
     private function articles(): Collection
@@ -171,12 +176,13 @@ final class HelpCenter
 
         return collect($paths)
             ->mapWithKeys(function (string $path): array {
-                $id = basename($path, '.php');
                 /** @var array<string, mixed> $data */
                 $data = require $path;
 
-                return [$id => HelpArticle::fromArray($id, $data)];
+                return [basename($path, '.php') => $data];
             })
+            ->filter(fn (array $data): bool => ($data['enabled'] ?? true) === true)
+            ->map(fn (array $data, string $id): HelpArticle => HelpArticle::fromArray($id, $data))
             ->sortBy([
                 fn (HelpArticle $a, HelpArticle $b): int => $a->category <=> $b->category,
                 fn (HelpArticle $a, HelpArticle $b): int => $a->order <=> $b->order,
