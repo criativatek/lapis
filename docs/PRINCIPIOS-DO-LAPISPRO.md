@@ -127,6 +127,7 @@ O princípio orientador está no topo deste documento (ver também `docs/product
 - **[A]** Para corrigir um engano depois de concluir, o impacto é mostrado antes, há confirmação expressa quando a alteração afetar resultados, o recálculo é coerente, a alteração fica registada e nada muda em silêncio. (responsável, 25/12/2026)
 - **[A]** **Preservação do trabalho:** recarregar, «Atrás», mudar de aparelho ou fechar o separador nunca perde informação em silêncio. (responsável, 25/12/2026)
 - **[A]** Não se apaga histórico sem perguntar (§31); as migrações seguem a Definição de Concluído (§30). Texto no `CLAUDE.md`.
+- **[A]** **Liberdade e reversibilidade da configuração pedagógica.** O LÁPISPRO deve permitir ao professor corrigir, reorganizar e reformular os seus critérios de avaliação em qualquer momento, mesmo quando já existem instrumentos corrigidos, preservando o trabalho realizado, assegurando a coerência dos resultados e minimizando a necessidade de intervenção manual. As evidências de avaliação devem ser independentes dos critérios utilizados para as interpretar. A configuração inicial nunca deve constituir uma barreira à continuidade da utilização da plataforma. Uma funcionalidade nova que dependa de critérios não pode tornar irreversível uma escolha de configuração nem obrigar a reintroduzir pontuações, recriar turmas, alunos ou instrumentos, ou abrir um ano letivo artificial. (responsável, 27/12/2026, DEC-RESP-20261227-T)
 
 ## 8. Segurança e privacidade
 

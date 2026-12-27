@@ -312,6 +312,16 @@ nem `profile_version_coverage_rules`.
 
 ### 3.3 Regras de versionamento
 
+> **Princípio orientador (responsável, 27/12/2026, DEC-RESP-20261227-T):** as
+> evidências de avaliação (pontuação obtida, cotação, resposta registada) são
+> independentes dos critérios que as interpretam (domínios, pesos, alocações).
+> Reformular critérios — mesmo com instrumentos corrigidos — reinterpreta as
+> evidências; nunca as apaga, duplica ou obriga a reintroduzi-las. Ver
+> `docs/PRINCIPIOS-DO-LAPISPRO.md` §7. A auditoria estrutural desta capacidade
+> está em curso; até lá vale a regra 9.6 (domínios removidos) e a regra
+> transitória do ADR-0022 (as questões de domínios retirados contam para a
+> classificação do elemento e ficam fora do cálculo do período).
+
 1. Uma versão nasce em rascunho. Ao ser ativada fica congelada e a anterior
    passa a `superseded`. Só há uma versão ativa por perfil.
 2. Uma versão congelada não se edita. Mudar domínios, pesos, escala ou regras é
