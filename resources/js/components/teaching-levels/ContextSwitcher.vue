@@ -41,7 +41,7 @@ function go(value: 'school' | 'higher'): void {
             v-for="option in options"
             :key="option.value"
             type="button"
-            class="flex min-h-11 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-semibold text-sidebar-foreground/80 outline-none group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=true]:bg-sidebar-accent aria-[current=true]:text-sidebar-accent-foreground aria-[current=true]:ring-1 aria-[current=true]:ring-sidebar-ring"
+            class="flex min-h-11 items-center justify-center gap-1.5 rounded-md px-1.5 text-xs font-semibold text-sidebar-foreground/80 outline-none group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:min-h-8 group-data-[collapsible=icon]:p-0 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring aria-[current=true]:bg-sidebar-active aria-[current=true]:text-sidebar-active-foreground"
             :class="option.value === 'higher' ? 'flex-[1.6]' : 'flex-1'"
             :aria-current="props.active === option.value ? 'true' : undefined"
             :title="option.label"

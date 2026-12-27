@@ -7,8 +7,14 @@
      * and removes when the visitor moves into the app without a reload.
      */
     $publicPage = \App\Support\Seo\PublicPages::isPublicComponent($page['component']);
+    // A identidade da aplicação autenticada (mesma regra de `resources/js/lib/appShell.ts`,
+    // que a mantém nas visitas sem recarregamento).
+    $appScreen = auth()->check() && ! $publicPage
+        && $page['component'] !== 'self-assessments/PublicAccess'
+        && ! str_ends_with($page['component'], '/Print')
+        && ! \Illuminate\Support\Str::startsWith($page['component'], ['auth/', 'marketing/', 'legal/']);
 @endphp
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ! $publicPage && ($appearance ?? 'system') == 'dark']) @if ($publicPage) data-theme-lock="light" @endif>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}"  @class(['dark' => ! $publicPage && ($appearance ?? 'system') == 'dark']) @if ($publicPage) data-theme-lock="light" @endif @if ($appScreen) data-app @endif>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,31 +38,6 @@
                 }
             })();
         </script>
-
-        {{-- EXPERIMENTAL (ramo exp/modernizacao-visual, não integrar): seletores de conceção,
-             desligados por omissão. ?sidebar=a|b|c|d|e|f e ?visual=atual|moderno; ficam só nesta
-             sessão do navegador (sessionStorage). Inexistente em produção e nas páginas públicas. --}}
-        @if (! app()->isProduction() && ! $publicPage)
-            <script>
-                (function() {
-                    var query = new URLSearchParams(window.location.search);
-
-                    [['sidebar', 'expBar', ['a', 'b', 'c', 'd', 'e', 'f']], ['visual', 'visual', ['moderno']]].forEach(function(option) {
-                        var chosen = query.get(option[0]);
-
-                        if (chosen !== null) {
-                            window.sessionStorage.setItem('lapis:' + option[0], chosen);
-                        }
-
-                        var value = window.sessionStorage.getItem('lapis:' + option[0]);
-
-                        if (option[2].indexOf(value) !== -1) {
-                            document.documentElement.dataset[option[1]] = value;
-                        }
-                    });
-                })();
-            </script>
-        @endif
 
         @if (($page['component'] ?? null) === 'self-assessments/PublicAccess')
             {{-- A card's QR and personal link carry the code after the «#». It is taken off the

@@ -2,9 +2,9 @@ import { execute, grid } from './support/data';
 import { expect, test } from './support/fixtures';
 
 /**
- * EXPERIMENTAL (exp/modernizacao-visual): com os seletores ligados, cada página assinala uma e
- * uma só entrada do menu. Nas barras D e F nenhuma outra pode parecer atual (fundo, filete ou
- * peso 600). A barra A é a do produto: «Aulas e Sumários» mantém lá o destaque próprio.
+ * Cada página assinala uma e uma só entrada do menu, e nenhuma outra se parece com a atual
+ * (fundo na linha, filete ou peso 600) — incluindo «Aulas e Sumários», que se distingue só
+ * pelo marcador âmbar no ícone e por um peso ligeiramente maior.
  */
 const pages = (): [string, string][] => {
     const { classUlid, instrumentUlid } = grid();
@@ -68,46 +68,77 @@ function activatePro(): void {
     execute('update users set privacy_notice_dismissed_at = ?', '2027-01-01');
 }
 
-for (const bar of ['a', 'd', 'f']) {
-    test(`barra ${bar}: uma só entrada assinalada em cada página`, async ({
-        page,
-    }) => {
-        test.setTimeout(600_000);
-        activatePro();
+test('uma só entrada assinalada em cada página', async ({ page }) => {
+    test.setTimeout(600_000);
+    activatePro();
 
-        for (const [path, label] of pages()) {
-            const separator = path.includes('?') ? '&' : '?';
-            const response = await page.goto(
-                `${path}${separator}sidebar=${bar}&visual=moderno`,
-            );
-            expect(response?.status(), path).toBe(200);
+    for (const [path, label] of pages()) {
+        const response = await page.goto(path);
+        expect(response?.status(), path).toBe(200);
 
-            const items = page.locator(
-                '[data-slot=sidebar] [data-sidebar=menu-button]:not([data-size=lg])',
-            );
-            const current = items.and(page.locator('[data-active=true]'));
-            await expect(current, path).toHaveCount(1);
-            await expect(current, path).toContainText(label);
+        const items = page.locator(
+            '[data-slot=sidebar] [data-sidebar=menu-button]:not([data-size=lg])',
+        );
+        const current = items.and(page.locator('[data-active=true]'));
+        await expect(current, path).toHaveCount(1);
+        await expect(current, path).toContainText(label);
+        // «Onde estou» nunca fica escondido num grupo recolhido.
+        await expect(current, path).toBeVisible();
 
-            if (bar === 'a') {
-                continue;
-            }
+        const lookingCurrent = await items.evaluateAll((elements) =>
+            elements
+                .filter((element) => {
+                    const style = getComputedStyle(element);
+                    const mark = getComputedStyle(element, '::before');
 
-            const lookingCurrent = await items.evaluateAll((elements) =>
+                    return (
+                        Number(style.fontWeight) >= 600 ||
+                        style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
+                        (mark.content !== 'none' && mark.display !== 'none')
+                    );
+                })
+                .map((element) => element.textContent?.trim()),
+        );
+        expect(lookingCurrent, path).toHaveLength(1);
+    }
+});
+
+test('no telemóvel o menu é claro, com alvos de 44 px e sem scroll horizontal', async ({
+    page,
+}) => {
+    execute('update users set privacy_notice_dismissed_at = ?', '2027-01-01');
+
+    for (const viewport of [
+        { width: 390, height: 844 },
+        { width: 844, height: 390 },
+    ]) {
+        await page.setViewportSize(viewport);
+        await page.goto('/dashboard');
+        await page.getByTestId('mobile-nav-menu').click();
+
+        const sheet = page.locator('[data-mobile=true]');
+        await expect(sheet).toBeVisible();
+        await sheet.getByTestId('nav-setup-toggle').click();
+        await expect(
+            sheet.getByRole('link', { name: /Suporte/ }),
+        ).toBeAttached();
+
+        const heights = await sheet
+            .locator('[data-sidebar=menu-button], [data-testid=nav-setup-toggle]')
+            .evaluateAll((elements) =>
                 elements
-                    .filter((element) => {
-                        const style = getComputedStyle(element);
-                        const mark = getComputedStyle(element, '::before');
-
-                        return (
-                            Number(style.fontWeight) >= 600 ||
-                            style.backgroundColor !== 'rgba(0, 0, 0, 0)' ||
-                            (mark.content !== 'none' && mark.display !== 'none')
-                        );
-                    })
-                    .map((element) => element.textContent?.trim()),
+                    .filter((element) => element.checkVisibility())
+                    .map((element) => element.getBoundingClientRect().height),
             );
-            expect(lookingCurrent, path).toHaveLength(1);
-        }
-    });
-}
+        expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+        expect(
+            await sheet.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth,
+            ),
+        ).toBe(true);
+
+        const support = sheet.getByRole('link', { name: /Suporte/ });
+        await support.scrollIntoViewIfNeeded();
+        await expect(support).toBeInViewport();
+    }
+});

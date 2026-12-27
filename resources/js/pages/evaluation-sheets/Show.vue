@@ -3,6 +3,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Download, ListChecks, PackageOpen, Printer, Table2, TriangleAlert } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import ProfileRequirementResolver from '@/components/assessment/ProfileRequirementResolver.vue';
+import Disclosure from '@/components/Disclosure.vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EvaluationSheetDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDecisionDialog.vue';
 import EvaluationSheetDomainDecisionDialog from '@/components/evaluation-sheets/EvaluationSheetDomainDecisionDialog.vue';
@@ -10,7 +11,6 @@ import EvaluationSheetReadinessPanel from '@/components/evaluation-sheets/Evalua
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotice.vue';
-import ExpDisclosure from '@/components/experimental/ExpDisclosure.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import ClassReadingEmptyState from '@/components/results/ClassReadingEmptyState.vue';
@@ -712,7 +712,7 @@ function submitSave(): void {
                 type="button"
                 class="rounded-md border border-primary px-3 py-1.5 text-sm font-medium text-primary hover:bg-primary/10"
                 data-testid="open-consolidate"
-                data-exp-emphasis="tonal"
+                data-emphasis="tonal"
                 @click="showSaveForm = !showSaveForm"
             >
                 Consolidar este momento…
@@ -744,7 +744,7 @@ function submitSave(): void {
                 :aria-expanded="showReadiness"
                 :aria-label="readinessLabel"
                 aria-controls="preparacao-do-fecho"
-                data-exp-emphasis="primary"
+                data-emphasis="primary"
                 @click="showReadiness = !showReadiness"
             >
                 <ListChecks class="size-4" />
@@ -757,7 +757,7 @@ function submitSave(): void {
                     {{ readiness.summary.attention_count === 1 ? 'ponto' : 'pontos' }}
                 </span>
             </button>
-            <ExpDisclosure label="Exportar e imprimir">
+            <Disclosure label="Exportar e imprimir">
                 <!-- NÃO EXPORTA JÁ. Abre a etapa de preparação: carregar a grelha,
                      ver o que vai ser escrito, e só depois confirmar. Uma grelha
                      subtilmente errada seria enviada à escola sem ninguém dar por
@@ -855,7 +855,7 @@ function submitSave(): void {
                 >
                     <PackageOpen class="size-4" /> Preparar reunião
                 </a>
-            </ExpDisclosure>
+            </Disclosure>
             <Link
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`"
                 class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
@@ -1181,7 +1181,7 @@ function submitSave(): void {
 
             <!-- Em «Numa página» este parágrafo fica no ecrã e sai do papel: a
                  legenda das siglas, dentro da grelha, diz o que a folha precisa. -->
-            <ExpDisclosure label="Como ler esta pauta" variant="note">
+            <Disclosure label="Como ler esta pauta" variant="note">
                 <p class="pauta-screen-only text-xs text-muted-foreground print:text-black">
                     "—" significa sem elementos, nunca zero. O ícone de aviso assinala cobertura parcial ou a ausência de
                     elementos avaliados — passe o rato ou o foco por cima para ver o detalhe. A apreciação de cada
@@ -1205,7 +1205,7 @@ function submitSave(): void {
                         peso efetivo.
                     </template>
                 </p>
-            </ExpDisclosure>
+            </Disclosure>
 
             <!-- A LEGENDA DO «A». Um «A4» em expoente ao lado de uma apreciação
                  é ilegível para quem nunca viu a convenção, e o `title` só chega

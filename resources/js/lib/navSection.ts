@@ -1,6 +1,6 @@
 /**
- * EXPERIMENTAL (exp/modernizacao-visual): a entrada do menu que responde por uma página
- * profunda, pelo prefixo da rota. A ordem importa: o mais específico primeiro.
+ * A entrada do menu que responde por uma página profunda, pelo prefixo da rota («onde estou»
+ * numa turma, numa grelha, numa pauta). A ordem importa: o mais específico primeiro.
  */
 const RULES: [RegExp, string][] = [
     [

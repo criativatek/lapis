@@ -181,7 +181,7 @@ function showsRecords(card: ClassCard): boolean {
 
         <ul class="grid gap-3" :style="{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 240px), 1fr))` }" :data-columns="columns">
             <li v-for="card in classes" :key="card.class.ulid">
-                <article class="relative flex h-full flex-col gap-2.5 overflow-hidden rounded-xl border border-border bg-card px-4 py-3 pl-5" :data-testid="`class-card-${card.class.ulid}`">
+                <article class="relative flex h-full flex-col gap-2.5 overflow-hidden rounded-xl border border-border bg-card px-5 py-4 pl-6" :data-testid="`class-card-${card.class.ulid}`">
                     <span class="absolute inset-y-0 left-0 w-1" :class="stripe(card)" aria-hidden="true"></span>
 
                     <header class="flex flex-col gap-0.5">

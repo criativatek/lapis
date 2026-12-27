@@ -1112,7 +1112,7 @@ const reviewTotalPossible = computed<string>(() => {
         }
     }
 
-    return String(Number(total.toFixed(4)));
+    return String(Number(total.toFixed(4))).replace('.', ',');
 });
 
 function reviewSubtotal(

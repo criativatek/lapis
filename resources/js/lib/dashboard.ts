@@ -509,7 +509,9 @@ export function heroCards(data: DashboardData, queue: QueueItem[]): HeroCard[] |
 
             cards.push({
                 ...base,
-                tone: missingToday > 0 ? 'amber' : 'mint',
+                // Sempre verde muito suave; o que falta diz-se por extenso e com o indicador.
+                tone: 'mint',
+                attention: missingToday > 0,
                 value: `${day.totals.summaries_registered}/${lessons}`,
                 label: 'concluídos',
                 hint: missingToday > 0 ? `${missingToday} de hoje em falta` : null,
@@ -520,7 +522,7 @@ export function heroCards(data: DashboardData, queue: QueueItem[]): HeroCard[] |
     cards.push(
         queue.length === 0
             ? { key: 'pending', tone: 'mint', title: 'Pendentes', value: 0, label: 'Tudo em dia', hint: null, warning: null, attention: false }
-            : { key: 'pending', tone: 'plain', title: 'Pendentes', value: queue.length, label: pendingLabel(queue), hint: null, warning: null, attention: true },
+            : { key: 'pending', tone: 'amber', title: 'Pendentes', value: queue.length, label: pendingLabel(queue), hint: null, warning: null, attention: true },
     );
 
     return cards;

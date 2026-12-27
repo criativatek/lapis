@@ -1,12 +1,16 @@
 @import 'tailwindcss';
 
 @import 'tw-animate-css';
-@import './design-experimental.css';
+@import './identidade.css';
+@import '@fontsource-variable/manrope/wght.css';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
 @custom-variant dark (&:is(.dark *));
+/* Portáteis baixos (só com rato e barra fixa): o menu aperta para o dia a dia caber. */
+@custom-variant short (@media (min-width: 48rem) and (max-height: 960px));
+@custom-variant shorter (@media (min-width: 48rem) and (max-height: 800px));
 
 @theme inline {
     --font-sans:
@@ -16,6 +20,10 @@
     /* A voz humana (DESIGN.md): Newsreader, e APENAS na saudação do dia,
        nas horas do «Arrumado» e na frase de fecho. */
     --font-serif: Newsreader, ui-serif, Georgia, 'Times New Roman', serif;
+    /* A saudação do Painel (identidade F). Auto-alojada (@fontsource), nunca CDN. */
+    --font-greeting:
+        'Manrope Variable', 'Instrument Sans', ui-sans-serif, system-ui,
+        sans-serif;
 
     /*
      * RAIO HIERÁRQUICO (DESIGN.md §Layout): controlo 6 · cartão 10 ·
@@ -72,6 +80,15 @@
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
+    --color-selected: var(--selected);
+    --color-selected-foreground: var(--selected-foreground);
+    --color-sidebar-label: var(--sidebar-label);
+    --color-sidebar-active: var(--sidebar-active);
+    --color-sidebar-active-foreground: var(--sidebar-active-foreground);
+    --color-sidebar-active-icon: var(--sidebar-active-icon);
+    --color-sidebar-mark: var(--sidebar-mark);
+    --color-sidebar-priority-icon: var(--sidebar-priority-icon);
+    --color-sidebar-priority-tile: var(--sidebar-priority-tile);
 }
 
 /*
@@ -461,6 +478,91 @@
     /* Lápis no escuro: #8B93A6. */
     --pencil: hsl(220 12% 60%);
     --ease-relief: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * IDENTIDADE «F» (0.335.0) — só na aplicação autenticada (`<html data-app>`). As páginas
+ * públicas e de entrada continuam com os tokens de `:root`/`.dark` acima. Papel quase neutro,
+ * uma tinta azul para agir, barra clara; no escuro, ardósia (matiz 219).
+ */
+:root[data-app] {
+    --background: hsl(48 26.3% 96.3%); /* #f8f7f3 */
+    --foreground: hsl(220 23.1% 12.7%); /* #191e28 */
+    --card: hsl(0 0% 100%); /* #ffffff */
+    --card-foreground: hsl(220 23.1% 12.7%); /* #191e28 */
+    --popover: hsl(0 0% 100%); /* #ffffff */
+    --popover-foreground: hsl(220 23.1% 12.7%); /* #191e28 */
+    --primary: hsl(220.8 70.3% 43.5%); /* #2153bd */
+    --primary-foreground: hsl(0 0% 100%); /* #ffffff */
+    --secondary: hsl(216 17.2% 94.3%); /* #eef0f3 */
+    --secondary-foreground: hsl(220 23.1% 12.7%); /* #191e28 */
+    --muted: hsl(42.9 20% 93.1%); /* #f1efea */
+    --muted-foreground: hsl(220 12.8% 41.4%); /* #5c6577 */
+    --accent: hsl(217.5 30.8% 94.9%); /* #eef1f6 */
+    --accent-foreground: hsl(220 47% 16.3%); /* #16233d */
+    --border: hsl(43.6 16.9% 87.3%); /* #e4e1d9 */
+    --input: hsl(218.2 9.3% 53.7%); /* #7e8694 */
+    --ring: hsl(219.1 79.2% 49%); /* #1a5fe0 */
+    --selected: hsl(221.1 70.4% 94.7%); /* #e8eefb */
+    --selected-foreground: hsl(220.7 71.8% 30.6%); /* #163a86 */
+    --disabled: hsl(45 17.4% 91%); /* #eceae4 */
+    --disabled-foreground: hsl(219 9.1% 43.1%); /* #646b78 */
+    --disabled-border: hsl(43.6 12.4% 82.5%); /* #d8d5cd */
+    --sidebar-background: hsl(50 18.7% 93.7%); /* #f2f1ec */
+    --sidebar-foreground: hsl(218.2 15.9% 27.1%); /* #3a4250 */
+    --sidebar-accent: hsl(46.7 16.4% 89.2%); /* #e8e6df */
+    --sidebar-accent-foreground: hsl(218.6 25% 11%); /* #151a23 */
+    --sidebar-border: hsl(43.6 12.6% 82.9%); /* #d9d6ce */
+    --sidebar-primary: hsl(220.8 70.3% 43.5%); /* #2153bd */
+    --sidebar-primary-foreground: hsl(0 0% 100%); /* #ffffff */
+    --sidebar-ring: hsl(220.8 70.3% 43.5%); /* #2153bd */
+    --sidebar-label: hsl(219.1 10.9% 41.4%); /* #5e6675 */
+    --sidebar-active: hsl(218.4 55.6% 91.2%); /* #dce5f5 */
+    --sidebar-active-foreground: hsl(217.5 61% 23.1%); /* #17325f */
+    --sidebar-active-icon: hsl(220.8 70.3% 43.5%); /* #2153bd */
+    --sidebar-mark: hsl(35.7 100% 32.9%); /* #a86400 */
+    --sidebar-priority-icon: hsl(35.7 100% 27.1%); /* #8a5200 */
+    --sidebar-priority-tile: hsl(41.5 77.5% 86.1%); /* #f7e6c0 */
+}
+
+:root[data-app].dark {
+    --background: hsl(220 37.5% 9.4%); /* #0f1521 */
+    --foreground: hsl(216 27.8% 92.9%); /* #e8ecf2 */
+    --card: hsl(217.1 32.3% 12.7%); /* #161e2b */
+    --card-foreground: hsl(216 27.8% 92.9%); /* #e8ecf2 */
+    --popover: hsl(217.5 31.6% 14.9%); /* #1a2332 */
+    --popover-foreground: hsl(216 27.8% 92.9%); /* #e8ecf2 */
+    --primary: hsl(217.4 82.8% 74.9%); /* #8ab2f4 */
+    --primary-foreground: hsl(220.5 62.7% 11.6%); /* #0b1730 */
+    --secondary: hsl(219.3 29.9% 19%); /* #222c3f */
+    --secondary-foreground: hsl(216 27.8% 92.9%); /* #e8ecf2 */
+    --muted: hsl(219.2 32.5% 15.7%); /* #1b2435 */
+    --muted-foreground: hsl(218 21.7% 72.9%); /* #abb6c9 */
+    --accent: hsl(219.3 31.2% 18.2%); /* #202a3d */
+    --accent-foreground: hsl(216 27.8% 92.9%); /* #e8ecf2 */
+    --border: hsl(218 26.3% 22.4%); /* #2a3548 */
+    --input: hsl(220 16.5% 49.8%); /* #6a7894 */
+    --ring: hsl(217.4 82.8% 74.9%); /* #8ab2f4 */
+    --selected: hsl(219.1 37.4% 22.5%); /* #24334f */
+    --selected-foreground: hsl(218 100% 92%); /* #d6e5ff */
+    --disabled: hsl(220 30.3% 17.5%); /* #1f283a */
+    --disabled-foreground: hsl(219.4 18.2% 65.5%); /* #97a2b7 */
+    --disabled-border: hsl(219.4 25% 25.1%); /* #303b50 */
+    --sidebar-background: hsl(218.4 34.2% 14.3%); /* #182131 */
+    --sidebar-foreground: hsl(217.1 22.1% 81.4%); /* #c5cdda */
+    --sidebar-accent: hsl(218.7 32.6% 18.6%); /* #202b3f */
+    --sidebar-accent-foreground: hsl(217.5 44.4% 96.5%); /* #f2f5fa */
+    --sidebar-border: hsl(218 26.3% 22.4%); /* #2a3548 */
+    --sidebar-primary: hsl(217.4 82.8% 74.9%); /* #8ab2f4 */
+    --sidebar-primary-foreground: hsl(220.5 62.7% 11.6%); /* #0b1730 */
+    --sidebar-ring: hsl(217.4 82.8% 74.9%); /* #8ab2f4 */
+    --sidebar-label: hsl(218 16.5% 64.3%); /* #95a0b3 */
+    --sidebar-active: hsl(219.1 37.4% 22.5%); /* #24334f */
+    --sidebar-active-foreground: hsl(217.5 44.4% 96.5%); /* #f2f5fa */
+    --sidebar-active-icon: hsl(217.4 82.8% 74.9%); /* #8ab2f4 */
+    --sidebar-mark: hsl(38.2 87.7% 64.9%); /* #f4bb57 */
+    --sidebar-priority-icon: hsl(38.2 87.7% 64.9%); /* #f4bb57 */
+    --sidebar-priority-tile: hsl(39.2 28.9% 17.6%); /* #3a3120 */
 }
 
 @layer base {

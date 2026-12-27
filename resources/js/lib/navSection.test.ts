@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionKeyFor } from './expNavSection';
+import { sectionKeyFor } from './navSection';
 
 describe('sectionKeyFor', () => {
     it.each([
