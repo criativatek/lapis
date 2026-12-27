@@ -24,7 +24,8 @@ withDefaults(
         class="flex h-14 shrink-0 items-center gap-2 border-b border-border px-3 transition-[width,height] ease-linear sm:px-4"
         data-app-header
     >
-        <SidebarTrigger class="-ml-1 h-11 w-11 md:h-7 md:w-7" />
+        <!-- No telemóvel o «Menu» da navegação inferior é o único acesso: um só. -->
+        <SidebarTrigger class="-ml-1 h-11 w-11 max-md:hidden md:h-7 md:w-7" />
         <Separator orientation="vertical" class="mr-1 hidden h-6 md:block" />
         <ContextBar />
         <HeaderActions />

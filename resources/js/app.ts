@@ -2,6 +2,7 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import { installWriteOrdering } from '@/composables/teacherWrites';
 import { initializeTheme } from '@/composables/useAppearance';
 import { formatTitle, resolveLayout } from '@/inertia';
+import { applyAppShell } from '@/lib/appShell';
 import { startDiagnostics } from '@/lib/diagnostics';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { startHistoryRestorationTracking } from '@/lib/historyRestoration';
@@ -23,6 +24,11 @@ createInertiaApp({
         color: '#4B5563',
     },
 });
+
+// A identidade visual segue a página (o servidor já a marcou no primeiro pedido).
+router.on('navigate', (event) =>
+    applyAppShell(event.detail.page.component, event.detail.page.props),
+);
 
 // This will set light / dark mode on page load...
 initializeTheme();

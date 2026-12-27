@@ -36,29 +36,37 @@ const props = withDefaults(
 defineEmits<{ click: [] }>();
 
 const surface = `${card(props.tone)} card-soft`;
+
+// O ícone leva a tinta do próprio cartão (nunca é o único sinal: há título, número e texto).
+const iconTone: Partial<Record<SurfaceTone, string>> = {
+    sky: 'text-sky-800 dark:text-sky-200',
+    mint: 'text-emerald-800 dark:text-emerald-200',
+    amber: 'text-amber-800 dark:text-amber-200',
+};
 </script>
 
 <template>
     <component
         :is="clickable ? 'button' : 'div'"
+        data-tint
         :type="clickable ? 'button' : undefined"
         :aria-expanded="clickable ? expanded : undefined"
         :aria-controls="clickable ? controls : undefined"
         :class="[
             surface,
             minHeight,
-            'flex w-full items-center gap-3 px-4 py-2.5 text-left @min-[26.5rem]:py-3',
+            'flex w-full items-center gap-3 px-4 py-3.5 text-left @min-[26.5rem]:px-5 @min-[26.5rem]:py-4',
             clickable ? 'cursor-pointer transition-colors hover:brightness-[.98] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:hover:brightness-110' : '',
         ]"
         @click="clickable && $emit('click')"
     >
-        <span v-if="icon" class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/70 text-foreground/70 dark:bg-background/40" aria-hidden="true">
+        <span v-if="icon" class="flex size-9 shrink-0 items-center justify-center rounded-xl bg-background/70 dark:bg-background/40" :class="iconTone[tone] ?? 'text-foreground/70'" aria-hidden="true">
             <component :is="icon" class="size-[18px]" />
         </span>
 
-        <span class="flex min-w-0 flex-1 flex-col gap-0.5 break-words">
+        <span class="flex min-w-0 flex-1 flex-col gap-1 break-words">
             <span class="flex items-center gap-1.5">
-                <span class="text-xs font-semibold tracking-[.08em] break-words text-muted-foreground uppercase">{{ title }}</span>
+                <span class="text-sm font-medium break-words text-muted-foreground">{{ title }}</span>
                 <!-- O âmbar sinaliza o que pede atenção; a informação já está no número. -->
                 <span v-if="attention" class="size-2 shrink-0 rounded-full bg-amber-600 dark:bg-amber-400" data-testid="hero-stat-attention" aria-hidden="true"></span>
             </span>

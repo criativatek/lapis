@@ -43,7 +43,7 @@ const rows = computed(() => [...adaptedThisWeek.value, ...beyond.value]);
 <template>
     <section class="@container" aria-labelledby="dash-week" data-testid="week-agenda">
         <!-- Com largura (container query) os dias ficam à esquerda e «a aproximar-se» à direita: metade da altura. -->
-        <div class="flex flex-col gap-2.5 @min-[58rem]:grid @min-[58rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[58rem]:items-start @min-[58rem]:gap-x-6">
+        <div class="flex flex-col gap-3.5 @min-[58rem]:grid @min-[58rem]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] @min-[58rem]:items-start @min-[58rem]:gap-x-6">
             <SectionHeading id="dash-week" title="Esta semana" class="@min-[58rem]:col-span-2">
                 <template #aside>
                     <Link :href="week.href" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline sm:min-h-0">{{ hasLessonsModule ? 'Horário' : 'Calendário' }}</Link>
@@ -56,7 +56,7 @@ const rows = computed(() => [...adaptedThisWeek.value, ...beyond.value]);
                 <li v-for="day in week.days" :key="day.date" class="min-w-0">
                     <Link
                         :href="week.href"
-                        class="flex h-full min-h-[116px] flex-col gap-1 rounded-xl border bg-card p-1.5 transition-shadow hover:card-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-2"
+                        class="flex h-full min-h-20 flex-col gap-1 rounded-xl border bg-card p-2 transition-shadow hover:card-soft focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:p-2.5"
                         :class="[day.is_today ? 'border-primary ring-1 ring-primary ring-inset' : 'border-border', day.non_teaching ? 'border-dashed bg-transparent' : '']"
                         :aria-current="day.is_today ? 'date' : undefined"
                         :aria-label="`${day.weekday} ${day.day}: ${day.lessons.length} aulas, ${day.events.length} acontecimentos`"

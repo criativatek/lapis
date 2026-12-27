@@ -1410,7 +1410,7 @@ const shortcutGroups = computed(() =>
                         type="date"
                     />
                 </div>
-                <Button type="submit" :disabled="form.processing"
+                <Button type="submit" data-emphasis="when-another" :disabled="form.processing"
                     ><UserPlus class="size-4" /> Inscrever</Button
                 >
                 <InputError :message="enrollmentLimitError" class="sm:col-span-4" />

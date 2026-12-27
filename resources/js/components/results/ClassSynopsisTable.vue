@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { withFullAbsence } from '@/lib/participation';
+import { plainDate } from '@/lib/plainDate';
 import { CONTINUOUS, CONTINUOUS_EXPLANATION } from '@/lib/readings';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import {
@@ -597,7 +598,7 @@ const continuousUnitsSentence = computed(() => {
                                         </thead>
                                         <tbody class="divide-y divide-border/60">
                                             <tr v-for="row in group.rows" :key="row.element.instrument_id">
-                                                <td class="py-1 pr-3 whitespace-nowrap tabular-nums">{{ row.element.applied_on }}</td>
+                                                <td class="py-1 pr-3 whitespace-nowrap tabular-nums">{{ plainDate(row.element.applied_on) }}</td>
                                                 <td class="py-1 pr-3">
                                                     {{ row.element.title }}
                                                     <span

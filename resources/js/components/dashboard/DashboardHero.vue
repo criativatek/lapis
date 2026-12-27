@@ -40,7 +40,11 @@ const PANEL_ID = 'dashboard-pendencias';
 // Só o primeiro nome: a saudação é humana, não um registo.
 const firstName = computed(() => props.teacherName.split(' ')[0]);
 const greeting = computed(() => greetingFor(props.data.context.now));
-const eyebrow = computed(() => eyebrowFor(props.data.context));
+// «Segunda-feira, 16 de novembro» fica por cima da saudação (quando); período e semana
+// vão para a linha do ano letivo, por baixo (onde no ano).
+const eyebrow = computed(() => eyebrowFor(props.data.context).split(' · '));
+const todayText = computed(() => eyebrow.value[0]);
+const periodText = computed(() => eyebrow.value.slice(1).join(' · '));
 const cards = computed(() => heroCards(props.data, props.queue));
 // Em colunas todos os cartões partilham a mesma altura mínima (a do que tem mais linhas); empilhados, cada um tem a do seu conteúdo.
 const minHeight = computed(() => (cards.value ? heroMinHeightClass(heroExtraLines(cards.value), cards.value.length) : ''));
@@ -109,17 +113,16 @@ defineExpose({ showPending });
 </script>
 
 <template>
-    <section class="relative" aria-labelledby="dash-greeting">
-        <!-- A lavagem âmbar rara do DESIGN.md: uma só, no canto, a dizer «manhã de
-             trabalho arrumado». Decorativa, invisível ao leitor de ecrã. -->
-        <div class="pointer-events-none absolute -inset-x-4 -top-4 -z-0 h-40 bg-[radial-gradient(640px_200px_at_88%_-10%,hsl(38_92%_88%/.55),transparent_70%)] dark:bg-[radial-gradient(640px_200px_at_88%_-10%,hsl(38_60%_30%/.35),transparent_70%)]" aria-hidden="true"></div>
-
-        <div class="relative flex flex-col gap-3 sm:gap-5">
+    <section aria-labelledby="dash-greeting">
+        <div class="flex flex-col gap-4 sm:gap-6">
             <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 sm:gap-y-4">
                 <div class="min-w-0">
-                    <p class="mb-0.5 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">{{ eyebrow }}</p>
-                    <h1 id="dash-greeting" class="font-serif text-[28px] leading-9 font-medium tracking-tight sm:text-[32px] sm:leading-[38px]">{{ greeting }}, {{ firstName }}.</h1>
-                    <p v-if="data.context.academic_year" class="mt-0.5 text-sm text-muted-foreground" data-testid="hero-year">Ano letivo {{ data.context.academic_year.label }}</p>
+                    <p class="text-sm font-medium text-muted-foreground" data-testid="hero-date">{{ todayText }}</p>
+                    <h1 id="dash-greeting" class="font-greeting mt-1 text-2xl leading-8 font-semibold tracking-tight sm:text-[1.75rem] sm:leading-9">{{ greeting }}, {{ firstName }}.</h1>
+                    <p v-if="data.context.academic_year || periodText" class="mt-1 flex flex-wrap gap-x-1 text-sm text-muted-foreground">
+                        <span v-if="data.context.academic_year" data-testid="hero-year">Ano letivo {{ data.context.academic_year.label }}</span>
+                        <span v-if="periodText" data-testid="hero-period"><span v-if="data.context.academic_year" aria-hidden="true">· </span>{{ periodText }}</span>
+                    </p>
                 </div>
 
                 <!-- Atalhos fixos, não recomendações: ficam discretos ao lado da saudação. -->

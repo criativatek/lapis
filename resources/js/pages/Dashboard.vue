@@ -225,7 +225,7 @@ function restoreReadiness(): void {
 <template>
     <Head title="Painel do Professor" />
 
-    <div class="flex flex-col gap-6 p-4 sm:p-5 lg:px-6">
+    <div class="flex flex-col gap-7 p-4 sm:p-6 lg:px-8">
         <!-- Quem leciona no superior e ainda não o ativou (só com a disponibilização ligada). -->
         <HigherActivationCard />
 
@@ -339,15 +339,15 @@ function restoreReadiness(): void {
                  linha; os meios emparelham e, sem par, passam a largos — nunca
                  metade de linha vazia. Abaixo de 56 rem, uma coluna. -->
             <div class="@container" data-testid="dashboard-blocks">
-                <div class="grid grid-cols-1 gap-6 @min-[56rem]:grid-cols-2 @min-[56rem]:items-start">
+                <div class="grid grid-cols-1 gap-7 @min-[56rem]:grid-cols-2 @min-[56rem]:items-start">
                     <div v-for="block in layout.blocks.value" :key="block.id" class="min-w-0" :class="block.span === 'wide' ? '@min-[56rem]:col-span-2' : ''" :data-block="block.id">
                         <WeekAgenda v-if="block.id === 'week'" :week="data.week" :upcoming="data.upcoming" :today="today" :has-lessons-module="hasLessons" />
 
-                        <div v-else-if="block.id === 'done'" class="flex flex-col gap-6">
+                        <div v-else-if="block.id === 'done'" class="flex flex-col gap-7">
                             <DoneToday :items="data.done" />
 
                             <!-- O FECHO — a frase-assinatura, só quando é verdade. -->
-                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 font-serif text-lg text-foreground italic dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — já pode fechar.</p>
+                            <p v-if="done" class="border-t-2 border-emerald-700/60 pt-3 text-base font-medium text-foreground dark:border-emerald-400/50" data-testid="closing-line">Tudo guardado — já pode fechar.</p>
                         </div>
 
                         <PeriodRuler v-else-if="block.id === 'period' && data.period" :ruler="data.period" :today="today" :summary="periodSummary" :wide="block.span === 'wide'" />
