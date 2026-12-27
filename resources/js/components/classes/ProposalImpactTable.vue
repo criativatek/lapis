@@ -18,7 +18,7 @@ export type ImpactCell = {
     after_text: string | null;
     changed: boolean;
 };
-export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean };
+export type ImpactRow = { name: string; class_number: number | null; cells: ImpactCell[]; changed: boolean; attending?: boolean };
 
 withDefaults(
     defineProps<{
@@ -59,6 +59,7 @@ function normalized(cell: string | null): string {
                         <td class="px-3 py-2 whitespace-nowrap">
                             <span class="text-muted-foreground">{{ row.class_number ?? '—' }}</span>
                             <span class="ml-2 font-medium">{{ row.name }}</span>
+                            <span v-if="row.attending === false" class="ml-2 text-xs text-muted-foreground">não frequenta a disciplina</span>
                         </td>
                         <template v-for="(cell, index) in row.cells" :key="index">
                             <td class="border-l border-border px-3 py-2 text-right tabular-nums text-muted-foreground">
