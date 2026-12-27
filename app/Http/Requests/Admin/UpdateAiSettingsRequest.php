@@ -4,6 +4,7 @@ namespace App\Http\Requests\Admin;
 
 use App\Models\PlatformSetting;
 use App\Services\Ai\AiModelCatalog;
+use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiQuota;
 use Illuminate\Foundation\Http\FormRequest;
@@ -159,12 +160,11 @@ class UpdateAiSettingsRequest extends FormRequest
             // when the request is switching the engine off.
             $switchingOff = ! $enabled && $settings?->ai_enabled === true;
             $mustBePriced = ($changingModel || $enabling || $takingManualControl) && ! $switchingOff
-                && $provider === 'anthropic' && $model !== '';
+                && $provider !== 'fake' && $model !== '';
             $requirePrice = function () use ($validator, $model): void {
-                $priced = array_keys((array) config('lapis.ai.prices'));
-
-                if (! in_array($model, $priced, strict: true)) {
-                    $validator->errors()->add('ai_model', 'O modelo «'.$model.'» não tem preço conhecido pela aplicação e não pode ser usado. Modelos aceites: '.implode(', ', $priced).'.');
+                // The same price book the global budget trusts: what it cannot price it will not send.
+                if (app(AiBudgetPriceBook::class)->priceFor($model) === null) {
+                    $validator->errors()->add('ai_model', 'O modelo «'.$model.'» não tem preço conhecido pela aplicação e não pode ser usado. Modelos aceites: '.implode(', ', array_keys((array) config('lapis.ai.prices'))).'.');
                 }
             };
 

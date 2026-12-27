@@ -21,6 +21,8 @@ export type AiFeature = {
 
 const props = defineProps<{
     features: AiFeature[];
+    /** A IA global está desativada: uma funcionalidade ligada não faz pedidos. */
+    engineOff: boolean;
     /** Limites guardados por capacidade: um 0 mantém a funcionalidade fechada. */
     quotas: Record<
         string,
@@ -36,7 +38,29 @@ function closedByLimit(feature: AiFeature): boolean {
     return quota?.user_daily === 0 || quota?.organization_monthly === 0;
 }
 
+function state(feature: AiFeature): string {
+    if (feature.locked) {
+        return 'Bloqueada';
+    }
+
+    if (!feature.on) {
+        return 'Desligada';
+    }
+
+    return props.engineOff ? 'Ligada (sem efeito: IA desativada)' : 'Ligada';
+}
+
 function toggle(feature: AiFeature): void {
+    // Só ligar pede confirmação: desligar tem de ser um clique.
+    if (
+        !feature.on &&
+        !window.confirm(
+            `Ligar «${feature.label}»? Tem efeito imediato para todas as organizações cujo plano a inclui.`,
+        )
+    ) {
+        return;
+    }
+
     saving.value = feature.value;
     router.put(
         `/admin/ai/features/${feature.value}`,
@@ -82,13 +106,7 @@ function toggle(feature: AiFeature): void {
                     </p>
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
-                    <span class="text-xs font-medium">{{
-                        feature.locked
-                            ? 'Bloqueada'
-                            : feature.on
-                              ? 'Ligada'
-                              : 'Desligada'
-                    }}</span>
+                    <span class="text-xs font-medium">{{ state(feature) }}</span>
                     <Button
                         v-if="!feature.locked"
                         type="button"

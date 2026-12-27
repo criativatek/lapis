@@ -61,7 +61,7 @@ class StudentFollowupSynthesist
         protected BuildStudentStrengths $strengths,
     ) {}
 
-    public function isAvailable(?SchoolClass $class = null): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
         return $this->gateway->isAvailableFor(AiUseCase::FollowupSynthesis, $class);
     }
@@ -71,7 +71,7 @@ class StudentFollowupSynthesist
      * `model_missing`, `endpoint_missing`, `unknown_driver`,
      * `fake_in_production`). Null when available.
      */
-    public function unavailableReason(?SchoolClass $class = null): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
         return $this->gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $class);
     }

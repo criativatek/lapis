@@ -991,6 +991,9 @@ const canRewriteIncidentDescription = computed(
 const incidentAiUnavailableText: Record<string, string> = {
     plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
     provider: 'O apoio à redação não está configurado nesta instalação.',
+    off: 'O apoio à redação não está ativado nesta instalação.',
+    // Fechado a todos nesta fase (`AiUseCase::exclusion()`).
+    excluded: 'O aperfeiçoamento da redação das ocorrências não está disponível nesta fase.',
 };
 
 // The same «detectar → avisar → confirmar» every other screen that sends

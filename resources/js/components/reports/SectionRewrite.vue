@@ -47,6 +47,8 @@ const emit = defineEmits<{ request: [mode: string] }>();
 const unavailableText: Record<string, string> = {
     plan: 'O apoio à redação faz parte dos planos Pro e Institucional.',
     provider: 'O apoio à redação não está configurado nesta instalação.',
+    off: 'O apoio à redação não está ativado nesta instalação.',
+    excluded: 'O apoio à redação não está disponível neste relatório.',
 };
 </script>
 

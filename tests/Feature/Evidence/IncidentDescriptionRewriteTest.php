@@ -150,8 +150,8 @@ class IncidentDescriptionRewriteTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(IncidentDescriptionAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
-            $this->assertSame('plan', $assistant->unavailableReason());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
+            $this->assertSame('plan', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -159,7 +159,7 @@ class IncidentDescriptionRewriteTest extends TestCase
     public function pro_has_the_writing_assistant(): void
     {
         $this->asTenant(function (): void {
-            $this->assertTrue(app(IncidentDescriptionAssistant::class)->isAvailable());
+            $this->assertTrue(app(IncidentDescriptionAssistant::class)->isAvailable(new SchoolClass));
         });
     }
 
@@ -171,8 +171,8 @@ class IncidentDescriptionRewriteTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(IncidentDescriptionAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
-            $this->assertSame('provider', $assistant->unavailableReason());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
+            $this->assertSame('off', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -211,7 +211,7 @@ class IncidentDescriptionRewriteTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('ai.available', false)
-                ->where('ai.reason', 'provider'));
+                ->where('ai.reason', 'off'));
     }
 
     // --------------------------------------------------------- happy path

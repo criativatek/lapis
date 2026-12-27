@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Gateway;
 
 use App\Models\PlatformSetting;
+use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
@@ -46,20 +47,27 @@ class AiFeatureSwitches
             throw new LogicException('This AI use case cannot be switched on: '.$useCase->value);
         }
 
-        $settings = PlatformSetting::current();
-        $current = $this->stored();
+        $id = PlatformSetting::current()->getKey();
 
-        if (in_array($useCase->value, $current, strict: true) === $on) {
-            return false;
-        }
+        // Ler, decidir e gravar sob o mesmo bloqueio: sem ele, dois cliques em
+        // simultâneo gravavam a lista inteira um por cima do outro e podiam voltar
+        // a ligar o que o outro tinha acabado de desligar.
+        return DB::transaction(function () use ($id, $useCase, $on): bool {
+            $settings = PlatformSetting::query()->whereKey($id)->lockForUpdate()->firstOrFail();
+            $current = $settings->ai_enabled_features ?? [];
 
-        $next = $on
-            ? [...$current, $useCase->value]
-            : array_values(array_diff($current, [$useCase->value]));
+            if (in_array($useCase->value, $current, strict: true) === $on) {
+                return false;
+            }
 
-        $settings->forceFill(['ai_enabled_features' => $next])->save();
+            $next = $on
+                ? [...$current, $useCase->value]
+                : array_values(array_diff($current, [$useCase->value]));
 
-        return true;
+            $settings->forceFill(['ai_enabled_features' => $next])->save();
+
+            return true;
+        });
     }
 
     /**
@@ -75,7 +83,8 @@ class AiFeatureSwitches
         foreach (AiUseCase::cases() as $useCase) {
             $capability = $useCase->capability();
 
-            if ($capability === null) {
+            // Sem interruptor (diagnósticos) ou sem funcionalidade: nada a mostrar.
+            if ($capability === null || $useCase->exclusion() === 'not_implemented') {
                 continue;
             }
 

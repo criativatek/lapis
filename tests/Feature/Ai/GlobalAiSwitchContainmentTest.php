@@ -592,6 +592,7 @@ class GlobalAiSwitchContainmentTest extends TestCase
             instruction: 'Responde exclusivamente com a palavra OK.',
             content: app(AiPayloadSanitizer::class)->sanitise('Teste de ligação.'),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 

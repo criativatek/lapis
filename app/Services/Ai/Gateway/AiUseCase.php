@@ -131,6 +131,23 @@ enum AiUseCase: string
         };
     }
 
+    /**
+     * Se o conteúdo é sobre uma turma concreta. Sem ela não se sabe se é de apoio
+     * ou do superior, nem que nomes proteger: `AiExclusions` recusa (falha fechado).
+     */
+    public function requiresClass(): bool
+    {
+        return match ($this) {
+            self::PedagogicalAnalysis,
+            self::AssessmentAnalysis,
+            self::FollowupSynthesis,
+            self::PedagogicalStrategySuggestion,
+            self::ReportSectionRewrite,
+            self::EvidenceDescriptionRewrite => true,
+            default => false,
+        };
+    }
+
     /** Se um operador a pode ligar no backoffice. */
     public function isSwitchable(): bool
     {

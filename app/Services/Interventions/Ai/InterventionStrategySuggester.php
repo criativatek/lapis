@@ -89,7 +89,7 @@ class InterventionStrategySuggester
         protected FreeTextGuard $freeText,
     ) {}
 
-    public function isAvailable(?SchoolClass $class = null): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
         return $this->gateway->isAvailableFor(AiUseCase::PedagogicalStrategySuggestion, $class);
     }
@@ -107,13 +107,13 @@ class InterventionStrategySuggester
      * this is the same vocabulary «Aperfeiçoar redação» has always given its
      * own screen.
      */
-    public function unavailableReason(?SchoolClass $class = null): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
         $reason = $this->gateway->unavailableReasonFor(AiUseCase::PedagogicalStrategySuggestion, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }
@@ -136,7 +136,7 @@ class InterventionStrategySuggester
         ?string $teacherObjective,
         Pseudonyms $classNames,
         User $author,
-        ?SchoolClass $class = null,
+        SchoolClass $class,
     ): array {
         $existingStrategyTypes = array_values(array_unique(array_filter(
             array_map(fn (string $type): string => trim($type), $existingStrategyTypes),

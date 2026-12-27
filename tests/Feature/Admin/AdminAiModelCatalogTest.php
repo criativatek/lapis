@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Services\Ai\AiModelCatalog;
+use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Services\Ai\Gateway\AiPriceTable;
 use Closure;
 use GuzzleHttp\Handler\MockHandler;
@@ -364,8 +365,6 @@ class AdminAiModelCatalogTest extends TestCase
         $this->storeCredential();
         $this->anthropic->append($this->claudeCatalogue(), $this->claudeCatalogue());
 
-        config(['lapis.ai.prices.claude-haiku-4-5' => ['input' => 1.0, 'output' => 5.0]]);
-
         foreach (['claude-opus-5-5', 'claude-haiku-4-5'] as $model) {
             $this->save(['ai_model' => $model])->assertSessionHasNoErrors();
             $this->assertSame($model, PlatformSetting::current()->ai_model);
@@ -379,8 +378,6 @@ class AdminAiModelCatalogTest extends TestCase
         $this->anthropic->append($this->claudeCatalogue(), $this->claudePage([
             $this->claude('claude-sonnet-6', 'Claude Sonnet 6', '2026-12-01T00:00:00Z'),
         ]));
-
-        config(['lapis.ai.prices.claude-sonnet-6' => ['input' => 2.0, 'output' => 10.0]]);
 
         $this->actingAs($this->admin())->getJson('/admin/ai/models?provider=anthropic')->assertOk();
 
@@ -467,9 +464,27 @@ class AdminAiModelCatalogTest extends TestCase
 
     // ------------------------------------------------------------------ price
 
+    /** The suite prices any made-up model (`TestCase`); these tests want the real table. */
+    private function useTheRealPriceBook(): void
+    {
+        $this->app->bind(AiBudgetPriceBook::class, AiBudgetPriceBook::class);
+    }
+
+    #[Test]
+    public function the_price_is_required_of_any_vendor(): void
+    {
+        $this->useTheRealPriceBook();
+
+        $this->save(['ai_enabled' => false, 'ai_provider' => 'chat-completions', 'ai_model' => 'modelo-sem-preco'])
+            ->assertSessionHasErrors('ai_model');
+
+        $this->assertNull(PlatformSetting::current()->ai_model);
+    }
+
     #[Test]
     public function a_family_name_is_refused_on_save_even_with_the_engine_off(): void
     {
+        $this->useTheRealPriceBook();
         PlatformSetting::current()->update(['ai_provider' => 'anthropic']);
 
         $this->save(['ai_enabled' => false, 'ai_model' => 'Sonnet'])->assertSessionHasErrors('ai_model');
@@ -482,6 +497,7 @@ class AdminAiModelCatalogTest extends TestCase
     #[Test]
     public function a_listed_model_without_a_known_price_is_not_saved(): void
     {
+        $this->useTheRealPriceBook();
         $this->storeCredential();
         $this->anthropic->append($this->claudeCatalogue());
 

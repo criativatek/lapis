@@ -4,7 +4,9 @@ namespace Tests\Feature\Ai;
 
 use App\Models\AiUsageEvent;
 use App\Models\EducationLevel;
+use App\Models\Module;
 use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
@@ -14,6 +16,7 @@ use App\Models\User;
 use App\Services\Ai\AiTextRequest;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
+use App\Services\Ai\Gateway\AiExclusions;
 use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -24,6 +27,8 @@ use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -73,7 +78,7 @@ class AiFeatureActivationTest extends TestCase
             $this->assertFalse($feature['on'], $feature['value']);
         }
 
-        $this->assertRefused(AiUseCase::PedagogicalAnalysis, null, 'off');
+        $this->assertRefused(AiUseCase::PedagogicalAnalysis, $this->schoolClass(), 'off');
         $this->assertSame('feature_off', AiUsageEvent::withoutGlobalScope('organization')->latest('id')->value('error_category'));
     }
 
@@ -83,25 +88,25 @@ class AiFeatureActivationTest extends TestCase
         $switches = app(AiFeatureSwitches::class);
         $switches->set(AiUseCase::PedagogicalAnalysis, true);
 
-        $this->gateway()->ask($this->ask(AiUseCase::PedagogicalAnalysis), $this->teacher);
+        $this->gateway()->ask($this->ask(AiUseCase::PedagogicalAnalysis, $this->schoolClass()), $this->teacher);
         $this->assertCount(1, $this->engine->received);
-        $this->assertRefused(AiUseCase::AssessmentAnalysis, null, 'off', alreadySent: 1);
+        $this->assertRefused(AiUseCase::AssessmentAnalysis, $this->schoolClass(), 'off', alreadySent: 1);
 
         $switches->set(AiUseCase::PedagogicalAnalysis, false);
-        $this->assertRefused(AiUseCase::PedagogicalAnalysis, null, 'off', alreadySent: 1);
+        $this->assertRefused(AiUseCase::PedagogicalAnalysis, $this->schoolClass(), 'off', alreadySent: 1);
     }
 
     #[Test]
     public function a_screen_is_not_offered_a_feature_that_is_off_or_limited_to_zero(): void
     {
         $gateway = $this->gateway();
-        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis));
+        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
 
         app(AiFeatureSwitches::class)->set(AiUseCase::FollowupSynthesis, true);
-        $this->assertNull($gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis));
+        $this->assertNull($gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
 
         config(['lapis.ai.quotas.ai_followup.user_daily' => 0]);
-        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis));
+        $this->assertSame('off', $gateway->unavailableReasonFor(AiUseCase::FollowupSynthesis, $this->schoolClass()));
     }
 
     // --------------------------------------------------------------- exclusões
@@ -169,6 +174,102 @@ class AiFeatureActivationTest extends TestCase
         foreach ($services as $service) {
             $this->assertMatchesRegularExpression('/\n\s+class: \$/', (string) file_get_contents(app_path("Services/{$service}.php")), $service);
         }
+    }
+
+    #[Test]
+    public function a_request_about_a_class_that_does_not_say_which_one_fails_closed(): void
+    {
+        $this->switchEverythingOn();
+
+        foreach (AiUseCase::cases() as $useCase) {
+            if ($useCase->isSwitchable() && $useCase->requiresClass()) {
+                $this->assertRefused($useCase, null, 'excluded');
+                $this->assertSame('excluded', $this->gateway()->unavailableReasonFor($useCase), $useCase->value);
+            }
+        }
+    }
+
+    #[Test]
+    public function a_locked_feature_is_not_presented_as_a_plan_upgrade(): void
+    {
+        $this->givePlan('base');
+
+        $this->assertSame('excluded', $this->gateway()->unavailableReasonFor(AiUseCase::EvidenceDescriptionRewrite, $this->schoolClass()));
+    }
+
+    #[Test]
+    public function the_analysis_route_refuses_a_support_class_and_says_why(): void
+    {
+        $this->switchEverythingOn();
+        $class = $this->schoolClass();
+        $class->forceFill(['is_support_class' => true])->save();
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/results")
+            ->post("/classes/{$class->ulid}/results/analise-ia")
+            ->assertRedirect()
+            ->assertSessionHas('resultsAiAnalysisError');
+
+        $this->assertStringContainsString('não está disponível nesta turma', (string) json_encode(session('resultsAiAnalysisError'), JSON_UNESCAPED_UNICODE));
+        $this->assertSame([], $this->engine->received);
+    }
+
+    #[Test]
+    public function the_analysis_route_sends_nothing_about_a_higher_education_class(): void
+    {
+        $this->switchEverythingOn();
+        $class = $this->schoolClass();
+        $class->academicYear->forceFill(['education_level' => EducationLevel::Higher])->save();
+
+        $response = $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/results")
+            ->post("/classes/{$class->ulid}/results/analise-ia");
+
+        $this->assertLessThan(500, $response->getStatusCode());
+        $this->assertSame([], $this->engine->received);
+    }
+
+    #[Test]
+    public function a_request_made_in_the_higher_education_context_is_excluded(): void
+    {
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $this->organization->getKey(),
+            'module_id' => Module::where('key', 'higher_education')->firstOrFail()->getKey(),
+            'enabled' => true,
+        ]);
+        app(Entitlements::class)->flush();
+
+        $exclusions = app(AiExclusions::class);
+        $this->assertNull($exclusions->reasonFor(AiUseCase::HelpAnswer));
+
+        $request = Request::create('/superior');
+        $request->setRouteResolver(fn () => (new Route('GET', '/superior', []))->name('higher-education.index'));
+        $this->app->instance('request', $request);
+
+        $this->assertSame(AiExclusions::HIGHER_EDUCATION, $exclusions->reasonFor(AiUseCase::HelpAnswer));
+        $this->assertRefused(AiUseCase::HelpAnswer, null, 'excluded');
+    }
+
+    #[Test]
+    public function switching_keeps_a_change_made_by_somebody_else_in_the_meantime(): void
+    {
+        $switches = app(AiFeatureSwitches::class);
+        $switches->set(AiUseCase::HelpAnswer, true);
+        $concurrent = false;
+
+        // Outro operador desliga a ajuda entre o clique e o bloqueio.
+        DB::connection()->beforeStartingTransaction(function () use (&$concurrent): void {
+            if (! $concurrent) {
+                $concurrent = true;
+                DB::table('platform_settings')->update(['ai_enabled_features' => '[]']);
+            }
+        });
+
+        $switches->set(AiUseCase::PedagogicalAnalysis, true);
+
+        $this->assertTrue($concurrent, 'the write must happen inside a transaction');
+        $this->assertFalse($switches->isOn(AiUseCase::HelpAnswer));
+        $this->assertTrue($switches->isOn(AiUseCase::PedagogicalAnalysis));
     }
 
     // ------------------------------------------------------------- minimização

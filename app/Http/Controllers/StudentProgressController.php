@@ -800,9 +800,12 @@ class StudentProgressController extends Controller
         $this->guardAiContentHasNoDirectIdentifiers($teacherObjective, $enrollment);
 
         if (! $this->suggester->isAvailable($class)) {
-            return $this->suggestionFailed($this->suggester->unavailableReason($class) === 'plan'
-                ? 'O apoio de IA não está incluído no plano desta organização.'
-                : 'O apoio de IA não está configurado nesta instalação.');
+            return $this->suggestionFailed(match ($this->suggester->unavailableReason($class)) {
+                'plan' => 'O apoio de IA não está incluído no plano desta organização.',
+                'excluded' => 'O apoio de IA não está disponível nesta turma.',
+                'off' => 'O apoio de IA não está ativado nesta instalação.',
+                default => 'O apoio de IA não está configurado nesta instalação.',
+            });
         }
 
         // WHAT THE PRIOR STRATEGIES CONTRIBUTE IS A GENERIC FAMILY, OR NOTHING. A
@@ -1057,6 +1060,7 @@ class StudentProgressController extends Controller
         return match ($reason) {
             'plan' => 'A síntese de acompanhamento com IA não está incluída no plano desta organização.',
             'off' => 'A síntese de acompanhamento com IA não está ativada nesta instalação.',
+            'excluded' => 'A síntese de acompanhamento com IA não está disponível nesta turma.',
             default => 'A síntese de acompanhamento com IA não está configurada nesta instalação.',
         };
     }

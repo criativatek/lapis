@@ -140,15 +140,12 @@ class AiGateway
             throw new LogicException('Platform use cases are not offered on a screen.');
         }
 
-        $reason = $this->unavailableReason($capability);
-
-        if ($reason === 'plan') {
-            return $reason;
-        }
-
+        // Antes do plano: a quem não tem o plano não se propõe comprar o que está fechado a todos.
         if (app(AiExclusions::class)->reasonFor($useCase, $class) !== null) {
             return 'excluded';
         }
+
+        $reason = $this->unavailableReason($capability);
 
         if ($reason !== null) {
             return $reason;

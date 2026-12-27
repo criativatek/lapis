@@ -76,6 +76,10 @@ const unavailableMessage = computed(() => {
         return 'A análise pedagógica com IA não está ativada nesta instalação.';
     }
 
+    if (props.ai.reason === 'excluded') {
+        return 'A análise pedagógica com IA não está disponível nesta turma.';
+    }
+
     return 'A análise pedagógica com IA não está configurada nesta instalação.';
 });
 

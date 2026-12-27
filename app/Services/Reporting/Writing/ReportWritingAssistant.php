@@ -108,7 +108,7 @@ class ReportWritingAssistant
      * ASKED OF THE GATEWAY NOW, not of a provider registry directly, so this
      * screen and the enforcement in `ask()` cannot disagree.
      */
-    public function isAvailable(?SchoolClass $class = null): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
         return $this->gateway->isAvailableFor(AiUseCase::ReportSectionRewrite, $class);
     }
@@ -125,13 +125,13 @@ class ReportWritingAssistant
      * Widening the vocabulary here would change a payload the frontend already
      * reads, for no gain to the person reading the screen.
      */
-    public function unavailableReason(?SchoolClass $class = null): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
         $reason = $this->gateway->unavailableReasonFor(AiUseCase::ReportSectionRewrite, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }
@@ -148,11 +148,17 @@ class ReportWritingAssistant
             return false;
         }
 
+        // Sem turma («Todas as turmas») não há nomes a pseudonimizar nem como saber
+        // se o âmbito inclui uma turma de apoio: nenhuma secção é reescrita.
+        if ($report->schoolClass === null) {
+            return false;
+        }
+
         // Acompanhamento especializado (Educação Especial): nem a síntese de
         // acompanhamento, nem um relatório de uma turma de apoio.
         if ($report->type === ReportType::AccompanimentSynthesis
             || $report->accompaniment_id !== null
-            || $report->schoolClass?->is_support_class === true) {
+            || $report->schoolClass->is_support_class) {
             return false;
         }
 

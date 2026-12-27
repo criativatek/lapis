@@ -557,7 +557,11 @@ function probeCapability(): void {
             </div>
         </form>
 
-        <AiFeatureSwitches :features="features ?? []" :quotas="settings.ai_quotas" />
+        <AiFeatureSwitches
+            :features="features ?? []"
+            :quotas="settings.ai_quotas"
+            :engine-off="!status.available"
+        />
 
         <div class="space-y-3 rounded-lg border border-border p-4">
             <div>

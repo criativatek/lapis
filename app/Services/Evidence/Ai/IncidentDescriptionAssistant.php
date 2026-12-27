@@ -45,7 +45,7 @@ class IncidentDescriptionAssistant
     ) {}
 
     /** Whether the button may be shown at all. */
-    public function isAvailable(?SchoolClass $class = null): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
         return $this->gateway->isAvailableFor(AiUseCase::EvidenceDescriptionRewrite, $class);
     }
@@ -58,15 +58,13 @@ class IncidentDescriptionAssistant
      * configured» and «no credential», only on whether it is a plan question or
      * an installation question (§41).
      */
-    public function unavailableReason(?SchoolClass $class = null): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
         $reason = $this->gateway->unavailableReasonFor(AiUseCase::EvidenceDescriptionRewrite, $class);
 
         return match (true) {
             $reason === null => null,
-            $reason === 'plan' => 'plan',
-            // Fechada nesta fase: o ecrã não mostra botão nem explicação.
-            $reason === 'excluded' => 'excluded',
+            in_array($reason, ['plan', 'off', 'excluded'], strict: true) => $reason,
             default => 'provider',
         };
     }

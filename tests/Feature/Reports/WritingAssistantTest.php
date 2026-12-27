@@ -194,8 +194,8 @@ class WritingAssistantTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(ReportWritingAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
-            $this->assertSame('plan', $assistant->unavailableReason());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
+            $this->assertSame('plan', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -203,7 +203,7 @@ class WritingAssistantTest extends TestCase
     public function pro_has_the_writing_assistant(): void
     {
         $this->asTenant(function (): void {
-            $this->assertTrue(app(ReportWritingAssistant::class)->isAvailable());
+            $this->assertTrue(app(ReportWritingAssistant::class)->isAvailable(new SchoolClass));
         });
     }
 
@@ -213,7 +213,7 @@ class WritingAssistantTest extends TestCase
         $this->givePlan('institutional');
 
         $this->asTenant(function (): void {
-            $this->assertTrue(app(ReportWritingAssistant::class)->isAvailable());
+            $this->assertTrue(app(ReportWritingAssistant::class)->isAvailable(new SchoolClass));
         });
     }
 
@@ -225,10 +225,10 @@ class WritingAssistantTest extends TestCase
         $this->asTenant(function (): void {
             $assistant = app(ReportWritingAssistant::class);
 
-            $this->assertFalse($assistant->isAvailable());
+            $this->assertFalse($assistant->isAvailable(new SchoolClass));
             // Not «plan». The two failures have different remedies and the
             // teacher is told which one applies (§41).
-            $this->assertSame('provider', $assistant->unavailableReason());
+            $this->assertSame('off', $assistant->unavailableReason(new SchoolClass));
         });
     }
 
@@ -259,7 +259,7 @@ class WritingAssistantTest extends TestCase
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('ai.available', false)
-                ->where('ai.reason', 'provider'));
+                ->where('ai.reason', 'off'));
     }
 
     // ----------------------------------------------------------- §43.5–§43.9

@@ -6,6 +6,7 @@ use App\Models\AiUsageEvent;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiAsk;
@@ -101,6 +102,7 @@ class AiFollowupSynthesisFailureTest extends TestCase
             instruction: 'Escreve seis secções.',
             content: app(AiPayloadSanitizer::class)->sanitise(AiCapabilityProbe::content()),
             promptVersion: 'teste/1',
+            class: new SchoolClass,
         );
     }
 

@@ -16,7 +16,9 @@ use App\Support\Navigation\HigherEducationContext;
  *     ocorrências, cujo texto livre não se consegue proteger;
  *   - qualquer dado do Ensino Superior (turma de um ano do superior, ou pedido
  *     feito no contexto do superior);
- *   - turmas de apoio (acompanhamento especializado da Educação Especial).
+ *   - turmas de apoio (acompanhamento especializado da Educação Especial);
+ *   - um pedido sobre uma turma que não diz qual é (`AiUseCase::requiresClass()`),
+ *     por exemplo um relatório de registos de «Todas as turmas».
  *
  * O conteúdo clínico ou de outra categoria especial em texto escrito à mão é
  * recusado antes disto, por `FreeTextGuard`, no serviço que o recebe.
@@ -28,6 +30,8 @@ class AiExclusions
     public const HIGHER_EDUCATION = 'higher_education';
 
     public const SPECIAL_EDUCATION = 'special_education';
+
+    public const UNKNOWN_CLASS = 'unknown_class';
 
     public function __construct(protected HigherEducationContext $higherEducation) {}
 
@@ -48,6 +52,10 @@ class AiExclusions
             return self::HIGHER_EDUCATION;
         }
 
-        return $class?->is_support_class === true ? self::SPECIAL_EDUCATION : null;
+        if ($class === null) {
+            return $useCase->requiresClass() ? self::UNKNOWN_CLASS : null;
+        }
+
+        return $class->is_support_class === true ? self::SPECIAL_EDUCATION : null;
     }
 }

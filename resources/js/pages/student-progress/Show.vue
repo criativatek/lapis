@@ -856,6 +856,10 @@ const synthesisUnavailableMessage = computed(() => {
         return 'A síntese de acompanhamento com IA não está ativada nesta instalação.';
     }
 
+    if (props.aiSynthesis.reason === 'excluded') {
+        return 'A síntese de acompanhamento com IA não está disponível nesta turma.';
+    }
+
     return 'A síntese de acompanhamento com IA não está configurada nesta instalação.';
 });
 
@@ -2007,7 +2011,11 @@ function domainAbsence(name: string): FullAbsenceState | undefined {
                     {{
                         ai.reason === 'plan'
                             ? 'O apoio de IA não está incluído no plano desta organização.'
-                            : 'O apoio de IA não está configurado nesta instalação.'
+                            : ai.reason === 'excluded'
+                              ? 'O apoio de IA não está disponível nesta turma.'
+                              : ai.reason === 'off'
+                                ? 'O apoio de IA não está ativado nesta instalação.'
+                                : 'O apoio de IA não está configurado nesta instalação.'
                     }}
                 </p>
 

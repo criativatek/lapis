@@ -69,7 +69,7 @@ class ResultsAnalyst
         protected AuditLog $audit,
     ) {}
 
-    public function isAvailable(?SchoolClass $class = null): bool
+    public function isAvailable(?SchoolClass $class): bool
     {
         return $this->gateway->isAvailableFor(AiUseCase::AssessmentAnalysis, $class);
     }
@@ -79,7 +79,7 @@ class ResultsAnalyst
      * `model_missing`, `endpoint_missing`, `unknown_driver`,
      * `fake_in_production`). Null when available.
      */
-    public function unavailableReason(?SchoolClass $class = null): ?string
+    public function unavailableReason(?SchoolClass $class): ?string
     {
         return $this->gateway->unavailableReasonFor(AiUseCase::AssessmentAnalysis, $class);
     }

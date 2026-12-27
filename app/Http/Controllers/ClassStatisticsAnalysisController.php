@@ -126,6 +126,7 @@ class ClassStatisticsAnalysisController extends Controller
         return match ($reason) {
             'plan' => 'A análise pedagógica com IA não está incluída no plano desta organização.',
             'off' => 'A análise pedagógica com IA não está ativada nesta instalação.',
+            'excluded' => 'A análise pedagógica com IA não está disponível nesta turma.',
             default => 'A análise pedagógica com IA não está configurada nesta instalação.',
         };
     }
