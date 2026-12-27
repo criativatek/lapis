@@ -96,6 +96,7 @@ class SchoolClassHistory
         // O histórico das classificações: a prova do que foi registado, mesmo depois de apagado.
         'higher_education_score_events' => 'histórico das classificações',
         'higher_education_corrections' => 'histórico das retificações',
+        'higher_education_grids' => 'grelhas de correção',
     ];
 
     /**

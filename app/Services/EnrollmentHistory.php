@@ -76,6 +76,8 @@ class EnrollmentHistory
         // O histórico das classificações: a prova do que foi registado, mesmo depois de apagado.
         'higher_education_score_events' => 'histórico das classificações',
         'higher_education_corrections' => 'histórico das retificações',
+        'higher_education_grid_cells' => 'correção por questões',
+        'higher_education_grid_students' => 'estados nas grelhas de correção',
     ];
 
     /**

@@ -9,6 +9,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\HigherEducationComponent;
 use App\Models\HigherEducationCorrection;
 use App\Models\HigherEducationExamAttempt;
+use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationImprovement;
 use App\Models\HigherEducationRegime;
 use App\Models\HigherEducationScoreEvent;
@@ -101,6 +102,7 @@ class HigherEducationUnitView
             'revisions' => $this->revisionProps($class, $regime, $enrollments, $examAttempts),
             'history' => $this->historyProps($class, $regime, $enrollments),
             'canEdit' => $this->canEdit($class),
+            'grids' => $this->gridProps($class),
         ];
     }
 
@@ -182,6 +184,8 @@ class HigherEducationUnitView
                     'new_portfolio_points' => $event->new_portfolio_points,
                     'max_score' => $event->max_score,
                     'justification' => $event->justification,
+                    // Só a confirmação de uma grelha grava uma razão numa classificação de prova.
+                    'from_grid' => $event->subject === HigherEducationScoreEvent::SUBJECT_SCORE && $event->reason !== null,
                     'by' => $event->recorder?->name,
                     'at' => $event->created_at->toIso8601String(),
                 ];
@@ -271,6 +275,22 @@ class HigherEducationUnitView
             ->sortBy('name')->values()->all());
     }
 
+    /**
+     * As grelhas de correção já criadas, por prova ou por época: para «Abrir grelha» em vez de «Criar».
+     *
+     * @return list<array{ulid: string, component: string|null, season: string|null, confirmed_at: string|null}>
+     */
+    private function gridProps(SchoolClass $class): array
+    {
+        return array_values(HigherEducationGrid::query()->where('class_id', $class->id)->with('component')->orderBy('id')->get()
+            ->map(fn (HigherEducationGrid $grid): array => [
+                'ulid' => $grid->ulid,
+                'component' => $grid->component?->ulid,
+                'season' => $grid->season,
+                'confirmed_at' => $grid->confirmed_at?->toIso8601String(),
+            ])->all());
+    }
+
     private function canEdit(SchoolClass $class): bool
     {
         // Só para consulta (fim da experimentação, suspensão): não se oferece o que o servidor recusa.
@@ -323,6 +343,7 @@ class HigherEducationUnitView
                     'score' => $score->score,
                     'status' => $score->status,
                     'portfolio_points' => $score->portfolio_points,
+                    'from_grid' => $score->raw_points !== null,
                 ];
             }
         }

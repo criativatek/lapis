@@ -78,6 +78,7 @@ use App\Http\Controllers\HelpController;
 use App\Http\Controllers\HigherEducationActivationController;
 use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\HigherEducationExportController;
+use App\Http\Controllers\HigherEducationGridController;
 use App\Http\Controllers\HigherEducationStudentImportController;
 use App\Http\Controllers\HigherEducationYearController;
 use App\Http\Controllers\HomeController;
@@ -905,6 +906,15 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('exames/{attempt}/anular', [HigherEducationController::class, 'annulExam'])->name('exams.annul');
         Route::post('exames/{attempt}/repor', [HigherEducationController::class, 'restoreExam'])->name('exams.restore');
         Route::post('unidades/{class}/exames/decisao', [HigherEducationController::class, 'considerExamAttempt'])->name('exams.consider');
+        // Grelha de correção por questões (entrega 1). A gravação automática é frequente: limite próprio.
+        Route::post('unidades/{class}/grelhas', [HigherEducationGridController::class, 'store'])->name('grids.store');
+        Route::get('grelhas/{grid}', [HigherEducationGridController::class, 'show'])->name('grids.show');
+        Route::delete('grelhas/{grid}', [HigherEducationGridController::class, 'destroy'])->name('grids.destroy');
+        Route::get('grelhas/{grid}/questoes', [HigherEducationGridController::class, 'structure'])->name('grids.structure');
+        Route::put('grelhas/{grid}/questoes', [HigherEducationGridController::class, 'updateStructure'])->name('grids.structure.update');
+        Route::put('grelhas/{grid}/celulas', [HigherEducationGridController::class, 'updateCells'])->middleware('throttle:600,1,he-grid-cells')->name('grids.cells.update');
+        Route::get('grelhas/{grid}/conferencia', [HigherEducationGridController::class, 'review'])->name('grids.review');
+        Route::post('grelhas/{grid}/confirmar', [HigherEducationGridController::class, 'confirm'])->name('grids.confirm');
         Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });
 

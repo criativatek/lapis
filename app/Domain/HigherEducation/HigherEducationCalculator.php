@@ -34,21 +34,26 @@ final class HigherEducationCalculator
             $normalized = null;
             $meetsMinimum = null;
             if ($effectiveScore !== null) {
-                $normalized = bcdiv(bcmul($effectiveScore, '20', self::SCALE), $component->maxScore, self::SCALE);
+                // Uma classificação de uma grelha traz a fração exata (obtido ÷ aplicável): é essa que
+                // entra nas contas, para nada ser arredondado antes da média.
+                [$value, $base] = $input->rawPoints !== null && $input->rawMax !== null
+                    ? [$input->rawPoints, $input->rawMax]
+                    : [$effectiveScore, $component->maxScore];
+                $normalized = bcdiv(bcmul($value, '20', self::SCALE), $base, self::SCALE);
                 if ($component->minimumValue !== null) {
                     $meetsMinimum = bccomp(
-                        bcmul($effectiveScore, $component->minimumBase, self::SCALE),
-                        bcmul($component->minimumValue, $component->maxScore, self::SCALE),
+                        bcmul($value, $component->minimumBase, self::SCALE),
+                        bcmul($component->minimumValue, $base, self::SCALE),
                         self::SCALE,
                     ) >= 0;
                 }
                 // n/d + peso × nota × 20 / cotação = (n × cotação + peso × nota × 20 × d) / (d × cotação)
                 $weightedNumerator = bcadd(
-                    bcmul($weightedNumerator, $component->maxScore, self::EXACT_SCALE),
-                    bcmul(bcmul(bcmul($component->weight, $effectiveScore, self::EXACT_SCALE), '20', self::EXACT_SCALE), $weightedDenominator, self::EXACT_SCALE),
+                    bcmul($weightedNumerator, $base, self::EXACT_SCALE),
+                    bcmul(bcmul(bcmul($component->weight, $value, self::EXACT_SCALE), '20', self::EXACT_SCALE), $weightedDenominator, self::EXACT_SCALE),
                     self::EXACT_SCALE,
                 );
-                $weightedDenominator = bcmul($weightedDenominator, $component->maxScore, self::EXACT_SCALE);
+                $weightedDenominator = bcmul($weightedDenominator, $base, self::EXACT_SCALE);
                 $weights = bcadd($weights, $component->weight, self::SCALE);
             }
             if ($meetsMinimum === false) {
@@ -100,7 +105,9 @@ final class HigherEducationCalculator
         foreach ($student->examAttempts as $attempt) {
             $normalized = $attempt->status === 'absent' || $attempt->score === null
                 ? null
-                : bcdiv(bcmul($attempt->score, '20', self::SCALE), $regime->examMaxScore, self::SCALE);
+                : ($attempt->rawPoints !== null && $attempt->rawMax !== null
+                    ? bcdiv(bcmul($attempt->rawPoints, '20', self::SCALE), $attempt->rawMax, self::SCALE)
+                    : bcdiv(bcmul($attempt->score, '20', self::SCALE), $regime->examMaxScore, self::SCALE));
             $meets = $normalized !== null && bccomp($normalized, $regime->examMinimum, self::SCALE) >= 0;
             $rounded = $normalized !== null && $meets ? $this->integer($normalized) : null;
             if ($rounded !== null) {

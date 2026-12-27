@@ -24,16 +24,19 @@ class SaveHigherEducationExamAttempt
 
     /**
      * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
+     * @param  array{raw_points: numeric-string|null, raw_max: numeric-string|null}|null  $source  Só a confirmação de uma grelha: a fração exata.
      */
-    public function create(SchoolClass $class, Enrollment $enrollment, array $data, User $recorder): HigherEducationExamAttempt
+    public function create(SchoolClass $class, Enrollment $enrollment, array $data, User $recorder, ?array $source = null): HigherEducationExamAttempt
     {
-        return DB::transaction(function () use ($class, $enrollment, $data, $recorder): HigherEducationExamAttempt {
+        return DB::transaction(function () use ($class, $enrollment, $data, $recorder, $source): HigherEducationExamAttempt {
             $regime = $this->lockRegime($class);
             $this->refuseAnnulledEnrollment((int) $enrollment->getKey());
             $attributes = $this->attributes($regime, $data);
 
             $attempt = HigherEducationExamAttempt::create([
                 ...$attributes,
+                'raw_points' => $source['raw_points'] ?? null,
+                'raw_max' => $source['raw_max'] ?? null,
                 'enrollment_id' => $enrollment->id,
                 'class_id' => $class->id,
                 'recorded_by' => $recorder->id,
@@ -56,10 +59,11 @@ class SaveHigherEducationExamAttempt
 
     /**
      * @param  array<string, mixed>  $data  Os dados validados, sem a inscrição.
+     * @param  array{raw_points: numeric-string|null, raw_max: numeric-string|null}|null  $source  Só a confirmação de uma grelha: a fração exata.
      */
-    public function update(SchoolClass $class, HigherEducationExamAttempt $attempt, array $data, User $recorder): void
+    public function update(SchoolClass $class, HigherEducationExamAttempt $attempt, array $data, User $recorder, ?array $source = null): void
     {
-        DB::transaction(function () use ($class, $attempt, $data, $recorder): void {
+        DB::transaction(function () use ($class, $attempt, $data, $recorder, $source): void {
             $regime = $this->lockRegime($class);
             $attempt->refresh();
             $this->refuseAnnulledEnrollment($attempt->enrollment_id);
@@ -72,7 +76,7 @@ class SaveHigherEducationExamAttempt
                 && $this->sameDecimal($attempt->score, array_key_exists('score', $attributes) ? $attributes['score'] : $attempt->score)
                 && ($attributes['season'] ?? $attempt->season) === $attempt->season
                 && (array_key_exists('taken_on', $attributes) ? $attributes['taken_on'] : $attempt->taken_on?->toDateString()) === $attempt->taken_on?->toDateString();
-            if ($unchanged) {
+            if ($unchanged && ($source === null || ($this->sameDecimal($attempt->raw_points, $source['raw_points']) && $this->sameDecimal($attempt->raw_max, $source['raw_max'])))) {
                 return;
             }
 
@@ -85,7 +89,14 @@ class SaveHigherEducationExamAttempt
             }
 
             $previous = ['status' => $attempt->status, 'score' => $attempt->score];
-            $attempt->update([...$attributes, 'recorded_by' => $recorder->id]);
+            $sameGrade = ($attributes['status'] ?? $previous['status']) === $previous['status']
+                && $this->sameDecimal($previous['score'], array_key_exists('score', $attributes) ? $attributes['score'] : $previous['score']);
+            $attempt->update([
+                ...$attributes,
+                'recorded_by' => $recorder->id,
+                'raw_points' => $source['raw_points'] ?? ($source === null && $sameGrade ? $attempt->raw_points : null),
+                'raw_max' => $source['raw_max'] ?? ($source === null && $sameGrade ? $attempt->raw_max : null),
+            ]);
 
             $this->history->record($class, $recorder, null, [
                 'subject' => HigherEducationScoreEvent::SUBJECT_EXAM,

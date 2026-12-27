@@ -40,10 +40,13 @@ class SaveHigherEducationClassifications
     /**
      * @param  array<int, array<string, mixed>>  $scores
      * @param  array<int, array<string, mixed>>  $improvements
+     * @param  array<string, array{raw_points: numeric-string|null, raw_max: numeric-string|null, reason: string}>  $sources
+     *                                                                                                                        Só a confirmação de uma grelha a usa (nunca vem de um pedido): a fração exata e a origem,
+     *                                                                                                                        por "inscrição|prova" (ulids).
      */
-    public function execute(SchoolClass $class, array $scores, array $improvements, User $recorder, ?string $operation = null): void
+    public function execute(SchoolClass $class, array $scores, array $improvements, User $recorder, ?string $operation = null, array $sources = []): void
     {
-        DB::transaction(function () use ($class, $scores, $improvements, $recorder, $operation): void {
+        DB::transaction(function () use ($class, $scores, $improvements, $recorder, $operation, $sources): void {
             // Um envio de cada vez por unidade: a revisão lida aqui é a que vale até ao fim.
             $regime = HigherEducationRegime::query()->where('class_id', $class->id)->lockForUpdate()->firstOrFail();
 
@@ -52,7 +55,7 @@ class SaveHigherEducationClassifications
             }
 
             $enrollments = $class->enrollments()->notAnnulled()->with('student.identity')->get()->keyBy('ulid');
-            $plannedScores = $this->planScores($class, $regime, $enrollments->all(), $scores);
+            $plannedScores = $this->planScores($class, $regime, $enrollments->all(), $scores, $sources);
             $plannedImprovements = $this->planImprovements($class, $regime, $enrollments->all(), $improvements);
 
             foreach ($plannedScores as $change) {
@@ -69,9 +72,10 @@ class SaveHigherEducationClassifications
      *
      * @param  array<string, Enrollment>  $enrollments
      * @param  array<int, array<string, mixed>>  $rows
+     * @param  array<string, array{raw_points: numeric-string|null, raw_max: numeric-string|null, reason: string}>  $sources
      * @return list<array<string, mixed>>
      */
-    private function planScores(SchoolClass $class, HigherEducationRegime $regime, array $enrollments, array $rows): array
+    private function planScores(SchoolClass $class, HigherEducationRegime $regime, array $enrollments, array $rows, array $sources = []): array
     {
         if ($rows === []) {
             return [];
@@ -116,7 +120,10 @@ class SaveHigherEducationClassifications
                 ->first();
             $cleared = $status === 'recorded' && $score === null;
 
-            if ($this->scoreUnchanged($current, $cleared, $status, $score, $portfolio)) {
+            $source = $sources["{$enrollment->ulid}|{$component->ulid}"] ?? null;
+
+            if ($this->scoreUnchanged($current, $cleared, $status, $score, $portfolio)
+                && ($source === null || ($this->sameDecimal($current?->raw_points, $source['raw_points']) && $this->sameDecimal($current?->raw_max, $source['raw_max'])))) {
                 continue;
             }
 
@@ -131,7 +138,7 @@ class SaveHigherEducationClassifications
                 continue;
             }
 
-            $changes[] = compact('enrollment', 'component', 'current', 'cleared', 'status', 'score', 'portfolio');
+            $changes[] = compact('enrollment', 'component', 'current', 'cleared', 'status', 'score', 'portfolio', 'source');
         }
 
         if ($messages !== []) {
@@ -208,9 +215,19 @@ class SaveHigherEducationClassifications
             return;
         }
 
+        /** @var array{raw_points: numeric-string|null, raw_max: numeric-string|null, reason: string}|null $source */
+        $source = $change['source'];
+        // Sem grelha, a fração só sobrevive se a classificação não mudar (ex.: só a carteira).
+        $keepsExact = $source === null && $current !== null && $current->status === $change['status']
+            && $this->sameDecimal($current->score, $change['score']);
+
         HigherEducationComponentScore::updateOrCreate(
             ['component_id' => $component->id, 'enrollment_id' => $enrollment->id],
-            ['score' => $change['score'], 'status' => $change['status'], 'portfolio_points' => $change['portfolio'], 'recorded_by' => $recorder->id],
+            [
+                'score' => $change['score'], 'status' => $change['status'], 'portfolio_points' => $change['portfolio'], 'recorded_by' => $recorder->id,
+                'raw_points' => $source['raw_points'] ?? ($keepsExact ? $current->raw_points : null),
+                'raw_max' => $source['raw_max'] ?? ($keepsExact ? $current->raw_max : null),
+            ],
         );
 
         $this->history->record($class, $recorder, $operation, [
@@ -219,6 +236,7 @@ class SaveHigherEducationClassifications
             'new_status' => $change['status'],
             'new_value' => $change['score'],
             'new_portfolio_points' => $change['portfolio'],
+            'reason' => $source['reason'] ?? null,
         ]);
     }
 
