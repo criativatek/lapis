@@ -98,7 +98,9 @@ class BuildHigherEducationPlan
                 return $this->inheritedDeletedRow($row['ulid']);
             }
 
-            $enrollments = collect($row['cells'])->pluck('enrollment_ulid')->merge(collect($row['students'])->pluck('enrollment_ulid'))->unique();
+            /** @var list<array{enrollment_ulid: string}> $referenced */
+            $referenced = [...$row['cells'], ...$row['students']];
+            $enrollments = collect(array_column($referenced, 'enrollment_ulid'))->unique();
             $usable = $class !== null && in_array($class['classification'], ['new', 'existing'], true)
                 && ($row['component_ulid'] === null || ($component !== null && in_array($component['classification'], ['new', 'existing'], true)))
                 && $enrollments->every(fn (string $ulid): bool => in_array($enrollmentsByUlid->get($ulid)['classification'] ?? null, ['new', 'existing'], true));

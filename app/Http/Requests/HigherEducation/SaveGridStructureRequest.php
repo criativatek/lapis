@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\HigherEducation;
 
+use App\Domain\HigherEducation\DecimalString;
 use App\Http\Requests\HigherEducation\Concerns\ValidatesGradeDecimals;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -50,6 +51,9 @@ class SaveGridStructureRequest extends FormRequest
         ];
     }
 
+    /**
+     * @return list<\Closure(Validator): void>
+     */
     public function after(): array
     {
         return [function (Validator $validator): void {
@@ -59,9 +63,9 @@ class SaveGridStructureRequest extends FormRequest
             }
             $sum = '0';
             foreach ($this->input('items') as $item) {
-                $sum = bcadd($sum, (string) $item['max_points'], 2);
+                $sum = bcadd($sum, DecimalString::from((string) $item['max_points']), 2);
             }
-            if (bccomp($sum, (string) $expected, 2) !== 0) {
+            if (bccomp($sum, DecimalString::from((string) $expected), 2) !== 0) {
                 $validator->errors()->add('expected_total', __('A soma das cotações é :sum e a cotação total indicada é :expected.', [
                     'sum' => str_replace('.', ',', $sum), 'expected' => str_replace('.', ',', (string) $expected),
                 ]));

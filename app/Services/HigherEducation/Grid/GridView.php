@@ -2,6 +2,7 @@
 
 namespace App\Services\HigherEducation\Grid;
 
+use App\Domain\HigherEducation\DecimalString;
 use App\Models\ClassGroup;
 use App\Models\HigherEducationGrid;
 use App\Models\HigherEducationGridCell;
@@ -34,7 +35,7 @@ class GridView
             if ($enrollment !== null && $itemUlids->has($cell->item_id)) {
                 $cells["{$enrollment}:{$itemUlids->get($cell->item_id)}"] = [
                     'state' => $cell->state,
-                    'points' => $cell->points === null ? null : bcadd((string) $cell->points, '0', 2),
+                    'points' => $cell->points === null ? null : bcadd(DecimalString::from($cell->points), '0', 2),
                     'version' => (int) $cell->version,
                 ];
             }
@@ -59,7 +60,7 @@ class GridView
                 'groups' => $groups->filter(fn (ClassGroup $group): bool => $group->memberships->contains(fn ($membership): bool => $membership->enrollment_id === $enrollment->id && $membership->effective_until === null))
                     ->pluck('ulid')->values()->all(),
             ])->values()->all(),
-            'groups' => $groups->map(fn (ClassGroup $group): array => ['ulid' => $group->ulid, 'name' => $group->name])->values()->all(),
+            'groups' => $groups->map(fn (ClassGroup $group): array => ['ulid' => $group->ulid, 'name' => $group->label])->values()->all(),
             'cells' => (object) $cells,
             'statuses' => (object) $statuses,
             'scope' => [

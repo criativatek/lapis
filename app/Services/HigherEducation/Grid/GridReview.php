@@ -53,15 +53,14 @@ class GridReview
         $current = $grid->isExam() ? $this->examRecords($grid) : $this->componentRecords($grid);
         // Uma classificação apagada deixa revisão: a confirmação tem de partir dela.
         $revisions = $grid->isExam() ? [] : $this->history->scoreRevisions($grid->schoolClass);
-        $names = User::query()->whereIn('id', $current->flatten(1)->pluck('recorded_by')->filter()->unique())->pluck('name', 'id');
+        $names = User::query()->whereIn('id', collect($current)->flatten(1)->pluck('recorded_by')->filter()->unique())->pluck('name', 'id');
 
         return array_values($enrollments->map(function (Enrollment $enrollment) use ($grid, $maxima, $cells, $students, $scale, $current, $names, $revisions): array {
             $student = $students->get($enrollment->id);
             $tally = $this->state->tally($maxima, $cells[$enrollment->id] ?? []);
             $status = $student->status ?? HigherEducationGridStudent::STATUS_PENDING;
             $grade = $this->grade($status, $tally, $scale);
-            /** @var Collection<int, array<string, mixed>> $records */
-            $records = $current->get($enrollment->id, collect());
+            $records = collect($current[$enrollment->id] ?? []);
             $record = $this->recordFor($grid, $student, $records);
             [$action, $reason] = $this->action($grid, $grade, $tally, $record, $records, $student, $scale);
 
@@ -184,19 +183,19 @@ class GridReview
      * A classificação da prova de cada estudante. É «da grelha» quando a última linha do histórico
      * dessa célula é a que a confirmação escreveu; qualquer alteração posterior torna-a manual.
      *
-     * @return Collection<int|string, Collection<int, array<string, mixed>>> Por enrollment_id.
+     * @return array<int|string, list<array<string, mixed>>> Por enrollment_id.
      */
-    private function componentRecords(HigherEducationGrid $grid): Collection
+    private function componentRecords(HigherEducationGrid $grid): array
     {
         $revisions = $this->history->scoreRevisions($grid->schoolClass);
         $transferred = $grid->students()->whereNotNull('transferred_event_id')->pluck('transferred_event_id', 'enrollment_id');
 
         return HigherEducationComponentScore::query()->where('component_id', $grid->component_id)->get()
             ->keyBy('enrollment_id')
-            ->map(function (HigherEducationComponentScore $score) use ($grid, $revisions, $transferred): Collection {
+            ->map(function (HigherEducationComponentScore $score) use ($grid, $revisions, $transferred): array {
                 $revision = $revisions[ScoreHistory::scoreKey($score->enrollment_id, (int) $grid->component_id)] ?? null;
 
-                return collect([[
+                return [[
                     'status' => $score->status,
                     'score' => $score->score,
                     'raw_points' => $score->raw_points,
@@ -207,16 +206,16 @@ class GridReview
                     'revision' => $revision,
                     'attempt_id' => null,
                     'from_grid' => $revision !== null && (int) $transferred->get($score->enrollment_id) === $revision,
-                ]]);
-            });
+                ]];
+            })->all();
     }
 
     /**
      * As tentativas não anuladas da época desta grelha.
      *
-     * @return Collection<int|string, Collection<int, array<string, mixed>>> Por enrollment_id.
+     * @return array<int|string, list<array<string, mixed>>> Por enrollment_id.
      */
-    private function examRecords(HigherEducationGrid $grid): Collection
+    private function examRecords(HigherEducationGrid $grid): array
     {
         $revisions = $this->history->examRevisions($grid->schoolClass);
         $transferred = $grid->students()->whereNotNull('transferred_attempt_id')->pluck('transferred_attempt_id', 'enrollment_id');
@@ -224,7 +223,7 @@ class GridReview
         return HigherEducationExamAttempt::query()->where('class_id', $grid->class_id)->where('season', $grid->season)
             ->where('status', '!=', HigherEducationExamAttempt::STATUS_ANNULLED)->orderBy('id')->get()
             ->groupBy('enrollment_id')
-            ->map(fn (Collection $attempts): Collection => $attempts->map(fn (HigherEducationExamAttempt $attempt): array => [
+            ->map(fn (Collection $attempts): array => array_values($attempts->map(fn (HigherEducationExamAttempt $attempt): array => [
                 'status' => $attempt->status,
                 'score' => $attempt->score,
                 'raw_points' => $attempt->raw_points,
@@ -237,6 +236,6 @@ class GridReview
                 // Só conta como «da grelha» enquanto o valor for o que a grelha escreveu (tem a fração).
                 'from_grid' => (int) $transferred->get($attempt->enrollment_id) === $attempt->id
                     && ($attempt->raw_points !== null || $attempt->status === 'absent'),
-            ])->values());
+            ])->all()))->all();
     }
 }

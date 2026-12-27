@@ -32,7 +32,7 @@ class SaveGridStructure
             $kept = [];
             $changed = false;
 
-            foreach (array_values($items) as $index => $data) {
+            foreach ($items as $index => $data) {
                 $item = isset($data['ulid']) ? $existing->get($data['ulid']) : null;
                 $attributes = [
                     'position' => $index + 1,
