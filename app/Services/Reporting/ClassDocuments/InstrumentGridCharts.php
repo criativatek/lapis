@@ -209,7 +209,7 @@ final class InstrumentGridCharts
 
             if ($mean === null) {
                 $bars[] = [
-                    'label' => $dimension['key'] === 'global' ? __('Global') : $dimension['label'],
+                    'label' => $dimension['key'] === 'global' ? __('Classificação do elemento') : $dimension['label'],
                     'value_text' => '—',
                     'detail' => __('sem resultados'),
                     'width' => null,
@@ -221,7 +221,7 @@ final class InstrumentGridCharts
 
             $anyMean = true;
             $bars[] = [
-                'label' => $dimension['key'] === 'global' ? __('Global') : $dimension['label'],
+                'label' => $dimension['key'] === 'global' ? __('Classificação do elemento') : $dimension['label'],
                 'value_text' => $this->decimal((string) $mean).' %',
                 'detail' => $this->studentsLabel($classified, __('com resultado')),
                 'width' => $this->width((string) $mean),
@@ -231,7 +231,7 @@ final class InstrumentGridCharts
 
         return [
             'title' => __('Média da turma'),
-            'basis' => count($drawn) > 1 ? __('Global e por domínio') : __('Global'),
+            'basis' => count($drawn) > 1 ? __('Classificação do elemento e por domínio') : __('Classificação do elemento'),
             'axis' => __('Escala absoluta de 0 a 100 %.'),
             'bars' => $anyMean ? $bars : [],
             'caution' => $smallest !== null && $smallest < self::FEW

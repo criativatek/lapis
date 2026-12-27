@@ -118,27 +118,12 @@ function pointsLabel(cell: Cell): string | null {
     return `${formatPointsValue(Number(cell.points_earned))}/${formatPointsValue(Number(cell.points_possible))}`;
 }
 
-/** Σ pontos / Σ cotações dos domínios — só quando TODOS os domínios da tabela têm pontos. */
+/**
+ * «55/100» — a pontuação obtida sobre a cotação aplicável, as MESMAS parcelas de que a classificação do
+ * elemento é a razão (DEC-RESP-20261227-S): a fração e a percentagem têm uma só base.
+ */
 function globalPointsLabel(student: ResultsStudent): string | null {
-    if (props.context.domains.length === 0) {
-        return null;
-    }
-
-    let earned = 0;
-    let possible = 0;
-
-    for (const domain of props.context.domains) {
-        const cell = student.domains[domain.key];
-
-        if (!cell || cell.points_earned == null || cell.points_possible == null) {
-            return null;
-        }
-
-        earned += Number(cell.points_earned);
-        possible += Number(cell.points_possible);
-    }
-
-    return `${formatPointsValue(earned)}/${formatPointsValue(possible)}`;
+    return pointsLabel(student.global);
 }
 
 // ------------------------------------------------------------- dimensão selecionada
@@ -178,13 +163,13 @@ const missingBreakdown = computed<MissingRow[]>(() => {
 // ------------------------------------------------------------- distribuição
 
 const quantitativeChartTitle = computed(() => {
-    const label = selectedDimension.value.key === 'global' ? 'Classificação global' : selectedDimension.value.label;
+    const label = selectedDimension.value.key === 'global' ? 'Classificação do elemento' : selectedDimension.value.label;
 
     return `Distribuição quantitativa — ${label}`;
 });
 
 const qualitativeChartTitle = computed(() => {
-    const label = selectedDimension.value.key === 'global' ? 'Classificação global' : selectedDimension.value.label;
+    const label = selectedDimension.value.key === 'global' ? 'Classificação do elemento' : selectedDimension.value.label;
 
     return `Distribuição qualitativa — ${label}`;
 });
@@ -340,7 +325,7 @@ const orderedStudents = computed(() => {
                         >
                             {{ domain.name }}
                         </th>
-                        <th scope="col" class="px-3 py-2 text-right font-medium whitespace-nowrap">Classificação global</th>
+                        <th scope="col" class="px-3 py-2 text-right font-medium whitespace-nowrap">Classificação do elemento</th>
                         <th scope="col" class="px-3 py-2 text-left font-medium whitespace-nowrap">Apreciação global</th>
                     </tr>
                 </template>
@@ -396,14 +381,13 @@ const orderedStudents = computed(() => {
                             </td>
                             <td class="px-3 py-1.5 text-right align-top tabular-nums">
                                 <div class="flex flex-col items-end gap-0.5 whitespace-nowrap">
-                                    <!-- D-A2 (validação A): a fração é a SOMA dos pontos dos domínios e a percentagem pondera os
-                                         domínios pelo perfil — duas bases, por isso cada uma diz a sua. -->
+                                    <!-- A classificação do elemento é a razão destes pontos (DEC-RESP-20261227-S): uma só base. -->
                                     <span
                                         v-if="globalPointsLabel(student)"
                                         class="text-xs font-medium"
-                                        title="Soma dos pontos dos domínios. A classificação global, por baixo, pondera os domínios com os pesos do perfil."
+                                        title="Pontuação obtida sobre a cotação aplicável a este aluno."
                                         data-testid="global-points"
-                                    >{{ globalPointsLabel(student) }} pts (soma)</span>
+                                    >{{ globalPointsLabel(student) }} pts</span>
                                     <span :class="toneClass(student.global, 'global')" :title="toneTitle(student.global, 'global')" data-testid="global-percent">
                                         {{ withFullAbsence(student.full_absence, displayValue(student.global)) }}<sup
                                             v-if="hasPreciseFootnote(student.global)"

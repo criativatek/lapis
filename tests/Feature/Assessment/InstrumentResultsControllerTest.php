@@ -294,7 +294,7 @@ class InstrumentResultsControllerTest extends TestCase
                 ->where('official.status', 'provisional')
                 ->where('official.label', 'Desempenho por domínio');
 
-            // Só apresentação (ícone da Global ponderada): os pesos do perfil lidos da versão ativa, nunca calculados.
+            // Só apresentação (ícone da média ponderada dos domínios): os pesos do perfil lidos da versão ativa, nunca calculados.
             $domains = $page->toArray()['props']['official']['domains'];
             $this->assertNotEmpty($domains);
             foreach ($domains as $domain) {
@@ -307,7 +307,8 @@ class InstrumentResultsControllerTest extends TestCase
 
             foreach ($expected as $enrollmentId => $exact) {
                 $this->assertArrayHasKey($enrollmentId, $students, "Enrollment {$enrollmentId} missing from official.students.");
-                $this->assertSame($exact, $students[$enrollmentId]['global']['exact'], "Enrollment {$enrollmentId}'s official value diverges from the engine.");
+                // A média ponderada dos domínios da grelha é a do motor (ADR-0022: indicador complementar).
+                $this->assertSame($exact, $students[$enrollmentId]['weighted']['exact'], "Enrollment {$enrollmentId}'s weighted average diverges from the engine.");
             }
         });
     }
@@ -744,7 +745,7 @@ class InstrumentResultsControllerTest extends TestCase
         $enrollmentId = $this->asTenant(fn () => $this->enrollmentByNumber(2)->id);
         $this->actingAs($this->teacher)->get("/instruments/{$ulid}")->assertInertia(function ($page) use ($enrollmentId): void {
             $students = $page->toArray()['props']['official']['students'];
-            $this->assertNotSame('35.000000', $students[$enrollmentId]['global']['exact']);
+            $this->assertNotSame('35.000000', $students[$enrollmentId]['weighted']['exact']);
         });
     }
 
