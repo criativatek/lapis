@@ -6,64 +6,53 @@ produto. A regra «zero mascotes» do `DESIGN.md` continua em vigor (decisão D-
 ## Ligar e desligar
 
     LAPIS_CHARACTER_ENABLED=true
+    LAPIS_CHARACTER_ASSETS=lapis-local      # pasta dentro de public/
 
-(`config('lapis.character.enabled')`, `false` por omissão). Desligada, o servidor não partilha
-nada e o «Reportar problema» fica como sempre.
+Desligada (omissão), o servidor não partilha nada e a aplicação fica como sempre.
 
-## O que faz
+## Recursos: privados, fora do git
 
-- Acesso no canto inferior direito (atitude 11): recolhido, revela-se com o rato ou o foco, abre
-  só por clique, toque, Enter ou Espaço. Escape e «Fechar» devolvem o foco.
-- Painel sem IA: artigos do Centro de Ajuda da página (ou a ligação ao Centro), «Reportar
-  problema», «Ocultar o Lápis». O assistente por IA, quando disponível, é uma entrada à parte.
-- Com a figura no canto, o conteúdo cede-lhe uma calha de 44 px à direita (`md:pr-11`), para o
-  acesso nunca ficar por cima de texto ou de ações. Oculto o Lápis, a calha desaparece.
-- Abaixo de `md` (768 px, incluindo 1366 px com zoom a 200 %) não há figura a flutuar: o
-  acesso é o botão «Ajuda» da barra de topo.
-- «Ocultar o Lápis» grava `lapis.character.hidden` no `localStorage` (por browser). Reativa-se no
-  mesmo painel, em «Ajuda». Persistir no servidor exige migração: decisão pendente.
+**Os PNG originais e qualquer derivado nunca entram no repositório, que é público.** Ficam numa
+pasta local (`public/lapis-local/`), ignorada por `.git/info/exclude` (não pelo `.gitignore`):
+
+    lapis-<nn>-<atitude>-<c|c-mais>.webp
+    lapis-11-discreto-direita-c-mais.webp
+
+`c-mais` até 96 px de altura efetiva (ficheiros com 192 px); `c` acima (320 px). Caixa 8:11
+(pose 11: 7:11). Sem o ficheiro, ou se falhar a carregar, aparece uma cápsula **provisória**
+que não imita a personagem. O servidor lista o que existe; só isso é pedido.
+
+A atitude 11 original espreita da margem esquerda. A «direita» é uma **derivação** (espelho do
+corpo com o traço azul redesenhado para continuar ascendente), gerada por um script que está
+fora do repositório. As aparas e a luz ficam espelhadas. Precisa de aprovação ou de uma pose
+própria.
+
+## Onde aparece
+
+| Contexto | Atitude | Altura | Figura só com presença |
+|---|---|---|---|
+| Acesso na margem direita | 11 (direita) | 72 (48 em «discreta») | completa ou discreta |
+| Painel de ajuda | 05 com artigos, 01 sem; 03 na pesquisa | 64 | completa ou discreta |
+| Acolhimento no Painel (sem turma) | 02 | 96 | completa (o texto fica sempre) |
+| Marco «primeira turma» | 06 | 72 | completa (o texto fica sempre) |
+| Sem elementos / sem turmas | 05 | 96 | completa |
+| Turma sem alunos | 08 | 96 | completa |
+| Novidades | 08 | 72 | completa |
+
+Presença (`Completa` / `Discreta` / `Desligada`): no painel e em Definições → Aparência, guardada
+em `localStorage` (**por browser**; persistir no servidor exige migração: decisão pendente).
+«Reportar problema» está no painel **e** no menu da conta. Abaixo de `md` não há figura a
+flutuar: o acesso é «Ajuda», na barra de topo.
 
 ## Onde nunca aparece
 
 Lista fechada por nome de rota em `App\Support\Help\LapisCharacterContext::EXCLUDED_ROUTES`:
 grelhas e correção, resultados, pautas, quadro síntese, classificações, avaliação individual,
-relatórios, impressões/PDF/exportações, Sala de Aula e demonstração. Todos os elementos levam
-ainda `print:hidden`. Ecrã novo de avaliação ou documento: acrescentar o padrão e um caso em
+relatórios, impressões/PDF/exportações, Sala de Aula e demonstração. Exceção estreita em
+`EMPTY_STATE_ONLY_ROUTES` (`instruments.index`): só o estado vazio, sem acesso nem painel.
+Ecrã novo de avaliação ou documento: acrescentar o padrão e um caso em
 `tests/Feature/Help/LapisCharacterTest.php`.
 
-## Recursos definitivos
+## Só para comparar no protótipo
 
-Colocar em `public/images/lapis/`:
-
-    lapis-<nn>-<atitude>-<c|c-mais>.webp
-
-| nn | atitude | nn | atitude |
-|----|---------|----|---------|
-| 01 | sereno | 07 | concentrado |
-| 02 | boas-vindas | 08 | curioso |
-| 03 | a-escuta | 09 | cumplice |
-| 04 | pensativo | 10 | tranquilizador |
-| 05 | disponivel | 11 | discreto |
-| 06 | contente | 12 | em-repouso |
-
-Até 96 px de altura efetiva usa-se `c-mais`; acima, `c`. O protótipo só desenha a 11 (canto) e a
-01 (painel), ambas a 72 px: bastam `lapis-11-discreto-c-mais.webp` e
-`lapis-01-sereno-c-mais.webp`. Transparência real, proporção 2:3 (a caixa é 48 × 72 px; usar
-pelo menos 2×, 96 × 144), margem ótica constante. A 11 precisa de pose própria virada para a
-esquerda: não espelhar (inverte a assinatura).
-
-Sem o ficheiro (ou se falhar a carregar) aparece a **figura provisória**, um SVG neutro que não
-imita a personagem.
-
-### Verificar
-
-1. Copiar os ficheiros e recarregar: o servidor lista o que existe; só esses são pedidos.
-2. No inspetor, `[data-lapis-character] img` presente (e `data-lapis-figure="provisório"` ausente).
-3. Claro e escuro: sem halos; contraste figura/fundo ≥ 3:1 (se falhar, placa tonal, não sombra).
-4. Peso: alvo < 15 KB por pose.
-
-## D1 e D2
-
-As variantes visuais vivem noutro ramo. O componente usa só os tokens do tema (`popover`,
-`border`, `accent`, `ring`, `primary`), por isso herda as variantes; para verificar, fazer o
-merge local num ramo à parte e capturar com `?design=d1` e `?design=d2`.
+`localStorage['lapis.prototype.corner'] = {"height":48|72|96,"position":"canto"|"meio"|"topo"}`.

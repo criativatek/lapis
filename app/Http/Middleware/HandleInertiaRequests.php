@@ -170,7 +170,7 @@ class HandleInertiaRequests extends Middleware
             // A personagem «Lápis» (experimental): a chave só existe com a flag ligada, com
             // sessão e numa página que não é de avaliação, documentos ou projeção. Fora
             // disso as props partilhadas ficam byte a byte como eram.
-            ...($user === null || ! $hasOrganization || ! LapisCharacterContext::showsOn($request->route()?->getName())
+            ...($user === null || ! $hasOrganization || ! LapisCharacterContext::sharesOn($request->route()?->getName())
                 ? []
                 : ['lapisCharacter' => fn (): array => app(LapisCharacterContext::class)->props($request)]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).

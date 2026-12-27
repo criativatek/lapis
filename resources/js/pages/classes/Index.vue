@@ -122,6 +122,7 @@ function formatDate(iso: string): string {
         </div>
 
         <EmptyState
+            :lapis="viewingArchived ? undefined : 5"
             v-if="classes.length === 0"
             :title="
                 viewingArchived

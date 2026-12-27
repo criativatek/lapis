@@ -40,7 +40,7 @@ defineProps<{
             </template>
         </PageHeader>
 
-        <EmptyState v-if="instruments.length === 0" title="Ainda não tem elementos de avaliação." :icon="ClipboardList">
+        <EmptyState v-if="instruments.length === 0" title="Ainda não tem elementos de avaliação." :icon="ClipboardList" :lapis="5">
             <template #action>
                 <Button as-child>
                     <Link href="/instruments/create"><Plus class="size-4" /> Criar o primeiro</Link>

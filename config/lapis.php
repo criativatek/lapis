@@ -796,6 +796,9 @@ return [
 
     'character' => [
         'enabled' => (bool) env('LAPIS_CHARACTER_ENABLED', false),
+        // Pasta, relativa a `public/`, dos recursos gráficos. São materiais privados e
+        // NÃO estão no repositório: sem os ficheiros aparece a figura provisória.
+        'assets' => env('LAPIS_CHARACTER_ASSETS', 'lapis-local'),
     ],
 
 ];

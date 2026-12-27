@@ -51,8 +51,13 @@ final class LapisCharacterContext
         'demo.*',
     ];
 
-    /** Onde os recursos definitivos se colocam, relativo a `public/`. */
-    public const ASSET_DIRECTORY = 'images/lapis';
+    /**
+     * Listas (sem avaliação) onde só o ESTADO VAZIO pode ter a figura: continuam excluídas do
+     * acesso flutuante e do painel. Ex.: ainda não há elementos de avaliação.
+     *
+     * @var list<string>
+     */
+    public const EMPTY_STATE_ONLY_ROUTES = ['instruments.index'];
 
     public function __construct(
         private HelpCenter $helpCenter,
@@ -70,8 +75,14 @@ final class LapisCharacterContext
         return self::enabled() && $routeName !== null && ! Str::is(self::EXCLUDED_ROUTES, $routeName);
     }
 
+    /** A página recebe a prop: ou a personagem pode existir nela, ou só no estado vazio. */
+    public static function sharesOn(?string $routeName): bool
+    {
+        return self::showsOn($routeName) || (self::enabled() && in_array($routeName, self::EMPTY_STATE_ONLY_ROUTES, true));
+    }
+
     /**
-     * @return array{articles: list<array{id: string, title: string, summary: string}>, assistant: bool, assets: list<string>}
+     * @return array{articles: list<array{id: string, title: string, summary: string}>, assistant: bool, corner: bool, base: string, assets: list<string>}
      */
     public function props(Request $request): array
     {
@@ -80,12 +91,17 @@ final class LapisCharacterContext
             ->map(fn (HelpArticle $article): array => ['id' => $article->id, 'title' => $article->title, 'summary' => $article->summary])
             ->all());
 
+        $directory = trim((string) config('lapis.character.assets', 'lapis-local'), '/');
+
         return [
             'articles' => $articles,
+            // Falso nas listas em que só o estado vazio mostra a figura.
+            'corner' => self::showsOn($request->route()?->getName()),
+            'base' => '/'.$directory,
             // Entrada separada e identificada, só quando a capacidade está mesmo disponível.
             'assistant' => ! $this->higherEducation->isHigherEducationRequest($request) && $this->assistant->isAvailable(),
             // Os ficheiros que existem: o cliente não pede um recurso que falta.
-            'assets' => array_map('basename', glob(public_path(self::ASSET_DIRECTORY.'/lapis-*.webp')) ?: []),
+            'assets' => array_map('basename', glob(public_path($directory.'/lapis-*.webp')) ?: []),
         ];
     }
 }

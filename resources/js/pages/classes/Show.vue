@@ -1348,6 +1348,7 @@ const shortcutGroups = computed(() =>
             <EmptyState
                 v-if="rosterIsEmpty && !manualEntryOpen"
                 title="Esta turma ainda não tem alunos."
+                :lapis="8"
                 description="Importe a lista da turma (Excel do Inovar) ou adicione os alunos um a um."
                 data-test="roster-empty"
             >

@@ -14,7 +14,7 @@ import { useLapisHelp } from '@/composables/useLapisHelp';
  * problema» passa a viver no painel de ajuda — o mesmo canto não leva duas coisas.
  */
 const page = usePage();
-const { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel, focusOpener } = useLapisHelp();
+const { lapis, open, presence, hidden, corner, reportRequests, syncPreference, openPanel, closePanel, focusOpener } = useLapisHelp();
 const reporter = ref<InstanceType<typeof IssueReporter> | null>(null);
 const ready = ref(false);
 
@@ -43,6 +43,9 @@ function reporterClosed(): void {
     window.setTimeout(() => void focusOpener(), 50);
 }
 
+// «Reportar problema» no menu da conta: o acesso que não depende do painel nem da figura.
+watch(reportRequests, () => window.setTimeout(() => void reporter.value?.openReporter(), 150));
+
 async function report(): Promise<void> {
     // Primeiro fecha o painel, para não entrar na captura de ecrã.
     reporting = true;
@@ -52,16 +55,16 @@ async function report(): Promise<void> {
 </script>
 
 <template>
-    <IssueReporter ref="reporter" :launcher="!lapis" @closed="reporterClosed" />
-    <template v-if="lapis && ready">
-        <LapisHelpAccess v-if="!hidden" :expanded="open" :assets="lapis.assets" @activate="openPanel" />
-        <LapisHelpPanel
-            v-if="open"
+    <IssueReporter ref="reporter" :launcher="!lapis?.corner" @closed="reporterClosed" />
+    <template v-if="lapis?.corner && ready">
+        <LapisHelpAccess
+            v-if="!hidden && corner.position !== 'topo'"
+            :expanded="open"
             :lapis="lapis"
-            :hidden="hidden"
-            @close="closePanel()"
-            @report="report"
-            @toggle-hidden="setHidden(!hidden)"
+            :setup="corner"
+            :presence="presence"
+            @activate="openPanel"
         />
+        <LapisHelpPanel v-if="open" :lapis="lapis" :hidden="hidden" @close="closePanel()" @report="report" />
     </template>
 </template>

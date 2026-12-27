@@ -2,6 +2,7 @@
 import { Head } from '@inertiajs/vue3';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import LapisFigure from '@/components/lapis/LapisFigure.vue';
 import { formatChangelogItem } from '@/lib/changelogFormat';
 
 type Section = { category: string; items: string[] };
@@ -16,7 +17,10 @@ defineProps<{
     <Head title="Novidades" />
 
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
-        <Heading title="Novidades" description="As alterações e funcionalidades mais recentes do Lapispro." />
+        <div class="flex items-end justify-between gap-4">
+            <Heading title="Novidades" description="As alterações e funcionalidades mais recentes do Lapispro." />
+            <LapisFigure :attitude="8" :height="72" context="news" />
+        </div>
 
         <EmptyState v-if="entries.length === 0" title="Ainda não há registo de alterações." />
 

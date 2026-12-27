@@ -11,45 +11,78 @@ import { computed, nextTick, ref } from 'vue';
 export type LapisProps = {
     articles: { id: string; title: string; summary: string }[];
     assistant: boolean;
+    /** Falso onde só o estado vazio pode ter a figura: sem acesso flutuante nem painel. */
+    corner: boolean;
+    base: string;
     assets: string[];
 };
 
+/** «completo»: figura nos contextos e no canto · «discreto»: só no acesso e no painel · «desligado»: nunca. */
+export type LapisPresence = 'completo' | 'discreto' | 'desligado';
+
+export const PRESENCE_KEY = 'lapis.character.presence';
+/** A chave do primeiro protótipo: quem tinha «Ocultar» continua sem figura. */
 export const HIDDEN_KEY = 'lapis.character.hidden';
+/** SÓ PARA COMPARAR no protótipo: tamanho e posição do acesso. Não é uma preferência. */
+export const CORNER_KEY = 'lapis.prototype.corner';
+
+export type CornerSetup = { height: 48 | 72 | 96; position: 'canto' | 'meio' | 'topo' };
+
+const DEFAULT_CORNER: CornerSetup = { height: 72, position: 'canto' };
 
 const open = ref(false);
-/** Só fica a falso/verdadeiro depois de ler o browser: o SSR não sabe a preferência. */
-const hidden = ref(false);
+/** Só muda depois de ler o browser: o SSR não sabe a preferência. */
+const presence = ref<LapisPresence>('completo');
+const corner = ref<CornerSetup>(DEFAULT_CORNER);
+/** Falso até a preferência ter sido lida: antes disso nenhuma figura se desenha (não pisca). */
+const known = ref(false);
+/** Sobe quando alguém, fora do painel, pede «Reportar problema». */
+const reportRequests = ref(0);
 let opener: HTMLElement | null = null;
 
-function readHidden(): boolean {
+function read(key: string): string | null {
     try {
-        return window.localStorage.getItem(HIDDEN_KEY) === '1';
+        return window.localStorage.getItem(key);
     } catch {
-        return false;
+        return null;
     }
 }
 
 export function useLapisHelp() {
     const page = usePage();
     const lapis = computed(() => (page.props.lapisCharacter as LapisProps | undefined) ?? null);
+    const hidden = computed(() => presence.value === 'desligado');
+    /** Figura dentro do conteúdo da página (vazios, acolhimento, novidades). */
+    const inContent = computed(() => lapis.value !== null && known.value && presence.value === 'completo');
 
     function syncPreference(): void {
-        hidden.value = readHidden();
+        const stored = read(PRESENCE_KEY);
+        presence.value =
+            stored === 'completo' || stored === 'discreto' || stored === 'desligado' ? stored : read(HIDDEN_KEY) === '1' ? 'desligado' : 'completo';
+
+        try {
+            corner.value = { ...DEFAULT_CORNER, ...JSON.parse(read(CORNER_KEY) ?? '{}') };
+        } catch {
+            corner.value = DEFAULT_CORNER;
+        }
+
+        known.value = true;
     }
 
     // PROTÓTIPO: a preferência fica neste browser. Persistir no servidor é decisão pendente.
-    function setHidden(value: boolean): void {
-        hidden.value = value;
+    function setPresence(value: LapisPresence): void {
+        presence.value = value;
 
         try {
-            if (value) {
-                window.localStorage.setItem(HIDDEN_KEY, '1');
-            } else {
-                window.localStorage.removeItem(HIDDEN_KEY);
-            }
+            window.localStorage.setItem(PRESENCE_KEY, value);
+            window.localStorage.removeItem(HIDDEN_KEY);
         } catch {
             // Sem armazenamento (modo privado): vale enquanto a página viver.
         }
+    }
+
+    function requestReport(): void {
+        reportRequests.value++;
     }
 
     function openPanel(event: Event): void {
@@ -73,5 +106,5 @@ export function useLapisHelp() {
         target?.focus();
     }
 
-    return { lapis, open, hidden, syncPreference, setHidden, openPanel, closePanel, focusOpener };
+    return { lapis, open, presence, hidden, inContent, corner, reportRequests, syncPreference, setPresence, requestReport, openPanel, closePanel, focusOpener };
 }

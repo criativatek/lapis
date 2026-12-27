@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { Component } from 'vue';
+import LapisFigure from '@/components/lapis/LapisFigure.vue';
+import type { Attitude } from '@/lib/lapis/assets';
 
 /**
  * O estado vazio que 48 páginas escreviam à mão.
@@ -13,6 +15,8 @@ type Props = {
     title: string;
     description?: string;
     icon?: Component;
+    /** Atitude do «Lápis» (experimental). Só substitui o ícone quando a personagem pode existir. */
+    lapis?: Attitude;
 };
 
 defineProps<Props>();
@@ -20,8 +24,19 @@ defineProps<Props>();
 
 <template>
     <div class="rounded-2xl border border-dashed border-border p-10 text-center">
+        <LapisFigure v-if="lapis" :attitude="lapis" :height="96" context="empty" class="mb-3">
+            <template #fallback>
+                <span
+                    v-if="icon"
+                    class="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"
+                    aria-hidden="true"
+                >
+                    <component :is="icon" class="size-6" />
+                </span>
+            </template>
+        </LapisFigure>
         <span
-            v-if="icon"
+            v-else-if="icon"
             class="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-accent text-accent-foreground"
             aria-hidden="true"
         >

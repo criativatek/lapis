@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import AppBanners from '@/components/AppBanners.vue';
 import AppContent from '@/components/AppContent.vue';
 import AppFooter from '@/components/AppFooter.vue';
@@ -25,7 +26,15 @@ useWorkContextSync();
 
 // Com o «Lápis» (experimental) no canto, o conteúdo cede-lhe uma calha à direita (44 px,
 // a área do botão): assim o acesso nunca fica por cima de texto nem de ações.
-const { lapis, hidden } = useLapisHelp();
+const { lapis, hidden, corner } = useLapisHelp();
+// A calha tem a largura do botão: 48 px chegam até 72 px de figura; a de 96 pede 64 px.
+const gutter = computed(() => {
+    if (!lapis.value?.corner || hidden.value || corner.value.position === 'topo') {
+        return '';
+    }
+
+    return corner.value.height > 72 ? 'md:pr-16' : 'md:pr-12';
+});
 </script>
 
 <template>
@@ -35,10 +44,10 @@ const { lapis, hidden } = useLapisHelp();
             <AppBanners />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
             <ClassAccessNotice />
-            <div class="flex flex-1 flex-col" :class="{ 'md:pr-11': lapis && !hidden }">
+            <div class="flex flex-1 flex-col" :class="gutter">
                 <slot />
             </div>
-            <AppFooter :class="{ 'md:pr-11': lapis && !hidden }" />
+            <AppFooter :class="gutter" />
             <!-- Reserva para o que flutua por cima do fim da página, em TODAS
                  as larguras. Abaixo de `md`: a navegação inferior (56px + área
                  segura) e, por cima dela, o botão «Reportar problema»

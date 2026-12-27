@@ -47,6 +47,8 @@ class LapisCharacterTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('lapisCharacter.assistant', false)
                 ->has('lapisCharacter.articles')
+                ->where('lapisCharacter.corner', true)
+                ->where('lapisCharacter.base', '/lapis-local')
                 ->has('lapisCharacter.assets'));
     }
 
@@ -96,6 +98,19 @@ class LapisCharacterTest extends TestCase
         }
 
         $this->assertFalse(LapisCharacterContext::showsOn(null));
+    }
+
+    #[Test]
+    public function the_instrument_list_only_gets_the_empty_state_figure(): void
+    {
+        config(['lapis.character.enabled' => true]);
+
+        $this->assertFalse(LapisCharacterContext::showsOn('instruments.index'));
+        $this->assertTrue(LapisCharacterContext::sharesOn('instruments.index'));
+        $this->assertFalse(LapisCharacterContext::sharesOn('instruments.show'));
+
+        config(['lapis.character.enabled' => false]);
+        $this->assertFalse(LapisCharacterContext::sharesOn('instruments.index'));
     }
 
     #[Test]

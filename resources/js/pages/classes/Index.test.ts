@@ -8,6 +8,8 @@ vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
     router: { delete: vi.fn() },
+    // O estado vazio pergunta pela prop do «Lápis» (experimental); aqui não existe.
+    usePage: () => ({ props: {} }),
 }));
 
 function mountIndex(classes: SchoolClass[] = [], viewingArchived = false, extra: Record<string, unknown> = {}) {

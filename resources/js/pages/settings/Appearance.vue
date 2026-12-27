@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import AppearanceTabs from '@/components/AppearanceTabs.vue';
 import Heading from '@/components/Heading.vue';
+import LapisPresenceChoice from '@/components/lapis/LapisPresenceChoice.vue';
 import { edit } from '@/routes/appearance';
 
 defineOptions({
@@ -14,6 +15,8 @@ defineOptions({
         ],
     },
 });
+
+const page = usePage();
 </script>
 
 <template>
@@ -28,5 +31,7 @@ defineOptions({
             description="Alterar as definições de aparência da sua conta"
         />
         <AppearanceTabs />
+        <!-- Só com o «Lápis» experimental. -->
+        <LapisPresenceChoice v-if="page.props.lapisCharacter" class="max-w-md" />
     </div>
 </template>

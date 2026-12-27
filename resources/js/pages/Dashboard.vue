@@ -16,6 +16,7 @@ import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
 import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
+import LapisMoment from '@/components/lapis/LapisMoment.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
@@ -246,6 +247,21 @@ function restoreReadiness(): void {
         <AccompanimentGlance :glance="data.accompaniment" />
 
         <!-- Os três percursos de entrada: só numa conta nova, nunca um modal. -->
+        <!-- «Lápis» experimental: acolhimento de quem ainda não tem turma, e um marco de
+             configuração. Sem a chave, o LapisMoment não desenha nada. -->
+        <LapisMoment v-if="noClass" id="welcome" :attitude="2" title="Boas-vindas ao Lapispro" class="mx-auto w-full max-w-3xl">
+            A preparação do ano faz-se por passos, ao seu ritmo.
+        </LapisMoment>
+        <LapisMoment
+            v-else-if="showFirstSteps && firstSteps.items.some((item) => item.id === 'class' && item.completed)"
+            id="first-class"
+            :attitude="6"
+            :height="72"
+            title="A primeira turma está criada"
+            class="mx-auto w-full max-w-3xl"
+        >
+            Os passos seguintes estão em «Primeiros passos».
+        </LapisMoment>
         <EntryPaths :readiness="readiness" :first-steps="firstSteps" />
 
         <!-- "Primeiros passos" (A1a) — a separate, dismissible adoption
