@@ -2,6 +2,9 @@ import { defineConfig, devices } from '@playwright/test';
 import { baseURL, teacherState } from './tests/e2e/support/data';
 
 const viewport = { width: 1366, height: 768 };
+// O `locale` do contexto não chega ao <input type="date">: o formato segue a língua do
+// próprio browser (sem isto aparece mm/dd/yyyy). Só Chromium; o WebKit não aceita o argumento.
+const launchOptions = { args: ['--lang=pt-PT'] };
 
 /** Testes no browser (docs/testes-e2e.md). */
 export default defineConfig({
@@ -38,6 +41,7 @@ export default defineConfig({
             testIgnore: /(visual|a11y)\.spec\.ts/,
             use: {
                 ...devices['Desktop Chrome'],
+                launchOptions,
                 viewport,
                 storageState: teacherState,
             },
@@ -49,6 +53,7 @@ export default defineConfig({
             testMatch: /visual\.spec\.ts/,
             use: {
                 ...devices['Desktop Chrome'],
+                launchOptions,
                 viewport: { width: 1366, height: 900 },
                 storageState: teacherState,
             },
@@ -59,6 +64,7 @@ export default defineConfig({
             testMatch: /a11y\.spec\.ts/,
             use: {
                 ...devices['Desktop Chrome'],
+                launchOptions,
                 viewport: { width: 1366, height: 900 },
                 storageState: teacherState,
             },

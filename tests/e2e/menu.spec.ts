@@ -110,7 +110,7 @@ test('no telemóvel o menu é claro, com alvos de 44 px e sem scroll horizontal'
 
     for (const viewport of [
         { width: 390, height: 844 },
-        { width: 844, height: 390 },
+        { width: 412, height: 915 },
     ]) {
         await page.setViewportSize(viewport);
         await page.goto('/dashboard');
