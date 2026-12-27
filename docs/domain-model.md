@@ -331,6 +331,9 @@ nem `profile_version_coverage_rules`.
 4. Migrar a turma é um ato explícito, com pré-visualização e motivo. Recalcula
    as propostas abertas; as decisões confirmadas e publicadas ficam presas à
    versão em que foram tomadas (`classifications.assessment_profile_version_id`).
+   A pré-visualização (migração e reassociação) calcula o «depois» pelo mesmo
+   caminho que grava as propostas (`FormalProposalBasis`) e lista tudo o que é
+   reescrito: propostas do período, acumuladas e de alunos que não frequentam.
 5. Uma decisão lê-se sempre na escala em que foi tomada e nunca é convertida.
 
 **Rótulos para o utilizador.** Os estados guardados não mudam; a interface diz
@@ -387,7 +390,9 @@ já autoriza, nenhuma toca numa turma, classificação ou momento):
   domínio, pauta, acumulado) e os momentos consolidados nunca se recalculam.
   **Exceção (§6.0):** conta para a classificação do elemento, como todas as
   questões aplicáveis, e não para o período (decisão da coordenação, a confirmar
-  pelo responsável).
+  pelo responsável). Um elemento que ainda usa um domínio retirado pode ser
+  guardado como está (a mesma questão, o mesmo domínio, a mesma repartição);
+  nunca se cria nem se altera uma associação a esse domínio.
 - *Preparar o ano letivo* (9.4, `academic-years/{ano}/prepare`): reutiliza vários
   perfis disponíveis de outros anos pelo mesmo mecanismo da reutilização de um
   perfil (`PrepareAcademicYear`); as cópias nascem em preparação e nada mais se
