@@ -13,7 +13,9 @@
 .exp-disclosure-panel {
     display: contents;
 }
-.exp-disclosure-toggle {
+.exp-disclosure-toggle,
+.exp-setup-toggle,
+.exp-sentence {
     display: none;
 }
 
@@ -67,7 +69,7 @@
     --bar-label: #4a5d76;
     --bar-active: #ffffff;
     --bar-active-ink: #14489f;
-    --bar-active-line: #6f86a6;
+    --bar-active-line: transparent;
     --bar-mark: #1e4fa8;
     --bar-priority: #1e5ad0;
 }
@@ -83,7 +85,7 @@
     --bar-label: #93a8c2;
     --bar-active: #2a3f5e;
     --bar-active-ink: #e3f0ff;
-    --bar-active-line: #6d8cb5;
+    --bar-active-line: transparent;
     --bar-mark: #8fbcf5;
     --bar-priority: #8fbcf5;
 }
@@ -99,10 +101,10 @@
     --sidebar-primary-foreground: #ffffff;
     --sidebar-ring: #1e5ad0;
     --bar-label: #636a76;
-    --bar-active: #ffffff;
-    --bar-active-ink: #14306b;
-    --bar-active-line: #7b828e;
-    --bar-mark: #1f4696;
+    --bar-active: #dce5f5;
+    --bar-active-ink: #17325f;
+    --bar-active-line: transparent;
+    --bar-mark: #a86400;
     --bar-priority: #1e5ad0;
 }
 :root[data-exp-bar='d'].dark {
@@ -114,10 +116,10 @@
     --sidebar-primary-foreground: #0d1a2c;
     --sidebar-ring: #92bbf2;
     --bar-label: #929aa8;
-    --bar-active: #232a36;
-    --bar-active-ink: #e6f0ff;
-    --bar-active-line: #6b7486;
-    --bar-mark: #92bbf2;
+    --bar-active: #24334f;
+    --bar-active-ink: #f2f5fa;
+    --bar-active-line: transparent;
+    --bar-mark: #f4bb57;
     --bar-priority: #92bbf2;
 }
 
@@ -155,7 +157,43 @@
     --bar-priority: #92bbf2;
 }
 
-/* ─── comum a B–E ─────────────────────────────────────────────────────────── */
+/* F · «D com assinatura» (parecer independente §6): papel, ardósia no escuro, filete âmbar. */
+:root[data-exp-bar='f'] {
+    --sidebar-background: #f2f1ec;
+    --sidebar-foreground: #3a4250;
+    --sidebar-accent: #e8e6df;
+    --sidebar-accent-foreground: #151a23;
+    --sidebar-border: #d9d6ce;
+    --sidebar-primary: #2153bd;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-ring: #2153bd;
+    --bar-label: #5e6675;
+    --bar-active: #dce5f5;
+    --bar-active-ink: #17325f;
+    --bar-active-icon: #2153bd;
+    --bar-active-line: transparent;
+    --bar-mark: #a86400;
+    --bar-priority: #2153bd;
+}
+:root[data-exp-bar='f'].dark {
+    --sidebar-background: #182131;
+    --sidebar-foreground: #c5cdda;
+    --sidebar-accent: #202b3f;
+    --sidebar-accent-foreground: #f2f5fa;
+    --sidebar-border: #2a3548;
+    --sidebar-primary: #8ab2f4;
+    --sidebar-primary-foreground: #0b1730;
+    --sidebar-ring: #8ab2f4;
+    --bar-label: #95a0b3;
+    --bar-active: #24334f;
+    --bar-active-ink: #f2f5fa;
+    --bar-active-icon: #8ab2f4;
+    --bar-active-line: transparent;
+    --bar-mark: #f4bb57;
+    --bar-priority: #8ab2f4;
+}
+
+/* ─── comum a B–F ─────────────────────────────────────────────────────────── */
 
 /* Sem moldura: a cor da barra deixa de contornar o conteúdo em cima, à direita e em baixo. */
 :root[data-exp-bar]:not([data-exp-bar='a']) [data-slot='sidebar-wrapper'] {
@@ -299,7 +337,7 @@
 :root[data-exp-bar]:not([data-exp-bar='a'])
     [data-sidebar='menu-button'][data-active='true']
     > svg {
-    color: var(--bar-active-ink);
+    color: var(--bar-active-icon, var(--bar-active-ink));
 }
 :root[data-exp-bar]:not([data-exp-bar='a'])
     [data-sidebar='menu-button'][data-active='true']::before {
@@ -344,6 +382,82 @@
     }
 }
 
+/* ─── F: hierarquia do menu ───────────────────────────────────────────────── */
+:root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
+    height: 1.25rem;
+    margin-top: 0.75rem;
+}
+:root[data-exp-bar='f'] [data-zone='daily'] + [data-zone='setup'] {
+    margin-top: 0.75rem;
+}
+:root[data-exp-bar='f'] [data-zone='setup'] [data-slot='sidebar-group-label'] {
+    margin-top: 0.5rem;
+}
+@media (min-width: 768px) {
+    :root[data-exp-bar='f']
+        [data-slot='sidebar']
+        [data-sidebar='menu-button']:not([data-size='lg']) {
+        height: 2rem;
+    }
+}
+@media (min-width: 768px) and (max-height: 960px) {
+    :root[data-exp-bar='f']
+        [data-slot='sidebar']
+        [data-sidebar='menu-button']:not([data-size='lg']) {
+        height: 1.75rem;
+    }
+    :root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
+        margin-top: 0.5rem;
+    }
+    /* Configuração e Ajuda recolhem-se no rodapé; o dia a dia fica sempre à vista. */
+    :root[data-exp-bar='f'] [data-zone='setup'] {
+        display: none;
+    }
+    :root[data-exp-bar='f'] [data-exp-setup='open'] [data-zone='setup'] {
+        display: flex;
+    }
+    :root[data-exp-bar='f'] [data-collapsible='icon'] [data-zone='setup'] {
+        display: flex;
+    }
+    :root[data-exp-bar='f'] .exp-setup-toggle {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 2rem;
+        border: 1px solid var(--sidebar-border);
+        border-radius: 6px;
+        padding: 0 0.5rem;
+        font-size: 0.875rem;
+        color: var(--sidebar-foreground);
+    }
+    :root[data-exp-bar='f'] .exp-setup-toggle[aria-expanded='true'] svg {
+        transform: rotate(180deg);
+    }
+    :root[data-exp-bar='f'] [data-collapsible='icon'] .exp-setup-toggle {
+        display: none;
+    }
+}
+@media (min-width: 768px) and (max-height: 800px) {
+    :root[data-exp-bar='f'] [data-slot='sidebar-group-label'] {
+        height: 1.125rem;
+        margin-top: 0.125rem;
+    }
+    :root[data-exp-bar='f'] [data-zone='daily'] + [data-zone='setup'] {
+        margin-top: 0.25rem;
+    }
+    :root[data-exp-bar='f'] [data-testid='brand-slogan'] {
+        display: none;
+    }
+}
+@media (max-width: 767px) {
+    :root[data-exp-bar='f']
+        [data-sidebar='sidebar']
+        [data-sidebar='menu-button']:not([data-size='lg']) {
+        height: 2.75rem;
+    }
+}
+
 /* ═════════════════════════════ MODERNIZAÇÃO ═════════════════════════════
  * «Tinta e papel», mais calmo: papel quase neutro, uma tinta azul para agir, seleção com
  * desenho próprio (tom + sublinhado, nunca azul cheio), contornos de campo a 3:1.
@@ -354,7 +468,7 @@
     --r-panel: 12px;
 }
 :root[data-visual='moderno']:not(.dark) {
-    --background: #f8f8f6;
+    --background: #f8f7f3;
     --foreground: #191e28;
     --card: #ffffff;
     --card-foreground: #191e28;
@@ -362,42 +476,42 @@
     --primary-foreground: #ffffff;
     --secondary: #eef0f3;
     --secondary-foreground: #191e28;
-    --muted: #f0f1f3;
-    --muted-foreground: #565e6b;
+    --muted: #f1efea;
+    --muted-foreground: #5c6577;
     --accent: #eef1f6;
     --accent-foreground: #16233d;
-    --border: #e1e3e7;
+    --border: #e4e1d9;
     --input: #7e8694;
     --ring: #1a5fe0;
     --selected: #e8eefb;
     --selected-foreground: #163a86;
-    --disabled: #eceef0;
-    --disabled-foreground: #666d79;
-    --disabled-border: #d5d8dd;
+    --disabled: #eceae4;
+    --disabled-foreground: #646b78;
+    --disabled-border: #d8d5cd;
 }
 :root[data-visual='moderno'].dark {
-    --background: #11141a;
-    --foreground: #e9edf3;
-    --card: #171b23;
-    --card-foreground: #e9edf3;
-    --popover: #1b202a;
-    --popover-foreground: #e9edf3;
+    --background: #0f1521;
+    --foreground: #e8ecf2;
+    --card: #161e2b;
+    --card-foreground: #e8ecf2;
+    --popover: #1a2332;
+    --popover-foreground: #e8ecf2;
     --primary: #8ab2f4;
     --primary-foreground: #0b1730;
-    --secondary: #222834;
-    --secondary-foreground: #e9edf3;
-    --muted: #1e232d;
-    --muted-foreground: #abb5c3;
-    --accent: #202735;
-    --accent-foreground: #e9edf3;
-    --border: #2a303c;
-    --input: #6b7486;
+    --secondary: #222c3f;
+    --secondary-foreground: #e8ecf2;
+    --muted: #1b2435;
+    --muted-foreground: #abb6c9;
+    --accent: #202a3d;
+    --accent-foreground: #e8ecf2;
+    --border: #2a3548;
+    --input: #6a7894;
     --ring: #8ab2f4;
-    --selected: #223455;
+    --selected: #24334f;
     --selected-foreground: #d6e5ff;
-    --disabled: #222732;
-    --disabled-foreground: #9099a8;
-    --disabled-border: #333a47;
+    --disabled: #1f283a;
+    --disabled-foreground: #97a2b7;
+    --disabled-border: #303b50;
 }
 
 /* ─── Tipografia: 12 · 14 · 16 · 20 · 24 · 32; pesos 400/500/600 ─── */
@@ -529,7 +643,7 @@
 }
 :root[data-visual='moderno'] [data-exp-emphasis='tonal'] {
     border-color: var(--input);
-    color: var(--primary);
+    color: var(--foreground);
 }
 
 /* ─── Selecionar não é agir ─── */
@@ -558,29 +672,18 @@
     border-style: solid;
 }
 
-/* ─── Ligações visíveis ─── */
-:root[data-visual='moderno']
-    main
-    :is(a, button)[data-slot='button'][data-variant='ghost'].text-primary,
-:root[data-visual='moderno']
-    main
-    :is(a, button).text-primary:not(
-        [data-slot='button'],
-        .border,
-        .bg-primary
-    ) {
+/* ─── Ligações: sublinhadas dentro de texto corrido; grupos de navegação sem sublinhado ─── */
+:root[data-visual='moderno'] main p :is(a, button).text-primary,
+:root[data-visual='moderno'] main p a.font-medium:not([data-slot='button']) {
     text-decoration: underline;
     text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
     text-underline-offset: 3px;
 }
 :root[data-visual='moderno']
     main
-    :is(a, button).text-primary:not(
-        [data-slot='button'],
-        .border,
-        .bg-primary
-    ):hover {
-    text-decoration-color: currentColor;
+    :is(a, button).text-primary:not([data-slot='button'], .border):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
 /* ─── Campos e foco a 3:1 ─── */
@@ -839,5 +942,98 @@
     /* Um só acesso ao menu: a navegação inferior já tem «Menu». */
     :root[data-visual='moderno'] [data-app-header] > button:first-child {
         display: none;
+    }
+}
+
+/* ─── Parecer independente ─────────────────────────────────────────────────── */
+/* Âmbar no chrome: os chips de contexto continuam com a lavagem da marca. */
+:root[data-visual='moderno']:not(.dark) [data-context-bar] .bg-accent {
+    background-color: #fdf4e1;
+    border-color: #e9cf98;
+    color: #1b2a46;
+}
+:root[data-visual='moderno'].dark [data-context-bar] .bg-accent {
+    background-color: #2f2817;
+    border-color: #6b5527;
+    color: #f8dca4;
+}
+/* Sem o brilho âmbar no canto do Painel. */
+:root[data-visual='moderno']
+    section[aria-labelledby='dash-greeting']
+    > div[aria-hidden='true'] {
+    display: none;
+}
+/* «Ensino Superior» em frase normal, sem maiúsculas espaçadas. */
+:root[data-visual='moderno'] .exp-caps,
+:root[data-exp-bar='f'] .exp-caps {
+    display: none;
+}
+:root[data-visual='moderno'] .exp-sentence,
+:root[data-exp-bar='f'] .exp-sentence {
+    display: inline;
+    letter-spacing: 0;
+}
+/* Um só botão cheio: o segundo passa a secundário quando já há outro no ecrã. */
+:root[data-visual='moderno']
+    main:has([data-slot='button'].bg-primary:not([data-exp-emphasis]))
+    [data-exp-emphasis='when-another'] {
+    background-color: var(--card);
+    border: 1px solid var(--input);
+    color: var(--primary);
+}
+/* Pauta: a contagem dentro da ação principal não traz outra cor. */
+:root[data-visual='moderno'] [data-exp-emphasis='primary'] > span {
+    background-color: var(--card);
+    color: var(--foreground);
+}
+:root[data-visual='moderno']
+    main
+    div:has(> [data-test='link-classifications']) {
+    align-items: center;
+}
+/* Pauta: o cabeçalho prende-se inteiro (antes a segunda fila cortava a primeira). */
+@media screen {
+    :root[data-visual='moderno'] .sheet-screen-table thead {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+    }
+    :root[data-visual='moderno'] .sheet-screen-table thead tr {
+        position: static;
+    }
+}
+@media screen and (max-width: 767px) {
+    /* No telemóvel «Nível atribuído» deixa de ficar preso por cima de «Apreciação». */
+    :root[data-visual='moderno']
+        .sheet-screen-table
+        :is(th, td).sticky.right-0 {
+        position: static;
+        box-shadow: none;
+    }
+}
+/* Grelha: o nome não estica a coluna e o desempenho dispõe-se em linhas. */
+@media (min-width: 768px) {
+    :root[data-visual='moderno'] main td.sticky.left-0:has(+ td input) > div {
+        flex-wrap: wrap;
+        max-width: 16rem;
+        white-space: normal;
+        row-gap: 0;
+    }
+    :root[data-visual='moderno'] main td.min-w-80 {
+        min-width: 21rem;
+        padding-block: 0;
+    }
+    :root[data-visual='moderno'] main td.min-w-80 > .flex-col {
+        flex-direction: row;
+        flex-wrap: wrap;
+        column-gap: 0.75rem;
+        max-width: 22rem;
+    }
+    :root[data-visual='moderno'] main td.min-w-80 > .flex-col .w-40 {
+        width: auto;
+    }
+    :root[data-visual='moderno'] main td.min-w-80 > .flex-col > :last-child {
+        border-top: 0;
+        padding-top: 0;
     }
 }

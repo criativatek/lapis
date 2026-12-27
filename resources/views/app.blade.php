@@ -34,14 +34,14 @@
         </script>
 
         {{-- EXPERIMENTAL (ramo exp/modernizacao-visual, não integrar): seletores de conceção,
-             desligados por omissão. ?sidebar=a|b|c|d|e e ?visual=atual|moderno; ficam só nesta
+             desligados por omissão. ?sidebar=a|b|c|d|e|f e ?visual=atual|moderno; ficam só nesta
              sessão do navegador (sessionStorage). Inexistente em produção e nas páginas públicas. --}}
         @if (! app()->isProduction() && ! $publicPage)
             <script>
                 (function() {
                     var query = new URLSearchParams(window.location.search);
 
-                    [['sidebar', 'expBar', ['a', 'b', 'c', 'd', 'e']], ['visual', 'visual', ['moderno']]].forEach(function(option) {
+                    [['sidebar', 'expBar', ['a', 'b', 'c', 'd', 'e', 'f']], ['visual', 'visual', ['moderno']]].forEach(function(option) {
                         var chosen = query.get(option[0]);
 
                         if (chosen !== null) {
