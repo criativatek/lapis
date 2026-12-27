@@ -6,7 +6,7 @@ import { expect, signedOut, test } from './support/fixtures';
  * A grelha de correção por questões do Ensino Superior, do princípio ao fim: criar, definir as
  * questões, pontuar, interromper e retomar, conferir, confirmar e ver a pauta. Só dados fictícios.
  */
-test.use({ storageState: signedOut });
+test.use({ storageState: signedOut, testIdAttribute: 'data-test' });
 
 async function signIn(page: Page): Promise<void> {
     await page.goto('/login');
@@ -42,14 +42,22 @@ test('grelha por questões: criar, corrigir, retomar, confirmar e consultar', as
     page,
 }) => {
     await signIn(page);
-    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.goto(
+        `/superior/unidades/${unitUlid()}?separador=classificacoes`,
+    );
     await page.getByText('Corrigir uma prova por questões').click();
-    await page.getByRole('button', { name: /Criar grelha de/ }).first().click();
+    await page
+        .getByRole('button', { name: /Criar grelha de/ })
+        .first()
+        .click();
 
     for (const [index, max] of ['10', '8', '12'].entries()) {
         await page.getByTestId(`item-max-${index}`).fill(max);
     }
-    await expect(page.getByTestId('items-total')).toHaveText('Total: 30 pontos');
+
+    await expect(page.getByTestId('items-total')).toHaveText(
+        'Total: 30 pontos',
+    );
     await page.getByTestId('save-items').click();
     await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
     const gridPath = new URL(page.url()).pathname;
@@ -105,14 +113,20 @@ test('grelha por questões: criar, corrigir, retomar, confirmar e consultar', as
     await expect(saveStatus(page)).toHaveText('Guardado');
     expect(scores()[0]).toBe(16);
     await page.getByTestId('open-review').click();
-    await expect(page.locator('tbody tr', { hasText: 'Ana Exemplo' })).toContainText('Atualizar');
+    await expect(
+        page.locator('tbody tr', { hasText: 'Ana Exemplo' }),
+    ).toContainText('Atualizar');
     await page.getByTestId('confirm-grid').click();
     await expect.poll(() => scores()[0]).toBe(14);
 
     await page.getByTestId('open-results').click();
-    await expect(page.locator('tbody tr', { hasText: 'Ana Exemplo' }).first()).toContainText('14');
+    await expect(
+        page.locator('tbody tr', { hasText: 'Ana Exemplo' }).first(),
+    ).toContainText('14');
 
-    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.goto(
+        `/superior/unidades/${unitUlid()}?separador=classificacoes`,
+    );
     await page.getByRole('link', { name: /Abrir a grelha de/ }).click();
     await expect(cell(page, 'Ana Exemplo', 'Q3')).toHaveValue('7');
 });
@@ -122,12 +136,19 @@ test('dois separadores: o segundo recebe um conflito, sem sobrepor', async ({
     context,
 }) => {
     await signIn(page);
-    await page.goto(`/superior/unidades/${unitUlid()}?separador=classificacoes`);
+    await page.goto(
+        `/superior/unidades/${unitUlid()}?separador=classificacoes`,
+    );
     await page.getByText('Corrigir uma prova por questões').click();
-    await page.getByRole('button', { name: /Criar grelha de/ }).first().click();
+    await page
+        .getByRole('button', { name: /Criar grelha de/ })
+        .first()
+        .click();
+
     for (const index of [0, 1, 2]) {
         await page.getByTestId(`item-max-${index}`).fill('10');
     }
+
     await page.getByTestId('save-items').click();
     await page.waitForURL(/\/superior\/grelhas\/[^/]+$/);
 

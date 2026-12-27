@@ -4,10 +4,7 @@
  * redesenhe a sua linha: há unidades com 250 estudantes.
  */
 import { computed } from 'vue';
-import {
-    cellKey,
-    studentKey,
-} from '@/composables/useHigherEducationGridSync';
+import { cellKey, studentKey } from '@/composables/useHigherEducationGridSync';
 import type { useHigherEducationGridSync } from '@/composables/useHigherEducationGridSync';
 import {
     cellText,
@@ -34,7 +31,12 @@ const props = defineProps<{
 const emit = defineEmits<{
     typed: [key: string, text: string, max: string];
     commit: [key: string, max: string];
-    key: [event: KeyboardEvent, row: number, column: number, enrollment: string];
+    key: [
+        event: KeyboardEvent,
+        row: number,
+        column: number,
+        enrollment: string,
+    ];
     focused: [key: string, max: string, label: string];
     status: [enrollment: string, status: string];
 }>();
@@ -81,7 +83,7 @@ function problem(key: string): string | undefined {
     <tr :data-test="`grid-row-${student.enrollment}`">
         <th
             scope="row"
-            class="sticky left-0 z-10 w-36 max-w-36 border-r border-b border-border bg-card px-2 py-1 text-left font-medium sm:w-60 sm:max-w-60"
+            class="sticky left-0 z-10 w-28 max-w-28 border-r border-b border-border bg-card px-2 py-1 text-left font-medium sm:w-60 sm:max-w-60"
         >
             <span
                 class="block truncate"
@@ -93,27 +95,6 @@ function problem(key: string): string | undefined {
                 >{{ student.number ?? 'sem número' }}</span
             >
         </th>
-        <td class="border-b border-border px-1 py-0.5">
-            <select
-                :value="status"
-                :aria-label="`Estado de ${student.name}`"
-                :disabled="!canEdit"
-                class="h-9 rounded-md border border-input bg-background px-1 text-sm pointer-coarse:h-11"
-                :class="{ 'border-destructive': sync.conflicts[studentKey(student.enrollment)] }"
-                :data-test="`grid-status-${student.enrollment}`"
-                @change="
-                    emit(
-                        'status',
-                        student.enrollment,
-                        ($event.target as HTMLSelectElement).value,
-                    )
-                "
-            >
-                <option value="pending">—</option>
-                <option value="absent">Faltou</option>
-                <option value="excused">Dispensado</option>
-            </select>
-        </td>
         <td
             v-for="(item, column) in items"
             :key="item.ulid"
@@ -169,6 +150,30 @@ function problem(key: string): string | undefined {
                 {{ problem(keyOf(item)) }}
             </p>
         </td>
+        <td class="border-b border-border px-1 py-0.5">
+            <select
+                :value="status"
+                :aria-label="`Estado de ${student.name}`"
+                :disabled="!canEdit"
+                class="h-9 rounded-md border border-input bg-background px-1 text-sm pointer-coarse:h-11"
+                :class="{
+                    'border-destructive':
+                        sync.conflicts[studentKey(student.enrollment)],
+                }"
+                :data-test="`grid-status-${student.enrollment}`"
+                @change="
+                    emit(
+                        'status',
+                        student.enrollment,
+                        ($event.target as HTMLSelectElement).value,
+                    )
+                "
+            >
+                <option value="pending">—</option>
+                <option value="absent">Faltou</option>
+                <option value="excused">Dispensado</option>
+            </select>
+        </td>
         <td
             class="border-b border-l border-border px-2 py-1 text-right tabular-nums"
             :data-test="`grid-total-${student.enrollment}`"
@@ -180,7 +185,7 @@ function problem(key: string): string | undefined {
             >
             <span
                 v-else-if="result.started"
-                class="block min-w-44 text-left text-xs text-muted-foreground"
+                class="ml-auto block w-44 text-right text-xs whitespace-normal text-muted-foreground"
                 >{{ partialText(result) }}</span
             >
             <span v-else class="text-xs text-muted-foreground"
@@ -193,7 +198,9 @@ function problem(key: string): string | undefined {
         >
             <span v-if="status === 'absent'">Faltou</span>
             <span v-else-if="status === 'excused'">Dispensado</span>
-            <span v-else-if="result.complete">{{ onScale(result, scale) }}</span>
+            <span v-else-if="result.complete">{{
+                onScale(result, scale)
+            }}</span>
             <span v-else class="font-normal text-muted-foreground">—</span>
         </td>
     </tr>

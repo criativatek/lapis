@@ -12,6 +12,8 @@ import {
 } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import EmptyState from '@/components/EmptyState.vue';
+import GridLauncher from '@/components/higher-education/GridLauncher.vue';
+import type { GridSummary } from '@/components/higher-education/GridLauncher.vue';
 import StudentEditDialog from '@/components/higher-education/StudentEditDialog.vue';
 import type { StudentCorrection } from '@/components/higher-education/StudentEditDialog.vue';
 import StudentListImport from '@/components/higher-education/StudentListImport.vue';
@@ -20,8 +22,6 @@ import type { UnitCorrection } from '@/components/higher-education/UnitEditDialo
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import TableShell from '@/components/TableShell.vue';
-import GridLauncher from '@/components/higher-education/GridLauncher.vue';
-import type { GridSummary } from '@/components/higher-education/GridLauncher.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import {

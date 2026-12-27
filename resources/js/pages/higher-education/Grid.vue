@@ -10,13 +10,13 @@ import PageHeader from '@/components/PageHeader.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import type { GridDraftScope } from '@/composables/useGridDraft';
 import {
     cellKey,
     studentKey,
     useHigherEducationGridSync,
 } from '@/composables/useHigherEducationGridSync';
 import type { Stored } from '@/composables/useHigherEducationGridSync';
-import type { GridDraftScope } from '@/composables/useGridDraft';
 import {
     cellText,
     formatPoints,
@@ -193,10 +193,12 @@ function onKey(
 ): void {
     const input = event.target as HTMLInputElement;
     const all =
-        input.selectionStart === 0 &&
-        input.selectionEnd === input.value.length;
+        input.selectionStart === 0 && input.selectionEnd === input.value.length;
 
-    if (event.key === 'ArrowDown' || (event.key === 'Enter' && !event.shiftKey)) {
+    if (
+        event.key === 'ArrowDown' ||
+        (event.key === 'Enter' && !event.shiftKey)
+    ) {
         event.preventDefault();
         move(row, column, 1);
     } else if (event.key === 'ArrowUp' || event.key === 'Enter') {
@@ -209,10 +211,7 @@ function onKey(
         if (focusCell(row, column + 1)) {
             event.preventDefault();
         }
-    } else if (
-        event.key === 'ArrowLeft' &&
-        (all || input.selectionEnd === 0)
-    ) {
+    } else if (event.key === 'ArrowLeft' && (all || input.selectionEnd === 0)) {
         if (focusCell(row, column - 1)) {
             event.preventDefault();
         }
@@ -412,7 +411,10 @@ async function openReview(): Promise<void> {
             </template>
         </PageHeader>
 
-        <p v-if="items.length === 0" class="rounded-lg border border-border p-4">
+        <p
+            v-if="items.length === 0"
+            class="rounded-lg border border-border p-4"
+        >
             Esta grelha ainda não tem questões.
             <Link :href="`${base}/questoes`" class="text-primary underline"
                 >Definir as questões</Link
@@ -483,9 +485,8 @@ async function openReview(): Promise<void> {
             </div>
 
             <p class="text-sm text-muted-foreground" data-test="grid-progress">
-                {{ progress.complete }} corrigidos ·
-                {{ progress.partial }} em curso ·
-                {{ progress.untouched }} por corrigir<template
+                {{ progress.complete }} corrigidos · {{ progress.partial }} em
+                curso · {{ progress.untouched }} por corrigir<template
                     v-if="progress.out > 0"
                 >
                     · {{ progress.out }} faltaram ou dispensados</template
@@ -566,14 +567,15 @@ async function openReview(): Promise<void> {
                 ref="table"
                 class="max-h-[70vh] overflow-auto rounded-lg border border-border"
             >
-                <table class="w-max min-w-full border-separate border-spacing-0 text-sm">
+                <table
+                    class="w-max min-w-full border-separate border-spacing-0 text-sm"
+                >
                     <thead class="sticky top-0 z-20 bg-muted">
                         <tr v-if="groupHeaders.length > 0">
                             <th
                                 class="sticky left-0 z-30 border-r border-border bg-muted"
                                 colspan="1"
                             ></th>
-                            <th class="bg-muted"></th>
                             <th
                                 v-for="(header, index) in groupHeaders"
                                 :key="index"
@@ -583,7 +585,7 @@ async function openReview(): Promise<void> {
                             >
                                 {{ header.label }}
                             </th>
-                            <th class="bg-muted" colspan="2"></th>
+                            <th class="bg-muted" colspan="3"></th>
                         </tr>
                         <tr>
                             <th
@@ -591,9 +593,6 @@ async function openReview(): Promise<void> {
                                 class="sticky left-0 z-30 border-r border-b border-border bg-muted px-2 py-1.5 text-left"
                             >
                                 Estudante
-                            </th>
-                            <th scope="col" class="border-b border-border bg-muted px-1">
-                                Estado
                             </th>
                             <th
                                 v-for="item in items"
@@ -606,6 +605,12 @@ async function openReview(): Promise<void> {
                                     class="block text-xs font-normal text-muted-foreground"
                                     >/ {{ formatPoints(item.max_points) }}</span
                                 >
+                            </th>
+                            <th
+                                scope="col"
+                                class="border-b border-border bg-muted px-1"
+                            >
+                                Estado
                             </th>
                             <th
                                 scope="col"

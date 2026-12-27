@@ -220,7 +220,11 @@ export function useHigherEducationGridSync(options: {
             attempt = 0;
 
             for (const result of reply.cells) {
-                apply(cellKey(result.enrollment, result.item ?? ''), result, sent);
+                apply(
+                    cellKey(result.enrollment, result.item ?? ''),
+                    result,
+                    sent,
+                );
             }
 
             for (const result of reply.students) {

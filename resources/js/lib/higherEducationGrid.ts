@@ -88,7 +88,10 @@ export function parseCell(text: string, max: string): ParsedCell {
     }
 
     if (trimmed.startsWith('-')) {
-        return { kind: 'invalid', message: 'A pontuação não pode ser negativa.' };
+        return {
+            kind: 'invalid',
+            message: 'A pontuação não pode ser negativa.',
+        };
     }
 
     if (!/^(?:\d+(?:[.,]\d{1,2})?|[.,]\d{1,2})$/.test(trimmed)) {
@@ -167,16 +170,13 @@ export function onScale(result: Tally, scale: string): string {
 
 /** «32 em 40 pontos corrigidos · 80 % provisórios · 60 por corrigir». */
 export function partialText(result: Tally): string {
-    const percent = Math.floor((result.obtained * 1000) / result.corrected) / 10;
+    const percent =
+        Math.floor((result.obtained * 1000) / result.corrected) / 10;
 
     return `${formatCents(result.obtained)} em ${formatCents(result.corrected)} pontos corrigidos · ${String(percent).replace('.', ',')} % provisórios · ${formatCents(result.pending)} por corrigir`;
 }
 
 /** Para pesquisar sem acentos nem maiúsculas. */
 export function searchKey(text: string): string {
-    return text
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .toLowerCase()
-        .trim();
+    return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 }

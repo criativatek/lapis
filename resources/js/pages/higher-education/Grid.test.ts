@@ -195,9 +195,9 @@ describe('grelha de correção do Ensino Superior', () => {
         await type('e1', 'q1', '8');
         await type('e1', 'q2', '6');
         await settle();
-        expect(
-            wrapper!.get('[data-test="save-failure"]').text(),
-        ).toContain('Sem ligação');
+        expect(wrapper!.get('[data-test="save-failure"]').text()).toContain(
+            'Sem ligação',
+        );
         wrapper!.unmount();
         resetUnsavedFormsForTests();
 
@@ -208,9 +208,9 @@ describe('grelha de correção do Ensino Superior', () => {
         });
         await settle();
 
-        expect(
-            wrapper!.get('[data-test="draft-restored"]').text(),
-        ).toContain('2 alterações');
+        expect(wrapper!.get('[data-test="draft-restored"]').text()).toContain(
+            '2 alterações',
+        );
         expect(sent.at(-1)!.cells).toEqual([
             expect.objectContaining({ item: 'q1', points: '8.00' }),
         ]);

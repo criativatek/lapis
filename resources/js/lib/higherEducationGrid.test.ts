@@ -54,15 +54,16 @@ describe('grelha do Ensino Superior', () => {
     });
 
     it('nunca arredonda para cima e não soma em vírgula flutuante', () => {
-        const result = tally(items, [scored('0.10'), scored('0.20'), scored('12')]);
+        const result = tally(items, [
+            scored('0.10'),
+            scored('0.20'),
+            scored('12'),
+        ]);
 
         expect(result.obtained).toBe(1230);
-        expect(
-            onScale(
-                tally([items[0]], [scored('9.999')]),
-                '20.00',
-            ),
-        ).not.toBe('21');
+        expect(onScale(tally([items[0]], [scored('9.999')]), '20.00')).not.toBe(
+            '21',
+        );
         expect(
             onScale(
                 tally([{ ...items[0], max_points: '30.00' }], [scored('14')]),

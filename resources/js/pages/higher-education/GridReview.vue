@@ -9,7 +9,12 @@ import PageHeader from '@/components/PageHeader.vue';
 import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Button } from '@/components/ui/button';
 import { formatDecimal } from '@/lib/higherEducation';
-import { cents, formatCents, formatPoints, partialText } from '@/lib/higherEducationGrid';
+import {
+    cents,
+    formatCents,
+    formatPoints,
+    partialText,
+} from '@/lib/higherEducationGrid';
 
 type ReviewRow = {
     enrollment: string;
@@ -76,8 +81,7 @@ const selected = computed(() =>
 const counts = computed(() => ({
     complete: props.rows.filter((row) => row.status === 'complete').length,
     incomplete: props.rows.filter((row) => row.status === 'incomplete').length,
-    notStarted: props.rows.filter((row) => row.status === 'not_started')
-        .length,
+    notStarted: props.rows.filter((row) => row.status === 'not_started').length,
     absent: props.rows.filter((row) => row.status === 'absent').length,
     excused: props.rows.filter((row) => row.status === 'excused').length,
 }));
@@ -199,9 +203,9 @@ const ACTIONS: Record<string, string> = {
         />
 
         <p class="text-sm" data-test="review-summary">
-            {{ counts.complete }} corrigidos · {{ counts.incomplete }} em curso ·
-            {{ counts.notStarted }} por corrigir · {{ counts.absent }} faltaram
-            · {{ counts.excused }} dispensados
+            {{ counts.complete }} corrigidos · {{ counts.incomplete }} em curso
+            · {{ counts.notStarted }} por corrigir ·
+            {{ counts.absent }} faltaram · {{ counts.excused }} dispensados
         </p>
         <p
             v-if="closed"
@@ -244,10 +248,9 @@ const ACTIONS: Record<string, string> = {
                     >
                         <td class="px-3 py-2">
                             <span class="font-medium">{{ row.name }}</span>
-                            <span
-                                class="block text-xs text-muted-foreground"
-                                >{{ row.number ?? 'sem número' }}</span
-                            >
+                            <span class="block text-xs text-muted-foreground">{{
+                                row.number ?? 'sem número'
+                            }}</span>
                         </td>
                         <td class="px-3 py-2">{{ gridText(row) }}</td>
                         <td class="px-3 py-2 text-right tabular-nums">
@@ -276,8 +279,7 @@ const ACTIONS: Record<string, string> = {
                                 />
                                 <span
                                     :class="{
-                                        'font-medium':
-                                            row.action === 'replace',
+                                        'font-medium': row.action === 'replace',
                                     }"
                                     >{{ ACTIONS[row.action] }}</span
                                 >

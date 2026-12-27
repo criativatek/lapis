@@ -215,9 +215,7 @@ function destroy(): void {
                             :data-test="`item-label-${index}`"
                             :disabled="!canEdit"
                         />
-                        <InputError
-                            :message="errors[`items.${index}.label`]"
-                        />
+                        <InputError :message="errors[`items.${index}.label`]" />
                     </div>
                     <div class="grid gap-1">
                         <Input
@@ -262,9 +260,7 @@ function destroy(): void {
                 >
                 <div class="flex items-end gap-1">
                     <div class="grid gap-1">
-                        <Label for="bulk-count" class="text-xs"
-                            >Quantas</Label
-                        >
+                        <Label for="bulk-count" class="text-xs">Quantas</Label>
                         <Input
                             id="bulk-count"
                             v-model="bulkCount"

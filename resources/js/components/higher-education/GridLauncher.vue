@@ -52,7 +52,9 @@ function create(payload: Record<string, string>): void {
         :open="started"
         data-test="grid-launcher"
     >
-        <summary class="min-h-11 cursor-pointer content-center text-sm font-semibold">
+        <summary
+            class="min-h-11 cursor-pointer content-center text-sm font-semibold"
+        >
             Corrigir uma prova por questões (opcional)
         </summary>
         <p class="mb-2 text-sm text-muted-foreground">
