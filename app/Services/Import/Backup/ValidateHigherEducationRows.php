@@ -38,6 +38,13 @@ final class ValidateHigherEducationRows
 
     private const EVENTS = 'higher_education_score_events';
 
+    /** Schema v58. */
+    private const CORRECTIONS = 'higher_education_corrections';
+
+    private const CORRECTION_KINDS = ['student', 'enrollment', 'unit'];
+
+    private const CORRECTION_FIELDS = ['name', 'number', 'status', 'status_reason', 'code', 'label'];
+
     /**
      * O mais que a aplicação aceita num texto livre destas tabelas (SaveClassificationsRequest, o motivo da decisão): 2000
      * caracteres. A coluna é TEXT (65 535 bytes) e o valor fica cifrado (~1,4×, e até 4 bytes por carácter): um limite
@@ -53,7 +60,7 @@ final class ValidateHigherEducationRows
     private const EVENT_ACTIONS = [
         'score' => ['recorded', 'corrected', 'marked_absent', 'absence_cancelled', 'cleared', 'imported'],
         'improvement' => ['improvement_recorded', 'improvement_corrected', 'improvement_cleared', HigherEducationScoreEvent::ACTION_IMPROVEMENT_BULK_ZERO, 'imported'],
-        'exam' => ['exam_recorded', 'exam_corrected', 'imported'],
+        'exam' => ['exam_recorded', 'exam_corrected', 'exam_annulled', 'exam_restored', 'imported'],
         'exam_decision' => ['exam_considered'],
     ];
 
@@ -62,14 +69,14 @@ final class ValidateHigherEducationRows
 
     private const SCORE_STATUSES = ['recorded', 'absent', 'alternative'];
 
-    private const ATTEMPT_STATUSES = ['recorded', 'absent'];
+    private const ATTEMPT_STATUSES = ['recorded', 'absent', 'annulled'];
 
     private const SEASONS = ['normal', 'appeal', 'special'];
 
     /**
      * @param  array<string, mixed>  $decoded
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
-     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>, higher_education_score_events: list<array<string, mixed>>}
+     * @return array{higher_education_regimes: list<array<string, mixed>>, higher_education_components: list<array<string, mixed>>, higher_education_component_scores: list<array<string, mixed>>, higher_education_improvements: list<array<string, mixed>>, higher_education_exam_attempts: list<array<string, mixed>>, higher_education_score_events: list<array<string, mixed>>, higher_education_corrections: list<array<string, mixed>>}
      */
     public function validate(array $decoded, array &$rowIssues): array
     {
@@ -127,7 +134,64 @@ final class ValidateHigherEducationRows
             self::IMPROVEMENTS => $this->improvements($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
             self::ATTEMPTS => $attempts = $this->attempts($decoded, $regimeOfClass, $classOfEnrollment, $rowIssues),
             self::EVENTS => $this->events($decoded, $regimeOfClass, $componentsByUlid, $regimes, $attempts, $classOfEnrollment, $rowIssues),
+            self::CORRECTIONS => $this->corrections($decoded, $classUlids, $classOfEnrollment, $rowIssues),
         ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  array<string, true>  $classUlids
+     * @param  array<string, string>  $classOfEnrollment
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function corrections(array $decoded, array $classUlids, array $classOfEnrollment, array &$rowIssues): array
+    {
+        $valid = [];
+        $seen = [];
+        $values = function (mixed $value): bool {
+            if ($value === null) {
+                return true;
+            }
+            if (! is_array($value)) {
+                return false;
+            }
+            foreach ($value as $field => $text) {
+                if (! in_array($field, self::CORRECTION_FIELDS, true) || ($text !== null && (! is_string($text) || mb_strlen($text) > self::MAX_TEXT))) {
+                    return false;
+                }
+            }
+
+            return true;
+        };
+
+        foreach ($this->rowsOf($decoded, self::CORRECTIONS) as $row) {
+            $ulid = $this->ulidOf($row);
+            $classUlid = $row['class_ulid'] ?? null;
+            $enrollmentUlid = $row['enrollment_ulid'] ?? null;
+            $reason = $row['reason'] ?? null;
+            $createdAt = $this->moment($row['created_at'] ?? null);
+
+            if ($ulid === null || isset($seen[$ulid]) || ! is_string($classUlid) || ! isset($classUlids[$classUlid])
+                || ($enrollmentUlid !== null && (! is_string($enrollmentUlid) || ($classOfEnrollment[$enrollmentUlid] ?? null) !== $classUlid))
+                || ! in_array($row['kind'] ?? null, self::CORRECTION_KINDS, true)
+                || ! $values($row['previous'] ?? null) || ! $values($row['new'] ?? null)
+                || ($reason !== null && (! is_string($reason) || mb_strlen($reason) > self::MAX_TEXT))
+                || $createdAt === null) {
+                $rowIssues[] = ['domain' => self::CORRECTIONS, 'ulid' => $ulid, 'reason' => (string) __('Retificação do Ensino Superior com campos em falta, inválidos ou repetida.')];
+
+                continue;
+            }
+
+            $seen[$ulid] = true;
+            $valid[] = [
+                'ulid' => $ulid, 'class_ulid' => $classUlid, 'enrollment_ulid' => $enrollmentUlid, 'kind' => $row['kind'],
+                'previous' => $row['previous'] ?? null, 'new' => $row['new'] ?? null, 'reason' => $reason,
+                'recorded_by_email' => $this->email($row['recorded_by_email'] ?? null), 'created_at' => $createdAt,
+            ];
+        }
+
+        return $valid;
     }
 
     /**

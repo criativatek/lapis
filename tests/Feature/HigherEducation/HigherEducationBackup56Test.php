@@ -139,7 +139,7 @@ class HigherEducationBackup56Test extends TestCase
         $this->scenario(true);
         $backup = $this->backupJson($this->backupUpload($this->heTeacher, $this->heOrganization));
 
-        $this->assertSame(57, $backup['schema_version']);
+        $this->assertSame(58, $backup['schema_version']);
         $this->assertContains('higher_education_score_events', $backup['capabilities']);
         $year = $backup['academic_years'][0];
         $this->assertSame('instituicao ficticia', $year['institution_key']);
@@ -205,7 +205,7 @@ class HigherEducationBackup56Test extends TestCase
         $this->scenario(true);
         $before = $this->snapshot($this->heOrganization);
         $file = $this->backupUpload($this->heTeacher, $this->heOrganization);
-        $this->assertSame(57, $this->backupJson($file)['schema_version']);
+        $this->assertSame(58, $this->backupJson($file)['schema_version']);
 
         [$actor, $destination] = $this->cleanDestination('Docente Fictício 56 em 57');
         $import = $this->uploadBackup($file, $actor, $destination, fn (array $json): array => $this->downgradeBackup($json, 56));

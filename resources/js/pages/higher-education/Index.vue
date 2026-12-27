@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import SyntheticDataNotice from '@/components/teaching-levels/SyntheticDataNotice.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -169,6 +170,8 @@ function onUnitNameInput(): void {
                 </Button>
             </template>
         </PageHeader>
+
+        <SyntheticDataNotice />
 
         <p class="text-sm text-muted-foreground" data-test="pauta-notice">
             Documento de apoio à avaliação. Não substitui a pauta oficial da

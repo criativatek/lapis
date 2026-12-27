@@ -731,6 +731,37 @@ return [
 
     'demo_class_enabled' => (bool) env('LAPIS_DEMO_CLASS_ENABLED', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Ensino Superior disponibilizado pelo próprio professor
+    |--------------------------------------------------------------------------
+    |
+    | Protege a preferência «Níveis em que leciono», o primeiro acesso, o
+    | alternador e a ativação autónoma (DEC-RESP-20261226-P). DESLIGADA por
+    | omissão: sem ela nada muda para ninguém. Ligar exige autorização de
+    | publicação e ativação.
+    |
+    */
+
+    'higher_education' => [
+        'self_service_enabled' => (bool) env('LAPIS_HIGHER_EDUCATION_SELF_SERVICE_ENABLED', false),
+
+        // Fim do período oficial de experimentação (AAAA-MM-DD, incluído): a validade das
+        // ativações autónomas, revista aqui. Sem data, ninguém se ativa sozinho.
+        'experimental_until' => env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_UNTIL'),
+
+        // Passa a `true` quando os textos F1–F4 estiverem aprovados: desliga o aviso «use apenas
+        // dados fictícios» nas contas que se ativaram sozinhas.
+        'real_data_allowed' => (bool) env('LAPIS_HIGHER_EDUCATION_REAL_DATA_ALLOWED', false),
+
+        // Limite experimental próprio de estudantes do superior (0 = sem limite). A exclusão dos
+        // 300 do plano vale sempre; este limite só na ativação autónoma. Uma variável vazia ou
+        // ilegível vale 500, e não «sem limite».
+        'experimental_student_limit' => is_numeric($higherStudentLimit = env('LAPIS_HIGHER_EDUCATION_EXPERIMENTAL_STUDENT_LIMIT', 500))
+            ? (int) $higherStudentLimit
+            : 500,
+    ],
+
     'personal_collaboration' => [
         // Validade de um convite sem resposta.
         'invitation_days' => 14,

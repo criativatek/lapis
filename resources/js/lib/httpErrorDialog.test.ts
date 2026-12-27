@@ -1,17 +1,36 @@
+import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 import { toast } from 'vue-sonner';
 import { initializeHttpErrorDialog } from './httpErrorDialog';
 import { projectionForTests, resetProjectionForTests, useProjectionNotice } from './projection';
+import { useUnsavedCheck } from './unsavedWork';
 
 type Listener = (event: CustomEvent) => void;
 
-const listeners = vi.hoisted(() => ({ httpException: undefined as Listener | undefined }));
+const listeners = vi.hoisted(() => ({
+    httpException: undefined as Listener | undefined,
+    networkError: undefined as Listener | undefined,
+    location: undefined as Listener | undefined,
+}));
 
-vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn(), warning: vi.fn(), dismiss: vi.fn() } }));
+
+const stall = vi.hoisted(() => ({
+    listener: undefined as (() => void) | undefined,
+    cleared: undefined as (() => void) | undefined,
+    dropped: undefined as ((paths: string[]) => void) | undefined,
+}));
+
+vi.mock('@/composables/teacherWrites', () => ({
+    onStalledWrite: (listener: () => void) => (stall.listener = listener),
+    onStallCleared: (listener: () => void) => (stall.cleared = listener),
+    onDroppedWrites: (listener: (paths: string[]) => void) => (stall.dropped = listener),
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: {
-        on: (name: 'httpException', listener: Listener) => {
+        on: (name: 'httpException' | 'networkError' | 'location', listener: Listener) => {
             listeners[name] = listener;
         },
     },
@@ -99,5 +118,111 @@ describe('httpErrorDialog', () => {
         expect(dialog()!.textContent).toContain('Acesso não permitido');
         resetProjectionForTests();
         vi.useRealTimers();
+    });
+});
+
+describe('httpErrorDialog — o que está escrito não se perde', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        HTMLDialogElement.prototype.showModal = vi.fn();
+        initializeHttpErrorDialog();
+    });
+
+    const event = (name: 'networkError' | 'location', detail: Record<string, unknown>) => {
+        const fired = new CustomEvent(name, { cancelable: true, detail });
+        listeners[name]!(fired);
+
+        return fired;
+    };
+
+    it('sessão terminada a gravar: diz que nada foi guardado e abre a entrada num separador novo', () => {
+        fail(401, errorPage(401));
+
+        expect(dialog()!.textContent).toContain('Nada foi guardado.');
+        expect(dialog()!.querySelector('a')!.getAttribute('target')).toBe('_blank');
+    });
+
+    it('sem ligação: avisa em português e a página fica', () => {
+        const fired = event('networkError', { error: Object.assign(new Error('offline'), { name: 'HttpNetworkError' }) });
+
+        expect(fired.defaultPrevented).toBe(true);
+        expect(dialog()!.textContent).toContain('Sem ligação');
+    });
+
+    it('um erro de JavaScript a tratar a resposta não é dado como falta de rede', () => {
+        expect(event('networkError', { error: new TypeError('x is undefined') }).defaultPrevented).toBe(false);
+        expect(dialog()).toBeNull();
+    });
+
+    it('uma gravação demorada avisa sem abrir outra janela modal, até o problema passar', () => {
+        vi.mocked(toast.warning).mockClear();
+        stall.listener!();
+
+        const [title, options] = vi.mocked(toast.warning).mock.calls[0] as unknown as [string, Record<string, unknown>];
+        expect(title).toBe('A gravação está a demorar.');
+        expect(options.description).toBe('Pode já ter ficado feita: confirme antes de repetir. Até lá, nada mais é guardado.');
+        expect(options.duration).toBe(Number.POSITIVE_INFINITY);
+        expect(options.position).toBe('top-center');
+        expect((options.action as { label: string }).label).toBe('Recarregar a página');
+        expect(dialog()).toBeNull();
+
+        stall.cleared!();
+        expect(toast.dismiss).toHaveBeenCalledWith('stalled-write');
+    });
+
+    it('o que ficou por enviar é dito num aviso que fica, com o nome do que era', () => {
+        vi.mocked(toast.warning).mockClear();
+        stall.dropped!(['/lessons/x/attendance/y', '/lessons/x/attendance/z', '/classes/c/records']);
+
+        const [title, options] = vi.mocked(toast.warning).mock.calls[0] as unknown as [string, Record<string, unknown>];
+        expect(title).toBe('3 alterações não foram guardadas');
+        expect(options.description).toBe('Faltou guardar: presenças, registos. Confirme e repita.');
+        expect(options.duration).toBe(Number.POSITIVE_INFINITY);
+    });
+
+    it('o diálogo continua clicável com outra janela aberta por baixo', () => {
+        fail(403, errorPage(403));
+
+        expect(dialog()!.classList.contains('pointer-events-auto')).toBe(true);
+    });
+
+    it('clicar no diálogo de erro não conta como clique fora do que está por baixo', () => {
+        const outside = vi.fn();
+        document.addEventListener('pointerdown', outside);
+        document.addEventListener('focusin', outside);
+        fail(403, errorPage(403));
+        const button = dialog()!.querySelector('button')!;
+
+        button.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        button.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+
+        expect(outside).not.toHaveBeenCalled();
+        document.removeEventListener('pointerdown', outside);
+        document.removeEventListener('focusin', outside);
+    });
+
+    it('um 502 do servidor da frente não mostra a página em inglês', () => {
+        expect(fail(502, '<html>Bad Gateway</html>').defaultPrevented).toBe(true);
+        expect(dialog()!.textContent).toContain('indisponível');
+    });
+
+    it('versão nova com trabalho por guardar: não recarrega sozinha, e não acorda o fecho da página', () => {
+        const unload = vi.fn();
+        window.addEventListener('beforeunload', unload);
+        const page = mount(defineComponent({ setup: () => (useUnsavedCheck(() => true), () => h('p')) }));
+
+        const fired = event('location', { versionChange: true });
+
+        expect(fired.defaultPrevented).toBe(true);
+        expect(buttons()).toEqual(['Fechar', 'Atualizar a página']);
+        expect(unload).not.toHaveBeenCalled();
+        window.removeEventListener('beforeunload', unload);
+        page.unmount();
+    });
+
+    it('versão nova sem nada por guardar, ou outra mudança de endereço, segue como sempre', () => {
+        expect(event('location', { versionChange: true }).defaultPrevented).toBe(false);
+        expect(event('location', { versionChange: false }).defaultPrevented).toBe(false);
+        expect(dialog()).toBeNull();
     });
 });

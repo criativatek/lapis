@@ -32,6 +32,8 @@ final readonly class ClassifiedRow
         public ?int $sameRecordAsLine = null,
         public bool $mayUseRecord = false,
         public bool $requiresNewRecordChoice = false,
+        /** A inscrição anulada desta unidade a que a linha diz respeito: pode repor-se. */
+        public ?string $annulledEnrollment = null,
     ) {}
 
     public function needsDecision(): bool
@@ -62,6 +64,7 @@ final readonly class ClassifiedRow
             'same_record_as_line' => $this->sameRecordAsLine,
             'may_use_record' => $this->mayUseRecord,
             'requires_new_record_choice' => $this->requiresNewRecordChoice,
+            'annulled_enrollment' => $this->annulledEnrollment,
         ];
     }
 }

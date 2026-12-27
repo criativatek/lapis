@@ -72,8 +72,10 @@ use App\Http\Controllers\EvaluationSheetMeetingPackageController;
 use App\Http\Controllers\EvaluationSheetSnapshotExportController;
 use App\Http\Controllers\EvidenceController;
 use App\Http\Controllers\FinalDomainDecisionController;
+use App\Http\Controllers\FirstAccessController;
 use App\Http\Controllers\HelpAssistantController;
 use App\Http\Controllers\HelpController;
+use App\Http\Controllers\HigherEducationActivationController;
 use App\Http\Controllers\HigherEducationController;
 use App\Http\Controllers\HigherEducationExportController;
 use App\Http\Controllers\HigherEducationStudentImportController;
@@ -147,10 +149,13 @@ use App\Http\Controllers\SubjectParticipationController;
 use App\Http\Controllers\SupportClassStudentController;
 use App\Http\Controllers\SupportController;
 use App\Http\Controllers\TeacherTimetableController;
+use App\Http\Controllers\TeachingStartController;
 use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TimetableActivityController;
 use App\Http\Controllers\TimetableImportController;
 use App\Http\Controllers\VoucherValidationController;
+use App\Http\Middleware\AskTeachingLevelsOnFirstAccess;
+use App\Http\Middleware\EnterTeachingContext;
 use App\Http\Middleware\KeepOutOfCaches;
 use Illuminate\Support\Facades\Route;
 
@@ -303,7 +308,20 @@ Route::middleware('throttle:60,1')->get('invitations/{token}', [InvitationAccept
 // Teacher-facing area. Everything here reads tenant-owned data, so an
 // organization must be resolved before the request reaches a controller.
 Route::middleware(['auth', 'verified', 'organization'])->group(function () {
-    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('dashboard', DashboardController::class)
+        ->middleware([AskTeachingLevelsOnFirstAccess::class, EnterTeachingContext::class])
+        ->name('dashboard');
+
+    // A pergunta do primeiro acesso, só para contas novas com a disponibilização ligada.
+    Route::get('primeiro-acesso/niveis', [FirstAccessController::class, 'show'])->name('first-access.teaching-levels');
+    Route::post('primeiro-acesso/niveis', [FirstAccessController::class, 'store'])->name('first-access.teaching-levels.store');
+    Route::post('primeiro-acesso/niveis/depois', [FirstAccessController::class, 'skip'])->name('first-access.teaching-levels.skip');
+    Route::get('primeiro-acesso/onde-comecar', TeachingStartController::class)->name('teaching-levels.start');
+
+    // Ativação autónoma do ensino superior (conta pessoal, fase experimental).
+    Route::get('ensino-superior/ativar', [HigherEducationActivationController::class, 'show'])->name('higher-education.activation');
+    Route::post('ensino-superior/ativar', [HigherEducationActivationController::class, 'store'])
+        ->middleware('throttle:10,1,he-activate')->name('higher-education.activation.store');
 
     // Sala de Aula (Fase 1, experimental): o ecrã projetado da aula. Com a flag
     // `lapis.classroom.enabled` desligada todas respondem 404 (middleware `classroom`,
@@ -865,9 +883,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('anos/{year}/exportar', [HigherEducationExportController::class, 'year'])->name('exports.year');
         Route::post('unidades', [HigherEducationController::class, 'storeUnit'])->name('units.store');
         Route::get('unidades/{class}', [HigherEducationController::class, 'show'])->name('units.show');
+        Route::put('unidades/{class}', [HigherEducationController::class, 'update'])->name('units.update');
         Route::put('unidades/{class}/regime', [HigherEducationController::class, 'saveRegime'])->name('regimes.update');
         Route::post('unidades/{class}/regime/modelo', [HigherEducationController::class, 'applyTemplate'])->name('regimes.template');
         Route::post('unidades/{class}/estudantes', [HigherEducationController::class, 'storeStudent'])->name('students.store');
+        Route::put('unidades/{class}/estudantes/{enrollment}', [HigherEducationController::class, 'updateStudent'])->name('students.update');
+        Route::post('unidades/{class}/estudantes/{enrollment}/anular', [HigherEducationController::class, 'annulEnrollment'])->name('students.annul');
+        Route::post('unidades/{class}/estudantes/{enrollment}/repor', [HigherEducationController::class, 'restoreEnrollment'])->name('students.restore');
         // 120/min, não 30: cada decisão da docente numa linha («É a mesma pessoa…») pede de novo a
         // pré-visualização. Uma lista de 60 estudantes que já têm ficha noutra UC são 60 pedidos
         // seguidos, mais o colar e as colunas; com 30/min a 30.ª decisão dava 429. A pré-visualização
@@ -880,6 +902,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('unidades/{class}/classificacoes', [HigherEducationController::class, 'saveClassifications'])->name('classifications.update');
         Route::post('unidades/{class}/exames', [HigherEducationController::class, 'storeExam'])->name('exams.store');
         Route::put('exames/{attempt}', [HigherEducationController::class, 'updateExam'])->name('exams.update');
+        Route::post('exames/{attempt}/anular', [HigherEducationController::class, 'annulExam'])->name('exams.annul');
+        Route::post('exames/{attempt}/repor', [HigherEducationController::class, 'restoreExam'])->name('exams.restore');
         Route::post('unidades/{class}/exames/decisao', [HigherEducationController::class, 'considerExamAttempt'])->name('exams.consider');
         Route::post('unidades/{class}/melhorias/concluir', [HigherEducationController::class, 'concludeImprovements'])->name('improvements.conclude');
     });

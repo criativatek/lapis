@@ -27,6 +27,7 @@ import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import type { MeasureReference } from '@/lib/measureReferences';
 import { statusToneClasses } from '@/lib/statusTone';
 import type { ReadingAnchorKeys, ReadingAnchorView, ReadingSummary } from '@/lib/studentReading';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
@@ -940,6 +941,11 @@ function markFramingManual(): void {
 }
 
 function edit(intervention: Intervention): void {
+    // Enquanto uma medida grava, o formulário é dela: a resposta limpava o que se abrisse agora.
+    if (form.processing) {
+        return;
+    }
+
     editingUlid.value = intervention.ulid;
     editingFramingSource.value = intervention.legal_framing?.source ?? null;
     form.clearErrors();
@@ -995,6 +1001,10 @@ function edit(intervention: Intervention): void {
 }
 
 function cancelEdit(): void {
+    if (form.processing) {
+        return;
+    }
+
     editingUlid.value = null;
     editingParticipantIds.value = [];
     editingFramingSource.value = null;
@@ -1126,6 +1136,8 @@ useUnsavedForm(form, {
     isDirty: () => isAnchored.value && form.isDirty,
     discard: () => cancelEdit(),
 });
+
+useUnsavedCheck(() => hasUnsavedChanges());
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedChanges()) {
@@ -1322,7 +1334,7 @@ function removeSupportMeasure(index: number): void {
  * what earlier follow-ups said.
  */
 const openReview = ref<string | null>(null);
-const reviewForm = useForm<{
+const blankReview: {
     reviewed_on: string;
     effectiveness: string | null;
     implementation: string | null;
@@ -1330,7 +1342,7 @@ const reviewForm = useForm<{
     decision: string | null;
     notes: string;
     review_on: string;
-}>({
+} = {
     reviewed_on: today,
     effectiveness: null,
     implementation: null,
@@ -1338,7 +1350,8 @@ const reviewForm = useForm<{
     decision: null,
     notes: '',
     review_on: '',
-});
+};
+const reviewForm = useForm<typeof blankReview>({ ...blankReview });
 
 /**
  * Implementação, adequação e decisão: opcionais e recolhidas por omissão, para
@@ -1360,7 +1373,14 @@ const decisionNeedsGrounds = computed(
 );
 
 function openReviewFor(intervention: Intervention): void {
+    if (reviewForm.processing) {
+        return;
+    }
+
     openReview.value = intervention.ulid;
+    // Depois de uma gravação, o `useForm` passa a ter por omissão a revisão enviada: sem isto,
+    // a de um aluno reaparecia na de outro.
+    reviewForm.defaults?.({ ...blankReview });
     reviewForm.reset();
     reviewForm.clearErrors();
     reviewExtrasOpen.value = false;
@@ -2090,7 +2110,7 @@ function clearFilters(): void {
             </details>
 
             <div class="flex items-center justify-end gap-2">
-                <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" @click="cancelEdit">Cancelar</button>
+                <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="form.processing" @click="cancelEdit">Cancelar</button>
                 <button type="submit" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing || !canSubmit">
                     {{ editingUlid ? 'Guardar alterações' : 'Adicionar intervenção' }}
                 </button>
@@ -2314,7 +2334,7 @@ function clearFilters(): void {
                         </div>
                     </div>
                     <div v-if="mayWrite(intervention)" class="flex shrink-0 items-center gap-1">
-                        <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
+                        <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" :disabled="form.processing" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
                         <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
@@ -2337,7 +2357,7 @@ function clearFilters(): void {
                     <button v-else type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
-                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" :disabled="reviewForm.processing" @click="openReviewFor(intervention)">+ Acompanhamento</button>
                     <!-- Pedidos de colaboração (E14): uma medida pode originar uma necessidade de
                          articulação. Só no modo «acompanhamento», numa medida viva. -->
                     <Link

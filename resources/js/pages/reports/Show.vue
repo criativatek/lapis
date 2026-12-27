@@ -29,10 +29,14 @@ import type { OrderableSection } from '@/components/reports/SectionOrderList.vue
 import SectionOrderList from '@/components/reports/SectionOrderList.vue';
 import type { WritingModeOption } from '@/components/reports/SectionRewrite.vue';
 import SectionRewrite from '@/components/reports/SectionRewrite.vue';
+import SaveState from '@/components/SaveState.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
+import { useTeacherWork } from '@/composables/useTeacherWork';
+import { requestLeaving, useUnsavedForm } from '@/composables/useUnsavedForms';
 
 type Option = { value: string; label: string };
 
@@ -218,6 +222,10 @@ const titleForm = useForm({ title: props.report.title });
 // confirm it would be asking twice for the same decision.
 const logoForm = useForm({ show_logo: props.logo.shown });
 
+// Passa pela fila da página; a caixa marcada não é trabalho a perder.
+useUnsavedForm(logoForm, { label: 'Logótipo do relatório', isDirty: () => false, pageWritesPass: true });
+useUnsavedForm(titleForm, { label: 'Título do relatório', pageWritesPass: true });
+
 function saveLogoChoice() {
     logoForm.put(`/reports/${props.report.ulid}`, { preserveScroll: true, preserveState: true });
 }
@@ -270,6 +278,8 @@ const characterisationForm = useForm({
         final_note: input.final_note ?? '',
     },
 });
+
+useUnsavedForm(characterisationForm, { label: 'Caracterização do relatório', submit: () => saveCharacterisation(), pageWritesPass: true });
 
 function standingOf(indicator: string): string | null {
     return characterisationForm.teacher_input.indicators.find((row) => row.indicator === indicator)?.standing ?? null;
@@ -358,6 +368,8 @@ const handoverForm = useForm({
     },
 });
 
+useUnsavedForm(handoverForm, { label: 'Nota de quem passa a turma', submit: () => saveHandover(), pageWritesPass: true });
+
 function saveHandover() {
     handoverForm
         .transform((data) => ({
@@ -380,9 +392,28 @@ const planningNeedsDetail = computed(() =>
 
 // ------------------------------------------------------------------ sections
 
+// O texto de uma secção em edição é trabalho do professor: sair, ou abrir outra secção,
+// pergunta antes de o deitar fora.
+const sectionWork = useTeacherWork({
+    label: 'Texto de uma secção do relatório',
+    isDirty: () => {
+        const current = props.sections.find((section) => section.ulid === editing.value);
+
+        return current !== undefined && draftBody.value !== (current.body ?? '');
+    },
+    discard: () => cancelEditing(),
+    save: () => {
+        const current = props.sections.find((section) => section.ulid === editing.value);
+
+        return current === undefined ? Promise.resolve(true) : saveSection(current);
+    },
+});
+
 function startEditing(section: SectionPayload) {
-    editing.value = section.ulid;
-    draftBody.value = section.body ?? '';
+    sectionWork.request(() => {
+        editing.value = section.ulid;
+        draftBody.value = section.body ?? '';
+    });
 }
 
 function cancelEditing() {
@@ -390,32 +421,48 @@ function cancelEditing() {
     draftBody.value = '';
 }
 
-function saveSection(section: SectionPayload) {
-    router.put(
-        `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
-        { body: draftBody.value },
-        { preserveScroll: true, onSuccess: cancelEditing },
+function saveSection(section: SectionPayload): Promise<boolean> {
+    const sent = draftBody.value;
+
+    return sectionWork.write((track) =>
+        router.put(
+            `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
+            { body: sent },
+            track({
+                preserveScroll: true,
+                onSuccess: () => {
+                    // O que se escreveu depois de enviar fica no editor, por guardar.
+                    if (editing.value === section.ulid && draftBody.value === sent) {
+                        cancelEditing();
+                    }
+                },
+            }),
+        ),
+        `section:${section.ulid}`,
     );
 }
 
 function toggleIncluded(section: SectionPayload) {
-    router.put(
-        `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
-        { included: !section.included },
-        { preserveScroll: true },
+    void queueWrite((track) =>
+        router.put(
+            `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
+            { included: !section.included },
+            track({ preserveScroll: true }),
+        ),
+        { key: `section:${section.ulid}` },
     );
 }
 
 function regenerateSection(section: SectionPayload) {
-    router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/gerar`, {}, { preserveScroll: true });
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/gerar`, {}, track({ preserveScroll: true })), { key: `section:${section.ulid}` });
 }
 
 function restoreSection(section: SectionPayload) {
-    router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/restaurar`, {}, { preserveScroll: true });
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/seccoes/${section.ulid}/restaurar`, {}, track({ preserveScroll: true })), { key: `section:${section.ulid}` });
 }
 
 function regenerateAll() {
-    router.post(`/reports/${props.report.ulid}/gerar`, {}, { preserveScroll: true });
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/gerar`, {}, track({ preserveScroll: true })), { key: 'report' });
 }
 
 // ------------------------------------------------------- aperfeiçoar redação
@@ -511,18 +558,20 @@ function retryRewrite(section: SectionPayload) {
 function acceptSuggestion(section: SectionPayload, text: string) {
     rewritingSection.value = section.ulid;
 
-    router.put(
-        `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
-        { body: text, assisted: true },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                suggestion.value = null;
-            },
-            onFinish: () => {
-                rewritingSection.value = null;
-            },
-        },
+    void queueWrite((track) =>
+        router.put(
+            `/reports/${props.report.ulid}/seccoes/${section.ulid}`,
+            { body: text, assisted: true },
+            track({
+                preserveScroll: true,
+                onSuccess: () => {
+                    suggestion.value = null;
+                },
+                onFinish: () => {
+                    rewritingSection.value = null;
+                },
+            }),
+        ),
     );
 }
 
@@ -563,24 +612,26 @@ const orderIsDirty = computed(() => {
 function saveOrder() {
     savingOrder.value = true;
 
-    router.put(
-        `/reports/${props.report.ulid}/seccoes/ordem`,
-        // The server matches by ulid; the working copy carries keys, so they
-        // are mapped back here rather than shipped as indices (§8).
-        {
-            order: draftOrder.value
-                .map((section) => props.sections.find((row) => row.key === section.key)?.ulid)
-                .filter((ulid): ulid is string => typeof ulid === 'string'),
-        },
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                reordering.value = false;
+    void queueWrite((track) =>
+        router.put(
+            `/reports/${props.report.ulid}/seccoes/ordem`,
+            // The server matches by ulid; the working copy carries keys, so they
+            // are mapped back here rather than shipped as indices (§8).
+            {
+                order: draftOrder.value
+                    .map((section) => props.sections.find((row) => row.key === section.key)?.ulid)
+                    .filter((ulid): ulid is string => typeof ulid === 'string'),
             },
-            onFinish: () => {
-                savingOrder.value = false;
-            },
-        },
+            track({
+                preserveScroll: true,
+                onSuccess: () => {
+                    reordering.value = false;
+                },
+                onFinish: () => {
+                    savingOrder.value = false;
+                },
+            }),
+        ),
     );
 }
 
@@ -599,6 +650,8 @@ const templateForm = useForm({
     description: '',
     is_default: false,
 });
+
+useUnsavedForm(templateForm, { label: 'Novo modelo', isDirty: () => savingTemplate.value && templateForm.isDirty, pageWritesPass: true });
 
 function saveAsTemplate() {
     templateForm.post(`/reports/${props.report.ulid}/guardar-modelo`, {
@@ -624,27 +677,31 @@ function destroyReport() {
 
 const confirmingFinalize = ref(false);
 
+// Finalizar e derivar tiram os editores do ecrã: qualquer coisa por guardar (título, caracterização,
+// nota de passagem, texto de uma secção) pergunta antes.
 function finalize() {
-    router.post(`/reports/${props.report.ulid}/finalizar`, {}, {
-        preserveScroll: true,
-        onFinish: () => {
-            confirmingFinalize.value = false;
-        },
-    });
+    requestLeaving(() =>
+        router.post(`/reports/${props.report.ulid}/finalizar`, {}, {
+            preserveScroll: true,
+            onFinish: () => {
+                confirmingFinalize.value = false;
+            },
+        }),
+    );
 }
 
 function derive() {
-    router.post(`/reports/${props.report.ulid}/derivar`, {});
+    requestLeaving(() => router.post(`/reports/${props.report.ulid}/derivar`, {}));
 }
 
 // M5: «Atualizar para a versão em vigor» troca a versão do momento e mantém o texto escrito.
 function updateMoment() {
-    router.post(`/reports/${props.report.ulid}/momento`, {}, { preserveScroll: true });
+    void queueWrite((track) => router.post(`/reports/${props.report.ulid}/momento`, {}, track({ preserveScroll: true })), { key: 'moment' });
 }
 
 // M5: um relatório novo sobre a versão em vigor, pela derivação que já existe.
 function deriveOnCurrentMoment() {
-    router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null });
+    requestLeaving(() => router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null }));
 }
 
 /**
@@ -776,7 +833,7 @@ function print(): void {
         >
             <p>{{ momentState.message }}</p>
             <p v-if="momentState.reason" class="mt-1 text-muted-foreground">Motivo: {{ momentState.reason }}</p>
-            <Button v-if="momentState.can_update && can.update" size="sm" variant="outline" class="mt-3" data-testid="report-moment-update" @click="updateMoment">
+            <Button v-if="momentState.can_update && can.update" size="sm" variant="outline" class="mt-3" data-testid="report-moment-update" :disabled="isPending('moment')" @click="updateMoment">
                 Atualizar para a versão em vigor
             </Button>
             <Button v-if="momentState.can_derive && can.derive" size="sm" variant="outline" class="mt-3" data-testid="report-moment-derive" @click="deriveOnCurrentMoment">
@@ -1117,7 +1174,7 @@ function print(): void {
                             <ArrowUpDown class="size-3.5" />
                             Reordenar
                         </Button>
-                        <Button v-if="can.update" variant="outline" size="sm" @click="regenerateAll">
+                        <Button v-if="can.update" variant="outline" size="sm" :disabled="isPending('report')" @click="regenerateAll">
                             <RefreshCw class="size-3.5" />
                             Regenerar tudo
                         </Button>
@@ -1183,7 +1240,7 @@ function print(): void {
                                 :busy="rewritingSection === section.ulid"
                                 @request="(mode) => requestRewrite(section, mode)"
                             />
-                            <Button variant="ghost" size="sm" @click="toggleIncluded(section)">
+                            <Button variant="ghost" size="sm" :disabled="isPending(`section:${section.ulid}`)" @click="toggleIncluded(section)">
                                 {{ section.included ? 'Excluir' : 'Incluir' }}
                             </Button>
                             <Button
@@ -1191,11 +1248,11 @@ function print(): void {
                                 variant="ghost"
                                 size="sm"
                                 title="Restaurar o texto automático"
-                                @click="restoreSection(section)"
+                                :disabled="isPending(`section:${section.ulid}`)" @click="restoreSection(section)"
                             >
                                 <RotateCcw class="size-3.5" />
                             </Button>
-                            <Button variant="ghost" size="sm" title="Regenerar a partir dos dados atuais" @click="regenerateSection(section)">
+                            <Button variant="ghost" size="sm" title="Regenerar a partir dos dados atuais" :disabled="isPending(`section:${section.ulid}`)" @click="regenerateSection(section)">
                                 <RefreshCw class="size-3.5" />
                             </Button>
                             <Button v-if="editing !== section.ulid" variant="ghost" size="sm" @click="startEditing(section)">
@@ -1223,7 +1280,7 @@ function print(): void {
                             class="w-full rounded-md border border-border bg-background p-3 text-sm leading-relaxed"
                         ></textarea>
                         <div class="flex gap-2">
-                            <Button size="sm" @click="saveSection(section)">
+                            <Button size="sm" :disabled="isPending(`section:${section.ulid}`)" @click="saveSection(section)">
                                 <Check class="size-3.5" />
                                 Guardar
                             </Button>
@@ -1231,6 +1288,7 @@ function print(): void {
                                 <X class="size-3.5" />
                                 Cancelar
                             </Button>
+                            <SaveState :status="sectionWork.status.value" :saved-at="sectionWork.savedAt.value" />
                         </div>
                     </div>
 

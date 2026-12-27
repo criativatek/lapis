@@ -47,6 +47,7 @@ import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/re
 import type { ResultTone } from '@/lib/resultTone';
 import { formatScoreInput, parseScore } from '@/lib/scoreInput';
 import { statusToneClasses } from '@/lib/statusTone';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 import { show as itemNoteShow } from '@/routes/instruments/items/note';
 import type { Cell as OfficialCell } from '@/types/resultsAnalysis';
 import InstrumentTabs from './InstrumentTabs.vue';
@@ -253,6 +254,9 @@ const serverByKey = reactive(new Map<string, CellSnapshot>(props.scores.map((sco
 
 const serverValue = (key: string): CellSnapshot => serverByKey.get(key) ?? { state: 'pending', points: null, reason: null };
 
+/** Marcador escrito pelo servidor numa célula de bónus concluída sem bónus atribuído. */
+const BONUS_NOT_AWARDED = 'lapis:bonus_not_awarded';
+
 const sameValue = (first: CellSnapshot, second: CellSnapshot): boolean =>
     first.state === second.state && first.points === second.points && first.reason === second.reason;
 
@@ -381,6 +385,10 @@ const differingDraftCells = computed(() =>
                     return text;
                 }
 
+                if (value.reason === BONUS_NOT_AWARDED) {
+                    return `${text} (sem bónus atribuído)`;
+                }
+
                 return `${text} (${value.reason ? `motivo: ${value.reason}` : 'sem motivo'})`;
             };
 
@@ -404,6 +412,7 @@ function applyDraftCell(key: string, draftCell: DraftCell): void {
     cells[key] = { state: draftCell.state, points: draftCell.points, reason: draftCell.reason, lock_version: current.lock_version };
     delete invalidRaw[key];
     dirty.add(key);
+    gridDraft.renewCell(key);
 }
 
 /** Tira do rascunho por decidir as células resolvidas; sem nada por decidir, o aviso fecha. */
@@ -723,6 +732,7 @@ function markDirty(enrollmentId: number, itemId: number): void {
 
 function markKeyDirty(key: string): void {
     dirty.add(key);
+    gridDraft.renewCell(key);
     writeCurrentDraft();
     // Uma alteração nova é a deixa para a gravação automática — e levanta a
     // pausa de um erro anterior, porque a grelha já não é a mesma.
@@ -2691,6 +2701,8 @@ function runAfterHistoryRestore(): void {
     }
 }
 
+useUnsavedCheck(() => hasUnsavedWork());
+
 function flushBeforeUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedWork()) {
         return;
@@ -3454,8 +3466,6 @@ const completedAtLabel = computed(() => {
 /** Só faltam bónus: a conclusão pede a confirmação de que esses alunos não receberam bónus. */
 const bonusOnly = computed(() => props.instrument.completion?.state === 'bonus_only');
 
-/** Marcador escrito pelo servidor numa célula de bónus concluída sem bónus atribuído. */
-const BONUS_NOT_AWARDED = 'lapis:bonus_not_awarded';
 
 function isNoBonusCell(student: Student, item: Item): boolean {
     const current = cell(student.enrollment_id, item.id);

@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
 import InsertLessonDialog from '@/components/lessons/InsertLessonDialog.vue';
 import LessonOutcomeDialog from '@/components/lessons/LessonOutcomeDialog.vue';
+import { queueWrite, resetTeacherWritesForTests, STALLED_AFTER_MS } from '@/composables/teacherWrites';
 import type { ActivitySessionItem } from '@/lib/activitySessions';
 import { resetConfirmedSummaries } from '@/lib/confirmedSummaries';
 import type { WeekLesson } from '@/lib/lessons';
@@ -696,6 +697,94 @@ describe('editar o sumário no cartão — grava só o sumário', () => {
 
         expect(inertia.router.push).not.toHaveBeenCalled();
         expect(value(wrapper)).toBe('Por gravar.');
+    });
+
+    it('sair durante a gravação espera por ela e não cancela o pedido', async () => {
+        const listeners: Array<(event: CustomEvent) => void> = [];
+        inertia.router.on.mockImplementation(((event: string, handler: (event: CustomEvent) => void) => {
+            listeners.push(handler);
+
+            return () => listeners.splice(listeners.indexOf(handler), 1);
+        }) as never);
+        const fire = (path: string, method: string) => {
+            const event = new CustomEvent('before', {
+                cancelable: true,
+                detail: { visit: { url: new URL(path, window.location.origin), method, data: {}, only: [], except: [], headers: {} } },
+            });
+            [...listeners].forEach((listener) => listener(event));
+
+            return event;
+        };
+        inertia.router.patch.mockImplementationOnce(() => {
+            fire('/lessons/lesson-a/summary/content', 'patch');
+        });
+        const wrapper = await openEditor();
+        await textarea(wrapper).setValue('Novo sumário.');
+        await button(wrapper, 'Guardar')!.trigger('click');
+
+        const leaving = fire('/classes', 'get');
+
+        expect(leaving.defaultPrevented).toBe(true);
+        expect(wrapper.find('[data-testid="unsaved-save"]').exists()).toBe(false);
+
+        const options = inertia.router.patch.mock.calls[0][2] as VisitOptions;
+        options.onSuccess?.();
+        options.onFinish?.();
+        await flushPromises();
+
+        expect(inertia.router.visit).toHaveBeenCalledWith(expect.stringContaining('/classes'), expect.anything());
+        wrapper.unmount();
+        inertia.router.on.mockImplementation((() => vi.fn()) as never);
+    });
+
+    it('«Sair sem guardar» retira da fila o sumário que ainda não tinha partido', async () => {
+        const listeners: Array<(event: CustomEvent) => boolean | void> = [];
+        inertia.router.on.mockImplementation(((event: string, handler: (event: CustomEvent) => boolean | void) => {
+            listeners.push(handler);
+
+            return () => listeners.splice(listeners.indexOf(handler), 1);
+        }) as never);
+        const announce = () => {
+            const event = new CustomEvent('before', {
+                cancelable: true,
+                detail: { visit: { url: new URL('/x', window.location.origin), method: 'patch', data: {}, only: [], except: [], headers: {} } },
+            });
+            [...listeners].forEach((listener) => {
+                if (listener(event) === false) {
+                    event.preventDefault();
+                }
+            });
+
+            return !event.defaultPrevented;
+        };
+        const sent = vi.fn();
+        inertia.router.patch.mockImplementation(() => {
+            if (announce()) {
+                sent();
+            }
+        });
+        const wrapper = await openEditor();
+        await textarea(wrapper).setValue('A mandar descartar.');
+        vi.useFakeTimers();
+        let finishHung: (() => void) | undefined;
+        void queueWrite((track) => {
+            const options = track({} as { onFinish?: () => void });
+            announce();
+            finishHung = options.onFinish;
+        });
+        await button(wrapper, 'Guardar')!.trigger('click');
+        await vi.advanceTimersByTimeAsync(STALLED_AFTER_MS);
+
+        await button(wrapper, 'Horário')!.trigger('click');
+        await wrapper.get('[data-testid="unsaved-leave"]').trigger('click');
+        finishHung!();
+
+        expect(sent).not.toHaveBeenCalled();
+        vi.useRealTimers();
+        wrapper.unmount();
+        resetTeacherWritesForTests();
+        inertia.router.patch.mockReset();
+        inertia.router.on.mockImplementation((() => vi.fn()) as never);
     });
 
     it('recarregar ou fechar com alterações por guardar usa a proteção nativa do browser', async () => {

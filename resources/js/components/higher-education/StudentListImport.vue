@@ -39,6 +39,7 @@ type PreviewRow = {
         number: string | null;
     } | null;
     warnings: string[];
+    annulled_enrollment?: string | null;
     /** Ficha pendente com UMA só ficha do mesmo número e nome: entra na confirmação coletiva. */
     unambiguous_association: boolean;
     /** Outra linha aponta para a mesma ficha e é essa que a pode usar. */
@@ -64,6 +65,8 @@ type Preview = {
     to_enroll_count: number;
     pending_decision_count: number;
     can_confirm: boolean;
+    /** A lista não cabe no limite experimental: não se confirma. */
+    limit_message?: string;
     fingerprint: string;
 };
 
@@ -80,6 +83,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    /** A linha traz de volta uma inscrição anulada: a página repõe-a. */
+    (event: 'restore', enrollment: string): void;
     /** A inscrição foi confirmada (também quando é repetida e nada se duplica). */
     (event: 'imported', result: StudentListImportResult): void;
     /** O docente desistiu. */
@@ -605,6 +610,24 @@ async function changeAndPreview(
     return true;
 }
 
+/**
+ * A página repôs uma inscrição: volta a pré-visualizar o mesmo texto, com as mesmas colunas e
+ * decisões, para os restantes estudantes continuarem por inscrever.
+ */
+/** Devolve falso quando não há pré-visualização a refazer: o foco fica então a cargo da página. */
+async function refresh(): Promise<boolean> {
+    if (preview.value === null) {
+        return false;
+    }
+
+    await loadPreview();
+    statusRegion.value?.focus();
+
+    return true;
+}
+
+defineExpose({ refresh });
+
 function onTextChanged(): void {
     // Texto novo = lista nova: as colunas e as decisões antigas já não valem.
     confirmedRoles.value = null;
@@ -993,6 +1016,14 @@ function columnExample(index: number): string {
         </p>
 
         <template v-if="preview">
+            <p
+                v-if="preview.limit_message"
+                role="alert"
+                class="rounded-md border border-destructive/50 p-3 text-sm text-destructive"
+                data-test="student-list-limit"
+            >
+                {{ preview.limit_message }}
+            </p>
             <div
                 ref="statusRegion"
                 tabindex="-1"
@@ -1185,6 +1216,17 @@ function columnExample(index: number): string {
                                 >
                                     {{ row.reason }}
                                 </p>
+                                <Button
+                                    v-if="row.annulled_enrollment"
+                                    type="button"
+                                    variant="outline"
+                                    class="mt-1 min-h-11"
+                                    :data-test="`student-list-restore-${row.line_number}`"
+                                    @click="
+                                        emit('restore', row.annulled_enrollment)
+                                    "
+                                    >Repor essa inscrição</Button
+                                >
                                 <p
                                     v-for="warning in row.warnings"
                                     :key="warning"

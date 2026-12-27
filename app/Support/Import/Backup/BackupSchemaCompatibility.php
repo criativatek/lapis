@@ -7,7 +7,12 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (57) is what GenerateDataExport writes today. Version 57 (Fase 1 dos registos — quick phrases, the
+ * CURRENT (58) is what GenerateDataExport writes today. Version 58 (retificação no Ensino Superior) adds
+ * `status_reason` to each enrolment row (the value `annulled_by_mistake` keeps an annulled enrolment out of
+ * the sheets) and the collection `higher_education_corrections`; exam attempts may carry `status = annulled`
+ * and the history the actions `exam_annulled`/`exam_restored`. Earlier code refuses a v58 backup.
+ *
+ * Version 57 (Fase 1 dos registos — quick phrases, the
  * materials of a situation, the unavailable equipment, the lesson of origin) adds VALUES — the kinds
  * `behaviour_observation`, `engagement` and `equipment_unavailable` in `evidence_records[].kind` and
  * `not_applicable` in `homework_status` — and four FIELDS to each `evidence_records` row: `unavailability_reason`
@@ -454,7 +459,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 57;
+    public const int CURRENT = 58;
 
     public const int MINIMUM_SUPPORTED = 2;
 

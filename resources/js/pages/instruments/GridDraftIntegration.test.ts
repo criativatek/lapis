@@ -497,12 +497,57 @@ describe('Grid local protection integration', () => {
 
         it('does not bring back a mark that may have been deleted elsewhere', async () => {
             storeDraft({ base: null });
-            const wrapper = trackedMount();
+            const initial = props();
+            initial.scores = [];
+            const wrapper = mount(Grid, { props: initial });
+            wrappers.push(wrapper);
             await nextTick();
 
             expect(button(wrapper, 'Recuperar')).toBeUndefined();
             expect(typed(wrapper)).toBe('');
             expect(wrapper.text()).toContain('rascunho 14; gravado: «Por avaliar».');
+        });
+
+        it('keeps what was typed when the draft is ignored', async () => {
+            storeDraft({ base: value(10) });
+            const wrapper = mountWithServer(16);
+            await nextTick();
+            await editPoints(wrapper, '18');
+            vi.advanceTimersByTime(400);
+
+            await button(wrapper, 'Ignorar rascunho')!.trigger('click');
+            vi.advanceTimersByTime(400);
+
+            expect(typed(wrapper)).toBe('18');
+            expect(storedCell()).toMatchObject({ points: 18, base: value(16) });
+        });
+
+        it.each([
+            ['recovered', async (wrapper: VueWrapper) => button(wrapper, 'Recuperar 1 alteração')!.trigger('click')],
+            ['typed again', async (wrapper: VueWrapper) => editPoints(wrapper, '14')],
+        ])('dates a value %s by the teacher from now', async (_, act) => {
+            storeDraft({ base: value(10) });
+            vi.setSystemTime(new Date('2026-09-22T10:30:00.000Z'));
+            const wrapper = mountWithServer(10);
+            await nextTick();
+
+            await act(wrapper);
+            vi.advanceTimersByTime(400);
+
+            expect(storedCell().savedAt).toContain('2026-09-22');
+        });
+
+        it('says in words that a bonus was not awarded', async () => {
+            storeDraft({ cells: { '11:31': { state: 'assessed', points: 0, reason: null } } });
+            const initial = props();
+            initial.scores[0] = { ...initial.scores[0], result_state: 'assessed', points_earned: 0 as never, state_reason: 'lapis:bonus_not_awarded' as never };
+            const wrapper = mount(Grid, { props: initial });
+            wrappers.push(wrapper);
+            await nextTick();
+
+            const differences = wrapper.get('[data-testid="draft-differences"]').text();
+            expect(differences).toContain('(sem bónus atribuído)');
+            expect(differences).not.toContain('lapis:');
         });
 
         it('shows the reason when it is the only difference', async () => {

@@ -88,6 +88,20 @@ class Enrollment extends Model
         $query->whereIn('class_id', SchoolClass::query()->inSchool()->select('classes.id'));
     }
 
+    /** Anulada por engano (Ensino Superior): a linha e o que lhe está associado ficam guardados. */
+    public function isAnnulled(): bool
+    {
+        return $this->status_reason === EnrollmentStatusReason::AnnulledByMistake;
+    }
+
+    /** @param  Builder<Enrollment>  $query */
+    public function scopeNotAnnulled(Builder $query): void
+    {
+        $query->where(fn (Builder $inner) => $inner
+            ->whereNull('status_reason')
+            ->orWhere('status_reason', '!=', EnrollmentStatusReason::AnnulledByMistake));
+    }
+
     /**
      * The enrolments that are part of the class today.
      *

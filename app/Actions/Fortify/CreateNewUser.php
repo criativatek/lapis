@@ -6,6 +6,7 @@ use App\Actions\Organizations\CreatePersonalOrganization;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\User;
+use App\Support\HigherEducation\FirstAccess;
 use App\Support\Legal\LegalDocuments;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -61,6 +62,7 @@ class CreateNewUser implements CreatesNewUsers
             ])->save();
 
             $this->createPersonalOrganization->create($user);
+            FirstAccess::markNewAccount($user);
 
             return $user;
         });

@@ -431,3 +431,171 @@ describe('higher-education/Unit', () => {
         wrapper.unmount();
     });
 });
+
+describe('retificação', () => {
+    it('repõe uma inscrição e uma tentativa anuladas, cada uma no seu endereço', async () => {
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const attempt = {
+            ulid: 'a1',
+            season: 'normal' as const,
+            taken_on: null,
+            score: '15.00',
+            status: 'recorded' as const,
+        };
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e9',
+                        name: 'Estudante Teste B',
+                        number: 'F9',
+                    },
+                ],
+                annulledExams: { e1: [attempt] },
+                revisions: { ...base.revisions, exams: { a1: 7 } },
+            } as Props,
+        });
+        const posted = () =>
+            forms.flatMap((form) =>
+                form.post.mock.calls.map((call: unknown[]) => call[0]),
+            );
+
+        await wrapper.get('[data-test="restore-e9"]').trigger('click');
+        expect(posted()).toContain('/superior/unidades/u1/estudantes/e9/repor');
+
+        await wrapper.get('[data-test="tab-classificacoes"]').trigger('click');
+        // Sem mudar o filtro: a tentativa anulada está à vista por omissão.
+        await wrapper.get('[data-test="restore-exam-a1"]').trigger('click');
+        expect(posted()).toContain('/superior/exames/a1/repor');
+        window.history.replaceState({}, '', '/');
+    });
+});
+
+describe('repor com a lista colada aberta', () => {
+    it('não fecha o painel nem perde o texto', async () => {
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const wrapper = mount(Unit, {
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e9',
+                        name: 'Estudante Teste B',
+                        number: 'F9',
+                    },
+                ],
+            } as Props,
+        });
+
+        await wrapper.get('[data-test="open-import"]').trigger('click');
+        await wrapper
+            .get('[data-test="student-list-text"]')
+            .setValue('Nome\nOutro Estudante');
+        await wrapper.get('[data-test="restore-e9"]').trigger('click');
+        const call = forms
+            .flatMap((form) => form.post.mock.calls)
+            .find((args: unknown[]) => String(args[0]).endsWith('e9/repor'));
+        (call?.[1] as { onSuccess: () => void }).onSuccess();
+        await wrapper.vm.$nextTick();
+
+        expect(
+            (
+                wrapper.get('[data-test="student-list-text"]')
+                    .element as HTMLTextAreaElement
+            ).value,
+        ).toContain('Outro Estudante');
+        window.history.replaceState({}, '', '/');
+    });
+});
+
+describe('repor pela caixa das anuladas com o painel da lista ainda sem pré-visualização', () => {
+    it('põe o foco no estudante reposto', async () => {
+        vi.useFakeTimers();
+        window.history.replaceState({}, '', '/?separador=estudantes');
+        const wrapper = mount(Unit, {
+            attachTo: document.body,
+            props: {
+                ...base,
+                annulled: [
+                    {
+                        enrollment: 'e1',
+                        name: 'Estudante Teste A',
+                        number: null,
+                    },
+                ],
+            } as Props,
+        });
+
+        await wrapper.get('[data-test="open-import"]').trigger('click');
+        await wrapper.get('[data-test="restore-e1"]').trigger('click');
+        const call = forms
+            .flatMap((form) => form.post.mock.calls)
+            .reverse()
+            .find((args: unknown[]) => String(args[0]).endsWith('e1/repor'));
+        (call?.[1] as { onSuccess: () => void }).onSuccess();
+        await vi.advanceTimersByTimeAsync(2000);
+
+        expect(document.activeElement?.getAttribute('data-test')).toBe(
+            'edit-student-e1',
+        );
+        wrapper.unmount();
+        vi.useRealTimers();
+        window.history.replaceState({}, '', '/');
+    });
+});
+
+describe('anular uma tentativa que mudou noutra janela', () => {
+    it('fecha o diálogo na recusa e abre o seguinte sem o erro antigo', async () => {
+        window.history.replaceState({}, '', '/?separador=classificacoes');
+        const attempt = {
+            ulid: 'a1',
+            season: 'normal' as const,
+            taken_on: null,
+            score: '15.00',
+            status: 'recorded' as const,
+        };
+        const passthrough = defineComponent({
+            setup:
+                (_, { slots }) =>
+                () =>
+                    h('div', slots.default?.()),
+        });
+        const wrapper = mount(Unit, {
+            props: { ...base, exams: { e1: [attempt] } } as Props,
+            global: {
+                stubs: {
+                    Dialog: passthrough,
+                    DialogContent: passthrough,
+                    DialogDescription: passthrough,
+                    DialogFooter: passthrough,
+                    DialogHeader: passthrough,
+                    DialogTitle: passthrough,
+                },
+            },
+        });
+
+        await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
+        await wrapper.get('[data-test="confirm-annul-exam"]').trigger('click');
+        const form = [...forms]
+            .reverse()
+            .find((candidate) =>
+                candidate.post.mock.calls.some((args: unknown[]) =>
+                    String(args[0]).endsWith('a1/anular'),
+                ),
+            )!;
+        const options = form.post.mock.calls.at(-1)![1] as {
+            onError: () => void;
+        };
+        options.onError();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-test="confirm-annul-exam"]').exists()).toBe(
+            false,
+        );
+        form.clearErrors.mockClear();
+        await wrapper.get('[data-test="annul-exam-a1"]').trigger('click');
+        expect(form.clearErrors).toHaveBeenCalled();
+        window.history.replaceState({}, '', '/');
+    });
+});

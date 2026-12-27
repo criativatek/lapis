@@ -47,7 +47,7 @@ class HigherEducationYearsOverview
             'name' => $class->subject->name,
             'code' => $class->subject->code,
             'label' => $class->label,
-            'students_count' => $class->enrollments()->count(),
+            'students_count' => $class->enrollments()->notAnnulled()->count(),
             'has_regime' => HigherEducationRegime::query()->where('class_id', $class->id)->exists(),
         ];
     }

@@ -9,6 +9,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\PlanVersion;
 use App\Models\SubscriptionStatus;
+use App\Support\HigherEducation\Activation;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -379,6 +380,15 @@ class Entitlements
                     $states[$module->key] = AccessState::Allowed;
                 }
             }
+        }
+
+        // Ativação autónoma do ensino superior já expirada: não se fecha a área a quem lá tem
+        // trabalho (só consulta), e a data oficial avançada devolve a escrita. Um bloqueio
+        // explícito da administração continua a valer.
+        if (($states['higher_education'] ?? null) !== AccessState::Allowed
+            && ! $overrides->contains(fn (OrganizationModuleOverride $override): bool => ! $override->enabled && $override->module->key === 'higher_education')
+            && ($afterExpiry = Activation::accessAfterExpiry($organization)) !== null) {
+            $states['higher_education'] = $afterExpiry;
         }
 
         return $states;

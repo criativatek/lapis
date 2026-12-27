@@ -79,7 +79,9 @@ useUnsavedForm(form, { label: 'Observação do objetivo', submit });
 </script>
 
 <template>
-    <form class="space-y-3 rounded-lg border border-dashed border-border p-3" data-testid="goal-quick-add" @submit.prevent="submit">
+    <form class="rounded-lg border border-dashed border-border p-3" data-testid="goal-quick-add" @submit.prevent="submit">
+        <!-- Enquanto grava, nada se mexe: o que se escrevesse agora perdia-se ao repor o formulário. -->
+        <fieldset :disabled="form.processing" class="min-w-0 space-y-3">
         <p class="text-xs font-medium text-muted-foreground">Registar uma observação</p>
 
         <div v-if="indicator.type === 'qualitative_scale'" class="space-y-1">
@@ -177,5 +179,6 @@ useUnsavedForm(form, { label: 'Observação do objetivo', submit });
             <Button type="submit" class="min-h-11" :disabled="!ready || form.processing" data-testid="quick-add-submit">Registar</Button>
             <Button v-if="!more" type="button" variant="ghost" class="min-h-11" @click="more = true">Mais (nota, outro dia)</Button>
         </div>
+        </fieldset>
     </form>
 </template>
