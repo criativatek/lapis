@@ -8,6 +8,11 @@
 // resources/js/pages/records/Index.vue, components/records/FollowupCaseDialog.vue e
 // AbsenceCaseDialog.vue — routes 'records.index', 'records.show'.
 
+// Os tipos novos, as frases rápidas, os materiais, o TPC «Não aplicável» e a
+// advertência ligada aos factos só se descrevem com a chave ligada
+// (`lapis.records_phase_one_enabled`); desligada, o artigo fica como sempre foi.
+$phaseOne = (bool) config('lapis.records_phase_one_enabled', false);
+
 return [
     'title' => 'Registar TPC, ver o panorama e consultar registos',
     'summary' => 'Registar o TPC da turma numa grelha, ver por aluno os TPC não realizados, faltas de material, atrasos e faltas de presença, pesquisar os registos e preparar a mensagem para o Inovar.',
@@ -15,6 +20,13 @@ return [
     'order' => 20,
     'content' => [
         '«Registos» tem três separadores: «Registar TPC», «Panorama da turma» e «Pesquisar registos». Os outros tipos de registo (observações, ocorrências, contactos…) criam-se em «Novo registo». A turma é a que escolheu por último nesta sessão, ou a da página de onde veio; se não houver nenhuma, a página pede-a.',
+        ...($phaseOne ? [
+            'Além dos tipos habituais, em «Novo registo» pode escolher «Empenho», «Observação comportamental» e «Equipamento indisponível». Estes três não geram alertas e nenhum registo altera classificações.',
+            'Para registar sem escrever, use as «Frases rápidas» que aparecem em alguns tipos (por exemplo, na observação comportamental ou no empenho): toque numa ou em várias. Pode ainda completar a descrição com as suas palavras.',
+            'Na «Falta de material» pode indicar, se quiser, que materiais faltaram. No «Equipamento indisponível» tem de indicar pelo menos um equipamento e o motivo (por exemplo, avariado ou não atribuído): serve para quando o aluno não tem o equipamento por uma razão que não lhe é imputável, e não conta como incumprimento.',
+            'No TPC há também a situação «Não aplicável», para o aluno a quem o trabalho não se aplicava: não conta como incumprimento nem entra nas contas do TPC.',
+            'A advertência é sempre uma decisão sua. Ao registar um atraso, uma falta de material ou uma observação comportamental para alunos escolhidos, pode assinalar «Aplicar advertência (G2)»; nunca é aplicada sozinha. Numa advertência já registada pode «Associar a registos anteriores» (incluindo TPC não ou parcialmente realizados) e «Retirar» uma ligação: os registos mantêm-se. A lista mostra o que motivou cada advertência.',
+        ] : []),
         'Em «Registar TPC» aparece logo a grelha com todos os alunos que estavam na turma na data escolhida (por omissão, hoje), por número. Em cada aluno escolha «Realizou», «Realizou parcialmente» ou «Não realizou»; quem não marcar fica «Não verificado». «Marcar todos como realizou» marca só quem ainda está por verificar — depois ajuste as exceções e carregue em «Guardar trabalho de casa». As linhas por guardar ficam assinaladas; se sair, mudar de turma ou de data antes de guardar, a aplicação pergunta. No teclado: Tab muda de aluno, as setas ou 1, 2 e 3 escolhem, 0 repõe e as setas para cima e para baixo mudam de linha.',
         'Repor um aluno em «Não verificado» apaga a marcação desse dia; se tinha uma observação, a aplicação pergunta antes. Um aluno com dois registos de TPC no mesmo dia aparece só de leitura, com uma ligação para os corrigir na pesquisa — os dois nunca são juntados.',
         'A grelha mostra quem pertencia à turma na data escolhida: um aluno que já saiu aparece nos dias em que lá esteve e pode ser marcado nesses dias. Se a inscrição de um aluno não está ativa e não tem data de saída, não se sabe se estava na turma nesse dia: a linha fica só de leitura até registar a data de saída na turma.',
@@ -32,7 +44,7 @@ return [
         'Depois de registar no Inovar, use «Marcar como registado no Inovar» e confirme. Fica guardado quem marcou, quando e que ocorrências abrangia; pode desfazer. A aplicação não verifica o Inovar. Se um registo for corrigido ou eliminado depois, a contagem muda e o detalhe diz o que mudou desde a marcação.',
         'Os alertas e as marcações vão na exportação de dados e no backup. Ao restaurar um backup não se criam alertas novos nem se enviam avisos. Uma marcação reposta diz «reposta a partir de um backup»; se algum dos registos que abrangia já não existir, o detalhe diz quantas ocorrências não foram recuperadas.',
     ],
-    'keywords' => ['registos', 'consulta', 'pesquisar', 'tpc', 'trabalho de casa', 'atraso', 'atrasos', 'falta de material', 'faltas de material', 'alerta', 'acumulação', 'inovar', 'ocorrência', 'nível 2', 'grau 2', 'mensagem', 'copiar', 'faltas de presença', 'falta', 'faltas', 'assiduidade', 'backup', 'restaurar', 'grelha', 'registar tpc', 'panorama'],
+    'keywords' => ['registos', 'consulta', 'pesquisar', 'tpc', 'trabalho de casa', 'atraso', 'atrasos', 'falta de material', 'faltas de material', 'alerta', 'acumulação', 'inovar', 'ocorrência', 'nível 2', 'grau 2', 'mensagem', 'copiar', 'faltas de presença', 'falta', 'faltas', 'assiduidade', 'backup', 'restaurar', 'grelha', 'registar tpc', 'panorama', ...($phaseOne ? ['empenho', 'observação comportamental', 'equipamento indisponível', 'frases rápidas', 'material', 'não aplicável', 'advertência'] : [])],
     'related' => ['lessons.attendance'],
     'contexts' => ['records.index', 'records.show'],
 ];

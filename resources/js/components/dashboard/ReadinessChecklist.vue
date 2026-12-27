@@ -41,6 +41,8 @@ const props = defineProps<{
     prepareYear?: { label: string; href: string } | null;
     /** O «A seguir» já mostra o próximo passo como ação principal: aqui o botão fica secundário. */
     quietNext?: boolean;
+    /** O cartão «Como quer começar?» já leva ao próximo passo: a lista mostra os passos, sem um segundo botão. */
+    hideNextAction?: boolean;
 }>();
 
 const mainItems = computed(() => {
@@ -114,7 +116,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                         <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
 
                         <Link
-                            v-if="item.cta"
+                            v-if="item.cta && !hideNextAction"
                             :href="item.cta.href"
                             class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
                             :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"
@@ -149,7 +151,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                             <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
 
                             <Link
-                                v-if="item.cta"
+                                v-if="item.cta && !hideNextAction"
                                 :href="item.cta.href"
                                 class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium sm:min-h-0"
                             :class="quietNext ? 'border border-border text-primary hover:bg-muted/60' : 'bg-primary text-primary-foreground hover:opacity-90'"

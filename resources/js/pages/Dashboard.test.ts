@@ -1085,3 +1085,47 @@ describe('Dashboard — percursos de entrada e turma de demonstração', () => {
         wrapper.unmount();
     });
 });
+
+describe('Dashboard — uma só chamada no primeiro contacto', () => {
+    const cta = { label: 'Criar ano letivo', href: '/academic-years/create' };
+    const items = [{ id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo', description: 'd', completed: false, can_act: true, is_next: true, cta }];
+    const newAccount = () =>
+        mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: false, has_class: false, items },
+                firstSteps: { dismissed: false, all_done: false, items: [] },
+                dashboard: data({ classes: [] }),
+            },
+        });
+    const calls = (wrapper: ReturnType<typeof newAccount>) => wrapper.findAll(`a[href="${cta.href}"]`);
+
+    beforeEach(() => {
+        window.localStorage.clear();
+        resetDemoEntryForTests();
+        pageProps.modules = ['classes'];
+        pageProps.readOnlyModules = [];
+        Object.assign(pageProps, { demoClassEnabled: true });
+    });
+    afterEach(() => {
+        Object.assign(pageProps, { demoClassEnabled: undefined });
+    });
+
+    it('deixa só a do cartão «Como quer começar?», com os passos ainda listados', () => {
+        const wrapper = newAccount();
+
+        expect(calls(wrapper)).toHaveLength(1);
+        expect(wrapper.get('[data-testid="entry-path-start"]').attributes('href')).toBe(cta.href);
+        expect(wrapper.find('[data-testid="next-up"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="readiness-checklist"]').text()).toContain('Ano letivo');
+    });
+
+    it('«Explorar livremente» tira o cartão e devolve as ligações de sempre', async () => {
+        const wrapper = newAccount();
+        await wrapper.get('[data-testid="entry-path-explore"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="entry-paths"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="next-up-action"]').attributes('href')).toBe(cta.href);
+        expect(wrapper.get('[data-testid="readiness-checklist"]').findAll(`a[href="${cta.href}"]`)).toHaveLength(1);
+    });
+});

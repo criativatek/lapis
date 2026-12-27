@@ -163,6 +163,9 @@ final class HelpCenter
      * worth guarding against, and a stateless reader is the same trade-off
      * `RetentionPolicy`'s own docblock already makes.
      *
+     * `enabled => false` (um artigo de uma funcionalidade com a chave desligada)
+     * faz o artigo não existir: nem na lista, nem na pesquisa, nem por URL (404).
+     *
      * @return Collection<string, HelpArticle>
      */
     private function articles(): Collection
@@ -171,12 +174,13 @@ final class HelpCenter
 
         return collect($paths)
             ->mapWithKeys(function (string $path): array {
-                $id = basename($path, '.php');
                 /** @var array<string, mixed> $data */
                 $data = require $path;
 
-                return [$id => HelpArticle::fromArray($id, $data)];
+                return [basename($path, '.php') => $data];
             })
+            ->filter(fn (array $data): bool => ($data['enabled'] ?? true) === true)
+            ->map(fn (array $data, string $id): HelpArticle => HelpArticle::fromArray($id, $data))
             ->sortBy([
                 fn (HelpArticle $a, HelpArticle $b): int => $a->category <=> $b->category,
                 fn (HelpArticle $a, HelpArticle $b): int => $a->order <=> $b->order,
