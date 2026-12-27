@@ -49,7 +49,7 @@ function hint(item: SharedNavItem): string {
  * Alturas: 32px; 28/26px em portáteis baixos, para o dia a dia caber; 44px no toque.
  */
 const itemClasses =
-    'relative border border-transparent md:h-8 short:h-7 shorter:h-[1.625rem] max-md:h-11 pointer-coarse:h-11! ' +
+    'relative border border-transparent md:h-8 short:h-7 shorter:h-[1.5625rem] max-md:h-11 pointer-coarse:h-11! ' +
     'data-[active=true]:bg-sidebar-active data-[active=true]:hover:bg-sidebar-active data-[active=true]:font-semibold ' +
     'data-[active=true]:text-sidebar-active-foreground data-[active=true]:hover:text-sidebar-active-foreground ' +
     'data-[active=true]:[&>svg]:text-sidebar-active-icon data-[active=true]:pl-2.5 ' +
@@ -72,15 +72,15 @@ const priorityClasses =
     <!-- O espaço fica ANTES de cada grupo (o título pertence ao que vem a seguir), não por
          fios: numa barra clara o espaço agrupa melhor. Recolhida em ícones, quase nada. -->
     <SidebarGroup
-        class="mt-3 px-2 py-0 group-data-[collapsible=icon]:mt-1 first:mt-0 short:mt-2 shorter:mt-1"
+        class="mt-3.5 px-2 py-0 group-data-[collapsible=icon]:mt-1 first:mt-0 short:mt-2.5 shorter:mt-1.5"
     >
         <SidebarGroupLabel
             v-if="section.label"
-            class="h-5 text-xs font-semibold text-sidebar-label group-data-[collapsible=icon]:h-8"
+            class="h-5 text-xs font-semibold text-sidebar-label group-data-[collapsible=icon]:h-8 shorter:h-4"
         >
             {{ section.label }}
         </SidebarGroupLabel>
-        <SidebarMenu class="gap-0.5 short:gap-px">
+        <SidebarMenu class="gap-0.5 short:gap-px shorter:gap-0">
             <SidebarMenuItem v-for="item in section.items" :key="item.key">
                 <!-- Built pages link. Pages a later phase will deliver render as
                      an inert button labelled "em breve" — visible so the teacher

@@ -246,13 +246,23 @@
     :root[data-app] main table :is(th, td).px-4 {
         padding-inline: 0.5rem;
     }
+    /* Só colunas de AÇÕES (com botões ou ligações no corpo), nunca as numéricas. */
+    :root[data-app] main table td.text-right:last-child:has(a, button),
     :root[data-app]
         main
-        table
-        :is(th, td).text-right:last-child:not(.tabular-nums) {
+        table:has(tbody td.text-right:last-child :is(a, button))
+        thead
+        th.text-right:last-child {
         position: sticky;
         right: 0;
         background-color: var(--card);
+    }
+    :root[data-app]
+        main
+        table:has(tbody td.text-right:last-child :is(a, button))
+        thead
+        th.text-right:last-child {
+        background-color: var(--muted);
     }
     :root[data-app] main table td.text-right:last-child [data-slot='button'] {
         min-width: 2rem;

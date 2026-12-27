@@ -87,21 +87,24 @@ describe('NavProfessor — prioridade de «Aulas e Sumários»', () => {
 
         expect(lessons.attributes('data-priority')).toBe('true');
         expect(lessons.attributes('data-active')).not.toBe('true');
-        expect(lessons.classes()).toContain('before:bg-blue-400');
+        // Marcador âmbar no ícone, sem fundo nem filete na linha.
+        expect(lessons.classes()).toContain(
+            'data-[active=false]:[&>svg]:bg-sidebar-priority-tile',
+        );
         expect(
             wrapper.find('a[href="/timetable"]').attributes('data-priority'),
         ).toBeUndefined();
     });
 
-    it('dentro de Aulas: o ativo sobrepõe-se com outra estrutura (barra âmbar, preenchimento)', () => {
+    it('dentro de Aulas: o ativo tem a estrutura própria (filete âmbar, fundo azul, 600)', () => {
         const lessons = menu('/lessons').find('a[href="/lessons"]');
 
         expect(lessons.attributes('data-active')).toBe('true');
         expect(lessons.classes()).toContain(
-            'data-[active=true]:before:bg-sidebar-primary',
+            'data-[active=true]:before:bg-sidebar-mark',
         );
         expect(lessons.classes()).toContain(
-            'data-[active=true]:bg-sidebar-accent',
+            'data-[active=true]:bg-sidebar-active',
         );
     });
 
@@ -109,7 +112,9 @@ describe('NavProfessor — prioridade de «Aulas e Sumários»', () => {
         const timetable = menu('/timetable').find('a[href="/timetable"]');
 
         expect(timetable.attributes('data-active')).toBe('true');
-        expect(timetable.classes()).not.toContain('before:bg-blue-400');
+        expect(timetable.classes()).not.toContain(
+            'data-[active=false]:[&>svg]:bg-sidebar-priority-tile',
+        );
     });
 
     it('colapsado: continua um link com ícone, marca e nome acessível', () => {
@@ -332,29 +337,15 @@ describe('NavProfessor — vistas do mesmo painel do ensino superior', () => {
 });
 
 describe('agrupamento visual (D3)', () => {
-    function render(props: { setup?: boolean; divider?: 'soft' | 'strong' }) {
-        return mount({
+    it('o cabeçalho do grupo usa o tom de rótulo da barra, em letra normal', () => {
+        const group = mount({
             render: () =>
-                h(SidebarProvider, () =>
-                    h(NavProfessor, { section, ...props }),
-                ),
-        });
-    }
+                h(SidebarProvider, () => h(NavProfessor, { section })),
+        }).get('[data-slot="sidebar-group"]');
 
-    it('o grupo de configuração usa um cabeçalho discreto e o fio forte', () => {
-        const group = render({ setup: true, divider: 'strong' }).get(
-            '[data-zone="setup"]',
-        );
-
-        expect(group.classes()).toContain('border-t-2');
-        expect(group.html()).toContain('text-sidebar-foreground/70');
-    });
-
-    it('o trabalho diário mantém o cabeçalho da marca, em letra normal', () => {
-        const group = render({}).get('[data-zone="daily"]');
-
-        expect(group.html()).toContain('text-(--brand-amber)/80');
+        expect(group.html()).toContain('text-sidebar-label');
         expect(group.html()).not.toContain('uppercase');
+        expect(group.classes()).toContain('mt-3.5');
     });
 });
 

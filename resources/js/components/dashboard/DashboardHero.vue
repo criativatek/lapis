@@ -119,7 +119,7 @@ defineExpose({ showPending });
                 <div class="min-w-0">
                     <p class="text-sm font-medium text-muted-foreground" data-testid="hero-date">{{ todayText }}</p>
                     <h1 id="dash-greeting" class="font-greeting mt-1 text-2xl leading-8 font-semibold tracking-tight sm:text-[1.75rem] sm:leading-9">{{ greeting }}, {{ firstName }}.</h1>
-                    <p v-if="data.context.academic_year || periodText" class="mt-1 flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+                    <p v-if="data.context.academic_year || periodText" class="mt-1 flex flex-wrap gap-x-1 text-sm text-muted-foreground">
                         <span v-if="data.context.academic_year" data-testid="hero-year">Ano letivo {{ data.context.academic_year.label }}</span>
                         <span v-if="periodText" data-testid="hero-period"><span v-if="data.context.academic_year" aria-hidden="true">· </span>{{ periodText }}</span>
                     </p>

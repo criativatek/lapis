@@ -60,11 +60,16 @@ const isActive = useNavActive();
 const setupHasCurrent = computed(() =>
     setupSections.value.some((section) => section.items.some(isActive)),
 );
-// Abre sozinho quando a página atual está lá dentro («onde estou» nunca fica escondido).
-const setupOpen = ref(setupHasCurrent.value);
+// Abre sozinho quando a página atual está lá dentro («onde estou» nunca fica escondido);
+// o toque do professor manda até à página seguinte.
+const setupChoice = ref<boolean | null>(null);
+const setupOpen = computed({
+    get: () => setupChoice.value ?? setupHasCurrent.value,
+    set: (open: boolean) => (setupChoice.value = open),
+});
 watch(
     () => page.url,
-    () => (setupOpen.value = setupHasCurrent.value),
+    () => (setupChoice.value = null),
 );
 
 const { state, isMobile } = useSidebar();
@@ -75,7 +80,7 @@ const shortViewport = useMediaQuery('(max-height: 599px)');
 const setupInFooter = computed(() => !iconRail.value && !shortViewport.value);
 
 const inlineSetup = ref<HTMLElement | null>(null);
-watch(setupOpen, async (open) => {
+watch(setupChoice, async (open) => {
     if (open && !setupInFooter.value) {
         await nextTick();
         inlineSetup.value?.scrollIntoView?.({ block: 'start' });
@@ -100,7 +105,7 @@ const badges = computed<Record<string, number>>(() => ({
 <template>
     <!-- Barra clara integrada: sem moldura à volta do conteúdo, só o fio à direita. -->
     <Sidebar collapsible="icon" class="border-sidebar-border">
-        <SidebarHeader>
+        <SidebarHeader class="shorter:py-1">
             <SidebarMenu>
                 <SidebarMenuItem>
                     <!-- h-auto: the slogan wraps onto two lines, so the
@@ -171,17 +176,19 @@ const badges = computed<Record<string, number>>(() => ({
             </div>
         </SidebarContent>
 
-        <SidebarFooter class="border-t border-sidebar-border">
+        <SidebarFooter
+            class="border-t border-sidebar-border shorter:gap-0 shorter:p-1"
+        >
+            <NavProfessor
+                v-if="footerSection.items.length"
+                :section="footerSection"
+            />
             <SidebarSetup
                 v-if="setupInFooter && setupSections.length"
                 v-model:open="setupOpen"
                 :sections="setupSections"
                 :badges="badges"
                 scrolls
-            />
-            <NavProfessor
-                v-if="footerSection.items.length"
-                :section="footerSection"
             />
             <NavUser />
         </SidebarFooter>

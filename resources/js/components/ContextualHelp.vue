@@ -52,6 +52,7 @@ withDefaults(defineProps<{ articles?: Article[] }>(), { articles: () => [] });
                 >
                     {{ article.title }}
                 </Link>
+                <p class="sr-only">{{ article.summary }}</p>
             </li>
         </ul>
     </div>

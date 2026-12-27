@@ -20,7 +20,7 @@ const panel = useId();
     <div class="flex min-h-0 flex-col">
         <button
             type="button"
-            class="flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-md:min-h-11 pointer-coarse:min-h-11"
+            class="flex min-h-8 w-full shrink-0 items-center gap-2 rounded-md px-2 text-left text-sm text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground max-md:min-h-11 pointer-coarse:min-h-11! shorter:min-h-7"
             :aria-expanded="open"
             :aria-controls="panel"
             data-testid="nav-setup-toggle"

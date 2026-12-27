@@ -14,6 +14,9 @@ describe('sectionKeyFor', () => {
         ['/instruments/01abc/edit', 'instruments'],
         ['/reports/01abc', 'reports'],
         ['/records', 'records'],
+        ['/classes/01abc/evolucao/01e', 'student-progress'],
+        ['/classes/01abc/self-assessments', 'self-assessments'],
+        ['/classes/01abc/interventions', 'interventions'],
     ])('%s → %s', (path, key) => {
         expect(sectionKeyFor(path)).toBe(key);
     });
