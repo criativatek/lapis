@@ -96,7 +96,7 @@ trait SetsUpTwoUnitClassWithDomains
      *
      * @param  array<int, array{float, float, float}>  $performance  número => [Alfa, Beta, Gama]
      */
-    private function element(string $title, AcademicPeriod $unit, array $performance): Instrument
+    protected function element(string $title, AcademicPeriod $unit, array $performance): Instrument
     {
         $d = $this->domainIds();
         $class = SchoolClass::query()->whereKey($this->class->id)->firstOrFail();

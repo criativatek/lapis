@@ -5,6 +5,10 @@ namespace Tests\Feature\Assessment;
 use App\Models\Domain;
 use App\Models\Instrument;
 use App\Models\User;
+use App\Services\Assessment\CompleteCorrection;
+use App\Services\Assessment\InstrumentBuilder;
+use App\Services\Assessment\ReassociateClassDomains;
+use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -161,5 +165,68 @@ class RemovedDomainElementEditTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->where('domains', fn ($domains): bool => collect($domains)
                     ->where('removed', true)->pluck('id')->all() === [$this->domainIds()['Beta']]));
+    }
+
+    #[Test]
+    public function changing_the_removed_share_is_explained_by_name(): void
+    {
+        $domains = $this->domainIds();
+        $payload = $this->payload();
+        $payload['items'][3]['domains'] = [
+            ['domain_id' => $domains['Alfa'], 'allocation_percent' => 50],
+            ['domain_id' => $domains['Beta'], 'allocation_percent' => 50],
+        ];
+
+        $this->actingAs($this->teacher)
+            ->put("/instruments/{$this->element->ulid}", $payload)
+            ->assertSessionHasErrors(['items.3.domains.1.domain_id' => '«Beta» saiu do perfil: a parte desta questão nesse domínio não pode mudar. Reponha-a ou passe-a para outro domínio.']);
+    }
+
+    #[Test]
+    public function a_completed_element_accepts_a_new_title_and_refuses_a_new_cotation(): void
+    {
+        $this->inTenant(fn () => app(CompleteCorrection::class)->complete(Instrument::whereKey($this->element->id)->firstOrFail(), $this->teacher));
+
+        $this->actingAs($this->teacher)
+            ->put("/instruments/{$this->element->ulid}", $this->payload())
+            ->assertSessionHasNoErrors();
+        $this->assertSame('Título novo', $this->title());
+
+        $payload = $this->payload();
+        $payload['title'] = 'Outro';
+        $payload['items'][1]['points_possible'] = 40;
+        $payload['total_points'] = 120;
+
+        $this->actingAs($this->teacher)
+            ->put("/instruments/{$this->element->ulid}", $payload)
+            ->assertSessionHasErrors('items');
+
+        $this->assertSame('Título novo', $this->title());
+        $this->assertSame(20.0, (float) DB::table('instrument_items')->where('id', $this->element->items->sortBy('sequence')->values()[1]->id)->value('points_possible'));
+    }
+
+    /** O pedido foi validado antes; a reassociação entrou antes da escrita. */
+    #[Test]
+    public function the_builder_refuses_a_payload_made_stale_by_a_reassociation(): void
+    {
+        $items = $this->payload()['items'];
+        $domains = $this->domainIds();
+        $this->inTenant(fn () => app(ReassociateClassDomains::class)->apply($this->freshClass(), [$domains['Beta'] => $domains['Gama']], 'Teste.', $this->teacher));
+
+        try {
+            $this->inTenant(fn () => app(InstrumentBuilder::class)->update(
+                Instrument::whereKey($this->element->id)->firstOrFail(),
+                ['title' => 'Título novo'],
+                $items,
+            ));
+            $this->fail('A associação ao domínio retirado devia ter sido recusada.');
+        } catch (InstrumentValidationException $exception) {
+            $this->assertStringContainsString('perfil', $exception->getMessage());
+        }
+
+        $this->assertSame('P1', $this->title());
+        $this->assertSame(0, DB::table('item_domain_allocations')
+            ->whereIn('instrument_item_id', $this->element->items->pluck('id'))
+            ->where('domain_id', $domains['Beta'])->count());
     }
 }

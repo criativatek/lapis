@@ -129,6 +129,11 @@ class InstrumentBuilder
         $this->lastChange = null;
 
         return DB::transaction(function () use ($instrument, $attributes, $items, $groups, $requireImpactConfirmation, $impactFingerprint): Instrument {
+            // A turma primeiro (a ordem da migração e da reassociação, que a
+            // bloqueiam): os domínios do perfil e as associações do elemento
+            // não mudam entre a verificação abaixo e a escrita.
+            $class = SchoolClass::query()->whereKey($instrument->class_id)->lockForUpdate()->firstOrFail();
+
             // R7: o estado relê-se com o elemento bloqueado, que é o que
             // «Concluir» e o lançamento de notas também bloqueiam — outro
             // separador pode ter concluído, lançado ou anulado entretanto. Tudo
@@ -138,6 +143,8 @@ class InstrumentBuilder
             if ($current->status === InstrumentStatus::Cancelled) {
                 throw InstrumentValidationException::cancelled();
             }
+
+            $this->guardRemovedDomains($current, $class, $items);
 
             $attributes = $this->applyStatusTransition($this->applyDiagnosticDefault($attributes, $current), $current);
             $lockReason = $this->structureLock->reason($current);
@@ -241,6 +248,25 @@ class InstrumentBuilder
 
             return $current->refresh();
         });
+    }
+
+    /**
+     * O InstrumentRequest já o verificou, mas antes do bloqueio: uma
+     * reassociação ou migração concorrente pode ter mudado o que então valia.
+     *
+     * @param  list<array<string, mixed>>  $items
+     */
+    protected function guardRemovedDomains(Instrument $instrument, SchoolClass $class, array $items): void
+    {
+        if ($class->profileVersion === null) {
+            return;
+        }
+
+        $violations = app(RemovedDomainAllocations::class)->violations($instrument, $class, $items);
+
+        if ($violations !== []) {
+            throw InstrumentValidationException::domainOutsideProfile($violations[0]['message']);
+        }
     }
 
     /**
