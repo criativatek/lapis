@@ -21,8 +21,13 @@ class AiBudgetReport
         protected AiBudgetSettings $settings,
     ) {}
 
-    /** @return array<string, mixed> */
-    public function currentMonth(): array
+    /**
+     * Per-user figures are only computed for somebody allowed to see usage
+     * insights (ADR-0019); the caller records that they were seen.
+     *
+     * @return array<string, mixed>
+     */
+    public function currentMonth(bool $withUsers = false): array
     {
         $month = $this->ledger->currentMonth();
         $row = AiBudgetMonth::query()->where('month', $month)->first();
@@ -49,7 +54,11 @@ class AiBudgetReport
             'balance_cents' => $budget === null ? null : intdiv(max(0, $budget - $consumed - $reserved), AiBudgetSettings::MICROS_PER_CENT),
             'by_capability' => $this->grouped($operations, 'capability'),
             'by_provider' => $this->grouped($operations, 'provider'),
-            'by_user' => $this->grouped($operations, 'user_id'),
+            'by_user' => $withUsers ? $this->grouped($operations, 'user_id') : null,
+            'consumed_percent' => $budget === null || $budget === 0 ? null : intdiv($consumed * 100, $budget),
+            'committed_percent' => $budget === null || $budget === 0 ? null : intdiv(($consumed + $reserved) * 100, $budget),
+            'alert_level' => $row === null ? 0 : $row->alert_level,
+            'exhausted_at' => $row?->exhausted_at?->toIso8601String(),
             'by_day' => collect($this->grouped($operations, 'day'))->sortBy('key')->values()->all(),
             'refusals' => AiUsageEvent::query()
                 ->where('status', AiUsageEvent::BLOCKED)

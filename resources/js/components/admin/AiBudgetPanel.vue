@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { computed } from 'vue';
+
 export type AiBudgetGroup = { key: string; calls: number; cents: number };
 
 export type AiBudget = {
@@ -11,7 +13,12 @@ export type AiBudget = {
     balance_cents: number | null;
     by_capability: AiBudgetGroup[];
     by_provider: AiBudgetGroup[];
-    by_user: AiBudgetGroup[];
+    /** Null for who may not see usage insights. */
+    by_user: AiBudgetGroup[] | null;
+    consumed_percent: number | null;
+    committed_percent: number | null;
+    alert_level: number;
+    exhausted_at: string | null;
     by_day: AiBudgetGroup[];
     refusals: { reason: string; count: number }[];
     pending: {
@@ -43,10 +50,27 @@ const capabilityLabel = (key: string) =>
         : (props.capabilities.find((capability) => capability.value === key)
               ?.label ?? key);
 
+const monthInWords = (month: string) =>
+    new Intl.DateTimeFormat('pt-PT', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+    }).format(new Date(`${month}-15T12:00:00Z`));
+
+const monthName = computed(() => monthInWords(props.budget.month));
+
+const dateTime = (iso: string) =>
+    new Intl.DateTimeFormat('pt-PT', {
+        dateStyle: 'long',
+        timeStyle: 'short',
+        timeZone: 'Europe/Lisbon',
+    }).format(new Date(iso));
+
 const reasons: Record<string, string> = {
     platform_budget: 'Saldo global insuficiente',
     budget_unconfigured: 'Orçamento não configurado',
     budget_price_unknown: 'Modelo sem preço conhecido',
+    budget_busy: 'Saldo reservado por pedidos em curso',
     budget_concentration: 'Parte diária de um utilizador atingida',
 };
 
@@ -84,7 +108,7 @@ const tables = [
         class="border-border rounded-lg border p-4"
     >
         <h2 id="orcamento-ia" class="text-sm font-medium">
-            Orçamento global de {{ budget.month }}
+            Orçamento global de {{ monthName }}
         </h2>
         <p class="text-muted-foreground mt-1 text-xs">
             Um só limite para toda a plataforma e todos os fornecedores. Só os
@@ -94,7 +118,7 @@ const tables = [
         <p
             v-if="!budget.configured"
             role="alert"
-            class="mt-3 text-sm text-amber-600"
+            class="mt-3 text-sm text-amber-800 dark:text-amber-300"
             data-test="budget-unconfigured"
         >
             O orçamento não está configurado no servidor: nenhum pedido
@@ -129,8 +153,31 @@ const tables = [
         </dl>
 
         <p
+            v-if="budget.committed_percent !== null"
+            class="mt-2 text-sm"
+            data-test="budget-percent"
+        >
+            Consumido: {{ budget.consumed_percent }} %. Consumido e reservado:
+            {{ budget.committed_percent }} %.
+            {{
+                budget.alert_level > 0
+                    ? `Último alerta: ${budget.alert_level} %.`
+                    : 'Sem alertas este mês.'
+            }}
+        </p>
+        <p
+            v-if="budget.exhausted_at"
+            role="alert"
+            class="mt-2 text-sm text-amber-800 dark:text-amber-300"
+            data-test="budget-exhausted"
+        >
+            Há pedidos recusados por falta de saldo desde
+            {{ dateTime(budget.exhausted_at) }}.
+        </p>
+
+        <p
             v-if="budget.carried_over_cents > 0"
-            class="mt-2 text-xs text-amber-600"
+            class="mt-2 text-xs text-amber-800 dark:text-amber-300"
         >
             O reservado inclui {{ euros(budget.carried_over_cents) }} de meses
             anteriores ainda por reconciliar.
@@ -138,7 +185,7 @@ const tables = [
 
         <template v-for="table in tables" :key="table.rows">
             <div
-                v-if="budget[table.rows].length > 0"
+                v-if="(budget[table.rows] ?? []).length > 0"
                 class="mt-4 overflow-x-auto"
             >
                 <table class="w-full text-sm">
@@ -172,7 +219,7 @@ const tables = [
                     </thead>
                     <tbody>
                         <tr
-                            v-for="row in budget[table.rows]"
+                            v-for="row in budget[table.rows] ?? []"
                             :key="row.key"
                             class="border-border/50 border-b"
                         >
@@ -225,8 +272,12 @@ const tables = [
             </h3>
             <p class="text-muted-foreground mt-1 text-xs">
                 Continuam a contar no saldo. Confirme na consola do fornecedor e
-                feche com
-                <code>php artisan lapis:ai-budget-reconcile</code>.
+                feche cada um com
+                <code
+                    >php artisan lapis:ai-budget-reconcile {operação}
+                    --charged</code
+                >
+                se foi cobrado, ou com <code>--not-charged</code> se não foi.
             </p>
             <ul class="mt-2 space-y-1">
                 <li
@@ -236,7 +287,7 @@ const tables = [
                 >
                     <code>{{ row.operation_id }}</code> · {{ row.provider }} /
                     {{ row.model }} · {{ euros(row.reserved_cents) }} ·
-                    {{ row.month }}
+                    {{ monthInWords(row.month) }}
                 </li>
             </ul>
         </div>

@@ -332,10 +332,10 @@ return [
             'usd_to_eur' => env('LAPIS_AI_BUDGET_USD_TO_EUR', '1.0'),
             // Taxes and other charges on top of the list price.
             'surcharge_percent' => env('LAPIS_AI_BUDGET_SURCHARGE_PERCENT', '30'),
-            'input_overhead_tokens' => (int) env('LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS', 1000),
+            'input_overhead_tokens' => env('LAPIS_AI_BUDGET_INPUT_OVERHEAD_TOKENS', 1000),
             // The most one user may commit in a day, as % of what the month has left.
-            'user_daily_share_percent' => (int) env('LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT', 25),
-            'pending_after_minutes' => (int) env('LAPIS_AI_BUDGET_PENDING_MINUTES', 30),
+            'user_daily_share_percent' => env('LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT', 25),
+            'pending_after_minutes' => env('LAPIS_AI_BUDGET_PENDING_MINUTES', 30),
         ],
 
         // Seconds. Short on purpose: a teacher waiting on a rephrase would

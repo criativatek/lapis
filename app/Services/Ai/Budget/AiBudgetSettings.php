@@ -52,7 +52,7 @@ class AiBudgetSettings
     /** Tokens added to every input estimate for the provider's own framing. */
     public function inputOverheadTokens(): int
     {
-        return max(0, (int) config('lapis.ai.budget.input_overhead_tokens'));
+        return max(0, $this->integer('input_overhead_tokens', 1000));
     }
 
     /**
@@ -61,12 +61,27 @@ class AiBudgetSettings
      */
     public function userDailySharePercent(): int
     {
-        return min(100, max(1, (int) config('lapis.ai.budget.user_daily_share_percent')));
+        return min(100, max(1, $this->integer('user_daily_share_percent', 25)));
     }
 
-    /** Age after which an unsettled reservation is listed for reconciliation. */
+    /**
+     * Age after which an unsettled reservation is listed for reconciliation, and
+     * before which it may not be reconciled by hand. Never shorter than the
+     * longest a call can still be with the vendor (every attempt timing out).
+     */
     public function pendingAfterMinutes(): int
     {
-        return max(1, (int) config('lapis.ai.budget.pending_after_minutes'));
+        $attempts = 1 + count((array) config('lapis.ai.gemini.fallback_models'));
+        $inFlight = (int) ceil((int) config('lapis.ai.timeout') * $attempts / 60) + 1;
+
+        return max($inFlight, $this->integer('pending_after_minutes', 30));
+    }
+
+    /** An empty or unreadable setting means the default, never zero. */
+    private function integer(string $key, int $default): int
+    {
+        $value = config('lapis.ai.budget.'.$key);
+
+        return is_numeric($value) && (int) $value > 0 ? (int) $value : $default;
     }
 }

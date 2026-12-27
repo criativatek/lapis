@@ -851,9 +851,11 @@ Um só limite para toda a plataforma, por mês civil em `Europe/Lisbon`, somando
 2. Com o consumo devolvido, liquida-se pelo mais caro entre o preço reservado e o preço em vigor. Sem contagens completas, ou em erro que possa ter sido cobrado (tempo esgotado, ligação perdida, 5xx, resposta inutilizável), liquida-se o máximo. Só um 4xx sem consumo liberta a reserva.
 3. Liquidar duas vezes a mesma operação conta uma. Cada tentativa tem a sua reserva.
 
-**Pendentes e mudança de mês.** Uma reserva nunca liquidada (processo interrompido) não expira: conta no mês em que foi feita e, enquanto não for reconciliada, pesa também nos meses seguintes. O saldo não gasto não transita. Reconcilia-se com `php artisan lapis:ai-budget-reconcile {operação} --charged|--not-charged`, depois de confirmar na consola do fornecedor.
+**Pendentes e mudança de mês.** Uma reserva nunca liquidada (processo interrompido) não expira: conta no mês em que foi feita e, enquanto não for reconciliada, pesa também nos meses seguintes. O saldo não gasto não transita. Reconcilia-se com `php artisan lapis:ai-budget-reconcile {operação} --charged|--not-charged`, depois de confirmar na consola do fornecedor. Só são aceites reservas mais antigas do que `LAPIS_AI_BUDGET_PENDING_MINUTES` (nunca menos do que o tempo máximo que um pedido pode estar no fornecedor), e o que o próprio pedido vier a reportar prevalece sobre a reconciliação manual. Uma operação liquidada pelo máximo por incerteza pode ser corrigida depois (`--not-charged`, ou `--input=` e `--output=`), nunca abaixo do consumo conhecido. Quando só pedidos em curso impedem uma reserva, a recusa é `budget_busy` («tente daqui a pouco») e o mês não é dado como esgotado.
 
-**Concentração.** Um utilizador não compromete num dia mais do que `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT` % do que o mês ainda tem para ele. As quotas existentes (`AiQuota`) continuam a aplicar-se antes.
+**Consumo por utilizador.** No painel, só para quem tem acesso às métricas de utilização (ADR-0019), com o registo `admin.ai_usage_viewed`.
+
+**Concentração.** O primeiro pedido do dia de um utilizador que caiba no saldo passa sempre; a partir daí, não compromete num dia mais do que `LAPIS_AI_BUDGET_USER_DAILY_SHARE_PERCENT` % do que o mês ainda tem para ele. As quotas existentes (`AiQuota`) continuam a aplicar-se antes.
 
 **Alertas.** Aos 50, 75, 90 e 100 % do consumido e reservado, um registo `ai.budget_alert` na auditoria da plataforma, uma vez por limiar e por mês, sem valores; `ai.budget_refusing` na primeira recusa por falta de saldo. Sem reforço automático, sem mudança para outro fornecedor, sem emails a professores.
 

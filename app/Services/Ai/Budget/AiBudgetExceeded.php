@@ -21,7 +21,10 @@ class AiBudgetExceeded extends AiQuotaExceeded
 
     public const CONCENTRATION = 'budget_concentration';
 
-    public const SCOPES = [self::EXHAUSTED, self::UNCONFIGURED, self::PRICE_UNKNOWN, self::CONCENTRATION];
+    /** Only calls still with the vendor stand in the way; they will free balance. */
+    public const BUSY = 'budget_busy';
+
+    public const SCOPES = [self::EXHAUSTED, self::UNCONFIGURED, self::PRICE_UNKNOWN, self::CONCENTRATION, self::BUSY];
 
     public static function exhausted(): self
     {
@@ -30,6 +33,15 @@ class AiBudgetExceeded extends AiQuotaExceeded
             __('A capacidade de utilização da inteligência artificial disponibilizada nesta fase experimental foi temporariamente atingida. Pode continuar a utilizar todas as restantes funcionalidades do LÁPISPRO.')
                 .' '.__('A capacidade volta a estar disponível no início do próximo mês.'),
             self::EXHAUSTED,
+        );
+    }
+
+    public static function busy(): self
+    {
+        return new self(
+            'The global AI balance is momentarily held by calls in flight.',
+            __('A inteligência artificial está a responder a outros pedidos neste momento. Tente novamente daqui a pouco. Pode continuar a utilizar todas as restantes funcionalidades do LÁPISPRO.'),
+            self::BUSY,
         );
     }
 

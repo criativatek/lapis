@@ -22,6 +22,7 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Services\Diagnostics\Ai\AiCapabilityProbe;
 use App\Services\Diagnostics\Ai\AiModelUpdater;
+use App\Support\Ai\AiUsageViewAudit;
 use App\Support\Privacy\AiPayloadSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -68,10 +69,20 @@ class AdminAiController extends Controller
         protected AiUsageSummary $usage,
         protected AiModelUpdater $updater,
         protected AiBudgetReport $budget,
+        protected AiUsageViewAudit $usageViews,
     ) {}
 
-    public function edit(): Response
+    public function edit(Request $request): Response
     {
+        // Consumption per person is usage insight (ADR-0019): sent only to who
+        // may see it, and seeing it leaves the same trail as its own screen.
+        $seesUsers = $request->user()?->canViewUsageInsights() === true;
+        $budget = $this->budget->currentMonth(withUsers: $seesUsers);
+
+        if ($seesUsers) {
+            $this->usageViews->record($request->user(), $budget['month']);
+        }
+
         return Inertia::render('admin/Ai', [
             'settings' => $this->settingsPayload(PlatformSetting::current()),
             'status' => $this->statusPayload(),
@@ -85,7 +96,7 @@ class AdminAiController extends Controller
             // nothing read them.
             'usage' => $this->usage->platform(now()->startOfMonth()),
             // The global budget. This route is the only place its amount is shown.
-            'budget' => $this->budget->currentMonth(),
+            'budget' => $budget,
         ]);
     }
 
@@ -452,7 +463,8 @@ class AdminAiController extends Controller
     {
         return match ($category) {
             AiBudgetExceeded::UNCONFIGURED => __('O orçamento global da IA não está configurado no servidor. Sem ele nenhum pedido é enviado.'),
-            AiBudgetExceeded::PRICE_UNKNOWN => __('Não há preço conhecido para este modelo, pelo que o pedido não é enviado. Acrescente o preço na configuração do servidor.'),
+            AiBudgetExceeded::PRICE_UNKNOWN => __('Não há preço conhecido para este modelo, pelo que o pedido não é enviado. Escolha um modelo com preço ou acrescente o preço na tabela versionada da aplicação (config/lapis.php), o que exige publicar uma nova versão.'),
+            AiBudgetExceeded::BUSY => __('O saldo está momentaneamente reservado por pedidos em curso. Tente novamente daqui a pouco.'),
             AiBudgetExceeded::EXHAUSTED => __('O saldo do orçamento global deste mês não cobre o pedido.'),
             AiBudgetExceeded::CONCENTRATION => __('Atingiu a parte diária do saldo disponível para um só utilizador.'),
             'unauthorized' => __('O fornecedor rejeitou a credencial. Verifique a chave e as permissões do projeto.'),

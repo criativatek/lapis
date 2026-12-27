@@ -29,6 +29,7 @@ use Illuminate\Support\Str;
  *
  *   - input is estimated as one token per BYTE, which no tokenizer exceeds, plus
  *     a fixed overhead; output is the full ceiling; extra reasoning is added;
+ *   - what the call itself reports always prevails over a manual release;
  *   - a reservation that was never settled stays committed for ever, until
  *     somebody reconciles it — it is never released by the passing of time;
  *   - an unsettled reservation of an earlier month stays in its own month AND
@@ -87,6 +88,12 @@ class AiBudgetLedger
             $committed = $ledger->reserved_micros + $ledger->settled_micros + $this->carriedOverMicros($month);
 
             if ($committed + $amount > $budget) {
+                // Calls still in flight give balance back when they settle;
+                // stale reservations do not, so they count as spent here.
+                if ($ledger->settled_micros + $this->staleMicros($month) + $amount <= $budget) {
+                    return AiBudgetExceeded::BUSY;
+                }
+
                 $this->noteExhausted($ledger);
 
                 return AiBudgetExceeded::EXHAUSTED;
@@ -130,9 +137,11 @@ class AiBudgetLedger
             return $outcome;
         }
 
-        throw $outcome === AiBudgetExceeded::CONCENTRATION
-            ? AiBudgetExceeded::concentration()
-            : AiBudgetExceeded::exhausted();
+        throw match ($outcome) {
+            AiBudgetExceeded::CONCENTRATION => AiBudgetExceeded::concentration(),
+            AiBudgetExceeded::BUSY => AiBudgetExceeded::busy(),
+            default => AiBudgetExceeded::exhausted(),
+        };
     }
 
     /**
@@ -143,7 +152,11 @@ class AiBudgetLedger
     public function settle(AiBudgetOperation $operation, ?string $answeringModel, ?int $inputTokens, ?int $outputTokens): void
     {
         if ($inputTokens === null || $outputTokens === null) {
-            $this->settleMaximum($operation);
+            // Whatever is known is kept: a later correction never goes below it.
+            $this->close($operation, AiBudgetOperation::SETTLED, AiBudgetOperation::BASIS_MAXIMUM, $operation->reserved_micros, [
+                'input_tokens' => $inputTokens,
+                'output_tokens' => $outputTokens,
+            ]);
 
             return;
         }
@@ -157,9 +170,7 @@ class AiBudgetLedger
             return;
         }
 
-        $rate = max((float) $operation->pricing['usd_to_eur'], $this->settings->usdToEur() ?? 0.0);
-        $surcharge = max((float) $operation->pricing['surcharge_percent'], $this->settings->surchargePercent() ?? 0.0);
-        $amount = $this->toEuroMicros($price->microUsd($inputTokens, $outputTokens), $rate, $surcharge);
+        $amount = $this->usageCost($operation, $price, $inputTokens, $outputTokens);
 
         if ($amount > $operation->reserved_micros) {
             // Recorded as charged: under-counting would be the worse error.
@@ -185,6 +196,95 @@ class AiBudgetLedger
         $this->close($operation, AiBudgetOperation::RELEASED, AiBudgetOperation::BASIS_NOT_BILLED, 0);
     }
 
+    /**
+     * Manual reconciliation of a reservation that was never settled, after the
+     * operator checked the vendor's console. With token counts the call is
+     * priced; without them the reserved maximum is consumed.
+     *
+     * Returns false when the operation may not be reconciled yet (it could still
+     * be with the vendor) or is not pending.
+     */
+    public function reconcilePending(AiBudgetOperation $operation, bool $charged, ?int $inputTokens = null, ?int $outputTokens = null): bool
+    {
+        if ($operation->status !== AiBudgetOperation::RESERVED
+            || $operation->created_at->gt(now()->subMinutes($this->settings->pendingAfterMinutes()))) {
+            return false;
+        }
+
+        if (! $charged) {
+            $this->close($operation, AiBudgetOperation::RELEASED, AiBudgetOperation::BASIS_MANUAL_RELEASE, 0);
+        } elseif ($inputTokens !== null && $outputTokens !== null) {
+            $this->correct($operation, $inputTokens, $outputTokens);
+        } else {
+            $this->close($operation, AiBudgetOperation::SETTLED, AiBudgetOperation::BASIS_MANUAL_MAXIMUM, $operation->reserved_micros);
+        }
+
+        return true;
+    }
+
+    /**
+     * Lower (or confirm) an operation that was charged at the maximum because
+     * nothing better was known. Never below the usage the call itself reported.
+     * Null counts mean the vendor charged nothing.
+     *
+     * Returns false for an operation that was settled from real usage, released
+     * automatically, or is still pending.
+     */
+    public function correctMaximum(AiBudgetOperation $operation, ?int $inputTokens, ?int $outputTokens): bool
+    {
+        $maximum = [AiBudgetOperation::BASIS_MAXIMUM, AiBudgetOperation::BASIS_MANUAL_MAXIMUM];
+
+        if (! in_array($operation->basis, $maximum, true)) {
+            return false;
+        }
+
+        $this->correct($operation, $inputTokens, $outputTokens);
+
+        return true;
+    }
+
+    protected function correct(AiBudgetOperation $operation, ?int $inputTokens, ?int $outputTokens): void
+    {
+        $knownInput = $operation->input_tokens;
+        $knownOutput = $operation->output_tokens;
+
+        if ($inputTokens === null && $outputTokens === null && $knownInput === null && $knownOutput === null) {
+            $this->close($operation, AiBudgetOperation::RELEASED, AiBudgetOperation::BASIS_MANUAL_RELEASE, 0);
+
+            return;
+        }
+
+        $input = max((int) $inputTokens, (int) $knownInput);
+        $output = max((int) $outputTokens, (int) $knownOutput);
+        $price = $this->settlementPrice($operation, $operation->settled_model ?? $operation->model);
+
+        $this->close(
+            $operation,
+            AiBudgetOperation::SETTLED,
+            AiBudgetOperation::BASIS_MANUAL_USAGE,
+            $price === null ? $operation->reserved_micros : $this->usageCost($operation, $price, $input, $output),
+            ['input_tokens' => $input, 'output_tokens' => $output],
+        );
+    }
+
+    protected function usageCost(AiBudgetOperation $operation, AiModelPrice $price, int $inputTokens, int $outputTokens): int
+    {
+        $rate = max((float) $operation->pricing['usd_to_eur'], $this->settings->usdToEur() ?? 0.0);
+        $surcharge = max((float) $operation->pricing['surcharge_percent'], $this->settings->surchargePercent() ?? 0.0);
+
+        return $this->toEuroMicros($price->microUsd($inputTokens, $outputTokens), $rate, $surcharge);
+    }
+
+    /** This month's reservations too old to still be in flight, and earlier months'. */
+    protected function staleMicros(string $month): int
+    {
+        return $this->carriedOverMicros($month) + (int) AiBudgetOperation::query()
+            ->where('status', AiBudgetOperation::RESERVED)
+            ->where('month', $month)
+            ->where('created_at', '<=', now()->subMinutes($this->settings->pendingAfterMinutes()))
+            ->sum('reserved_micros');
+    }
+
     /** Unsettled reservations of months before `$month`. */
     public function carriedOverMicros(string $month): int
     {
@@ -205,8 +305,10 @@ class AiBudgetLedger
     }
 
     /**
-     * Idempotent: only an operation still reserved moves money, so settling the
-     * same one twice counts it once.
+     * Idempotent: settling the same operation twice counts it once. A closed
+     * operation only moves again when (a) the call reports what an operator had
+     * meanwhile released or charged by hand, or (b) an operator corrects a
+     * maximum (see `correctMaximum`).
      *
      * @param  array<string, mixed>  $attributes
      */
@@ -216,9 +318,12 @@ class AiBudgetLedger
             $ledger = $this->locked($operation->month);
             $live = AiBudgetOperation::query()->whereKey($operation->getKey())->lockForUpdate()->first();
 
-            if ($live === null || $live->status !== AiBudgetOperation::RESERVED) {
+            if ($live === null || ! $this->mayClose($live, $basis)) {
                 return;
             }
+
+            $held = $live->status === AiBudgetOperation::RESERVED ? $live->reserved_micros : 0;
+            $previous = (int) $live->settled_micros;
 
             $live->fill($attributes + [
                 'status' => $status,
@@ -227,8 +332,8 @@ class AiBudgetLedger
                 'settled_at' => now(),
             ])->save();
 
-            $ledger->reserved_micros = max(0, $ledger->reserved_micros - $live->reserved_micros);
-            $ledger->settled_micros += $amount;
+            $ledger->reserved_micros = max(0, $ledger->reserved_micros - $held);
+            $ledger->settled_micros = max(0, $ledger->settled_micros - $previous + $amount);
 
             $budget = $this->settings->monthlyMicros();
 
@@ -238,6 +343,20 @@ class AiBudgetLedger
 
             $ledger->save();
         }, attempts: 3);
+    }
+
+    protected function mayClose(AiBudgetOperation $live, string $basis): bool
+    {
+        if ($live->status === AiBudgetOperation::RESERVED) {
+            return true;
+        }
+
+        return match ($basis) {
+            AiBudgetOperation::BASIS_USAGE => in_array($live->basis, [AiBudgetOperation::BASIS_MANUAL_RELEASE, AiBudgetOperation::BASIS_MANUAL_MAXIMUM], true),
+            AiBudgetOperation::BASIS_MAXIMUM => $live->basis === AiBudgetOperation::BASIS_MANUAL_RELEASE,
+            AiBudgetOperation::BASIS_MANUAL_USAGE, AiBudgetOperation::BASIS_MANUAL_RELEASE => in_array($live->basis, [AiBudgetOperation::BASIS_MAXIMUM, AiBudgetOperation::BASIS_MANUAL_MAXIMUM], true),
+            default => false,
+        };
     }
 
     protected function locked(string $month): AiBudgetMonth
@@ -328,7 +447,9 @@ class AiBudgetLedger
             ->where('status', '!=', AiBudgetOperation::RELEASED)
             ->sum(DB::raw('COALESCE(settled_micros, reserved_micros)'));
 
-        return $today + $amount > intdiv(($remaining + $today) * $share, 100);
+        // The share never falls below the request itself, so the first request
+        // of a user's day that fits the balance always goes through.
+        return $today + $amount > max($amount, intdiv(($remaining + $today) * $share, 100));
     }
 
     /** Called with the month row locked, so each threshold is raised once. */

@@ -13,9 +13,11 @@ use App\Services\Ai\Budget\AiBudgetExceeded;
 use App\Services\Ai\Budget\AiBudgetLedger;
 use App\Services\Ai\Budget\AiBudgetPriceBook;
 use App\Services\Ai\Budget\AiBudgetReport;
+use App\Services\Ai\Budget\AiBudgetSettings;
 use App\Services\Ai\Gateway\AiAnswer;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiGateway;
+use App\Services\Ai\Gateway\AiUsageSummary;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
@@ -228,8 +230,11 @@ class AiGlobalBudgetTest extends TestCase
 
         $this->request();
 
-        $this->assertSame(AiBudgetExceeded::EXHAUSTED, $second);
+        // Only the call in flight is in the way: not the month running out.
+        $this->assertSame(AiBudgetExceeded::BUSY, $second);
         $this->assertCount(1, $this->engine->received);
+        $this->assertNull(AiBudgetMonth::query()->sole()->exhausted_at);
+        $this->assertSame(0, AuditEvent::withoutGlobalScope('organization')->where('event', 'ai.budget_refusing')->count());
     }
 
     #[Test]
@@ -316,6 +321,7 @@ class AiGlobalBudgetTest extends TestCase
         $operation->status = AiBudgetOperation::RESERVED; // a stale copy
 
         $ledger = app(AiBudgetLedger::class);
+        $ledger->settle($operation, $operation->model, 1, 6);
         $ledger->settleMaximum($operation);
         $ledger->release($operation);
 
@@ -377,6 +383,8 @@ class AiGlobalBudgetTest extends TestCase
         $this->assertSame(AiBudgetExceeded::EXHAUSTED, $this->refusal()->scope());
         $pending = app(AiBudgetReport::class)->currentMonth()['pending'];
         $this->assertSame($operation->operation_id, $pending[0]['operation_id']);
+        // A stale reservation will not settle itself: this is exhaustion.
+        $this->assertNotNull(AiBudgetMonth::query()->where('month', '2027-01')->value('exhausted_at'));
 
         Carbon::setTestNow(Carbon::parse('2027-02-02 10:00', 'Europe/Lisbon'));
         $this->assertSame(AiBudgetExceeded::EXHAUSTED, $this->refusal()->scope());
@@ -389,6 +397,163 @@ class AiGlobalBudgetTest extends TestCase
         $this->engine->willReturn('OK');
         $this->request();
         $this->assertSame(self::ONE, AiBudgetMonth::query()->where('month', '2027-01')->value('settled_micros'));
+    }
+
+    private function reservation(): AiBudgetOperation
+    {
+        return app(AiBudgetLedger::class)->reserve($this->engine, new AiTextRequest('a', 'b', maxOutputTokens: 1000), new AiAsk(
+            useCase: AiUseCase::AdminConnectionTest,
+            instruction: 'a',
+            content: app(AiPayloadSanitizer::class)->sanitise('b'),
+            promptVersion: 'teste/1',
+        ), null, null);
+    }
+
+    private function viewer(): User
+    {
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true, 'can_view_usage_insights' => true])->save();
+
+        return $admin;
+    }
+
+    #[Test]
+    public function a_user_who_has_used_nothing_is_never_stopped_by_the_daily_share(): void
+    {
+        config(['lapis.ai.budget.user_daily_share_percent' => 25]);
+        $this->budget(100); // room for exactly one maximum
+        $this->engine->willReturn('OK');
+
+        $this->request();
+
+        $this->assertCount(1, $this->engine->received);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function emptySettings(): array
+    {
+        return [
+            'share' => ['user_daily_share_percent', ''],
+            'pending' => ['pending_after_minutes', ''],
+            'overhead' => ['input_overhead_tokens', ''],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('emptySettings')]
+    public function an_empty_setting_means_the_default(string $key, string $value): void
+    {
+        config(['lapis.ai.budget.'.$key => $value]);
+        $settings = app(AiBudgetSettings::class);
+
+        $this->assertSame(25, $key === 'user_daily_share_percent' ? $settings->userDailySharePercent() : 25);
+        $this->assertSame(30, $key === 'pending_after_minutes' ? $settings->pendingAfterMinutes() : 30);
+        $this->assertSame(1000, $key === 'input_overhead_tokens' ? $settings->inputOverheadTokens() : 1000);
+    }
+
+    #[Test]
+    public function a_request_that_may_still_be_in_flight_cannot_be_reconciled(): void
+    {
+        // Shorter than the HTTP timeout: the timeout wins.
+        config(['lapis.ai.budget.pending_after_minutes' => 1, 'lapis.ai.timeout' => 600]);
+        $operation = $this->reservation();
+        $this->travel(5)->minutes();
+
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $operation->operation_id, '--not-charged' => true])
+            ->assertFailed();
+
+        $this->assertSame(AiBudgetOperation::RESERVED, $operation->refresh()->status);
+        $this->assertSame(self::ONE, $this->committed());
+    }
+
+    #[Test]
+    public function what_the_call_reports_prevails_over_a_manual_release(): void
+    {
+        $operation = $this->reservation();
+        $this->travel(31)->minutes();
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $operation->operation_id, '--not-charged' => true])
+            ->assertSuccessful();
+        $this->assertSame(0, $this->committed());
+
+        app(AiBudgetLedger::class)->settle($operation, 'fake-model', 1, 500);
+
+        $this->assertSame(500_000, $this->committed());
+        $this->assertSame(AiBudgetOperation::BASIS_USAGE, $operation->refresh()->basis);
+    }
+
+    #[Test]
+    public function a_maximum_charged_out_of_doubt_can_be_corrected_but_not_below_known_usage(): void
+    {
+        $this->failWith(AiRequestFailed::timedOut(1));
+        $this->failWith(AiRequestFailed::unusableAnswer('x')->withUsage(null, 200));
+        [$unknown, $partial] = AiBudgetOperation::query()->orderBy('id')->get()->all();
+
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $unknown->operation_id, '--charged' => true])->assertFailed();
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $unknown->operation_id, '--not-charged' => true])->assertSuccessful();
+        $this->assertSame(self::ONE, $this->committed());
+
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $partial->operation_id, '--input' => '5', '--output' => '50'])
+            ->assertSuccessful();
+        $this->assertSame(200_000, $this->committed());
+
+        // Settled from counts now: nothing left to correct.
+        $this->artisan('lapis:ai-budget-reconcile', ['operation' => $partial->operation_id, '--not-charged' => true])->assertFailed();
+        $this->assertSame(2, AuditEvent::withoutGlobalScope('organization')->where('event', 'ai.budget_reconciled')->count());
+    }
+
+    #[Test]
+    public function a_call_settled_from_usage_cannot_be_lowered_by_hand(): void
+    {
+        $this->engine->willReturn('OK');
+        $this->request();
+
+        $this->artisan('lapis:ai-budget-reconcile', [
+            'operation' => AiBudgetOperation::query()->sole()->operation_id, '--not-charged' => true,
+        ])->assertFailed();
+
+        $this->assertSame(6 * 1000, $this->committed());
+    }
+
+    #[Test]
+    public function per_user_figures_reach_only_usage_insight_holders_and_leave_a_trail(): void
+    {
+        $this->engine->willReturn('OK');
+        $this->request();
+        $trail = fn (): int => AuditEvent::withoutGlobalScope('organization')->where('event', 'admin.ai_usage_viewed')->count();
+
+        $admin = User::factory()->create();
+        $admin->forceFill(['is_platform_admin' => true])->save();
+        $this->actingAs($admin)->get('/admin/ai')->assertOk()
+            ->assertInertia(fn ($page) => $page->where('budget.by_user', null));
+        $this->assertSame(0, $trail());
+
+        $viewer = $this->viewer();
+        $this->actingAs($viewer)->get('/admin/ai')->assertOk()
+            ->assertInertia(fn ($page) => $page->has('budget.by_user', 1));
+        $this->actingAs($viewer)->get('/admin/ai')->assertOk();
+        $this->assertSame(1, $trail());
+    }
+
+    #[Test]
+    public function the_panel_is_told_how_far_the_month_has_gone(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->failWith(AiRequestFailed::timedOut(1));
+        }
+        $this->refusal();
+
+        $report = app(AiBudgetReport::class)->currentMonth();
+
+        $this->assertSame([100, 100, 100], [$report['consumed_percent'], $report['committed_percent'], $report['alert_level']]);
+        $this->assertNotNull($report['exhausted_at']);
+    }
+
+    #[Test]
+    public function every_budget_refusal_has_an_operator_label(): void
+    {
+        foreach (AiBudgetExceeded::SCOPES as $scope) {
+            $this->assertNotSame($scope, AiUsageSummary::blockedLabel($scope));
+        }
     }
 
     #[Test]
@@ -523,10 +688,7 @@ class AiGlobalBudgetTest extends TestCase
         $teacher = User::factory()->create();
         $this->actingAs($teacher)->get('/admin/ai')->assertForbidden();
 
-        $admin = User::factory()->create();
-        $admin->forceFill(['is_platform_admin' => true])->save();
-
-        $this->actingAs($admin)->get('/admin/ai')->assertOk()->assertInertia(fn ($page) => $page
+        $this->actingAs($this->viewer())->get('/admin/ai')->assertOk()->assertInertia(fn ($page) => $page
             ->where('budget.configured', true)
             ->where('budget.budget_cents', 1000)
             ->where('budget.consumed_cents', 1)

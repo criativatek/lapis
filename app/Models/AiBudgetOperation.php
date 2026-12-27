@@ -59,6 +59,13 @@ class AiBudgetOperation extends Model
 
     public const BASIS_NOT_BILLED = 'not_billed';
 
+    /** Closed or corrected by an operator after checking the vendor's console. */
+    public const BASIS_MANUAL_MAXIMUM = 'manual_maximum';
+
+    public const BASIS_MANUAL_USAGE = 'manual_usage';
+
+    public const BASIS_MANUAL_RELEASE = 'manual_release';
+
     public $timestamps = false;
 
     protected function casts(): array

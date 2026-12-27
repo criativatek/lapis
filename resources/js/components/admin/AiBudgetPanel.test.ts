@@ -14,6 +14,10 @@ const empty: AiBudget = {
     by_capability: [],
     by_provider: [],
     by_user: [],
+    consumed_percent: null,
+    committed_percent: null,
+    alert_level: 0,
+    exhausted_at: null,
     by_day: [],
     refusals: [],
     pending: [],
@@ -72,5 +76,44 @@ describe('Orçamento global da IA', () => {
         expect(text).toContain('#7');
         expect(text).toContain('Saldo global insuficiente: 3');
         expect(text).toContain('OP1');
+    });
+
+    it('mostra o mês por extenso, as percentagens, o último alerta e a falta de saldo', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: {
+                capabilities: [],
+                budget: {
+                    ...empty,
+                    configured: true,
+                    budget_cents: 1000,
+                    consumed_percent: 80,
+                    committed_percent: 92,
+                    alert_level: 90,
+                    exhausted_at: '2027-01-20T10:00:00+00:00',
+                },
+            },
+        });
+
+        expect(wrapper.find('h2').text()).toContain('janeiro de 2027');
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            '80 %',
+        );
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            '92 %',
+        );
+        expect(wrapper.find('[data-test="budget-percent"]').text()).toContain(
+            'Último alerta: 90 %',
+        );
+        expect(wrapper.find('[data-test="budget-exhausted"]').text()).toContain(
+            'falta de saldo',
+        );
+    });
+
+    it('não mostra consumo por utilizador a quem o servidor não o envia', () => {
+        const wrapper = mount(AiBudgetPanel, {
+            props: { budget: { ...empty, by_user: null }, capabilities: [] },
+        });
+
+        expect(wrapper.text()).not.toContain('Por utilizador');
     });
 });
