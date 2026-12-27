@@ -1242,7 +1242,7 @@ class InstrumentController extends Controller
      * turma deixou de ter continuam escolhíveis nessa linha, ditos no contexto da
      * versão em que existiam — nunca um campo em branco.
      *
-     * @return list<array{id: int, label: string}>
+     * @return list<array{id: int, label: string, removed: true}>
      */
     protected function removedDomainOptions(Instrument $instrument): array
     {
@@ -1255,7 +1255,7 @@ class InstrumentController extends Controller
 
         foreach ($context as $domainId => $entry) {
             if ($entry['outside_calculation']) {
-                $options[] = ['id' => $domainId, 'label' => $entry['label']];
+                $options[] = ['id' => $domainId, 'label' => $entry['label'], 'removed' => true];
             }
         }
 
@@ -1263,7 +1263,7 @@ class InstrumentController extends Controller
     }
 
     /**
-     * @param  list<array{id: int, label: string}>  $removedDomains  só na edição de um instrumento
+     * @param  list<array{id: int, label: string, removed: true}>  $removedDomains  só na edição de um instrumento
      * @return array<string, mixed>
      */
     protected function formOptions(SchoolClass $class, array $removedDomains = []): array

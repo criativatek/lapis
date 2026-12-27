@@ -242,6 +242,10 @@ class InstrumentRequest extends FormRequest
                 return;
             }
 
+            $keptAllocations = $instrument instanceof Instrument
+                ? $this->removedDomainAllocations($instrument, $validDomainIds->all())
+                : [];
+
             foreach ($items as $itemIndex => $item) {
                 if (! is_array($item) || ! is_array($item['domains'] ?? null)) {
                     continue;
@@ -278,6 +282,19 @@ class InstrumentRequest extends FormRequest
                         continue;
                     }
 
+                    // Um domínio retirado do perfil que ESTA questão já tinha,
+                    // na mesma percentagem, grava-se como está (domain-model
+                    // 9.6): nada de novo se associa a ele.
+                    $itemUlid = is_string($item['ulid'] ?? null) ? $item['ulid'] : '';
+                    $kept = $keptAllocations[$itemUlid][$domainId] ?? null;
+
+                    if ($kept !== null && $this->sameAllocation($kept, $allocation['allocation_percent'] ?? null)) {
+                        // Vale uma só vez: a mesma questão repetida no pedido não a herda.
+                        unset($keptAllocations[$itemUlid][$domainId]);
+
+                        continue;
+                    }
+
                     $validator->errors()->add(
                         "items.{$itemIndex}.domains.{$allocationIndex}.domain_id",
                         'O domínio selecionado não pertence ao perfil ativo da turma.',
@@ -287,6 +304,55 @@ class InstrumentRequest extends FormRequest
                 }
             }
         }];
+    }
+
+    /**
+     * As associações a domínios fora do perfil ativo que as questões deste
+     * elemento JÁ TÊM gravadas.
+     *
+     * @param  array<int, mixed>  $validDomainIds
+     * @return array<string, array<int, array{percent: float, points: float}>> ulid da questão => domínio => associação
+     */
+    protected function removedDomainAllocations(Instrument $instrument, array $validDomainIds): array
+    {
+        $valid = array_map(intval(...), $validDomainIds);
+        $kept = [];
+
+        foreach ($instrument->items()->with('domainAllocations')->get() as $item) {
+            foreach ($item->domainAllocations as $allocation) {
+                if (! in_array((int) $allocation->domain_id, $valid, true)) {
+                    $kept[(string) $item->ulid][(int) $allocation->domain_id] = [
+                        'percent' => (float) $allocation->allocation_percent,
+                        'points' => (float) $item->points_possible,
+                    ];
+                }
+            }
+        }
+
+        return $kept;
+    }
+
+    /**
+     * A mesma repartição, comparada como o formulário a escreve: em pontos, com
+     * duas casas (uma percentagem guardada como 33,3333 volta como 33,3) — a
+     * regra de InstrumentBuilder::changesAllocations().
+     *
+     * @param  array{percent: float, points: float}  $stored
+     */
+    protected function sameAllocation(array $stored, mixed $submitted): bool
+    {
+        if (! is_numeric($submitted)) {
+            return false;
+        }
+
+        $submitted = (float) $submitted;
+
+        if (abs($submitted - $stored['percent']) <= 0.0001) {
+            return true;
+        }
+
+        return $stored['points'] > 0.0
+            && round($stored['points'] * $submitted / 100, 2) === round($stored['points'] * $stored['percent'] / 100, 2);
     }
 
     protected function schoolClass(): ?SchoolClass

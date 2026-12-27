@@ -4,7 +4,7 @@ import { computed, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Domain = { id: number; label: string };
+type Domain = { id: number; label: string; removed?: boolean };
 type ItemDomains = { points_possible: number | null; domains: { domain_id: number; points: number }[] };
 
 const props = defineProps<{
@@ -36,8 +36,20 @@ const isSingleDomain = computed(
     () =>
         soleDomain.value !== null &&
         props.item.domains.length <= 1 &&
-        (props.item.domains.length === 0 ||
-            props.item.domains[0].domain_id === soleDomain.value.id),
+        (props.item.domains.length === 0
+            ? !soleDomain.value.removed
+            : props.item.domains[0].domain_id === soleDomain.value.id),
+);
+
+// Um domínio retirado do perfil só se mantém onde a questão já o tem: nunca se
+// oferece para uma associação nova (o servidor recusá-la-ia).
+const addableDomains = computed(() =>
+    props.domains.filter(
+        (domain) =>
+            !domain.removed &&
+            props.selectedDomainIds.includes(domain.id) &&
+            !props.item.domains.some((allocation) => allocation.domain_id === domain.id),
+    ),
 );
 
 // A domain that was unselected after a question was already allocated to it
@@ -48,7 +60,7 @@ function optionsFor(allocation: { domain_id: number }): Domain[] {
 
     return props.domains.filter(
         (domain) =>
-            (props.selectedDomainIds.includes(domain.id) || domain.id === allocation.domain_id) &&
+            (domain.id === allocation.domain_id || (!domain.removed && props.selectedDomainIds.includes(domain.id))) &&
             (!used.has(domain.id) || domain.id === allocation.domain_id),
     );
 }
@@ -62,10 +74,7 @@ function optionsFor(allocation: { domain_id: number }): Domain[] {
 // line by line, so it keeps firing anywhere else.
 
 function addAllocation(): void {
-    const used = new Set(props.item.domains.map((allocation) => allocation.domain_id));
-    const firstSelectable = props.domains.find(
-        (domain) => props.selectedDomainIds.includes(domain.id) && !used.has(domain.id),
-    );
+    const firstSelectable = addableDomains.value[0];
 
     if (!firstSelectable) {
         return;
@@ -144,7 +153,7 @@ watch(
                 type="button"
                 variant="ghost"
                 size="sm"
-                :disabled="item.domains.length >= selectedDomainIds.length"
+                :disabled="addableDomains.length === 0"
                 @click="addAllocation"
             >
                 <Plus class="size-3.5" /> Domínio

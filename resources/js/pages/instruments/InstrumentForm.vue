@@ -28,7 +28,9 @@ import { sourceNotes } from '@/routes/instruments/create';
 import InstrumentDomainAllocations from './InstrumentDomainAllocations.vue';
 import InstrumentImportBox from './InstrumentImportBox.vue';
 
-type Option = { id: number; label: string; default_purpose?: string };
+// `removed`: domínio que saiu do perfil mas que este elemento ainda usa —
+// mantém-se onde já está e não se oferece a questões novas.
+type Option = { id: number; label: string; default_purpose?: string; removed?: boolean };
 type PeriodOption = Option & { starts_on?: string; ends_on?: string };
 
 // A sentinel, never a real id (those start at 1) — selecting it reveals the
@@ -801,6 +803,10 @@ function newQuickItem(domainId: number): ItemRow {
     };
 }
 
+function isRemovedDomain(domainId: number): boolean {
+    return props.domains.some((domain) => domain.id === domainId && domain.removed);
+}
+
 function addQuickQuestion(domainId: number): void {
     form.items.push(newQuickItem(domainId));
     renumberQuickItems();
@@ -970,7 +976,9 @@ watch(
             const points = Number(item.points_possible) || 0;
 
             if (item.domains.length === 0) {
-                item.domains.push({ domain_id: domainId, points });
+                if (!isRemovedDomain(domainId)) {
+                    item.domains.push({ domain_id: domainId, points });
+                }
 
                 continue;
             }
@@ -2156,7 +2164,14 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                         :key="domain.id"
                         class="flex min-h-10 items-center gap-2 rounded-md border border-border px-3 text-sm"
                     >
-                        <input v-model="selectedDomainIds" type="checkbox" :value="domain.id" class="size-4" @change="structureAttempted = true" />
+                        <input
+                            v-model="selectedDomainIds"
+                            type="checkbox"
+                            :value="domain.id"
+                            class="size-4"
+                            :disabled="domain.removed && !selectedDomainIds.includes(domain.id)"
+                            @change="structureAttempted = true"
+                        />
                         {{ domain.label }}
                     </label>
                 </div>
@@ -2184,7 +2199,7 @@ function submit(intent: 'save' | 'prepare', impactFingerprint: string | null = n
                             <Button type="button" variant="outline" size="sm" @click="removeQuickQuestion(domainId)">
                                 {{ (quickItemsByDomain.get(domainId)?.length ?? 0) === 1 ? 'Remover domínio' : '− Questão' }}
                             </Button>
-                            <Button type="button" variant="outline" size="sm" @click="addQuickQuestion(domainId)">
+                            <Button v-if="!isRemovedDomain(domainId)" type="button" variant="outline" size="sm" @click="addQuickQuestion(domainId)">
                                 <Plus class="size-4" /> Questão
                             </Button>
                         </div>
