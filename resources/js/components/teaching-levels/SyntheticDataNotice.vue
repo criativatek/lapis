@@ -40,12 +40,20 @@ const experiment = computed(() => page.props.higherExperiment ?? null);
             >
         </p>
         <p v-if="experiment.twoFactorRequired" data-test="two-factor-required">
-            Para registar dados reais,
+            Para alterar dados,
             <Link
                 href="/settings/security"
                 class="inline-flex min-h-11 items-center font-medium underline sm:min-h-0"
                 >ative a autenticação em dois passos</Link
             >.
+        </p>
+        <p v-if="!experiment.conditionsPending && !experiment.ended">
+            <Link
+                href="/superior/condicoes"
+                class="inline-flex min-h-11 items-center underline sm:min-h-0"
+                data-test="read-conditions"
+                >Ver as condições</Link
+            >
         </p>
         <p v-if="experiment.endsOn" data-test="experiment-ending">
             A fase experimental termina a {{ experiment.endsOn }}. Os dados

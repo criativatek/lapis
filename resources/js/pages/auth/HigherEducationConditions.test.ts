@@ -18,7 +18,7 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 describe('HigherEducationConditions', () => {
-    it('só avança com a única caixa, e explica a autenticação em dois passos', async () => {
+    it('só avança com a única caixa, e uma versão nova desmarca-a', async () => {
         const wrapper = mount(HigherEducationConditions, {
             props: {
                 conditions: {
@@ -27,20 +27,52 @@ describe('HigherEducationConditions', () => {
                     items: [{ title: 'É experimental.', body: 'Ensaio.' }],
                     acceptance: 'Li e aceito.',
                 },
-                twoFactorRequired: true,
+                twoFactorRequired: false,
+                acceptedOn: null,
             },
         });
         const button = wrapper.find('[data-test="accept-higher-conditions"]');
 
-        expect(wrapper.find('[data-test="two-factor-required"]').exists()).toBe(
-            true,
-        );
         expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
         expect(button.attributes('disabled')).toBeDefined();
         await wrapper.find('[data-test="accept-conditions"]').setValue(true);
         expect(button.attributes('disabled')).toBeUndefined();
 
+        await wrapper.setProps({
+            conditions: {
+                mode: 'synthetic',
+                version: 'versao-seguinte',
+                items: [],
+                acceptance: 'Li e aceito.',
+            },
+        });
+        expect(
+            wrapper.find('[data-test="accept-higher-conditions"]').attributes(
+                'disabled',
+            ),
+        ).toBeDefined();
+
         await wrapper.find('form').trigger('submit');
         expect(post).toHaveBeenCalledWith('/superior/condicoes');
+    });
+
+    it('sem a autenticação em dois passos só explica como ativar, sem caixa', () => {
+        const wrapper = mount(HigherEducationConditions, {
+            props: {
+                conditions: {
+                    mode: 'real_data',
+                    version: 'v',
+                    items: [],
+                    acceptance: 'Li e aceito.',
+                },
+                twoFactorRequired: true,
+                acceptedOn: null,
+            },
+        });
+
+        expect(wrapper.find('[data-test="two-factor-required"]').exists()).toBe(
+            true,
+        );
+        expect(wrapper.find('input[type="checkbox"]').exists()).toBe(false);
     });
 });

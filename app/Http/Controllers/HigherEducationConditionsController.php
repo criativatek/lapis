@@ -22,20 +22,18 @@ class HigherEducationConditionsController extends Controller
 {
     public function __construct(private CurrentOrganization $currentOrganization) {}
 
-    public function show(Request $request): Response|RedirectResponse
+    public function show(Request $request): Response
     {
         $organization = $this->currentOrganization->get();
-
-        if (Conditions::accepted($organization, $this->actor($request))) {
-            return to_route('higher-education.index');
-        }
-
         $user = $this->actor($request);
+        // Quem já aceitou volta aqui para reler o que aceitou, sem nada para assinalar.
+        $acceptance = Conditions::currentAcceptance($organization, $user);
 
         return Inertia::render('auth/HigherEducationConditions', [
-            'conditions' => Conditions::text(Conditions::mode($organization, $user), ExperimentNotice::untilDate($organization)),
-            // Autorizada para dados reais mas sem autenticação em dois passos: o ecrã diz como a ativar.
+            'conditions' => Conditions::text(Conditions::mode($organization), ExperimentNotice::untilDate($organization)),
+            // Autorizada para dados reais mas sem autenticação em dois passos: o ecrã só diz como a ativar.
             'twoFactorRequired' => Conditions::needsTwoFactor($organization, $user),
+            'acceptedOn' => $acceptance?->accepted_at->setTimezone($organization->timezone)->format('d/m/Y'),
         ]);
     }
 
@@ -45,7 +43,12 @@ class HigherEducationConditionsController extends Controller
 
         $organization = $this->currentOrganization->get();
         $user = $this->actor($request);
-        $mode = Conditions::mode($organization, $user);
+        $mode = Conditions::mode($organization);
+
+        // Sem a autenticação em dois passos não há nada que aceitar: não se regista aceitação nenhuma.
+        if (Conditions::needsTwoFactor($organization, $user)) {
+            throw ValidationException::withMessages(['accept' => Conditions::refusal($organization, $user)]);
+        }
 
         $request->validate([
             'version' => ['required', 'string'],
@@ -59,7 +62,10 @@ class HigherEducationConditionsController extends Controller
             throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
         }
 
-        $accept->handle($organization, $user, $mode);
+        if (! Conditions::accepted($organization, $user)) {
+            $accept->handle($organization, $user, $mode);
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Condições aceites.')]);
 
         return to_route('higher-education.index');

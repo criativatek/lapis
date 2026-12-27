@@ -18,15 +18,10 @@ final class Conditions
 
     public const REAL_DATA = 'real_data';
 
-    /**
-     * «Dados reais» exige, cumulativamente: a conta autorizada (`realDataAuthorised`) e quem escreve
-     * com a autenticação em dois passos ativa. Tudo o resto é «fictícios».
-     */
-    public static function mode(Organization $organization, ?User $user): string
+    /** A modalidade das condições que se aplica à conta: «dados reais» só numa organização autorizada. */
+    public static function mode(Organization $organization): string
     {
-        return $user !== null && $user->hasEnabledTwoFactorAuthentication() && self::realDataAuthorised($organization)
-            ? self::REAL_DATA
-            : self::SYNTHETIC;
+        return self::realDataAuthorised($organization) ? self::REAL_DATA : self::SYNTHETIC;
     }
 
     /**
@@ -42,10 +37,27 @@ final class Conditions
             && ! Activation::accessIsSelfService((int) $organization->getKey());
     }
 
-    /** Autorizada para dados reais, mas falta a autenticação em dois passos a esta pessoa. */
+    /**
+     * Numa organização autorizada a dados reais, escrever exige a autenticação em dois passos ativa,
+     * seja qual for a modalidade já aceite (as chaves de acesso não contam).
+     */
     public static function needsTwoFactor(Organization $organization, User $user): bool
     {
         return ! $user->hasEnabledTwoFactorAuthentication() && self::realDataAuthorised($organization);
+    }
+
+    /** Se esta pessoa pode alterar dados do ensino superior nesta organização. */
+    public static function canWrite(Organization $organization, User $user): bool
+    {
+        return ! self::needsTwoFactor($organization, $user) && self::accepted($organization, $user);
+    }
+
+    /** O motivo do bloqueio, para quem não pode escrever. */
+    public static function refusal(Organization $organization, User $user): string
+    {
+        return self::needsTwoFactor($organization, $user)
+            ? __('Para alterar dados do ensino superior é preciso ter a autenticação em dois passos ativa (Configurações › Segurança). Nada foi gravado.')
+            : __('Antes de alterar dados do ensino superior, é preciso aceitar as condições em vigor. Nada foi gravado.');
     }
 
     public static function version(string $mode): string
@@ -76,25 +88,21 @@ final class Conditions
         ];
     }
 
-    /**
-     * Se esta pessoa, nesta organização, já aceitou a versão em vigor da modalidade aplicável.
-     *
-     * Quem já aceitou «dados reais» e deixou de ter a autenticação em dois passos NÃO passa para os
-     * fictícios por isso: o que lá está é real, e a escrita espera que a volte a ativar.
-     */
+    /** Se esta pessoa, nesta organização, já aceitou a versão em vigor da modalidade aplicável. */
     public static function accepted(Organization $organization, User $user): bool
     {
-        $mode = self::mode($organization, $user);
-        $lapsed = self::needsTwoFactor($organization, $user);
+        return self::currentAcceptance($organization, $user) !== null;
+    }
 
-        return app(CurrentOrganization::class)->runFor($organization, function () use ($user, $mode, $lapsed): bool {
-            $own = HigherEducationConditionAcceptance::query()->where('user_id', $user->getKey());
+    public static function currentAcceptance(Organization $organization, User $user): ?HigherEducationConditionAcceptance
+    {
+        $mode = self::mode($organization);
 
-            if ($lapsed && (clone $own)->where('mode', self::REAL_DATA)->exists()) {
-                return false;
-            }
-
-            return $own->where('mode', $mode)->where('version', self::version($mode))->exists();
-        });
+        return app(CurrentOrganization::class)->runFor($organization, fn (): ?HigherEducationConditionAcceptance => HigherEducationConditionAcceptance::query()
+            ->where('user_id', $user->getKey())
+            ->where('mode', $mode)
+            ->where('version', self::version($mode))
+            ->latest('id')
+            ->first());
     }
 }

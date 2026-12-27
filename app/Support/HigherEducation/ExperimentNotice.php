@@ -26,23 +26,25 @@ final class ExperimentNotice
         $entitlements = app(Entitlements::class);
         // «Terminou» só quando o acesso fechou mesmo: a administração pode tê-lo dado por outra via.
         $ended = $past && ! $entitlements->allowsFor($organization, 'higher_education');
-        $realData = Conditions::mode($organization, $user) === Conditions::REAL_DATA;
+        $realData = Conditions::mode($organization) === Conditions::REAL_DATA;
         // Só se pede a quem pode mesmo escrever: uma conta só de consulta não tem o que aceitar.
-        $pending = ! $ended && $user !== null
-            && $entitlements->accessStateFor($organization, 'higher_education') === AccessState::Allowed
-            && ! Conditions::accepted($organization, $user);
+        $writer = ! $ended && $user !== null
+            && $entitlements->accessStateFor($organization, 'higher_education') === AccessState::Allowed;
+        $twoFactor = $writer && Conditions::needsTwoFactor($organization, $user);
+        $unaccepted = $writer && ! Conditions::accepted($organization, $user);
         $format = fn (CarbonInterface $date): string => $date->copy()->setTimezone($organization->timezone)->format('d/m/Y');
         // Uma data passada nunca se anuncia como futura.
         $endsOn = $end !== null && ! $past && $end->lessThanOrEqualTo(now()->addDays(self::WARN_DAYS)) ? $format($end) : null;
 
         return [
             // Enquanto não aceitar as condições da modalidade aplicável, vale a limitação aos fictícios.
-            'syntheticDataOnly' => ! $ended && (! $realData || $pending),
-            'experimentalUntil' => $realData && ! $pending && $end !== null && ! $past && $endsOn === null ? $format($end) : null,
+            'syntheticDataOnly' => ! $ended && (! $realData || $unaccepted),
+            'experimentalUntil' => $realData && ! $unaccepted && $end !== null && ! $past && $endsOn === null ? $format($end) : null,
             'endsOn' => $endsOn,
             'ended' => $ended,
-            'conditionsPending' => $pending,
-            'twoFactorRequired' => ! $ended && $user !== null && Conditions::needsTwoFactor($organization, $user),
+            // Sem a autenticação em dois passos pede-se primeiro essa, e não a aceitação.
+            'conditionsPending' => $unaccepted && ! $twoFactor,
+            'twoFactorRequired' => $twoFactor,
         ];
     }
 

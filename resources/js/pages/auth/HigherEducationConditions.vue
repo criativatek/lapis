@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 
@@ -21,12 +22,22 @@ const props = defineProps<{
         acceptance: string;
     };
     twoFactorRequired: boolean;
+    acceptedOn: string | null;
 }>();
 
 const form = useForm({
     version: props.conditions.version,
     accept: false,
 });
+
+// As condições podem mudar com o ecrã aberto: o que se aceita é o que está à vista, por ler de novo.
+watch(
+    () => props.conditions.version,
+    (version) => {
+        form.version = version;
+        form.accept = false;
+    },
+);
 
 function submit(): void {
     form.post('/superior/condicoes');
@@ -43,13 +54,12 @@ function submit(): void {
             class="rounded-lg border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-sm"
             data-test="two-factor-required"
         >
-            Para registar dados de estudantes reais é preciso ter a autenticação
-            em dois passos ativa. Ative-a em
+            Para registar ou alterar dados é preciso ter a autenticação em
+            dois passos ativa. Ative-a em
             <Link href="/settings/security" class="font-medium underline"
                 >Configurações › Segurança</Link
             >
-            e volte a esta área. Sem ela, valem as condições para dados
-            fictícios.
+            e volte a esta área. Até lá, pode consultar e exportar.
         </p>
 
         <ul
@@ -73,27 +83,38 @@ function submit(): void {
             >
         </p>
 
-        <label class="flex min-h-11 items-start gap-3 text-sm">
-            <input
-                v-model="form.accept"
-                type="checkbox"
-                class="mt-1 size-4 shrink-0 accent-primary"
-                data-test="accept-conditions"
-            />
-            <span>{{ conditions.acceptance }}</span>
-        </label>
-        <InputError :message="form.errors.accept" />
-
-        <Button
-            type="submit"
-            class="min-h-11 w-full"
-            :disabled="!form.accept || form.processing"
-            data-test="accept-higher-conditions"
-            >Aceitar e continuar</Button
+        <p
+            v-if="acceptedOn"
+            class="text-sm text-muted-foreground"
+            data-test="accepted-on"
         >
+            Aceitou estas condições em {{ acceptedOn }}.
+        </p>
+        <template v-else-if="!twoFactorRequired">
+            <label class="flex min-h-11 items-start gap-3 text-sm">
+                <input
+                    v-model="form.accept"
+                    type="checkbox"
+                    class="mt-1 size-4 shrink-0 accent-primary"
+                    data-test="accept-conditions"
+                />
+                <span>{{ conditions.acceptance }}</span>
+            </label>
+            <InputError :message="form.errors.accept" />
+
+            <Button
+                type="submit"
+                class="min-h-11 w-full"
+                :disabled="!form.accept || form.processing"
+                data-test="accept-higher-conditions"
+                >Aceitar e continuar</Button
+            >
+        </template>
         <Button variant="ghost" class="min-h-11 w-full" as-child>
             <Link href="/superior" data-test="accept-later"
-                >Só consultar, por agora</Link
+                >{{
+                    acceptedOn ? 'Voltar ao ensino superior' : 'Só consultar, por agora'
+                }}</Link
             >
         </Button>
     </form>

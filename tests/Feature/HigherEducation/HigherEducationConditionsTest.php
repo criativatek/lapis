@@ -118,7 +118,19 @@ class HigherEducationConditionsTest extends TestCase
         $this->post('/superior/anos', self::YEAR)->assertSessionHasNoErrors();
         $this->assertSame(1, $this->years());
         $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page->where('higherExperiment.conditionsPending', false));
-        $this->get('/superior/condicoes')->assertRedirect(route('higher-education.index'));
+        // Depois de aceitar, o mesmo ecrã serve para reler, sem nada para assinalar.
+        $this->get('/superior/condicoes')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('acceptedOn', now()->setTimezone('Europe/Lisbon')->format('d/m/Y')));
+        $this->accept()->assertRedirect(route('higher-education.index'));
+        $this->assertSame(1, $this->acceptances());
+    }
+
+    public function test_an_inertia_write_comes_back_with_an_error_instead_of_looking_saved(): void
+    {
+        $response = $this->from('/superior')->post('/superior/anos', self::YEAR, ['X-Inertia' => 'true', 'X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'text/html, application/xhtml+xml']);
+
+        $response->assertRedirect('/superior')->assertSessionHasErrors('conditions');
+        $this->assertSame(0, $this->years());
     }
 
     public function test_a_new_version_asks_again_and_leaves_reading_export_and_data_as_they_were(): void
@@ -208,12 +220,18 @@ class HigherEducationConditionsTest extends TestCase
         $this->enableRealData();
         $version = config('higher_education_conditions.real_data.version');
 
-        // Autorizada mas sem 2FA: continuam os fictícios, e o ecrã e a faixa dizem como ativar.
+        // Autorizada mas sem 2FA: não se escreve, nem há o que aceitar.
         $this->get('/superior')->assertInertia(fn (AssertableInertia $page) => $page
             ->where('higherExperiment.twoFactorRequired', true)
             ->where('higherExperiment.syntheticDataOnly', true)
             ->where('higherExperiment.conditionsPending', false));
+        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('twoFactorRequired', true)->where('conditions.mode', 'real_data'));
         $this->accept(['version' => $version])->assertSessionHasErrors('accept');
+        $this->postJson('/superior/anos', self::YEAR)->assertForbidden()
+            ->assertJsonPath('reason', 'higher_education_conditions')
+            ->assertJsonPath('message', fn (string $message) => str_contains($message, 'dois passos'));
+        $this->assertSame(1, $this->acceptances());
 
         $this->enableTwoFactor($this->teacher);
         $this->post('/superior/anos', self::YEAR)->assertRedirect(route('higher-education.conditions'));
@@ -222,7 +240,6 @@ class HigherEducationConditionsTest extends TestCase
             ->where('higherExperiment.syntheticDataOnly', true)
             ->where('higherExperiment.conditionsPending', true)
             ->where('higherExperiment.twoFactorRequired', false));
-        $this->get('/superior/condicoes')->assertInertia(fn (AssertableInertia $page) => $page->where('conditions.mode', 'real_data'));
         $this->accept(['version' => $version])->assertSessionHasNoErrors();
 
         $this->assertSame(1, DB::table('higher_education_condition_acceptances')->where('mode', 'real_data')->where('version', $version)->count());
@@ -231,11 +248,13 @@ class HigherEducationConditionsTest extends TestCase
             ->where('higherExperiment.syntheticDataOnly', false)
             ->where('higherExperiment.experimentalUntil', now()->addDays(90)->setTimezone('Europe/Lisbon')->format('d/m/Y')));
 
-        // Sem 2FA depois de dados reais: não passa para os fictícios, a escrita para.
+        // Desativar a 2FA para a escrita, sem ciclo de aceitações.
         $this->teacher->forceFill(['two_factor_secret' => null, 'two_factor_confirmed_at' => null])->save();
         $year = AcademicYear::query()->withoutGlobalScopes()->sole();
         $this->put("/superior/anos/{$year->ulid}", [...self::YEAR, 'label' => 'Outro'])->assertRedirect(route('higher-education.conditions'));
+        $this->accept(['version' => $version])->assertSessionHasErrors('accept');
         $this->assertSame('2026/2027 Fictício', $year->refresh()->label);
+        $this->assertSame(2, $this->acceptances());
     }
 
     public function test_real_data_can_be_authorised_for_one_organization_only(): void
