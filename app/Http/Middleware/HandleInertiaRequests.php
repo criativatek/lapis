@@ -13,6 +13,7 @@ use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Help\LapisCharacterContext;
 use App\Support\HigherEducation\Activation;
 use App\Support\HigherEducation\ExperimentNotice;
 use App\Support\HigherEducation\SelfService;
@@ -170,6 +171,12 @@ class HandleInertiaRequests extends Middleware
                 || ! app(CurrentOrganization::class)->get()->isPersonal() || ! app(PersonalCollaboration::class)->participates($user)
                 ? []
                 : ['personalCollaborationAwaiting' => fn (): int => app(PersonalCollaboration::class)->awaitingCount($user)]),
+            // A personagem «Lápis»: a chave só existe com a flag ligada e com
+            // sessão. Nas páginas de avaliação, documentos ou projeção vem sem figura. Fora
+            // disso as props partilhadas ficam byte a byte como eram.
+            ...($user === null || ! $hasOrganization || ! LapisCharacterContext::enabled()
+                ? []
+                : ['lapisCharacter' => fn (): array => app(LapisCharacterContext::class)->props($request)]),
             // A turma de demonstração: só a chave, e só ligada (`lapis.demo_class_enabled`).
             // Desligada, as props partilhadas ficam byte a byte como eram.
             ...(! RequireDemoClass::enabled() ? [] : ['demoClassEnabled' => true]),
