@@ -4,10 +4,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\AiUsageMonthRequest;
-use App\Models\AuditEvent;
-use App\Models\User;
 use App\Services\Ai\Gateway\AiUsagePerUser;
 use App\Services\Audit\AuditLog;
+use App\Support\Ai\AiUsageViewAudit;
 use App\Support\Retention\RetentionPolicy;
 use Carbon\CarbonImmutable;
 use Inertia\Inertia;
@@ -29,6 +28,7 @@ class AdminAiUsageController extends Controller
         protected AiUsagePerUser $usage,
         protected AuditLog $audit,
         protected RetentionPolicy $retention,
+        protected AiUsageViewAudit $views,
     ) {}
 
     public function index(AiUsageMonthRequest $request): Response
@@ -42,7 +42,7 @@ class AdminAiUsageController extends Controller
             ...$this->usage->forMonth($month),
         ]);
 
-        $this->recordView($request->user(), $month->format('Y-m'));
+        $this->views->record($request->user(), $month->format('Y-m'));
 
         return $page;
     }
@@ -140,30 +140,5 @@ class AdminAiUsageController extends Controller
         rsort($months);
 
         return $months;
-    }
-
-    private function recordView(?User $admin, string $month): void
-    {
-        if ($admin === null) {
-            return;
-        }
-
-        // Sem o scope de organização: o evento é de plataforma (organization_id NULL).
-        $alreadyRecorded = AuditEvent::query()
-            ->withoutGlobalScope('organization')
-            ->where('event', 'admin.ai_usage_viewed')
-            ->where('causer_id', $admin->getKey())
-            ->where('properties->month', $month)
-            ->where('created_at', '>=', now()->subMinutes(AdminUsageController::VIEW_DEDUP_MINUTES))
-            ->exists();
-
-        if (! $alreadyRecorded) {
-            $this->audit->recordPlatform(
-                'admin.ai_usage_viewed',
-                $admin,
-                'Consultou o consumo de IA por utilizador.',
-                ['month' => $month],
-            );
-        }
     }
 }

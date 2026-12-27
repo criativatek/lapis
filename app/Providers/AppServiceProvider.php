@@ -6,6 +6,7 @@ use App\Http\Requests\Demo\RecalculateDemoRequest;
 use App\Models\PlatformSetting;
 use App\Policies\OrganizationMembershipPolicy;
 use App\Services\Ai\AiTextProviders;
+use App\Services\Ai\Budget\AiBudgetAlerts;
 use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
@@ -17,6 +18,7 @@ use App\Services\Import\Correction\GenericSpreadsheetParser;
 use App\Services\Import\Correction\IntuitivoXlsxParser;
 use App\Services\Import\Correction\PlickersCsvParser;
 use App\Support\Accompaniment\SupportStartGuard;
+use App\Support\Ai\AuditedAiBudgetAlerts;
 use App\Support\Characterisation\DecreeLaw54CodeResolver;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Entitlements\Entitlements;
@@ -113,6 +115,7 @@ class AppServiceProvider extends ServiceProvider
     protected function registerWritingAssistant(): void
     {
         $this->app->singleton(AiTextProviders::class);
+        $this->app->bind(AiBudgetAlerts::class, AuditedAiBudgetAlerts::class);
 
         $this->app->singleton(ChatCompletionsProvider::class, fn (): ChatCompletionsProvider => new ChatCompletionsProvider(
             endpoint: (string) config('lapis.ai.endpoint'),
