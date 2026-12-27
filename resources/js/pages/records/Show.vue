@@ -10,8 +10,10 @@ import RecordCommunicationDialog from '@/components/records/RecordCommunicationD
 import { warningFactUrl } from '@/components/records/warningFacts';
 import WarningFactsDialog from '@/components/records/WarningFactsDialog.vue';
 import { Spinner } from '@/components/ui/spinner';
+import { isPending, queueWrite } from '@/composables/teacherWrites';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { todayInTimeZone } from '@/lib/appDate';
 import { newSubmissionKey } from '@/lib/submissionKey';
 import HomeworkGrid from './HomeworkGrid.vue';
@@ -222,7 +224,7 @@ type FormData = {
 
 const DEFAULT_KIND = 'note';
 
-const form = useForm<FormData>({
+const blankRecord = (): FormData => ({
     kind: DEFAULT_KIND,
     disciplinary_severity: null,
     homework_status: null,
@@ -245,6 +247,20 @@ const form = useForm<FormData>({
     submission_expected: null,
     recreate_removed: false,
 });
+
+const form = useForm<FormData>(blankRecord());
+
+/**
+ * UM FORMULÁRIO EM BRANCO É SEMPRE EM BRANCO.
+ *
+ * Depois de cada gravação o `useForm` passa a ter por omissão o que lá estava escrito; um
+ * `reset()` trazia de volta o texto de um aluno para um «Novo registo» de outro (ou da turma
+ * inteira). Antes de repor, voltam-se a dizer os valores de partida.
+ */
+function resetToBlank(...fields: (keyof FormData)[]): void {
+    form.defaults?.(blankRecord());
+    form.reset(...fields);
+}
 
 // Creating (never editing — one existing record always targets at most one
 // student) can target the whole class or one/many specific students at
@@ -545,7 +561,47 @@ function throughGrid(event: Event, apply: (value: string) => void, current: () =
     homeworkGrid.value.request(() => apply(value));
 }
 
+// Sair com um registo a meio pergunta; o que se compôs não desaparece em silêncio.
+// Numa edição compara-se com o registo tal como foi aberto.
+const editBaseline = ref('');
+
+const unsavedRecord = useUnsavedForm(form, {
+    label: 'Registo',
+    // Gravar a grelha de TPC, desfazer ou eliminar um registo não leva o que se está a compor.
+    pageWritesPass: true,
+    isDirty: () => (editingUlid.value ? editSnapshot() !== editBaseline.value : createFormHasContent.value),
+    discard: () => cancelEdit(),
+});
+
+function editSnapshot(): string {
+    return JSON.stringify([
+        form.kind,
+        form.description,
+        form.occurred_at,
+        form.enrollment_id,
+        form.domain_id,
+        form.disciplinary_severity,
+        form.homework_status,
+        form.participation_level,
+        form.activity_evaluation,
+        form.activity_include_in_report,
+        form.quick_phrases,
+        form.materials,
+        form.unavailability_reason,
+    ]);
+}
+
+// Abrir outro registo não deita fora, sem perguntar, o que está escrito.
+// Enquanto um registo grava, o formulário é dele: não se abre outro por cima.
 function edit(record: EvidenceRecordRow): void {
+    if (form.processing) {
+        return;
+    }
+
+    unsavedRecord.request(() => openRecord(record));
+}
+
+function openRecord(record: EvidenceRecordRow): void {
     savedIndividualUlid.value = null;
     editingUlid.value = record.ulid;
     incidentRewriteSuggestion.value = null;
@@ -569,11 +625,12 @@ function edit(record: EvidenceRecordRow): void {
     form.lesson_id = record.lesson_id ?? null;
     // Ao corrigir um registo não se aplica advertência nenhuma.
     form.apply_warning = false;
+    editBaseline.value = editSnapshot();
 }
 
 function cancelEdit(): void {
     editingUlid.value = null;
-    form.reset();
+    resetToBlank();
     // Explícito, sem depender do que o reset() repõe: uma composição nova é outra submissão.
     form.submission_key = newSubmissionKey();
     form.clearErrors();
@@ -606,7 +663,7 @@ const createFormHasContent = computed(
 /** Limpar o que se compôs sem sair do modo de criação. */
 function clearCreateForm(): void {
     savedIndividualUlid.value = null;
-    form.reset();
+    resetToBlank();
     form.submission_key = newSubmissionKey();
     form.clearErrors();
     createTargetMode.value = 'whole_class';
@@ -620,11 +677,18 @@ function submit(): void {
             return;
         }
 
-        form.put(`/records/${editingUlid.value}`, {
+        const sentUlid = editingUlid.value;
+
+        form.put(`/records/${sentUlid}`, {
             preserveScroll: true,
             onSuccess: () => {
+                // Entretanto pode já estar outro registo aberto.
+                if (editingUlid.value !== sentUlid) {
+                    return;
+                }
+
                 editingUlid.value = null;
-                form.reset();
+                resetToBlank();
                 form.submission_key = newSubmissionKey();
                 incidentRewriteSuggestion.value = null;
                 incidentRewriteErrorMessage.value = null;
@@ -654,7 +718,7 @@ function submit(): void {
             form.recreate_removed = false;
         },
         onSuccess: () => {
-            form.reset(
+            resetToBlank(
                 'description',
                 'enrollment_id',
                 'enrollment_ids',
@@ -705,12 +769,15 @@ function resolveConflict(choice: ConflictChoice, recreate = false): void {
 
 /** Desfazer um registo acabado de criar, dentro do prazo, mesmo depois de o aviso desaparecer. */
 function undo(record: EvidenceRecordRow): void {
-    router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, { preserveScroll: true });
+    void queueWrite((track) =>
+        router.post(`/classes/${props.schoolClass.ulid}/records/desfazer`, { records: [record.ulid] }, track({ preserveScroll: true })),
+        { key: `record:${record.ulid}` },
+    );
 }
 
 function remove(record: EvidenceRecordRow): void {
     if (confirm('Eliminar este registo?')) {
-        router.delete(`/records/${record.ulid}`, { preserveScroll: true });
+        void queueWrite((track) => router.delete(`/records/${record.ulid}`, track({ preserveScroll: true })), { key: `record:${record.ulid}` });
     }
 }
 
@@ -769,7 +836,9 @@ function showRecord(ulid: string): void {
 
 function unlinkWarningFact(warningUlid: string, factUlid: string): void {
     if (confirm('Retirar este registo da advertência? Os dois registos mantêm-se.')) {
-        router.delete(warningFactUrl(warningUlid, factUlid), { preserveScroll: true, preserveState: true });
+        void queueWrite((track) =>
+            router.delete(warningFactUrl(warningUlid, factUlid), track({ preserveScroll: true, preserveState: true })),
+        );
     }
 }
 
@@ -861,6 +930,17 @@ function dismissSavedNotice(): void {
     savedIndividualUlid.value = null;
 }
 
+// Numa caixa de seleção ou numa lista o `input` chega antes do `change`, que é o que o `v-model`
+// ouve: redesenhar aí a página repunha o valor antigo. O aviso sai no `change`.
+function dismissSavedNoticeOnTyping(event: Event): void {
+    const target = event.target;
+    const choice = target instanceof HTMLSelectElement || (target instanceof HTMLInputElement && (target.type === 'checkbox' || target.type === 'radio'));
+
+    if (!choice) {
+        dismissSavedNotice();
+    }
+}
+
 const stopListeningStart = router.on('start', () => {
     savedIndividualUlid.value = null;
 });
@@ -928,6 +1008,7 @@ function requestIncidentRewrite(): void {
 function sendIncidentRewrite(): void {
     isRewritingIncident.value = true;
 
+    // Fora da fila de gravações: não grava nada e não pode atrasar quem grava.
     router.post(
         `/classes/${props.schoolClass.ulid}/records/aperfeicoar-descricao`,
         { kind: form.kind, description: form.description },
@@ -996,7 +1077,9 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNotice" @change="dismissSavedNotice">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 rounded-lg border border-border p-4" @submit.prevent="submit" @input="dismissSavedNoticeOnTyping" @change="dismissSavedNotice">
+            <!-- Enquanto grava, nada se mexe: o que foi enviado e o que está no ecrã são o mesmo. -->
+            <fieldset :disabled="form.processing" class="min-w-0 space-y-3">
             <p v-if="lessonContext" class="text-xs text-muted-foreground" data-test="lesson-context">A partir da {{ lessonContext.label }}. {{ lessonContext.date <= today ? 'A data do registo é a da aula.' : 'A aula ainda não aconteceu: o registo fica com a data de hoje.' }}</p>
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
@@ -1303,6 +1386,7 @@ watch(
                     v-model="form.description"
                     rows="2"
                     maxlength="1000"
+                    :readonly="form.processing"
                     class="w-full rounded-md border border-border bg-background px-3 py-2"
                     :placeholder="metaFor(form.kind).descriptionPlaceholder"
                 ></textarea>
@@ -1505,6 +1589,7 @@ watch(
                     Preparar comunicação
                 </button>
             </p>
+            </fieldset>
         </form>
 
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1611,7 +1696,7 @@ watch(
                         type="button"
                         class="inline-flex min-h-11 items-center rounded-md px-2 text-xs font-medium text-primary hover:bg-muted/40"
                         data-test="record-undo"
-                        @click="undo(record)"
+                        :disabled="isPending(`record:${record.ulid}`)" @click="undo(record)"
                     >
                         Desfazer
                     </button>
@@ -1619,6 +1704,7 @@ watch(
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"
                         :aria-label="`Editar registo de ${recordSubjectInSentence(record)}`"
+                        :disabled="form.processing"
                         @click="edit(record)"
                     >
                         <Pencil class="size-4" />
@@ -1627,7 +1713,7 @@ watch(
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600"
                         :aria-label="`Remover registo de ${recordSubjectInSentence(record)}`"
-                        @click="remove(record)"
+                        :disabled="isPending(`record:${record.ulid}`)" @click="remove(record)"
                     >
                         <Trash2 class="size-4" />
                     </button>

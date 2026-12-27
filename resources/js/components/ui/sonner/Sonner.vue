@@ -10,8 +10,11 @@ const props = defineProps<ToasterProps>()
 </script>
 
 <template>
+  <!-- Um aviso com botão tem de se poder tocar com um diálogo aberto (que desliga os cliques no
+       resto da página), e tocar-lhe não conta como «clicar fora» dele — fechava-o, com o texto. -->
+  <div class="contents" data-toast-host @pointerdown.stop @mousedown.stop @touchstart.stop.passive @focusin.stop @click.stop>
   <Sonner
-    :class="cn('toaster group', props.class)"
+    :class="cn('toaster group pointer-events-auto', props.class)"
     :style="{
       '--normal-bg': 'var(--popover)',
       '--normal-text': 'var(--popover-foreground)',
@@ -41,4 +44,5 @@ const props = defineProps<ToasterProps>()
       <XIcon class="size-4" />
     </template>
   </Sonner>
+  </div>
 </template>

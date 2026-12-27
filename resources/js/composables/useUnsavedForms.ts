@@ -1,4 +1,23 @@
-import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
+import {
+    computed,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    shallowReactive,
+    watch,
+} from 'vue';
+import { toast } from 'vue-sonner';
+import { copy, editedSinceSend, hasLaterEdits, keepLaterEdits } from '@/composables/keepLaterEdits';
+import {
+    dropWrites,
+    isDispatching,
+    isQueueBusy,
+    isStalled,
+    staysOnPage,
+    pendingWrites,
+    queueWrite,
+    resetTeacherWritesForTests,
+} from '@/composables/teacherWrites';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 
 /**
@@ -33,18 +52,48 @@ export type UnsavedSource = {
     label?: string | ((exitPath: string | null) => string);
     /** A gravação em curso, até ao fim do pedido: quem quer sair espera por ela. */
     inFlight?: () => Promise<unknown> | null;
+    /**
+     * As outras ações da página (gravar outra coisa, eliminar uma linha) não saem dela nem
+     * levam este trabalho: só as navegações e as saídas (terminar sessão, mudar de
+     * organização) perguntam.
+     */
+    pageWritesPass?: boolean;
 };
+
 
 const sources = shallowReactive(new Set<UnsavedSource>());
 
-type Host = { request: (source: UnsavedSource, action: () => void) => void };
+type Host = {
+    request: (source: UnsavedSource, action: () => void) => void;
+    requestAll: (action: () => void) => void;
+};
 
 let host: Host | null = null;
 
-function labelOf(source: UnsavedSource, exitPath: string | null): string | null {
-    const label = typeof source.label === 'function' ? source.label(exitPath) : source.label;
+function labelOf(
+    source: UnsavedSource,
+    exitPath: string | null,
+): string | null {
+    const label =
+        typeof source.label === 'function'
+            ? source.label(exitPath)
+            : source.label;
 
     return label === undefined || label === '' ? null : label;
+}
+
+/**
+ * Corre uma ação que tira a página do sítio (finalizar, derivar): havendo QUALQUER coisa por
+ * guardar nos formulários registados, pergunta primeiro.
+ */
+export function requestLeaving(action: () => void): void {
+    if (host === null) {
+        action();
+
+        return;
+    }
+
+    host.requestAll(action);
 }
 
 /**
@@ -52,7 +101,9 @@ function labelOf(source: UnsavedSource, exitPath: string | null): string | null 
  * a ação já, ou — havendo texto por guardar NESTE formulário — pergunta primeiro
  * (fechar um diálogo, cancelar uma edição).
  */
-export function useUnsavedSource(source: UnsavedSource): { request: (action: () => void) => void } {
+export function useUnsavedSource(source: UnsavedSource): {
+    request: (action: () => void) => void;
+} {
     onMounted(() => sources.add(source));
     onBeforeUnmount(() => sources.delete(source));
 
@@ -71,6 +122,7 @@ export function useUnsavedSource(source: UnsavedSource): { request: (action: () 
 
 /** O que a guarda precisa de um `useForm` do Inertia — e só isso, para servir também os formulários dos testes. */
 type InertiaFormLike = {
+    data?: () => Record<string, unknown>;
     isDirty?: boolean;
     processing?: boolean;
     wasSuccessful?: boolean;
@@ -80,6 +132,10 @@ type InertiaFormLike = {
     clearErrors?: () => unknown;
 };
 
+function snapshot(data: Record<string, unknown> | undefined): Record<string, unknown> | null {
+    return data === undefined ? null : copy(data);
+}
+
 /**
  * Regista um `useForm` do Inertia.
  *
@@ -87,6 +143,10 @@ type InertiaFormLike = {
  *    parte dele é trabalho — p. ex. só o texto);
  *  - a gravação do próprio formulário reconhece-se por passar no seu `submit`
  *    (é por lá que passam `post`, `put`, `patch`…), e nunca é interrogada;
+ *  - quem quer sair durante o envio espera pelo fim do pedido;
+ *  - os envios passam pela fila da página (`teacherWrites`): um segundo formulário não
+ *    cancela o que ainda está a caminho;
+ *  - o que se escreve durante o envio continua por guardar (`keepLaterEdits`);
  *  - depois de uma gravação aceite, o Inertia reancora os valores por omissão e
  *    o formulário deixa de estar «por guardar» sozinho;
  *  - `submit` (o gesto de guardar da página) dá ao diálogo «Guardar e continuar».
@@ -98,6 +158,7 @@ export function useUnsavedForm(
         submit?: () => void;
         isDirty?: () => boolean;
         discard?: () => void;
+        pageWritesPass?: boolean;
     } = {},
 ): { request: (action: () => void) => void } {
     const target = form as InertiaFormLike;
@@ -105,32 +166,128 @@ export function useUnsavedForm(
     let submissions = 0;
 
     if (typeof target.submit === 'function') {
-        const original = target.submit.bind(target) as (...args: unknown[]) => unknown;
+        const original = target.submit.bind(target) as (
+            ...args: unknown[]
+        ) => unknown;
+
+        // À espera de vez na fila: um segundo toque em «Guardar» não duplica o envio.
+        let queued = false;
 
         target.submit = ((...args: unknown[]) => {
-            submitting = true;
+            // `submit(method, url, options)` ou `submit({ method, url }, options)`.
+            const byName = typeof args[0] === 'string';
+            const position = byName ? 2 : 1;
+            const method = byName
+                ? args[0]
+                : (args[0] as { method?: string }).method;
+
+            const dispatch = (sendOptions: unknown): void => {
+                args[position] = sendOptions;
+                submitting = true;
+
+                try {
+                    original(...args);
+                } finally {
+                    submitting = false;
+                }
+            };
+
             submissions++;
 
-            try {
-                return original(...args);
-            } finally {
-                submitting = false;
+            // Um `get` (filtros, pesquisa) não grava nada.
+            if (method === 'get') {
+                dispatch(args[position]);
+
+                return;
             }
+
+            if (queued) {
+                toast.info('Ainda a guardar: aguarde um momento.');
+
+                // Nada foi enviado: quem compara com o enviado mantém o que tinha.
+                return false;
+            }
+
+            queued = true;
+            // Se tiver de esperar pela vez, leva o que estava escrito no clique — nunca o que o
+            // formulário tiver depois (outro registo aberto, «Cancelar»).
+            const clicked = isQueueBusy() ? snapshot(target.data?.()) : null;
+
+            if (clicked !== null) {
+                target.processing = true;
+            }
+
+            void queueWrite((track) => {
+                queued = false;
+                const sendOptions = track((args[position] ?? {}) as object);
+
+                if (clicked === null) {
+                    dispatch(sendOptions);
+
+                    return;
+                }
+
+                const current = snapshot(target.data?.());
+                target.processing = false;
+                Object.assign(target, clicked);
+
+                try {
+                    dispatch(sendOptions);
+                } finally {
+                    Object.assign(target, current);
+                }
+            }, { owner: form });
         }) as InertiaFormLike['submit'];
     }
 
+    // Por fora da fila: o que conta como «enviado» é o que estava no clique.
+    keepLaterEdits(form);
+
     const submit = options.submit;
 
-    return useUnsavedSource({
+    /** Resolve quando o pedido em curso acabar. */
+    function flight(): Promise<unknown> | null {
+        // Uma gravação pendurada já não retém ninguém: pergunta-se.
+        if (target.processing !== true || isStalled()) {
+            return null;
+        }
+
+        const finished = new Promise<void>((resolve) => {
+            const stop = watch(
+                () => target.processing === true,
+                (processing) => {
+                    if (!processing) {
+                        stop();
+                        resolve();
+                    }
+                },
+                { flush: 'sync' },
+            );
+        });
+        const queue = pendingWrites();
+
+        return queue === null ? finished : Promise.race([finished, queue]);
+    }
+
+    const source = useUnsavedSource({
         label: options.label,
-        isDirty: options.isDirty ?? (() => target.isDirty === true),
-        isSubmitting: () => submitting || target.processing === true,
-        discard:
-            options.discard ??
-            (() => {
-                target.reset?.();
-                target.clearErrors?.();
-            }),
+        pageWritesPass: options.pageWritesPass,
+        inFlight: flight,
+        isDirty: options.isDirty ?? (() => target.isDirty === true || hasLaterEdits(form)),
+        isSubmitting: () => submitting,
+        discard: () => {
+            // «Sair sem guardar» também retira o que este formulário tinha à espera de vez.
+            dropWrites(form);
+
+            if (options.discard !== undefined) {
+                options.discard();
+
+                return;
+            }
+
+            target.reset?.();
+            target.clearErrors?.();
+        },
         save:
             submit === undefined
                 ? undefined
@@ -161,7 +318,10 @@ export function useUnsavedForm(
 
                                   if (started) {
                                       stop();
-                                      resolve(target.wasSuccessful === true && target.hasErrors !== true);
+                                      resolve(
+                                          target.wasSuccessful === true &&
+                                              target.hasErrors !== true,
+                                      );
                                   }
                               },
                               { flush: 'sync' },
@@ -179,6 +339,20 @@ export function useUnsavedForm(
                           }
                       }),
     });
+
+    return {
+        request(action: () => void): void {
+            // Fechar um diálogo com a própria gravação a caminho não pergunta — a não ser que se
+            // tenha escrito mais depois de enviar.
+            if (target.processing === true && !isStalled() && !editedSinceSend(form)) {
+                action();
+
+                return;
+            }
+
+            source.request(action);
+        },
+    };
 }
 
 /**
@@ -202,10 +376,19 @@ export function useUnsavedFormsHost() {
 
     const guard = useUnsavedChangesGuard({
         history: true,
-        isDirty: () => dirty().length > 0,
-        isSubmitting: () => [...sources].some((source) => source.isSubmitting()),
+        isDirty: (visit) => {
+            const stays = staysOnPage(visit);
+
+            return dirty().some((source) => !stays || source.pageWritesPass !== true);
+        },
+        isSubmitting: () =>
+            isDispatching() ||
+            [...sources].some((source) => source.isSubmitting()),
         inFlight: () => {
-            const flights = [...sources].map((source) => source.inFlight?.() ?? null).filter((flight) => flight !== null);
+            const flights = [
+                pendingWrites(),
+                ...[...sources].map((source) => source.inFlight?.() ?? null),
+            ].filter((flight) => flight !== null);
 
             return flights.length === 0 ? null : Promise.all(flights);
         },
@@ -233,6 +416,10 @@ export function useUnsavedFormsHost() {
     });
 
     const self: Host = {
+        requestAll(action) {
+            scope.value = null;
+            guard.request(action);
+        },
         request(source, action) {
             scope.value = source;
             guard.request(action);
@@ -262,11 +449,20 @@ export function useUnsavedFormsHost() {
         }
 
         // Num computador partilhado, a sessão nunca pode ficar aberta sem o professor saber.
-        const stayed = guard.exitPath.value === '/logout' ? ' (a sessão não terminou)' : '';
+        const stayed =
+            guard.exitPath.value === '/logout'
+                ? ' (a sessão não terminou)'
+                : '';
 
-        return list.length > 1 ? `${list.length} formulários desta página${stayed}` : null;
+        return list.length > 1
+            ? `${list.length} formulários desta página${stayed}`
+            : null;
     });
-    const canSave = computed(() => open.value && concerned().every((source) => source.save !== undefined));
+    const canSave = computed(
+        () =>
+            open.value &&
+            concerned().every((source) => source.save !== undefined),
+    );
 
     return { guard, open, context, canSave };
 }
@@ -275,4 +471,5 @@ export function useUnsavedFormsHost() {
 export function resetUnsavedFormsForTests(): void {
     sources.clear();
     host = null;
+    resetTeacherWritesForTests();
 }

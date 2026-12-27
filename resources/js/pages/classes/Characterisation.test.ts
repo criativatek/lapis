@@ -136,6 +136,26 @@ describe('Caracterização — medidas associadas', () => {
         expect(wrapper.find('textarea').exists()).toBe(false);
     });
 
+    it('o que se escreve durante a gravação não é dado como gravado: o cartão fica aberto', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.findAll('button.w-full.text-left')[1].trigger('click');
+        await wrapper.find('textarea').setValue('Texto enviado.');
+        await wrapper.findAll('button').find((button) => button.text() === 'Guardar')?.trigger('click');
+        const [, sent, options] = put.mock.calls[0] as [string, Record<string, string>, { onSuccess: () => void }];
+
+        await wrapper.find('textarea').setValue('Texto enviado e mais.');
+        options.onSuccess();
+        await wrapper.vm.$nextTick();
+
+        expect(Object.values(sent)).toContain('Texto enviado.');
+        expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('Texto enviado e mais.');
+
+        const unload = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(unload);
+        expect(unload.defaultPrevented).toBe(true);
+    });
+
     it('L) keeps the card open and the typed text intact when the save fails', async () => {
         const wrapper = mountPage();
 

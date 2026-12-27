@@ -242,7 +242,9 @@ useUnsavedForm(reviewForm, { label: 'Revisão do objetivo', submit: review });
         <section v-if="goal.full" class="space-y-3 pt-4" aria-labelledby="goal-reviews-title" data-testid="goal-reviews-section">
             <h2 id="goal-reviews-title" class="text-sm font-semibold">Revisões</h2>
 
-            <form v-if="goal.can_write" class="space-y-3 rounded-lg border border-border p-3" data-testid="goal-review-form" @submit.prevent="review">
+            <form v-if="goal.can_write" class="rounded-lg border border-border p-3" data-testid="goal-review-form" @submit.prevent="review">
+                <!-- Enquanto grava, nada se mexe: o que se escrevesse agora perdia-se ao repor o formulário. -->
+                <fieldset :disabled="reviewForm.processing" class="min-w-0 space-y-3">
                 <p class="text-xs text-muted-foreground">Registar uma decisão não muda o estado do objetivo.</p>
                 <div class="flex flex-wrap gap-2">
                     <button
@@ -269,6 +271,7 @@ useUnsavedForm(reviewForm, { label: 'Revisão do objetivo', submit: review });
                     <InputError :message="reviewForm.errors.decided_on" />
                 </div>
                 <Button type="submit" class="min-h-11" :disabled="reviewForm.decision === '' || reviewForm.processing">Registar revisão</Button>
+                </fieldset>
             </form>
 
             <p v-if="goal.reviews.length === 0" class="text-sm text-muted-foreground">Ainda não há revisões.</p>

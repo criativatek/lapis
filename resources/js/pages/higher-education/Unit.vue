@@ -46,6 +46,7 @@ import {
     toInputText,
     toWire,
 } from '@/lib/higherEducation';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 
 export type RegimeComponent = {
     ulid: string;
@@ -859,6 +860,8 @@ const pendingChanges = computed(() => {
 });
 
 const conflictCount = computed(() => Object.keys(conflicts).length);
+
+useUnsavedCheck(() => pendingChanges.value > 0);
 
 /* Ninguém perde notas por fechar a página sem querer. */
 function warnBeforeLeaving(event: BeforeUnloadEvent): void {

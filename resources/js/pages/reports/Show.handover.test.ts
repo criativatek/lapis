@@ -21,7 +21,7 @@ vi.mock('@inertiajs/vue3', async () => {
             inheritAttrs: false,
             setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
         }),
-        router: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn() },
+        router: { post: vi.fn(), put: vi.fn(), delete: vi.fn(), get: vi.fn(), on: vi.fn(() => () => {}) },
         useForm: (data: Record<string, unknown>) => {
             const form = reactive({
                 ...data,

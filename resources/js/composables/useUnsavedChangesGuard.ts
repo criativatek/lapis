@@ -1,6 +1,8 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { isAdopting, isQueueBusy, isStalled, remindStalled, whenStalled } from '@/composables/teacherWrites';
 import { onPopstateFirst } from '@/lib/popstateGate';
+import { useUnsavedCheck } from '@/lib/unsavedWork';
 
 /**
  * A GUARDA DE ALTERAÇÕES POR GUARDAR, escrita uma vez (0.158.0) — usada pela
@@ -34,7 +36,8 @@ import { onPopstateFirst } from '@/lib/popstateGate';
  * quando a primeira a deixar seguir.
  */
 export function useUnsavedChangesGuard(options: {
-    isDirty: () => boolean;
+    /** Sem argumento: há trabalho por guardar? Com a visita: perde-se ao fazê-la? */
+    isDirty: (visit?: { method: string; url: URL }) => boolean;
     isSubmitting: () => boolean;
     save: () => Promise<boolean>;
     discard: () => void;
@@ -61,6 +64,8 @@ export function useUnsavedChangesGuard(options: {
     let restoredHref: string | null = null;
     let previousIndex: number | null = null;
 
+    useUnsavedCheck(() => options.isDirty());
+
     function run(action: (() => void) | null): void {
         if (action === null) {
             return;
@@ -77,7 +82,22 @@ export function useUnsavedChangesGuard(options: {
 
     /** Corre a ação já, ou suspende-a até à decisão quando há alterações por guardar. */
     function request(action: () => void): void {
-        if (!options.isDirty() || options.isSubmitting()) {
+        if (options.isSubmitting()) {
+            run(action);
+
+            return;
+        }
+
+        // Uma gravação a caminho: espera-se por ela e só depois se pergunta, se ainda for caso.
+        const flight = options.inFlight?.() ?? null;
+
+        if (flight !== null) {
+            holdUntil(flight, action);
+
+            return;
+        }
+
+        if (!options.isDirty()) {
             run(action);
 
             return;
@@ -125,12 +145,17 @@ export function useUnsavedChangesGuard(options: {
         saving.value = true;
 
         try {
-            const saved = await options.save();
+            // Uma gravação que fica pendurada não deixa o diálogo preso em «A guardar…».
+            const result = isStalled() ? Promise.resolve(false) : options.save();
+            const saved = await (isQueueBusy() ? Promise.race([result, whenStalled().then(() => false)]) : result);
             const action = pending.value;
             pending.value = null;
 
             if (saved) {
                 run(action);
+            } else if (isStalled()) {
+                // Nada foi gravado e o diálogo fecha-se: diz-se porquê.
+                remindStalled();
             }
 
             return saved;
@@ -247,9 +272,16 @@ export function useUnsavedChangesGuard(options: {
                 return;
             }
 
-            const flight = options.inFlight?.() ?? null;
+            // Um envio à parte (pedido de suporte, atualização de fundo) não sai da página.
+            if (event.detail.visit?.async) {
+                return;
+            }
 
-            if (flight === null && !options.isDirty()) {
+            // Uma escrita que esperou pela vez é ela própria a gravação em curso: não se espera
+            // por si mesma, mas pergunta-se por ela como por qualquer outra.
+            const flight = isAdopting() ? null : (options.inFlight?.() ?? null);
+
+            if (flight === null && !options.isDirty(event.detail.visit)) {
                 return;
             }
 
