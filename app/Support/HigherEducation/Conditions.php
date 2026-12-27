@@ -79,12 +79,16 @@ final class Conditions
         return [
             'mode' => $mode,
             'version' => self::version($mode),
-            'items' => array_map(fn (array $item): array => [
-                'title' => $item['title'],
-                'body' => $until === null
-                    ? str_replace('(prevista até :until). ', '', $item['body'])
-                    : str_replace(':until', $until, $item['body']),
-            ], $items),
+            'items' => array_map(function (array $item) use ($until): array {
+                if ($until !== null) {
+                    return ['title' => $item['title'], 'body' => str_replace(':until', $until, $item['body'])];
+                }
+
+                // Sem data, sai o parêntese e o ponto passa para o título.
+                $body = str_replace('(prevista até :until). ', '', $item['body']);
+
+                return ['title' => $body === $item['body'] ? $item['title'] : $item['title'].'.', 'body' => $body];
+            }, $items),
             'acceptance' => (string) config("higher_education_conditions.{$mode}.acceptance"),
         ];
     }

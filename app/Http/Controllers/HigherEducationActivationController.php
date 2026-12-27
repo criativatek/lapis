@@ -12,6 +12,7 @@ use App\Support\HigherEducation\SelfService;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -42,9 +43,14 @@ class HigherEducationActivationController extends Controller
         abort_unless(SelfService::enabled(), 404);
         abort_if($request->session()->has('impersonator_id'), 403);
 
-        $request->validate(['accept' => ['accepted']], [
+        $request->validate(['accept' => ['accepted'], 'version' => ['nullable', 'string']], [
             'accept.accepted' => __('Para ativar, é preciso aceitar as condições da fase experimental.'),
         ]);
+
+        // Regista-se a versão que a pessoa teve à vista: se entretanto mudou, mostra-se a nova.
+        if ($request->string('version')->value() !== Conditions::version(Conditions::SYNTHETIC)) {
+            throw ValidationException::withMessages(['accept' => __('As condições mudaram entretanto. Leia a versão atual.')]);
+        }
 
         $user = $this->actor($request);
         $activate->handle($this->currentOrganization->get(), $user);

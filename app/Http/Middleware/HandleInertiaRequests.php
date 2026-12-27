@@ -329,7 +329,7 @@ class HandleInertiaRequests extends Middleware
             // próximo e as condições por aceitar. Depende do acesso e não da chave da ativação autónoma.
             ...(! $higherEducationAvailable
                 ? []
-                : ['higherExperiment' => ExperimentNotice::for($currentOrganization->get(), $user)]),
+                : ['higherExperiment' => fn (): array => ExperimentNotice::for($currentOrganization->get(), $user)]),
             // O que o utilizador pode fazer na turma em vista (observador, arquivada):
             // a interface esconde o que o servidor recusaria. Só apresentação.
             // Só existe numa página de uma turma: as outras não ganham uma chave nova.

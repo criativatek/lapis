@@ -20,13 +20,13 @@
 
 return [
     'synthetic' => [
-        'version' => 'experimental-2026-12-27-a-aprovar',
+        'version' => 'experimental-2026-12-28-a-aprovar',
 
         'items' => [
             ['title' => 'É experimental.', 'body' => 'Pode mudar, ter falhas ou deixar de estar disponível. Confirme sempre os resultados antes de os usar; a pauta oficial é a da sua instituição.'],
             ['title' => 'É gratuito durante a experimentação', 'body' => '(prevista até :until). Não há cobrança automática no fim.'],
             ['title' => 'Avisamos com antecedência', 'body' => 'antes de qualquer mudança das condições. Nada passa a ser pago sem a sua aceitação.'],
-            ['title' => 'Use apenas dados fictícios.', 'body' => 'Os textos legais sobre o ensino superior ainda não estão aprovados: não introduza nomes, números ou classificações de estudantes reais.'],
+            ['title' => 'Use apenas dados fictícios.', 'body' => 'Com estas condições não introduza nomes, números ou classificações de estudantes reais.'],
             ['title' => 'O que introduzir pode não poder ser retirado.', 'body' => 'Nesta fase, a aplicação não permite eliminar estudantes nem unidades curriculares.'],
             ['title' => 'Se as condições mudarem ou a experimentação terminar', 'body' => ', os seus dados não são apagados automaticamente por esse motivo, e pode sempre exportá-los em Configurações › Perfil, «Exportar os meus dados».'],
         ],

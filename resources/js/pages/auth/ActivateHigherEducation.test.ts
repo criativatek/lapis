@@ -22,6 +22,7 @@ describe('ActivateHigherEducation', () => {
         const wrapper = mount(ActivateHigherEducation, {
             props: {
                 conditions: {
+                    version: 'versao-ensaio',
                     items: [
                         {
                             title: 'Use apenas dados fictícios.',

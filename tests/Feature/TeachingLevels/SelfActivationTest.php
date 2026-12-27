@@ -68,7 +68,7 @@ class SelfActivationTest extends TestCase
         $this->account(enabled: false);
 
         $this->get('/ensino-superior/ativar')->assertNotFound();
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertNotFound();
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertNotFound();
         $this->assertSame(0, $this->grants());
     }
 
@@ -80,7 +80,7 @@ class SelfActivationTest extends TestCase
         }
 
         $this->account(until: null);
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->grants());
     }
 
@@ -91,9 +91,11 @@ class SelfActivationTest extends TestCase
         $this->get('/ensino-superior/ativar')->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page->component('auth/ActivateHigherEducation')->where('conditions.items.1.body', '(prevista até 31/08/2027). Não há cobrança automática no fim.'));
         $this->post('/ensino-superior/ativar', [])->assertSessionHasErrors('accept');
+        // Aceitar uma versão que já não é a atual não ativa nada.
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => 'anterior'])->assertSessionHasErrors('accept');
         $this->assertFalse($this->hasAccess());
 
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertRedirect(route('higher-education.index'));
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertRedirect(route('higher-education.index'));
 
         $this->assertTrue($this->hasAccess());
         $grant = CapabilityGrant::query()->withoutGlobalScope('organization')->where('organization_id', $this->organization->getKey())->sole();
@@ -106,7 +108,7 @@ class SelfActivationTest extends TestCase
         $this->assertDatabaseHas('higher_education_condition_acceptances', ['organization_id' => $this->organization->getKey(), 'user_id' => $this->teacher->getKey(), 'mode' => 'synthetic', 'version' => config('higher_education_conditions.synthetic.version')]);
 
         // Um segundo clique não cria outra concessão.
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasErrors('accept');
         $this->assertSame(1, $this->grants());
 
         $this->get('/superior')->assertOk()
@@ -120,7 +122,7 @@ class SelfActivationTest extends TestCase
 
         $this->get('/settings/education-levels')
             ->assertInertia(fn (AssertableInertia $page) => $page->where('higherAccess', 'institution'));
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->grants());
     }
 
@@ -130,7 +132,7 @@ class SelfActivationTest extends TestCase
         $guest = User::factory()->create();
         $this->organization->members()->attach($guest->id, ['joined_at' => now()]);
 
-        $this->actAs($guest, $this->organization)->post('/ensino-superior/ativar', ['accept' => true])
+        $this->actAs($guest, $this->organization)->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])
             ->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->grants());
     }
@@ -140,14 +142,14 @@ class SelfActivationTest extends TestCase
         $this->account();
 
         $this->withSession(['impersonator_id' => User::factory()->create()->id])
-            ->post('/ensino-superior/ativar', ['accept' => true])->assertStatus(403);
+            ->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertStatus(403);
         $this->assertSame(0, $this->grants());
     }
 
     public function test_a_later_official_date_extends_the_activation_but_never_a_revoked_one(): void
     {
         $this->account();
-        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')]);
 
         $this->artisan('lapis:higher-education-extend')->assertSuccessful();
         $this->assertSame(1, $this->grants());
@@ -220,7 +222,7 @@ class SelfActivationTest extends TestCase
     public function test_revoking_ends_every_self_activation_in_force(): void
     {
         $this->account();
-        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')]);
         config(['lapis.higher_education.experimental_until' => '2028-01-31']);
         $this->artisan('lapis:higher-education-extend')->assertSuccessful();
         $admin = User::factory()->create();
@@ -243,14 +245,14 @@ class SelfActivationTest extends TestCase
         ])->save();
 
         $this->get('/ensino-superior/ativar')->assertRedirect(route('settings.education-levels'));
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertSessionHasErrors('accept');
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertSessionHasErrors('accept');
         $this->assertSame(0, $this->grants());
     }
 
     public function test_dead_or_converted_accounts_are_not_extended(): void
     {
         $this->account();
-        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')]);
         config(['lapis.higher_education.experimental_until' => '2028-01-31']);
 
         foreach (['closure_requested_at', 'deactivated_at', 'anonymized_at'] as $column) {
@@ -267,7 +269,7 @@ class SelfActivationTest extends TestCase
     public function test_the_safeguards_follow_the_grant_and_the_end_is_announced_and_explained(): void
     {
         $this->account(until: now()->addDays(10)->toDateString());
-        $this->post('/ensino-superior/ativar', ['accept' => true]);
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')]);
         config(['lapis.higher_education.self_service_enabled' => false]);
 
         $this->get('/superior')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
@@ -290,7 +292,7 @@ class SelfActivationTest extends TestCase
         $this->get('/dashboard')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->where('teachingLevels.activationAvailable', true));
 
         $this->teacher->forceFill(['teaching_levels' => TeachingLevels::Both])->save();
-        $this->post('/ensino-superior/ativar', ['accept' => true])->assertRedirect(route('teaching-levels.start'));
+        $this->post('/ensino-superior/ativar', ['accept' => true, 'version' => config('higher_education_conditions.synthetic.version')])->assertRedirect(route('teaching-levels.start'));
         $this->get('/primeiro-acesso/onde-comecar')->assertOk();
     }
 }
