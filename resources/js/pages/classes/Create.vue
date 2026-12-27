@@ -8,9 +8,10 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { comparableGradeLevel, withoutYearWord } from '@/lib/gradeLevel';
 
 type Option = { id: number; label: string };
-type ProfileOption = { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null };
+type ProfileOption = { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null; grade_levels?: string[] };
 
 const props = withDefaults(
     defineProps<{
@@ -61,6 +62,24 @@ const availableProfiles = computed(() => {
         ...profile,
         displayLabel: sameYear(profile) || !profile.academic_year ? profile.label : `${profile.label} · ${profile.academic_year}`,
     }));
+});
+
+// Um perfil de outro ano de escolaridade pode ser legítimo: avisa-se antes de
+// criar, sem bloquear. A mesma comparação do servidor (GuardProfileAssociation).
+const gradeLevelNote = computed(() => {
+    const gradeLevel = form.grade_level.trim();
+    const chosen = props.profiles.find((profile) => profile.version_id === form.assessment_profile_version_id);
+    const levels = (chosen?.grade_levels ?? []).map((level) => level.trim()).filter((level) => level !== '');
+
+    if (gradeLevel === '' || levels.length === 0 || levels.map(comparableGradeLevel).includes(comparableGradeLevel(gradeLevel))) {
+        return null;
+    }
+
+    const shown = levels.map(withoutYearWord);
+    const last = shown[shown.length - 1];
+    const listed = shown.length === 1 ? last : `${shown.slice(0, -1).join(', ')} e ${last}`;
+
+    return `O perfil escolhido é do ${listed} ano de escolaridade, e esta turma é do ${withoutYearWord(gradeLevel)} ano. Confirme que é este o perfil que pretende.`;
 });
 
 // The single profile that fits both the subject and the year — the only one
@@ -170,6 +189,9 @@ function submit(): void {
                         <option v-for="profile in availableProfiles" :key="profile.version_id" :value="profile.version_id">{{ profile.displayLabel }}</option>
                     </select>
                     <InputError :message="form.errors.assessment_profile_version_id" />
+                    <p v-if="gradeLevelNote" role="alert" data-test="grade-level-note" class="text-xs font-medium text-amber-800 dark:text-amber-300">
+                        {{ gradeLevelNote }}
+                    </p>
                     <p v-if="form.subject_id && availableProfiles.length === 0" class="text-xs text-muted-foreground">
                         Não há perfis ativos para esta disciplina. Pode criar a turma e associar depois.
                     </p>

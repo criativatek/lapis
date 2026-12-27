@@ -110,8 +110,8 @@ class PlanDowngradeKeepsDataTest extends TestCase
         $ignored = [...self::WRITTEN_BY_THE_CHANGE, ...self::INFRASTRUCTURE];
         $snapshot = [];
 
-        // Só a base de dados deste processo: sem o esquema, o MySQL lista também as dos
-        // processos paralelos, com tabelas que aqui não existem (`module_plan`).
+        // Só a base deste processo: sem esquema, o MySQL lista as de todas, incluindo as
+        // dos outros processos paralelos (onde um rollback de planos recria `module_plan`).
         foreach (Schema::getTableListing(Schema::getCurrentSchemaName(), schemaQualified: false) as $table) {
             if (in_array($table, $ignored, true)) {
                 continue;

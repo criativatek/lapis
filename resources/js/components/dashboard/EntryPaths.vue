@@ -52,7 +52,7 @@ const optionClass =
                     <CirclePlay class="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
                     <span class="min-w-0">
                         <span class="block text-sm font-semibold">Experimentar com uma turma de exemplo</span>
-                        <span class="mt-1 block text-sm text-muted-foreground">Alunos e dados fictícios, separados das suas turmas. Nada do que se faz lá é guardado.</span>
+                        <span class="mt-1 block text-sm text-muted-foreground">Alunos e dados fictícios, separados das suas turmas. Nada do que experimentar altera o seu trabalho.</span>
                     </span>
                 </Link>
             </li>
