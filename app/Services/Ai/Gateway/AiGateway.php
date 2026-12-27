@@ -3,6 +3,7 @@
 namespace App\Services\Ai\Gateway;
 
 use App\Models\Organization;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiExternalCommunication;
 use App\Services\Ai\AiRequestFailed;
@@ -106,7 +107,57 @@ class AiGateway
             return 'plan';
         }
 
-        return $this->providers->unavailableReason();
+        return $this->providers->unavailableReason()
+            ?? (app(AiFeatureSwitches::class)->anyOn($capability) ? null : 'off');
+    }
+
+    /** Se esta funcionalidade em concreto pode ser oferecida, para esta turma. */
+    public function isAvailableFor(AiUseCase $useCase, ?SchoolClass $class = null): bool
+    {
+        return $this->unavailableReasonFor($useCase, $class) === null;
+    }
+
+    /**
+     * `unavailableReason()` mais o que é próprio de UMA funcionalidade: a
+     * exclusão no código (`excluded`), o seu interruptor e um limite a zero
+     * (`off` — um botão que só pode responder «limite de 0 pedidos» não se
+     * desenha).
+     */
+    public function unavailableReasonFor(AiUseCase $useCase, ?SchoolClass $class = null): ?string
+    {
+        $capability = $useCase->capability();
+
+        if ($capability === null) {
+            throw new LogicException('Platform use cases are not offered on a screen.');
+        }
+
+        $reason = $this->unavailableReason($capability);
+
+        if ($reason === 'plan') {
+            return $reason;
+        }
+
+        if (app(AiExclusions::class)->reasonFor($useCase, $class) !== null) {
+            return 'excluded';
+        }
+
+        if ($reason !== null) {
+            return $reason;
+        }
+
+        if (! app(AiFeatureSwitches::class)->isOn($useCase)) {
+            return 'off';
+        }
+
+        $organization = $this->currentOrganization->get();
+
+        foreach (AiQuota::CAPABILITY_WINDOWS as $window) {
+            if ($this->quota->limit($organization, $capability, $window) === 0) {
+                return 'off';
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -163,10 +214,23 @@ class AiGateway
             throw AiUnavailable::notEntitled($capability->value);
         }
 
+        // Excluído no código, antes de se olhar para qualquer configuração.
+        if (app(AiExclusions::class)->reasonFor($ask->useCase, $ask->class) !== null) {
+            $this->usage->blocked($ask, $organization, $user, 'excluded');
+
+            throw AiUnavailable::excluded();
+        }
+
         if (! $this->providers->isConfigured()) {
             $this->usage->blocked($ask, $organization, $user, 'provider_unavailable');
 
             throw AiUnavailable::notConfigured();
+        }
+
+        if (! app(AiFeatureSwitches::class)->isOn($ask->useCase)) {
+            $this->usage->blocked($ask, $organization, $user, 'feature_off');
+
+            throw AiUnavailable::featureOff();
         }
 
         $this->assertWithinRateLimit($ask, $capability, $organization, $user);

@@ -2,16 +2,26 @@
 
 namespace Tests;
 
+use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Support\Accompaniment\StartMoveGuard;
 use App\Support\Release\BuildsSsrBundle;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
 use Laravel\Fortify\Features;
+use Tests\Support\AllAiFeaturesOn;
 use Tests\Support\PassthroughSsrBundleBuilder;
 
 abstract class TestCase extends BaseTestCase
 {
+    /** A IA começa desligada funcionalidade a funcionalidade; ver `AllAiFeaturesOn`. */
+    protected function refreshApplication()
+    {
+        parent::refreshApplication();
+
+        $this->app->bind(AiFeatureSwitches::class, AllAiFeaturesOn::class);
+    }
+
     /**
      * Reference data the app cannot function without — plans/modules and the
      * system scales — seeded for every test that refreshes the database, the

@@ -696,6 +696,25 @@ serviços. `AiArchitectureTest::nothing_in_the_ai_surface_branches_on_a_plan_nam
 falha se alguma decisão de IA passar a comparar uma chave de plano a um literal,
 e `AiQuota` é o único sítio que lê um teto.
 
+## 5c. Ativação por funcionalidade e exclusões
+
+**Cada `AiUseCase` tem o seu interruptor** (`platform_settings.ai_enabled_features`, lido por
+`AiFeatureSwitches`), independente do interruptor global: um pedido precisa dos dois. **Predefinição: tudo
+desligado.** Grava-se em Admin → Inteligência Artificial (só `platform-admin`), com auditoria
+`ai.feature_enabled` / `ai.feature_disabled`; vale no pedido seguinte.
+
+**Exclusões no código** (`AiExclusions`), que nenhum ecrã, variável ou coluna levanta:
+
+- reescrita da descrição de ocorrências (`AiUseCase::exclusion()`);
+- qualquer turma ou pedido do Ensino Superior;
+- turmas de apoio e acompanhamento especializado.
+
+**Quem acrescentar um serviço que lê uma turma passa `class:` no `AiAsk`** — é o que a exclusão lê.
+Um ecrã pergunta `isAvailableFor($useCase, $class)`, não `isAvailable($capability)`.
+
+Recusas registadas como `blocked` com `excluded` ou `feature_off`. O modelo Anthropic escolhido no backoffice
+tem de ter preço em `lapis.ai.prices`; um nome sem preço não se grava.
+
 ## 6. Rate limiting — o que NÃO fazer
 
 O gateway aplica o rate limit ele próprio (`RateLimiter::tooManyAttempts`/`hit`,

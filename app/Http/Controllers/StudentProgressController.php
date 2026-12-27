@@ -424,8 +424,8 @@ class StudentProgressController extends Controller
                 ),
             ] : []),
             'ai' => [
-                'available' => $this->suggester->isAvailable(),
-                'reason' => $this->suggester->unavailableReason(),
+                'available' => $this->suggester->isAvailable($class),
+                'reason' => $this->suggester->unavailableReason($class),
             ],
             // THE SYNTHESIS IS A SEPARATE CAPABILITY FROM THE SUGGESTER, and
             // therefore a separate availability block. They sit on the same
@@ -434,8 +434,8 @@ class StudentProgressController extends Controller
             // proposes measures for it. One key for both would have made
             // «queremos a leitura mas não as propostas» impossible to express.
             'aiSynthesis' => [
-                'available' => $this->synthesist->isAvailable(),
-                'reason' => $this->synthesist->unavailableReason(),
+                'available' => $this->synthesist->isAvailable($class),
+                'reason' => $this->synthesist->unavailableReason($class),
                 'has_enough_evidence' => $this->synthesist->hasEnoughEvidence($progress),
                 'action' => route('student-progress.synthesise', [
                     'class' => $class->ulid,
@@ -799,8 +799,8 @@ class StudentProgressController extends Controller
 
         $this->guardAiContentHasNoDirectIdentifiers($teacherObjective, $enrollment);
 
-        if (! $this->suggester->isAvailable()) {
-            return $this->suggestionFailed($this->suggester->unavailableReason() === 'plan'
+        if (! $this->suggester->isAvailable($class)) {
+            return $this->suggestionFailed($this->suggester->unavailableReason($class) === 'plan'
                 ? 'O apoio de IA não está incluído no plano desta organização.'
                 : 'O apoio de IA não está configurado nesta instalação.');
         }
@@ -830,6 +830,7 @@ class StudentProgressController extends Controller
                 teacherObjective: $teacherObjective,
                 classNames: $this->classNames($class),
                 author: $this->user(),
+                class: $class,
             );
         } catch (SensitiveFreeTextRefused $exception) {
             // Nothing was sent and nothing was metered. The refusal belongs to
@@ -976,8 +977,8 @@ class StudentProgressController extends Controller
         Gate::authorize('view', $class);
         abort_if((int) $enrollment->class_id !== (int) $class->getKey(), 404);
 
-        if (! $this->synthesist->isAvailable()) {
-            return $this->synthesisFailed(self::synthesisUnavailableMessage($this->synthesist->unavailableReason()));
+        if (! $this->synthesist->isAvailable($class)) {
+            return $this->synthesisFailed(self::synthesisUnavailableMessage($this->synthesist->unavailableReason($class)));
         }
 
         $progress = $this->progress->for($class, $enrollment);

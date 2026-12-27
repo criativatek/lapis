@@ -380,6 +380,10 @@ class AdminAiModelCatalogTest extends TestCase
 
         $this->actingAs($this->admin())->getJson('/admin/ai/models?provider=anthropic')->assertOk();
 
+        // Listado pelo fornecedor, mas sem preço conhecido: não se grava; com preço, grava-se.
+        $this->save(['ai_model' => 'claude-sonnet-6'])->assertSessionHasErrors('ai_model');
+
+        config(['lapis.ai.prices.claude-sonnet-6' => ['input' => 2.0, 'output' => 10.0]]);
         $this->save(['ai_model' => 'claude-sonnet-6'])->assertSessionHasNoErrors();
     }
 
@@ -462,6 +466,18 @@ class AdminAiModelCatalogTest extends TestCase
     }
 
     // ------------------------------------------------------------------ price
+
+    #[Test]
+    public function a_family_name_is_refused_on_save_even_with_the_engine_off(): void
+    {
+        PlatformSetting::current()->update(['ai_provider' => 'anthropic']);
+
+        $this->save(['ai_enabled' => false, 'ai_model' => 'Sonnet'])->assertSessionHasErrors('ai_model');
+        $this->assertNull(PlatformSetting::current()->ai_model);
+
+        $this->save(['ai_enabled' => false, 'ai_model' => 'claude-sonnet-5-5'])->assertSessionHasNoErrors();
+        $this->assertSame('claude-sonnet-5-5', PlatformSetting::current()->ai_model);
+    }
 
     #[Test]
     public function a_listed_model_without_a_price_has_an_unknown_cost_and_not_a_free_one(): void

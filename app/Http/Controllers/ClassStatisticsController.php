@@ -174,8 +174,8 @@ class ClassStatisticsController extends Controller
             // explicit click, and flashes the answer into the session for
             // this one round trip.
             'ai' => [
-                'available' => $aiAvailable = $this->analyst->isAvailable(),
-                'reason' => $this->analyst->unavailableReason(),
+                'available' => $aiAvailable = $this->analyst->isAvailable($class),
+                'reason' => $this->analyst->unavailableReason($class),
                 // The same floor `ClassStatisticsAnalysisController` applies before any
                 // call, asked of the same statistics it would rebuild (the default
                 // universe), so the button is not offered for a reading the server

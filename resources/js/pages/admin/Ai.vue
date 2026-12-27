@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AiFeatureSwitches from '@/components/admin/ai/AiFeatureSwitches.vue';
+import type { AiFeature } from '@/components/admin/ai/AiFeatureSwitches.vue';
 import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
 import { Button } from '@/components/ui/button';
 
@@ -112,6 +114,7 @@ type Status = {
 const props = defineProps<{
     settings: Settings;
     status: Status;
+    features?: AiFeature[];
     providers: { value: string; label: string }[];
     capabilities: Capability[];
     usage: Usage;
@@ -550,6 +553,8 @@ function probeCapability(): void {
                 </Button>
             </div>
         </form>
+
+        <AiFeatureSwitches :features="features ?? []" :quotas="settings.ai_quotas" />
 
         <div class="space-y-3 rounded-lg border border-border p-4">
             <div>

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
-use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
@@ -50,9 +49,9 @@ class ClassAnalyst
         protected AuditLog $audit,
     ) {}
 
-    public function isAvailable(): bool
+    public function isAvailable(?SchoolClass $class = null): bool
     {
-        return $this->gateway->isAvailable(AiCapability::PedagogicalAnalysis);
+        return $this->gateway->isAvailableFor(AiUseCase::PedagogicalAnalysis, $class);
     }
 
     /**
@@ -60,9 +59,9 @@ class ClassAnalyst
      * `model_missing`, `endpoint_missing`, `unknown_driver`,
      * `fake_in_production`). Null when available.
      */
-    public function unavailableReason(): ?string
+    public function unavailableReason(?SchoolClass $class = null): ?string
     {
-        return $this->gateway->unavailableReason(AiCapability::PedagogicalAnalysis);
+        return $this->gateway->unavailableReasonFor(AiUseCase::PedagogicalAnalysis, $class);
     }
 
     /**
@@ -115,6 +114,7 @@ class ClassAnalyst
             instruction: ClassAnalysisPrompt::text(),
             content: $payload,
             promptVersion: ClassAnalysisPrompt::VERSION,
+            class: $class,
         ), $author);
 
         $analysis = ClassAnalysisParser::parse($answer->text);

@@ -54,8 +54,8 @@ class ClassStatisticsAnalysisController extends Controller
             'ate' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
-        if (! $this->analyst->isAvailable()) {
-            return $this->failed(self::unavailableMessage($this->analyst->unavailableReason()));
+        if (! $this->analyst->isAvailable($class)) {
+            return $this->failed(self::unavailableMessage($this->analyst->unavailableReason($class)));
         }
 
         $statistics = $this->statistics->for($class, $period, AssessmentCutoff::on($validated['ate'] ?? null));

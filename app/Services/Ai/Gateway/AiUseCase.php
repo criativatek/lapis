@@ -103,6 +103,41 @@ enum AiUseCase: string
     case AdminCapabilityProbe = 'admin_capability_probe';
 
     /**
+     * Porque é que este caso de uso está FECHADO nesta fase, ou null quando pode
+     * ser ligado. Ver `AiExclusions`.
+     *
+     *   free_text_occurrence  a descrição de uma ocorrência é texto livre sobre
+     *                         a conduta de um aluno, muitas vezes com terceiros;
+     *                         a pseudonimização e a lista de termos sensíveis não
+     *                         garantem a proteção do que lá vai escrito.
+     *   not_implemented       não há ecrã nem serviço que o use.
+     */
+    public function exclusion(): ?string
+    {
+        return match ($this) {
+            self::EvidenceDescriptionRewrite => 'free_text_occurrence',
+            self::HelpArticleSuggestion => 'not_implemented',
+            default => null,
+        };
+    }
+
+    /** A exclusão em pt-PT, para o ecrã do operador. */
+    public function exclusionSentence(): ?string
+    {
+        return match ($this->exclusion()) {
+            'free_text_occurrence' => 'Bloqueada nesta fase: o texto de uma ocorrência não pode ser protegido com garantia antes do envio.',
+            'not_implemented' => 'Sem funcionalidade na aplicação.',
+            default => null,
+        };
+    }
+
+    /** Se um operador a pode ligar no backoffice. */
+    public function isSwitchable(): bool
+    {
+        return $this->capability() !== null && $this->exclusion() === null;
+    }
+
+    /**
      * The entitlement this use case needs, or null when it needs none.
      *
      * Only the two backoffice diagnostics return null, and both are reachable

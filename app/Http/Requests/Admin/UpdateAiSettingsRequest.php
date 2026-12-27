@@ -153,11 +153,30 @@ class UpdateAiSettingsRequest extends FormRequest
             $enabling = $enabled && $settings?->ai_enabled !== true;
             $takingManualControl = $enabled && $previousMode === PlatformSetting::MODEL_AUTOMATIC;
 
+            // A MODEL THE APPLICATION HAS NO PRICE FOR IS NOT SAVED: its cost cannot be
+            // known, and a name typed by hand («Sonnet») would only fail at the first
+            // request. Asked whenever the model is being chosen or put to use — never
+            // when the request is switching the engine off.
+            $switchingOff = ! $enabled && $settings?->ai_enabled === true;
+            $mustBePriced = ($changingModel || $enabling || $takingManualControl) && ! $switchingOff
+                && $provider === 'anthropic' && $model !== '';
+            $requirePrice = function () use ($validator, $model): void {
+                $priced = array_keys((array) config('lapis.ai.prices'));
+
+                if (! in_array($model, $priced, strict: true)) {
+                    $validator->errors()->add('ai_model', 'O modelo «'.$model.'» não tem preço conhecido pela aplicação e não pode ser usado. Modelos aceites: '.implode(', ', $priced).'.');
+                }
+            };
+
             // Switching off is always allowed, also while changing the model in the same request:
             // nothing is sent with the engine off, and switching it back on confirms the model again.
             if (! $enabled
                 || (! $changingModel && ! $enabling && ! $takingManualControl)
                 || ! in_array($provider, AiModelCatalog::LISTABLE, strict: true)) {
+                if ($mustBePriced) {
+                    $requirePrice();
+                }
+
                 return;
             }
 
@@ -181,6 +200,10 @@ class UpdateAiSettingsRequest extends FormRequest
             }
 
             if ($wellFormed && $list->has($model)) {
+                if ($mustBePriced) {
+                    $requirePrice();
+                }
+
                 return;
             }
 

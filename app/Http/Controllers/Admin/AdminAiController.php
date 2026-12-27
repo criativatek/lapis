@@ -13,6 +13,7 @@ use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
+use App\Services\Ai\Gateway\AiFeatureSwitches;
 use App\Services\Ai\Gateway\AiGateway;
 use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Gateway\AiUsageSummary;
@@ -74,6 +75,8 @@ class AdminAiController extends Controller
             'status' => $this->statusPayload(),
             'providers' => $this->providerOptions(),
             'capabilities' => $this->capabilityOptions(),
+            // Um interruptor por funcionalidade (AdminAiFeatureController grava).
+            'features' => app(AiFeatureSwitches::class)->catalogue(),
             // The meter, for the whole installation, since the start of the
             // month — the same window the organization quotas are counted in,
             // so a figure here and a ceiling on the same screen are

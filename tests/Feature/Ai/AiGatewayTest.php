@@ -593,6 +593,10 @@ class AiGatewayTest extends TestCase
                 continue; // operator traffic: covered by the static check below
             }
 
+            if ($useCase->exclusion() !== null) {
+                continue; // closed in code: nothing is ever sent
+            }
+
             $this->gateway()->ask(new AiAsk(
                 useCase: $useCase,
                 instruction: 'Instrução de teste.',

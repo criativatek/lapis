@@ -21,6 +21,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\LiftsAiUseCaseLock;
 use Tests\TestCase;
 
 /**
@@ -34,6 +35,7 @@ use Tests\TestCase;
  */
 class IncidentDescriptionRewriteTest extends TestCase
 {
+    use LiftsAiUseCaseLock;
     use RefreshDatabase;
 
     protected User $teacher;
@@ -45,6 +47,7 @@ class IncidentDescriptionRewriteTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->liftAiUseCaseLock();
 
         // Dados criados com o relógio fixo, antes do avanço mais abaixo: com o relógio
         // real, o created_at ficaria no futuro quando a data real passasse a do avanço.
