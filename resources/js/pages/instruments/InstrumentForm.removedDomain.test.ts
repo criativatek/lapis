@@ -48,6 +48,8 @@ function mountEdit() {
             method: 'put' as const,
             initial: {
                 title: 'P1',
+                custom_instrument_type_name: '',
+                submission_intent: 'save' as const,
                 academic_period_id: 3,
                 instrument_type_id: 5,
                 applied_on: '2026-10-01',
