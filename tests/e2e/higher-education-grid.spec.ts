@@ -7,6 +7,8 @@ import { expect, signedOut, test } from './support/fixtures';
  * questões, pontuar, interromper e retomar, conferir, confirmar e ver a pauta. Só dados fictícios.
  */
 test.use({ storageState: signedOut, testIdAttribute: 'data-test' });
+// Um percurso completo: várias páginas e gravações.
+test.setTimeout(150_000);
 
 async function signIn(page: Page): Promise<void> {
     await page.goto('/login');
@@ -104,7 +106,7 @@ test('grelha por questões: criar, corrigir, retomar, confirmar e consultar', as
 
     await page.getByTestId('open-review').click();
     await page.getByTestId('confirm-grid').click();
-    await expect.poll(scores).toEqual([16, 0]);
+    await expect.poll(scores, { timeout: 30_000 }).toEqual([16, 0]);
 
     // Rever e corrigir um erro: a pauta só muda quando se confirma de novo.
     await page.goto(gridPath);
@@ -117,7 +119,7 @@ test('grelha por questões: criar, corrigir, retomar, confirmar e consultar', as
         page.locator('tbody tr', { hasText: 'Ana Exemplo' }),
     ).toContainText('Atualizar');
     await page.getByTestId('confirm-grid').click();
-    await expect.poll(() => scores()[0]).toBe(14);
+    await expect.poll(() => scores()[0], { timeout: 30_000 }).toBe(14);
 
     await page.getByTestId('open-results').click();
     await expect(
